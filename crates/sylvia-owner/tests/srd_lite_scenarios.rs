@@ -3451,3 +3451,71 @@ fn a_fight_waits_for_its_lead_in_and_a_turn_ending_is_shown() {
     let result = fight_beats("beats-fight");
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// Where the bard ends a move she started at `destination`, read from the saved scene.
+fn bard_position(directory: &Path) -> [f64; 3] {
+    passes_startup_check(directory);
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let state: String = connection
+        .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'state'", [], |row| row.get(0))
+        .unwrap();
+    let state: J = serde_json::from_str(&state).unwrap();
+    let bodies = state["spatial_scene"]["entities"].as_array().unwrap();
+    let bard = bodies.iter().find(|body| body["id"] == "neri").unwrap();
+    [0, 1, 2].map(|i| bard["position"][i].as_f64().unwrap())
+}
+
+/// The bard steps diagonally out of the wolf's reach; the wolf's Opportunity Attack misses, and
+/// she stops where she left its reach. The move is cut at the reach query's own exit point, so
+/// she stands on the boundary (5 ft between the two 0.8 ft boxes) to within a trillionth of a
+/// foot. Start + move × the 12-decimal exit fraction could miss it by over ten times that.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_opportunity_move_stops_on_the_reach_boundary() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let destination = [-7.0, -27.5, 0.0];
+    let mut stop = None;
+    let result = play_then(
+        json!({
+            "id": "opportunity-cut-point",
+            "description": "The companion bard steps away from a wolf, which takes its Opportunity Attack.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+            "participants": [bard],
+            "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 1}],
+            "steps": [{"kind": "gm_turn", "message": "I step back from the wolf.", "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+                hostile("wolf-1", "neri"),
+                tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": destination})),
+                tool("prepare_srd_coordinate_opportunity", json!({
+                    "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
+                    "take_reaction": true, "attack_ability": "strength", "attack_modifier": 4,
+                    "damage_dice_count": 2, "damage_die_size": "4", "damage_modifier": 2,
+                    "damage_type": "piercing"})),
+                tool("resolve_opportunity_attack", json!({
+                    "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                    "disadvantage": false})),
+                tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
+                ends_the_fight(),
+                {"kind": "narration", "text": "The wolf snaps at empty air."}
+            ], "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "wolf-1", "last_reaction"], "equals": "opportunity_attack"},
+                {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
+            ]}]
+        }),
+        |directory| stop = Some(bard_position(directory)),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some([x, y, z]) = stop else { return };
+    // The gap between the two boxes (half-extents 0.4 each) is the wolf's 5 ft reach.
+    let gap = (((x - 5.0).abs() - 0.8).max(0.0)).hypot((y.abs() - 0.8).max(0.0));
+    assert!((gap - 5.0).abs() <= 1e-12, "the bard stopped {gap} ft from the wolf, at {x}, {y}, {z}");
+    // On the move's own line, short of its end.
+    assert!((x * destination[1] - y * destination[0]).abs() <= 1e-9 && z == 0.0 && x > destination[0]);
+}

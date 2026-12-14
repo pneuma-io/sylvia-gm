@@ -367401,6 +367401,7 @@ tools:
               fixed_entity_id: '{_coordinate_reactor_body.id}'
               destination: '{destination}'
               radius: '{reactor_state.melee_reach}'
+              points: true
           store_as: _coordinate_reach
         - condition: _coordinate_reach.hit == true and _coordinate_reach.exit < 1
           on_true:
@@ -367418,6 +367419,7 @@ tools:
                 value:
                   actor: _reactor_state_id
                   exit: _coordinate_reach.exit
+                  exit_point: _coordinate_reach.exit_point
                   reach: reactor_state.melee_reach
     metadata:
       category: internal
@@ -367445,6 +367447,9 @@ tools:
     - set:
         field: _coordinate_first_exit
         value: 1
+    - set:
+        field: _coordinate_first_point
+        value: null
     - set:
         field: _coordinate_ignored
         value: []
@@ -367491,6 +367496,9 @@ tools:
                   field: _coordinate_first_exit
                   value: _coordinate_reactor.exit
               - set:
+                  field: _coordinate_first_point
+                  value: _coordinate_reactor.exit_point
+              - set:
                   field: _coordinate_candidates
                   value: []
             - condition: abs(_coordinate_reactor.exit - _coordinate_first_exit) <= 0.000001
@@ -367522,6 +367530,10 @@ tools:
         - _coordinate_move_origin[0] + (destination[0] - _coordinate_move_origin[0]) * _coordinate_first_exit
         - _coordinate_move_origin[1] + (destination[1] - _coordinate_move_origin[1]) * _coordinate_first_exit
         - _coordinate_move_origin[2] + (destination[2] - _coordinate_move_origin[2]) * _coordinate_first_exit
+    - set:
+        field: _coordinate_move_destination
+        value: _coordinate_first_point
+      condition: _coordinate_first_point != null
     metadata:
       category: internal
       visible_to_player: false
