@@ -57,6 +57,48 @@ async fn narration_phases_match_python() {
     replay(include_str!("vectors/narration_vectors.json")).await;
 }
 
+/// #968: a committed mechanic result whose owner receipt carries `spatial_evidence` (replay
+/// evidence) reaches Full Audit with it and the GM's history without it. The traced case is
+/// given the evidence on the owner's side only: the Full Audit call must now carry it, and the
+/// GM's tool message must stay exactly what was traced.
+#[tokio::test]
+async fn replay_evidence_stays_out_of_the_gm_copy() {
+    let evidence = serde_json::json!([{
+        "algorithm_version": "spatial-query-v1",
+        "ordered_result_sha256": "0".repeat(64),
+        "snapshot_id": "scene-snapshot-1",
+        "query": {"kind": "distance"},
+    }]);
+    let mut case = replay::cases(include_str!("vectors/reconcile_vectors.json"))
+        .into_iter()
+        .find(|case| {
+            case["phase"] == "reconcile_tool_batch"
+                && case["events"].as_array().unwrap().iter().any(|event| {
+                    event["name"] == "record_admin_full_audit"
+                        && event["args"][0]["kind"] == "gm_mechanic_receipt"
+                })
+        })
+        .expect("a traced committed mechanic");
+    let mut given = 0;
+    for event in case["events"].as_array_mut().unwrap() {
+        if event["name"] == "snapshot" {
+            for canonical in event["result"]["events"].as_array_mut().unwrap() {
+                if canonical["event_type"] == "tool_result" {
+                    canonical["safe_payload"]["result"]["spatial_evidence"] = evidence.clone();
+                    given += 1;
+                }
+            }
+        }
+        if event["name"] == "record_admin_full_audit" && event["args"][0]["kind"] == "gm_mechanic_receipt" {
+            event["args"][0]["result"]["spatial_evidence"] = evidence.clone();
+        }
+    }
+    assert!(given > 0, "the case's owner receipt was given the evidence");
+    let tool_messages = case["after"]["locals"]["messages"].to_string();
+    assert!(!tool_messages.contains("spatial_evidence"));
+    replay(&serde_json::json!({"shared": {}, "cases": [case]}).to_string()).await;
+}
+
 /// Replay every traced call of one vector file.
 async fn replay(text: &str) {
     for (index, case) in replay::cases(text).iter().enumerate() {

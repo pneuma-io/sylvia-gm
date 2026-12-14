@@ -365,9 +365,17 @@ pub const D43_OWNER_ALLOWANCES: [&str; 6] = [
 
 /// Departure D51: the GM runs on 0.4.1's fixed texts (`tests/frozen/gm_texts_0.4.1.json`), so
 /// a replay of 0.4.1's recordings still compares its requests byte for byte. Call it before
-/// anything reads a GM text; every test in the binary then runs on the frozen texts.
+/// anything reads a GM text; every test in the binary then runs on the frozen texts. It also
+/// builds 0.4.1's request shape ([`use_041_request_shape`], D52).
 pub fn use_041_gm_texts() {
     sylvia_agent::provider_session::texts::use_frozen_gm_texts(include_str!("../frozen/gm_texts_0.4.1.json"));
+    use_041_request_shape();
+}
+
+/// Departure D52: the request keeps 0.4.1's shape (each part sent whole every time, #968), for a
+/// replay of a Python-traced vector that runs on the current GM texts.
+pub fn use_041_request_shape() {
+    sylvia_agent::context_ledger::use_041_request_shape();
 }
 
 thread_local! {

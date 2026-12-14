@@ -825,6 +825,19 @@ fn canonical_text(value: &Json) -> String {
     sylvia_base::json::dumps(value, sylvia_base::json::Dump::CANONICAL)
 }
 
+/// A mechanic result as the GM is given it: without `spatial_evidence`, the canonical query and
+/// replay evidence (hashes, snapshot ids, query echoes). Positions and distances reach the GM in
+/// the result card and the campaign state; the evidence stays in Full Audit and the saved action.
+pub(crate) fn without_replay_evidence(result: Json) -> Json {
+    match result {
+        Json::Object(mut result) if crate::context_ledger::sends_once() => {
+            result.shift_remove("spatial_evidence");
+            Json::Object(result)
+        }
+        other => other,
+    }
+}
+
 /// One `{"role": "tool", ...}` result message of the round.
 fn tool_message(assembly: &ToolCallAssembly, content: &Json) -> Tagged {
     Tagged::plain(object(vec![
@@ -962,6 +975,7 @@ pub async fn reconcile_tool_batch(
             ),
             _ => result_payload.clone(),
         };
+        let model_result = without_replay_evidence(model_result);
         adapter.turn_owner()?.record_admin_full_audit(object(vec![
             ("kind", json!("gm_mechanic_receipt")),
             ("action_id", json!(tool_result_event.action_id)),
