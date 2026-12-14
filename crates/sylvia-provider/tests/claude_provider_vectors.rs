@@ -71,7 +71,7 @@ fn stand_in(arguments: &[String]) -> i32 {
     let mut received = 0;
     let mut prompt = Json::Null;
     // With `claude-code-limits` in the home, the stand-in also applies Claude Code's documented
-    // rule for MCP text results (#970) and writes what the model would get to
+    // rule for MCP text results and writes what the model would get to
     // `claude-code-saw.jsonl`.
     let limits = ClaudeCodeLimits::new(&home);
     let stdin = std::io::stdin();
@@ -129,7 +129,7 @@ fn stand_in(arguments: &[String]) -> i32 {
 /// Claude Code's rule for an MCP tool's successful text result, as its documentation states it
 /// ("MCP output limits and warnings"): longer than the tool's `anthropic/maxResultSizeChars`
 /// (at most 500,000), or than 50,000 characters for a tool that declares none, and the result is
-/// saved to a file and the model gets a notice naming the file (#970).
+/// saved to a file and the model gets a notice naming the file.
 struct ClaudeCodeLimits {
     saw: Option<PathBuf>,
     declared: std::cell::RefCell<std::collections::BTreeMap<String, u64>>,
@@ -312,10 +312,10 @@ fn normalise(value: &Value, home: &str) -> Value {
     }
 }
 
-/// Differences row D49 (#970): every `tools/list` Sylvia answers declares Claude Code's
-/// `anthropic/maxResultSizeChars` at its maximum, which 0.4.1 did not. Checks the key on each
-/// tool listed in `log` (the stand-in's stdin), removes it so the rest compares with 0.4.1's
-/// record, and returns how many lists there were.
+/// Every `tools/list` Sylvia answers declares Claude Code's `anthropic/maxResultSizeChars` at its
+/// maximum; the recorded vectors predate the key. Checks the key on each tool listed in `log`
+/// (the stand-in's stdin), removes it so the rest compares with the record, and returns how many
+/// lists there were.
 fn listed_result_size(log: &mut Value) -> usize {
     let mut lists = 0;
     for entry in log.as_array_mut().unwrap() {
@@ -506,7 +506,7 @@ async fn dropped_step(case: &Value, now: &str) {
     println!("case dropped-step ... ok");
 }
 
-/// #967: a `claude --version` that takes longer than the check's limit does not end the step as
+/// a `claude --version` that takes longer than the check's limit does not end the step as
 /// "could not connect"; the step goes ahead and the stand-in answers it.
 async fn slow_version_check(case: &Value, now: &str) {
     let home = resolve_path(&folder("slow-version")).join("claude-runtime");
@@ -553,7 +553,7 @@ fn warnings() -> &'static Mutex<Vec<String>> {
     })
 }
 
-/// #970: the `kept-answer` case with a tool result of `characters` characters, answered in place
+/// the `kept-answer` case with a tool result of `characters` characters, answered in place
 /// by the kept process. Returns what the stand-in, applying Claude Code's rule, says the model
 /// got, and the provider's audits.
 async fn large_answer(case: &Value, now: &str, characters: usize) -> (Vec<Value>, Vec<Value>) {
@@ -616,11 +616,11 @@ fn over_limit(audits: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-/// #970: a result over 50,000 characters reaches the GM as text through the kept process; one
+/// a result over 50,000 characters reaches the GM as text through the kept process; one
 /// over the 500,000 Claude Code allows still goes, and is recorded, never silent.
 async fn large_answers(case: &Value, now: &str) {
     let before = warnings().lock().unwrap().len();
-    // Step 28 of the #956 live run: `complete_srd_pending_action`, 72,592 characters.
+    // A `complete_srd_pending_action` result measured in a live fight: 72,592 characters.
     let (saw, audits) = large_answer(case, now, 72_592).await;
     assert_eq!(saw.len(), 1, "one answer: {saw:?}");
     assert_eq!(saw[0]["tool"], "roll");
@@ -669,7 +669,7 @@ fn run_cases(persistent: bool) {
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
     if arguments.len() == 2 && arguments[1] == "--version" {
-        // `version-delay-ms` in the profile makes the check slow (#967).
+        // `version-delay-ms` in the profile makes the check slow.
         if let Some(profile) = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from) {
             if let Ok(delay) = std::fs::read_to_string(profile.join("version-delay-ms")) {
                 std::thread::sleep(std::time::Duration::from_millis(delay.trim().parse().unwrap()));

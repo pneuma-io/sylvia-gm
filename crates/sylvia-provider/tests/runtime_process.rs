@@ -81,7 +81,7 @@ fn fake_runtime() {
 
 fn fake_claude_cli(arguments: &[String]) -> Option<i32> {
     if arguments.get(1).map(String::as_str) == Some("--version") {
-        // Each run is counted in the profile, and `version-delay-ms` there makes it slow (#967).
+        // Each run is counted in the profile, and `version-delay-ms` there makes it slow.
         if let Some(profile) = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from) {
             if profile.is_dir() {
                 let mut runs = std::fs::OpenOptions::new()
@@ -446,7 +446,7 @@ fn claude_process_behaviour() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// #967: the version check before a step runs once per unchanged executable, a check that does not
+/// the version check before a step runs once per unchanged executable, a check that does not
 /// answer in time lets the step go ahead, and an executable that cannot start fails in words that
 /// say so, not as a network problem.
 fn step_version_checks() {

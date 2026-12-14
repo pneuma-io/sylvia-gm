@@ -51,7 +51,7 @@ use transcript::{
 pub const CONTINUE_RECORD_TEXT: &str = "SYLVIA_GM_CONTINUE (application invocation, not player speech): Continue the response to the saved Sylvia conversation, using the committed tool results above.";
 
 /// The runtime log's code for a tool result Claude Code would save to a file instead of giving
-/// it to the GM (#970).
+/// it to the GM.
 pub const RESULT_OVER_LIMIT: &str = "provider_result_over_limit";
 
 /// Session ids of steps running in this process, by runtime home (kept out of the sweep).
@@ -529,9 +529,9 @@ impl ClaudeProvider {
     /// A waiting call's answer longer than Claude Code takes as text even at the declared
     /// maximum: Claude Code saves it to a file the GM cannot read. It is still sent, and never
     /// silently: the Audit gets the call and the size, the runtime log a `provider_warning`
-    /// (#970).
-    async fn note_result_over_limit(&self, pending: &Json, payload: &JsonMap) {
-        let Some(characters) = transcript::result_characters(payload) else { return };
+    ///.
+    async fn note_result_over_limit(&self, pending: &Json, content: Option<&Json>, is_error: Option<&Json>) {
+        let Some(characters) = transcript::result_characters(content, is_error) else { return };
         if characters <= transcript::MAX_RESULT_SIZE_CHARS {
             return;
         }
@@ -540,18 +540,12 @@ impl ClaudeProvider {
             .and_then(|request| request.get("message"))
             .and_then(|message| message.get("params"));
         let tool = params.and_then(|params| params.get("name")).cloned().unwrap_or(Json::Null);
-        self.audit(object(vec![
-            ("method", text("claude/result_over_limit")),
-            (
-                "params",
-                Json::Object(object(vec![
-                    ("tool", tool),
-                    ("characters", Json::from(characters)),
-                    ("limit", Json::from(transcript::MAX_RESULT_SIZE_CHARS)),
-                ])),
-            ),
-        ]))
-        .await;
+        let params = serde_json::json!({
+            "tool": tool,
+            "characters": characters,
+            "limit": transcript::MAX_RESULT_SIZE_CHARS,
+        });
+        self.audit(object(vec![("method", text("claude/result_over_limit")), ("params", params)])).await;
         crate::log::warning_code(RESULT_OVER_LIMIT);
     }
 
@@ -677,7 +671,7 @@ impl ClaudeProvider {
                     let pending = Json::Object(state.pending.clone().unwrap_or_default());
                     self.audit_continued(Json::Object(object(vec![("tool_result", Json::Object(payload.clone()))])), searching)
                         .await;
-                    self.note_result_over_limit(&pending, &payload).await;
+                    self.note_result_over_limit(&pending, payload.get("content"), payload.get("isError")).await;
                     let request_id = pending.get("request_id").cloned().ok_or_else(|| local("'request_id'"))?;
                     let message_id = pending
                         .get("request")
@@ -784,7 +778,7 @@ impl ClaudeProvider {
             .at_local_runtime());
         };
         // Once per unchanged executable, not before every step; a check that does not answer in
-        // time is not a connection failure, so the step goes ahead and the start decides (#967).
+        // time is not a connection failure, so the step goes ahead and the start decides.
         let (checked, home) = (executable.clone(), self.home.clone());
         tokio::task::spawn_blocking(move || step_version(&checked, &home, VERSION_CHECK_LIMIT))
             .await

@@ -225,10 +225,10 @@ fn normalise(value: &Value, home: &str) -> Value {
     }
 }
 
-/// Differences row D49 (#970): every `tools/list` Sylvia answers declares Claude Code's
-/// `anthropic/maxResultSizeChars` at its maximum, which 0.4.1 did not. Checks the key on each
-/// tool listed in `log` (the stand-in's stdin), removes it so the rest compares with 0.4.1's
-/// record, and returns how many lists there were.
+/// Every `tools/list` Sylvia answers declares Claude Code's `anthropic/maxResultSizeChars` at its
+/// maximum; the recorded vectors predate the key. Checks the key on each tool listed in `log`
+/// (the stand-in's stdin), removes it so the rest compares with the record, and returns how many
+/// lists there were.
 fn listed_result_size(log: &mut Value) -> usize {
     let mut lists = 0;
     for entry in log.as_array_mut().unwrap() {

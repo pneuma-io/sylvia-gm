@@ -298,7 +298,7 @@ pub fn parse_runtime_version(run: Result<Captured, RunError>) -> Result<String, 
 /// How long one `claude --version` may run before Sylvia stops waiting for its answer.
 pub const VERSION_CHECK_LIMIT: Duration = Duration::from_secs(10);
 
-/// What the version check before a step found (#967).
+/// What the version check before a step found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StepVersion {
     /// The executable reports a supported version: now, or earlier for the same unchanged file.
@@ -330,7 +330,7 @@ impl CheckedFile {
 static CHECKED_VERSIONS: Mutex<Vec<(CheckedFile, String)>> = Mutex::new(Vec::new());
 
 /// The version check before a step: `claude --version` once per unchanged executable file, not
-/// before every step (#967). A check that gives no answer within `limit` is
+/// before every step. A check that gives no answer within `limit` is
 /// [`StepVersion::Unanswered`], not a failure; an executable that cannot be started, is damaged
 /// or is too old fails as a local runtime problem, in words that say so.
 pub fn step_version(executable: &Path, home: &Path, limit: Duration) -> Result<StepVersion, ProviderError> {
@@ -360,7 +360,7 @@ pub fn step_version(executable: &Path, home: &Path, limit: Duration) -> Result<S
     Ok(StepVersion::Supported(version))
 }
 
-/// Claude Code could not be started on this machine: a local runtime failure (#967).
+/// Claude Code could not be started on this machine: a local runtime failure.
 pub(super) fn cannot_start() -> ProviderError {
     connection("The Claude runtime could not start.").at_local_runtime()
 }
@@ -371,7 +371,7 @@ pub fn runtime_version(executable: &Path, home: &Path) -> Result<String, Provide
         &executable.as_os_str().to_owned(),
         &["--version".into()],
         &native_environment(home),
-        Duration::from_secs(10),
+        VERSION_CHECK_LIMIT,
     ))
 }
 

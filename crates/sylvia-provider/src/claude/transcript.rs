@@ -30,8 +30,8 @@ pub const WEB_SEARCH: &str = "WebSearch";
 pub const SYLVIA_WEB_SEARCH: &str = "sylvia/webSearch";
 /// The MCP `_meta` key that keeps a tool loaded under the tool search.
 pub const ALWAYS_LOAD: &str = "anthropic/alwaysLoad";
-/// The MCP `_meta` key that sets how long a tool's text result may be before Claude Code saves it
-/// to a file and gives the model only a notice naming the file (#970). Without it the limit is
+/// The MCP metadata key that sets how long a tool's text result may be before Claude Code saves it
+/// to a file and gives the model only a notice naming the file. Without it the limit is
 /// 50,000 characters, and the GM cannot read the file.
 pub const MAX_RESULT_SIZE: &str = "anthropic/maxResultSizeChars";
 /// The largest [`MAX_RESULT_SIZE`] Claude Code accepts: every tool Sylvia serves declares it.
@@ -365,16 +365,16 @@ pub fn prepare_request(
 }
 
 /// The step's tools as Sylvia's MCP server lists them (`tools/list`): each declares
-/// [`MAX_RESULT_SIZE`] at [`MAX_RESULT_SIZE_CHARS`], so its results reach the GM as text (#970).
+/// [`MAX_RESULT_SIZE`] at [`MAX_RESULT_SIZE_CHARS`], so its results reach the GM as text.
 /// The step's own tools, and their kept-process key, stay as prepared.
 pub fn listed_tools(tools: &[Json]) -> Vec<Json> {
     tools
         .iter()
         .map(|tool| {
             let mut tool = tool.clone();
-            if let Json::Object(entry) = &mut tool {
-                let meta = entry.entry("_meta").or_insert_with(|| Json::Object(JsonMap::new()));
-                if let Json::Object(meta) = meta {
+            if let Some(entry) = tool.as_object_mut() {
+                let meta = entry.entry("_meta").or_insert_with(|| serde_json::json!({}));
+                if let Some(meta) = meta.as_object_mut() {
                     meta.insert(MAX_RESULT_SIZE.into(), Json::from(MAX_RESULT_SIZE_CHARS));
                 }
             }
@@ -383,15 +383,16 @@ pub fn listed_tools(tools: &[Json]) -> Vec<Json> {
         .collect()
 }
 
-/// How Claude Code measures an MCP tool result against [`MAX_RESULT_SIZE`]: the characters
-/// (UTF-16 code units, as JavaScript counts them) of its text content. `None` for a result the
-/// limit does not apply to: an error result or one with image content.
-pub fn result_characters(result: &JsonMap) -> Option<usize> {
-    if result.get("isError") == Some(&Json::Bool(true)) {
+/// How Claude Code measures an MCP tool result against [`MAX_RESULT_SIZE`], from the result's
+/// `content` and `isError`: the characters (UTF-16 code units, as JavaScript counts them) of its
+/// text content. `None` for a result the limit does not apply to: an error result or one with
+/// image content.
+pub fn result_characters(content: Option<&Json>, is_error: Option<&Json>) -> Option<usize> {
+    if is_error == Some(&Json::Bool(true)) {
         return None;
     }
     let mut characters = 0;
-    for block in result.get("content").and_then(Json::as_array).into_iter().flatten() {
+    for block in content.and_then(Json::as_array).into_iter().flatten() {
         match block.get("type").and_then(Json::as_str) {
             Some("text") => {
                 characters +=

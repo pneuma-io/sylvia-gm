@@ -104,7 +104,7 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
             .into()
     } else if is(ErrorKind::Connection) && error.local_runtime {
         // A runtime on this machine (Claude Code) that could not be found, checked or started:
-        // its own sentence says what happened and what to do; it is not a network problem (#967).
+        // its own sentence says what happened and what to do; it is not a network problem.
         format!("{} Saved work is kept.", error.message.trim_end())
     } else if is(ErrorKind::Connection) && error.local_server {
         // Only a connection to a model server on this machine or its network (#261).

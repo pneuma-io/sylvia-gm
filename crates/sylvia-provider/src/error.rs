@@ -235,7 +235,7 @@ pub struct ProviderError {
     pub unreachable: bool,
     /// Set by a provider whose runtime runs on this machine (Claude Code) when that runtime could
     /// not be found, checked or started, so the player reads the error's own sentence instead of
-    /// a network one (#967). Not in Python.
+    /// a network one.
     pub local_runtime: bool,
 }
 
@@ -259,7 +259,7 @@ impl ProviderError {
         Self { local_server: true, ..self }
     }
 
-    /// The same error, marked as a failure of a runtime on this machine to start (#967).
+    /// The same error, marked as a failure of a runtime on this machine to start.
     pub fn at_local_runtime(self) -> Self {
         Self { local_runtime: true, ..self }
     }
