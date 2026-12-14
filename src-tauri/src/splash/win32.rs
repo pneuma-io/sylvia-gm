@@ -2,7 +2,7 @@
 //! loop and a timer, showing the scene's pixels. Text comes from GDI as coverage masks.
 
 use super::paint::Mask;
-use super::scene::{Font, Scene, Typesetter, HEIGHT, WIDTH, ZOOM};
+use super::scene::{Font, Guarded, Typesetter, HEIGHT, WIDTH, ZOOM};
 use super::TITLE;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -156,10 +156,10 @@ fn bitmap_info(width: usize, height: usize) -> BITMAPINFO {
     info
 }
 
-/// The window's frames: the scene and the text it needs. The window paints these, and the
-/// stand-alone preview records exactly these.
+/// The window's frames: the scene (behind its guard) and the text it needs. The window paints
+/// these, and the stand-alone preview records exactly these.
 pub(crate) struct Frames {
-    scene: Scene,
+    scene: Guarded,
     text: GdiText,
 }
 
@@ -172,7 +172,7 @@ impl Frames {
         let scale = scale * ZOOM;
         let mut text = GdiText::new(scale);
         let (width, height) = ((WIDTH * scale).round() as usize, (HEIGHT * scale).round() as usize);
-        let scene = Scene::new(width, height, scale, first_start, seed, &mut text);
+        let scene = Guarded::new(width, height, scale, first_start, seed, &mut text);
         Self { scene, text }
     }
 
@@ -342,6 +342,9 @@ unsafe fn paint(window: HWND) {
             let motion = painter.motion;
             let (width, height) = painter.frames.size();
             let pixels = painter.frames.frame(t, motion);
+            if pixels.len() != width * height {
+                return;
+            }
             let info = bitmap_info(width, height);
             SetDIBitsToDevice(
                 context,

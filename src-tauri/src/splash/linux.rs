@@ -2,7 +2,7 @@
 //! pixels through cairo, redrawn from a GLib timer. Text comes from cairo as coverage masks.
 
 use super::paint::Mask;
-use super::scene::{Font, Scene, Typesetter, HEIGHT, WIDTH, ZOOM};
+use super::scene::{Font, Guarded, Typesetter, HEIGHT, WIDTH, ZOOM};
 use super::TITLE;
 use gtk::prelude::*;
 use gtk::{cairo, gdk, glib};
@@ -73,7 +73,7 @@ fn motion_allowed() -> bool {
 }
 
 struct Painter {
-    scene: Scene,
+    scene: Guarded,
     text: CairoText,
     surface: Option<cairo::ImageSurface>,
     start: Instant,
@@ -86,6 +86,9 @@ impl Painter {
         let t = self.start.elapsed().as_secs_f64();
         let (width, height) = (self.scene.width(), self.scene.height());
         let pixels = self.scene.render(t, self.motion, &mut self.text);
+        if width == 0 || pixels.len() != width * height {
+            return;
+        }
         if self.surface.is_none() {
             self.surface =
                 cairo::ImageSurface::create(cairo::Format::Rgb24, width as i32, height as i32).ok();
@@ -95,7 +98,8 @@ impl Painter {
         if let Ok(mut data) = surface.data() {
             // Rgb24 keeps each pixel as a native-endian 0x00RRGGBB word, as the scene does.
             for (y, row) in pixels.chunks_exact(width).enumerate() {
-                let (line, _) = data[y * stride..y * stride + width * 4].as_chunks_mut::<4>();
+                let Some(line) = data.get_mut(y * stride..y * stride + width * 4) else { break };
+                let (line, _) = line.as_chunks_mut::<4>();
                 for (out, pixel) in line.iter_mut().zip(row) {
                     *out = pixel.to_ne_bytes();
                 }
@@ -141,7 +145,7 @@ pub(super) fn show(first_start: bool) {
     let motion = motion_allowed();
     let mut text = CairoText { scale: f64::from(scale) };
     let (width, height) = ((WIDTH * scale).round() as usize, (HEIGHT * scale).round() as usize);
-    let scene = Scene::new(width, height, scale, first_start, seed, &mut text);
+    let scene = Guarded::new(width, height, scale, first_start, seed, &mut text);
     let painter =
         Rc::new(RefCell::new(Painter { scene, text, surface: None, start: Instant::now(), motion, device }));
 

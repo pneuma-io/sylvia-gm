@@ -10,6 +10,7 @@ use super::paint::{decode_png, ellipse, sparkle, Canvas, Image, Mask, Point, Rgb
 use super::things::{mask, Kind, Masks, Outcome, Throw, ROLL_SECONDS};
 use super::FIRST_START_NOTE;
 use std::f32::consts::{PI, TAU};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 
 /// The scene's size in its own units. The window shows it `ZOOM` times larger at 100% scaling
 /// (720 by 463 pixels).
@@ -1004,6 +1005,85 @@ impl Scene {
     }
 }
 
+/// The scene behind a guard, as the windows use it. The window is decoration: a fault anywhere
+/// in the scene (a panic while setting it up or drawing a frame) must never stop Sylvia
+/// starting, and a panic can't unwind out of the window procedure or GTK's draw callback. After
+/// one, the window shows a plain still frame for good: the background, "Starting Sylvia…" and,
+/// on a first start, the note. Start-up carries on untouched.
+pub(crate) struct Guarded {
+    scene: Option<Scene>,
+    plain: Option<Vec<u32>>,
+    width: usize,
+    height: usize,
+    scale: f32,
+    first_start: bool,
+}
+
+impl Guarded {
+    /// As `Scene::new`.
+    pub(crate) fn new(
+        width: usize,
+        height: usize,
+        scale: f32,
+        first_start: bool,
+        seed: u64,
+        typesetter: &mut dyn Typesetter,
+    ) -> Self {
+        let scene = catch_unwind(AssertUnwindSafe(|| {
+            Scene::new(width, height, scale, first_start, seed, typesetter)
+        }))
+        .ok();
+        Self { scene, plain: None, width, height, scale, first_start }
+    }
+
+    pub(crate) fn width(&self) -> usize {
+        self.width
+    }
+
+    pub(crate) fn height(&self) -> usize {
+        self.height
+    }
+
+    /// As `Scene::render`; always `width` × `height` pixels.
+    pub(crate) fn render(&mut self, t: f64, motion: bool, typesetter: &mut dyn Typesetter) -> &[u32] {
+        let drawn = self.scene.as_mut().is_some_and(|scene| {
+            catch_unwind(AssertUnwindSafe(|| {
+                scene.render(t, motion, typesetter);
+            }))
+            .is_ok()
+        });
+        if drawn {
+            return self.scene.as_ref().map_or(&[][..], |scene| scene.canvas.pixels.as_slice());
+        }
+        self.scene = None;
+        if self.plain.is_none() {
+            self.plain = Some(self.paint_plain(typesetter));
+        }
+        self.plain.as_deref().unwrap_or(&[])
+    }
+
+    /// The plain frame. If even this faults, the bare background colour.
+    fn paint_plain(&self, typesetter: &mut dyn Typesetter) -> Vec<u32> {
+        let (width, height, s) = (self.width, self.height, self.scale);
+        let first_start = self.first_start;
+        catch_unwind(AssertUnwindSafe(|| {
+            let mut canvas = Canvas::new(width, height, s);
+            canvas.fill_all(|_, y| BG_PRIMARY.mix(BG_SECONDARY, y / HEIGHT));
+            let mut centred = |canvas: &mut Canvas, text: &str, font: Font, y: f32, colour: Rgba| {
+                let mask = typesetter.mask(text, font);
+                let left = ((width as f32 - mask.width as f32) / 2.0).round() as i64;
+                canvas.draw_mask(&mask, left, y * s - mask.height as f32 / 2.0, colour);
+            };
+            centred(&mut canvas, "Starting Sylvia…", Font::Message, HEIGHT / 2.0, TEXT_BRIGHT);
+            if first_start {
+                centred(&mut canvas, FIRST_START_NOTE, Font::Note, HEIGHT / 2.0 + 36.0, TEXT_DIM);
+            }
+            canvas.pixels
+        }))
+        .unwrap_or_else(|_| vec![0x000d_1117; width * height])
+    }
+}
+
 fn pose(slot: &Slot, table_time: f32, outcome: Outcome, motion: bool) -> Pose {
     if !motion {
         return Pose { visible: true, lift: 0.0, squash: 0.0, shift: 0.0, shrink: 1.0 };
@@ -1218,5 +1298,172 @@ mod tests {
             openings.insert(order.at(0));
         }
         assert!(openings.len() > 10, "the opening scene hardly varies: {openings:?}");
+    }
+
+    // ---- Whole frames, as the windows draw them ----
+
+    /// Text masks of a plausible size for the text, or awkward ones: none at all, one pixel, or
+    /// far bigger than the window.
+    struct Stub {
+        kind: usize,
+        scale: f32,
+    }
+
+    impl Typesetter for Stub {
+        fn mask(&mut self, text: &str, font: Font) -> Mask {
+            let (width, height) = match self.kind {
+                0 => {
+                    let px = match font {
+                        Font::Message => 22.0,
+                        Font::Note | Font::Number => 13.0,
+                        Font::Result => 24.0,
+                    } * self.scale;
+                    ((text.chars().count() as f32 * px * 0.55) as usize + 6, px as usize + 4)
+                }
+                1 => (0, 0),
+                2 => (1, 1),
+                _ => (5000, 400),
+            };
+            Mask { width, height, coverage: vec![180; width * height] }
+        }
+    }
+
+    /// Display scalings players use.
+    const SCALINGS: [f32; 7] = [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
+
+    /// The scene behind its guard, sized as the windows size it for a display scaling.
+    fn window_scene(display: f32, first_start: bool, seed: u64, text: &mut Stub) -> Guarded {
+        let scale = display * ZOOM;
+        let (width, height) = ((WIDTH * scale).round() as usize, (HEIGHT * scale).round() as usize);
+        Guarded::new(width, height, scale, first_start, seed, text)
+    }
+
+    /// One frame: the right size, and the scene didn't fault (a fault leaves the guard showing
+    /// its plain frame).
+    fn frame(scene: &mut Guarded, t: f64, motion: bool, text: &mut Stub) {
+        let size = scene.width() * scene.height();
+        assert_eq!(scene.render(t, motion, text).len(), size);
+        assert!(scene.scene.is_some(), "the scene faulted at t = {t}, motion {motion}");
+    }
+
+    /// Moments in a pass that land in each phase: the tiles turning, each hero dropping in, the
+    /// boss landing, the throw rolling, at rest with its result, the reaction, each figure leaving.
+    const MOMENTS: [f64; 14] = [0.2, 0.6, 1.05, 1.45, 1.85, 2.35, 2.95, 4.3, 5.6, 5.9, 6.6, 8.45, 8.75, 9.95];
+
+    fn shown_casts(scene: &Guarded) -> Vec<usize> {
+        scene.scene.as_ref().map(|s| s.scenes.shown.clone()).unwrap_or_default()
+    }
+
+    #[test]
+    fn every_cast_renders_through_a_whole_pass_at_every_scaling() {
+        for (n, &display) in SCALINGS.iter().enumerate() {
+            let mut text = Stub { kind: 0, scale: display * ZOOM };
+            let mut scene = window_scene(display, n % 2 == 0, 101 + 7 * n as u64, &mut text);
+            // The first round of passes shows every cast once.
+            for pass in 0..CASTS.len() {
+                let start = pass as f64 * PASS_SECONDS;
+                if display == 1.0 {
+                    for k in 0..40 {
+                        frame(&mut scene, start + f64::from(k) * 0.25, true, &mut text);
+                    }
+                } else {
+                    for moment in MOMENTS {
+                        frame(&mut scene, start + moment, true, &mut text);
+                    }
+                }
+            }
+            let mut shown = shown_casts(&scene);
+            shown.sort_unstable();
+            shown.dedup();
+            assert_eq!(shown.len(), CASTS.len(), "not every cast came up at {display}");
+            // Reduced motion: nothing moves, but the party and the message still change.
+            let mut still = window_scene(display, n % 2 == 1, 202 + n as u64, &mut text);
+            for pass in 0..CASTS.len() {
+                for moment in [0.0, 4.0, 9.9] {
+                    frame(&mut still, pass as f64 * PASS_SECONDS + moment, false, &mut text);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_thrown_object_and_result_renders() {
+        // The two percentile dice are thrown together, so D10Tens covers D10Units.
+        let kinds =
+            [Kind::D6, Kind::D8, Kind::D10Tens, Kind::D12, Kind::D20, Kind::Mahjong, Kind::Coin, Kind::Card];
+        let mut text = Stub { kind: 0, scale: ZOOM };
+        let mut scene = window_scene(1.0, false, 3, &mut text);
+        frame(&mut scene, 0.0, true, &mut text);
+        for kind in kinds {
+            let mut seen = std::collections::HashSet::new();
+            for seed in 0..400u64 {
+                let throw =
+                    Throw::new(kind, seed.wrapping_mul(0x9e37_79b9), seed == 0, THROW_BEGIN, THROW_END);
+                // Each new result once; mahjong tiles have no popup, so the first forty throws.
+                let result = throw.popup.clone().unwrap_or_else(|| format!("tile {seed}"));
+                if (kind == Kind::Mahjong && seed >= 40) || !seen.insert(result) {
+                    continue;
+                }
+                if let Some(s) = scene.scene.as_mut() {
+                    s.throw = Some((0, throw));
+                    s.popup = None;
+                }
+                for moment in [4.3, 5.6, 6.2, 8.95] {
+                    frame(&mut scene, moment, true, &mut text);
+                }
+            }
+            let want = match kind {
+                Kind::D6 => 6,
+                Kind::D8 => 8,
+                Kind::D12 => 12,
+                Kind::D20 => 20,
+                Kind::Coin => 2,
+                Kind::Card => 13,
+                Kind::D10Tens | Kind::D10Units => 50,
+                Kind::Mahjong => 40,
+            };
+            assert!(seen.len() >= want, "{kind:?}: only {} results came up", seen.len());
+        }
+    }
+
+    #[test]
+    fn awkward_text_long_runs_and_both_starts_render() {
+        for kind in 0..4 {
+            for first_start in [false, true] {
+                for start in [0.0, 3600.0, 86_400.0] {
+                    let mut text = Stub { kind, scale: 1.75 * ZOOM };
+                    let mut scene = window_scene(1.75, first_start, 5 + kind as u64, &mut text);
+                    for k in 0..12 {
+                        frame(&mut scene, start + f64::from(k) * 0.83, true, &mut text);
+                    }
+                    frame(&mut scene, start + 11.0, false, &mut text);
+                }
+            }
+        }
+        // A computer that slept for a week with the window up.
+        let mut text = Stub { kind: 0, scale: ZOOM };
+        let mut scene = window_scene(1.0, true, 9, &mut text);
+        frame(&mut scene, 0.0, true, &mut text);
+        frame(&mut scene, 7.0 * 86_400.0, true, &mut text);
+        frame(&mut scene, 7.0 * 86_400.0 + 0.5, false, &mut text);
+    }
+
+    #[test]
+    fn a_fault_in_the_scene_leaves_a_plain_frame() {
+        let mut text = Stub { kind: 0, scale: ZOOM };
+        let mut scene = window_scene(1.0, true, 1, &mut text);
+        // Break the scene as a fault might: the next cast is one that doesn't exist.
+        if let Some(s) = scene.scene.as_mut() {
+            s.scenes.groups.clear();
+            s.scenes.shown = vec![usize::MAX];
+        }
+        let size = scene.width() * scene.height();
+        assert_eq!(scene.render(0.0, true, &mut text).len(), size);
+        assert!(scene.scene.is_none(), "the fault was not caught");
+        let plain = scene.render(1.0, true, &mut text).to_vec();
+        assert_eq!(plain.len(), size);
+        // The plain frame stays: no retry of the scene.
+        assert_eq!(scene.render(2.0, true, &mut text), plain.as_slice());
+        assert!(scene.scene.is_none());
     }
 }
