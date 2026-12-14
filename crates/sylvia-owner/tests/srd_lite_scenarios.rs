@@ -2703,3 +2703,111 @@ fn a_fight_waits_for_its_lead_in_and_a_turn_ending_is_shown() {
     let result = fight_beats("beats-fight");
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// `reply` with a `narrate` call beside its call, carrying `blocks`.
+fn narrated(mut reply: J, blocks: J) -> J {
+    reply["narrate"] = blocks;
+    reply
+}
+
+/// A beat's words as `narrate` blocks: narration, then a hunter the Campaign File has not
+/// recorded, who speaks by the name the player knows.
+fn hunter_speaks() -> J {
+    json!([
+        {"kind": "narration", "text": "A hunter steps out of the trees behind the wolf."},
+        {"kind": "npc_utterance", "speaker_id": "anonymous", "speaker_name": "The hunter",
+         "spoken_words": "Easy. She's mine."}
+    ])
+}
+
+/// [`hunter_speaks`] as the story reads it: the narration, then the speech box.
+const HUNTER_SHOWN: &str =
+    "A hunter steps out of the trees behind the wolf.\n\nThe hunter: Easy. She's mine.";
+
+/// Speech in a beat (`narrate`) is shown with the call it describes: its narration and speech box,
+/// then the result card. The words written beside the call are not shown: the blocks are the
+/// beat's words. The box keeps its label on the next turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn speech_in_a_beat_is_shown_with_its_call() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let close = "The wolf sits at the hunter's heel.";
+    let result = play(json!({
+        "id": "beats-speech", "description": "A narrate call is shown with its call, in place of the words beside it.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I look around.", "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+                {"subject": "tool_results", "path": [1, "result", "status"], "equals": "accepted"}],
+             "replies": [
+                when_shown(narrated(with_words(wolf(), "Words written beside the call."), hunter_speaks()),
+                           json!([])),
+                when_shown(json!({"kind": "narration", "text": close}),
+                           json!([HUNTER_SHOWN, "card: prepare_srd_creature"]))]},
+            {"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [
+                when_shown(json!({"kind": "narration", "text": "The hunter nods to you."}),
+                           json!([HUNTER_SHOWN, "card: prepare_srd_creature", close]))]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A batch with a refused call shows none of its `narrate` words; the close is shown.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_refused_batch_shows_none_of_its_speech() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let refused = narrated(tool("prepare_srd_creature", json!({"creature_id": "wolf-1"})), hunter_speaks());
+    let close = "The trees are quiet.";
+    let result = play(json!({
+        "id": "beats-speech-refused", "description": "A refused batch shows none of its narrate words.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I look around.", "expect": [], "replies": [
+                refused,
+                when_shown(json!({"kind": "narration", "text": close}), json!([]))]},
+            {"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [
+                when_shown(json!({"kind": "narration", "text": "Nothing stirs."}), json!([close]))]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A `narrate` call refused for a speaker the campaign does not know, beside a call that was
+/// carried out: the call stands and its card is shown, the words are not. The GM's `narrate` on
+/// its own then shows them at once.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_refused_speaker_holds_back_only_the_words() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut unknown = hunter_speaks();
+    unknown[1]["speaker_id"] = json!("hunter-nobody-recorded");
+    unknown[1].as_object_mut().unwrap().remove("speaker_name");
+    let close = "The wolf sits at the hunter's heel.";
+    let result = play(json!({
+        "id": "beats-speech-speaker", "description": "A refused speaker holds back only the words.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I look around.", "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+                {"subject": "tool_results", "path": [1, "result", "code"], "equals": "narrate_speaker_unknown"},
+                {"subject": "tool_results", "path": [2, "result", "status"], "equals": "accepted"}],
+             "replies": [
+                narrated(wolf(), unknown),
+                when_shown(tool("narrate", json!({"blocks": hunter_speaks()})),
+                           json!(["card: prepare_srd_creature"])),
+                when_shown(json!({"kind": "narration", "text": close}),
+                           json!(["card: prepare_srd_creature", HUNTER_SHOWN]))]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

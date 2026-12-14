@@ -849,18 +849,22 @@ pub fn entity_speaker_label(continuity: &CampaignContinuityView, speaker_id: &st
 }
 
 /// A saved TALK as the player sees it now: each NPC line that kept its speaker's identity is
-/// labelled from that speaker's current visibility, the identity is dropped, and the fallback
-/// text follows. Other projections, and lines saved without an identity, are left as they are.
+/// labelled from that speaker's current visibility, and the fallback text follows. The identity
+/// stays only while the line shows that speaker's name (the page's portrait slot reads it); a line
+/// labelled [`UNKNOWN_SPEAKER_LABEL`] drops it, so a hidden speaker's identity never shows. Other
+/// projections, and lines saved without an identity, are left as they are.
 pub fn label_current_speakers(projection: &mut PlayerProjection, continuity: &CampaignContinuityView) {
     if projection.kind != PlayerProjectionKind::Talk || projection.provisional {
         return;
     }
     let Some(Json::Array(blocks)) = projection.safe_payload.get_mut("response_blocks") else { return };
     for fields in blocks.iter_mut().filter_map(Json::as_object_mut) {
-        if let Some(Json::String(speaker_id)) = fields.shift_remove("speaker_id") {
-            if let Some(label) = entity_speaker_label(continuity, &speaker_id) {
-                fields.insert("speaker_label".into(), label.into());
-            }
+        let Some(Json::String(speaker_id)) = fields.shift_remove("speaker_id") else { continue };
+        if let Some(label) = entity_speaker_label(continuity, &speaker_id) {
+            fields.insert("speaker_label".into(), label.into());
+        }
+        if fields.get("speaker_label").and_then(Json::as_str) != Some(UNKNOWN_SPEAKER_LABEL) {
+            fields.insert("speaker_id".into(), speaker_id.into());
         }
     }
     // Saved blocks were admitted with their text and a label is never blank, so this holds.
@@ -975,7 +979,7 @@ mod tests {
     }
 
     #[test]
-    fn saved_lines_take_current_labels_without_their_identities() {
+    fn saved_lines_take_current_labels_and_keep_only_shown_identities() {
         let saved = serde_json::json!({
             "text": "Unknown speaker: Welcome.
 
@@ -1001,11 +1005,15 @@ Unknown speaker: Psst.",
         assert_eq!(
             shown.safe_payload["response_blocks"],
             serde_json::json!([
-                {"kind": "npc_dialogue", "speaker_label": "Corwin Pell", "text": "Welcome."},
+                {"kind": "npc_dialogue", "speaker_label": "Corwin Pell", "text": "Welcome.", "speaker_id": "pell"},
                 {"kind": "narration", "text": "The quay is quiet."},
                 {"kind": "npc_dialogue", "speaker_label": "Mara", "text": "Hello."},
                 {"kind": "npc_dialogue", "speaker_label": "Unknown speaker", "text": "Psst."},
             ])
+        );
+        assert!(
+            !serde_json::to_string(&shown.safe_payload).unwrap().contains("smuggler"),
+            "a hidden speaker's identity never shows"
         );
         let text = "Corwin Pell: Welcome.
 

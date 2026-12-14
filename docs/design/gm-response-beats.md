@@ -294,7 +294,7 @@ implementation PR.
 **Not in this change:**
 - word-by-word streaming inside a beat (each beat appears whole when its reply's calls have run; the
   checks above run on whole replies);
-- speech boxes in mid-response beats (the next pull request, section 4);
+- speech boxes in mid-response beats (added by the next pull request: section 12);
 - a Campaign File disposition per beat (section 7);
 - any change to how mechanics commit, to saved campaigns, or to the isolated companion's context.
 
@@ -302,3 +302,50 @@ implementation PR.
 references (sylvia-app, sylvia-store reads); the agent's beats, turn boundaries and texts
 (sylvia-agent); the page's activity line; then the SRD Lite 0.3.33 bump with the one re-seed and
 re-record for all of them.
+
+## 12. Speech in beats
+
+Speech boxes appear live, with the beat that says them, not only at the close.
+
+**How a beat carries speech.** Words written beside calls stay plain narration: free text has no
+reliable speaker. A beat that has speech uses one narrative-state call, `narrate`, whose only
+argument is `blocks`, the same block shape as the close's `revised_player_facing_response`
+(`narration`, `npc_utterance` with `speaker_id`, `speaker_name` and `spoken_words`, `ooc`). It sits
+in the same reply as the calls it describes and is shown under rule 1: when every call in the reply
+is carried out, its blocks are shown, then the calls' results; if any call is refused, nothing is
+shown and the GM writes again. A `narrate` call alone in a reply (talk with no mechanics) is shown
+at once. It records nothing; the close still records the lasting truth of the whole response.
+
+**A refused `narrate` beside calls that were carried out.** The calls stand: a bad speaker never
+undoes or holds back a committed roll. Their result cards are shown, the `narrate` words are not,
+and the refusal says so; the GM sends the words again in a `narrate` call on its own, which is
+shown at once.
+
+**Where it is offered.** In every DM request of a Ruleset campaign that offers the Campaign File
+update, on every route, from the first request, and in every round: GM decision rounds keep it
+while they withhold the Campaign File update. It is a narrative-state tool, so a loader route
+declares it in full and never reaches it through `call_mechanic`. A No Ruleset campaign doesn't
+offer it (section 10). A Retry shows its response once, so a `narrate` there is not shown on its
+own and its result tells the GM to put the words in the final response.
+
+**One form per beat.** If a reply has both words beside its calls and a `narrate` call, the blocks
+are the beat and the words are not shown; the call's result says so. Two `narrate` calls in one
+reply are shown in call order. The close's blocks stay "the part of the response not yet shown".
+
+**Speakers.** Checked at the call, as the close's are, except that nothing is recorded: a
+`speaker_id` is a Campaign Entity or visible participant the campaign knows at that moment, and a
+named NPC the Campaign File has not recorded yet speaks as `anonymous` with `speaker_name`. A box
+keeps the label it was shown with; labels follow current visibility as they do for every saved line.
+
+**Picture slot.** Each speech box starts with an empty `span.speaker-portrait`, with
+`data-speaker-name` (the label the box shows), `data-speaker-id` while the box shows a known
+speaker's name, and `aria-hidden="true"`. A box labelled "Unknown speaker" carries no identity, so a
+hidden speaker's identity never reaches the page. Nothing about portraits goes to the model.
+
+**What the GM is told.** The `narrate` description and one sentence of `response_format_contract`:
+speech in a beat goes in a `narrate` call beside the calls it describes, as the same blocks.
+
+Tests: `sylvia-owner` `srd_lite_scenarios` (`speech_in_a_beat_is_shown_with_its_call`,
+`a_refused_batch_shows_none_of_its_speech`, `a_refused_speaker_holds_back_only_the_words`);
+`sylvia-domain` `saved_lines_take_current_labels_and_keep_only_shown_identities`; `sylvia-app`
+`speaker_labels`; `tests/frontend_python_hosted.test.cjs` (the portrait slot).

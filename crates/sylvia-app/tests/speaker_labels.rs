@@ -120,13 +120,14 @@ async fn earlier_lines_take_the_name_once_the_speaker_is_known() {
     let paged = talks(&player_projection_page(&store, CAMPAIGN, Some(&json!(0))).await.unwrap());
     assert_eq!(paged, saved, "a page shows what the whole projection shows");
 
-    // The GM reveals him: the earlier line now carries his name, in both reads.
+    // The GM reveals him: the earlier line now carries his name, in both reads, and his identity
+    // for the page's portrait slot.
     record_harbourmaster(&store, "pell-known", "player_known").await;
     let named_text = "Corwin Pell: Pell. Harbourmaster.\n\nHe taps the ledger.";
     let named = json!({
         "text": named_text,
         "response_blocks": [
-            {"kind": "npc_dialogue", "speaker_label": "Corwin Pell", "text": "Pell. Harbourmaster."},
+            {"kind": "npc_dialogue", "speaker_id": "harbourmaster-pell", "speaker_label": "Corwin Pell", "text": "Pell. Harbourmaster."},
             {"kind": "narration", "text": "He taps the ledger."},
         ],
     });

@@ -315,7 +315,7 @@ pub fn project_response_blocks(
 
 /// A domain exception as the coded error a caller sees: a refusal in its class, anything else
 /// unexpected.
-fn domain_error(error: sylvia_domain::error::DomainError) -> CodedError {
+pub(crate) fn domain_error(error: sylvia_domain::error::DomainError) -> CodedError {
     error.rejection().unwrap_or_else(|| {
         CodedError::new("internal_error", error.message()).with_error_type(error.python_class())
     })

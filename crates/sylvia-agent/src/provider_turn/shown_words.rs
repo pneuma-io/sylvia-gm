@@ -13,7 +13,7 @@ use crate::provider_session::texts::gm_text;
 pub fn unshown_words_note(state: &ProviderTurnState) -> Option<&'static str> {
     (crate::context_ledger::keeps_words_beside_calls()
         && state.locals.round_has_non_narrative_call
-        && releasable_words(state).is_some())
+        && (releasable_words(state).is_some() || !state.locals.beat_blocks.is_empty()))
     .then(|| gm_text("refused_batch_words"))
 }
 

@@ -187,8 +187,8 @@ impl RulesetTestProvider {
         raised(message)
     }
 
-    /// The body of `generate_stream`, which runs before its one chunk.
-    async fn reply(&self, request: ProviderRequest) -> ProviderResult<ProviderStreamChunk> {
+    /// The body of `generate_stream`, which runs before its chunks: one per call.
+    async fn reply(&self, request: ProviderRequest) -> ProviderResult<Vec<ProviderStreamChunk>> {
         let aliases = self.state().aliases.clone();
         let mut exposed: IndexMap<String, Option<String>> = IndexMap::new();
         for tool in request.tools.iter().flatten() {
@@ -334,11 +334,11 @@ impl RulesetTestProvider {
             // uses it.
             let disposition = aliases_of("update_campaign_file");
             if disposition.is_empty() {
-                return Ok(ProviderStreamChunk {
+                return Ok(vec![ProviderStreamChunk {
                     content: text("text"),
                     finish_reason: Some(PyValue::Text("stop".into())),
                     ..ProviderStreamChunk::default()
-                });
+                }]);
             }
             if disposition.len() != 1 {
                 return Err(self.fail("The narration disposition operation is ambiguous."));
@@ -350,7 +350,19 @@ impl RulesetTestProvider {
             });
             (disposition[0].clone(), arguments)
         };
-        Ok(ProviderStreamChunk {
+        let call = |index: usize, name: &str, arguments: &Json| {
+            let id = match index {
+                0 => format!("scenario-call-{position}"),
+                _ => format!("scenario-call-{position}-{index}"),
+            };
+            serde_json::json!({
+                "index": index,
+                "id": id,
+                "type": "function",
+                "function": {"name": name, "arguments": json::dumps(arguments, Dump::DEFAULT)},
+            })
+        };
+        let mut chunks = vec![ProviderStreamChunk {
             // A tool reply's `text` (Sylvia's own scenarios): the words the model writes beside
             // the call.
             content: if reply.get("kind").and_then(Json::as_str) == Some("tool") {
@@ -358,15 +370,28 @@ impl RulesetTestProvider {
             } else {
                 String::new()
             },
-            tool_call_delta: Some(serde_json::json!({
-                "index": 0,
-                "id": format!("scenario-call-{position}"),
-                "type": "function",
-                "function": {"name": name, "arguments": json::dumps(&arguments, Dump::DEFAULT)},
-            })),
-            finish_reason: Some(PyValue::Text("tool_calls".into())),
+            tool_call_delta: Some(call(0, &name, &arguments)),
             ..ProviderStreamChunk::default()
-        })
+        }];
+        // A tool reply's `narrate` (Sylvia's own scenarios): a `narrate` call with these blocks,
+        // beside the reply's call.
+        if let Some(blocks) =
+            reply.get("narrate").filter(|_| reply.get("kind").and_then(Json::as_str) == Some("tool"))
+        {
+            let narrate = aliases_of("narrate");
+            if narrate.len() != 1 {
+                return Err(self.fail("The scripted narrate call is not uniquely available at this request."));
+            }
+            let arguments = serde_json::json!({"blocks": blocks});
+            chunks.push(ProviderStreamChunk {
+                tool_call_delta: Some(call(1, &narrate[0], &arguments)),
+                ..ProviderStreamChunk::default()
+            });
+        }
+        if let Some(last) = chunks.last_mut() {
+            last.finish_reason = Some(PyValue::Text("tool_calls".into()));
+        }
+        Ok(chunks)
     }
 }
 
@@ -380,10 +405,17 @@ impl Provider for RulesetTestProvider {
         Box::pin(async { Err(raised("Scenario execution requires the ordinary streaming adapter.")) })
     }
 
-    /// `generate_stream`: the next saved reply, as one chunk, after checking the request
+    /// `generate_stream`: the next saved reply, a chunk per call, after checking the request
     /// against its expectations.
     fn generate_stream(&self, request: ProviderRequest) -> ChunkStream<'_> {
-        Box::pin(stream::once(self.reply(request)))
+        use futures_util::StreamExt;
+        Box::pin(stream::once(self.reply(request)).flat_map(|reply| {
+            let chunks: Vec<ProviderResult<ProviderStreamChunk>> = match reply {
+                Ok(chunks) => chunks.into_iter().map(Ok).collect(),
+                Err(error) => vec![Err(error)],
+            };
+            stream::iter(chunks)
+        }))
     }
 
     /// `close()`: no network connection or credential is used.

@@ -1090,6 +1090,8 @@ async fn replay_loop(name: &str, case: &J, skipped: &Mutex<Vec<String>>) {
 
 #[test]
 fn python_test_loops_match_python() {
+    // The loops are 0.4.1's, whose catalog lists no `narrate` (D52, D53).
+    common::use_041_request_shape();
     let mut failures = Vec::new();
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/audit");
     let mut files: Vec<_> = std::fs::read_dir(&folder)
