@@ -33,6 +33,10 @@ pub const CALLABLE_LABEL: &str = "SYLVIA_GM_CALLABLE_TOOLS";
 /// `decision_owner()`: who holds the campaign's model decision now (`"none"`, `"gm"`, ...).
 pub type DecisionOwner = Arc<dyn Fn() -> BoxFuture<'static, CodedResult<String>> + Send + Sync>;
 
+/// What the player's story shows now, oldest first: its words, and each result card as
+/// `card: <tool>` (Sylvia's own scenarios' `shown`), or why it could not be read.
+pub type StoryReader = Arc<dyn Fn() -> BoxFuture<'static, Result<Vec<String>, String>> + Send + Sync>;
+
 #[derive(Default)]
 struct State {
     /// Provider name to Ruleset tool name, from the latest discovery.
@@ -52,6 +56,8 @@ pub struct RulesetTestProvider {
     /// A `stopped` step's signal (Sylvia's own scenarios): where the script ends, the provider
     /// says so here and keeps the turn waiting, as a model still working when the player stops.
     stop_at_end: Option<Arc<tokio::sync::Notify>>,
+    /// What a reply's `shown` expectation reads.
+    story: Option<StoryReader>,
 }
 
 /// The plain exception a scripted reply raises out of the stream (`ScenarioScriptError`, or
@@ -74,21 +80,24 @@ impl RulesetTestProvider {
     /// `RulesetTestProvider(replies, decision_owner=decision_owner)`: the step's saved replies,
     /// copied.
     pub fn new(replies: &[JsonMap], decision_owner: DecisionOwner) -> Arc<Self> {
-        Self::stopping(replies, decision_owner, None)
+        Self::stopping(replies, decision_owner, None, None)
     }
 
-    /// [`Self::new`], with a `stopped` step's signal: a request past the script's end notifies
-    /// `stop_at_end` and then waits for the turn to be stopped.
+    /// [`Self::new`], with a `stopped` step's signal (a request past the script's end notifies
+    /// `stop_at_end` and then waits for the turn to be stopped) and the story a `shown`
+    /// expectation reads.
     pub fn stopping(
         replies: &[JsonMap],
         decision_owner: DecisionOwner,
         stop_at_end: Option<Arc<tokio::sync::Notify>>,
+        story: Option<StoryReader>,
     ) -> Arc<Self> {
         Arc::new(Self {
             replies: replies.to_vec(),
             decision_owner,
             state: Mutex::new(State::default()),
             stop_at_end,
+            story,
         })
     }
 
@@ -233,6 +242,20 @@ impl RulesetTestProvider {
         }
         if listed(expected.get("omits")).iter().any(carried) {
             return Err(self.fail("The request carries text the saved expectation omits."));
+        }
+        // `shown` (Sylvia's own scenarios): the words the player's story shows when the model is
+        // asked for this reply, exactly.
+        if let Some(wanted) = expected.get("shown") {
+            let Some(story) = &self.story else {
+                return Err(self.fail("This scenario cannot read the player's story."));
+            };
+            let shown = story().await.map_err(|message| self.fail(&message))?;
+            let shown = Json::from(shown);
+            if shown != *wanted {
+                return Err(
+                    self.fail(&format!("The player's story shows {shown}, not the saved expectation."))
+                );
+            }
         }
         // `fail` (Sylvia's own scenarios): the model service fails here, ending the turn with an
         // interruption the player can Retry.

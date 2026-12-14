@@ -10,7 +10,7 @@
 
 use super::coverage::{checked_outcomes, is_int};
 use super::plain;
-use super::provider::{DecisionOwner, RulesetTestProvider};
+use super::provider::{DecisionOwner, RulesetTestProvider, StoryReader};
 use crate::builder::is_authority_error;
 use crate::campaign_memory::KnowledgeReference;
 use crate::owner_port::{OpeningReads, TurnOwner};
@@ -591,7 +591,29 @@ async fn play_turn(
     // DM's turn open.
     let stopped = step.get("stopped").filter(|value| value.as_bool() != Some(false)).cloned();
     let stop = stopped.is_some().then(|| Arc::new(tokio::sync::Notify::new()));
-    let scripted = RulesetTestProvider::stopping(&replies, decision_owner, stop.clone());
+    let story_store = store.clone();
+    let story: StoryReader = Arc::new(move || {
+        let store = story_store.clone();
+        Box::pin(async move {
+            let projected = sylvia_app::authority::player_projection::player_projection(&store, CAMPAIGN_ID)
+                .await
+                .map_err(|error| format!("{error:?}"))?;
+            // Words as they read; a result card as `card: <tool>`.
+            Ok(projected
+                .into_iter()
+                .filter(|item| !item.provisional)
+                .filter_map(|item| match item.kind {
+                    PlayerProjectionKind::Talk => item.text,
+                    PlayerProjectionKind::ToolCard => Some(format!(
+                        "card: {}",
+                        item.safe_payload.get("tool_name").and_then(Json::as_str).unwrap_or_default()
+                    )),
+                    _ => None,
+                })
+                .collect())
+        })
+    });
+    let scripted = RulesetTestProvider::stopping(&replies, decision_owner, stop.clone(), Some(story));
     *provider = Some(Arc::clone(&scripted));
     let adapter = Arc::new(
         ProviderSessionAdapter::new(

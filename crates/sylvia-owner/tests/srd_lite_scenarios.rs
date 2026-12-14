@@ -2581,3 +2581,115 @@ fn next_message_contradicting_an_unsettled_beat_keeps_the_beat_and_resolves_from
     ));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// `reply` with the words the model writes beside its call.
+fn with_words(mut reply: J, words: &str) -> J {
+    reply["text"] = json!(words);
+    reply
+}
+
+/// `reply`, checked against what the player's story shows when the model is asked for it: words
+/// as they read, each result card as `card: <tool>`.
+fn when_shown(mut reply: J, shown: J) -> J {
+    reply["expect_request"] = json!({"shown": shown});
+    reply
+}
+
+/// Words beside calls that are all carried out are shown with what they describe, before the
+/// close; the close then follows them (`docs/design/gm-response-beats.md`, sections 2 and 5).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn words_beside_carried_out_calls_are_shown_with_their_results() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let words = "A wolf pads out of the trees.";
+    let close = "It watches you, ears flat.";
+    let result = play(json!({
+        "id": "beats-words-shown", "description": "Words beside a carried-out call are shown at once.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I look around.", "expect": [], "replies": [
+                when_shown(with_words(wolf(), words), json!([])),
+                when_shown(json!({"kind": "narration", "text": close}),
+                           json!([words, "card: prepare_srd_creature"]))]},
+            {"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [
+                when_shown(json!({"kind": "narration", "text": "The wolf does not move."}),
+                           json!([words, "card: prepare_srd_creature", close]))]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Words beside a refused call are never shown, then or later; the close is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn words_beside_a_refused_call_are_never_shown() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let refused =
+        with_words(tool("prepare_srd_creature", json!({"creature_id": "wolf-1"})), "A wolf lunges!");
+    let close = "The trees are quiet.";
+    let result = play(json!({
+        "id": "beats-refused-hidden", "description": "Words beside a refused call are not shown.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I look around.", "expect": [], "replies": [
+                refused,
+                when_shown(json!({"kind": "narration", "text": close}), json!([]))]},
+            {"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [
+                when_shown(json!({"kind": "narration", "text": "Nothing stirs."}), json!([close]))]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A fight's start waits for its lead-in: preparing the wolf and starting the fight (the bard's
+/// turn appearing) show nothing until the GM's first words. Then a turn ending shows what happened
+/// without words: when the bard's turn ends, the wolf's turn is shown before the GM writes again.
+fn fight_beats(id: &str) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let lead_in = "Neri raises her guard as the wolf circles.";
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({
+        "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+        "second_surprised": false, "tie_winner": "first",
+        "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                     body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+    );
+    let led_in = json!([
+        lead_in,
+        "card: prepare_srd_creature",
+        "card: start_combat_encounter_entities",
+        "card: take_dodge_action"
+    ]);
+    let mut turned = led_in.clone();
+    turned.as_array_mut().unwrap().push(json!("card: end_combat_turn"));
+    play(json!({
+        "id": id, "description": "A fight waits for its lead-in; a turn ending is shown.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [{"kind": "gm_turn", "message": "I keep my guard up against the wolf.", "expect": [], "replies": [
+            when_shown(wolf(), json!([])),
+            when_shown(start, json!([])),
+            when_shown(with_words(tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})), lead_in),
+                       json!([])),
+            when_shown(tool("end_combat_turn", json!({})), led_in),
+            when_shown(ends_the_fight(), turned),
+            {"kind": "narration", "text": "The wolf breaks off and slinks away."}
+        ]}]
+    }))
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fight_waits_for_its_lead_in_and_a_turn_ending_is_shown() {
+    let result = fight_beats("beats-fight");
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

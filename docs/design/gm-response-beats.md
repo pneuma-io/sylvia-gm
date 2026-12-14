@@ -196,13 +196,26 @@ acts on another: State plus the unsettled shown beats is the truth until the nex
 them in. Engine-owned facts (hit points, positions, combat, time the Ruleset tracks) are saved at
 commit and need nothing new.
 
-Tests, by name, each through the public session path:
-- `unsettled_beats_are_recorded_by_retry`
-- `unsettled_beats_are_recorded_by_a_redirect_after_stop`
-- `unsettled_beats_are_recorded_by_the_next_message_after_leaving_the_turn`
+A beat counts as recorded once a later response's Campaign File disposition succeeds (updated or
+unchanged, read from that response's saved tool results); a response that merely completes does
+not record it (a Retry that only narrates has no disposition). The words are read from the whole
+session: a Retry's own history ends at its basis, so the Retry is given the whole session for this
+read, and a Retry (which shows no beats itself) is still told the unsettled words.
+
+Tests, by name, each through the public session path (SRD Lite scenarios in
+`crates/sylvia-owner/tests/srd_lite_scenarios.rs`, through the production session loop with a
+scripted model; each checks the next request carries the beat and the control, and that the turn
+after the disposition still has the beat in the story but no control):
+- `unsettled_beats_are_recorded_by_retry` (the model service fails after the beat; the player
+  Retries)
+- `unsettled_beats_are_recorded_by_a_redirect_after_stop` (the failed turn is left with "Stop
+  here", and the player's next message redirects it)
+- `unsettled_beats_are_recorded_by_the_next_message_after_leaving_the_turn` (Stop Session, Resume,
+  then the next message)
 - `next_message_contradicting_an_unsettled_beat_keeps_the_beat_and_resolves_from_it` (the beat
-  said "you are on the road"; the player writes "I stay in the village": the GM treats the road as
-  where they are, and its disposition records the road and then the player's new action)
+  said "you are on the road"; the player writes "I stay in the village": the GM is given both,
+  with the road as established fact to resolve the message from, and the road stays in the story.
+  What a real model then writes is checked in the live run, not by a scripted reply)
 
 ## 8. How the GM produces a beat
 
