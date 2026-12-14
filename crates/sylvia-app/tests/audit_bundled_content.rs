@@ -94,7 +94,8 @@ fn repeated_library_reads_reuse_validation_and_return_owned_choices() {
 }
 
 /// Every ready-made character Sylvia ships (the Rift party template, the ready campaigns' parties,
-/// the SRD starters and the Plans' authored Character Files) starts with a usable active weapon
+/// the SRD starters, the Plans' authored Character Files, and the characters inside every shipped
+/// campaign package, which a campaign started from that Plan reads) starts with a usable active weapon
 /// set (#952): its main hand is a carried weapon of the set's kind, its off hand is empty, a
 /// carried shield beside a one-handed weapon, or the same two-handed weapon, and a ranged set has
 /// ammunition. A filled inactive set obeys the same rules.
@@ -126,7 +127,8 @@ fn every_shipped_ready_made_character_has_a_usable_active_weapon_set() {
             }
         }
     }
-    for (index, character) in read(campaign.join("srd-starters.json")).as_array().unwrap().iter().enumerate() {
+    for (index, character) in read(campaign.join("srd-starters.json")).as_array().unwrap().iter().enumerate()
+    {
         characters.push((format!("SRD starter {index} ({})", character["id"]), character.clone()));
     }
     for plan in std::fs::read_dir(root.join("campaign-plans")).unwrap() {
@@ -143,14 +145,31 @@ fn every_shipped_ready_made_character_has_a_usable_active_weapon_set() {
             }
         }
     }
-    assert!(characters.len() >= 20, "the shipped ready-made characters were found");
+    // Each shipped campaign package: its Setting's Character Files and the player archetypes of
+    // a party template it carries, as a campaign started from it reads them.
+    for plan in std::fs::read_dir(root.join("campaign-plans")).unwrap() {
+        let path = plan.unwrap().path().join("setting.sylvia-gm-package");
+        let Ok(archive) = std::fs::read(&path) else { continue };
+        let package = path.display().to_string();
+        for (file, value) in setting_json_files(&archive) {
+            if file.ends_with("/party-template.json") {
+                for (index, character) in value["player_archetypes"].as_array().unwrap().iter().enumerate() {
+                    characters.push((format!("{package}: {file} archetype {index}"), character.clone()));
+                }
+            } else if file.starts_with("characters/") && value["entity_state"].get("inventory").is_some() {
+                characters.push((format!("{package}: {file}"), value));
+            }
+        }
+    }
+    assert!(characters.len() >= 40, "the shipped ready-made characters were found");
 
     for (label, character) in &characters {
         let state = &character["entity_state"];
         let sets = &state["weapon_sets"];
         let inventory: Vec<&str> =
             state["inventory"].as_array().unwrap().iter().filter_map(Json::as_str).collect();
-        let active = sets["active_set"].as_str().unwrap_or_else(|| panic!("{label} has no active weapon set"));
+        let active =
+            sets["active_set"].as_str().unwrap_or_else(|| panic!("{label} has no active weapon set"));
         assert!(matches!(active, "melee" | "ranged"), "{label}: active set {active}");
         assert!(sets[active]["main_hand"].is_string(), "{label}: the active {active} set is empty");
         for kind in ["melee", "ranged"] {
@@ -180,4 +199,38 @@ fn every_shipped_ready_made_character_has_a_usable_active_weapon_set() {
             }
         }
     }
+}
+
+/// The JSON files of a campaign package's Campaign Setting, by their path in the Setting.
+fn setting_json_files(archive: &[u8]) -> Vec<(String, Json)> {
+    use sylvia_domain::package_archive::zipfile::ZipArchive;
+    let zip = ZipArchive::open(archive).unwrap_or_else(|error| panic!("a package: {}", error.message()));
+    let member = |name: &str| -> Vec<u8> {
+        let info =
+            zip.infos().iter().find(|info| info.filename == name).unwrap_or_else(|| panic!("no {name}"));
+        let mut raw = Vec::new();
+        zip.read_chunks(info, 1 << 20, |chunk| {
+            raw.extend_from_slice(chunk);
+            Ok::<(), ()>(())
+        })
+        .unwrap_or_else(|_| panic!("{name} could not be read"));
+        raw
+    };
+    let manifest: Json = serde_json::from_slice(&member("manifest.json")).unwrap();
+    let mut files = Vec::new();
+    for package in manifest["packages"].as_array().unwrap() {
+        if package["content_kind"] != "campaign_setting" {
+            continue;
+        }
+        let id = package["id"].as_str().unwrap();
+        for file in package["files"].as_array().unwrap() {
+            let path = file["path"].as_str().unwrap();
+            if path.ends_with(".json") {
+                let value = serde_json::from_slice(&member(&format!("packages/{id}/{path}")))
+                    .unwrap_or_else(|error| panic!("{id}/{path} is not JSON: {error}"));
+                files.push((path.to_owned(), value));
+            }
+        }
+    }
+    files
 }

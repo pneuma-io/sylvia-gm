@@ -13,6 +13,16 @@
 //! The authored Plan (everything but `revision` and `bindings`), its Markdown and the owned
 //! Setting's files must come out unchanged, or the refresh stops. Plans already bound to the
 //! current SRD Lite are left alone, so on an unchanged checkout nothing is written.
+//!
+//! Two kinds of owned Setting file have a source in the repository, and a Plan whose saved copy
+//! is behind its source is refreshed too, even when its binding is current. Before step 1 its
+//! saved snapshot is remade with only those files updated:
+//!
+//! - a file under the Plan's own `setting-files/` (its authored characters) replaces the
+//!   Setting's copy whole;
+//! - in the Rift party template, a player archetype with no weapon chosen takes the weapon sets
+//!   of the same archetype in `app-data/campaign/the-rift-awakening.json`. Nothing else in a
+//!   saved template changes, so a Plan keeps the template it was made with.
 
 use crate::fail;
 use crate::util::{error, read, read_text, write, Result, TempDir};
@@ -22,6 +32,7 @@ use std::path::Path;
 use sylvia_app::bundled_campaign_plans::read_plan_catalogue;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::campaign_plan_sources::campaign_plan_sources;
+use sylvia_app::package_materialization::{materialize_package_archive, NormalizedPackageDraft};
 use sylvia_app::plan_snapshot::validate_plan_snapshot;
 use sylvia_app::plan_snapshot_materializer::materialize_plan_snapshot_draft;
 use sylvia_domain::package_archive::admit_package_archive;
@@ -91,6 +102,130 @@ fn setting(snapshot: &[u8]) -> Result<(Value, BTreeMap<String, Vec<u8>>)> {
     Ok((record, files))
 }
 
+const PARTY_TEMPLATE: &str = "campaigns/the-rift-awakening/party-template.json";
+const RIFT_SOURCE: &str = "app-data/campaign/the-rift-awakening.json";
+
+/// `data` with each CRLF read as LF.
+fn lf(data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(data.len());
+    for (index, byte) in data.iter().enumerate() {
+        if *byte != b'\r' || data.get(index + 1) != Some(&b'\n') {
+            out.push(*byte);
+        }
+    }
+    out
+}
+
+/// A Plan's authored `setting-files/`, by their path in the Setting.
+fn authored_setting_files(directory: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
+    fn walk(base: &Path, at: &Path, found: &mut BTreeMap<String, Vec<u8>>) -> Result<()> {
+        let entries = std::fs::read_dir(at).map_err(|e| error(format!("{}: {e}", at.display())))?;
+        for entry in entries {
+            let path = entry.map_err(|e| error(format!("{}: {e}", at.display())))?.path();
+            if path.is_dir() {
+                walk(base, &path, found)?;
+                continue;
+            }
+            let relative = path.strip_prefix(base).map_err(|e| error(format!("{}: {e}", path.display())))?;
+            let parts: Vec<String> =
+                relative.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect();
+            found.insert(parts.join("/"), lf(&read(&path)?));
+        }
+        Ok(())
+    }
+    let base = directory.join("setting-files");
+    let mut found = BTreeMap::new();
+    if base.is_dir() {
+        walk(&base, &base, &mut found)?;
+    }
+    Ok(found)
+}
+
+/// Whether a character's weapon sets choose no weapon.
+fn no_weapon_chosen(sets: &Value) -> bool {
+    ["melee", "ranged"].iter().all(|set| sets[*set]["main_hand"].is_null())
+}
+
+/// The saved party template with each unchosen player archetype's weapon sets taken from its
+/// source, or `None` when nothing changes.
+fn template_update(root: &Path, saved: &[u8]) -> Result<Option<Vec<u8>>> {
+    let mut template: Value =
+        serde_json::from_slice(saved).map_err(|e| error(format!("{PARTY_TEMPLATE}: {e}")))?;
+    if canonical_json_bytes(&template) != saved {
+        fail!("{PARTY_TEMPLATE} is not saved in canonical form");
+    }
+    let source: Value = serde_json::from_slice(&read(&root.join(RIFT_SOURCE))?)
+        .map_err(|e| error(format!("{RIFT_SOURCE}: {e}")))?;
+    let mut changed = false;
+    for archetype in template["player_archetypes"].as_array_mut().into_iter().flatten() {
+        let sets = &archetype["entity_state"]["weapon_sets"];
+        if !sets.is_object() || !no_weapon_chosen(sets) {
+            continue;
+        }
+        let chosen = source["player_archetypes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|candidate| candidate["id"] == archetype["id"])
+            .map(|candidate| candidate["entity_state"]["weapon_sets"].clone())
+            .filter(|sets| sets.is_object() && !no_weapon_chosen(sets));
+        if let Some(chosen) = chosen {
+            archetype["entity_state"]["weapon_sets"] = chosen;
+            changed = true;
+        }
+    }
+    Ok(changed.then(|| canonical_json_bytes(&template)))
+}
+
+/// The owned Setting files whose repository source is ahead of the saved snapshot's copies.
+fn setting_updates(
+    root: &Path,
+    id: &str,
+    saved: &BTreeMap<String, Vec<u8>>,
+) -> Result<BTreeMap<String, Vec<u8>>> {
+    let mut updates: BTreeMap<String, Vec<u8>> = authored_setting_files(&root.join(PLANS).join(id))?
+        .into_iter()
+        .filter(|(path, data)| saved.get(path) != Some(data))
+        .collect();
+    if let Some(template) = saved.get(PARTY_TEMPLATE) {
+        if let Some(updated) = template_update(root, template)? {
+            updates.insert(PARTY_TEMPLATE.to_owned(), updated);
+        }
+    }
+    Ok(updates)
+}
+
+/// The snapshot remade from its own packages, with the Setting's `updates` in place of its copies.
+fn updated_snapshot(snapshot: &[u8], updates: &BTreeMap<String, Vec<u8>>) -> Result<Vec<u8>> {
+    let manifest: Value = serde_json::from_slice(&member(snapshot, "manifest.json")?)
+        .map_err(|e| error(format!("snapshot manifest: {e}")))?;
+    let format = manifest["format"].as_i64().ok_or_else(|| error("snapshot manifest has no format"))?;
+    let mut drafts = Vec::new();
+    for row in manifest["packages"].as_array().into_iter().flatten() {
+        let id = row["id"].as_str().unwrap_or_default().to_owned();
+        let setting = row["content_kind"] == "campaign_setting";
+        let mut payloads = Vec::new();
+        for file in row["files"].as_array().into_iter().flatten() {
+            let path = file["path"].as_str().unwrap_or_default().to_owned();
+            let data = match updates.get(&path).filter(|_| setting) {
+                Some(updated) => updated.clone(),
+                None => member(snapshot, &format!("packages/{id}/{path}"))?,
+            };
+            payloads.push((path, data));
+        }
+        if setting {
+            let missing: Vec<&String> =
+                updates.keys().filter(|path| !payloads.iter().any(|(name, _)| name == *path)).collect();
+            if !missing.is_empty() {
+                fail!("the saved Setting has no {missing:?} to update");
+            }
+        }
+        let record = row.as_object().cloned().ok_or_else(|| error("snapshot package record"))?;
+        drafts.push(NormalizedPackageDraft::new(record, payloads, format));
+    }
+    Ok(materialize_package_archive(&drafts).map_err(domain_error("remaking the snapshot"))?.archive)
+}
+
 /// Reuses an installed candidate with the same closure, or installs it.
 fn install(store: &AuthorityStore, snapshot: &[u8]) -> Result<PackageCandidate> {
     let admitted = admit_package_archive(snapshot).map_err(domain_error("admitting a snapshot"))?;
@@ -131,10 +266,19 @@ pub(super) fn refresh(root: &Path, check: bool) -> Result<Vec<Rebound>> {
         serde_json::from_slice(&read(&root.join("rulesets/srd-lite/package-record.json"))?)
             .map_err(|e| error(format!("package-record.json: {e}")))?;
     let current_sha = current_record["content_sha256"].as_str().unwrap_or_default().to_owned();
-    let stale: Vec<(String, Value)> = lite_plans(root)?
-        .into_iter()
-        .filter(|(_, payload)| payload["bindings"]["ruleset"]["content_sha256"] != current_sha.as_str())
-        .collect();
+    let mut stale: Vec<(String, Value)> = Vec::new();
+    let mut updates: BTreeMap<String, BTreeMap<String, Vec<u8>>> = BTreeMap::new();
+    for (id, payload) in lite_plans(root)? {
+        let (_, saved) = setting(&read(&root.join(PLANS).join(&id).join("setting.sylvia-gm-package"))?)?;
+        let behind = setting_updates(root, &id, &saved)?;
+        let bound = payload["bindings"]["ruleset"]["content_sha256"] == current_sha.as_str();
+        if !behind.is_empty() {
+            updates.insert(id.clone(), behind);
+        } else if bound {
+            continue;
+        }
+        stale.push((id, payload));
+    }
     if check || stale.is_empty() {
         return Ok(stale
             .into_iter()
@@ -160,7 +304,15 @@ pub(super) fn refresh(root: &Path, check: bool) -> Result<Vec<Rebound>> {
         let readable = read_text(&directory.join("plan.md"))?;
         let old_plan = validate_plan_snapshot(&old_snapshot, &original, &readable)
             .map_err(domain_error(&format!("{id}: the saved Plan")))?;
-        let retained = install(&store, &old_snapshot)?;
+        let source_snapshot = match updates.get(&id) {
+            Some(files) => {
+                let names: Vec<&str> = files.keys().map(String::as_str).collect();
+                println!("updating {id}: {}", names.join(", "));
+                updated_snapshot(&old_snapshot, files)?
+            }
+            None => old_snapshot.clone(),
+        };
+        let retained = install(&store, &source_snapshot)?;
         let setting_id = original["bindings"]["campaign_setting"]["id"].as_str().unwrap_or_default();
         let authority = campaign_plan_sources(&store, retained.package_lock(), Some(setting_id))
             .map_err(store_error(&format!("{id}: the Plan's sources")))?
@@ -171,6 +323,14 @@ pub(super) fn refresh(root: &Path, check: bool) -> Result<Vec<Rebound>> {
         let mut payload = original.clone();
         let revision = original["revision"].as_i64().ok_or_else(|| error(format!("{id}: no revision")))?;
         payload["revision"] = json!(revision + 1);
+        if updates.contains_key(&id) {
+            // The draft names the Setting it is made from: the saved one with its updated files.
+            payload["bindings"] = json!({
+                "ruleset": Value::Object(authority.ruleset.as_payload()),
+                "campaign_setting": Value::Object(authority.setting.as_payload()),
+                "package_closure_sha256": authority.closure_sha256,
+            });
+        }
         write(&draft.join("plan.json"), canonical_json_bytes(&payload))?;
         write(&draft.join("plan.md"), readable.as_bytes())?;
         write(
@@ -189,7 +349,7 @@ pub(super) fn refresh(root: &Path, check: bool) -> Result<Vec<Rebound>> {
         if preserved != original || result.plan.readable_markdown != readable.trim() {
             fail!("{id}: the authored Plan changed");
         }
-        let (old_record, old_files) = setting(&old_snapshot)?;
+        let (old_record, old_files) = setting(&source_snapshot)?;
         let (new_record, new_files) = setting(&result.archive)?;
         if old_files != new_files {
             fail!("{id}: the owned Setting's files changed and need explicit adaptation");

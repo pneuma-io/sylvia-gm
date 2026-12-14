@@ -142,8 +142,11 @@ After editing it:
    after that archive passes the full runtime validation a pinned launch skips.
 3. `cargo xtask srd-lite rebind`. This rebinds every bundled Lite Plan to the new SRD Lite
    through the Builder's snapshot path (each Plan's revision goes up by one; its authored
-   content and owned Setting must come out unchanged). It then re-pins the two things that
-   follow the shipped Plans:
+   content and owned Setting must come out unchanged). A Plan whose owned Setting is behind
+   its sources is rebuilt too, with only those files updated first: a Character File under the
+   Plan's `setting-files/` replaces the Setting's copy, and a Rift party template archetype with
+   no weapon chosen takes its weapon sets from `app-data/campaign/the-rift-awakening.json`. It
+   then re-pins the two things that follow the shipped Plans:
    - the ready campaigns;
    - the Builder's worked examples and their compiled-in copies.
 
