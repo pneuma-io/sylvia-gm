@@ -27,8 +27,13 @@
     window.SylviaCampaignIndex;
   const { publishPanelWorkspace } = window.SylviaGamePanels;
   const { sequenceLanes } = window.SylviaActionQueue;
-  const { narrationNoticeKey, narrationNotices, renderBuilderSession, renderPlayerProjection } =
-    window.SylviaSessionRender;
+  const {
+    narrationNoticeKey,
+    narrationNotices,
+    renderBuilderSession,
+    renderChangedPlayerProjection,
+    renderPlayerProjection,
+  } = window.SylviaSessionRender;
   const { refreshSessionInputAdmission } = window.SylviaCampaignActions;
   // Defined in scripts that load after this one: looked up when called.
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
@@ -591,7 +596,7 @@
           }
         }
         if (selectedActivityMatches(activity)) {
-          await renderPlayerProjection(activity.campaignId, activity.sessionId);
+          await renderChangedPlayerProjection(activity.campaignId, activity.sessionId);
           refreshActivityControls(activity);
         }
       } catch {

@@ -23,13 +23,14 @@ pub type CancelHandle = Box<dyn FnMut() + Send>;
 /// What the player has been shown of a live attempt (its presentation point): the canonical
 /// sequence and campaign revision shown, and the campaign's panels captured at that revision with
 /// the shot effects since the attempt began (`start_revision`). `panels` is `None` when the
-/// capture failed, and the player then reads the panels as they are.
+/// capture failed, and the player then reads the panels as they are. Each capture is its own
+/// allocation, so the player's page sees a new one as a change without comparing the panels.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Presentation {
     pub sequence: i64,
     pub revision: i64,
     pub start_revision: i64,
-    pub panels: Option<Json>,
+    pub panels: Option<std::sync::Arc<Json>>,
 }
 
 /// One live or terminal narration attempt.
@@ -162,10 +163,16 @@ impl NarrationState {
         *self.disconnect_grace_seconds.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Run `f` under the narration lock.
+    /// Run `f` under the narration lock. A change to what the player's reads show of this state
+    /// tells the page to read again ([`crate::display_changes::bump_campaign`]).
     pub fn with<R>(&self, f: impl FnOnce(&mut NarrationInner) -> R) -> R {
         let mut inner = self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        f(&mut inner)
+        let before = shown(&inner);
+        let result = f(&mut inner);
+        if shown(&inner) != before {
+            crate::display_changes::bump_campaign();
+        }
+        result
     }
 
     /// The presentation point of the campaign's live attempt, if one holds what the player sees.
@@ -181,13 +188,15 @@ impl NarrationState {
     }
 
     /// The campaign's pending tools, then the prose of its live attempts that have a channel and a
-    /// buffer.
+    /// buffer. While a live attempt holds the campaign's presentation point its mechanics are not
+    /// shown yet, so neither are their pending tools.
     pub fn provisional_projection(&self, campaign_id: &str) -> Vec<PlayerProjection> {
         self.with(|inner| {
+            let held = holds_point(inner, campaign_id);
             let pending = inner
                 .pending_tools
                 .iter()
-                .filter(|((item_campaign_id, _), _)| item_campaign_id == campaign_id)
+                .filter(|((item_campaign_id, _), _)| item_campaign_id == campaign_id && !held)
                 .map(|(_, item)| item.clone());
             let prose = inner
                 .attempts
@@ -315,6 +324,40 @@ impl NarrationState {
     pub fn inspector_traces(&self) -> Vec<Json> {
         self.with(|inner| inner.inspector_trace.clone())
     }
+}
+
+/// Whether a live attempt holds the campaign's presentation point.
+fn holds_point(inner: &NarrationInner, campaign_id: &str) -> bool {
+    inner.attempts.iter().any(|(_, attempt)| {
+        attempt.campaign_id == campaign_id && !attempt.terminal && attempt.presented.is_some()
+    })
+}
+
+/// A digest of everything the player's reads take from the narration state: each pending tool a
+/// held point does not hide, and each attempt's identity, whether it has ended, its prose channel
+/// and buffer, and its presentation point (a new panels capture by its allocation). See `player_projection::live` and
+/// `campaign_panels::presented_campaign_panels` in `sylvia-app`.
+fn shown(inner: &NarrationInner) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut digest = std::hash::DefaultHasher::new();
+    for (key, item) in &inner.pending_tools {
+        if !holds_point(inner, &key.0) {
+            (key, format!("{item:?}")).hash(&mut digest);
+        }
+    }
+    for (key, attempt) in &inner.attempts {
+        (key, &attempt.campaign_id, &attempt.attempt_id, attempt.terminal).hash(&mut digest);
+        (format!("{:?}", attempt.channel), &attempt.buffer).hash(&mut digest);
+        attempt
+            .presented
+            .as_ref()
+            .map(|point| {
+                let panels = point.panels.as_ref().map(|panels| std::sync::Arc::as_ptr(panels) as usize);
+                (point.sequence, point.revision, point.start_revision, panels)
+            })
+            .hash(&mut digest);
+    }
+    digest.finish()
 }
 
 /// Replace only the usage of the exchange's latest saved response, keeping its place; with only its

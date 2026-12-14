@@ -261,7 +261,7 @@ pub async fn presented_campaign_panels(
     after_revision: Option<&Json>,
 ) -> Result<Json, ActionError> {
     if let Some(panels) = store.narration().presentation(campaign_id).and_then(|point| point.panels) {
-        return Ok(panels);
+        return Ok(std::sync::Arc::unwrap_or_clone(panels));
     }
     campaign_panels(store, campaign_id, after_revision).await.map(Json::from)
 }

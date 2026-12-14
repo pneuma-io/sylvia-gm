@@ -79,6 +79,7 @@ methods! {
     CampaignPanels = "campaign_panels" [webui diagnostics],
     CampaignPortraits = "campaign_portraits" [webui diagnostics],
     PortraitImage = "portrait_image" [webui],
+    DisplayChanges = "display_changes" [webui diagnostics],
     ActionSequence = "action_sequence" [webui diagnostics],
     ComposeActionSequence = "compose_action_sequence" [webui diagnostics],
     ExecuteActionSequence = "execute_action_sequence" [webui diagnostics],

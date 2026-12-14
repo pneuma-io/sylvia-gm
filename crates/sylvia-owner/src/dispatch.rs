@@ -48,6 +48,7 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::CampaignPanels => actions::handle_campaign_panels(context, parse(params)?).await,
         M::CampaignPortraits => portraits::handle_campaign_portraits(context, parse(params)?).await,
         M::PortraitImage => portraits::handle_portrait_image(context, parse(params)?).await,
+        M::DisplayChanges => sessions::reads::handle_display_changes(context, parse(params)?).await,
         M::ActionSequence => actions::handle_action_sequence(context, parse(params)?).await,
         M::ComposeActionSequence => actions::handle_compose_action_sequence(context, parse(params)?).await,
         M::ExecuteActionSequence => actions::handle_execute_action_sequence(context, parse(params)?).await,

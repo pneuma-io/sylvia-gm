@@ -17,6 +17,32 @@ pub(crate) async fn handle_resume_agent_session(ctx: &DispatchContext, p: Sessio
     Ok(crate::commands::builder::session_record_value(&record))
 }
 
+params! { pub(crate) struct DisplayChanges { campaign_id: String, session_id: String } }
+
+/// What the player's page checks before reading again while a response runs, without waiting for
+/// the store: the store's change counters (`sylvia_store::display_changes`), whether a live GM
+/// response holds the campaign's presentation point (changes behind it do not show), and the
+/// session loop's live parts of the history read, which the page takes from here.
+pub(crate) async fn handle_display_changes(ctx: &DispatchContext, p: DisplayChanges) -> CodedResult<Json> {
+    // Before the live parts: a change after this read shows at the next check.
+    let changes = sylvia_store::display_changes::display_changes();
+    let session_loop = &ctx.campaign_loop;
+    let live = serde_json::json!({
+        "run": session_loop.run_state(&p.session_id),
+        "activity_progress": session_loop.activity_progress(&p.session_id).await?,
+        "context_status_hint": session_loop.context_status_hint(&p.session_id),
+        "provisional": session_loop.provisional_session_projection(&p.session_id),
+    });
+    Ok(serde_json::json!({
+        "epoch": changes.epoch,
+        "messages": changes.messages,
+        "campaign": changes.campaign,
+        "gated": changes.gated,
+        "held": ctx.store.narration().presentation(&p.campaign_id).is_some(),
+        "live": live,
+    }))
+}
+
 /// A history page's `before_sequence` or `limit`, as the store reads it: an integer (not a
 /// bool) passes as itself; anything else is given a value the store refuses. An integer beyond
 /// 64 bits keeps its sign: a positive cursor past every sequence reads from the end, a limit past

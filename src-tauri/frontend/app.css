@@ -1906,6 +1906,11 @@ html[data-host-platform='linux']
   white-space: pre-wrap;
   font: 0.76rem/1.5 var(--font-mono);
 }
+@media (prefers-reduced-motion: reduce) {
+  .story-card {
+    animation: none;
+  }
+}
 @keyframes fadeIn {
   from {
     opacity: 0;
