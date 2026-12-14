@@ -235,10 +235,11 @@ impl RulesetTestProvider {
             .messages
             .iter()
             .rposition(|message| message.get("role").and_then(Json::as_str) == Some("user"));
+        let messages = request.messages.as_slice();
         let carried_from = |start: usize| {
             move |item: &Json| {
                 item.as_str().is_some_and(|wanted| {
-                    request.messages[start..].iter().any(|message| {
+                    messages[start..].iter().any(|message| {
                         message
                             .get("content")
                             .map(python_text)
