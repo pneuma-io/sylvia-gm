@@ -60,8 +60,15 @@ for (const retry of [false, true]) {
       assert.equal(await page.locator('#recovery-confirm').isVisible(), false);
       assert.equal(await page.getByRole('button', { name: 'Review recovery and restart', exact: true }).evaluate(node => node === document.activeElement), true);
       // The recovery page tells the host once that it has painted, so the starting window can close.
+      // It does so two animation frames after the page is loaded and visible, which can come after
+      // the checks above, so wait for it (then a moment more, so a second one would be seen).
+      const painted = () => calls.filter(command => command === 'main_window_painted').length;
+      for (const deadline = Date.now() + 10_000; painted() === 0 && Date.now() < deadline;) {
+        await page.waitForTimeout(50);
+      }
+      await page.waitForTimeout(250);
       assert.deepEqual(calls.filter(command => command !== 'main_window_painted'), ['desktop_update_recovery_state']);
-      assert.equal(calls.filter(command => command === 'main_window_painted').length, 1);
+      assert.equal(painted(), 1);
       await page.close();
     } finally { await browser.close(); }
   });
