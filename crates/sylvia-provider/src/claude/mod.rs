@@ -29,9 +29,9 @@ use crate::types::{
 use futures_util::StreamExt;
 use process::{
     continuation, documented_context_window, find_runtime, kept_processes, native_environment,
-    process_setting, runtime_version, ClaudeConnection, ContinuationError, ContinuationMismatch, Delivery,
+    process_setting, step_version, ClaudeConnection, ContinuationError, ContinuationMismatch, Delivery,
     KeptProcess, KeptState, RuntimeEvent, DOCUMENTED_CONTEXT_WINDOW_AT, KEPT_SESSION, PERSISTENT,
-    PROCESS_SWITCH,
+    PROCESS_SWITCH, VERSION_CHECK_LIMIT,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -746,10 +746,13 @@ impl ClaudeProvider {
             return Err(ProviderError::new(
                 ErrorKind::Connection,
                 "Set up Claude Code for Sylvia in Settings > Accounts, then try again.",
-            ));
+            )
+            .at_local_runtime());
         };
+        // Once per unchanged executable, not before every step; a check that does not answer in
+        // time is not a connection failure, so the step goes ahead and the start decides (#967).
         let (checked, home) = (executable.clone(), self.home.clone());
-        tokio::task::spawn_blocking(move || runtime_version(&checked, &home))
+        tokio::task::spawn_blocking(move || step_version(&checked, &home, VERSION_CHECK_LIMIT))
             .await
             .map_err(|error| local(error.to_string()))??;
         std::fs::create_dir_all(&self.home).map_err(|error| local(error.to_string()))?;

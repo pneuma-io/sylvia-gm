@@ -102,6 +102,10 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
         "The selected model was not found or is unavailable to this connection. \
          Check the model selection in Settings. Saved work is kept."
             .into()
+    } else if is(ErrorKind::Connection) && error.local_runtime {
+        // A runtime on this machine (Claude Code) that could not be found, checked or started:
+        // its own sentence says what happened and what to do; it is not a network problem (#967).
+        format!("{} Saved work is kept.", error.message.trim_end())
     } else if is(ErrorKind::Connection) && error.local_server {
         // Only a connection to a model server on this machine or its network (#261).
         LOCAL_CONNECTION_MESSAGE.into()

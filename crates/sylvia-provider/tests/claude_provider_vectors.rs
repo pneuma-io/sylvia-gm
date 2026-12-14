@@ -397,6 +397,42 @@ async fn dropped_step(case: &Value, now: &str) {
     println!("case dropped-step ... ok");
 }
 
+/// #967: a `claude --version` that takes longer than the check's limit does not end the step as
+/// "could not connect"; the step goes ahead and the stand-in answers it.
+async fn slow_version_check(case: &Value, now: &str) {
+    let home = resolve_path(&folder("slow-version")).join("claude-runtime");
+    let install = home.join("install").join("2.1.322");
+    std::fs::create_dir_all(&install).unwrap();
+    std::fs::copy(std::env::current_exe().unwrap(), install.join(process::executable_name())).unwrap();
+    std::fs::write(home.join("standin.json"), json!({"runs": case["runs"]}).to_string()).unwrap();
+    std::fs::create_dir_all(home.join("profile")).unwrap();
+    let over_limit = process::VERSION_CHECK_LIMIT + std::time::Duration::from_secs(2);
+    std::fs::write(home.join("profile").join("version-delay-ms"), over_limit.as_millis().to_string())
+        .unwrap();
+    let mut model =
+        ModelInfo::new("claude_runtime/claude-opus-5-5", "Opus", "Claude", "claude_runtime", "subscription");
+    model.transport = transport::CLAUDE_CODE.into();
+    let clock = now.to_owned();
+    let provider =
+        ClaudeProvider::new(&home, model).with_ids(Box::new(|| [9; 16]), Box::new(move || clock.clone()));
+    let spec = &case["steps_in"][0];
+    let mut request = ProviderRequest::new(spec["messages"].as_array().unwrap().clone());
+    request.tools = spec["tools"].as_array().cloned();
+    let mut stream = provider.generate_stream(request);
+    let mut content = String::new();
+    while let Some(item) = futures_util::StreamExt::next(&mut stream).await {
+        match item {
+            Ok(chunk) => content.push_str(&chunk.content),
+            Err(failure) => panic!("the slow version check ended the step: {}", failure.message),
+        }
+    }
+    drop(stream);
+    provider.close().await;
+    assert!(!content.is_empty(), "the step answered");
+    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+    println!("case slow-version-check ... ok");
+}
+
 fn run_cases(persistent: bool) {
     let vectors = vectors();
     let now = vectors["now"].as_str().unwrap().to_owned();
@@ -415,12 +451,19 @@ fn run_cases(persistent: bool) {
         let narrate =
             vectors["cases"].as_array().unwrap().iter().find(|case| case["name"] == "narrate").unwrap();
         runtime.block_on(dropped_step(narrate, &now));
+        runtime.block_on(slow_version_check(narrate, &now));
     }
 }
 
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
     if arguments.len() == 2 && arguments[1] == "--version" {
+        // `version-delay-ms` in the profile makes the check slow (#967).
+        if let Some(profile) = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from) {
+            if let Ok(delay) = std::fs::read_to_string(profile.join("version-delay-ms")) {
+                std::thread::sleep(std::time::Duration::from_millis(delay.trim().parse().unwrap()));
+            }
+        }
         println!("2.1.322 (Claude Code)");
         return;
     }

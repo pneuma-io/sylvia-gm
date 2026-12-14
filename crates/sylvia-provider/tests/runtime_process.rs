@@ -81,6 +81,20 @@ fn fake_runtime() {
 
 fn fake_claude_cli(arguments: &[String]) -> Option<i32> {
     if arguments.get(1).map(String::as_str) == Some("--version") {
+        // Each run is counted in the profile, and `version-delay-ms` there makes it slow (#967).
+        if let Some(profile) = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from) {
+            if profile.is_dir() {
+                let mut runs = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(profile.join("version-runs"))
+                    .unwrap();
+                writeln!(runs, "run").unwrap();
+                if let Ok(delay) = std::fs::read_to_string(profile.join("version-delay-ms")) {
+                    std::thread::sleep(Duration::from_millis(delay.trim().parse().unwrap()));
+                }
+            }
+        }
         println!("2.1.400 (Claude Code)");
         return Some(0);
     }
@@ -432,6 +446,58 @@ fn claude_process_behaviour() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// #967: the version check before a step runs once per unchanged executable, a check that does not
+/// answer in time lets the step go ahead, and an executable that cannot start fails in words that
+/// say so, not as a network problem.
+fn step_version_checks() {
+    use process::StepVersion;
+    use sylvia_provider::reply::provider_error_reply;
+    let home = folder("step-version");
+    let profile = home.join("profile");
+    std::fs::create_dir_all(&profile).unwrap();
+    let runs =
+        || std::fs::read_to_string(profile.join("version-runs")).map_or(0, |text| text.lines().count());
+    let copy = |name: &str| {
+        let path = home.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
+        std::fs::copy(me(), &path).unwrap();
+        path
+    };
+    let supported = StepVersion::Supported("2.1.400".into());
+    let limit = Duration::from_secs(30);
+
+    // First use checks; later steps with the same unchanged file reuse the answer.
+    let claude = copy("claude");
+    assert_eq!(process::step_version(&claude, &home, limit).unwrap(), supported);
+    assert_eq!(process::step_version(&claude, &home, limit).unwrap(), supported);
+    assert_eq!(runs(), 1, "one check for two steps");
+    // A changed file is checked again.
+    std::fs::OpenOptions::new().append(true).open(&claude).unwrap().write_all(b"\0").unwrap();
+    assert_eq!(process::step_version(&claude, &home, limit).unwrap(), supported);
+    assert_eq!(runs(), 2, "the changed file was checked again");
+
+    // A check that does not answer within its limit is not a failure, and is not remembered.
+    let slow = copy("claude-slow");
+    std::fs::write(profile.join("version-delay-ms"), "5000").unwrap();
+    let started = Instant::now();
+    assert_eq!(
+        process::step_version(&slow, &home, Duration::from_millis(500)).unwrap(),
+        StepVersion::Unanswered
+    );
+    assert!(started.elapsed() < Duration::from_secs(4), "the check stopped at its limit");
+    std::fs::remove_file(profile.join("version-delay-ms")).unwrap();
+    assert_eq!(process::step_version(&slow, &home, limit).unwrap(), supported);
+    assert_eq!(runs(), 4, "the unanswered check was not remembered");
+
+    // An executable that cannot start: a local runtime failure, worded as one.
+    let missing = process::step_version(&home.join("missing"), &home, limit).unwrap_err();
+    assert_eq!(missing.message, "The Claude runtime could not start.");
+    assert!(missing.local_runtime);
+    let reply = provider_error_reply(&missing, None);
+    assert_eq!(reply.message, "The Claude runtime could not start. Saved work is kept.");
+    assert!(!reply.message.contains("network"), "{}", reply.message);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 fn oversized_frame() {
     let workspace = folder("oversized");
     let line = format!("{{\"type\": \"big\", \"text\": \"{}\"}}\n", "x".repeat(process::MAX_FRAME_BYTES));
@@ -685,6 +751,7 @@ fn main() {
         ("claude_frames", claude_frames),
         ("claude_writes", claude_writes),
         ("claude_process_behaviour", claude_process_behaviour),
+        ("step_version_checks", step_version_checks),
         ("oversized_frame", oversized_frame),
         ("codex_reads", codex_reads),
         ("codex_handshake_and_calls", codex_handshake_and_calls),
