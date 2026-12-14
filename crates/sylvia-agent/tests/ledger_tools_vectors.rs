@@ -113,7 +113,7 @@ fn run(function: &str, args: &[Json], kwargs: &JsonMap) -> Result<Json, Raised> 
             json!(compact_definition(&object(&args[0]), name.as_str())?)
         }
         "loader:definitions_record" => {
-            let (content, defined) = definitions_record(&objects(&args[0]), &names(&args[1]))?;
+            let (content, defined) = definitions_record(&objects(&args[0]), &names(&args[1]), &[])?;
             json!([content, defined])
         }
         "loader:read_result" => Json::Object(read_result(&object(&args[0]), text(&args[1]))?),

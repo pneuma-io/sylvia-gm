@@ -328,6 +328,7 @@ impl ProviderSessionAdapter {
                     None
                 };
                 let mut deferral = self.deferred_tool_list;
+                let mut window = model.and_then(sylvia_provider::types::ModelInfo::context_window);
                 if let (true, Some(fixed), Some(names)) = (self.loader_by_room, &fixed_tools, &core) {
                     // The owner's saved session holds the window it recorded (D33).
                     let saved = match self.turn_owner()?.session_context(&session_id).await {
@@ -336,7 +337,7 @@ impl ProviderSessionAdapter {
                     };
                     let messages: Vec<Json> =
                         originals.iter().map(|tagged| Json::Object(tagged.message.clone())).collect();
-                    let window = room_window(self.provider.as_ref(), &saved, &messages, fixed, names);
+                    window = room_window(self.provider.as_ref(), &saved, &messages, fixed, names);
                     let needs_loader = room_needs_loader(fixed, names, model, window);
                     (deferral, core) = by_room(needs_loader, deferral, core);
                 }
@@ -350,6 +351,7 @@ impl ProviderSessionAdapter {
                     self.ledger_id_source(),
                 );
                 ledger.lifts_system = lifts_system;
+                ledger.window = window;
                 if let Some(previous) = &previous {
                     // A different owner or transport is a new epoch; keep the reset visible.
                     ledger.state = lock(previous).ledger.state.clone();
