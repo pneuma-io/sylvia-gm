@@ -38,8 +38,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sylvia_app::authority::actions::ActionExecution;
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{
-    CanonicalEvent, CanonicalEventType, CanonicalReplay, ManualRetryResult, MechanicsExecutionReceipt, NarrationInterruption,
-    ProseChannel, RetryNarrationInput, WriterRole,
+    CanonicalEvent, CanonicalEventType, CanonicalReplay, ManualRetryResult, MechanicsExecutionReceipt,
+    NarrationInterruption, ProseChannel, RetryNarrationInput, WriterRole,
 };
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::provider_records::ProviderPrivateRecord;

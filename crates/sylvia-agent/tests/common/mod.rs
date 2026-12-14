@@ -1789,7 +1789,9 @@ impl TurnOwner for Recorded {
     ) -> BoxFuture<'a, Result<Vec<CanonicalEvent>, AuthorityFailure>> {
         let outcome = self.outcome("present_narration", serde_json::json!([campaign_id, attempt_id]));
         Box::pin(async move {
-            outcome.map(|value| value.as_array().map_or_else(Vec::new, |items| items.iter().map(canonical_event).collect()))
+            outcome.map(|value| {
+                value.as_array().map_or_else(Vec::new, |items| items.iter().map(canonical_event).collect())
+            })
         })
     }
     fn bind_narration_action<'a>(

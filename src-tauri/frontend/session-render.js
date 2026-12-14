@@ -953,7 +953,8 @@
     const held = live?.liveProjection;
     const incremental = held && held.campaignId === campaignId && held.after === after;
     /** @type {JsonRecord[]} */
-    const read = (await state.bridge.player_projection_page(campaignId, incremental ? held.highest : after, loadId)) || [];
+    const read =
+      (await state.bridge.player_projection_page(campaignId, incremental ? held.highest : after, loadId)) || [];
     // Canonical cards come first, in sequence order; the pending choices, the live words and the
     // retry cards that follow are read afresh each time.
     const items = incremental ? held.items.concat(read) : read;
