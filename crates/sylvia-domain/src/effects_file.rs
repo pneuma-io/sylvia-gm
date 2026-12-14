@@ -1020,8 +1020,11 @@ pub fn effects_refusal(package_id: &str, file: &str, message: &str) -> DomainErr
             file: Some(file.into()),
             package_id: Some(package_id.into()),
             guidance: Some(
-                "Edit the Ruleset's effect files (docs/design/effects-system.md, section 8). Save JSON as canonical \
-                 JSON: sorted keys, compact separators, no trailing newline."
+                "Fix the named field or file. ui/effects.json holds format 1 with palettes, sounds, props and \
+                 recipes; each recipe step names a component, an anchor and a style. A sound is synthesized \
+                 layers or a WAV or MP3 file under ui/sounds/ with its source and licence in \
+                 ui/sounds/sources.json. Save JSON as canonical JSON: sorted keys, compact separators, no \
+                 trailing newline."
                     .into(),
             ),
             ..Default::default()

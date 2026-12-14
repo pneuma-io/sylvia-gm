@@ -689,9 +689,19 @@ in, one lane at a time.
      shots playing through the built-in `shot_effect` recipe, with captures before and after.
 4. **Prop motion:** the `props` table, `ui/props/` admission (refused until then), the
    `prop_motion` component and the asset command; TD's weapon handling moves over when TD's
-   package arrives (section 11).
+   package arrives (section 11). With packaged sounds playing for the first time, one MP3 and one
+   WAV are played in a real Linux AppImage build and in the Windows build. A file that can't be
+   decoded plays as silence, so nothing else would show a missing decoder. A format that fails in
+   either build is fixed in the bundle or dropped from admission before any package ships it.
+   Once `serde_path_to_error` is on main, the file check uses it, so an unknown style, component
+   or variant names its field and not only its step.
 5. **The four spells:** SRD Lite's first bump with the `play_effect` steps and four recipes; real
-   captures (video and stills) in the app; the cost measurement. **Stop for Daniel's look.**
+   captures (video and stills) in the app; the cost measurement. A test checks that every literal
+   `play_effect` recipe in a shipped Ruleset's runtime is in its `ui/effects.json`, as the
+   Builder source check does for a new Ruleset. Builder's BUILD RULESET skill gains the format
+   (palettes, sounds, recipes, steps, components, anchors and styles, with one example), so Builder
+   writes an `effects` section from the guide and not by trial against refusals. **Stop for
+   Daniel's look.**
 6. **The roster:** the second SRD Lite bump with recipes for every spell with a visible result,
    grouped by shape and damage type; then TD's remaining effects as the TD thread's package
    provides them.
