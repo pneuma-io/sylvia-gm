@@ -1,0 +1,14 @@
+{
+  "purpose": "Port difference row 112: SRD Lite's refusal of a willing move that ends in another creature's occupied space names the input that chose it (\"Check input 'destination'.\"). Each record here replaces 0.4.1's recorded one for its identity, on every platform.",
+  "rows": [
+    112
+  ],
+  "records": {
+    "33e9e4337165ba82cda3f7e3bd3a875a1ef8ee54dd933570f1107f92a5bcbb53": {
+      "reason": "A willing move cannot end in another creature's occupied space. Check input 'destination'."
+    },
+    "c84056898bcc748d4a38c7aba939105bcb5e22f63d77f17f6eaba1494ac8a751": {
+      "reason": "A willing move cannot end in another creature's occupied space. Check input 'destination'."
+    }
+  }
+}
