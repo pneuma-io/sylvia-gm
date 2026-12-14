@@ -718,14 +718,6 @@ impl Scene {
         scene
     }
 
-    pub(crate) fn width(&self) -> usize {
-        self.canvas.width
-    }
-
-    pub(crate) fn height(&self) -> usize {
-        self.canvas.height
-    }
-
     /// The background and the light behind Sylvia, painted once.
     fn paint_backdrop(&mut self) {
         let c = &mut self.canvas;
