@@ -1,6 +1,8 @@
 //! Matching a campaign's cast to the ready-made portraits, and reading one image, against a small
-//! placeholder catalogue (no shipped art): ids first, a unique exact name last, initials when in
-//! doubt, and no image for an unknown, missing, altered or oversized file.
+//! placeholder catalogue: ids first, a unique exact name last, initials when in doubt, and no image
+//! for an unknown, missing, altered or oversized file. Then the shipped catalogue: every portrait
+//! is found by its own subjects (each ready-made character, starter, Setting creature and NPC, SRD
+//! form and Plan subject) and every shipped image reads whole.
 
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -342,4 +344,72 @@ fn the_shipped_catalogue_is_read_whole() {
     let Ok(text) = std::fs::read_to_string(folder.join("catalogue.json")) else { return };
     let entries = serde_json::from_str::<Json>(&text).unwrap()["portraits"].as_array().unwrap().len();
     assert_eq!(PortraitCatalogue::read(&folder).len(), entries);
+}
+
+/// The shipped catalogue, or None in a checkout without the art.
+fn shipped() -> Option<(PathBuf, Json)> {
+    let folder = repository_root().join("app-data").join("portraits");
+    let text = std::fs::read_to_string(folder.join("catalogue.json")).ok()?;
+    Some((folder, serde_json::from_str(&text).unwrap()))
+}
+
+#[test]
+fn every_shipped_portrait_is_found_by_its_own_subjects() {
+    let Some((folder, json)) = shipped() else { return };
+    let catalogue = PortraitCatalogue::read(&folder);
+    let entries = json["portraits"].as_array().unwrap();
+    // How often each Plan subject's name occurs in its Plan: a name used twice matches neither.
+    let mut plan_names = std::collections::BTreeMap::<(String, String), usize>::new();
+    for entry in entries {
+        for subject in entry["subjects"].as_array().unwrap() {
+            if subject["kind"] == "plan_subject" {
+                let plan = entry["scope"]["plan_id"].as_str().unwrap().to_owned();
+                let name = subject["name"].as_str().unwrap().trim().to_lowercase();
+                *plan_names.entry((plan, name)).or_default() += 1;
+            }
+        }
+    }
+    let mut checked = 0;
+    for entry in entries {
+        let art_id = entry["id"].as_str().unwrap();
+        let plan_id = entry["scope"]["plan_id"].as_str();
+        for (index, subject) in entry["subjects"].as_array().unwrap().iter().enumerate() {
+            let text = |key: &str| subject[key].as_str().unwrap().to_owned();
+            let member = match subject["kind"].as_str().unwrap() {
+                "character_file" => party("member", "Anyone", Some(&text("id"))),
+                "starter" => {
+                    party("member", "Anyone", Some(&starter_file_id("bundled-srd-starter", &text("id"))))
+                }
+                "setting_file" => CastMember {
+                    source_path: Some(text("path")),
+                    name: subject["name"].as_str().map(str::to_owned),
+                    ..body("member", None)
+                },
+                "srd_form" => CastMember { kind_ids: vec![text("id")], ..body("member", None) },
+                "plan_subject" => {
+                    let key = (plan_id.unwrap().to_owned(), text("name").trim().to_lowercase());
+                    if plan_names[&key] > 1 {
+                        continue;
+                    }
+                    body("member", Some(&text("name")))
+                }
+                other => panic!("{art_id}: unknown subject kind {other}"),
+            };
+            let answer = resolve(&catalogue, &severed_cast(plan_id, vec![member]));
+            assert_eq!(art_of(&answer, "member"), Some(art_id), "{art_id} subject {index}: {subject}");
+            checked += 1;
+        }
+    }
+    assert!(checked >= entries.len(), "every portrait was reached: {checked} of {}", entries.len());
+}
+
+#[test]
+fn every_shipped_image_reads_whole() {
+    let Some((folder, json)) = shipped() else { return };
+    let bundled = bundled_with(&folder);
+    for entry in json["portraits"].as_array().unwrap() {
+        let art_id = entry["id"].as_str().unwrap();
+        let image = portrait_image(&bundled, art_id).unwrap_or_else(|| panic!("{art_id} has no image"));
+        assert!(image.starts_with("data:image/webp;base64,"), "{art_id}");
+    }
 }
