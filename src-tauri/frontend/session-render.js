@@ -941,7 +941,7 @@
    * @param {string | null} [loadId]
    * @param {SessionActivity | null} [activity]
    */
-  async function readDMProjection(campaignId, context, loadId = null, activity = null) {
+  function readDMProjection(campaignId, context, loadId = null, activity = null) {
     if (!state.bridge.player_projection_page)
       return state.bridge.player_projection ? state.bridge.player_projection(campaignId, loadId) : [];
     const sequences = (context?.messages || [])
@@ -949,16 +949,17 @@
       .filter(Number.isInteger);
     const after = sequences.length ? Math.min(...sequences) - 1 : null;
     const live = activity && activityIsWorking(activity) ? activity : null;
-    if (!live && activity) activity.liveProjection = null;
-    const held = live?.liveProjection;
+    if (!live) {
+      if (activity) activity.liveProjection = null;
+      return state.bridge.player_projection_page(campaignId, after, loadId);
+    }
+    const held = live.liveProjection;
     const incremental = held && held.campaignId === campaignId && held.after === after;
-    /** @type {JsonRecord[]} */
-    const read =
-      (await state.bridge.player_projection_page(campaignId, incremental ? held.highest : after, loadId)) || [];
-    // Canonical cards come first, in sequence order; the pending choices, the live words and the
-    // retry cards that follow are read afresh each time.
-    const items = incremental ? held.items.concat(read) : read;
-    if (live) {
+    const request = state.bridge.player_projection_page(campaignId, incremental ? held.highest : after, loadId);
+    return Promise.resolve(request).then((/** @type {JsonRecord[] | null} */ read) => {
+      // Canonical cards come first, in sequence order; the pending choices, the live words and the
+      // retry cards that follow are read afresh each time.
+      const items = incremental ? held.items.concat(read || []) : read || [];
       const canonical = items.filter(
         (/** @type {JsonRecord} */ item) => !item.provisional && Number.isInteger(item.sequence),
       );
@@ -966,8 +967,8 @@
         ? Math.max(...canonical.map((/** @type {JsonRecord} */ item) => item.sequence))
         : (after ?? 0);
       live.liveProjection = { campaignId, after, highest, items: canonical };
-    }
-    return items;
+      return items;
+    });
   }
   /**
    * @param {string} campaignId

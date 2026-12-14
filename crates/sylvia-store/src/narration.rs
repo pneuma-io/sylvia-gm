@@ -29,7 +29,7 @@ pub struct Presentation {
     pub sequence: i64,
     pub revision: i64,
     pub start_revision: i64,
-    pub panels: Option<JsonMap>,
+    pub panels: Option<Json>,
 }
 
 /// One live or terminal narration attempt.

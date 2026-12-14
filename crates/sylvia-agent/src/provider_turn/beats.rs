@@ -105,7 +105,7 @@ fn interrupted_attempts(messages: &[SessionMessage]) -> BTreeSet<&str> {
 fn disposed_attempts(messages: &[SessionMessage]) -> BTreeSet<&str> {
     let settled = |row: &Json| {
         let Some(Json::String(text)) = row.get("content") else { return false };
-        let Ok(Json::Object(result)) = sylvia_base::json::loads(text) else { return false };
+        let Ok(result) = sylvia_base::json::loads(text) else { return false };
         matches!(
             result.get("status").and_then(Json::as_str),
             Some("campaign_file_updated" | "campaign_file_unchanged")
@@ -176,8 +176,8 @@ fn keep_in_exchange(state: &mut ProviderTurnState, text: &str) {
     });
     let Some(batch) = batch else { return };
     batch.message.insert("content".into(), Json::from(text));
-    if let Some(Json::Object(entry)) = batch.tags.get_mut(LEDGER_ENTRY_KEY) {
-        entry.insert("content".into(), Json::from(text));
+    if let Some(entry) = batch.tags.get_mut(LEDGER_ENTRY_KEY).filter(|entry| entry.is_object()) {
+        entry["content"] = Json::from(text);
     }
 }
 

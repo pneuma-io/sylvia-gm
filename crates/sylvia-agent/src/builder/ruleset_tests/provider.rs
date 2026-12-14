@@ -229,18 +229,33 @@ impl RulesetTestProvider {
             return Err(self.fail("An operation expected to be withheld is available at this request."));
         }
         // `contains` and `omits` (Sylvia's own scenarios): text the GM's request must or must not
-        // carry, in any of its messages.
-        let carried = |item: &Json| {
-            item.as_str().is_some_and(|wanted| {
-                request.messages.iter().any(|message| {
-                    message.get("content").map(python_text).is_some_and(|content| content.contains(wanted))
+        // carry, in any of its messages; `new_contains` and `new_omits` look only at what follows
+        // the player's latest message, so text the append-only history already carries is left out.
+        let latest_player = request
+            .messages
+            .iter()
+            .rposition(|message| message.get("role").and_then(Json::as_str) == Some("user"));
+        let carried_from = |start: usize| {
+            move |item: &Json| {
+                item.as_str().is_some_and(|wanted| {
+                    request.messages[start..].iter().any(|message| {
+                        message
+                            .get("content")
+                            .map(python_text)
+                            .is_some_and(|content| content.contains(wanted))
+                    })
                 })
-            })
+            }
         };
-        if !listed(expected.get("contains")).iter().all(carried) {
+        let (carried, carried_new) = (carried_from(0), carried_from(latest_player.unwrap_or(0)));
+        if !listed(expected.get("contains")).iter().all(&carried)
+            || !listed(expected.get("new_contains")).iter().all(&carried_new)
+        {
             return Err(self.fail("The request lacks text the saved expectation names."));
         }
-        if listed(expected.get("omits")).iter().any(carried) {
+        if listed(expected.get("omits")).iter().any(&carried)
+            || listed(expected.get("new_omits")).iter().any(&carried_new)
+        {
             return Err(self.fail("The request carries text the saved expectation omits."));
         }
         // `shown` (Sylvia's own scenarios): the words the player's story shows when the model is

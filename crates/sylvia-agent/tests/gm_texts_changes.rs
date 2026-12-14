@@ -26,9 +26,10 @@ const CHANGED: &[(&str, &str, &str)] = &[
     ),
     (
         "gm_system_prompt",
-        "23204a1a679abad71312e2b56730724b961e23cc8638a4bd7241e59f022b7e8d",
+        "bfbe8cd79ae0647a01d9d5ed777c2c593995f596670c2b58f7e8acd9d488badf",
         "#952: the paragraph against out-of-character notes the player didn't ask for; #956: the \
-         response is shown in beats as it is played",
+         response is shown in beats as it is played; #976: a fight is against the creatures \
+         established before it began",
     ),
     (
         "campaign_file_disposition_prefix",

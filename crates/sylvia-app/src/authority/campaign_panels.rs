@@ -244,7 +244,12 @@ pub async fn campaign_panels(
     after_revision: Option<&Json>,
 ) -> Result<JsonMap, ActionError> {
     let _operation = store.operation()?;
-    project_panels(store, campaign_id, after_revision).await
+    let live = Live { busy: store.lanes().work.count(campaign_id) != 0 };
+    let transitioning = store.lanes().work.ensure_not_transitioning(campaign_id).err();
+    let (campaign, after) = (campaign_id.to_owned(), after_revision.cloned());
+    let answer: StoreResult<Result<JsonMap, ActionError>> =
+        store.call(move |store| Ok(panels_on(store, &campaign, after.as_ref(), &live, transitioning))).await;
+    answer?
 }
 
 /// The panels the player is shown. While the GM's response is live they are those of the point the
@@ -254,27 +259,11 @@ pub async fn presented_campaign_panels(
     store: &StoreHandle,
     campaign_id: &str,
     after_revision: Option<&Json>,
-) -> Result<JsonMap, ActionError> {
-    let _operation = store.operation()?;
+) -> Result<Json, ActionError> {
     if let Some(panels) = store.narration().presentation(campaign_id).and_then(|point| point.panels) {
         return Ok(panels);
     }
-    project_panels(store, campaign_id, after_revision).await
-}
-
-/// The panels now, with the shot effects after `after_revision`, for a caller that holds the
-/// owner's operation guard.
-pub(super) async fn project_panels(
-    store: &StoreHandle,
-    campaign_id: &str,
-    after_revision: Option<&Json>,
-) -> Result<JsonMap, ActionError> {
-    let live = Live { busy: store.lanes().work.count(campaign_id) != 0 };
-    let transitioning = store.lanes().work.ensure_not_transitioning(campaign_id).err();
-    let (campaign, after) = (campaign_id.to_owned(), after_revision.cloned());
-    let answer: StoreResult<Result<JsonMap, ActionError>> =
-        store.call(move |store| Ok(panels_on(store, &campaign, after.as_ref(), &live, transitioning))).await;
-    answer?
+    campaign_panels(store, campaign_id, after_revision).await.map(Json::from)
 }
 
 #[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]

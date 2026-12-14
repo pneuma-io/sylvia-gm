@@ -2491,10 +2491,12 @@ fn shown_then_stopped(id: &str, stopped: Option<bool>, after: Vec<J>) -> J {
 /// A narration-only reply whose request must carry the unsettled [`ROAD`] (`unsettled`), or must
 /// not carry the control any more once a disposition recorded it.
 fn narrates(text: &str, unsettled: bool) -> J {
+    // The request history is append-only, so a notice an earlier response was given stays in it:
+    // only what follows the player's latest message is this response's own.
     let expect = if unsettled {
-        json!({"contains": [UNSETTLED, ROAD]})
+        json!({"new_contains": [UNSETTLED], "contains": [ROAD]})
     } else {
-        json!({"omits": [UNSETTLED], "contains": [ROAD]})
+        json!({"new_omits": [UNSETTLED], "contains": [ROAD]})
     };
     json!({"kind": "narration", "text": text, "expect_request": expect})
 }

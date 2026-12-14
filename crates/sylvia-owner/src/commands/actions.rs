@@ -232,7 +232,6 @@ pub(crate) async fn handle_campaign_panels(ctx: &DispatchContext, p: CampaignPan
         after_revision.as_ref(),
     )
     .await
-    .map(Json::Object)
     .map_err(action_error)
 }
 
