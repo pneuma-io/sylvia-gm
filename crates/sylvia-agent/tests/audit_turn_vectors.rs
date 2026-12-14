@@ -49,6 +49,7 @@ const ENDED_BY_THE_ONE_COUNT: &[&str] = &[
 /// Every recorded file's turns, replayed in order.
 #[test]
 fn python_test_turns_match_python() {
+    common::use_041_gm_texts();
     let mut failures = Vec::new();
     let mut skipped = Vec::new();
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/audit");

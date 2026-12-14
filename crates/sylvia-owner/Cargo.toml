@@ -149,6 +149,8 @@ rustix.workspace = true
 sylvia-update-signing.workspace = true
 # `download::Trust::Only` for the transport tests' own certificate authority.
 sylvia-provider = { workspace = true, features = ["test-trust"] }
+# The GM on 0.4.1's frozen texts for the tests that replay 0.4.1's recordings (D51).
+sylvia-agent = { workspace = true, features = ["frozen-gm-texts"] }
 flate2.workspace = true
 rcgen.workspace = true
 # The local CONNECT proxy and TLS server of `transport_vectors`.

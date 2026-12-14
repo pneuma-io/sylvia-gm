@@ -10,8 +10,12 @@ use std::process::Command;
 use crate::util::{capture, Result};
 
 /// `(crate, feature)`: test-only features of the owner's dependencies.
-const DEPENDENCY_TEST_FEATURES: [(&str, &str); 3] =
-    [("sylvia-engine", "vector-hooks"), ("sylvia-provider", "test-trust"), ("ed25519-dalek", "pkcs8")];
+const DEPENDENCY_TEST_FEATURES: [(&str, &str); 4] = [
+    ("sylvia-engine", "vector-hooks"),
+    ("sylvia-provider", "test-trust"),
+    ("sylvia-agent", "frozen-gm-texts"),
+    ("ed25519-dalek", "pkcs8"),
+];
 
 /// Test-only features of the owner itself.
 const OWNER_TEST_FEATURES: [&str; 5] =

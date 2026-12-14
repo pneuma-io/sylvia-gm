@@ -9,12 +9,25 @@ use sylvia_base::JsonMap;
 use sylvia_provider::model_facts::uses_gm_narration_hint;
 use sylvia_provider::Provider;
 
+/// The `gm_texts.json` the GM runs on: the shipped one, unless a comparison test installed
+/// another first.
+static SOURCE: OnceLock<&'static str> = OnceLock::new();
+
 fn texts() -> &'static JsonMap {
     static TEXTS: OnceLock<JsonMap> = OnceLock::new();
-    TEXTS.get_or_init(|| match json::loads(include_str!("gm_texts.json")) {
+    TEXTS.get_or_init(|| match json::loads(SOURCE.get_or_init(|| include_str!("gm_texts.json"))) {
         Ok(Json::Object(map)) => map,
         _ => panic!("gm_texts.json is an exported JSON object"),
     })
+}
+
+/// Comparison tests only (`docs/rust-port/differences.md` D51): run the GM on `frozen`, another
+/// release's `gm_texts.json`, in place of the shipped texts. It must come before the first text
+/// is read, and every test of a binary that calls it must give the same texts.
+#[cfg(feature = "frozen-gm-texts")]
+pub fn use_frozen_gm_texts(frozen: &'static str) {
+    let installed = SOURCE.get_or_init(|| frozen);
+    assert!(*installed == frozen, "the GM's texts were read before the frozen ones were installed");
 }
 
 fn text(key: &str) -> &'static str {

@@ -82,7 +82,8 @@ fn selection_matches_python() {
     assert_eq!(archives["cart"].closure, vectors["cart_closure"].as_str().unwrap());
     let work = fresh_work("selection-vectors");
     let storage = work.join("storage");
-    let (sibling, saved) = selection_owner::storage(&bundled, &root, &storage, &archives["cart"]);
+    let (sibling, saved) =
+        selection_owner::storage(&bundled, &root.join(SHIPPED_0_4_1), &storage, &archives["cart"]);
     assert_eq!(sibling, vectors["sibling"]);
     assert_eq!(json!(saved), vectors["saved"]);
 

@@ -20,6 +20,8 @@ sylvia-agent -> sylvia-engine
 sylvia-agent -> sylvia-store
 sylvia-agent -> sylvia-provider
 sylvia-agent -> sylvia-app
+# Its own tests, built with the test-only feature `frozen-gm-texts`.
+sylvia-agent -> sylvia-agent (dev)
 sylvia-owner -> sylvia-base
 sylvia-owner -> sylvia-domain
 sylvia-owner -> sylvia-store

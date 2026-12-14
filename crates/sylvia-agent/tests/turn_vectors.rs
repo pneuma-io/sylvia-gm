@@ -25,6 +25,7 @@ use sylvia_agent::provider_turn::TurnFailure;
 
 #[tokio::test]
 async fn turn_setup_matches_python() {
+    common::use_041_gm_texts();
     for (index, case) in replay::cases(include_str!("vectors/turn_setup_vectors.json")).iter().enumerate() {
         let phase = case["phase"].as_str().unwrap();
         let name = format!("{index} {phase} ({})", case["variant"].as_str().unwrap_or("recorded"));
@@ -81,6 +82,7 @@ async fn actor_decision_turns_match_python() {
 
 /// Each recorded turn replayed through `turn_events`, answered as Python's was.
 async fn replay_turns(vectors: &str) {
+    common::use_041_gm_texts();
     for (index, case) in replay::cases(vectors).iter().enumerate() {
         let label = case["scenario"].as_str().unwrap_or_else(|| case["turn_id"].as_str().unwrap());
         // `AUDIT_ONLY`: replay only the scenarios whose label contains it (debugging).

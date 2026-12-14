@@ -361,7 +361,7 @@ fn rebind(root: &Path, check: bool) -> Result<()> {
         let stale = plans::refresh(root, true)?;
         if !stale.is_empty() {
             let ids: Vec<&str> = stale.iter().map(|plan| plan.id.as_str()).collect();
-            fail!("Plans bound to an older SRD Lite (run `cargo xtask srd-lite rebind`): {}", ids.join(", "));
+            fail!("Plans bound to an older SRD Lite, or whose Setting is behind its sources (run `cargo xtask srd-lite rebind`): {}", ids.join(", "));
         }
         if pin::references_stale(root)? {
             fail!(
