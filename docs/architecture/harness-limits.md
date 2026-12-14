@@ -78,6 +78,7 @@ first") is also on this list. Claude Code and Codex queue the message instead (#
 | `CANCELLED_LIMIT` | `sylvia-owner` `display_reads.rs` | 128 | Remembered cancelled reads |
 | `MAX_MESSAGE_BYTES` | `sylvia-owner` `protocol.rs` | 64 MB | One owner protocol message |
 | `ARCHIVE_LIMIT` | `sylvia-owner` `ruleset_test_worker.rs` | 128 MB | A Ruleset test archive |
+| `PAINTED_HOLD`, `LOADED_FALLBACK`, `MAIN_WINDOW_FALLBACK` | desktop host `src-tauri` `splash/mod.rs`, `lib.rs` | 250 ms; 2 s; 30 s | The hand-over from the "Starting Sylvia…" window to the main window. The main window is shown when its page has loaded; the starting window stays up until the page says it has painted its first frame (`main_window_painted`) plus `PAINTED_HOLD`, which covers Windows' fade-in of the newly shown main window, or until `LOADED_FALLBACK` after the load if the page never says so. `MAIN_WINDOW_FALLBACK` shows the main window and closes the starting window when the page never finishes loading. Refuses nothing (#950) |
 | `MAX_PACKAGE_BYTES`, `PLAN_BUNDLE_BYTE_LIMIT` | `sylvia-owner` `commands/packages.rs` | 48 MB; the Plan bundle limit | Package and Plan bundle imports |
 | `MAX_ADMIN_AUDIT_VIEW_BYTES` | `sylvia-owner` `commands/providers.rs` | 256 KB | One record in the live audit view |
 | `MAX_SESSIONS`, `MAX_QUESTIONS`, `MAX_TEXT` | `sylvia-owner` `desktop_update/drafts.rs` | 128, 256, 256 KB | Drafts kept across a desktop update |

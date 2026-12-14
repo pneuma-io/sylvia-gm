@@ -25,6 +25,7 @@
   // One entry per command: name: [arguments]. Keep in step with src-tauri/src.
   /** @type {Readonly<Record<string, readonly string[]>>} */
   const COMMANDS = Object.freeze({
+    main_window_painted: [],
     sync_panel_windows: ['context?', 'windows', 'restoreLayout?'],
     publish_panel_workspace: ['context', 'payload'],
     focus_panel_window: ['context', 'windowId'],
