@@ -1,16 +1,21 @@
 //! The Builder's workspace file tools and its question widget.
 //!
-//! Paths in results and errors are this platform's spelling (through
-//! `sylvia_app::path_guardrail::platform`), because the model reads them. The wrapper then
-//! projects a result's `path` relative to the workspace and writes `[workspace]` for the
-//! workspace root in an error.
+//! A file tool's arguments are checked and parsed into its struct
+//! (`docs/architecture/tool-arguments.md`), and the path they name is checked by the guardrail
+//! and resolved, before the tool runs. Paths in results and errors are this platform's spelling
+//! (through `sylvia_app::path_guardrail::platform`), because the model reads them. A result's
+//! `path` is then written relative to the workspace, and the workspace root in an error as
+//! `[workspace]`.
 //!
 //! `web_search` is `super::web_search`.
 
 use super::glob::rglob;
 use super::pattern::SearchPattern;
 use super::spec::{ToolHandler, ToolSpec, ToolsetName};
+use crate::tool_args::NonEmpty;
 use crate::tool_reply::Reply;
+use serde::de::DeserializeOwned;
+use serde::Deserialize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sylvia_app::builder_tools::{
@@ -19,17 +24,8 @@ use sylvia_app::builder_tools::{
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
 use sylvia_app::workspace_files;
 use sylvia_base::text::{repr, splitlines, splitlines_keepends};
-use sylvia_base::{CodedResult, Json, JsonMap};
+use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::json_read::is_set;
-
-/// The paths the wrapper gives a handler: `params["_resolved_path"]` and `params["_project_root"]`.
-#[derive(Debug, Clone)]
-pub struct HandlerPaths {
-    pub resolved: Option<String>,
-    pub project_root: String,
-}
-
-type Inner = fn(&JsonMap, &HandlerPaths) -> Result<Json, String>;
 
 /// The Builder's workspace: its resolved root and guardrail.
 #[derive(Debug, Clone)]
@@ -49,23 +45,55 @@ impl Workspace {
     pub fn root(&self) -> &str {
         &self.project_root
     }
+
+    /// The file `path` names, or the root when it names none; the guardrail's refusal otherwise.
+    fn resolve(&self, path: Option<&str>, for_write: bool) -> Result<String, String> {
+        let Some(path) = path else { return Ok(self.project_root.clone()) };
+        match &self.guardrail {
+            Some(guardrail) => guardrail
+                .validate(path, for_write)
+                .map(|resolved| resolved.to_string_lossy().into_owned())
+                .map_err(|error| error.to_string()),
+            None => {
+                let joined = if platform::is_absolute(path) {
+                    path.to_owned()
+                } else {
+                    platform::join(&self.project_root, path)
+                };
+                Ok(platform::resolve(&joined))
+            }
+        }
+    }
+
+    /// A result as the model reads it: its `path` relative to the workspace (dropped when it is
+    /// outside), and the root in its `error` written `[workspace]`.
+    fn project(&self, result: Json) -> Json {
+        let root = self.root();
+        let Json::Object(mut projected) = result else { return result };
+        if let Some(Json::String(path)) = projected.get("path").cloned() {
+            let absolute =
+                if platform::is_absolute(&path) { path } else { platform::join(&platform::cwd(), &path) };
+            match platform::relative_parts(&platform::resolve(&absolute), root) {
+                Some(parts) if parts.is_empty() => {
+                    projected.insert("path".into(), Json::from("."));
+                }
+                Some(parts) => {
+                    projected.insert("path".into(), Json::from(parts.join("/")));
+                }
+                None => {
+                    projected.shift_remove("path");
+                }
+            }
+        }
+        if let Some(Json::String(error)) = projected.get("error").cloned() {
+            projected.insert("error".into(), Json::from(error.replace(root, "[workspace]")));
+        }
+        Json::Object(projected)
+    }
 }
 
 fn map(pairs: Vec<(&str, Json)>) -> Json {
     Json::Object(pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect())
-}
-
-/// `type(value).__name__` for a tool argument.
-fn type_name(value: &Json) -> &'static str {
-    match value {
-        Json::Null => "NoneType",
-        Json::Bool(_) => "bool",
-        Json::Number(number) if number.is_f64() => "float",
-        Json::Number(_) => "int",
-        Json::String(_) => "str",
-        Json::Array(_) => "list",
-        Json::Object(_) => "dict",
-    }
 }
 
 /// A failed file operation's text, as the model has always read it: `[Errno N] text: 'path'`.
@@ -82,154 +110,91 @@ fn os_error(error: &std::io::Error, path: &str) -> String {
     format!("[Errno {errno}] {text}: {}", repr(path))
 }
 
-/// A number from a tool argument: an integer (a boolean counts) or a float.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Number {
-    Int(i128),
-    Float(f64),
+/// A file tool's arguments.
+trait FileArguments: DeserializeOwned + 'static {
+    /// Whether the tool changes the file it names; the guardrail guards more paths for that.
+    const WRITES: bool;
+
+    /// The workspace path the arguments name, if any.
+    fn path(&self) -> Option<&str>;
 }
 
-impl Number {
-    fn of(value: &Json) -> Option<Self> {
-        match value {
-            Json::Bool(flag) => Some(Self::Int(i128::from(*flag))),
-            Json::Number(number) => match number.as_i64() {
-                Some(int) => Some(Self::Int(i128::from(int))),
-                None => match number.as_u64() {
-                    Some(int) => Some(Self::Int(i128::from(int))),
-                    None => number.as_f64().map(Self::Float),
-                },
-            },
-            _ => None,
-        }
-    }
+#[derive(Deserialize)]
+struct ReadFile {
+    path: NonEmpty,
+    offset: Option<i64>,
+    limit: Option<i64>,
+}
 
-    fn float(self) -> f64 {
-        match self {
-            Self::Int(int) => int as f64,
-            Self::Float(float) => float,
-        }
-    }
-
-    fn less(self, other: Self) -> bool {
-        match (self, other) {
-            (Self::Int(a), Self::Int(b)) => a < b,
-            (a, b) => a.float() < b.float(),
-        }
-    }
-
-    fn add(self, other: Self) -> Self {
-        match (self, other) {
-            (Self::Int(a), Self::Int(b)) => Self::Int(a + b),
-            (a, b) => Self::Float(a.float() + b.float()),
-        }
+impl FileArguments for ReadFile {
+    const WRITES: bool = false;
+    fn path(&self) -> Option<&str> {
+        Some(&self.path.0)
     }
 }
 
-/// `value` capped at `bound`, or the comparison error for a non-number.
-fn py_min(value: &Json, bound: i128) -> Result<Number, String> {
-    let number = Number::of(value)
-        .ok_or_else(|| format!("'<' not supported between instances of 'int' and '{}'", type_name(value)))?;
-    Ok(if Number::Int(bound).less(number) { Number::Int(bound) } else { number })
-}
-
-/// The zero-based start for a one-based line, or the arithmetic error for a non-number.
-fn start_of(value: &Json) -> Result<Number, String> {
-    let number = Number::of(value)
-        .ok_or_else(|| format!("unsupported operand type(s) for -: '{}' and 'int'", type_name(value)))?;
-    let shifted = number.add(Number::Int(-1));
-    Ok(if Number::Int(0).less(shifted) { shifted } else { Number::Int(0) })
-}
-
-/// `list[start:end]` bounds, for integer `start >= 0` and any integer `end`.
-fn slice_bounds(length: usize, start: i128, end: i128) -> (usize, usize) {
-    let length = length as i128;
+/// `list[start:end]` bounds, for `start >= 0`; a negative `end` counts from the end.
+fn slice_bounds(length: usize, start: i64, end: i64) -> (usize, usize) {
+    let length = length as i64;
     let end = if end < 0 { (end + length).max(0) } else { end.min(length) };
     let start = start.min(length);
     (start as usize, end.max(start) as usize)
 }
 
-const SLICE_ERROR: &str = "slice indices must be integers or None or have an __index__ method";
-
-fn resolved(paths: &HandlerPaths) -> Result<&str, String> {
-    paths.resolved.as_deref().ok_or_else(|| "'_resolved_path'".to_owned())
-}
-
-/// `tool_read_file`: a file's lines, numbered.
-pub fn tool_read_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, String> {
-    let file = resolved(paths)?;
-    let offset = params.get("offset").cloned().unwrap_or(Json::from(1));
-    let limit = py_min(&params.get("limit").cloned().unwrap_or(Json::from(500)), 2000)?;
+/// A file's lines, numbered, from the one-based line `offset` (1), at most `limit` (500, at
+/// most 2000) of them.
+fn read_file(ReadFile { offset, limit, .. }: ReadFile, file: &str, _root: &str) -> Reply {
     let data = match std::fs::read(file) {
         Ok(data) => data,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(Json::from(Reply::refused(vec![
+            return Reply::refused(vec![
                 ("error", Json::from(format!("File not found: {file}"))),
                 ("version", Json::from(workspace_files::MISSING_VERSION)),
-            ])))
+            ])
         }
-        Err(error) => {
-            return Ok(Json::from(Reply::error(format!("Error reading file: {}", os_error(&error, file)))))
-        }
+        Err(error) => return Reply::error(format!("Error reading file: {}", os_error(&error, file))),
     };
-    let binary = || Json::from(Reply::error(format!("Cannot read binary file: {file}")));
+    let binary = || Reply::error(format!("Cannot read binary file: {file}"));
     if data[..data.len().min(1024)].contains(&0) {
-        return Ok(binary());
+        return binary();
     }
-    let Ok(text) = std::str::from_utf8(&data) else { return Ok(binary()) };
+    let Ok(text) = std::str::from_utf8(&data) else { return binary() };
     let lines = splitlines_keepends(text);
     let total = lines.len();
-    let start = match start_of(&offset) {
-        Ok(start) => start,
-        Err(error) => return Ok(Json::from(Reply::error(format!("Error reading file: {error}")))),
-    };
-    let sum = start.add(limit);
-    let end = if sum.less(Number::Int(total as i128)) { sum } else { Number::Int(total as i128) };
-    let (Number::Int(start), Number::Int(end)) = (start, end) else {
-        return Ok(Json::from(Reply::error(format!("Error reading file: {SLICE_ERROR}"))));
-    };
+    let start = offset.unwrap_or(1).saturating_sub(1).max(0);
+    let end = start.saturating_add(limit.unwrap_or(500).min(2000)).min(total as i64);
     let (from, to) = slice_bounds(total, start, end);
     let selected = &lines[from..to];
     let content: String = selected.concat();
     let length = content.chars().count();
     if length > 100_000 {
-        return Ok(Json::from(Reply::error(format!(
+        return Reply::error(format!(
             "File too large ({length} chars). Use offset/limit to read smaller chunks. Total lines: {total}."
-        ))));
+        ));
     }
     let numbered: String =
         selected.iter().enumerate().map(|(index, line)| format!("{:6}|{line}", from + index + 1)).collect();
-    Ok(Json::from(Reply::done(vec![
+    Reply::done(vec![
         ("content", Json::from(numbered)),
         ("path", Json::from(file)),
         ("lines", Json::from(selected.len())),
         ("total_lines", Json::from(total)),
         ("version", Json::from(workspace_files::content_version(&data))),
-    ])))
+    ])
 }
 
-/// `expected_version` as the version check reads it: an unset value is "missing", any other
-/// non-text value matches no version.
-fn expected_version(params: &JsonMap) -> Option<String> {
-    match params.get("expected_version") {
-        Some(Json::String(version)) => Some(version.clone()),
-        Some(value) if is_set(value) => Some("\u{0}not a version".to_owned()),
-        _ => None,
-    }
-}
-
-fn workspace_error(error: &sylvia_domain::DomainError, prefix: &str) -> Json {
+fn workspace_error(error: &sylvia_domain::DomainError, prefix: &str) -> Reply {
     match error.python_class() {
-        "StaleWorkspaceFileError" => Json::from(Reply::coded("stale_file", error.message().to_owned())),
+        "StaleWorkspaceFileError" => Reply::coded("stale_file", error.message().to_owned()),
         "LiteralMatchError" => {
             let code = if error.message().starts_with("old_text was not found") {
                 "text_not_found"
             } else {
                 "text_not_unique"
             };
-            Json::from(Reply::coded(code, error.message().to_owned()))
+            Reply::coded(code, error.message().to_owned())
         }
-        _ => Json::from(Reply::error(format!("{prefix}: {}", error.message()))),
+        _ => Reply::error(format!("{prefix}: {}", error.message())),
     }
 }
 
@@ -245,70 +210,93 @@ fn exists(path: &str) -> bool {
     std::fs::metadata(path).is_ok()
 }
 
-/// `tool_write_file`: an atomic save, refused over an outdated file version.
-pub fn tool_write_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, String> {
-    let file = resolved(paths)?;
-    let content = match params.get("content") {
-        None | Some(Json::Null) => {
-            return Ok(Json::from(Reply::error("content must be a non-empty string, got null")))
-        }
-        Some(Json::String(content)) if !content.is_empty() => content,
-        Some(_) => return Ok(Json::from(Reply::error("content must be a non-empty string"))),
-    };
-    if exists(file) && is_dir(file) {
-        return Ok(Json::from(Reply::error(format!("Cannot write to a directory: {file}"))));
-    }
-    match workspace_files::write_text(Path::new(file), content, expected_version(params).as_deref()) {
-        Ok(version) => Ok(Json::from(Reply::done(vec![
-            ("bytes_written", Json::from(content.len())),
-            ("path", Json::from(file)),
-            ("version", Json::from(version)),
-        ]))),
-        Err(error) => Ok(workspace_error(&error, "Error writing file")),
+#[derive(Deserialize)]
+struct WriteFile {
+    path: NonEmpty,
+    content: NonEmpty,
+    expected_version: Option<String>,
+}
+
+impl FileArguments for WriteFile {
+    const WRITES: bool = true;
+    fn path(&self) -> Option<&str> {
+        Some(&self.path.0)
     }
 }
 
-/// `tool_edit_file`: one unique literal replaced in an observed file.
-pub fn tool_edit_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, String> {
-    let file = resolved(paths)?;
-    let Some(Json::String(old_text)) =
-        params.get("old_text").filter(|text| text.as_str().is_some_and(|t| !t.is_empty()))
-    else {
-        return Ok(Json::from(Reply::coded("invalid_edit", "old_text must be a non-empty string")));
-    };
-    let Some(Json::String(new_text)) = params.get("new_text") else {
-        return Ok(Json::from(Reply::coded("invalid_edit", "new_text must be a string")));
-    };
-    let Some(Json::String(expected)) =
-        params.get("expected_version").filter(|v| v.as_str().is_some_and(|v| !v.is_empty()))
-    else {
-        return Ok(Json::from(Reply::coded(
-            "stale_file",
-            "Read the file first and pass its version as expected_version.",
-        )));
-    };
-    match workspace_files::edit_text(Path::new(file), old_text, new_text, Some(expected)) {
-        Ok((version, written)) => Ok(Json::from(Reply::done(vec![
+/// An atomic save, refused over an outdated file version.
+fn write_file(WriteFile { content, expected_version, .. }: WriteFile, file: &str, _root: &str) -> Reply {
+    if is_dir(file) {
+        return Reply::error(format!("Cannot write to a directory: {file}"));
+    }
+    match workspace_files::write_text(Path::new(file), &content.0, expected_version.as_deref()) {
+        Ok(version) => Reply::done(vec![
+            ("bytes_written", Json::from(content.0.len())),
+            ("path", Json::from(file)),
+            ("version", Json::from(version)),
+        ]),
+        Err(error) => workspace_error(&error, "Error writing file"),
+    }
+}
+
+#[derive(Deserialize)]
+struct EditFile {
+    path: NonEmpty,
+    old_text: NonEmpty,
+    new_text: String,
+    expected_version: String,
+}
+
+impl FileArguments for EditFile {
+    const WRITES: bool = true;
+    fn path(&self) -> Option<&str> {
+        Some(&self.path.0)
+    }
+}
+
+/// One unique literal replaced in an observed file.
+fn edit_file(
+    EditFile { old_text, new_text, expected_version, .. }: EditFile,
+    file: &str,
+    _root: &str,
+) -> Reply {
+    if expected_version.is_empty() {
+        return Reply::coded("stale_file", "Read the file first and pass its version as expected_version.");
+    }
+    match workspace_files::edit_text(Path::new(file), &old_text.0, &new_text, Some(&expected_version)) {
+        Ok((version, written)) => Reply::done(vec![
             ("bytes_written", Json::from(written)),
             ("path", Json::from(file)),
             ("version", Json::from(version)),
-        ]))),
-        Err(error) => Ok(workspace_error(&error, "Error editing file")),
+        ]),
+        Err(error) => workspace_error(&error, "Error editing file"),
     }
 }
 
-/// `tool_delete_file`: only the observed version is deleted.
-pub fn tool_delete_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, String> {
-    let file = resolved(paths)?;
+#[derive(Deserialize)]
+struct DeleteFile {
+    path: NonEmpty,
+    expected_version: String,
+}
+
+impl FileArguments for DeleteFile {
+    const WRITES: bool = true;
+    fn path(&self) -> Option<&str> {
+        Some(&self.path.0)
+    }
+}
+
+/// Only the observed version is deleted.
+fn delete_file(DeleteFile { expected_version, .. }: DeleteFile, file: &str, _root: &str) -> Reply {
     if !exists(file) {
-        return Ok(Json::from(Reply::error(format!("File not found: {file}"))));
+        return Reply::error(format!("File not found: {file}"));
     }
     if is_dir(file) {
-        return Ok(Json::from(Reply::error(format!("Cannot delete a directory: {file}"))));
+        return Reply::error(format!("Cannot delete a directory: {file}"));
     }
-    match workspace_files::delete_file(Path::new(file), expected_version(params).as_deref()) {
-        Ok(()) => Ok(Json::from(Reply::done(vec![("path", Json::from(file))]))),
-        Err(error) => Ok(workspace_error(&error, "Error deleting file")),
+    match workspace_files::delete_file(Path::new(file), Some(&expected_version)) {
+        Ok(()) => Reply::done(vec![("path", Json::from(file))]),
+        Err(error) => workspace_error(&error, "Error deleting file"),
     }
 }
 
@@ -328,39 +316,45 @@ fn relative(path: &Path, base: &Path) -> String {
 
 const PURGE_PENDING: &str = ".builder-sources-purge-pending";
 
-/// `tool_search_files`: files by glob, or lines by regular expression.
-pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, String> {
-    let search = paths.resolved.clone().unwrap_or_else(|| paths.project_root.clone());
-    let root = paths.project_root.clone();
-    let star = Json::from("*");
-    let pattern = params.get("pattern").unwrap_or(&star);
-    let files_target = Json::from("files");
-    let files = params.get("target").unwrap_or(&files_target) == &files_target;
+#[derive(Deserialize)]
+struct SearchFiles {
+    pattern: String,
+    path: Option<String>,
+    target: Option<Target>,
+}
+
+#[derive(Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Target {
+    Files,
+    Content,
+}
+
+impl FileArguments for SearchFiles {
+    const WRITES: bool = false;
+    /// An empty path is the workspace root, as no path is.
+    fn path(&self) -> Option<&str> {
+        self.path.as_deref().filter(|path| !path.is_empty())
+    }
+}
+
+/// Files by glob, or lines by regular expression, under `search` (the workspace root when no
+/// path is given).
+fn search_files(SearchFiles { pattern, target, .. }: SearchFiles, search: &str, root: &str) -> Reply {
+    let files = target != Some(Target::Content);
     let owner_internal = |path: &Path| {
         let text = path.to_string_lossy();
-        platform::relative_parts(&text, &root)
+        platform::relative_parts(&text, root)
             .and_then(|parts| parts.first().map(|first| sylvia_base::text::casefold(first) == PURGE_PENDING))
             .unwrap_or(false)
     };
-    let search_path = PathBuf::from(&search);
-    let error = |message: String| Ok(Json::from(Reply::error(format!("Error searching files: {message}"))));
-    if !exists(&search) {
-        return Ok(Json::from(Reply::error(format!("Search path not found: {search}"))));
+    let search_path = PathBuf::from(search);
+    let error = |message: String| Reply::error(format!("Error searching files: {message}"));
+    if !exists(search) {
+        return Reply::error(format!("Search path not found: {search}"));
     }
     if files {
-        let pattern = match pattern {
-            Json::String(pattern) => pattern.as_str(),
-            // An unset or zero pattern reads as no parts; the model reads the
-            // result, so it stays as it was.
-            other if !is_set(other) || other.as_f64() == Some(0.0) => "",
-            other if cfg!(windows) => {
-                return error(format!("'{}' object has no attribute 'replace'", type_name(other)))
-            }
-            other => {
-                return error(format!("expected str, bytes or os.PathLike object, not {}", type_name(other)))
-            }
-        };
-        let found = match rglob(&search_path, pattern) {
+        let found = match rglob(&search_path, &pattern) {
             Ok(found) => found,
             Err(failure) => return error(failure.to_string()),
         };
@@ -372,17 +366,14 @@ pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json,
         matches.sort();
         let count = matches.len();
         matches.truncate(50);
-        return Ok(Json::from(Reply::done(vec![
+        return Reply::done(vec![
             ("matches", Json::Array(matches.into_iter().map(Json::from).collect())),
             ("count", Json::from(count)),
-        ])));
+        ]);
     }
-    let Json::String(pattern) = pattern else {
-        return error("first argument must be string or compiled pattern".into());
-    };
-    let regex = match SearchPattern::new(pattern) {
+    let regex = match SearchPattern::new(&pattern) {
         Ok(regex) => regex,
-        Err(failure) => return Ok(Json::from(Reply::error(format!("Invalid regex pattern: {failure}")))),
+        Err(failure) => return Reply::error(format!("Invalid regex pattern: {failure}")),
     };
     let single = is_file(&search_path);
     let candidates = if single {
@@ -393,7 +384,7 @@ pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json,
             Err(failure) => return error(failure.to_string()),
         }
     };
-    let result_root = if single { PathBuf::from(&root) } else { search_path.clone() };
+    let result_root = if single { PathBuf::from(root) } else { search_path.clone() };
     let mut results: Vec<Json> = Vec::new();
     let mut skipped = 0usize;
     for file in candidates {
@@ -403,10 +394,10 @@ pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json,
         let size = std::fs::metadata(&file).map(|metadata| metadata.len()).unwrap_or(0);
         if size > sylvia_domain::package_archive::PACKAGE_MEMBER_BYTE_LIMIT {
             if single {
-                return Ok(Json::from(Reply::coded(
+                return Reply::coded(
                     "file_oversized",
                     "The selected file exceeds the supported package file size.",
-                )));
+                );
             }
             skipped += 1;
             continue;
@@ -433,19 +424,19 @@ pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json,
         }
     }
     let count = results.len();
-    Ok(Json::from(Reply::done(vec![
+    Reply::done(vec![
         ("matches", Json::Array(results)),
         ("count", Json::from(count)),
         ("skipped_oversized_files", Json::from(skipped)),
-    ])))
+    ])
 }
 
 fn get<'a>(params: &'a JsonMap, key: &str, default: &'a Json) -> &'a Json {
     params.get(key).unwrap_or(default)
 }
 
-/// `tool_ask_question`: a serializable question awaiting the player's answer.
-pub fn tool_ask_question(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json, String> {
+/// A serializable question awaiting the player's answer.
+fn ask_question(params: &JsonMap) -> Result<Json, String> {
     let (select, empty, empty_list) = (Json::from("select"), Json::from(""), Json::Array(Vec::new()));
     let kind = get(params, "type", &select).clone();
     let id = get(params, "id", &empty).clone();
@@ -503,95 +494,30 @@ pub fn tool_ask_question(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json
     Ok(awaiting(kind, map(data)))
 }
 
-/// `tool_web_search` (`super::web_search`).
-pub fn tool_web_search(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json, String> {
-    use super::web_search::{tool_web_search_at, Tokenizer, SEARCH_ENDPOINT};
-    tool_web_search_at(params, SEARCH_ENDPOINT, Tokenizer::shipped())
-}
-
-const FILE_TOOLS: [&str; 5] = ["read_file", "write_file", "edit_file", "search_files", "delete_file"];
-
-/// The guardrail and path resolution before the
-/// handler, and the workspace projection of its result.
-fn wrap(workspace: Arc<Workspace>, name: &'static str, inner: Inner) -> ToolHandler {
-    Arc::new(move |params: &JsonMap| {
-        let raw =
-            if FILE_TOOLS.contains(&name) { params.get("path").filter(|path| is_set(path)) } else { None };
-        let root = workspace.root();
-        let mut resolved = None;
-        if let Some(raw) = raw {
-            let Json::String(raw) = raw else {
-                return Err(format!(
-                    "argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
-                    type_name(raw)
-                ));
-            };
-            match &workspace.guardrail {
-                Some(guardrail) => {
-                    let for_write = matches!(name, "write_file" | "edit_file" | "delete_file");
-                    match guardrail.validate(raw, for_write) {
-                        Ok(path) => resolved = Some(path.to_string_lossy().into_owned()),
-                        Err(error) => return Ok(Json::from(Reply::error(error.to_string()))),
-                    }
-                }
-                None => {
-                    let joined =
-                        if platform::is_absolute(raw) { raw.clone() } else { platform::join(root, raw) };
-                    resolved = Some(platform::resolve(&joined));
-                }
-            }
-        } else if name == "search_files" {
-            resolved = Some(root.to_owned());
-        }
-        let paths = HandlerPaths { resolved, project_root: root.to_owned() };
-        let result = inner(params, &paths)?;
-        let Json::Object(mut projected) = result else { return Ok(result) };
-        if let Some(Json::String(path)) = projected.get("path").cloned() {
-            let absolute =
-                if platform::is_absolute(&path) { path } else { platform::join(&platform::cwd(), &path) };
-            match platform::relative_parts(&platform::resolve(&absolute), root) {
-                Some(parts) if parts.is_empty() => {
-                    projected.insert("path".into(), Json::from("."));
-                }
-                Some(parts) => {
-                    projected.insert("path".into(), Json::from(parts.join("/")));
-                }
-                None => {
-                    projected.shift_remove("path");
-                }
-            }
-        }
-        if let Some(Json::String(error)) = projected.get("error").cloned() {
-            projected.insert("error".into(), Json::from(error.replace(root, "[workspace]")));
-        }
-        Ok(Json::Object(projected))
+/// A file tool: arguments that fit neither its schema nor `T` are refused with `code`; the path
+/// they name must pass the guardrail.
+fn file_tool<T: FileArguments>(
+    workspace: &Arc<Workspace>,
+    definition: &Json,
+    code: &'static str,
+    run: fn(T, &str, &str) -> Reply,
+) -> CodedResult<ToolSpec> {
+    let workspace = Arc::clone(workspace);
+    ToolSpec::typed(definition, &[ToolsetName::BUILDER_TOOLS], code, move |arguments: T| {
+        let file = match workspace.resolve(arguments.path(), T::WRITES) {
+            Ok(file) => file,
+            Err(denied) => return Ok(Json::from(Reply::error(denied))),
+        };
+        Ok(workspace.project(Json::from(run(arguments, &file, workspace.root()))))
     })
 }
 
-fn inner(name: &str) -> CodedResult<Inner> {
-    Ok(match name {
-        "read_file" => tool_read_file,
-        "write_file" => tool_write_file,
-        "edit_file" => tool_edit_file,
-        "search_files" => tool_search_files,
-        "delete_file" => tool_delete_file,
-        "ask_question" => tool_ask_question,
-        "web_search" => tool_web_search,
-        other => {
-            return Err(sylvia_base::CodedError::rejected(format!("'{other}'")).with_error_type("KeyError"))
-        }
-    })
-}
-
-fn static_name(name: &str) -> &'static str {
-    ["read_file", "write_file", "edit_file", "search_files", "delete_file", "ask_question", "web_search"]
-        .into_iter()
-        .find(|known| *known == name)
-        .unwrap_or("")
+fn unknown_tool(name: &str) -> CodedError {
+    CodedError::rejected(format!("'{name}'")).with_error_type("KeyError")
 }
 
 /// The constructor's Builder tools: `BUILDER_TOOL_DEFINITIONS` (and the public web search when
-/// allowed), wrapped, then `INTERVIEW_TOOL_DEFINITIONS` unwrapped, in that order.
+/// allowed), then `INTERVIEW_TOOL_DEFINITIONS`, in that order.
 pub fn builder_workspace_tools(
     workspace: &Arc<Workspace>,
     allow_public_web: bool,
@@ -600,21 +526,53 @@ pub fn builder_workspace_tools(
     if allow_public_web {
         definitions.push(public_web_tool_definition());
     }
-    let name_of = |definition: &Json| definition["function"]["name"].as_str().unwrap_or_default().to_owned();
     let mut specs = Vec::new();
     for definition in definitions {
-        let name = name_of(definition);
-        let handler = wrap(Arc::clone(workspace), static_name(&name), inner(&name)?);
-        specs.push(ToolSpec::from_openai_schema(definition, handler, &[ToolsetName::BUILDER_TOOLS])?);
+        specs.push(match definition["function"]["name"].as_str().unwrap_or_default() {
+            "read_file" => file_tool(workspace, definition, "invalid_arguments", read_file)?,
+            "write_file" => file_tool(workspace, definition, "invalid_arguments", write_file)?,
+            "edit_file" => file_tool(workspace, definition, "invalid_edit", edit_file)?,
+            "search_files" => file_tool(workspace, definition, "invalid_arguments", search_files)?,
+            "delete_file" => file_tool(workspace, definition, "invalid_arguments", delete_file)?,
+            "web_search" => {
+                use super::web_search::{tool_web_search_at, Tokenizer, SEARCH_ENDPOINT};
+                let workspace = Arc::clone(workspace);
+                let handler: ToolHandler = Arc::new(move |params: &JsonMap| {
+                    let result = tool_web_search_at(params, SEARCH_ENDPOINT, Tokenizer::shipped())?;
+                    Ok(workspace.project(result))
+                });
+                ToolSpec::from_openai_schema(definition, handler, &[ToolsetName::BUILDER_TOOLS])?
+            }
+            other => return Err(unknown_tool(other)),
+        });
     }
     for definition in interview_tool_definitions() {
-        let name = name_of(definition);
-        let handler = inner(&name)?;
-        let root = workspace.root().to_owned();
-        let plain: ToolHandler = Arc::new(move |params: &JsonMap| {
-            handler(params, &HandlerPaths { resolved: None, project_root: root.clone() })
-        });
-        specs.push(ToolSpec::from_openai_schema(definition, plain, &[ToolsetName::INTERVIEW_TOOLS])?);
+        let handler: ToolHandler = match definition["function"]["name"].as_str().unwrap_or_default() {
+            "ask_question" => Arc::new(ask_question),
+            other => return Err(unknown_tool(other)),
+        };
+        specs.push(ToolSpec::from_openai_schema(definition, handler, &[ToolsetName::INTERVIEW_TOOLS])?);
     }
     Ok(specs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tool_args::assert_agrees;
+
+    #[test]
+    fn the_file_tools_agree_with_their_schemas() {
+        let definition = |name: &str| {
+            builder_tool_definitions()
+                .iter()
+                .find(|definition| definition["function"]["name"] == name)
+                .expect("a Builder tool")
+        };
+        assert_agrees::<ReadFile>(definition("read_file"));
+        assert_agrees::<WriteFile>(definition("write_file"));
+        assert_agrees::<EditFile>(definition("edit_file"));
+        assert_agrees::<SearchFiles>(definition("search_files"));
+        assert_agrees::<DeleteFile>(definition("delete_file"));
+    }
 }

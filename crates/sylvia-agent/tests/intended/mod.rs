@@ -14,7 +14,12 @@
 
 /// The Builder tools with optional arguments whose arguments are checked against their schema
 /// before they run.
-pub const CHECKED_TOOLS: [&str; 8] = [
+pub const CHECKED_TOOLS: [&str; 13] = [
+    "read_file",
+    "write_file",
+    "edit_file",
+    "search_files",
+    "delete_file",
     "select_builder_ruleset",
     "select_builder_setting",
     "copy_builder_reference",

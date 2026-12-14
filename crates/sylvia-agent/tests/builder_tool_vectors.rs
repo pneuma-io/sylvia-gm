@@ -5,6 +5,8 @@
 //! Regenerate with `tests/vectors/generate_builder_tool_vectors.py` on each platform (needs the
 //! snapshot's Python).
 
+mod intended;
+
 use serde_json::json;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -99,6 +101,7 @@ fn builder_tools_match_python() {
     let vectors: Json = json::loads(VECTORS).expect("vector file is valid JSON");
     let platform = if cfg!(windows) { "windows" } else { "linux" };
     assert_eq!(vectors["platform"], platform);
+    let test = format!("builder_tool_vectors.{platform}");
     let work = fresh_work("builder-tool-vectors");
     let root = work.join("workspace");
     make_tree(&root, &vectors["tree"]);
@@ -159,9 +162,12 @@ fn builder_tools_match_python() {
             shown += 1;
             continue;
         }
-        check(format!("step {index} {tool} {}", step["params"]), &step["result"], rust);
+        let recorded = intended::expected(&test, &format!("step {index} {tool}"), &rust, &step["result"]);
+        check(format!("step {index} {tool} {}", step["params"]), &recorded, rust);
     }
-    check("files after".into(), &vectors["after"], Json::Array(files(&root)));
+    let after = Json::Array(files(&root));
+    let recorded = intended::expected(&test, "files after", &after, &vectors["after"]);
+    check("files after".into(), &recorded, after);
 
     let mut fresh = ToolRegistry::new();
     let shape = |name: &str| json!({"type": "function", "function": {"name": name, "parameters": {"type": "object"}}});
@@ -223,6 +229,7 @@ fn builder_tools_match_python() {
     check("parsed".into(), &vectors["registry"]["parsed"], Json::Array(parsed));
 
     assert_eq!(shown, known.len(), "every differences-row case ran");
+    intended::assert_all_met(&test);
     let _ = std::fs::remove_dir_all(&work);
     let total = vectors["steps"].as_array().unwrap().len();
     assert!(
@@ -231,4 +238,49 @@ fn builder_tools_match_python() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+/// Every recorded file tool call, run again with each optional argument it leaves out given as
+/// `null`: the tools answer alike, and leave the same files.
+#[test]
+fn an_optional_argument_given_as_null_counts_as_left_out() {
+    let vectors: Json = json::loads(VECTORS).expect("vector file is valid JSON");
+    let schemas: HashMap<&str, &Json> = sylvia_app::builder_tools::builder_tool_definitions()
+        .iter()
+        .map(|definition| {
+            (definition["function"]["name"].as_str().unwrap(), &definition["function"]["parameters"])
+        })
+        .collect();
+    let replay = |nulls: bool| {
+        let work = fresh_work(if nulls { "builder-tool-nulls" } else { "builder-tool-plain" });
+        let root = work.join("workspace");
+        make_tree(&root, &vectors["tree"]);
+        let workspace = Arc::new(Workspace::new(&root, true));
+        let roots = vec![
+            workspace.root().to_owned(),
+            root.display().to_string(),
+            sylvia_app::path_guardrail::PathGuardrail::new(&work).allowed_root().to_owned(),
+            work.display().to_string(),
+        ];
+        let tools = registry(&workspace, false);
+        let mut results = Vec::new();
+        for step in vectors["steps"].as_array().unwrap() {
+            let tool = step["tool"].as_str().unwrap();
+            let Some(schema) = schemas.get(tool) else { continue };
+            let call = if nulls {
+                intended::with_null_optionals(tool, &step["params"], Some(schema))
+            } else {
+                step["params"].clone()
+            };
+            results.push(mask(&Json::Object(tools.execute(tool, call.as_object().unwrap())), &roots));
+        }
+        results.push(Json::Array(files(&root)));
+        let _ = std::fs::remove_dir_all(&work);
+        results
+    };
+    let (plain, nulls) = (replay(false), replay(true));
+    assert!(plain.len() > 150, "the recorded file tool calls ran");
+    for (index, (plain, nulls)) in plain.iter().zip(&nulls).enumerate() {
+        assert_eq!(plain, nulls, "file tool call {index}");
+    }
 }

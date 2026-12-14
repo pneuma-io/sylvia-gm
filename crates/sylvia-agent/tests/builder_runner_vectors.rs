@@ -5,6 +5,8 @@
 //! Regenerate with `tests/vectors/generate_builder_runner_vectors.py` (needs the snapshot's
 //! Python).
 
+mod intended;
+
 use futures_util::{stream, StreamExt};
 use serde_json::json;
 use std::collections::VecDeque;
@@ -310,12 +312,17 @@ fn builder_runner_matches_python() {
                 continue;
             }
             let label = |what: &str| format!("{name} turn {index} {what}");
-            check(label("outcome"), &turn["outcome"], result);
-            check(label("requests"), &turn["requests"], mask(&Json::Array(requests), &roots));
-            check(label("events"), &turn["events"], mask(&Json::Array(events), &roots));
-            check(label("activity"), &turn["activity"], Json::Array(activity.lock().unwrap().clone()));
             let history = Json::Array(runner.history_snapshot().into_iter().map(Json::Object).collect());
-            check(label("history"), &turn["history"], mask(&history, &roots));
+            for (what, rust) in [
+                ("outcome", result),
+                ("requests", mask(&Json::Array(requests), &roots)),
+                ("events", mask(&Json::Array(events), &roots)),
+                ("activity", Json::Array(activity.lock().unwrap().clone())),
+                ("history", mask(&history, &roots)),
+            ] {
+                let (rust, python) = (same_separator(&rust), same_separator(&turn[what]));
+                check(label(what), &intended::expected("builder_runner", &label(what), &rust, &python), rust);
+            }
         }
         let definitions = provider.definitions.lock().unwrap().clone().unwrap_or(Json::Null);
         if !departed {
@@ -362,5 +369,6 @@ fn builder_runner_matches_python() {
         check(format!("construction {name}"), &case[1], rust);
     }
     let _ = std::fs::remove_dir_all(&work);
+    intended::assert_all_met("builder_runner");
     assert!(failures.is_empty(), "{} checks differ:\n{}", failures.len(), failures.join("\n"));
 }
