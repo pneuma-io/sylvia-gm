@@ -451,6 +451,70 @@ async fn prose_cases(now: &str) {
     println!("case prose-differs-is-fresh ... ok");
 }
 
+fn warnings() -> &'static Mutex<Vec<String>> {
+    static WARNINGS: std::sync::OnceLock<Mutex<Vec<String>>> = std::sync::OnceLock::new();
+    WARNINGS.get_or_init(|| {
+        sylvia_provider::log::set_warning_sink(std::sync::Arc::new(|code: &str| {
+            warnings().lock().unwrap().push(code.to_owned());
+        }));
+        Mutex::default()
+    })
+}
+
+/// A tool result Codex would still cut is sent whole, and the Audit and the runtime log record
+/// it; one Codex keeps is not recorded.
+async fn large_results(now: &str) {
+    for (bytes, recorded) in [(600_000_usize, false), (600_001, true)] {
+        let name = format!("large-result-{bytes}");
+        let before = warnings().lock().unwrap().len();
+        let case = json!({
+            "name": name, "thread": "fresh",
+            "steps": [
+                {"method": "account/read", "result": {"account": {"type": "chatgpt", "planType": "plus"}}},
+                {"method": "thread/start", "result": {"thread": {"id": "th1"}, "model": "gpt-6-sol"}},
+                {"method": "thread/inject_items", "result": {}},
+                prose_turn("tu1", "The die lands.", 0),
+            ],
+            "requests": [{"marked": null, "timeout": 20, "options": {}, "messages": [
+                {"role": "system", "content": "You are the GM."},
+                {"role": "user", "content": "I roll."},
+                {"role": "assistant", "content": null, "tool_calls": [
+                    {"id": "call_1", "type": "function", "function": {"name": "roll", "arguments": "{\"n\": 1}"}}]},
+                {"role": "tool", "tool_call_id": "call_1", "content": "x".repeat(bytes)},
+            ]}],
+        });
+        let played = play(&case, now).await;
+        assert_eq!(played.results[0]["error"], Value::Null, "{name}");
+        let sent: Vec<usize> = played
+            .log
+            .iter()
+            .filter(|line| line["method"] == json!("thread/inject_items"))
+            .flat_map(|line| line["params"]["items"].as_array().cloned().unwrap_or_default())
+            .filter(|item| item["type"] == json!("function_call_output"))
+            .map(|item| item["output"].as_str().map_or(0, str::len))
+            .collect();
+        assert_eq!(sent, [bytes], "{name}: the result is sent whole");
+        let records: Vec<Value> = played
+            .audits
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|event| event.pointer("/request/method") == Some(&json!("codex/result_over_limit")))
+            .map(|event| event["request"]["params"].clone())
+            .collect();
+        let expected = if recorded {
+            vec![json!({"tool": "roll", "bytes": bytes, "limit_tokens": 125_000})]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(records, expected, "{name}");
+        let logged = warnings().lock().unwrap()[before..].to_vec();
+        let expected: Vec<&str> = if recorded { vec!["provider_result_over_limit"] } else { Vec::new() };
+        assert_eq!(logged, expected, "{name}: runtime log");
+        println!("case {name} ... ok");
+    }
+}
+
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
     if arguments.get(1).map(String::as_str) == Some("app-server") {
@@ -472,6 +536,7 @@ fn main() {
     }
     if only.is_none() {
         runtime.block_on(prose_cases(&now));
+        runtime.block_on(large_results(&now));
     }
     println!("\ntest result: ok. ChatGPTProvider matches Python");
 }

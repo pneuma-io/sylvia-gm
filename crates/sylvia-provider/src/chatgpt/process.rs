@@ -207,8 +207,20 @@ pub fn find_codex_runtime() -> Option<PathBuf> {
     None
 }
 
+/// The budget Codex cuts each tool result to before the model reads it, in its tokens of four
+/// bytes: about the 500,000 a Claude sign-in GM receives whole
+/// ([`crate::claude::transcript::MAX_RESULT_SIZE_CHARS`]). Written into [`APP_SERVER_ARGUMENTS`]
+/// as `tool_output_token_limit`; a Codex older than 0.59 ignores the setting.
+pub const TOOL_OUTPUT_TOKEN_LIMIT: usize = 125_000;
+
+/// Whether Codex would still cut a tool result of `bytes`: it keeps the budget and a fifth more
+/// for serialization, counting a token for every four bytes or part of them.
+pub fn codex_cuts(bytes: usize) -> bool {
+    bytes.div_ceil(4) > TOOL_OUTPUT_TOKEN_LIMIT + TOOL_OUTPUT_TOKEN_LIMIT / 5
+}
+
 /// The arguments the App Server starts with.
-pub const APP_SERVER_ARGUMENTS: [&str; 46] = [
+pub const APP_SERVER_ARGUMENTS: [&str; 48] = [
     "app-server",
     "--stdio",
     "-c",
@@ -255,6 +267,8 @@ pub const APP_SERVER_ARGUMENTS: [&str; 46] = [
     "features.sleep_tool=false",
     "-c",
     "web_search=\"disabled\"",
+    "-c",
+    "tool_output_token_limit=125000",
 ];
 
 /// The notifications a connection keeps for its reader.

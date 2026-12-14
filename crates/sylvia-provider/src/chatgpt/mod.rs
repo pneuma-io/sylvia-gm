@@ -274,6 +274,36 @@ impl ChatGPTProvider {
         self.hooks.fire_on_request(&context).await;
     }
 
+    /// Each answer to the model's latest calls that Codex would still cut, recorded in the Audit
+    /// and the runtime log. It is sent whole.
+    async fn note_results_over_limit(&self, items: &[Json]) {
+        let kind = |item: &Json| item.get("type").and_then(Json::as_str).map(str::to_owned);
+        let answers = items
+            .iter()
+            .rev()
+            .take_while(|item| kind(item).as_deref() != Some("function_call"))
+            .filter(|item| kind(item).as_deref() == Some("function_call_output"));
+        for answer in answers {
+            let bytes: usize =
+                answer.get("output").map(thread::strings).unwrap_or_default().iter().map(String::len).sum();
+            if !process::codex_cuts(bytes) {
+                continue;
+            }
+            let call_id = answer.get("call_id");
+            let tool = items
+                .iter()
+                .find(|item| kind(item).as_deref() == Some("function_call") && item.get("call_id") == call_id)
+                .and_then(|call| call.get("name"))
+                .cloned()
+                .unwrap_or(Json::Null);
+            let params = serde_json::json!({
+                "tool": tool, "bytes": bytes, "limit_tokens": process::TOOL_OUTPUT_TOKEN_LIMIT,
+            });
+            self.audit("codex/result_over_limit", params, false).await;
+            crate::log::warning_code(crate::claude::RESULT_OVER_LIMIT);
+        }
+    }
+
     /// The runtime's reported window, without raising a
     /// configured operating cap.
     fn observe_context_window(&self, value: Option<&Json>) {
@@ -698,6 +728,7 @@ impl ChatGPTProvider {
                     crate::chat::ChatError::Provider(error) => error,
                     crate::chat::ChatError::Malformed(incidental) => local(incidental.0),
                 })?;
+        self.note_results_over_limit(&projected.items).await;
         let mut instructions = Vec::new();
         for instruction in &projected.system_instructions {
             instructions.push(instruction.as_str().ok_or_else(|| local("item 0 is not text"))?.to_owned());
