@@ -155,6 +155,24 @@ struct Collector {
     errors: Vec<(String, String)>,
     /// The loop variables (`for_each` and `aoe` `as`) in scope at the current effect.
     loops: Vec<String>,
+    /// The writes [`runtime_dot_less_writes`] reports, which admission doesn't refuse.
+    dot_less: Vec<(String, String)>,
+}
+
+/// The effects that write their `field` as `set` does: a `_` variable, or an entity's field
+/// (`actor_state.hp`), or else a combat field.
+const FIELD_WRITES: [&str; 3] = ["set", "increment", "decrement"];
+
+/// Why a dot-less write is a mistake (#972).
+const DOT_LESS_WRITE: &str =
+    "this write's field has no '.' and doesn't start with '_', so it changes nothing \
+     the rules can read: name a variable with a leading '_' (`_spell`), write an entity's field \
+     (`actor_state.hp`) or a combat field (`combat.round`), or drop the write";
+
+/// Whether a written field names nothing the rules can read back: no `.` (so no entity's or
+/// combat field), not a `_` variable, and not a `{template}` whose text is only known in play.
+fn dot_less(field: &str) -> bool {
+    !field.is_empty() && !field.contains('.') && !field.starts_with('_') && !field.contains('{')
 }
 
 /// The list fields a step changes and saves back: (handler, field).
@@ -255,6 +273,16 @@ impl Collector {
                             "undeclared effect-body field",
                         );
                     }
+                    if FIELD_WRITES.contains(handler) {
+                        if let Some(Data::Str(field)) = body.get_str("field") {
+                            if dot_less(field) {
+                                self.dot_less.push((
+                                    format!("{item_path}.{handler}.field"),
+                                    DOT_LESS_WRITE.to_owned(),
+                                ));
+                            }
+                        }
+                    }
                     for (writer, field) in LIST_WRITES {
                         if *handler != writer {
                             continue;
@@ -301,8 +329,22 @@ impl Collector {
 
 /// `(path, message)` for executable keys the runtime would ignore, at most 16.
 pub fn runtime_authoring_shape_errors(raw: &Data) -> EngineResult<Vec<(String, String)>> {
-    let mut collector = Collector { errors: Vec::new(), loops: Vec::new() };
-    let Data::Dict(_) = raw else { return Ok(collector.errors) };
+    let mut errors = collect(raw)?.errors;
+    errors.truncate(16);
+    Ok(errors)
+}
+
+/// `(path, message)` for every `set`, `increment` or `decrement` whose field has no `.` and isn't
+/// a `_` variable. Such a write lands in the combat state under an empty key, where nothing reads
+/// it (#972). Package admission doesn't refuse it, so installed packages keep playing; the
+/// Builder's draft check and `cargo xtask srd-lite check` do.
+pub fn runtime_dot_less_writes(raw: &Data) -> EngineResult<Vec<(String, String)>> {
+    Ok(collect(raw)?.dot_less)
+}
+
+fn collect(raw: &Data) -> EngineResult<Collector> {
+    let mut collector = Collector { errors: Vec::new(), loops: Vec::new(), dot_less: Vec::new() };
+    let Data::Dict(_) = raw else { return Ok(collector) };
     if let Some(Data::Dict(tools)) = raw.get_str("tools").or(Some(&Data::Dict(Vec::new()))) {
         for (name, tool) in tools {
             if let (Data::Str(name), Data::Dict(_)) = (name, tool) {
@@ -328,6 +370,5 @@ pub fn runtime_authoring_shape_errors(raw: &Data) -> EngineResult<Vec<(String, S
             }
         }
     }
-    collector.errors.truncate(16);
-    Ok(collector.errors)
+    Ok(collector)
 }

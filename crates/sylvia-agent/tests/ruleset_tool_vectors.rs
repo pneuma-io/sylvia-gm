@@ -74,6 +74,36 @@ fn check_ruleset_draft_matches_python() {
     }
 }
 
+/// A draft whose effect writes a field with no `.` that isn't a `_` variable gets the
+/// correction (#972): such a write lands in the fight state under an empty key and changes
+/// nothing. The recorded valid draft, with one such write added.
+#[test]
+fn check_ruleset_draft_corrects_a_dot_less_write() {
+    let mut case = vectors()["check_ruleset_draft"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["name"] == "valid")
+        .unwrap()
+        .clone();
+    case["name"] = json!("dot_less_write");
+    let source = case["files"]["ruleset-draft/ruleset-source.yaml"].as_str().unwrap();
+    let written =
+        "      store_as: _result\n    - set:\n        field: result\n        value: _result.total\n";
+    let changed = source.replacen("      store_as: _result\n", written, 1);
+    assert_ne!(changed, source);
+    case["files"]["ruleset-draft/ruleset-source.yaml"] = json!(changed);
+    let workspace = Workspace::new("check", &case);
+    let tool = ruleset_draft_check_tool(&workspace.0).unwrap();
+    let result = call(&tool, &json!({}));
+    assert_eq!(result["status"], "rejected", "{result}");
+    assert_eq!(result["code"], "package_runtime_invalid", "{result}");
+    let errors = result["validation_errors"].as_array().unwrap();
+    assert_eq!(errors.len(), 1, "{result}");
+    assert_eq!(errors[0]["code"], "runtime_write_field_dot_less", "{result}");
+    assert!(errors[0]["path"].as_str().unwrap().ends_with("[1].set.field"), "{result}");
+}
+
 /// The value after `flag` in this process's arguments.
 fn argument(args: &[String], flag: &str) -> Option<String> {
     args.iter().position(|arg| arg == flag).and_then(|index| args.get(index + 1)).cloned()

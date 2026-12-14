@@ -379,6 +379,8 @@ fn rebind(root: &Path, check: bool) -> Result<()> {
 
 /// Everything `srd-lite check` checks; `check-release source` runs it too.
 pub(crate) fn check(root: &Path) -> Result<()> {
+    no_dot_less_writes(root)?;
+    println!("SRD Lite's runtime writes no field without a '.' outside a '_' variable");
     record_files(root, true)?;
     rebind(root, true)?;
     let unexpected: Vec<String> =
@@ -405,6 +407,26 @@ pub(crate) fn check(root: &Path) -> Result<()> {
     println!("the spell catalogue names SRD Lite {version}");
     inventory::inventory(root, true)?;
     Ok(())
+}
+
+/// SRD Lite's runtime has no `set`, `increment` or `decrement` whose field has no `.` and isn't a
+/// `_` variable: such a write lands in the combat state under an empty key and changes nothing
+/// (#972). The finding is the one the Builder's draft check corrects
+/// (`validate_admitted_package_authoring`); package admission doesn't refuse it.
+fn no_dot_less_writes(root: &Path) -> Result<()> {
+    let found = dot_less_writes(&read(&root.join(RUNTIME))?);
+    if !found.is_empty() {
+        fail!("{RUNTIME} writes fields the rules never read:\n  {}", found.join("\n  "));
+    }
+    Ok(())
+}
+
+/// Each dot-less write's path and message.
+fn dot_less_writes(runtime: &[u8]) -> Vec<String> {
+    sylvia_app::package_runtime::runtime_dot_less_write_diagnostics(PRIMARY_ID, runtime)
+        .into_iter()
+        .map(|diagnostic| format!("{}: {}", diagnostic.path.unwrap_or_default(), diagnostic.message))
+        .collect()
 }
 
 /// SRD Lite's runtime declares `action_guarantees` (docs/design/engine-actions.md, section 8).
@@ -517,6 +539,21 @@ mod tests {
         let record = crate::util::read_json(&root.join(super::PRIMARY_RECORD)).unwrap();
         let text = super::inventory::inventory_text(&record).unwrap();
         assert_eq!(crate::util::read_text(&root.join(super::inventory::INVENTORY)).unwrap(), text);
+    }
+
+    /// The shipped runtime has no dot-less write, and the check finds one where there is (#972).
+    #[test]
+    fn dot_less_writes_are_found_and_the_shipped_runtime_has_none() {
+        let root = crate::util::root();
+        assert_eq!(
+            super::dot_less_writes(&crate::util::read(&root.join(super::RUNTIME)).unwrap()),
+            Vec::<String>::new()
+        );
+        let runtime = b"tools:\n  t:\n    effects:\n    - set: {field: spell, value: 1}\n    - set: {field: _spell, value: 1}\n    - condition: x\n      on_true:\n      - increment: {field: hp, amount: 1}\n      - decrement: {field: actor_state.hp, amount: 1}\n      - set: {field: '{target}', value: 1}\n";
+        let found = super::dot_less_writes(runtime);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found[0].starts_with("$.tools.t.effects[0].set.field: "), "{found:?}");
+        assert!(found[1].starts_with("$.tools.t.effects[2].on_true[0].increment.field: "), "{found:?}");
     }
 
     /// Only the known drifts differ from their runtime parameters.

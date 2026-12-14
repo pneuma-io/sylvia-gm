@@ -3,7 +3,8 @@
 
 use crate::initial_character_state::validate_initial_character_contract;
 use crate::package_runtime::{
-    validate_package_runtime, PackageRuntimeFailure, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
+    runtime_dot_less_write_diagnostics, validate_package_runtime, PackageRuntimeFailure,
+    PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
 };
 use crate::setting_character_requirements::{
     parse_setting_character_requirements, CHARACTER_REQUIREMENTS_PATH,
@@ -162,6 +163,33 @@ pub fn validate_admitted_package_runtimes(admitted: &AdmittedPackageArchive) -> 
         }
     }
     Ok(())
+}
+
+/// The authoring corrections admission doesn't enforce, so packages already installed keep
+/// playing: the Builder's draft check and publication, and `cargo xtask srd-lite check`, run this
+/// after [`validate_admitted_package_runtimes`]. It refuses a runtime with a dot-less write
+/// (`runtime_dot_less_write_diagnostics`, #972).
+pub fn validate_admitted_package_authoring(admitted: &AdmittedPackageArchive) -> DomainResult<()> {
+    let mut diagnostics = Vec::new();
+    for (index, manifest) in admitted.manifests.iter().enumerate() {
+        let Some(runtime_file) = admitted
+            .files
+            .iter()
+            .find(|file| file.manifest == index && file.file.path() == PACKAGE_RUNTIME_PATH)
+        else {
+            continue;
+        };
+        let runtime_bytes = admitted.read_file(runtime_file)?;
+        diagnostics.extend(runtime_dot_less_write_diagnostics(&manifest.package_id, &runtime_bytes));
+    }
+    if diagnostics.is_empty() {
+        return Ok(());
+    }
+    Err(DomainError::command_rejected_with(
+        "Package runtime writes fields the rules never read",
+        "package_runtime_invalid",
+        diagnostics,
+    ))
 }
 
 /// Bounded admission, then bytes-first staging before one authority publication.
