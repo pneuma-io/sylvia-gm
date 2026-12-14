@@ -82,6 +82,64 @@ fn files(root: &Path) -> Vec<Json> {
     out.into_iter().map(|(path, digest)| json!([path, digest])).collect()
 }
 
+/// Where a content search's file names a match: its parts joined by `/`, the port's sort key.
+fn path_key(file: &str) -> String {
+    if cfg!(windows) {
+        file.replace('\\', "/")
+    } else {
+        file.to_owned()
+    }
+}
+
+/// A content search lists its files by path (`/` between parts, byte order); Python listed them
+/// in directory order, which differs between filesystems (port-differences row 120). Under the
+/// 100-match cap, the port gives Python's matches re-sorted by file. At the cap it keeps the
+/// first 100 in its own order: it must agree with Python on every line both report, and leave out
+/// none of Python's lines from the files before its last one.
+fn in_path_order(python: &Json, rust: &Json) -> Result<(), String> {
+    let matches = |result: &Json| result["matches"].as_array().cloned().unwrap_or_default();
+    let (theirs, ours) = (matches(python), matches(rust));
+    let mut rest = python.clone();
+    let mut port_rest = rust.clone();
+    for result in [&mut rest, &mut port_rest] {
+        if let Some(object) = result.as_object_mut() {
+            object.remove("matches");
+        }
+    }
+    if rest != port_rest {
+        return Err(format!("python {rest}, rust {port_rest}"));
+    }
+    let key = |found: &Json| (path_key(found["file"].as_str().unwrap_or_default()), found["line"].as_u64());
+    if ours.windows(2).any(|pair| key(&pair[0]) >= key(&pair[1])) {
+        return Err("the matches are not in path order".into());
+    }
+    if theirs.len() < 100 {
+        let mut sorted = theirs;
+        sorted.sort_by_key(|found| path_key(found["file"].as_str().unwrap_or_default()));
+        return if sorted == ours {
+            Ok(())
+        } else {
+            Err(format!("python re-sorted {sorted:?}, rust {ours:?}"))
+        };
+    }
+    for found in &ours {
+        if let Some(recorded) = theirs.iter().find(|other| key(other) == key(found)) {
+            if recorded != found {
+                return Err(format!("python {recorded}, rust {found}"));
+            }
+        }
+    }
+    let last =
+        ours.last().map(|found| path_key(found["file"].as_str().unwrap_or_default())).unwrap_or_default();
+    match theirs
+        .iter()
+        .find(|found| path_key(found["file"].as_str().unwrap_or_default()) < last && !ours.contains(found))
+    {
+        Some(missing) => Err(format!("left out {missing}")),
+        None => Ok(()),
+    }
+}
+
 fn registry(workspace: &Arc<Workspace>, web: bool) -> ToolRegistry {
     let mut registry = ToolRegistry::new();
     for spec in builder_workspace_tools(workspace, web).unwrap() {
@@ -146,6 +204,7 @@ fn builder_tools_match_python() {
         ),
     ]);
     let mut shown = 0;
+    let mut out_of_order = Vec::new();
     // A recorded `expected_version` is a content hash, the same on both sides.
     for (index, step) in vectors["steps"].as_array().unwrap().iter().enumerate() {
         let params = step["params"].as_object().unwrap().clone();
@@ -157,6 +216,16 @@ fn builder_tools_match_python() {
             assert_ne!(&step["result"], expected, "step {index}: the difference is real");
             check(format!("step {index} {tool} (differences row)"), expected, rust);
             shown += 1;
+            continue;
+        }
+        // A content search names its target; without one, `search_files` matches file names.
+        let content = tool == "search_files"
+            && params.get("target").is_some_and(|target| target.as_str() != Some("files"));
+        if content && step["result"].get("matches").is_some() {
+            if let Err(difference) = in_path_order(&step["result"], &rust) {
+                out_of_order
+                    .push(format!("step {index} {tool} {} (path order): {difference}", step["params"]));
+            }
             continue;
         }
         check(format!("step {index} {tool} {}", step["params"]), &step["result"], rust);
@@ -223,6 +292,7 @@ fn builder_tools_match_python() {
     check("parsed".into(), &vectors["registry"]["parsed"], Json::Array(parsed));
 
     assert_eq!(shown, known.len(), "every differences-row case ran");
+    failures.extend(out_of_order);
     let _ = std::fs::remove_dir_all(&work);
     let total = vectors["steps"].as_array().unwrap().len();
     assert!(
