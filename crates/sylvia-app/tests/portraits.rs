@@ -191,6 +191,8 @@ fn a_name_matches_only_once_and_exactly_in_scope() {
             body("npc-1", Some("  rift seeker IRO ")),
             body("goblin-boss", Some("Goblin 2")),
             body("eda", Some("Eda Venn")),
+            body("creditor", Some("Marrow")),
+            // An exact id comes before any name: this one is the Setting's Marrow file.
             body("marrow", Some("Marrow")),
             // Two same-named Setting creatures: no match.
             body("wolf", Some("Ash Wolf")),
@@ -205,7 +207,8 @@ fn a_name_matches_only_once_and_exactly_in_scope() {
     assert_eq!(art_of(&answer, "npc-1"), Some("severed-npc-iro"));
     assert_eq!(art_of(&answer, "goblin-boss"), Some("severed-inherited-goblin"));
     assert_eq!(art_of(&answer, "eda"), Some("severed-plan-debt-eda-venn"));
-    assert_eq!(art_of(&answer, "marrow"), Some("severed-plan-debt-marrow"));
+    assert_eq!(art_of(&answer, "creditor"), Some("severed-plan-debt-marrow"));
+    assert_eq!(art_of(&answer, "marrow"), Some("severed-npc-marrow"));
     for initials in ["wolf", "made-up", "partial", "no-name"] {
         assert_eq!(art_of(&answer, initials), None, "{initials}");
     }
@@ -213,11 +216,11 @@ fn a_name_matches_only_once_and_exactly_in_scope() {
     // Another Plan's characters are out of scope: Marrow is then the Setting's NPC.
     let other = severed_cast(
         Some("hold-the-rope"),
-        vec![body("eda", Some("Eda Venn")), body("marrow", Some("Marrow"))],
+        vec![body("eda", Some("Eda Venn")), body("creditor", Some("Marrow"))],
     );
     let answer = resolve(&catalogue(), &other);
     assert_eq!(art_of(&answer, "eda"), None);
-    assert_eq!(art_of(&answer, "marrow"), Some("severed-npc-marrow"));
+    assert_eq!(art_of(&answer, "creditor"), Some("severed-npc-marrow"));
 }
 
 #[test]
