@@ -35,9 +35,22 @@ async fn an_effect_that_cannot_play_is_logged_once() {
         "shot_effects": {"shots": [{"map_id": 3}], "unavailable": false}
     });
     let connection = rusqlite::Connection::open(&database).unwrap();
+    // The action, its idempotency record and its tool result event keep the same result, as the
+    // store checks when it opens.
     let text = dumps(&result, Dump::CANONICAL);
-    let changed =
-        connection.execute("UPDATE actions SET result_json = ?1 WHERE action_id = 'move'", [text]).unwrap();
+    for table in ["actions", "idempotency_records"] {
+        let update = format!("UPDATE {table} SET result_json = ?1 WHERE action_id = 'move'");
+        let changed = connection.execute(&update, [&text]).unwrap();
+        assert_eq!(changed, 1, "{table} has one row for the move");
+    }
+    let returned = dumps(&json!({"result": result, "status": "committed"}), Dump::CANONICAL);
+    let changed = connection
+        .execute(
+            "UPDATE canonical_events SET safe_payload_json = ?1 \
+             WHERE action_id = 'move' AND event_type = 'tool_result'",
+            [&returned],
+        )
+        .unwrap();
     assert_eq!(changed, 1);
     drop(connection);
 
