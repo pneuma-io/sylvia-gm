@@ -3401,56 +3401,60 @@ fn words_beside_a_refused_call_are_never_shown() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A fight's start waits for its lead-in: preparing the wolf and starting the fight (the bard's
-/// turn appearing) show nothing until the GM's first words. Then a turn ending shows what happened
-/// without words: when the bard's turn ends, the wolf's turn is shown before the GM writes again.
+/// What the engine carries out is shown as it is carried out, words or not: preparing the wolf,
+/// then the fight's start (its map with it) and the bard's turn beginning, then her Dodge, each
+/// before the GM's next request, though the GM wrote no lead-in. Her turn ends and the wolf's
+/// begins; the wolf's Bite, written without words, is shown before the fight ends and before the
+/// close's words.
 fn fight_beats(id: &str) -> JsonMap {
     let (bard, bard_state) = rift_member(0, "neri", None);
-    let lead_in = "Neri raises her guard as the wolf circles.";
     let start = tool(
         "start_combat_encounter_entities",
         json!({
         "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
         "second_surprised": false, "tie_winner": "first",
         "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
-                                     body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+                                     body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
     );
-    // The engine's own step (the bard's turn beginning) is shown with the words, in order.
-    let led_in = json!([
-        lead_in,
-        "card: prepare_srd_creature",
-        "card: start_combat_encounter_entities",
-        "card: begin_combat_turn",
-        "card: take_dodge_action"
-    ]);
-    // The bard's turn ends and the engine moves to the wolf's and begins it: all shown, without words.
-    let mut turned = led_in.clone();
-    turned.as_array_mut().unwrap().extend([
-        json!("card: end_combat_turn"),
-        json!("card: advance_combat_encounter_turn"),
-        json!("card: begin_combat_turn"),
+    let mut shown = Vec::new();
+    let mut then = |cards: &[&str]| {
+        shown.extend(cards.iter().map(|tool| json!(format!("card: {tool}"))));
+        J::Array(shown.clone())
+    };
+    let replies = json!([
+        when_shown(wolf(), then(&[])),
+        when_shown(start, then(&["prepare_srd_creature"])),
+        when_shown(
+            tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+            then(&["start_combat_encounter_entities", "begin_combat_turn"]),
+        ),
+        when_shown(tool("end_combat_turn", json!({})), then(&["take_dodge_action"])),
+        when_shown(
+            wolf_bites(json!({})),
+            then(&["end_combat_turn", "advance_combat_encounter_turn", "begin_combat_turn"]),
+        ),
+        when_shown(
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            then(&["begin_srd_creature_attack"]),
+        ),
+        when_shown(ends_the_fight(), then(&["complete_srd_pending_action"])),
+        {"kind": "narration", "text": "The wolf breaks off and slinks away."}
     ]);
     play(json!({
-        "id": id, "description": "A fight waits for its lead-in; a turn ending is shown.",
+        "id": id, "description": "A fight is shown as it is carried out, without lead-in words.",
         "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
         "participants": [bard],
-        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
-        "steps": [{"kind": "gm_turn", "message": "I keep my guard up against the wolf.", "expect": [], "replies": [
-            when_shown(wolf(), json!([])),
-            when_shown(start, json!([])),
-            when_shown(with_words(tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})), lead_in),
-                       json!([])),
-            when_shown(tool("end_combat_turn", json!({})), led_in),
-            when_shown(ends_the_fight(), turned),
-            {"kind": "narration", "text": "The wolf breaks off and slinks away."}
-        ]}]
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5},
+                  {"sides": 20, "value": 1}, {"sides": 20, "value": 1}],
+        "steps": [{"kind": "gm_turn", "message": "I keep my guard up against the wolf.", "expect": [],
+                   "replies": replies}]
     }))
 }
 
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_fight_waits_for_its_lead_in_and_a_turn_ending_is_shown() {
+fn a_fight_and_a_monster_attack_are_shown_without_lead_in_words() {
     let result = fight_beats("beats-fight");
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

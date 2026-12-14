@@ -26,10 +26,11 @@ const CHANGED: &[(&str, &str, &str)] = &[
     ),
     (
         "gm_system_prompt",
-        "bfbe8cd79ae0647a01d9d5ed777c2c593995f596670c2b58f7e8acd9d488badf",
+        "b8f6c2f6236f9115669e0606662aa30d80ea48b8f1977476394e36e5b8798b33",
         "#952: the paragraph against out-of-character notes the player didn't ask for; #956: the \
          response is shown in beats as it is played; #976: a fight is against the creatures \
-         established before it began",
+         established before it began; #952: words beside calls are shown as narration, so no \
+         plans there, and each result is shown as it is carried out",
     ),
     (
         "campaign_file_disposition_prefix",
@@ -53,9 +54,10 @@ const CHANGED: &[(&str, &str, &str)] = &[
     ),
     (
         "response_format_contract",
-        "76cb075f27e7df0194245e34d1609c54eb2c8f77f28c34da54925d1b932b4151",
+        "d2707c262c929170124009eb5e005a3d98fe20ae82b473294d3013f6d3494e85",
         "#956: the final call carries only the part of the response not yet shown; speech in a \
-         beat goes in a narrate call beside the calls it describes",
+         beat goes in a narrate call beside the calls it describes; #952: such as a line before a \
+         roll or an attack",
     ),
     (
         "unsettled_beats_control",
