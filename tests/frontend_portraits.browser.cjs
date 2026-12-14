@@ -268,12 +268,14 @@ test('without art every place keeps its initials, without an error', { timeout: 
   }),
 );
 
-// The speech box markup: an empty .speaker-portrait slot with the shown name and, for a known
-// entity, its id. Placeholder markup until the speech-box PR renders it through renderResponseBlocks.
-const speech = (id, label) =>
-  `<section class="response-block npc-dialogue" aria-label="NPC dialogue">` +
-  `<span class="speaker-portrait" data-speaker-name="${label}"${id ? ` data-speaker-id="${id}"` : ''} aria-hidden="true"></span>` +
-  `<div class="response-label">${label}</div><div class="story-text">Words.</div></section>`;
+// A speech box as the play view draws it: renderResponseBlocks puts an empty .speaker-portrait slot
+// first, naming the label the box shows and, for a known speaker, the speaker's id.
+const speech = (id, label) => ({
+  kind: 'npc_dialogue',
+  speaker_label: label,
+  text: 'Words.',
+  ...(id ? { speaker_id: id } : {}),
+});
 
 test(
   'speech boxes show the speaker portrait by id, then by name, and stay empty without art',
@@ -284,10 +286,10 @@ test(
       await show(page, srd, ART, IMAGES);
       await settled(page);
       await page.evaluate(
-        (html) => {
+        (blocks) => {
           const story = document.createElement('div');
           story.id = 'portraits-speech';
-          story.innerHTML = html;
+          story.innerHTML = window.SylviaPlayLoop.renderResponseBlocks(blocks, '');
           document.body.append(story);
         },
         [
@@ -299,7 +301,9 @@ test(
           speech('', 'Lite'),
           speech('', 'Lite caster the Wise'),
           speech('', 'lite caster'),
-        ].join(''),
+          // A box with no label reads "Unknown speaker" and never carries an id.
+          speech('', ''),
+        ],
       );
       await page.waitForFunction(
         () => document.querySelectorAll('#portraits-speech .speaker-portrait img').length === 2,
@@ -336,6 +340,7 @@ test(
           { label: 'Lite', drawn: false, art: null },
           { label: 'Lite caster the Wise', drawn: false, art: null },
           { label: 'lite caster', drawn: false, art: null },
+          { label: 'Unknown speaker', drawn: false, art: null },
         ],
       );
       for (const box of boxes.slice(0, 2)) {
