@@ -336,12 +336,39 @@ pub(crate) async fn handle_start_campaign_repair(
         let repair = serde_json::to_value(&record)
             .map_err(|error| CodedError::new("internal_error", error.to_string()))?;
         reply.insert("repair".into(), repair);
+        let state = sylvia_app::campaign_repair_apply::open_repair_state(&ctx.storage_root, &record);
+        let state = serde_json::to_value(state)
+            .map_err(|error| CodedError::new("internal_error", error.to_string()))?;
+        reply.insert("repair_state".into(), state);
     }
     Ok(value)
 }
 
 params! {
     pub(crate) struct CancelCampaignRepair { campaign_id: String }
+}
+
+params! {
+    pub(crate) struct ApplyCampaignRepair { campaign_id: String }
+}
+
+/// Apply the campaign's open repair once the player confirms Builder's proposal: Sylvia reruns
+/// the check, keeps the original as the backup, swaps the repaired copy in and unlocks the
+/// campaign, then archives the repair chat as the record of what was done.
+pub(crate) async fn handle_apply_campaign_repair(
+    ctx: &DispatchContext,
+    p: ApplyCampaignRepair,
+) -> CodedResult<Json> {
+    let applied = sylvia_app::campaign_repair_apply::apply_campaign_repair(
+        &ctx.store,
+        &ctx.storage_root,
+        &p.campaign_id,
+    )
+    .await
+    .map_err(store_error)?;
+    let archive = BuilderChatSession { session_id: applied.session_id.clone() };
+    handle_archive_builder_chat(ctx, archive, true).await?;
+    serde_json::to_value(&applied).map_err(|error| CodedError::new("internal_error", error.to_string()))
 }
 
 /// What cancelling a repair did.

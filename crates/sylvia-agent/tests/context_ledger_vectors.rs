@@ -312,3 +312,44 @@ fn traced_ledger_calls_match_python() {
     }
     assert!(replayed >= 450, "{replayed} cases replayed");
 }
+
+/// A Builder repair changes the GM's context identity (the repair's operation id joins the
+/// context owner), so the request context id differs after it. Given the same history, a ledger
+/// that was continuing its journal then starts a new epoch and sends the repaired campaign whole,
+/// rather than continuing from what it had sent before the repair.
+#[test]
+fn a_new_context_identity_after_a_repair_starts_the_journal_again() {
+    let text_vectors = include_str!("vectors/context_ledger_vectors.json");
+    let top: Json = serde_json::from_str(text_vectors).expect("vectors");
+    let record_id = text(&top["record_id"]).to_owned();
+    let cases = common::replay::cases(text_vectors);
+    let continuing = cases
+        .iter()
+        .find(|case| {
+            let fields = &case["args"][0]["__ledger__"];
+            let record = &case["result"]["__frame__"]["record"];
+            text(&case["function"]).ends_with(".plan")
+                && case.get("raised").is_none()
+                && !per_round(fields)
+                && !fields["state"].is_null()
+                && record.is_object()
+                && record["reset"].is_null()
+        })
+        .expect("a recorded plan that continues its journal");
+    let args = continuing["args"].as_array().unwrap();
+    let recorded = continuing["kwargs"].as_object().unwrap();
+    let plan = |request_context_id: &str| {
+        let mut context = ledger(&args[0], &record_id);
+        let mut kwargs = recorded.clone();
+        kwargs.insert("request_context_id".into(), json!(request_context_id));
+        run(&mut context, "plan", args, &kwargs).unwrap()["__frame__"]["record"].clone()
+    };
+    let recorded_id = text(&recorded["request_context_id"]).to_owned();
+    let before = plan(&recorded_id);
+    assert!(before["reset"].is_null(), "the recorded context continues: {before}");
+    assert!(before["base_count"].as_u64().is_some_and(|count| count > 0), "{before}");
+    let after = plan(&format!("{recorded_id}-after-repair"));
+    assert_eq!(after["reset"], "epoch_changed", "{after}");
+    assert_ne!(after["epoch"], before["epoch"]);
+    assert_eq!(after["base_count"], 0, "nothing sent before the repair is assumed: {after}");
+}

@@ -32,8 +32,13 @@
     updateChronology,
     wireBuilderQuestionForms,
   } = window.SylviaSessionView;
-  const { packageActivityLabel, toolResultMarkup, wireBuilderResultActions, wireResultCardActions } =
-    window.SylviaResultCards;
+  const {
+    labelledEntryMarkup,
+    packageActivityLabel,
+    toolResultMarkup,
+    wireBuilderResultActions,
+    wireResultCardActions,
+  } = window.SylviaResultCards;
   // Defined in scripts that load after this one: looked up when called.
   const { returnCreationSubflow } = lateBound('SylviaCampaignConstruction', ['returnCreationSubflow']);
   const { refreshSessionInputAdmission } = lateBound('SylviaCampaignActions', ['refreshSessionInputAdmission']);
@@ -233,6 +238,7 @@
       ].includes(name)
     )
       return 'Update campaign records';
+    if (name === 'gm_admin_override') return 'GM admin override';
     return null;
   }
   /** @param {string} name */
@@ -1203,11 +1209,14 @@
         if (content.kind === 'action_sequence') {
           return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
         }
+        if (content.kind === 'labelled_entry') return labelledEntryMarkup(content, key);
         return toolResultMarkup(content, key);
       }
       if (message.kind === 'canonical_reference') {
         const eventType = String(content.event_type || '');
         if (!['talk', 'think', 'tool_result'].includes(eventType)) return '';
+        // An admin override's labelled entry is its card; its saved action shows no tool card.
+        if (eventType === 'tool_result' && content.safe_payload?.result?.admin_override) return '';
         const canonicalProjection = projectionsBySequence.get(message.canonical_sequence);
         const projectedPayload =
           canonicalProjection && canonicalProjection.safe_payload ? canonicalProjection.safe_payload : {};

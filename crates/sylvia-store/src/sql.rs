@@ -2,7 +2,8 @@
 //!
 //! The stored `sqlite_master` text and every `sql_sha256` in `schema_migrations` come from the
 //! files under `crates/sylvia-store/sql`, so they are frozen: `tests/schema_vectors.rs` checks
-//! every digest and schema identity against the recorded vectors.
+//! every digest and schema identity against the recorded vectors. The repair extension came after
+//! those vectors were recorded; `tests/schema_vectors.rs` pins its digest and identity itself.
 
 pub const MIGRATION_1: &str = include_str!("../sql/m01_f1_neutral_authority.sql");
 pub const MIGRATION_2: &str = include_str!("../sql/m02_f2_provisional_event_protocol.sql");
@@ -15,6 +16,9 @@ pub const RECOVERY_EXTENSION: &str = include_str!("../sql/ext_recovery_v1.sql");
 pub const PURGE_CAMPAIGN_OPERATIONS: &str = include_str!("../sql/ext_purge_campaign_operations.sql");
 /// Hashed as the purge extension; its statements are run separately.
 pub const PURGE_EXTENSION: &str = include_str!("../sql/ext_purge_v1.sql");
+/// The repair extension: `campaign_operations` and `campaign_lifecycle_transitions` rebuilt to
+/// accept `repair_campaign`, installed by the first repair's swap.
+pub const REPAIR_EXTENSION: &str = include_str!("../sql/ext_repair_v1.sql");
 pub const MIGRATION_6: &str = include_str!("../sql/m06_state_ownership.sql");
 pub const MIGRATION_7: &str = include_str!("../sql/m07_mechanics_choice.sql");
 pub const MIGRATION_8: &str = include_str!("../sql/m08_standalone_builder_chats.sql");

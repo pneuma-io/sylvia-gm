@@ -107,3 +107,22 @@ fn python_whitespace_and_casefold_tables_match_python() {
     }
     assert_eq!(listed, table.len());
 }
+
+/// The repair extension and the schema state it makes are Rust's own (0.5), so they have no
+/// recorded vector; these pins make any change to them a deliberate schema change.
+#[test]
+fn the_repair_extension_and_its_schema_state_are_pinned() {
+    let row = schema::repair_extension_row();
+    assert_eq!(row[0], schema::REPAIR_EXTENSION_NAME);
+    assert_eq!(row[1], "6803509fe20e6260561de7202e5ea9f965acc49ca26c588c8ab41d9d6b7ce578");
+    assert_eq!(
+        (row[2].as_str(), row[3].as_str()),
+        (schema::RECOVERY_EXTENSION_NAME, schema::digests().recovery_extension.as_str())
+    );
+    assert!(!Known::ALL.contains(&Known::RepairEffort));
+    let (tables, sha256) = identity_digest(Known::RepairEffort.identity());
+    let (effort_tables, effort_sha256) = identity_digest(Known::Effort.identity());
+    assert_eq!(tables, effort_tables, "the extension rebuilds two tables and adds none");
+    assert_ne!(sha256, effort_sha256);
+    assert_eq!(sha256, "6c61fbfd9f48b3c5f7ef51d270b9cecbb867f1fb5afa51a926f398085e5f4321");
+}

@@ -1375,10 +1375,11 @@ fn validate_streamed_authority(summary: &Summary, expected_campaign_id: &str) ->
             .lock_memberships
             .get(lock_id)
             .is_some_and(|memberships| memberships.iter().any(|(member, _)| member == identity))
-            && summary
-                .manifests
-                .get(identity)
-                .is_some_and(|manifest| manifest.tool_names.contains(tool_name));
+            && summary.manifests.get(identity).is_some_and(|manifest| {
+                // A GM admin override is saved under the Ruleset that owns the value it set.
+                manifest.tool_names.contains(tool_name)
+                    || tool_name == sylvia_domain::admin_override::ADMIN_OVERRIDE_TOOL_NAME
+            });
         if !bound {
             return Err(graph_failure());
         }

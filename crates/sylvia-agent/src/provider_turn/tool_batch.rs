@@ -40,7 +40,10 @@ use crate::provider_turn::decisions::{
 };
 use crate::provider_turn::round::current_combat_state;
 use crate::session_loop::{ProviderActionFeedback, ProviderEvent, SessionProviderInput};
+use crate::stateless_mcp::listing::ADMIN_OVERRIDE_CATEGORY;
 use crate::stateless_mcp::{call_action_sequence_tool, safe_error};
+use crate::tool_args::{self, NonBlank};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
 use sylvia_base::{text, CodedError, CodedResult, JsonMap};
@@ -268,37 +271,42 @@ fn read_session_history(
     }
 }
 
-/// Integer arguments: a JSON integer, never a bool or a float.
-fn integer(value: &Json) -> Option<i64> {
-    match value {
-        Json::Number(number) if !number.is_f64() => number.as_i64(),
-        _ => None,
-    }
+/// `search_campaign_knowledge`'s arguments.
+#[derive(Deserialize)]
+struct KnowledgeSearchArguments {
+    query: NonBlank,
+    #[serde(default)]
+    sources: Option<Vec<String>>,
+    #[serde(default = "five")]
+    limit: i64,
+    #[serde(default)]
+    offset: i64,
+}
+
+fn five() -> i64 {
+    5
+}
+
+/// `read_campaign_reference`'s arguments.
+#[derive(Deserialize)]
+struct ReferenceReadArguments {
+    source: String,
+    path: String,
 }
 
 /// A reference tool: the knowledge search or an exact reference read.
 async fn run_reference_tool(state: &mut ProviderTurnState, input: &SessionProviderInput) -> CodedResult<()> {
     let tool = chosen(&state.locals.catalog_tool, "tool")?.clone();
-    let parameters = state.locals.parameters.clone();
+    let parameters = &state.locals.parameters;
     if tool.capability == "context.search" {
-        let query =
-            parameters.get("query").and_then(Json::as_str).filter(|query| !text::strip(query).is_empty());
-        let raw_sources = parameters.get("sources").filter(|sources| !sources.is_null());
-        let sources: Option<Vec<String>> = match raw_sources {
-            Some(Json::Array(items)) => items.iter().map(|item| item.as_str().map(str::to_owned)).collect(),
-            _ => None,
-        };
-        let limit = parameters.get("limit").map_or(Some(5), integer);
-        let offset = parameters.get("offset").map_or(Some(0), integer).filter(|offset| *offset >= 0);
-        let (Some(searcher), Some(query), Some(limit), Some(offset)) =
-            (&input.knowledge_searcher, query, limit, offset)
-        else {
+        let arguments = tool_args::parse::<KnowledgeSearchArguments>(parameters)
+            .ok()
+            .filter(|arguments| arguments.offset >= 0);
+        let (Some(searcher), Some(arguments)) = (&input.knowledge_searcher, arguments) else {
             return reject_code(state, "campaign_knowledge_search_unavailable");
         };
-        if raw_sources.is_some() && sources.is_none() {
-            return reject_code(state, "campaign_knowledge_search_unavailable");
-        }
-        return match searcher(query.to_owned(), sources, limit, offset).await {
+        let KnowledgeSearchArguments { query, sources, limit, offset } = arguments;
+        return match searcher(query.0, sources, limit, offset).await {
             Ok(matches) => leave(
                 state,
                 object(vec![("status", json!("knowledge_search")), ("result", Json::Object(matches))]),
@@ -308,14 +316,12 @@ async fn run_reference_tool(state: &mut ProviderTurnState, input: &SessionProvid
             Err(error) => Err(error),
         };
     }
-    let (Some(reader), Some(source), Some(path)) = (
-        &input.reference_reader,
-        parameters.get("source").and_then(Json::as_str),
-        parameters.get("path").and_then(Json::as_str),
-    ) else {
+    let arguments = tool_args::parse::<ReferenceReadArguments>(parameters).ok();
+    let (Some(reader), Some(ReferenceReadArguments { source, path })) = (&input.reference_reader, arguments)
+    else {
         return reject_code(state, "campaign_reference_unavailable");
     };
-    match reader(source.to_owned(), path.to_owned()).await {
+    match reader(source, path).await {
         Ok(reference) => leave(
             state,
             object(vec![("status", json!("reference_read")), ("result", Json::Object(reference))]),
@@ -324,6 +330,66 @@ async fn run_reference_tool(state: &mut ProviderTurnState, input: &SessionProvid
         Err(error) if is_command_rejected(&error) => reject_code(state, &error.code),
         Err(error) => Err(error),
     }
+}
+
+/// A refused GM admin override, as the GM reads it.
+#[derive(Serialize)]
+struct AdminOverrideRefused<'a> {
+    status: &'static str,
+    code: &'a str,
+    reason: &'a str,
+    state_changed: bool,
+}
+
+/// An applied GM admin override, as the GM reads it: the card's change lines.
+#[derive(Serialize)]
+struct AdminOverrideApplied<'a> {
+    status: &'static str,
+    changes: Vec<&'a str>,
+    campaign_revision: Option<i64>,
+    state_changed: bool,
+    instruction: &'static str,
+}
+
+/// A GM admin override: the typed arguments, then the owner's decision. A refusal goes back as a
+/// failed call with its reason, and its refused card is already saved.
+async fn run_admin_override_tool(
+    adapter: &ProviderSessionAdapter,
+    state: &mut ProviderTurnState,
+    input: &SessionProviderInput,
+) -> CodedResult<()> {
+    let refused = |state: &mut ProviderTurnState, code: &str, reason: &str| {
+        let reply = AdminOverrideRefused { status: "rejected", code, reason, state_changed: false };
+        leave(state, tool_args::fields(&reply), true)
+    };
+    let arguments =
+        match tool_args::parse::<sylvia_domain::admin_override::AdminOverride>(&state.locals.parameters) {
+            Ok(arguments) => arguments,
+            Err(error) => return refused(state, "admin_override_arguments_invalid", &error.to_string()),
+        };
+    let call_id = state.locals.assembly.call_id.clone();
+    let owner = adapter.turn_owner()?;
+    let entry = match owner.admin_override(input.session.session_id(), &call_id, arguments).await {
+        Ok(entry) => entry,
+        Err(error) if error.is_command_rejected() => {
+            let error = error.into_coded();
+            return refused(state, &error.code, &error.message);
+        }
+        Err(error) => return Err(error.into_coded()),
+    };
+    if entry.outcome == sylvia_domain::admin_override::OverrideOutcome::Refused {
+        let reason = entry.refusal.unwrap_or_default();
+        return refused(state, "admin_override_refused", &format!("Nothing changed. {reason}"));
+    }
+    state.progress.state_changing_call_submitted = true;
+    let reply = AdminOverrideApplied {
+        status: "admin_override_applied",
+        changes: entry.changes.iter().map(|change| change.text.as_str()).collect(),
+        campaign_revision: entry.campaign_revision,
+        state_changed: true,
+        instruction: "The player sees this change on a labelled card; narrate around it.",
+    };
+    leave(state, tool_args::fields(&reply), false)
 }
 
 /// The Campaign File disposition: the held response, the disposition's checks, then the
@@ -633,6 +699,10 @@ pub async fn execute_tool_batch(
         }
         if tool.package_id == "sylvia.application" && tool.capability.starts_with("action_sequence.") {
             execute_action_sequence_call(adapter, state, input).await?;
+            continue;
+        }
+        if tool.category == ADMIN_OVERRIDE_CATEGORY {
+            run_admin_override_tool(adapter, state, input).await?;
             continue;
         }
         if tool.category == "reference" {

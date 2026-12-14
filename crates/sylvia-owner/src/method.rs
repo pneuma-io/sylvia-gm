@@ -80,6 +80,7 @@ methods! {
     StartImportRepair = "start_import_repair" [webui diagnostics],
     StartCampaignRepair = "start_campaign_repair" [diagnostics],
     CancelCampaignRepair = "cancel_campaign_repair" [diagnostics],
+    ApplyCampaignRepair = "apply_campaign_repair" [diagnostics],
     CreateBuilderChat = "create_builder_chat" [webui diagnostics],
     RenameBuilderChat = "rename_builder_chat" [webui diagnostics],
     DeleteBuilderChat = "delete_builder_chat" [webui diagnostics],

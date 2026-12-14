@@ -547,6 +547,13 @@ async fn serve(
     }
     // A Builder repair check a crash cut short leaves its disposable store; none runs yet.
     let _ = sylvia_app::campaign_repair_sessions::clear_check_scratch(&owner.context.storage_root);
+    // Unlock campaigns whose Builder repair committed before a restart cut its unlock short. With
+    // no repair open this reads nothing. A failure leaves them locked, and Apply finishes them.
+    let _ = sylvia_app::campaign_repair_apply::finish_applied_repairs(
+        &owner.context.store,
+        &owner.context.storage_root,
+    )
+    .await;
     let mut ready = JsonMap::new();
     ready.insert("ok".into(), Json::Bool(true));
     ready.insert("type".into(), Json::String("ready".into()));

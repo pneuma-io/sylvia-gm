@@ -25,7 +25,7 @@ use sylvia_domain::session::BUILDER_SKILLS;
 
 const INVALID: &str = "Saved campaign construction records failed an integrity check";
 
-const OPERATION_KINDS: [&str; 9] = [
+const OPERATION_KINDS: [&str; 10] = [
     "confirm_new_campaign",
     "begin_campaign_construction",
     "complete_campaign_construction",
@@ -35,6 +35,7 @@ const OPERATION_KINDS: [&str; 9] = [
     "trash_campaign",
     "purge_campaign",
     "commit_campaign_continuity",
+    "repair_campaign",
 ];
 
 /// The checked result of one `campaign_operations` row.
@@ -84,8 +85,10 @@ pub(crate) fn operation_result(row: &Named<'_>) -> StoreResult<OperationResult> 
             resulting_revision,
         }));
     }
-    if matches!(kind.as_str(), "rename_campaign" | "archive_campaign" | "restore_campaign" | "trash_campaign")
-    {
+    if matches!(
+        kind.as_str(),
+        "rename_campaign" | "archive_campaign" | "restore_campaign" | "trash_campaign" | "repair_campaign"
+    ) {
         let invalid = || schema_identity("Campaign lifecycle result authority is invalid");
         if !is_keys(&result, &["campaign_id", "lifecycle", "writer", "resulting_revision", "session_id"]) {
             return Err(invalid());
@@ -260,16 +263,23 @@ fn check(connection: &Connection) -> StoreResult<()> {
             seen.insert(operation_id.clone());
             continue;
         }
-        let turn = first_row(
-            connection,
-            "SELECT created_revision FROM turns WHERE campaign_id = ? AND turn_id = ?",
-            &[&campaign_id, &operation.text("basis_turn_id")?],
-        )?;
-        let lock = first_row(
-            connection,
-            "SELECT campaign_id, created_revision FROM campaign_locks WHERE lock_id = ?",
-            &[&operation.text("basis_lock_id")?],
-        )?;
+        // A draft's lifecycle receipts have no basis turn or lock; a missing basis finds no row.
+        let turn = match operation.optional_text("basis_turn_id")? {
+            Some(turn_id) => first_row(
+                connection,
+                "SELECT created_revision FROM turns WHERE campaign_id = ? AND turn_id = ?",
+                &[&campaign_id, &turn_id],
+            )?,
+            None => None,
+        };
+        let lock = match operation.optional_text("basis_lock_id")? {
+            Some(lock_id) => first_row(
+                connection,
+                "SELECT campaign_id, created_revision FROM campaign_locks WHERE lock_id = ?",
+                &[&lock_id],
+            )?,
+            None => None,
+        };
         let draft_operation = crate::packages::DRAFT_LIFECYCLE_KINDS.contains(&operation_kind.as_str())
             && operation.get("basis_turn_id")? == &Value::Null
             && operation.get("basis_lock_id")? == &Value::Null

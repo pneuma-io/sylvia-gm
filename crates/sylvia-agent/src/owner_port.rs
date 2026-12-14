@@ -109,6 +109,13 @@ pub trait TurnOwner: OpeningReads {
         campaign_id: &'a str,
     ) -> BoxFuture<'a, CodedResult<PackageLockRecord>>;
 
+    /// The campaign's latest applied Builder repair, by operation id, if it has had one. The GM's
+    /// context identity includes it, so the context starts again from the repaired campaign.
+    fn latest_campaign_repair<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<String>>>;
+
     /// Kept only while Admin Full Audit is on.
     fn record_admin_full_audit(&self, payload: JsonMap) -> CodedResult<()>;
 
@@ -207,6 +214,31 @@ pub trait TurnOwner: OpeningReads {
         basis_message_ids: Vec<String>,
         turn_id: Option<&'a str>,
     ) -> BoxFuture<'a, Result<JsonMap, AuthorityFailure>>;
+
+    /// Whether this owner offers the GM admin override (`gm_admin_override`) on every GM
+    /// session's tool list. The application owner always does; an owner without it (0.4.1's, in
+    /// the parity vectors) does not.
+    fn offers_admin_override(&self) -> bool {
+        false
+    }
+
+    /// One GM admin override applied, or refused with its refused card saved
+    /// (`gm_admin_override`). An owner without overrides refuses every call.
+    fn admin_override<'a>(
+        &'a self,
+        session_id: &'a str,
+        call_id: &'a str,
+        arguments: sylvia_domain::admin_override::AdminOverride,
+    ) -> BoxFuture<'a, Result<sylvia_domain::admin_override::AdminOverrideEntry, AuthorityFailure>> {
+        let _ = (session_id, call_id, arguments);
+        Box::pin(async {
+            Err(AuthorityFailure::Domain(DomainError::command_rejected_with(
+                "Admin overrides are unavailable",
+                "admin_override_unavailable",
+                Vec::new(),
+            )))
+        })
+    }
 
     /// The arguments as the MCP request gave them (the owner checks their types itself).
     fn search_campaign_knowledge<'a>(

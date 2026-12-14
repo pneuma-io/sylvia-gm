@@ -907,8 +907,9 @@ pub(crate) fn reclaim(
     })
 }
 
-pub(crate) const DRAFT_LIFECYCLE_KINDS: [&str; 4] =
-    ["rename_campaign", "archive_campaign", "restore_campaign", "trash_campaign"];
+/// The operations a Draft can have before play: the lifecycle commands and a Builder repair.
+pub(crate) const DRAFT_LIFECYCLE_KINDS: [&str; 5] =
+    ["rename_campaign", "archive_campaign", "restore_campaign", "trash_campaign", "repair_campaign"];
 
 /// Every pre-binding revision has its own lifecycle receipt and no game basis.
 pub(crate) fn has_only_draft_lifecycle_history(

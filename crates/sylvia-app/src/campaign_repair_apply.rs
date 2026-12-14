@@ -1,0 +1,295 @@
+//! Applying Builder's repair of a saved campaign, and finishing an apply that a restart
+//! interrupted (`docs/design/campaign-repair.md` section 4, "Review, swap and backup").
+//!
+//! The order is backup, swap, unlock:
+//!
+//! 1. The original export, written when the repair started, is the backup. Apply checks it is the
+//!    file the repair record names and flushes it to disk before anything changes.
+//! 2. One store transaction swaps the repaired copy in as a `repair_campaign` lifecycle operation:
+//!    the receipt (naming the backup), the history entry and the new revision commit together or
+//!    not at all.
+//! 3. Removing the repair record unlocks the campaign.
+//!
+//! A restart between 2 and 3 leaves a repaired campaign that is still locked; start-up finds the
+//! receipt and unlocks it ([`finish_applied_repairs`]), and so does pressing Apply again. A
+//! restart before 2 leaves the original campaign, locked, with the repair still open.
+
+use crate::campaign_repair::{
+    check_repair_folder, file_sha256, pack_repair_folder, repair_changes, RepairCopyError,
+};
+use crate::campaign_repair_sessions::{
+    check_scratch, open_repair, record_path, repair_folder, repairing_campaigns, sync_file, sync_folder,
+    workspace, write_atomically, RepairRecord, ORIGINAL, PRIVATE_RECORDS,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::sync::Arc;
+use sylvia_domain::session::{BuilderRepairEntry, LabelledEntry, LabelledEntryContent};
+use sylvia_domain::DomainError;
+use sylvia_store::private_records;
+use sylvia_store::recovery_graph::CampaignSwap;
+use sylvia_store::recovery_staging::stage_campaign_archive_blocking;
+use sylvia_store::{StoreError, StoreHandle, StoreResult};
+
+/// Builder's proposal, beside the backup in the repair's folder.
+pub const PROPOSAL: &str = "proposal.json";
+/// The packed repaired copy, kept only while it is applied.
+pub const REPAIRED: &str = "repaired.sylvia-gm-campaign";
+const APPLY_CHECK: &str = "apply";
+
+/// What Builder proposed: its summary, and the exact copy the passing check packed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RepairProposal {
+    pub summary: String,
+    pub archive_sha256: String,
+}
+
+/// Save Builder's proposal for the repair whose folder is `folder`.
+pub fn write_proposal(folder: &Path, proposal: &RepairProposal) -> std::io::Result<()> {
+    let encoded = serde_json::to_vec_pretty(proposal).expect("a proposal is JSON");
+    write_atomically(&folder.join(PROPOSAL), &encoded)
+}
+
+/// The proposal saved for the repair whose folder is `folder`, if Builder has made one.
+pub fn read_proposal(folder: &Path) -> Result<Option<RepairProposal>, RepairCopyError> {
+    let data = match std::fs::read(folder.join(PROPOSAL)) {
+        Ok(data) => data,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    serde_json::from_slice(&data).map(Some).map_err(|error| RepairCopyError::Unreadable(error.to_string()))
+}
+
+/// What applying a repair did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AppliedRepair {
+    pub repair_id: String,
+    pub campaign_id: String,
+    /// The repair chat, which stays as the record of what was done.
+    pub session_id: String,
+    /// The backup the original was kept as; its id is the repair's.
+    pub backup_id: String,
+    pub summary: String,
+    pub changed_files: Vec<String>,
+    pub resulting_revision: i64,
+    /// The swap had already committed, before a restart or an earlier Apply could unlock the
+    /// campaign; this Apply only unlocked it.
+    pub already_applied: bool,
+}
+
+fn refused(message: &str, code: &str) -> StoreError {
+    DomainError::command_rejected_with(message, code, Vec::new()).into()
+}
+
+fn copy_error(error: RepairCopyError) -> StoreError {
+    match error {
+        RepairCopyError::Io(error) => error.into(),
+        other => StoreError::Other(format!("Campaign repair copy failed: {other}")),
+    }
+}
+
+/// The files a repair changed, as the repair folder names them.
+fn changed_files(original: &Path, folder: &Path, private: &Path) -> Result<Vec<String>, RepairCopyError> {
+    let changes = repair_changes(original, folder, private)?;
+    let files: BTreeSet<String> = changes
+        .rows
+        .iter()
+        .map(|change| {
+            if change.table == private_records::TABLE {
+                PRIVATE_RECORDS.to_owned()
+            } else {
+                format!("authority/{}.jsonl", change.table)
+            }
+        })
+        .collect();
+    Ok(files.into_iter().collect())
+}
+
+/// Unlock the campaign of an applied repair, then clear what only the apply needed. The backup
+/// and the proposal stay; the check removed its own scratch.
+fn unlock(storage_root: &Path, record: &RepairRecord) -> std::io::Result<()> {
+    std::fs::remove_file(record_path(storage_root, &record.campaign_id))?;
+    let folder = repair_folder(storage_root, &record.campaign_id, &record.repair_id);
+    for leftover in [REPAIRED, PRIVATE_RECORDS] {
+        match std::fs::remove_file(folder.join(leftover)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// The summary and changed files the history entry of `record`'s repair carries.
+fn applied(
+    record: &RepairRecord,
+    proposal: RepairProposal,
+    changed_files: Vec<String>,
+    revision: i64,
+    already: bool,
+) -> AppliedRepair {
+    AppliedRepair {
+        repair_id: record.repair_id.clone(),
+        campaign_id: record.campaign_id.clone(),
+        session_id: record.session_id.clone(),
+        backup_id: record.repair_id.clone(),
+        summary: proposal.summary,
+        changed_files,
+        resulting_revision: revision,
+        already_applied: already,
+    }
+}
+
+/// A step of an apply, after which a test can stop it as if Sylvia closed there.
+#[doc(hidden)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ApplyStep {
+    /// The check reran and passed.
+    Checked,
+    /// The backup is flushed in its final place.
+    BackedUp,
+    /// The repaired copy is packed beside it.
+    Packed,
+    /// The swap committed; the campaign is still locked.
+    Swapped,
+}
+
+fn stop_after(stop: Option<ApplyStep>, step: ApplyStep) -> StoreResult<()> {
+    if stop == Some(step) {
+        return Err(StoreError::Other(format!("apply stopped after {step:?}")));
+    }
+    Ok(())
+}
+
+/// Apply the campaign's open repair: rerun the whole check on the repair copy, confirm it is the
+/// copy Builder proposed, flush the backup, swap the copy in, then unlock. A repair whose swap
+/// already committed is only unlocked.
+pub async fn apply_campaign_repair(
+    store: &StoreHandle,
+    storage_root: &Path,
+    campaign_id: &str,
+) -> StoreResult<AppliedRepair> {
+    apply_campaign_repair_until(store, storage_root, campaign_id, None).await
+}
+
+/// [`apply_campaign_repair`], stopped after `stop` as if Sylvia closed there.
+#[doc(hidden)]
+pub async fn apply_campaign_repair_until(
+    store: &StoreHandle,
+    storage_root: &Path,
+    campaign_id: &str,
+    stop: Option<ApplyStep>,
+) -> StoreResult<AppliedRepair> {
+    let Some(record) = open_repair(storage_root, campaign_id).map_err(copy_error)? else {
+        return Err(refused("The campaign has no open repair", "campaign_repair_not_open"));
+    };
+    let folder = repair_folder(storage_root, campaign_id, &record.repair_id);
+    let proposal = read_proposal(&folder)
+        .map_err(copy_error)?
+        .ok_or_else(|| refused("Builder hasn't proposed this repair yet", "campaign_repair_not_proposed"))?;
+    let repair_id = record.repair_id.clone();
+    if let Some(receipt) = store.call(move |store| store.campaign_repair_receipt(&repair_id)).await? {
+        unlock(storage_root, &record)?;
+        return Ok(applied(&record, proposal, Vec::new(), receipt.resulting_revision, true));
+    }
+    let original = folder.join(ORIGINAL);
+    let private = folder.join(PRIVATE_RECORDS);
+    let copy = workspace(storage_root, &record.session_id);
+    let scratch = check_scratch(storage_root, &record.repair_id, APPLY_CHECK);
+    let check = check_repair_folder(&copy, &original, &private, &scratch).await.map_err(copy_error)?;
+    if !check.passes() {
+        return Err(refused(
+            "The repair copy no longer passes Sylvia's checks",
+            "campaign_repair_check_failed",
+        ));
+    }
+    if check.archive_sha256.as_deref() != Some(proposal.archive_sha256.as_str()) {
+        return Err(refused(
+            "Builder changed the copy after proposing it; ask Builder to propose it again",
+            "campaign_repair_proposal_outdated",
+        ));
+    }
+    stop_after(stop, ApplyStep::Checked)?;
+    // Backup first: the original export is the backup, already in its final place.
+    if file_sha256(&original).map_err(copy_error)? != record.original_sha256 {
+        return Err(refused(
+            "The repair's backup isn't the export it was made from",
+            "campaign_repair_backup_changed",
+        ));
+    }
+    sync_file(&original)?;
+    sync_folder(&folder)?;
+    stop_after(stop, ApplyStep::BackedUp)?;
+    let repaired = folder.join(REPAIRED);
+    pack_repair_folder(&copy, &original, &private, &repaired).map_err(copy_error)?;
+    if file_sha256(&repaired).map_err(copy_error)? != proposal.archive_sha256 {
+        return Err(refused(
+            "Builder changed the copy after proposing it; ask Builder to propose it again",
+            "campaign_repair_proposal_outdated",
+        ));
+    }
+    stop_after(stop, ApplyStep::Packed)?;
+    let files = changed_files(&original, &copy, &private).map_err(copy_error)?;
+    let staged = Arc::new(stage_campaign_archive_blocking(repaired.clone()).await?);
+    let entry = LabelledEntryContent::new(LabelledEntry::BuilderRepair(BuilderRepairEntry {
+        summary: proposal.summary.clone(),
+        backup_id: record.repair_id.clone(),
+        changed_files: files.clone(),
+    }));
+    let swapped = {
+        let _operation = store.operation()?;
+        let _lane = store.lanes().owner.acquire(campaign_id).await;
+        let (repair_id, expected_revision) = (record.repair_id.clone(), record.captured_revision);
+        store
+            .call(move |store| {
+                store.swap_campaign(&CampaignSwap {
+                    repair_id: &repair_id,
+                    staged: &staged,
+                    expected_revision,
+                    backup_id: &repair_id,
+                    entry: &entry,
+                })
+            })
+            .await?
+    };
+    stop_after(stop, ApplyStep::Swapped)?;
+    unlock(storage_root, &record)?;
+    Ok(applied(&record, proposal, files, swapped.resulting_revision, false))
+}
+
+/// At start-up, unlock every campaign whose repair committed before its record was removed. A
+/// repair that didn't commit stays open. Returns the campaigns unlocked.
+pub async fn finish_applied_repairs(store: &StoreHandle, storage_root: &Path) -> StoreResult<Vec<String>> {
+    let mut finished = Vec::new();
+    for campaign_id in repairing_campaigns(storage_root) {
+        let Some(record) = open_repair(storage_root, &campaign_id).map_err(copy_error)? else { continue };
+        let repair_id = record.repair_id.clone();
+        if store.call(move |store| store.campaign_repair_receipt(&repair_id)).await?.is_some() {
+            unlock(storage_root, &record)?;
+            finished.push(campaign_id);
+        }
+    }
+    Ok(finished)
+}
+
+/// Whether the campaign's open repair was applied before and is waiting to be unlocked, or was
+/// tried and didn't change the campaign: what the repair chat tells the player when it reopens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpenRepairState {
+    /// Not applied yet, and no apply was cut short.
+    Open,
+    /// An apply was cut short before its swap committed; the campaign is unchanged.
+    ApplyInterrupted,
+}
+
+/// The open repair's state, read from what an apply leaves behind.
+pub fn open_repair_state(storage_root: &Path, record: &RepairRecord) -> OpenRepairState {
+    let folder = repair_folder(storage_root, &record.campaign_id, &record.repair_id);
+    if folder.join(REPAIRED).exists() {
+        OpenRepairState::ApplyInterrupted
+    } else {
+        OpenRepairState::Open
+    }
+}

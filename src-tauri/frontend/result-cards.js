@@ -913,9 +913,49 @@
     });
   }
 
+  const WRENCH_MARK =
+    '<svg class="labelled-entry-mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+    '<path fill="currentColor" d="M11 1a4 4 0 0 0-3.9 4.9L1.6 11.4a1.4 1.4 0 0 0 2 2l5.5-5.5A4 4 0 0 0 ' +
+    '15 4l-2.2 2.2-2-.6-.6-2L12.4 1.4A4 4 0 0 0 11 1z"/></svg>';
+
+  /**
+   * A labelled entry in the chat: a GM admin override (applied or refused) or a Builder repair.
+   * The words come from the saved entry, so the card says only what the change did.
+   * @param {JsonRecord} content
+   * @param {string} key
+   */
+  function labelledEntryMarkup(content, key) {
+    if (content?.label === 'builder_repair') {
+      return (
+        `<div class="story-card labelled-entry builder-repair" role="note"${key}>` +
+        `<div class="labelled-entry-header">${WRENCH_MARK}<span>Repaired with Builder</span></div>` +
+        `<div class="labelled-entry-reason">${escapeHtml(content.summary || '')}</div></div>`
+      );
+    }
+    if (content?.label !== 'admin_override') return '';
+    const kind = content.reason_kind === 'player_request' ? 'Player request' : 'Correction';
+    const refused = content.outcome === 'refused';
+    const title = refused ? 'GM admin override refused · nothing changed' : 'GM admin override';
+    const changes = Array.isArray(content.changes) ? content.changes : [];
+    const lines = refused
+      ? `<div class="labelled-entry-detail">${escapeHtml(content.refusal || '')}</div>`
+      : `<ul class="labelled-entry-changes">` +
+        changes.map((change) => `<li>${escapeHtml(change?.text || '')}</li>`).join('') +
+        `</ul>`;
+    return (
+      `<div class="story-card labelled-entry admin-override${refused ? ' refused' : ''}" role="note"${key}>` +
+      `<div class="labelled-entry-header">${WRENCH_MARK}<span>${title}</span></div>` +
+      `<div class="labelled-entry-reason"><span class="labelled-entry-kind">${kind}:</span> ` +
+      `${escapeHtml(content.reason || '')}</div>` +
+      lines +
+      `</div>`
+    );
+  }
+
   // ---- Public API ----
   window.SylviaResultCards = {
     applicationResultMarkup,
+    labelledEntryMarkup,
     packageActivityLabel,
     rulesetCardMarkup,
     toolResultMarkup,

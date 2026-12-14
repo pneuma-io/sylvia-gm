@@ -156,7 +156,9 @@ The check does what the app would do with the copy:
 4. **Open** it there as the app opens a campaign: the desktop snapshot, the player view, the tool
    catalog, every participant's character state against its Ruleset state schema, and the GM's
    session context. When the entry point was a rules update, the check also runs that update's
-   preview against the named snapshot.
+   preview against the named snapshot. A draft Builder is still making has no Ruleset yet, so the
+   app only lists it and opens it in Builder's interview: its check runs admission and the
+   library's read, and stops there.
 
 Each problem comes back as a typed diagnostic: file, line, field path, code, message and guidance.
 For example: `authority/campaign_state.jsonl` line 14, `$.row.value_json.hit_points`, "expected an
@@ -174,17 +176,83 @@ When `propose_campaign_repair` passes, the chat shows a **review card**:
 - **Repair campaign** and **Not yet**.
 
 **Repair campaign** asks the owner to apply the repair. The owner reruns the whole check (it
-doesn't trust Builder's earlier run) and then:
+doesn't trust Builder's earlier run, and the archive it packs must be the one the review showed:
+`propose_campaign_repair` saves the packed archive's SHA-256 in the repair folder's
+`proposal.json`, and a copy changed after it is refused with "propose it again"). Then:
 
-1. Confirms that the campaign's revision still equals the one the copy was taken at.
-2. Keeps `original.sylvia-gm-campaign` as the **repair backup**, already written in step 1 of the
-   repair.
-3. In **one store transaction**, deletes the campaign's rows (the purge's row deletion, without
-   its package reclamation), inserts the repaired archive's rows (the recovery's insertion), adds
-   the history entry, advances the revision and runs the store verifiers before committing. If any
-   part fails, it rolls back and the original stays exactly as it was.
-4. Removes the repair record, which unlocks the campaign. The chat stays, read-only, as a record
-   of what was done.
+1. **Backup.** `original.sylvia-gm-campaign`, written when the repair started, is the **repair
+   backup**, already in its final place. Its SHA-256 was recorded in the repair record then; the
+   apply checks it still matches and flushes the file and its folder to disk before anything else
+   changes.
+2. **Swap.** One store transaction (`AuthorityStore::swap_campaign`):
+   - confirms the campaign's revision still equals the one the copy was taken at (else
+     `campaign_repair_stale`);
+   - installs the `f5_campaign_repair_v1` schema extension the first time any repair runs on this
+     profile (below);
+   - deletes the campaign's rows (the purge's row deletion, without its package reclamation) and
+     inserts the repaired archive's rows (the recovery's insertion);
+   - advances the revision from N to N+1, recording the repair as a lifecycle operation of kind
+     `repair_campaign` (its row in `campaign_operations` is the **receipt**, and its payload names
+     the backup), a lifecycle transition and a `campaign_revisions` row whose cause is that
+     operation;
+   - adds the history entry (section 5);
+   - runs the store verifiers (exact schema identity, stored rows, packages, the F5 checks,
+     continuity) and commits.
+
+   If any part fails before the commit, it rolls back and the original stays exactly as it was,
+   the extension included. A commit whose acknowledgement is lost is resolved from the receipt.
+3. **Unlock.** Removes the repair record, which unlocks the campaign, then the packed archive and
+   the check's scratch folder. The chat is archived, read-only, as a record of what was done.
+
+**The repair extension.** `repair_campaign` is a new lifecycle kind, and the store's `CHECK` lists
+name every kind, so the first repair on a profile rebuilds two tables to admit it:
+`campaign_operations` (the kind joins the ones whose operation may have no turn basis, so a draft
+can be repaired) and `campaign_lifecycle_transitions`. The SQL is `sql/ext_repair_v1.sql`; its
+row in `authority_schema_extensions` follows the recovery extension, as the purge row does. A
+profile that has never been repaired keeps its schema byte for byte, and its exports are unchanged.
+The extended schema is the store's `Known::RepairEffort` state. An export from a repaired profile
+lists the extension in its migration provenance, and recovering it installs the extension in the
+receiving profile first. 0.4.2 refuses both (see "Older Sylvia GM" below).
+
+**Drafts are repairable.** An unbound draft, in a player's words, is a campaign Builder is still
+making: its first interview isn't finished, so no Ruleset is chosen yet and play hasn't started.
+It can still hold real Builder work (answers, sources, notes), so the repair doesn't refuse it.
+Its repair works as any other's; the operation simply has no turn basis, which the extension
+allows.
+
+**The GM's context after a repair.** A session open before the repair must not carry on from what
+the GM was sent before it. The repair's operation id joins the GM context's owner fields
+(`repair_operation_id`, only when the campaign has been repaired, so unrepaired campaigns' requests
+stay byte-identical). The context id, and so the context ledger's epoch, changes, and the next GM
+request starts a new journal from the repaired campaign: the ledger records `epoch_changed` and
+sends the history whole. `context_ledger_vectors.rs` tests that a ledger which was continuing its
+journal starts again when only the context id changes.
+
+**Interrupted applies.** The repair record is the lock, and it's removed only after the swap
+commits, so:
+
+- an apply cut short before the swap leaves the original as it was and still locked; Apply again
+  runs it from the start;
+- an apply cut short after the swap commits leaves a repaired campaign that is still locked. The
+  next start-up finds the receipt and finishes the unlock (`finish_applied_repairs`), and Apply
+  does the same if it's pressed first. The repair chat shows the interrupted state
+  (`repair_state: "apply_interrupted"`) so the player knows to press it.
+
+**Check scratch.** The apply's own check uses `<storage>/.repair-checks/<12 hex>-apply`, beside
+Builder's `-chat` (section 4, "Check this copy"); like every check, it removes its folder when it
+ends.
+
+**Older Sylvia GM.** 0.4.2 doesn't know the repair extension:
+
+- importing an export from a repaired profile is refused with "Portable campaign recovery failed
+  (portable_export_invalid_migration_provenance): Campaign file is invalid or unsupported. Try
+  another export.";
+- starting 0.4.2 on a profile that has had a repair fails its schema check ("Authority schema
+  structure does not match its version") before changing anything. The owner exits without a reply,
+  and the desktop shows "Sylvia GM - data folder unavailable": "Sylvia couldn't open its saved data
+  in this folder: <folder>. Nothing in it was changed. Sylvia needs a folder on a local drive that
+  it can write to, with some free space. Check the folder, then start Sylvia again." #949 replaces
+  both with "made by a newer Sylvia GM; update".
 
 ### Restoring the original
 
@@ -205,6 +273,8 @@ campaign.
   can try again or cancel.
 - If Sylvia closes in the middle of a repair, the repair record keeps the lock. The repair resumes
   when the chat is opened, or ends with Cancel.
+- Deleting (purging) a campaign deletes its repair folder, backups included, since each backup is
+  a full export with the GM's private records. Cancel deletes the open repair's own folder.
 
 ## 5. The history entry
 
@@ -217,8 +287,9 @@ on 14 Dec:
   variant is `BuilderRepair { summary, backup_id, changed_files: Vec<String> }`. #670 owns the
   type, the card frame in `session-render.js` and the GM-context line format. This lane adds only
   its label's wording.
-- It's stored as an ordinary `evidence` message in the campaign's DM session. Content kinds live in
-  JSON rather than the SQL `CHECK` list, so it needs no schema migration, and `canonical_events`
+- It's stored as an ordinary `evidence` message in the campaign's top-level session for the
+  current writer: the DM session, or the campaign's other top-level session when it has none.
+  Content kinds live in JSON rather than the SQL `CHECK` list, so it needs no schema migration, and `canonical_events`
   doesn't change.
 - The player's chat shows it as a labelled card. The GM's context gets it as one
   application-owned line (not player speech) at its place in the history.
@@ -226,8 +297,8 @@ on 14 Dec:
 The swap writes the entry in the same transaction as the repaired rows, so the entry exists if and
 only if the repair does.
 
-**What the GM is sent.** A repaired campaign's GM context gains one line, the history entry. Other
-campaigns' GM requests stay byte-identical.
+**What the GM is sent.** A repaired campaign's GM context gains one line, the history entry, and
+starts a new context epoch (section 4). Other campaigns' GM requests stay byte-identical.
 
 ## 6. The repair folder
 
@@ -316,7 +387,13 @@ imported-content Fix with Builder paragraph:
 > usable. The player confirms a plain-words summary of the changes before Sylvia replaces the
 > campaign. The original is kept as a backup that the player can restore, and the campaign history
 > records the repair. Builder never writes to a campaign during play, and a cancelled or failed
-> repair changes nothing.
+> repair changes nothing. Applying a repair is one recorded change to the campaign: it either
+> happens whole or not at all, and if Sylvia closes partway the next start finishes or undoes it.
+> The GM picks up the repaired campaign from its next reply, rather than continuing from what it
+> was told before. Campaigns still being made with Builder can be repaired too. Backups are full
+> copies of the campaign, GM-only records included: each shows its size and date, can be deleted
+> on its own, and is deleted with its campaign. A profile or export that has been repaired needs
+> this version of Sylvia GM or later; an older version says it was made by a newer one.
 
 §4's "Builder is not a competing campaign writer" still holds. A repair can only be applied to a
 campaign that is locked, and only by the player's confirmation.
