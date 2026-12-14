@@ -74,7 +74,7 @@
       return;
     }
     /** @type {JsonRecord | null} */
-    let answer = null;
+    let answer;
     try {
       answer = await bridge.campaign_portraits(campaignId);
     } catch {
