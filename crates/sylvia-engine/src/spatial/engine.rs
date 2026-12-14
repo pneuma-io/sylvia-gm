@@ -18,6 +18,11 @@ use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
 use sylvia_base::{Json, JsonMap};
 
 pub(crate) const EPSILON: f64 = 1e-12;
+/// How far two circle bodies may overlap and still only touch. A position worked out from a
+/// fraction of a move, such as a move cut at a reach boundary, can sit about a trillionth of the
+/// move's length off the point the rules put it at; a millionth of a map unit leaves room for that
+/// on any map and is far below anything a creature's space can show (#987).
+pub(crate) const TOUCH: f64 = 1e-6;
 const SQRT_TWO: f64 = std::f64::consts::SQRT_2;
 
 type V2 = [f64; 2];
@@ -1413,16 +1418,15 @@ fn circle_overlap(scene: &CompiledScene, query: &OverlapQuery<'_>) -> JsonMap {
     let offset = [start[0] - center[0], start[1] - center[1]];
     let a = delta[0] * delta[0] + delta[1] * delta[1];
     let b = offset[0] * delta[0] + offset[1] * delta[1];
-    let c = offset[0] * offset[0] + offset[1] * offset[1] - radius * radius;
     let (mut entry, mut exit) = (0.0f64, 1.0f64);
     if a <= EPSILON * EPSILON {
-        if c >= -EPSILON {
+        if hypot(&offset) >= radius - TOUCH {
             return result;
         }
     } else {
         let closest = -b / a;
         let gap = hypot(&[offset[0] + delta[0] * closest, offset[1] + delta[1] * closest]);
-        if gap >= radius - EPSILON {
+        if gap >= radius - TOUCH {
             return result;
         }
         let span = ((radius - gap) * (radius + gap) / a).sqrt();
@@ -1442,7 +1446,7 @@ fn circle_overlap(scene: &CompiledScene, query: &OverlapQuery<'_>) -> JsonMap {
         return result;
     }
     let inside = |point: V3| {
-        hypot(&[point[0] - center[0], point[1] - center[1]]) < radius - EPSILON
+        hypot(&[point[0] - center[0], point[1] - center[1]]) < radius - TOUCH
             && lower + EPSILON < point[2]
             && point[2] < upper - EPSILON
     };
