@@ -669,7 +669,23 @@ impl ContextLedger {
         }
         if let Some(message) = state_messages.last() {
             let active = message.tag_of(ACTIVE_RECORDS_KEY).and_then(Json::as_object).cloned();
-            self.append_state(&mut state, &mut appended, &content_of(&message.message), active.as_ref())?;
+            // Inside one GM response (the newest conversational entry is not the player's) the
+            // state goes as updates only; whether to send it whole again is decided at the next
+            // player message, a new epoch or compaction.
+            let newest_turn = appended
+                .iter()
+                .rev()
+                .chain(state.entries.iter().rev())
+                .find(|entry| entry_text(entry, "c") == Some("conversation"))
+                .map(|entry| entry_message(entry).get("role").and_then(Json::as_str) == Some("user"));
+            let keyframe_allowed = !super::sends_once() || newest_turn.unwrap_or(true);
+            self.append_state(
+                &mut state,
+                &mut appended,
+                &content_of(&message.message),
+                active.as_ref(),
+                keyframe_allowed,
+            )?;
         }
         // Never end a Messages request on an assistant turn, and give claude_code a user turn
         // after a tool result: a sealed continue record closes the tail.
@@ -838,13 +854,15 @@ impl ContextLedger {
     }
 
     /// The campaign state as a keyframe, or as an update while updates stay smaller than the
-    /// keyframe.
+    /// keyframe. Without `keyframe_allowed` (inside one GM response) an update is sent even past
+    /// that size; the next request that allows one sends the keyframe.
     fn append_state(
         &self,
         state: &mut JournalState,
         appended: &mut Vec<JsonMap>,
         content: &str,
         active: Option<&JsonMap>,
+        keyframe_allowed: bool,
     ) -> DomainResult<()> {
         let canonical = parse_state(content);
         let size = content.len() as i64;
@@ -881,7 +899,7 @@ impl ContextLedger {
         };
         let update_content = update_record_content(&update);
         let update_size = update_content.len() as i64;
-        if state.update_bytes + update_size > state.keyframe_bytes {
+        if state.update_bytes + update_size > state.keyframe_bytes && keyframe_allowed {
             keyframe(state, appended);
             return Ok(());
         }

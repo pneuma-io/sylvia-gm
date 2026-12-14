@@ -562,3 +562,61 @@ fn a_decision_request_leaves_out_states_the_request_holds() {
         assert_eq!(data["eligible_actors"][0]["actor_id"], "npc-1", "{name}");
     }
 }
+
+// ── no keyframe inside one GM response (change 7) ─────────────────────────────────────────
+
+/// The state records a frame appended after `before`, as (label, size).
+fn state_records(frame: &WireFrame, before: usize) -> Vec<(String, usize)> {
+    frame.state.entries[before..]
+        .iter()
+        .filter(|entry| entry.get("c") == Some(&json!("state")))
+        .map(|entry| (entry["l"].as_str().unwrap().to_owned(), entry["m"]["content"].as_str().unwrap().len()))
+        .collect()
+}
+
+#[test]
+fn the_state_is_sent_whole_again_only_at_a_player_message() {
+    for (name, mut route) in routes() {
+        // A player message: the first state goes whole.
+        let small = json!({"goblin": goblin(7)});
+        let mut messages = canonical(1);
+        messages.push(state_record(small.clone()));
+        let opening = route.request_with("context-1", &messages, &ten(&[]));
+        assert_eq!(state_records(&opening, 0)[0].0, "SYLVIA_GM_FRESH_CAMPAIGN_STATE", "{name}");
+        // Inside the response the state grows past the keyframe's size: still an update.
+        let mut grown = small.as_object().unwrap().clone();
+        for index in 0..30 {
+            grown.insert(format!("bandit-{index:02}"), goblin(index));
+        }
+        let inside = after_a_result(json!({}), Json::Object(grown.clone()), vec![]);
+        let before = opening.state.entries.len();
+        let step = route.request_with("context-1", &inside, &ten(&[]));
+        let records = state_records(&step, before);
+        assert_eq!(records.len(), 1, "{name}: {records:?}");
+        assert_eq!(records[0].0, "SYLVIA_GM_CAMPAIGN_STATE_UPDATE", "{name}: no keyframe inside a response");
+        let keyframe = state_records(&opening, 0)[0].1;
+        assert!(
+            records[0].1 > keyframe,
+            "{name}: the update ({}) outgrew the keyframe ({keyframe})",
+            records[0].1
+        );
+        // The next player message decides: the updates outgrew the keyframe, so it goes whole.
+        grown.insert("goblin".into(), goblin(6));
+        let mut next = inside.clone();
+        next.retain(|message| {
+            !message.message["content"]
+                .as_str()
+                .is_some_and(|text| text.starts_with("SYLVIA_GM_FRESH_CAMPAIGN_STATE"))
+        });
+        next.push(Tagged::plain(map(json!({"role": "user", "content": "Player turn 1."}))));
+        next.push(state_record(Json::Object(grown)));
+        let before = step.state.entries.len();
+        let turn = route.request_with("context-1", &next, &ten(&[]));
+        let records = state_records(&turn, before);
+        assert_eq!(records.len(), 1, "{name}: {records:?}");
+        assert_eq!(
+            records[0].0, "SYLVIA_GM_FRESH_CAMPAIGN_STATE",
+            "{name}: whole again at the player message"
+        );
+    }
+}
