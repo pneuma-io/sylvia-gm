@@ -6285,6 +6285,9 @@ html[data-host-platform='linux']
   transform-origin: 50% 94%;
   opacity: 0;
 }
+.connecting-pixel .connecting-mini {
+  image-rendering: pixelated;
+}
 .connecting-mini.connecting-boss {
   height: calc(92 / 265 * 100%);
   translate: -50% -93%;

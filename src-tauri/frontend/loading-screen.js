@@ -153,6 +153,8 @@
   const showCast = () => {
     const name = casts[nextCast()];
     if (!name) return;
+    // Sprites keep their hard pixel edges.
+    scene.classList.toggle('connecting-pixel', name.startsWith('pixel-'));
     minis.forEach((mini, k) => {
       mini.src = `assets/start/${name}-${k === minis.length - 1 ? 'boss' : `h${k + 1}`}.png`;
     });

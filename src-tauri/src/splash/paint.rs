@@ -59,11 +59,25 @@ pub(crate) struct Image {
     padded: std::cell::OnceCell<Vec<[f32; 4]>>,
     /// The pixels as premultiplied 0xAARRGGBB words, made the first time it is copied unscaled.
     packed: std::cell::OnceCell<Vec<u32>>,
+    /// Pixel art: scaled up with sharp block edges rather than smoothly.
+    sharp: bool,
 }
 
 impl Image {
     pub(crate) fn new(width: usize, height: usize, pixels: Vec<[f32; 4]>) -> Self {
-        Self { width, height, pixels, padded: std::cell::OnceCell::new(), packed: std::cell::OnceCell::new() }
+        Self {
+            width,
+            height,
+            pixels,
+            padded: std::cell::OnceCell::new(),
+            packed: std::cell::OnceCell::new(),
+            sharp: false,
+        }
+    }
+
+    /// The same picture, drawn with sharp block edges (pixel art).
+    pub(crate) fn crisp(self) -> Self {
+        Self { sharp: true, ..self }
     }
 
     fn packed(&self) -> &[u32] {
@@ -273,6 +287,7 @@ impl Canvas {
             return;
         }
         let (kx, ky) = (image.width as f32 / dw, image.height as f32 / dh);
+        let (sharp_x, sharp_y) = if image.sharp { (1.0 / kx, 1.0 / ky) } else { (1.0, 1.0) };
         // Source columns and weights, worked out once. Indexes are into the picture with a clear
         // one-pixel border all round (`Image::padded`), so no sample needs a bounds check.
         let stride = image.width + 2;
@@ -280,14 +295,14 @@ impl Canvas {
             .map(|x| {
                 let u = ((x as f32 + 0.5 - dl) * kx - 0.5).clamp(-1.0, image.width as f32);
                 let ux = u.floor();
-                ((ux + 1.0) as usize, u - ux)
+                ((ux + 1.0) as usize, sharpen(u - ux, sharp_x))
             })
             .collect();
         let padded = image.padded();
         for y in y0..y1 {
             let v = ((y as f32 + 0.5 - dt) * ky - 0.5).clamp(-1.0, image.height as f32);
             let vy = v.floor();
-            let fy = v - vy;
+            let fy = sharpen(v - vy, sharp_y);
             let upper = &padded[(vy + 1.0) as usize * stride..];
             let lower = &padded[((vy + 2.0) as usize).min(image.height + 1) * stride..];
             let row = &mut self.pixels[y * self.width + x0..y * self.width + x1];
@@ -303,16 +318,9 @@ impl Canvas {
                     let bottom = c[i] + (d[i] - c[i]) * fx;
                     p[i] = (top + (bottom - top) * fy) * alpha;
                 }
-                if p[3] <= 0.002 {
-                    continue;
+                if p[3] > 0.002 {
+                    over(pixel, p);
                 }
-                let q = *pixel;
-                let keep = 1.0 - p[3];
-                let channel = |shift: u32, value: f32| -> u32 {
-                    let d = ((q >> shift) & 0xff) as f32;
-                    (value * 255.0 + d * keep + 0.5).clamp(0.0, 255.0) as u32
-                };
-                *pixel = (channel(16, p[0]) << 16) | (channel(8, p[1]) << 8) | channel(0, p[2]);
             }
         }
     }
@@ -396,7 +404,95 @@ impl Canvas {
     }
 }
 
+/// A bilinear weight made steeper by `k` (device pixels per source pixel), so a scaled-up pixel
+/// keeps a hard edge one device pixel wide. `k` of 1 or less leaves it as it is.
+fn sharpen(f: f32, k: f32) -> f32 {
+    if k <= 1.0 {
+        f
+    } else {
+        ((f - 0.5) * k + 0.5).clamp(0.0, 1.0)
+    }
+}
+
+/// Puts a premultiplied colour over an opaque pixel.
+#[inline]
+fn over(pixel: &mut u32, p: [f32; 4]) {
+    let q = *pixel;
+    let keep = 1.0 - p[3];
+    let channel = |shift: u32, value: f32| -> u32 {
+        let d = ((q >> shift) & 0xff) as f32;
+        (value * 255.0 + d * keep + 0.5).clamp(0.0, 255.0) as u32
+    };
+    *pixel = (channel(16, p[0]) << 16) | (channel(8, p[1]) << 8) | channel(0, p[2]);
+}
+
 impl Canvas {
+    /// Draws a picture `width` by `height` (logical units) turned by `angle` radians about
+    /// `pivot`, which is the point at `anchor` (fractions of the picture's width and height).
+    pub(crate) fn draw_image_turned(
+        &mut self,
+        image: &Image,
+        pivot: Point,
+        anchor: (f32, f32),
+        width: f32,
+        height: f32,
+        angle: f32,
+    ) {
+        let s = self.scale;
+        let (w, h) = (width * s, height * s);
+        if w <= 0.0 || h <= 0.0 || image.width == 0 || image.height == 0 {
+            return;
+        }
+        let (px, py) = (pivot.0 * s, pivot.1 * s);
+        let (sin, cos) = angle.sin_cos();
+        // The picture's corners relative to the pivot, turned, for the area to cover.
+        let corners = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)].map(|(a, b): (f32, f32)| {
+            let (x, y) = ((a - anchor.0) * w, (b - anchor.1) * h);
+            (px + x * cos - y * sin, py + x * sin + y * cos)
+        });
+        let left = corners.iter().map(|c| c.0).fold(f32::MAX, f32::min).floor().max(0.0) as usize;
+        let right =
+            (corners.iter().map(|c| c.0).fold(f32::MIN, f32::max).ceil().max(0.0) as usize).min(self.width);
+        let top = corners.iter().map(|c| c.1).fold(f32::MAX, f32::min).floor().max(0.0) as usize;
+        let bottom =
+            (corners.iter().map(|c| c.1).fold(f32::MIN, f32::max).ceil().max(0.0) as usize).min(self.height);
+        let (kx, ky) = (image.width as f32 / w, image.height as f32 / h);
+        let (sharp_x, sharp_y) = if image.sharp { (1.0 / kx, 1.0 / ky) } else { (1.0, 1.0) };
+        let stride = image.width + 2;
+        let padded = image.padded();
+        for y in top..bottom {
+            for x in left..right {
+                let (dx, dy) = (x as f32 + 0.5 - px, y as f32 + 0.5 - py);
+                // Back into the unturned picture.
+                let (ux, uy) = (dx * cos + dy * sin, -dx * sin + dy * cos);
+                let u = (ux / w + anchor.0) * image.width as f32 - 0.5;
+                let v = (uy / h + anchor.1) * image.height as f32 - 0.5;
+                if u < -1.0 || v < -1.0 || u > image.width as f32 || v > image.height as f32 {
+                    continue;
+                }
+                let (u0, v0) = (u.floor(), v.floor());
+                let (fx, fy) = (sharpen(u - u0, sharp_x), sharpen(v - v0, sharp_y));
+                let (col, row) = ((u0 + 1.0) as usize, (v0 + 1.0) as usize);
+                let next_col = (col + 1).min(stride - 1);
+                let next_row = (row + 1).min(image.height + 1);
+                let (a, b) = (padded[row * stride + col], padded[row * stride + next_col]);
+                let (c, d) = (padded[next_row * stride + col], padded[next_row * stride + next_col]);
+                if a[3] + b[3] + c[3] + d[3] <= 0.0 {
+                    continue;
+                }
+                let mut p = [0.0f32; 4];
+                for i in 0..4 {
+                    let upper = a[i] + (b[i] - a[i]) * fx;
+                    let lower = c[i] + (d[i] - c[i]) * fx;
+                    p[i] = upper + (lower - upper) * fy;
+                }
+                if p[3] > 0.002 {
+                    over(&mut self.pixels[y * self.width + x], p);
+                }
+            }
+        }
+    }
+
     /// Draws a coverage mask through an affine map (logical units): mask pixel (x, y) lands at
     /// `origin + ax * x + ay * y`. Used for numbers on dice faces and for text that pops.
     pub(crate) fn draw_mask_affine(

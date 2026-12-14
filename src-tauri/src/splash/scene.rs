@@ -165,12 +165,38 @@ enum Surface {
     Dust,
     Neon,
     Vault,
+    Tatami,
+    Card,
+    Board,
+    Pixels,
+    Grass,
+    Moon,
+    Snow,
+    Seabed,
+    Counter,
+    Mat,
+    Desk,
 }
 
 /// The kind of miniature: the look and material of a whole scene.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Category {
+    /// Painted big-headed figures.
     Chibi,
+    /// Painted pewter miniatures.
+    Metal,
+    /// Card standees in plastic clips.
+    Paper,
+    /// Turned and painted wooden pieces.
+    Wood,
+    /// Sprites from old video games.
+    Pixel,
+    /// Moulded plastic toys.
+    Plastic,
+    /// Modelling-clay figures.
+    Clay,
+    /// Whatever was on the desk, standing in for miniatures.
+    Desk,
 }
 
 struct Cast {
@@ -211,7 +237,7 @@ macro_rules! cast {
     };
 }
 
-const CASTS: [Cast; 9] = [
+const CASTS: [Cast; 44] = [
     cast!("chibi-fantasy", Chibi, Flagstones, D20, D8),
     cast!("chibi-modern", Chibi, Street, D6, Coin),
     cast!("chibi-scifi", Chibi, Deck, D12, D8),
@@ -221,6 +247,41 @@ const CASTS: [Cast; 9] = [
     cast!("chibi-western", Chibi, Dust, Card, Coin),
     cast!("chibi-cyberpunk", Chibi, Neon, D10Tens, D6),
     cast!("chibi-heist", Chibi, Vault, D6, Card),
+    cast!("metal-vikings", Metal, Planks, D6, D20),
+    cast!("metal-samurai", Metal, Tatami, D12, Coin),
+    cast!("metal-wasteland", Metal, Dust, D10Tens, D6),
+    cast!("metal-temple", Metal, Flagstones, D20, D8),
+    cast!("metal-court", Metal, Vault, Card, Coin),
+    cast!("paper-heroes", Paper, Card, D20, D6),
+    cast!("paper-ghosthunters", Paper, Card, D10Tens, Card),
+    cast!("paper-bikers", Paper, Street, D6, Coin),
+    cast!("paper-spies", Paper, Card, Card, D10Tens),
+    cast!("paper-monsterteam", Paper, Card, D12, D20),
+    cast!("wood-kitchen", Wood, Board, D6, Coin),
+    cast!("wood-safari", Wood, Dust, D8, D6),
+    cast!("wood-farm", Wood, Grass, D6, Coin),
+    cast!("wood-sailors", Wood, Planks, Coin, D12),
+    cast!("wood-village", Wood, Board, Mahjong, D6),
+    cast!("pixel-dungeon", Pixel, Pixels, D20, D6),
+    cast!("pixel-space", Pixel, Pixels, D12, D8),
+    cast!("pixel-ninja", Pixel, Pixels, Mahjong, Coin),
+    cast!("pixel-mechs", Pixel, Pixels, D10Tens, D6),
+    cast!("pixel-racers", Pixel, Pixels, D6, Coin),
+    cast!("plastic-army", Plastic, Grass, D6, Coin),
+    cast!("plastic-knights", Plastic, Flagstones, D20, D8),
+    cast!("plastic-astronauts", Plastic, Moon, D12, D10Tens),
+    cast!("plastic-dinosaurs", Plastic, Grass, D6, D20),
+    cast!("plastic-rescue", Plastic, Street, D8, Card),
+    cast!("clay-garden", Clay, Grass, D6, Coin),
+    cast!("clay-divers", Clay, Seabed, Coin, D8),
+    cast!("clay-cave", Clay, Flagstones, D20, D6),
+    cast!("clay-monsters", Clay, Neon, D12, Card),
+    cast!("clay-polar", Clay, Snow, Mahjong, D6),
+    cast!("desk-office", Desk, Desk, Card, D6),
+    cast!("desk-kitchen", Desk, Counter, Coin, D6),
+    cast!("desk-toolbox", Desk, Planks, D8, D10Tens),
+    cast!("desk-sewing", Desk, Mat, Coin, D12),
+    cast!("desk-gamenight", Desk, Felt, Card, Mahjong),
 ];
 
 /// Colours of a surface: two tile fills, the joins, the map's two sides and its light.
@@ -307,6 +368,94 @@ fn look(surface: Surface) -> Look {
             side_left: h(0x5a606c),
             side_right: h(0x464b55),
             light: h(0x9db5d4),
+        },
+        Surface::Tatami => Look {
+            tile_a: h(0xb5ad78),
+            tile_b: h(0xaea672),
+            join: h(0x3c3a2a),
+            side_left: h(0x6b5a3a),
+            side_right: h(0x54462c),
+            light: h(0xffd58a),
+        },
+        Surface::Card => Look {
+            tile_a: h(0xe6dcc4),
+            tile_b: h(0xdfd4ba),
+            join: h(0xb3a487),
+            side_left: h(0xc4b496),
+            side_right: h(0xa39377),
+            light: h(0xffffff),
+        },
+        Surface::Board => Look {
+            tile_a: h(0xc89b62),
+            tile_b: h(0xa97d4b),
+            join: h(0x7a5530),
+            side_left: h(0x7a5530),
+            side_right: h(0x634424),
+            light: h(0xffd58a),
+        },
+        Surface::Pixels => Look {
+            tile_a: h(0x3f8a49),
+            tile_b: h(0x377a41),
+            join: h(0x2a5a33),
+            side_left: h(0x7a5530),
+            side_right: h(0x5e4024),
+            light: h(0x9de07a),
+        },
+        Surface::Grass => Look {
+            tile_a: h(0x4d7d3c),
+            tile_b: h(0x497838),
+            join: h(0x3b6230),
+            side_left: h(0x5a4028),
+            side_right: h(0x46321f),
+            light: h(0xc8f08a),
+        },
+        Surface::Moon => Look {
+            tile_a: h(0x6c707a),
+            tile_b: h(0x666a74),
+            join: h(0x50545d),
+            side_left: h(0x4a4e57),
+            side_right: h(0x3a3d45),
+            light: h(0xc8d6ff),
+        },
+        Surface::Snow => Look {
+            tile_a: h(0xdfe8f1),
+            tile_b: h(0xd6e1ec),
+            join: h(0xb3c2d3),
+            side_left: h(0x8fa3ba),
+            side_right: h(0x748aa3),
+            light: h(0xcfe8ff),
+        },
+        Surface::Seabed => Look {
+            tile_a: h(0xbca978),
+            tile_b: h(0xb4a070),
+            join: h(0x8e7c55),
+            side_left: h(0x2f5f78),
+            side_right: h(0x244c62),
+            light: h(0x6fd0ff),
+        },
+        Surface::Counter => Look {
+            tile_a: h(0xebebe6),
+            tile_b: h(0xe0e0d9),
+            join: h(0x9aa0a6),
+            side_left: h(0x7a6a5a),
+            side_right: h(0x5e5145),
+            light: h(0xfff1d0),
+        },
+        Surface::Mat => Look {
+            tile_a: h(0x2f7d63),
+            tile_b: h(0x2c775e),
+            join: h(0x8fdcbe),
+            side_left: h(0x245e4b),
+            side_right: h(0x1c4a3b),
+            light: ALLY,
+        },
+        Surface::Desk => Look {
+            tile_a: h(0x8a5a36),
+            tile_b: h(0x855633),
+            join: h(0x6a4226),
+            side_left: h(0x5a381f),
+            side_right: h(0x472c18),
+            light: h(0xffd58a),
         },
     }
 }
@@ -409,7 +558,75 @@ fn paint_tile(c: &mut Canvas, surface: Surface, i: usize, j: usize, squash: f32)
                 }
             }
         }
-        Surface::Felt => {}
+        Surface::Felt | Surface::Counter => {}
+        Surface::Tatami => {
+            // Woven straw along the mat.
+            for k in 1..5 {
+                let d = -0.5 + k as f32 / 5.0;
+                stroke(c, corner(-inset, d), corner(inset, d), 0.6, fill.scale(0.9));
+            }
+        }
+        Surface::Card => {
+            // A printed square grid on the card.
+            for d in [-0.17f32, 0.17] {
+                stroke(c, corner(-inset, d), corner(inset, d), 0.5, Rgba::hex(0x7d8fb0).alpha(0.35));
+                stroke(c, corner(d, -inset), corner(d, inset), 0.5, Rgba::hex(0x7d8fb0).alpha(0.35));
+            }
+        }
+        Surface::Board | Surface::Desk => {
+            // Wood grain.
+            let b = hash(seed) * 0.6 - 0.3;
+            stroke(c, corner(-inset, b), corner(inset, b + 0.08), 0.7, dark.alpha(0.5));
+            stroke(c, corner(-inset, b + 0.2), corner(inset * 0.4, b + 0.24), 0.6, dark.alpha(0.35));
+        }
+        Surface::Pixels => {
+            // A chunky highlight block, as a sprite tile would have.
+            let (a, b) = (hash(seed) * 0.4 - 0.3, hash(seed + 1) * 0.4 - 0.3);
+            let block = [corner(a, b), corner(a + 0.18, b), corner(a + 0.18, b + 0.18), corner(a, b + 0.18)];
+            c.fill_solid(&block, fill.scale(1.25));
+        }
+        Surface::Grass => {
+            // Tufts.
+            for k in 0..3 {
+                let (a, b) = (hash(seed + k) * 0.7 - 0.35, hash(seed + 10 + k) * 0.7 - 0.35);
+                let p = corner(a, b);
+                for dx in [-1.4f32, 0.0, 1.4] {
+                    stroke(c, p, (p.0 + dx, p.1 - 3.0 * squash.max(0.1)), 0.7, fill.scale(1.3));
+                }
+            }
+        }
+        Surface::Moon => {
+            // A crater with a bright rim.
+            if hash(seed) > 0.3 {
+                let p = corner(hash(seed + 1) * 0.5 - 0.25, hash(seed + 2) * 0.5 - 0.25);
+                let r = 3.0 + 4.0 * hash(seed + 3);
+                c.fill_solid(
+                    &ellipse(p.0, p.1 - 0.5, r, r * 0.5 * squash.max(0.1), c.scale),
+                    fill.scale(1.25),
+                );
+                c.fill_solid(&ellipse(p.0, p.1, r * 0.85, r * 0.42 * squash.max(0.1), c.scale), dark);
+            }
+        }
+        Surface::Snow => {
+            let p = corner(hash(seed) * 0.6 - 0.3, hash(seed + 1) * 0.6 - 0.3);
+            c.fill_solid(&sparkle(p.0, p.1, 2.0 * squash.max(0.2)), Rgba::hex(0xffffff).alpha(0.8));
+        }
+        Surface::Seabed => {
+            // Ripples in the sand.
+            for k in 0..2 {
+                let b = -0.2 + k as f32 * 0.3 + hash(seed + k) * 0.1;
+                stroke(c, corner(-0.35, b), corner(0.0, b - 0.05), 0.7, fill.scale(1.15));
+                stroke(c, corner(0.0, b - 0.05), corner(0.35, b), 0.7, fill.scale(1.15));
+            }
+        }
+        Surface::Mat => {
+            // A cutting mat's fine grid.
+            for k in 1..4 {
+                let d = -0.5 + k as f32 / 4.0;
+                stroke(c, corner(-inset, d), corner(inset, d), 0.4, Rgba::hex(0x8fdcbe).alpha(0.35));
+                stroke(c, corner(d, -inset), corner(d, inset), 0.4, Rgba::hex(0x8fdcbe).alpha(0.35));
+            }
+        }
         Surface::Dust => {
             // Pebbles and a scuff of wind-blown sand.
             for k in 0..3 {
@@ -588,6 +805,113 @@ fn paint_props(c: &mut Canvas, surface: Surface) {
                 );
             }
         }
+        Surface::Tatami => {
+            // A cup of tea at the front edge.
+            let (x, y) = tile_centre(1.9, 3.3);
+            c.fill_solid(&ellipse(x, y, 5.5, 2.4, c.scale), Rgba::hex(0x3c4a3a));
+            c.fill_solid(
+                &[(x - 5.5, y), (x - 4.5, y - 7.0), (x + 4.5, y - 7.0), (x + 5.5, y)],
+                Rgba::hex(0x5d7a5a),
+            );
+            c.fill_solid(&ellipse(x, y - 7.0, 4.5, 1.8, c.scale), Rgba::hex(0x9fb86a));
+        }
+        Surface::Card => {
+            // A printed compass rose.
+            let (x, y) = tile_centre(1.9, 3.3);
+            c.fill_solid(&sparkle(x, y, 8.0), Rgba::hex(0x7d8fb0).alpha(0.6));
+        }
+        Surface::Board => {
+            // A spare pawn-shaped peg lying by the board's edge.
+            let (x, y) = tile_centre(1.9, 3.3);
+            c.fill_solid(&ellipse(x, y, 6.0, 3.0, c.scale), Rgba::hex(0x5a3a22));
+            c.fill_solid(&ellipse(x, y - 2.0, 6.0, 3.0, c.scale), Rgba::hex(0xd94f3c));
+        }
+        Surface::Pixels => {
+            // A blocky heart.
+            let (x, y) = tile_centre(1.9, 3.3);
+            let red = Rgba::hex(0xe0443a);
+            for (dx, dy) in [
+                (-2, -2),
+                (-1, -2),
+                (1, -2),
+                (2, -2),
+                (-2, -1),
+                (-1, -1),
+                (0, -1),
+                (1, -1),
+                (2, -1),
+                (-1, 0),
+                (0, 0),
+                (1, 0),
+                (0, 1),
+            ] {
+                let (bx, by) = (x + dx as f32 * 2.5, y - 6.0 + dy as f32 * 2.5);
+                c.fill_rect(bx - 1.25, by - 1.25, bx + 1.25, by + 1.25, |_, _| red);
+            }
+        }
+        Surface::Grass => {
+            // A little flower.
+            let (x, y) = tile_centre(1.9, 3.3);
+            stroke(c, (x, y), (x, y - 8.0), 1.0, Rgba::hex(0x3b6230));
+            for k in 0..5 {
+                let a = k as f32 / 5.0 * TAU;
+                c.fill_solid(
+                    &ellipse(x + a.cos() * 2.4, y - 9.0 + a.sin() * 2.4, 1.8, 1.8, c.scale),
+                    Rgba::hex(0xf1ecfa),
+                );
+            }
+            c.fill_solid(&ellipse(x, y - 9.0, 1.4, 1.4, c.scale), INTENT);
+        }
+        Surface::Moon => {
+            // A boulder.
+            let (x, y) = tile_centre(1.9, 3.3);
+            c.fill_solid(&ellipse(x, y - 3.0, 7.0, 5.0, c.scale), Rgba::hex(0x8a8e98));
+            c.fill_solid(&ellipse(x - 2.0, y - 5.0, 3.0, 2.0, c.scale), Rgba::hex(0xa8acb6));
+        }
+        Surface::Snow => {
+            // A tiny snowman.
+            let (x, y) = tile_centre(1.9, 3.3);
+            c.fill_solid(&ellipse(x, y - 4.0, 5.0, 4.5, c.scale), Rgba::hex(0xffffff));
+            c.fill_solid(&ellipse(x, y - 11.0, 3.4, 3.2, c.scale), Rgba::hex(0xffffff));
+            c.fill_solid(&ellipse(x + 1.6, y - 11.0, 1.4, 0.6, c.scale), Rgba::hex(0xf08a3c));
+        }
+        Surface::Seabed => {
+            // A starfish.
+            let (x, y) = tile_centre(1.9, 3.3);
+            let arms: Vec<Point> = (0..10)
+                .map(|k| {
+                    let a = k as f32 / 10.0 * TAU - PI / 2.0;
+                    let r = if k % 2 == 0 { 7.0 } else { 2.8 };
+                    (x + a.cos() * r, y - 3.0 + a.sin() * r * 0.55)
+                })
+                .collect();
+            c.fill_solid(&arms, Rgba::hex(0xf08a5c));
+        }
+        Surface::Counter => {
+            // A small plate.
+            let (x, y) = tile_centre(1.9, 3.3);
+            c.fill_solid(&ellipse(x, y, 10.0, 5.0, c.scale), Rgba::hex(0xb8bec6));
+            c.fill_solid(&ellipse(x, y - 0.6, 9.0, 4.3, c.scale), Rgba::hex(0xffffff));
+            c.fill_solid(&ellipse(x, y - 0.6, 5.5, 2.6, c.scale), Rgba::hex(0xeef0f3));
+        }
+        Surface::Mat => {
+            // A ruler.
+            let (p, q) = (tile_centre(1.2, 3.4), tile_centre(2.8, 3.4));
+            stroke(c, p, q, 4.0, Rgba::hex(0xd8dde3));
+            for k in 1..8 {
+                let t = k as f32 / 8.0;
+                let m = (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t);
+                stroke(c, m, (m.0 + 0.8, m.1 - 1.6), 0.5, Rgba::hex(0x4a5058));
+            }
+        }
+        Surface::Desk => {
+            // A pencil.
+            let (p, q) = (tile_centre(1.3, 3.4), tile_centre(2.6, 3.4));
+            stroke(c, p, q, 3.2, Rgba::hex(0xf0b85c));
+            let tip = (q.0 + 4.0, q.1 - 2.0);
+            c.fill_solid(&[(q.0, q.1 - 1.6), tip, (q.0, q.1 + 1.6)], Rgba::hex(0xe8d2a8));
+            stroke(c, p, (p.0 - 2.4, p.1 + 1.2), 3.2, Rgba::hex(0xe88a9a));
+        }
         Surface::Planks => {
             // A coil of rope.
             let (x, y) = tile_centre(0.0, 1.6);
@@ -670,12 +994,17 @@ pub(crate) struct Scene {
     seed: u64,
 }
 
+#[derive(Clone, Copy)]
 struct Pose {
     visible: bool,
     lift: f32,
     squash: f32,
     shift: f32,
     shrink: f32,
+    /// Turned about the base, in radians (positive leans right).
+    tilt: f32,
+    /// Width left while folding edge-on (1 is face-on).
+    fold: f32,
 }
 
 impl Scene {
@@ -778,8 +1107,13 @@ impl Scene {
             return;
         }
         let s = self.canvas.scale;
+        let crisp = CASTS[cast].category == Category::Pixel;
         let fit = |bytes: &[u8], height: f32| {
             decode_png(bytes).map(|image| {
+                if crisp {
+                    // One pixel per sprite block: kept as it is and drawn with sharp edges.
+                    return image.crisp();
+                }
                 let h = (height * s).round() as usize;
                 let w = (image.width as f32 * h as f32 / image.height as f32).round() as usize;
                 image.resized(w, h)
@@ -880,6 +1214,7 @@ impl Scene {
     fn paint_table(&mut self, table_time: f32, motion: bool, typesetter: &mut dyn Typesetter) {
         let Some((pass, throw)) = self.throw.take() else { return };
         let outcome = throw.outcome;
+        let moves = motion_of(self.party.as_ref().map_or(Category::Chibi, |p| CASTS[p.cast].category));
         let throw_u = if motion { table_time - THROW_AT } else { ROLL_SECONDS + 1.0 };
         // Back to front: figures and thrown things sorted by where they stand.
         let mut order: Vec<(f32, Option<usize>, usize)> =
@@ -896,7 +1231,7 @@ impl Scene {
                 Some(b) => throw.draw(b, &mut self.canvas, throw_u, throw_size, &mut self.masks, typesetter),
                 None => {
                     let slot = &SLOTS[k];
-                    let pose = pose(slot, table_time, outcome, motion);
+                    let pose = pose(slot, table_time, outcome, motion, &moves);
                     let image = self.party.as_ref().and_then(|p| {
                         if slot.boss {
                             p.boss.as_ref()
@@ -1004,33 +1339,94 @@ impl Scene {
     }
 }
 
-fn pose(slot: &Slot, table_time: f32, outcome: Outcome, motion: bool) -> Pose {
-    if !motion {
-        return Pose { visible: true, lift: 0.0, squash: 0.0, shift: 0.0, shrink: 1.0 };
+/// How a category's miniatures move: what they are made of decides how they land, react and go.
+#[derive(Clone, Copy)]
+struct Motion {
+    /// Seconds a hero takes to fall onto the map.
+    fall: f32,
+    /// Squash on landing (soft materials) and how fast it settles.
+    squash: f32,
+    settle: f32,
+    /// Rigid bounces on landing, in units, and a rock from side to side, in radians.
+    clack: f32,
+    rock: f32,
+    /// Moves in whole frames this many times a second (sprites), not smoothly.
+    steps: Option<f32>,
+    /// A bad result knocks the heroes over this far (radians) instead of squashing them.
+    topple: f32,
+    leave: Leave,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Leave {
+    /// A hop, then a poof.
+    Poof,
+    /// Folds edge-on, like a standee turned sideways.
+    Fold,
+    /// Blinks out, like a sprite taking damage.
+    Blink,
+}
+
+fn motion_of(category: Category) -> Motion {
+    let base = Motion {
+        fall: 0.42,
+        squash: 0.0,
+        settle: 5.0,
+        clack: 0.0,
+        rock: 0.0,
+        steps: None,
+        topple: 0.0,
+        leave: Leave::Poof,
+    };
+    match category {
+        Category::Chibi => Motion { squash: 0.24, ..base },
+        // Pewter: drops fast, lands with a dull thud and hardly moves after.
+        Category::Metal => Motion { fall: 0.3, squash: 0.06, settle: 10.0, rock: 0.03, ..base },
+        // Card standees on clips: they rock on their bases and fold away.
+        Category::Paper => Motion { rock: 0.3, settle: 3.2, topple: 0.45, leave: Leave::Fold, ..base },
+        // Turned wood: rigid, clacks and bounces.
+        Category::Wood => Motion { clack: 8.0, rock: 0.07, settle: 6.0, ..base },
+        Category::Pixel => Motion { clack: 4.0, settle: 7.0, steps: Some(10.0), leave: Leave::Blink, ..base },
+        // Moulded plastic: stiff, springs back fast, falls over on a bad roll.
+        Category::Plastic => Motion { rock: 0.2, settle: 8.0, topple: 1.25, ..base },
+        // Modelling clay: squashes a lot and wobbles slowly back.
+        Category::Clay => Motion { squash: 0.42, settle: 3.0, ..base },
+        // Things off a desk: a short clunk and a tip.
+        Category::Desk => Motion { clack: 4.0, rock: 0.1, settle: 7.0, topple: 0.35, ..base },
     }
-    let fall = if slot.boss { BOSS_FALL } else { 0.42 };
+}
+
+fn pose(slot: &Slot, table_time: f32, outcome: Outcome, motion: bool, m: &Motion) -> Pose {
+    let still = Pose { visible: true, lift: 0.0, squash: 0.0, shift: 0.0, shrink: 1.0, tilt: 0.0, fold: 1.0 };
+    if !motion {
+        return still;
+    }
+    let table_time = m.steps.map_or(table_time, |fps| (table_time * fps).floor() / fps);
+    let fall = if slot.boss { m.fall * BOSS_FALL / 0.42 } else { m.fall };
     let height = if slot.boss { 110.0 } else { 80.0 };
     let u = table_time - slot.drop;
     if u < 0.0 {
-        return Pose { visible: false, lift: 0.0, squash: 0.0, shift: 0.0, shrink: 1.0 };
+        return Pose { visible: false, ..still };
     }
-    let mut lift = 0.0;
-    let mut squash = 0.0;
-    let mut shift = 0.0;
+    let mut pose = still;
+    let boss_weight = if slot.boss { 1.2 } else { 1.0 };
     if u < fall {
         let p = u / fall;
-        lift = height * (1.0 - p * p);
-        squash = -0.12 * p; // stretched while falling
+        pose.lift = height * (1.0 - p * p);
+        pose.squash = -m.squash * 0.5 * p; // stretched while falling, if soft
     } else {
         let v = u - fall;
-        squash += 0.24 * (-5.0 * v).exp() * (v * 14.0).cos() * if slot.boss { 1.2 } else { 1.0 };
+        let decay = (-m.settle * v).exp();
+        pose.squash += m.squash * decay * (v * 14.0).cos() * boss_weight;
+        pose.lift += m.clack * decay * (v * 15.0).sin().abs();
+        pose.tilt += m.rock * decay * (v * 13.0 + slot.phase).sin();
     }
     // The heroes jump when the boss lands.
-    let boss_landing = SLOTS[4].drop + BOSS_FALL;
+    let boss_landing = SLOTS[4].drop + m.fall * BOSS_FALL / 0.42;
     if !slot.boss {
         let v = table_time - boss_landing - 0.04;
         if (0.0..0.32).contains(&v) {
-            lift += (v / 0.32 * PI).sin() * 9.0;
+            pose.lift += (v / 0.32 * PI).sin() * 9.0;
         }
     }
     // The reaction to the throw.
@@ -1042,35 +1438,54 @@ fn pose(slot: &Slot, table_time: f32, outcome: Outcome, motion: bool) -> Pose {
             0.0
         }
     };
+    let soft = m.squash > 0.1;
     match (outcome, slot.boss) {
         (Outcome::Great, false) => {
             let v = v - slot.phase * 0.12;
-            lift += hop(v, 0.38, 13.0) + hop(v - 0.5, 0.34, 9.0);
+            pose.lift += hop(v, 0.38, 13.0) + hop(v - 0.5, 0.34, 9.0);
+            pose.tilt += m.rock * 0.5 * hop(v, 0.88, 1.0) * (v * 18.0).sin();
         }
         (Outcome::Great, true) => {
             if (0.0..0.7).contains(&v) {
-                shift = (v * 55.0).sin() * 1.6;
-                squash += 0.08 * (v / 0.7 * PI).sin();
+                pose.shift = (v * 55.0).sin() * 1.6;
+                pose.squash += m.squash * 0.33 * (v / 0.7 * PI).sin();
             }
         }
         (Outcome::Awful, false) => {
-            if (0.0..0.8).contains(&v) {
-                squash += 0.16 * (v / 0.8 * PI).sin();
-                shift = (v * 48.0 + slot.phase).sin() * 0.9;
+            if m.topple > 0.0 {
+                // Knocked over backwards, held a moment, then back up.
+                let lean = smooth(v / 0.25) * (1.0 - smooth((v - 1.0) / 0.35));
+                let side = if slot.tile.0 > slot.tile.1 { 1.0 } else { -1.0 };
+                pose.tilt += side * m.topple * lean;
+            } else if (0.0..0.8).contains(&v) {
+                if soft {
+                    pose.squash += 0.16 * (v / 0.8 * PI).sin();
+                }
+                pose.shift = (v * 48.0 + slot.phase).sin() * 0.9;
             }
         }
-        (Outcome::Awful, true) => lift += hop(v, 0.3, 9.0) + hop(v - 0.36, 0.3, 7.0),
-        (Outcome::Fine, false) => lift += hop(v - slot.phase * 0.1, 0.34, 6.0),
+        (Outcome::Awful, true) => pose.lift += hop(v, 0.3, 9.0) + hop(v - 0.36, 0.3, 7.0),
+        (Outcome::Fine, false) => pose.lift += hop(v - slot.phase * 0.1, 0.34, 6.0),
         (Outcome::Fine, true) => {}
     }
-    // Leaving: a hop, then a poof.
-    let mut shrink = 1.0;
+    // Leaving.
     let w = table_time - slot.leave;
     if w > 0.0 {
-        lift += ((w / 0.3).min(1.0) * PI).sin() * 14.0;
-        shrink = 1.0 - smooth((w - 0.12) / 0.22);
+        match m.leave {
+            Leave::Poof => {
+                pose.lift += ((w / 0.3).min(1.0) * PI).sin() * 14.0;
+                pose.shrink = 1.0 - smooth((w - 0.12) / 0.22);
+            }
+            Leave::Fold => pose.fold = 1.0 - smooth(w / 0.3),
+            Leave::Blink => {
+                if w > 0.45 || (w * 12.0) as u32 % 2 == 1 {
+                    pose.shrink = 0.0;
+                }
+            }
+        }
     }
-    Pose { visible: shrink > 0.02, lift, squash, shift, shrink }
+    pose.visible = pose.shrink > 0.02 && pose.fold > 0.02;
+    pose
 }
 
 fn paint_figure(c: &mut Canvas, slot: &Slot, pose: &Pose, image: &Image) {
@@ -1080,15 +1495,22 @@ fn paint_figure(c: &mut Canvas, slot: &Slot, pose: &Pose, image: &Image) {
     let (bx, by) = tile_centre(slot.tile.0, slot.tile.1);
     let bx = bx + pose.shift;
     let s = c.scale;
-    let (w, h) = (image.width as f32 / s, image.height as f32 / s);
+    // Drawn at the slot's height whatever the picture's own size (pixel art is kept small).
+    let h = if slot.boss { BOSS_HEIGHT } else { HERO_HEIGHT };
+    let w = h * image.width as f32 / image.height.max(1) as f32;
     let sy = pose.shrink * (1.0 - pose.squash);
-    let sx = pose.shrink * (1.0 + pose.squash * 0.6);
+    let sx = pose.shrink * (1.0 + pose.squash * 0.6) * pose.fold;
     let foot = if slot.boss { BOSS_FOOT } else { HERO_FOOT };
     let shadow = (1.0 - pose.lift / 140.0).max(0.2) * pose.shrink;
     let rx = if slot.boss { 0.44 * w } else { 0.27 * w };
     c.fill_solid(&ellipse(bx, by + 1.0, rx * shadow, rx * 0.4 * shadow, s), INK.alpha(0.45 * shadow));
     let (dw, dh) = (w * sx, h * sy);
-    c.draw_image(image, bx - dw / 2.0, by - pose.lift - dh * foot, dw, dh, 1.0);
+    if pose.tilt.abs() > 0.002 {
+        // Turned about the middle of its base.
+        c.draw_image_turned(image, (bx, by - pose.lift), (0.5, foot), dw, dh, pose.tilt);
+    } else {
+        c.draw_image(image, bx - dw / 2.0, by - pose.lift - dh * foot, dw, dh, 1.0);
+    }
 }
 
 /// Text in `colour` with a dark outline `width` device pixels wide, as a premultiplied picture:
