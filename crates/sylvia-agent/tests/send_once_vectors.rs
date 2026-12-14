@@ -563,6 +563,81 @@ fn a_decision_request_leaves_out_states_the_request_holds() {
     }
 }
 
+// ── one copy of an entity two references name ─────────────────────────────────────────────
+
+/// An automatic engine transition record whose `result.context` is `context`.
+fn transition(context: Json) -> Tagged {
+    let payload = json!({"campaign_revision": 4, "result": {"context": context, "status": "committed", "tool": "end_turn"}, "status": "committed", "tool": "end_turn"});
+    Tagged::plain(map(json!({
+        "role": "system",
+        "content": format!(
+            "SYLVIA_GM_AUTOMATIC_ENGINE_TRANSITION_RESULT (authoritative application result; no model chose or \
+             called this bookkeeping operation):\n{}",
+            serde_json::to_string(&payload).unwrap()
+        ),
+    })))
+}
+
+/// The journaled transition record's `result.context`.
+fn journaled_context(frame: &WireFrame) -> Json {
+    let entry = frame
+        .state
+        .entries
+        .iter()
+        .find(|entry| entry.get("l") == Some(&json!("SYLVIA_GM_AUTOMATIC_ENGINE_TRANSITION_RESULT")))
+        .unwrap_or_else(|| panic!("the transition is journaled: {:?}", frame.state.entries));
+    data_of(entry["m"].as_object().unwrap())["result"]["context"].clone()
+}
+
+#[test]
+fn two_references_to_one_entity_carry_its_copy_once() {
+    // The Ruleset's state namespace as the transition saw it; the request's state record does
+    // not hold it (a later transition changed it), so the state-record rule keeps both copies.
+    let namespace = json!({"lasting_tick": 3, "pending_srd_actions": []});
+    for (name, mut route) in routes() {
+        let context = json!({
+            "_lasting_state_id": "state", "_time_stop_state_id": "state", "_actor_id": "wolf",
+            "lasting_state": namespace, "time_stop_state": namespace, "actor": {"hit_points": 11},
+        });
+        let frame = route.request_with(
+            "context-1",
+            &after_a_result(json!({}), json!({"wolf": {"hit_points": 9}}), vec![transition(context)]),
+            &ten(&[]),
+        );
+        let kept = journaled_context(&frame);
+        assert_eq!(kept["lasting_state"], namespace, "{name}: the first reference keeps the copy");
+        assert!(kept.get("time_stop_state").is_none(), "{name}: the repeat is left out: {kept}");
+        // The GM reads the dropped copy as the kept one: both references still name one entity.
+        assert_eq!(kept["_time_stop_state_id"], "state", "{name}: the reference still names it");
+        assert_eq!(
+            kept["_time_stop_state_id"], kept["_lasting_state_id"],
+            "{name}: the dropped key names the kept key's entity"
+        );
+        assert_eq!(kept["actor"], json!({"hit_points": 11}), "{name}: other copies are untouched");
+    }
+}
+
+#[test]
+fn references_that_differ_keep_their_copies() {
+    let namespace = json!({"lasting_tick": 3, "pending_srd_actions": [{"actor": "wolf", "stage": "moving"}]});
+    // Only exact equality of the whole value counts: one nested field differs.
+    let other = json!({"lasting_tick": 3, "pending_srd_actions": [{"actor": "wolf", "stage": "resuming"}]});
+    for (context, what) in [
+        // The same entity, but the copies differ: both are kept.
+        (json!({"_a_id": "state", "_b_id": "state", "a": namespace, "b": other}), "different values"),
+        // The same value under two different entities: both are kept.
+        (json!({"_a_id": "state", "_b_id": "other", "a": namespace, "b": namespace}), "different entities"),
+    ] {
+        let mut route = Route::new("openai_responses", None, None);
+        let frame = route.request_with(
+            "context-1",
+            &after_a_result(json!({}), json!({"wolf": {"hit_points": 9}}), vec![transition(context.clone())]),
+            &ten(&[]),
+        );
+        assert_eq!(journaled_context(&frame), context, "{what}");
+    }
+}
+
 // ── no keyframe inside one GM response (change 7) ─────────────────────────────────────────
 
 /// The state records a frame appended after `before`, as (label, size).
