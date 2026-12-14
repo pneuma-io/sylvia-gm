@@ -552,6 +552,8 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         commands::sessions::player_projection_page,
         commands::sessions::cancel_display_load,
         commands::panels::campaign_panels,
+        commands::panels::campaign_portraits,
+        commands::panels::portrait_image,
         commands::panels::action_sequence,
         commands::panels::compose_action_sequence,
         commands::panels::execute_action_sequence,

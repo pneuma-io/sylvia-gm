@@ -1,7 +1,9 @@
 //! Command dispatch: each method's handler.
 
 use crate::commands::params::parse;
-use crate::commands::{actions, builder, campaigns, character_chat, packages, providers, sessions};
+use crate::commands::{
+    actions, builder, campaigns, character_chat, packages, portraits, providers, sessions,
+};
 pub use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use crate::method::Method;
 use sylvia_base::{CodedResult, Json, JsonMap};
@@ -44,6 +46,8 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::ExecutePlayerAction => actions::handle_execute_player_action(context, parse(params)?, false).await,
         M::PreviewPlayerAction => actions::handle_execute_player_action(context, parse(params)?, true).await,
         M::CampaignPanels => actions::handle_campaign_panels(context, parse(params)?).await,
+        M::CampaignPortraits => portraits::handle_campaign_portraits(context, parse(params)?).await,
+        M::PortraitImage => portraits::handle_portrait_image(context, parse(params)?).await,
         M::ActionSequence => actions::handle_action_sequence(context, parse(params)?).await,
         M::ComposeActionSequence => actions::handle_compose_action_sequence(context, parse(params)?).await,
         M::ExecuteActionSequence => actions::handle_execute_action_sequence(context, parse(params)?).await,
