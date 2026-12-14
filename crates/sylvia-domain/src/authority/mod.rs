@@ -878,7 +878,7 @@ pub fn label_current_speakers(projection: &mut PlayerProjection, continuity: &Ca
 /// speaker's identity. The history keeps each line as it was saved, not as its speaker is shown
 /// now, so the page takes a speaker's identity only from the player projection
 /// ([`label_current_speakers`]), never from the history.
-pub fn without_speaker_identities(payload: &mut JsonMap) {
+pub fn without_speaker_identities(payload: &mut Json) {
     let Some(Json::Array(blocks)) = payload.get_mut("response_blocks") else { return };
     for fields in blocks.iter_mut().filter_map(Json::as_object_mut) {
         fields.shift_remove("speaker_id");
@@ -1044,7 +1044,7 @@ Unknown speaker: Psst.";
         label_current_speakers(&mut live, &view);
         assert_eq!(live.safe_payload, shown.safe_payload, "a live line is labelled as a saved one is");
         assert!(live.provisional);
-        let mut history = saved.as_object().cloned().unwrap();
+        let mut history = saved.clone();
         without_speaker_identities(&mut history);
         let history = serde_json::to_string(&history).unwrap();
         assert!(!history.contains("pell") && !history.contains("smuggler"), "{history}");

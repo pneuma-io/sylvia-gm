@@ -91,11 +91,11 @@ fn path_key(file: &str) -> String {
     }
 }
 
-/// A content search lists its files by path (`/` between parts, byte order); Python listed them
-/// in directory order, which differs between filesystems (port-differences row 120). Under the
-/// 100-match cap, the port gives Python's matches re-sorted by file. At the cap it keeps the
-/// first 100 in its own order: it must agree with Python on every line both report, and leave out
-/// none of Python's lines from the files before its last one.
+/// A content search lists its files by path (`/` between parts, byte order); the recorded answer
+/// listed them in directory order, which differs between filesystems. Under the 100-match cap, the
+/// port gives the recorded matches re-sorted by file. At the cap it keeps the first 100 in its own
+/// order: it must agree with the record on every line both report, and leave out none of the
+/// record's lines from the files before its last one.
 fn in_path_order(python: &Json, rust: &Json) -> Result<(), String> {
     let matches = |result: &Json| result["matches"].as_array().cloned().unwrap_or_default();
     let (theirs, ours) = (matches(python), matches(rust));
