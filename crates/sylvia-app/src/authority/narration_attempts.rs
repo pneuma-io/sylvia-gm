@@ -176,10 +176,12 @@ pub(crate) async fn start_attempt(
 /// as they are rather than failing the response.
 async fn capture(store: &StoreHandle, campaign_id: &str, sequence: i64, start_revision: i64) -> Presentation {
     let after = Json::from(start_revision);
-    let panels =
-        super::campaign_panels::campaign_panels(store, campaign_id, Some(&after)).await.ok().map(Json::from);
+    let panels = super::campaign_panels::campaign_panels(store, campaign_id, Some(&after))
+        .await
+        .ok()
+        .map(|panels| std::sync::Arc::new(Json::from(panels)));
     let revision = panels
-        .as_ref()
+        .as_deref()
         .and_then(|panels| panels.get("revision"))
         .and_then(Json::as_i64)
         .unwrap_or(start_revision);

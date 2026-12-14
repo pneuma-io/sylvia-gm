@@ -53,8 +53,9 @@ const CHANGED: &[(&str, &str, &str)] = &[
     ),
     (
         "response_format_contract",
-        "9e6c0cce7797e82baf50e8b1fd670bc381d06036b96d9ff81d28c8159152c356",
-        "#956: the final call carries only the part of the response not yet shown",
+        "76cb075f27e7df0194245e34d1609c54eb2c8f77f28c34da54925d1b932b4151",
+        "#956: the final call carries only the part of the response not yet shown; speech in a \
+         beat goes in a narrate call beside the calls it describes",
     ),
     (
         "unsettled_beats_control",

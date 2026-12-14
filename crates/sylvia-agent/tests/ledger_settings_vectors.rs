@@ -68,9 +68,10 @@ fn settings_match_python() {
 }
 
 /// Python's answer for a settings case, with 0.4.2's shipped defaults (differences row 74, #117):
-/// where `SYLVIA_GM_TOOL_LIST` names no list the list is `deferred`, which every route defers by
-/// its provider where 0.4.1 did and by Sylvia's loader elsewhere. A Claude API model that cannot
-/// defer gets the loader too, where Python answered `null`, whether `deferred` was named or not.
+/// where `SYLVIA_GM_TOOL_LIST` names no list the list is `deferred`, which the Claude API defers
+/// by its provider where 0.4.1 did and every other route, Claude Code included, by Sylvia's
+/// loader. A Claude API model that cannot defer gets the loader too, where Python answered
+/// `null`, whether `deferred` was named or not.
 /// Departure D43: there is no context mode to compare, and `rounds` names no list, so a case
 /// naming it reads as naming none. Every list is one list for the session, so Python's
 /// `stable_tool_list` answer is not compared.
@@ -88,10 +89,11 @@ fn shipped_defaults(case: &Json) -> Json {
             "deferred_tool_list": case["deferred_tool_list"],
         });
     }
-    // Python's own deferral where it gave one (named, or shipped on Claude Code, the ChatGPT
-    // subscription and the Claude API); the loader for every other route and for its `null`.
+    // Python's own deferral where it gave one (named, or shipped on the ChatGPT subscription and
+    // the Claude API); the loader for every other route and for its `null`. Claude Code, deferred
+    // there by its own tool search (`provider`), uses the loader too.
     let deferral = match &case["deferred_tool_list"] {
-        Json::String(kind) => json!(kind),
+        Json::String(kind) if kind != "provider" => json!(kind),
         _ => json!("loader"),
     };
     json!({

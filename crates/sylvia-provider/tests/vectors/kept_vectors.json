@@ -2371,53 +2371,6 @@
    "answer": null
   },
   {
-   "name": "rounds",
-   "rows": "{\"type\": \"user\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"Go\"}]}}\n{\"type\": \"attachment\", \"attachment\": {\"kind\": \"env\"}, \"rendered\": \"Env: x\", \"renderedRole\": \"user\"}\n{\"type\": \"assistant\", \"message\": {\"id\": \"msg_round\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude\", \"content\": [{\"type\": \"thinking\", \"thinking\": \"x\"}, {\"type\": \"tool_use\", \"id\": \"ts\", \"name\": \"ToolSearch\"}], \"usage\": {\"input_tokens\": 1}, \"stop_reason\": \"tool_use\"}}\n{\"type\": \"user\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"ts\"}], \"extra\": 1}}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"thinking\"}]}}\n{\"type\": \"assistant\", \"message\": {\"id\": \"msg_final\", \"content\": [{\"type\": \"text\", \"text\": \"done\"}]}}\n{\"type\": \"attachment\", \"attachment\": {\"kind\": \"env\"}, \"rendered\": \"Env: x\", \"renderedRole\": \"user\"}\n",
-   "op": "collect",
-   "final": "msg_final",
-   "status": "collected",
-   "records": [
-    {
-     "attachment": {
-      "kind": "env"
-     },
-     "rendered": "Env: x",
-     "renderedRole": "user"
-    },
-    {
-     "type": "assistant",
-     "message": {
-      "id": "msg_round",
-      "type": "message",
-      "role": "assistant",
-      "model": "claude",
-      "content": [
-       {
-        "type": "tool_use",
-        "id": "ts",
-        "name": "ToolSearch"
-       }
-      ],
-      "stop_reason": "tool_use"
-     }
-    },
-    {
-     "type": "user",
-     "message": {
-      "role": "user",
-      "content": [
-       {
-        "type": "tool_result",
-        "tool_use_id": "ts"
-       }
-      ]
-     }
-    }
-   ],
-   "reason": null,
-   "answer": null
-  },
-  {
    "name": "missing-prompt",
    "rows": "{\"type\": \"attachment\", \"attachment\": {\"kind\": \"env\"}, \"rendered\": \"Env: x\", \"renderedRole\": \"user\"}\n",
    "op": "collect",
@@ -2498,66 +2451,6 @@
    }
   },
   {
-   "name": "answer-rounds",
-   "rows": "{\"type\": \"user\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_1\", \"content\": \"7\"}]}}\n{\"type\": \"assistant\", \"message\": {\"id\": \"msg_round\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude\", \"content\": [{\"type\": \"thinking\", \"thinking\": \"x\"}, {\"type\": \"tool_use\", \"id\": \"ts\", \"name\": \"ToolSearch\"}], \"usage\": {\"input_tokens\": 1}, \"stop_reason\": \"tool_use\"}}\n{\"type\": \"user\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"ts\"}], \"extra\": 1}}\n{\"type\": \"assistant\", \"message\": {\"id\": \"msg_final\", \"content\": [{\"type\": \"text\", \"text\": \"done\"}]}}\n",
-   "op": "answer",
-   "final": "msg_final",
-   "requests": 0,
-   "status": "collected",
-   "records": [
-    {
-     "type": "assistant",
-     "message": {
-      "id": "msg_round",
-      "type": "message",
-      "role": "assistant",
-      "model": "claude",
-      "content": [
-       {
-        "type": "tool_use",
-        "id": "ts",
-        "name": "ToolSearch"
-       }
-      ],
-      "stop_reason": "tool_use"
-     }
-    },
-    {
-     "type": "user",
-     "message": {
-      "role": "user",
-      "content": [
-       {
-        "type": "tool_result",
-        "tool_use_id": "ts"
-       }
-      ]
-     }
-    }
-   ],
-   "reason": null,
-   "answer": {
-    "role": "user",
-    "content": [
-     {
-      "type": "tool_result",
-      "tool_use_id": "toolu_1",
-      "content": "7"
-     }
-    ]
-   }
-  },
-  {
-   "name": "answer-waits-for-requests",
-   "rows": "{\"type\": \"user\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_1\", \"content\": \"7\"}]}}\n{\"type\": \"api-request\"}\n",
-   "op": "answer",
-   "requests": 2,
-   "status": "unknown",
-   "records": [],
-   "reason": "answer_record_missing",
-   "answer": null
-  },
-  {
    "name": "answer-missing",
    "rows": "{\"type\": \"user\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"Go\"}]}}\n",
    "op": "answer",
@@ -2596,13 +2489,6 @@
    "name": "flush-bookkeeping",
    "rows": "{\"type\": \"user\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"Go\"}]}}\n{\"type\": \"api-request-start\"}\n",
    "op": "flush",
-   "flushed": true
-  },
-  {
-   "name": "flush-requests",
-   "rows": "{\"type\": \"user\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"Go\"}]}}\n{\"type\": \"api-request\"}\n{\"type\": \"api-request\"}\n",
-   "op": "flush",
-   "requests": 2,
    "flushed": true
   },
   {

@@ -442,5 +442,17 @@
    }
   },
   "fixed_plan_item_description": "Exact private Campaign Plan item identity from the current choices record."
+ },
+ "narrate": {
+  "name": "narrate",
+  "description": "Show the player this beat's words: narration, NPC speech in speech boxes, and any OOC note, in order. Call it beside the calls the words describe when a beat has NPC speech. Sylvia shows the blocks once every call in the same reply is carried out, then those calls' results; if any of them is refused, nothing is shown. Alone in a reply, it is shown at once. It records nothing: the final Campaign File update still records the lasting truth.",
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": [
+    "blocks"
+   ],
+   "additionalProperties": false
+  }
  }
 }

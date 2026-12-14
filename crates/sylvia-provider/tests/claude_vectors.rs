@@ -119,18 +119,6 @@ fn prepare_request_matches_python() {
 }
 
 #[test]
-fn tool_search_matches_python() {
-    for case in vectors()["tool_search"].as_array().unwrap() {
-        assert_eq!(
-            transcript::tool_search(case["tools"].as_array().unwrap()),
-            case["search"].as_bool().unwrap(),
-            "{}",
-            case["tools"]
-        );
-    }
-}
-
-#[test]
 fn runtime_failures_match_python() {
     for case in vectors()["failures"].as_array().unwrap() {
         let error = claude::runtime_failure(case["event"].as_object().unwrap());

@@ -82,6 +82,10 @@ pub struct TurnLocals {
     pub assistant_reasoning: Vec<String>,
     pub assistant_text: Vec<String>,
     pub basis_message_id: Option<String>,
+    /// This reply's `narrate` blocks, projected for the player, in call order.
+    pub beat_blocks: Vec<JsonMap>,
+    /// This reply's refused `narrate` calls.
+    pub refused_beat_words: IndexSet<String>,
     pub behavior: Option<ModelToolBehavior>,
     pub buffered_narration: Option<String>,
     pub buffered_raw_response_blocks: Option<Vec<JsonMap>>,

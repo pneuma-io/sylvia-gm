@@ -262,6 +262,7 @@ pub async fn prepare_provider_round(
                     .filter(|tool| {
                         tool.category == "reference"
                             || is_campaign_file_update(tool)
+                            || d::is_narrate(tool)
                             || matches!(
                                 tool.model_behavior,
                                 ModelToolBehavior::ResolvesPlayerIntent
@@ -290,7 +291,7 @@ pub async fn prepare_provider_round(
                 .locals
                 .current_catalog
                 .iter()
-                .filter(|tool| tool.category != "narrative_state")
+                .filter(|tool| tool.category != "narrative_state" || d::is_narrate(tool))
                 .cloned()
                 .collect();
             assign_tools(state, &selected)?;
@@ -332,6 +333,8 @@ pub async fn prepare_provider_round(
     state.locals.mechanics_pre_entities = IndexMap::new();
     state.locals.local_tool_results = IndexMap::new();
     state.locals.local_tool_failures = IndexSet::new();
+    state.locals.beat_blocks = Vec::new();
+    state.locals.refused_beat_words = IndexSet::new();
     state.locals.sequence_narration_facts = Vec::new();
     state.locals.assistant_text = Vec::new();
     state.locals.assistant_reasoning = Vec::new();

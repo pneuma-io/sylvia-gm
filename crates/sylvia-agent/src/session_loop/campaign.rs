@@ -471,6 +471,22 @@ impl CampaignSessionLoop {
         excluding_admitted_work(&self.state(), session_id, write)
     }
 
+    /// Where the session's run is (`active` with its attempt, `pending`, `preparing`, or `idle`),
+    /// from the loop's registry alone.
+    pub fn run_state(&self, session_id: &str) -> Json {
+        let state = self.state();
+        if let Some(run) = state.active.get(session_id) {
+            return json!({"active": run.attempt_id});
+        }
+        if state.pending.contains(session_id) {
+            return json!("pending");
+        }
+        if state.preparing.contains(session_id) {
+            return json!("preparing");
+        }
+        json!("idle")
+    }
+
     /// No run is pending, preparing or active.
     pub fn assert_idle(&self, session_id: &str) -> CodedResult<()> {
         let state = self.state();

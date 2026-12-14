@@ -60,7 +60,7 @@ pub struct HandoffRequest<'a> {
 /// The campaign's current lock identity.
 async fn current_lock_id(store: &StoreHandle, campaign_id: &str) -> StoreResult<String> {
     let campaign_id = campaign_id.to_owned();
-    Ok(store.call(move |store| current_lock_record(&store.connect()?, &campaign_id)).await?.lock_id)
+    Ok(store.call(move |store| current_lock_record(&*store.connect()?, &campaign_id)).await?.lock_id)
 }
 
 /// Admit one exact accepted plan through the campaign's revision authority, under its owner lane.

@@ -34,8 +34,8 @@ fn hashed_like(mut record: Json, wanted: &Json, key: &str) -> Json {
     record
 }
 
-/// Cases where circle bodies only touch, by less than the engine's touch tolerance, and Python
-/// counted an overlap (port difference D61): what the engine gives instead, as a result hash.
+/// Cases where circle bodies only touch, by less than the engine's touch tolerance, and 0.4.1's
+/// recorded answer counts an overlap (port difference D61): the engine's answer, as a result hash.
 /// Moves of 1e-9 to 1e-6 starting 5e-14 inside a body and leaving it are the same answer as
 /// case 947's, which only touches; a route ending 3e-12 into a passable body doesn't pass it.
 const TOUCHING: [(usize, &str); 4] = [
