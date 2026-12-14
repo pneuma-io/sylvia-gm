@@ -11983,3 +11983,27 @@ dialog.app-dialog .tutorial-entry {
 .has-portrait > .map-token-label {
   visibility: hidden;
 }
+/* A speech box with a speaker portrait puts the portrait and the speaker's name on one header row,
+   the name centred against the picture, and starts the words below it, flush left. A speaker without
+   art leaves the empty slot taking no space and the box as it was. */
+.npc-dialogue:has(> .speaker-portrait.has-portrait) {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 8px;
+  align-items: center;
+}
+.npc-dialogue:has(> .speaker-portrait.has-portrait) > .response-label {
+  margin-bottom: 0;
+}
+.npc-dialogue:has(> .speaker-portrait.has-portrait) > .story-text {
+  grid-column: 1 / -1;
+}
+.speaker-portrait.has-portrait {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
+  background: var(--bg-card);
+}
