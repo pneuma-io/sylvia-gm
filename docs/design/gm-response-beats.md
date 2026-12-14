@@ -240,8 +240,10 @@ The context ledger's append-only rule (architecture contract §13.1.1) holds.
   Sylvia tool call). A connection that cannot stream still delivers its beats in order. A model
   that writes no words with its calls still gets one beat per turn (rule 3). The live check reports
   which connections wrote words with their calls and which didn't.
-- **No Ruleset campaigns** have no engine mechanics. Their response is usually one beat, the close.
-  Words the GM writes with a reference read are released once the read is carried out.
+- **No Ruleset campaigns** have no engine mechanics, so their response is one beat: the close.
+  Words the GM writes with a reference read stay with the close, because the No Ruleset check
+  (`ruleless_play.rs`) reviews the complete response for game language before anything is shown,
+  and may ask the GM to rewrite it.
 - **Read aloud:** 0.4.2 has no spoken narration. Beats are TALK segments in sequence order, so a
   reader added later speaks them in that order, one after another.
 - **Harness, not gates:** no new limit, cap, timeout or wait. The precedent is the leading
