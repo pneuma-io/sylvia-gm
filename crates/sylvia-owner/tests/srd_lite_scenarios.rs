@@ -2672,9 +2672,13 @@ fn fight_beats(id: &str) -> JsonMap {
         "card: begin_combat_turn",
         "card: take_dodge_action"
     ]);
-    // The bard's turn ends and the engine begins the wolf's: both shown, without words.
+    // The bard's turn ends and the engine moves to the wolf's and begins it: all shown, without words.
     let mut turned = led_in.clone();
-    turned.as_array_mut().unwrap().extend([json!("card: end_combat_turn"), json!("card: begin_combat_turn")]);
+    turned.as_array_mut().unwrap().extend([
+        json!("card: end_combat_turn"),
+        json!("card: advance_combat_encounter_turn"),
+        json!("card: begin_combat_turn"),
+    ]);
     play(json!({
         "id": id, "description": "A fight waits for its lead-in; a turn ending is shown.",
         "covers": [],
