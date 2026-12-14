@@ -49,9 +49,12 @@ fn webp_size(raw: &[u8]) -> Option<(u32, u32)> {
     if raw.len() < 30 || &raw[..4] != b"RIFF" || &raw[8..12] != b"WEBP" {
         return None;
     }
-    let little = |at: usize, n: usize| raw[at..at + n].iter().rev().fold(0u32, |v, b| (v << 8) | u32::from(*b));
+    let little =
+        |at: usize, n: usize| raw[at..at + n].iter().rev().fold(0u32, |v, b| (v << 8) | u32::from(*b));
     match &raw[12..16] {
-        b"VP8 " if raw[23..26] == [0x9d, 0x01, 0x2a] => Some((little(26, 2) & 0x3fff, little(28, 2) & 0x3fff)),
+        b"VP8 " if raw[23..26] == [0x9d, 0x01, 0x2a] => {
+            Some((little(26, 2) & 0x3fff, little(28, 2) & 0x3fff))
+        }
         b"VP8X" => Some((little(24, 3) + 1, little(27, 3) + 1)),
         _ => None,
     }
@@ -62,13 +65,17 @@ fn the_catalogue_names_exactly_the_shipped_files() {
     let catalogue = catalogue();
     assert_eq!(catalogue["format_id"], "sylvia-gm-portrait-catalogue");
     assert_eq!(catalogue["format_version"], 1);
-    assert_eq!(catalogue["image"], serde_json::json!({"media_type": "image/webp", "width": SIZE, "height": SIZE}));
+    assert_eq!(
+        catalogue["image"],
+        serde_json::json!({"media_type": "image/webp", "width": SIZE, "height": SIZE})
+    );
     let mut ids = BTreeSet::new();
     let mut named = BTreeSet::from(["catalogue.json".to_owned(), "NOTICE.md".to_owned()]);
     for entry in portraits() {
         let id = text(&entry, "id");
         assert!(
-            !id.is_empty() && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_'),
+            !id.is_empty()
+                && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_'),
             "art id {id:?} is not a plain id"
         );
         assert!(ids.insert(id.clone()), "art id {id} is repeated");
@@ -84,7 +91,10 @@ fn the_catalogue_names_exactly_the_shipped_files() {
         let x = frame["x"].as_f64().expect("frame x");
         let y = frame["y"].as_f64().expect("frame y");
         let zoom = frame["zoom"].as_f64().expect("frame zoom");
-        assert!((0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y) && (1.0..=4.0).contains(&zoom), "{id}'s frame");
+        assert!(
+            (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y) && (1.0..=4.0).contains(&zoom),
+            "{id}'s frame"
+        );
         assert_eq!(text(portrait, "source_png_sha256").len(), 64, "{id} keeps its original's hash");
         named.insert(file);
     }
@@ -120,7 +130,9 @@ fn content() -> Content {
         .map(|row| (text(row, "id"), text(&row["participant"], "name")))
         .collect();
     let mut ready = BTreeMap::new();
-    for campaign in read_json(&root.join("app-data/campaign/ready-campaigns.json"))["campaigns"].as_array().unwrap() {
+    for campaign in
+        read_json(&root.join("app-data/campaign/ready-campaigns.json"))["campaigns"].as_array().unwrap()
+    {
         for member in campaign["party"].as_array().unwrap() {
             if let Some(id) = member["required_character_id"].as_str() {
                 ready.entry(id.to_owned()).or_insert_with(String::new);
@@ -132,7 +144,8 @@ fn content() -> Content {
     }
     let runtime = std::fs::read_to_string(root.join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
     let definitions = safe_load(&runtime).unwrap().to_json().unwrap()["definitions"].clone();
-    let mut forms: BTreeSet<String> = definitions["beast_forms"].as_object().unwrap().keys().cloned().collect();
+    let mut forms: BTreeSet<String> =
+        definitions["beast_forms"].as_object().unwrap().keys().cloned().collect();
     let index = read_json(&root.join("rulesets/srd-lite/content/non-beast-form-index.json"));
     forms.extend(index["forms"].as_object().expect("non-beast forms by id").keys().cloned());
     let mut plans = BTreeMap::new();
@@ -173,7 +186,11 @@ fn every_subject_is_bundled_public_content_named_by_id() {
             let key = match kind.as_str() {
                 "starter" => {
                     let starter = text(subject, "id");
-                    assert_eq!(content.starters.get(&starter), Some(&text(&entry, "name")), "{id}: starter {starter}");
+                    assert_eq!(
+                        content.starters.get(&starter),
+                        Some(&text(&entry, "name")),
+                        "{id}: starter {starter}"
+                    );
                     assert!(scope.is_empty(), "{id}: a starter shows in any campaign");
                     format!("starter:{starter}")
                 }
@@ -183,13 +200,20 @@ fn every_subject_is_bundled_public_content_named_by_id() {
                     if character == "tavin-bell" {
                         assert!(tavin.is_file());
                     } else {
-                        assert_eq!(name, &text(&entry, "name"), "{id}: {character} is an edition of this starter");
+                        assert_eq!(
+                            name,
+                            &text(&entry, "name"),
+                            "{id}: {character} is an edition of this starter"
+                        );
                     }
                     format!("character_file:{character}")
                 }
                 "setting_file" => {
                     let path = text(subject, "path");
-                    assert!(path.starts_with("npcs/") || path.starts_with("content/monsters/"), "{id}: {path}");
+                    assert!(
+                        path.starts_with("npcs/") || path.starts_with("content/monsters/"),
+                        "{id}: {path}"
+                    );
                     assert!(setting.join(&path).is_file(), "{id}: {path} is not in the Severed Lands");
                     assert_eq!(scope.get("campaign_setting_id").and_then(Json::as_str), Some(SEVERED));
                     let person = subject["name"].as_str().map(str::to_lowercase).unwrap_or_default();
