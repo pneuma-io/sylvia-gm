@@ -104,11 +104,16 @@ fn body(id: &str, name: Option<&str>) -> CastMember {
     CastMember { id: id.into(), name: name.map(str::to_owned), ..CastMember::default() }
 }
 
-fn actors(answer: &JsonMap) -> &JsonMap {
+/// The owner's answer for `cast`.
+fn reply(catalogue: &PortraitCatalogue, cast: &Cast) -> Json {
+    resolve(catalogue, cast).to_reply("campaign")
+}
+
+fn actors(answer: &Json) -> &JsonMap {
     answer["actors"].as_object().unwrap()
 }
 
-fn art_of<'a>(answer: &'a JsonMap, id: &str) -> Option<&'a str> {
+fn art_of<'a>(answer: &'a Json, id: &str) -> Option<&'a str> {
     actors(answer).get(id).and_then(Json::as_str)
 }
 
@@ -140,7 +145,7 @@ fn party_members_match_by_their_character_file_only() {
             ),
         ],
     );
-    let answer = resolve(&catalogue(), &cast);
+    let answer = reply(&catalogue(), &cast);
     assert_eq!(art_of(&answer, "participant-a"), Some("srd-starter-cleric"));
     assert_eq!(art_of(&answer, "participant-b"), Some("severed-party-tavin-bell"));
     assert_eq!(art_of(&answer, "participant-c"), Some("srd-starter-cleric"));
@@ -173,7 +178,7 @@ fn creatures_and_npcs_match_by_id_before_name() {
             lace_unnamed,
         ],
     );
-    let answer = resolve(&catalogue(), &cast);
+    let answer = reply(&catalogue(), &cast);
     assert_eq!(art_of(&answer, "riftwolf"), Some("severed-monster-rifthound"));
     assert_eq!(art_of(&answer, "gm-made-1"), Some("severed-inherited-goblin"));
     assert_eq!(art_of(&answer, "giant_rat_2"), Some("severed-inherited-giant_rat"));
@@ -205,7 +210,7 @@ fn a_name_matches_only_once_and_exactly_in_scope() {
             body("no-name", None),
         ],
     );
-    let answer = resolve(&catalogue(), &cast);
+    let answer = reply(&catalogue(), &cast);
     assert_eq!(art_of(&answer, "npc-1"), Some("severed-npc-iro"));
     assert_eq!(art_of(&answer, "goblin-boss"), Some("severed-inherited-goblin"));
     assert_eq!(art_of(&answer, "eda"), Some("severed-plan-debt-eda-venn"));
@@ -220,7 +225,7 @@ fn a_name_matches_only_once_and_exactly_in_scope() {
         Some("hold-the-rope"),
         vec![body("eda", Some("Eda Venn")), body("creditor", Some("Marrow"))],
     );
-    let answer = resolve(&catalogue(), &other);
+    let answer = reply(&catalogue(), &other);
     assert_eq!(art_of(&answer, "eda"), None);
     assert_eq!(art_of(&answer, "creditor"), Some("severed-npc-marrow"));
 }
@@ -242,7 +247,7 @@ fn another_setting_or_none_gets_no_setting_art() {
                 party("participant-a", "Oren Reed", Some("ready-cleric-1")),
             ],
         };
-        let answer = resolve(&catalogue(), &cast);
+        let answer = reply(&catalogue(), &cast);
         assert_eq!(actors(&answer).len(), 1, "{:?}", cast.setting_ids);
         // The SRD starters' own Character Files still show their portraits.
         assert_eq!(art_of(&answer, "participant-a"), Some("srd-starter-cleric"));
@@ -262,7 +267,7 @@ fn the_answer_carries_frames_and_speaker_names_but_no_images() {
             body("severed-npc-iro", Some("Shade")),
         ],
     );
-    let answer = resolve(&catalogue(), &cast);
+    let answer = reply(&catalogue(), &cast);
     assert_eq!(
         Json::Object(answer["speakers"].as_object().unwrap().clone()),
         json!({"Goblin": "severed-inherited-goblin", "Oren Reed": "srd-starter-cleric"})
@@ -270,7 +275,8 @@ fn the_answer_carries_frames_and_speaker_names_but_no_images() {
     let art = answer["art"].as_object().unwrap();
     assert_eq!(art.len(), 4);
     assert_eq!(art["srd-starter-cleric"], json!({"frame": {"x": 0.5, "y": 0.25, "zoom": 1.5}}));
-    let text = Json::Object(answer.clone()).to_string();
+    assert_eq!(answer["campaign_id"], json!("campaign"));
+    let text = answer.to_string();
     assert!(!text.contains("base64") && !text.contains(".webp"), "{text}");
 }
 
@@ -395,7 +401,7 @@ fn every_shipped_portrait_is_found_by_its_own_subjects() {
                 }
                 other => panic!("{art_id}: unknown subject kind {other}"),
             };
-            let answer = resolve(&catalogue, &severed_cast(plan_id, vec![member]));
+            let answer = reply(&catalogue, &severed_cast(plan_id, vec![member]));
             assert_eq!(art_of(&answer, "member"), Some(art_id), "{art_id} subject {index}: {subject}");
             checked += 1;
         }

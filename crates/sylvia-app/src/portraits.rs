@@ -12,11 +12,12 @@
 //! add nothing to what is sent to the model.
 
 use crate::bundled::index::BundledPackages;
+use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::Json;
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
@@ -34,12 +35,20 @@ pub struct Portrait {
     pub name: String,
     pub file: String,
     pub sha256: String,
-    pub frame: JsonMap,
+    pub frame: Frame,
     /// The Setting it belongs to, if any.
     setting_id: Option<String>,
     /// The Plan it belongs to, if any.
     plan_id: Option<String>,
     subjects: Vec<Subject>,
+}
+
+/// The point of a portrait that stays in view (0 to 1 across and down) and how far it is zoomed in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Frame {
+    pub x: f64,
+    pub y: f64,
+    pub zoom: f64,
 }
 
 /// What a portrait depicts, named by id where the content has one.
@@ -69,7 +78,7 @@ pub struct PortraitCatalogue {
 impl PortraitCatalogue {
     /// The catalogue in `text`, or `None` when it is not a portrait catalogue.
     pub fn parse(text: &str) -> Option<Self> {
-        let Json::Object(root) = serde_json::from_str::<Json>(text).ok()? else { return None };
+        let root = serde_json::from_str::<Json>(text).ok()?;
         if root.get("format_id").and_then(Json::as_str) != Some(CATALOGUE_FORMAT_ID)
             || root.get("format_version").and_then(Json::as_i64) != Some(1)
         {
@@ -128,15 +137,9 @@ fn parse_portrait(entry: &Json) -> Option<Portrait> {
         return None;
     }
     let sha256 = image.get("sha256")?.as_str()?.to_owned();
-    let frame = image.get("frame")?.as_object()?;
-    let mut kept = JsonMap::new();
-    for key in ["x", "y", "zoom"] {
-        let value = frame.get(key)?.as_f64()?;
-        if !value.is_finite() {
-            return None;
-        }
-        kept.insert(key.into(), frame[key].clone());
-    }
+    let frame = image.get("frame")?;
+    let number = |key: &str| frame.get(key)?.as_f64().filter(|value| value.is_finite());
+    let frame = Frame { x: number("x")?, y: number("y")?, zoom: number("zoom")? };
     let scope = entry.get("scope")?.as_object()?;
     let text = |key: &str| scope.get(key).and_then(Json::as_str).map(str::to_owned);
     let mut subjects = Vec::new();
@@ -157,7 +160,7 @@ fn parse_portrait(entry: &Json) -> Option<Portrait> {
         name,
         file,
         sha256,
-        frame: kept,
+        frame,
         setting_id: text("campaign_setting_id"),
         plan_id: text("plan_id"),
         subjects,
@@ -203,9 +206,32 @@ pub struct Cast {
     pub members: Vec<CastMember>,
 }
 
-/// Who in `cast` has a portrait: `{actors: {id: art id}, speakers: {name: art id}, art: {art id:
-/// {frame}}}`.
-pub fn resolve(catalogue: &PortraitCatalogue, cast: &Cast) -> JsonMap {
+/// Who in a cast has a portrait: each character's art id by its id, by its name where that name
+/// names one portrait only, and each of those portraits' frames. Never an image.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CastPortraits {
+    pub actors: BTreeMap<String, String>,
+    pub speakers: BTreeMap<String, String>,
+    pub frames: BTreeMap<String, Frame>,
+}
+
+impl CastPortraits {
+    /// The owner's answer: `{campaign_id, actors: {id: art id}, speakers: {name: art id}, art: {art
+    /// id: {frame: {x, y, zoom}}}}`.
+    pub fn to_reply(&self, campaign_id: &str) -> Json {
+        let art: BTreeMap<&str, Json> = self
+            .frames
+            .iter()
+            .map(|(id, frame)| {
+                (id.as_str(), json!({"frame": {"x": frame.x, "y": frame.y, "zoom": frame.zoom}}))
+            })
+            .collect();
+        json!({"campaign_id": campaign_id, "actors": self.actors, "speakers": self.speakers, "art": art})
+    }
+}
+
+/// Who in `cast` has a portrait.
+pub fn resolve(catalogue: &PortraitCatalogue, cast: &Cast) -> CastPortraits {
     let in_scope: Vec<usize> = (0..catalogue.portraits.len())
         .filter(|index| {
             let portrait = &catalogue.portraits[*index];
@@ -213,13 +239,13 @@ pub fn resolve(catalogue: &PortraitCatalogue, cast: &Cast) -> JsonMap {
                 && portrait.plan_id.as_ref().is_none_or(|plan| cast.plan_id.as_ref() == Some(plan))
         })
         .collect();
-    let mut actors = JsonMap::new();
+    let mut actors = BTreeMap::new();
     let mut names: BTreeMap<String, Option<String>> = BTreeMap::new();
     let mut used = BTreeSet::new();
     for member in &cast.members {
         let Some(index) = match_member(catalogue, &in_scope, member) else { continue };
         let art_id = catalogue.portraits[index].id.clone();
-        actors.insert(member.id.clone(), Json::from(art_id.as_str()));
+        actors.insert(member.id.clone(), art_id.clone());
         if let Some(name) = member.name.as_deref().map(str::trim).filter(|name| !name.is_empty()) {
             names
                 .entry(name.to_owned())
@@ -232,22 +258,15 @@ pub fn resolve(catalogue: &PortraitCatalogue, cast: &Cast) -> JsonMap {
         }
         used.insert(index);
     }
-    let speakers: JsonMap =
-        names.into_iter().filter_map(|(name, art)| art.map(|art| (name, Json::from(art)))).collect();
-    let art: JsonMap = used
+    let speakers = names.into_iter().filter_map(|(name, art)| art.map(|art| (name, art))).collect();
+    let frames = used
         .into_iter()
         .map(|index| {
             let portrait = &catalogue.portraits[index];
-            let mut entry = JsonMap::new();
-            entry.insert("frame".into(), Json::Object(portrait.frame.clone()));
-            (portrait.id.clone(), Json::Object(entry))
+            (portrait.id.clone(), portrait.frame)
         })
         .collect();
-    let mut answer = JsonMap::new();
-    answer.insert("actors".into(), Json::Object(actors));
-    answer.insert("speakers".into(), Json::Object(speakers));
-    answer.insert("art".into(), Json::Object(art));
-    answer
+    CastPortraits { actors, speakers, frames }
 }
 
 /// The one portrait among `found`, or none when there are none or several.
@@ -438,10 +457,9 @@ pub async fn campaign_cast(store: &StoreHandle, campaign_id: &str) -> StoreResul
     store.call(move |store| cast_on(store, &campaign)).await
 }
 
-/// Who in `cast` has a portrait, as [`resolve`] answers, with the campaign id. Reads the catalogue
-/// and the bundled Plan's starting entities once each, then answers from memory: call it off the
-/// store thread.
-pub fn portraits_for(bundled: &BundledPackages, campaign_id: &str, mut cast: Cast) -> JsonMap {
+/// Who in `cast` has a portrait, as [`resolve`] answers. Reads the catalogue and the bundled Plan's
+/// starting entities once each, then answers from memory: call it off the store thread.
+pub fn portraits_for(bundled: &BundledPackages, mut cast: Cast) -> CastPortraits {
     if let Some(plan_id) = cast.plan_id.clone() {
         let sources = plan_sources(bundled, &plan_id);
         for member in cast.members.iter_mut().filter(|member| !member.id_only && member.source_path.is_none())
@@ -449,9 +467,7 @@ pub fn portraits_for(bundled: &BundledPackages, campaign_id: &str, mut cast: Cas
             member.source_path = sources.get(&member.id).cloned();
         }
     }
-    let mut answer = resolve(bundled.portrait_catalogue(), &cast);
-    answer.insert("campaign_id".into(), Json::from(campaign_id));
-    answer
+    resolve(bundled.portrait_catalogue(), &cast)
 }
 
 fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
@@ -503,12 +519,12 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
         if private.contains(key) || !key.ends_with(".entities") {
             continue;
         }
-        let Json::Object(entities) = value else { continue };
+        let Some(entities) = value.as_object() else { continue };
         for (id, entity) in entities {
             if seen.contains(id) {
                 continue;
             }
-            let Json::Object(entity) = entity else { continue };
+            let Some(entity) = entity.as_object() else { continue };
             seen.insert(id.clone());
             let text = |field: &str| entity.get(field).and_then(Json::as_str).map(str::to_owned);
             cast.members.push(CastMember {
@@ -542,10 +558,10 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
 
 /// A source reference's Setting path: `{"path": …}` or the path itself.
 fn source_path(source: Option<&Json>) -> Option<String> {
-    let path = match source? {
-        Json::Object(source) => source.get("path")?.as_str()?,
-        Json::String(path) => path.as_str(),
-        _ => return None,
+    let source = source?;
+    let path = match source.as_str() {
+        Some(path) => path,
+        None => source.get("path")?.as_str()?,
     };
     let path = path.trim();
     (path.ends_with(".md") && !path.contains("..") && !path.starts_with('/')).then(|| path.to_owned())

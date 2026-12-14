@@ -6,8 +6,9 @@
 
 use crate::commands::params::{params, store_error};
 use crate::dispatch_types::DispatchContext;
+use serde_json::json;
 use std::sync::Arc;
-use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
+use sylvia_base::{CodedError, CodedResult, Json};
 
 fn joined(error: tokio::task::JoinError) -> CodedError {
     CodedError::new("internal_error", error.to_string())
@@ -15,19 +16,17 @@ fn joined(error: tokio::task::JoinError) -> CodedError {
 
 params! { pub(crate) struct CampaignPortraits { campaign_id: String } }
 
-/// `{campaign_id, actors: {id: art id}, speakers: {name: art id}, art: {art id: {frame}}}`.
+/// Who in the campaign has a portrait, by art id and frame (`CastPortraits::to_reply`).
 pub(crate) async fn handle_campaign_portraits(
     ctx: &DispatchContext,
     p: CampaignPortraits,
 ) -> CodedResult<Json> {
     let cast = sylvia_app::portraits::campaign_cast(&ctx.store, &p.campaign_id).await.map_err(store_error)?;
     let bundled = Arc::clone(&ctx.bundled);
-    let answer = tokio::task::spawn_blocking(move || {
-        sylvia_app::portraits::portraits_for(&bundled, &p.campaign_id, cast)
-    })
-    .await
-    .map_err(joined)?;
-    Ok(Json::Object(answer))
+    let answer = tokio::task::spawn_blocking(move || sylvia_app::portraits::portraits_for(&bundled, cast))
+        .await
+        .map_err(joined)?;
+    Ok(answer.to_reply(&p.campaign_id))
 }
 
 params! { pub(crate) struct PortraitImage { art_id: String } }
@@ -40,8 +39,5 @@ pub(crate) async fn handle_portrait_image(ctx: &DispatchContext, p: PortraitImag
     let image = tokio::task::spawn_blocking(move || sylvia_app::portraits::portrait_image(&bundled, &art_id))
         .await
         .map_err(joined)?;
-    let mut answer = JsonMap::new();
-    answer.insert("art_id".into(), Json::from(p.art_id));
-    answer.insert("image".into(), image.map_or(Json::Null, Json::from));
-    Ok(Json::Object(answer))
+    Ok(json!({"art_id": p.art_id, "image": image}))
 }
