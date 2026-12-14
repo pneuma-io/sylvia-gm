@@ -1755,7 +1755,7 @@ fn a_characters_medicine_modifier_is_measured_from_the_character() {
     let result = play(json!({
         "id": "medicine-from-character", "description": "The cleric tends the fallen bard.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state, "oren": cleric_state}}],
-        "participants": [bard, cleric], "rolls": [{"sides": 20, "value": 5}],
+        "participants": [bard, cleric], "rolls": [{"sides": 20, "value": 5}, {"sides": 4, "value": 2}],
         "steps": [{"kind": "gm_turn", "message": "Oren kneels beside Neri.", "replies": [
             tool("stabilize_srd_creature", json!({"target": "neri", "actor_state": "oren",
                                                  "advantage": false, "disadvantage": false})),
@@ -1784,7 +1784,7 @@ fn a_medicine_modifier_expertise_could_change_is_left_to_the_gm() {
     let result = play(json!({
         "id": "medicine-expertise", "description": "The bard tends the fallen cleric.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state, "oren": cleric_state}}],
-        "participants": [bard, cleric], "rolls": [{"sides": 20, "value": 3}],
+        "participants": [bard, cleric], "rolls": [{"sides": 20, "value": 3}, {"sides": 4, "value": 2}],
         "steps": [{"kind": "gm_turn", "message": "Neri kneels beside Oren.", "replies": [
             tool("stabilize_srd_creature", json!({"target": "oren", "actor_state": "neri", "medicine_modifier": 7,
                                                  "advantage": false, "disadvantage": false})),
