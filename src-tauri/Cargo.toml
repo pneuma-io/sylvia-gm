@@ -18,6 +18,8 @@ sha2 = "0.10"
 rand = "0.8"
 hex = "0.4"
 tauri-plugin-single-instance = "2"
+# The starting window's miniatures are palette PNGs (src/splash).
+png = "0.18"
 
 # Native dialogs. On Linux the default backend needs a desktop portal for file dialogs and the
 # zenity program for message dialogs; the GTK backend needs neither and GTK is already linked.
@@ -29,7 +31,7 @@ gtk = "0.19"
 rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
 # Shipping builds use Cargo's normal optimized release profile.
 
