@@ -347,10 +347,7 @@ fn match_member(catalogue: &PortraitCatalogue, in_scope: &[usize], member: &Cast
     }
     let tiers: [fn(&Portrait, &str) -> bool; 4] = [
         |portrait, wanted| {
-            portrait
-                .subjects
-                .iter()
-                .any(|s| matches!(s, Subject::PlanName(name) if name_key(name) == wanted))
+            portrait.subjects.iter().any(|s| matches!(s, Subject::PlanName(name) if name_key(name) == wanted))
         },
         |portrait, wanted| {
             portrait
