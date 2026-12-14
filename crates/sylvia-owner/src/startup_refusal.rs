@@ -45,6 +45,22 @@ pub fn for_database(database: &Path) -> Option<(&'static str, Option<String>)> {
     Some((refusal_code(reason, filesystem.as_deref()), filesystem))
 }
 
+/// The saved data was last written by a newer Sylvia GM than this one.
+pub const SAVED_DATA_NEWER_VERSION: &str = "saved_data_newer_version";
+
+/// The reply when the saved data was last written by a newer Sylvia GM.
+pub fn newer_version_reply() -> Json {
+    json!({
+        "ok": false,
+        "type": "startup_refused",
+        "error": {
+            "code": SAVED_DATA_NEWER_VERSION,
+            "message": "This saved data was last used by a newer version of Sylvia GM",
+            "filesystem": null,
+        },
+    })
+}
+
 /// The reply the desktop reads in place of `ready`.
 pub fn reply(code: &str, filesystem: Option<&str>) -> Json {
     json!({
@@ -86,6 +102,15 @@ mod tests {
         for admitted in ["ext4", "xfs", "btrfs", "overlay"] {
             assert_eq!(classify_filesystem(Some(admitted)), None, "{admitted}");
         }
+    }
+
+    #[test]
+    fn newer_saved_data_has_its_own_refusal() {
+        let refused = newer_version_reply();
+        assert_eq!(refused["type"], "startup_refused");
+        assert_eq!(refused["ok"], false);
+        assert_eq!(refused["error"]["code"], SAVED_DATA_NEWER_VERSION);
+        assert!(refused["error"]["filesystem"].is_null());
     }
 
     #[test]
