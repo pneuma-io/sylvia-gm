@@ -6235,6 +6235,157 @@ html[data-host-platform='linux']
   }
 }
 
+/* While starting, the overlay looks like the native starting window (loading-screen.js): Sylvia
+   reading beside a little map where a party of miniatures hops on, and a joke message. Scene
+   positions are in the window's units, a 560 by 265 box. Notices hide the scene. */
+.connecting-scene,
+.connecting-joke {
+  display: none;
+}
+.connecting-overlay.connecting-starting .connecting-scene {
+  display: block;
+}
+.connecting-overlay.connecting-starting .connecting-joke {
+  display: flex;
+}
+.connecting-overlay.connecting-starting .connecting-dot {
+  display: none;
+}
+.connecting-overlay.connecting-starting .connecting-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.connecting-scene {
+  position: relative;
+  width: min(720px, 92vw, calc((100vh - 120px) * 560 / 265));
+  aspect-ratio: 560 / 265;
+  background: radial-gradient(ellipse 30% 55% at 23% 50%, rgb(179 157 255 / 16%), transparent 70%);
+}
+.connecting-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.connecting-sylvia {
+  position: absolute;
+  left: calc(128 / 560 * 100%);
+  top: calc(52 / 265 * 100%);
+  height: calc(196 / 265 * 100%);
+  translate: -50% 0;
+  animation: connecting-bob 3.2s ease-in-out infinite;
+}
+.connecting-mini {
+  position: absolute;
+  height: calc(58 / 265 * 100%);
+  translate: -50% -94%;
+  transform-origin: 50% 94%;
+  opacity: 0;
+}
+.connecting-mini.connecting-boss {
+  height: calc(92 / 265 * 100%);
+  translate: -50% -93%;
+}
+.connecting-scene.connecting-pass .connecting-mini {
+  animation:
+    connecting-drop 0.6s ease-in both,
+    connecting-leave 0.5s ease-out 8.4s forwards;
+}
+.connecting-joke {
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  color: var(--text-bright);
+}
+.connecting-joke-in {
+  animation: connecting-joke 3s both;
+}
+.connecting-dots i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--accent-primary-bright);
+  animation: connecting-dot 0.45s ease-in-out infinite alternate;
+}
+.connecting-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.connecting-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes connecting-bob {
+  50% {
+    transform: translateY(-2.5%);
+  }
+}
+@keyframes connecting-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-140%);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(0) scale(1.06, 0.9);
+  }
+  85% {
+    transform: scale(0.97, 1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes connecting-leave {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(-22%);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12%) scale(0.1);
+  }
+}
+@keyframes connecting-joke {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  12%,
+  90% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes connecting-dot {
+  to {
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .connecting-sylvia,
+  .connecting-dots i,
+  .connecting-joke-in {
+    animation: none;
+  }
+  .connecting-scene.connecting-pass .connecting-mini {
+    animation: none;
+    opacity: 1;
+  }
+}
+
 /* ---- Responsive ---- */
 @media (max-width: 768px) {
   .home-view {
