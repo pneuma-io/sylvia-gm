@@ -259,7 +259,7 @@
         const name = entity.name || mapBodyForActor(id)?.display?.label || displayIdentifier(id);
         return (
           `<div class="squad-card squad-contact${entity.downed ? ' down' : ''}" data-contact-entity="${escapeHtml(id)}">` +
-          `<span class="panel-actor-token" data-tone="hostile" aria-hidden="true">${escapeHtml(actorInitials(name))}</span>` +
+          `<span class="panel-actor-token" data-tone="hostile" data-portrait-actor="${escapeHtml(id)}" aria-hidden="true">${escapeHtml(actorInitials(name))}</span>` +
           `<span class="sq-main"><span class="sq-name"><strong>${escapeHtml(name)}</strong>` +
           `${entity.class_id ? `<small>${escapeHtml(panelIdentifierLabel(entity.class_id))}</small>` : ''}</span>` +
           `<span class="sq-bars">${
@@ -645,7 +645,7 @@
     const otherResources = Object.entries(entity.resources || {}).filter(([key]) => !familyKeys.has(key));
     return (
       `<div class="character-hero grimoire" data-character-details="${escapeHtml(actorId)}" ${participant ? 'data-panel-entity' : 'data-character-entity'}="${escapeHtml(actorId)}">` +
-      `<header class="grim-head"><div class="grim-plinth" role="img" aria-label="${escapeHtml(name)}: initials (no portrait projected)"><b>${escapeHtml(actorInitials(name))}</b><small>no portrait · initials</small></div>` +
+      `<header class="grim-head"><div class="grim-plinth" role="img" data-portrait-actor="${escapeHtml(actorId)}" data-portrait-name="${escapeHtml(name)}" aria-label="${escapeHtml(name)}: initials (no portrait projected)"><b>${escapeHtml(actorInitials(name))}</b><small>no portrait · initials</small></div>` +
       `<div class="grim-id"><small class="op-kicker">Inspecting</small><h3><strong>${escapeHtml(name)}</strong></h3><p>${escapeHtml([lineage, classes].filter(Boolean).join(' · '))}</p>` +
       `<div class="grim-vitals">${flask}${shield}${speed}</div></div></header>` +
       conditionPanelMarkup(entity) +
@@ -735,7 +735,7 @@
       .map((value) => escapeHtml(panelIdentifierLabel(value)))
       .join(' · ');
     const hero =
-      `<section class="op-hero"><div class="op-art no-art" role="img" aria-label="${escapeHtml(name)}: initials (no portrait projected)">` +
+      `<section class="op-hero"><div class="op-art no-art" role="img" data-portrait-actor="${escapeHtml(actorId)}" data-portrait-name="${escapeHtml(name)}" aria-label="${escapeHtml(name)}: initials (no portrait projected)">` +
       `<div class="op-monogram"><b>${escapeHtml(actorInitials(name))}</b><span>No portrait · initials</span></div>` +
       (chevrons.length
         ? `<div class="op-chevrons">${chevrons.map((text) => `<span>${escapeHtml(text)}</span>`).join('')}</div>`

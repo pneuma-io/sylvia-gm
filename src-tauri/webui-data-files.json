@@ -229,6 +229,7 @@
     "panel.html",
     "piece-table.js",
     "play-loop.js",
+    "portraits.js",
     "ready-campaigns.js",
     "result-cards.js",
     "rig-motion.js",
