@@ -260,16 +260,23 @@ fn check(connection: &Connection) -> StoreResult<()> {
             seen.insert(operation_id.clone());
             continue;
         }
-        let turn = first_row(
-            connection,
-            "SELECT created_revision FROM turns WHERE campaign_id = ? AND turn_id = ?",
-            &[&campaign_id, &operation.text("basis_turn_id")?],
-        )?;
-        let lock = first_row(
-            connection,
-            "SELECT campaign_id, created_revision FROM campaign_locks WHERE lock_id = ?",
-            &[&operation.text("basis_lock_id")?],
-        )?;
+        // A draft's lifecycle receipts have no basis turn or lock; a missing basis finds no row.
+        let turn = match operation.optional_text("basis_turn_id")? {
+            Some(turn_id) => first_row(
+                connection,
+                "SELECT created_revision FROM turns WHERE campaign_id = ? AND turn_id = ?",
+                &[&campaign_id, &turn_id],
+            )?,
+            None => None,
+        };
+        let lock = match operation.optional_text("basis_lock_id")? {
+            Some(lock_id) => first_row(
+                connection,
+                "SELECT campaign_id, created_revision FROM campaign_locks WHERE lock_id = ?",
+                &[&lock_id],
+            )?,
+            None => None,
+        };
         let draft_operation = crate::packages::DRAFT_LIFECYCLE_KINDS.contains(&operation_kind.as_str())
             && operation.get("basis_turn_id")? == &Value::Null
             && operation.get("basis_lock_id")? == &Value::Null
