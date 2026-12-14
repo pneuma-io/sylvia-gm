@@ -218,7 +218,9 @@ fn builder_tools_match_python() {
             shown += 1;
             continue;
         }
-        let content = tool == "search_files" && params.get("target").and_then(Json::as_str) != Some("files");
+        // A content search names its target; without one, `search_files` matches file names.
+        let content = tool == "search_files"
+            && params.get("target").is_some_and(|target| target.as_str() != Some("files"));
         if content && step["result"].get("matches").is_some() {
             if let Err(difference) = in_path_order(&step["result"], &rust) {
                 out_of_order
