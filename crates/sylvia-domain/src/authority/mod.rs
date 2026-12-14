@@ -848,13 +848,13 @@ pub fn entity_speaker_label(continuity: &CampaignContinuityView, speaker_id: &st
     })
 }
 
-/// A saved TALK as the player sees it now: each NPC line that kept its speaker's identity is
-/// labelled from that speaker's current visibility, and the fallback text follows. The identity
+/// A TALK as the player sees it now, saved or live: each NPC line that kept its speaker's identity
+/// is labelled from that speaker's current visibility, and the fallback text follows. The identity
 /// stays only while the line shows that speaker's name (the page's portrait slot reads it); a line
 /// labelled [`UNKNOWN_SPEAKER_LABEL`] drops it, so a hidden speaker's identity never shows. Other
-/// projections, and lines saved without an identity, are left as they are.
+/// projections, and lines without an identity, are left as they are.
 pub fn label_current_speakers(projection: &mut PlayerProjection, continuity: &CampaignContinuityView) {
-    if projection.kind != PlayerProjectionKind::Talk || projection.provisional {
+    if projection.kind != PlayerProjectionKind::Talk {
         return;
     }
     let Some(Json::Array(blocks)) = projection.safe_payload.get_mut("response_blocks") else { return };
@@ -871,6 +871,17 @@ pub fn label_current_speakers(projection: &mut PlayerProjection, continuity: &Ca
     if let Ok(text) = response_blocks_text(&projection.safe_payload["response_blocks"]) {
         projection.safe_payload.insert("text".into(), text.clone().into());
         projection.text = Some(text);
+    }
+}
+
+/// A saved TALK's payload as the session history gives it to the player's page: without any
+/// speaker's identity. The history keeps each line as it was saved, not as its speaker is shown
+/// now, so the page takes a speaker's identity only from the player projection
+/// ([`label_current_speakers`]), never from the history.
+pub fn without_speaker_identities(payload: &mut JsonMap) {
+    let Some(Json::Array(blocks)) = payload.get_mut("response_blocks") else { return };
+    for fields in blocks.iter_mut().filter_map(Json::as_object_mut) {
+        fields.shift_remove("speaker_id");
     }
 }
 
@@ -1028,10 +1039,15 @@ Unknown speaker: Psst.";
             !serde_json::to_string(&shown.safe_payload).unwrap().contains("Vess"),
             "a hidden name never shows"
         );
-        let mut live = saved_talk(saved, true);
-        let before = live.clone();
+        // A live line follows the same rule as a saved one.
+        let mut live = saved_talk(saved.clone(), true);
         label_current_speakers(&mut live, &view);
-        assert_eq!(live, before, "live prose is not a saved line");
+        assert_eq!(live.safe_payload, shown.safe_payload, "a live line is labelled as a saved one is");
+        assert!(live.provisional);
+        let mut history = saved.as_object().cloned().unwrap();
+        without_speaker_identities(&mut history);
+        let history = serde_json::to_string(&history).unwrap();
+        assert!(!history.contains("pell") && !history.contains("smuggler"), "{history}");
         let mut plain = saved_talk(serde_json::json!({"text": "Wind."}), false);
         let before = plain.clone();
         label_current_speakers(&mut plain, &view);

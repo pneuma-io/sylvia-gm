@@ -86,6 +86,25 @@ pub(crate) enum SessionRead {
 /// The chat's display history (a page of it for a history page, read after the activity basis
 /// so a completed result includes its final prose), its private-thinking index, the loop's live
 /// projections, and its reasoning, speed and model state.
+/// The history's saved TALK lines without their speakers' identities. The history keeps a line as
+/// it was saved; the page takes a speaker's identity only from the player projection, which labels
+/// each line as its speaker is shown now and never carries a hidden speaker's identity.
+fn without_saved_speaker_identities(messages: &mut Json) {
+    let Json::Array(messages) = messages else { return };
+    for message in messages.iter_mut().filter_map(Json::as_object_mut) {
+        if message.get("kind").and_then(Json::as_str) != Some("canonical_reference") {
+            continue;
+        }
+        let Some(Json::Object(content)) = message.get_mut("content") else { continue };
+        if content.get("event_type").and_then(Json::as_str) != Some("talk") {
+            continue;
+        }
+        if let Some(Json::Object(payload)) = content.get_mut("safe_payload") {
+            sylvia_domain::authority::without_speaker_identities(payload);
+        }
+    }
+}
+
 pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionRead) -> CodedResult<Json> {
     use crate::owner_json::{json_value, session_messages_value};
     let (session_id, page) = match read {
@@ -157,7 +176,9 @@ pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionR
     let fields = display_session.fields().clone();
     let mut reply = JsonMap::new();
     reply.insert("session".into(), crate::commands::builder::session_record_value(&display_session));
-    reply.insert("messages".into(), session_messages_value(&display_messages)?);
+    let mut messages = session_messages_value(&display_messages)?;
+    without_saved_speaker_identities(&mut messages);
+    reply.insert("messages".into(), messages);
     reply.insert(
         "thinking".into(),
         Json::Array(
@@ -241,4 +262,34 @@ pub(crate) async fn handle_narration_attempt_status(
     let mut reply = JsonMap::new();
     reply.insert("status".into(), status.into());
     Ok(Json::Object(reply))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_saved_speaker_identities;
+    use serde_json::json;
+
+    /// The history gives the page no speaker's identity: only the player projection does, labelled
+    /// as each speaker is shown now.
+    #[test]
+    fn the_history_gives_no_speaker_identity() {
+        let line = |speaker_id: &str, label: &str| json!({"kind": "npc_dialogue", "speaker_id": speaker_id, "speaker_label": label, "text": "Psst."});
+        let mut messages = json!([
+            {"kind": "canonical_reference", "canonical_sequence": 4, "content": {
+                "event_type": "talk", "visibility": "player_safe",
+                "safe_payload": {"text": "Unknown speaker: Psst.\n\nMara: Psst.", "response_blocks": [
+                    line("smuggler", "Unknown speaker"), line("mara", "Mara")]}}},
+            {"kind": "user", "canonical_sequence": null, "content": {"text": "speaker_id stays in what I wrote"}},
+        ]);
+        let before = messages.clone();
+        without_saved_speaker_identities(&mut messages);
+        let blocks = &messages[0]["content"]["safe_payload"]["response_blocks"];
+        assert_eq!(
+            blocks[0],
+            json!({"kind": "npc_dialogue", "speaker_label": "Unknown speaker", "text": "Psst."})
+        );
+        assert_eq!(blocks[1], json!({"kind": "npc_dialogue", "speaker_label": "Mara", "text": "Psst."}));
+        assert!(!messages.to_string().contains("smuggler"));
+        assert_eq!(messages[1], before[1], "other messages are left as they are");
+    }
 }

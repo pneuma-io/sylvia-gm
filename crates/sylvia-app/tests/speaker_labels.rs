@@ -3,7 +3,7 @@
 //! A line spoken by a GM-private Campaign Entity is saved as "Unknown speaker" with the
 //! speaker's identity. Once the Game Master makes that entity `player_known`, the complete and
 //! paged projections label the earlier line with its name; while it stays private they never
-//! do, and the identity itself never reaches the player.
+//! do, and the identity itself never reaches the player, while the line is live or once saved.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -106,6 +106,19 @@ async fn earlier_lines_take_the_name_once_the_speaker_is_known() {
     narration::emit_narration_token(&store, CAMPAIGN, "attempt-1", ProseChannel::Talk, token, Some(&blocks))
         .await
         .unwrap();
+    // While the response runs, the live line never carries the private speaker's identity.
+    let whole = player_projection(&store, CAMPAIGN).await.unwrap();
+    let page = player_projection_page(&store, CAMPAIGN, Some(&json!(0))).await.unwrap();
+    for (read, items) in [("whole", &whole), ("page", &page)] {
+        let live: Vec<_> = items
+            .iter()
+            .filter(|item| item.kind == PlayerProjectionKind::Talk && item.provisional)
+            .map(|item| serde_json::to_string(&Json::Object(item.safe_payload.clone())).unwrap())
+            .collect();
+        assert_eq!(live.len(), 1, "{read}: the live line is shown: {live:?}");
+        assert!(live[0].contains("Pell. Harbourmaster."), "{read}: {}", live[0]);
+        assert!(!live[0].contains("harbourmaster-pell"), "{read}: a hidden speaker's identity: {}", live[0]);
+    }
     narration::complete_narration_attempt(&store, CAMPAIGN, "attempt-1").await.unwrap();
 
     let hidden = json!({
