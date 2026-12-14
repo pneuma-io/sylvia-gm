@@ -1,15 +1,6 @@
 // @ts-check
 /* Sylvia GM — each session's model-turn activity, and the status line (window.SylviaSessionActivity). */
 /**
- * The cards a live GM response's looks have read so far: the history window they belong to and
- * the highest canonical sequence among them.
- * @typedef {Object} LiveProjection
- * @property {string} campaignId
- * @property {number | null} after
- * @property {number} highest
- * @property {JsonRecord[]} items
- */
-/**
  * The interrupted turn a retry or a redirected message resolves.
  * @typedef {object} RetryBasis
  * @property {string} [interruption_id]
@@ -44,7 +35,6 @@
  * @property {Promise<unknown>} [submissionSettled]
  * @property {ReturnType<typeof setInterval> | null} projectionTimer
  * @property {boolean} projectionPollBusy
- * @property {LiveProjection | null} [liveProjection]
  * @property {ReturnType<typeof setInterval> | null} heartbeatTimer
  * @property {boolean} heartbeatBusy
  */

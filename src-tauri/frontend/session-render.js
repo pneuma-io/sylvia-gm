@@ -932,43 +932,18 @@
     wireHistoryLoader((next) => renderBuilderHistory(activity, next));
   }
   /**
-   * The player projection for the loaded history window. While a GM response is live, a look asks
-   * only for what follows the cards it already has: the owner's work per look then stays the
-   * same however long the response runs, and the cards already read cannot change meanwhile (the
-   * player's controls wait for the response). A look outside a live response reads the whole window.
    * @param {string} campaignId
    * @param {JsonRecord | null} context
    * @param {string | null} [loadId]
-   * @param {SessionActivity | null} [activity]
    */
-  function readDMProjection(campaignId, context, loadId = null, activity = null) {
+  function readDMProjection(campaignId, context, loadId = null) {
     if (!state.bridge.player_projection_page)
       return state.bridge.player_projection ? state.bridge.player_projection(campaignId, loadId) : [];
     const sequences = (context?.messages || [])
       .map((/** @type {JsonRecord} */ m) => m.canonical_sequence)
       .filter(Number.isInteger);
     const after = sequences.length ? Math.min(...sequences) - 1 : null;
-    const live = activity && activityIsWorking(activity) ? activity : null;
-    if (!live) {
-      if (activity) activity.liveProjection = null;
-      return state.bridge.player_projection_page(campaignId, after, loadId);
-    }
-    const held = live.liveProjection;
-    const incremental = held && held.campaignId === campaignId && held.after === after;
-    const request = state.bridge.player_projection_page(campaignId, incremental ? held.highest : after, loadId);
-    return Promise.resolve(request).then((/** @type {JsonRecord[] | null} */ read) => {
-      // Canonical cards come first, in sequence order; the pending choices, the live words and the
-      // retry cards that follow are read afresh each time.
-      const items = incremental ? held.items.concat(read || []) : read || [];
-      const canonical = items.filter(
-        (/** @type {JsonRecord} */ item) => !item.provisional && Number.isInteger(item.sequence),
-      );
-      const highest = canonical.length
-        ? Math.max(...canonical.map((/** @type {JsonRecord} */ item) => item.sequence))
-        : (after ?? 0);
-      live.liveProjection = { campaignId, after, highest, items: canonical };
-      return items;
-    });
+    return state.bridge.player_projection_page(campaignId, after, loadId);
   }
   /**
    * @param {string} campaignId
@@ -989,7 +964,7 @@
       state.bridge.player_projection_page
         ? contextRequest.then((loaded) =>
             state.activeSessionId === sessionId && !loaded.error
-              ? readDMProjection(campaignId, loaded.value, opening?.id, activity)
+              ? readDMProjection(campaignId, loaded.value, opening?.id)
               : [],
           )
         : readDMProjection(campaignId, null, opening?.id),
@@ -1007,7 +982,7 @@
     const currentContext = () =>
       state.displayHistory?.sessionId === sessionId ? state.displayHistory.context : loadedContext.value;
     if (state.bridge.player_projection_page && currentContext() !== loadedContext.value) {
-      loadedProjection = await settle(readDMProjection(campaignId, currentContext(), opening?.id, activity));
+      loadedProjection = await settle(readDMProjection(campaignId, currentContext(), opening?.id));
       if (!stillSelected()) return;
     }
     const failed = Boolean(loadedContext.error || loadedProjection.error);

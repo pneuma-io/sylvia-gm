@@ -117,12 +117,14 @@ recordings of those paths are unchanged.
   its point arrives, after its words. Shots from before the response are not replayed.
 - **The page** renders a beat's words, then applies its panel changes, as `renderPlayerProjection`
   already orders them.
-- **Each look costs the same at step 28 as at step 2.** While a response is live, the page asks
-  `player_projection_page` only for what follows the highest card it already has, and appends it;
-  the cards it holds can't change meanwhile, since the player's controls wait for the GM. At the
-  close, and outside a live response, it reads the whole history window, as before. Panels during
-  the response are answered from the capture, without work on the store's thread. The history and
-  action-sequence reads are unchanged here (#968 measures them).
+- **The page looks again only when something changed.** The owner keeps a change counter per open
+  campaign, bumped in the write path and by every change to what the page shows without a sequence
+  (activity, a pending choice, provisional items, the Retry offer, the presentation point). The
+  page's 500 ms cycle reads the counter with the activity line and does its full reads only when it
+  moved, so a turn with N visible changes costs about N full reads (#968's timing). Each full read
+  still returns the whole projection and the page replaces it, so everything computed from current
+  state (card controls, current speakers, a result's call, the unsequenced items) stays right. That
+  is the pull request after this one.
 - **Anywhere the player looks** mid-response (scrolling back, switching or detaching panels,
   opening the map in its own window) reads these same owner calls, so nothing ahead of the point
   shows anywhere.
