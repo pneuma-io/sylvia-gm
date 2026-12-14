@@ -38,6 +38,19 @@ mod intended;
 mod shipped;
 use shipped::SHIPPED_0_4_1;
 
+/// The panels answer resolved effect instances under `effects`. The recorded answers name that
+/// list `shot_effects` and every one is empty, so only the key's name differs.
+fn with_effects(outcome: &Json) -> Json {
+    let mut outcome = outcome.clone();
+    if let Some(answer) = outcome.get_mut("ok").and_then(Json::as_object_mut) {
+        if let Some(recorded) = answer.remove("shot_effects") {
+            assert_eq!(recorded, json!([]), "a recorded panel answer played shots");
+            answer.insert("effects".into(), recorded);
+        }
+    }
+    outcome
+}
+
 fn gunzip(path: &Path) -> Vec<u8> {
     let mut bytes = Vec::new();
     GzDecoder::new(std::fs::File::open(path).unwrap()).read_to_end(&mut bytes).unwrap();
@@ -255,7 +268,8 @@ async fn hotfix_rules_updates_answer_as_pythons_owner() {
             };
             *armed.lock().unwrap() = false;
             let case = format!("{name} #{index}");
-            let expected = intended::expected("audit_rules_update", &case, &got, &item["outcome"]);
+            let expected =
+                with_effects(&intended::expected("audit_rules_update", &case, &got, &item["outcome"]));
             if let Some(difference) = json_difference(&got, &expected) {
                 failures
                     .push(format!("{name} #{index} {} {}: {difference}", step["op"], step["activation_id"]));
