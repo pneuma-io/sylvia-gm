@@ -216,7 +216,7 @@ impl SessionEvents for DmEvents<'_> {
         })
     }
 
-    /// A DM response is shown as it is played (#956).
+    /// A DM response is shown as it is played.
     fn shows_beats(&self) -> bool {
         true
     }

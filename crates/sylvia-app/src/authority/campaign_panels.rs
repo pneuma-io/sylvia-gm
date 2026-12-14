@@ -248,7 +248,7 @@ pub async fn campaign_panels(
 }
 
 /// The panels the player is shown. While the GM's response is live they are those of the point the
-/// player has reached, captured when the point moved (#956), so nothing the response has not yet
+/// player has reached, captured when the point moved, so nothing the response has not yet
 /// narrated shows; otherwise they are the campaign's panels now.
 pub async fn presented_campaign_panels(
     store: &StoreHandle,

@@ -331,7 +331,7 @@ pub trait TurnOwner: OpeningReads {
         attempt_id: &'a str,
     ) -> BoxFuture<'a, Result<(), AuthorityFailure>>;
 
-    /// Show the player the live response so far (#956): commit its buffered TALK and move its
+    /// Show the player the live response so far: commit its buffered TALK and move its
     /// presentation point to the latest canonical event. Returns the events the move presents.
     fn present_narration<'a>(
         &'a self,

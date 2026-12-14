@@ -20,7 +20,7 @@ use sylvia_domain::authority::{PlayerProjection, PlayerProjectionKind, ProseChan
 /// An attempt's `cancel` handle: called once, when the attempt is interrupted or expires.
 pub type CancelHandle = Box<dyn FnMut() + Send>;
 
-/// What the player has been shown of a live attempt (its presentation point, #956): the canonical
+/// What the player has been shown of a live attempt (its presentation point): the canonical
 /// sequence and campaign revision shown, and the campaign's panels captured at that revision with
 /// the shot effects since the attempt began (`start_revision`). `panels` is `None` when the
 /// capture failed, and the player then reads the panels as they are.

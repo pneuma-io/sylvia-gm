@@ -64,7 +64,7 @@ pub struct ToolCallAssembly {
     pub arguments: String,
 }
 
-/// What the player has been shown of the response (#956): the latest canonical sequence and the
+/// What the player has been shown of the response: the latest canonical sequence and the
 /// combat's active actor at that point.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PresentedPoint {

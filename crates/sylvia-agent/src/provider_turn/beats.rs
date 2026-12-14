@@ -1,4 +1,4 @@
-//! A GM response shown in beats, as it is played (#956, `docs/design/gm-response-beats.md`).
+//! A GM response shown in beats, as it is played (`docs/design/gm-response-beats.md`).
 //!
 //! The engine commits each call as it always has; what changes is when the player sees it. The
 //! owner holds the response's presentation point, and the turn moves it with

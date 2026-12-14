@@ -147,7 +147,7 @@ pub enum ProviderEvent {
         payload: JsonMap,
     },
     ProseComplete,
-    /// Show the player the response so far: its committed results and its released words (#956).
+    /// Show the player the response so far: its committed results and its released words.
     Present,
 }
 

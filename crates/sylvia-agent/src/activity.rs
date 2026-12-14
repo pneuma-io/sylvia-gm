@@ -76,7 +76,7 @@ struct Progress {
     revision: i64,
     /// The phase a retry wait interrupted, restored when the request goes on.
     before_retry: Option<String>,
-    /// Whose turn the GM is playing, while a creature's or companion's decision runs (#956): its
+    /// Whose turn the GM is playing, while a creature's or companion's decision runs: its
     /// name as the player has been shown it, or empty when the player can't see it yet.
     actor: Option<String>,
 }

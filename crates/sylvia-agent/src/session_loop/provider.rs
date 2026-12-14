@@ -25,7 +25,7 @@ pub trait SessionEvents: Send {
     /// Handle one event. An error stops the provider there and is what the loop raises.
     fn emit(&mut self, event: ProviderEvent) -> BoxFuture<'_, Result<(), SessionProviderError>>;
 
-    /// Whether the response is shown to the player in beats as it is played (#956): its words
+    /// Whether the response is shown to the player in beats as it is played: its words
     /// released beside the calls they describe, each with [`ProviderEvent::Present`]. Otherwise
     /// the response is released once, at its close.
     fn shows_beats(&self) -> bool {

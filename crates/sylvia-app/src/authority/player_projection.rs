@@ -28,7 +28,7 @@ struct Live {
     controls_idle: bool,
     provisional: Vec<PlayerProjection>,
     active_retry_ids: BTreeSet<String>,
-    /// The canonical sequence a live GM response has shown the player (#956); later events wait.
+    /// The canonical sequence a live GM response has shown the player; later events wait.
     presented: Option<i64>,
 }
 

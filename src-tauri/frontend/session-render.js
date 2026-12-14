@@ -439,7 +439,7 @@
       question: 'Preparing a question',
       action: 'Running a tool',
     };
-    // The GM's live work in the game's words (#956): whose turn is being played, or what kind of
+    // The GM's live work in the game's words: whose turn is being played, or what kind of
     // thing is happening, never what happens. A creature's name shows only once the fight has been
     // shown; until then its turn reads as the GM deciding what happens next.
     /**
@@ -933,7 +933,7 @@
   }
   /**
    * The player projection for the loaded history window. While a GM response is live, a look asks
-   * only for what follows the cards it already has (#956): the owner's work per look then stays the
+   * only for what follows the cards it already has: the owner's work per look then stays the
    * same however long the response runs, and the cards already read cannot change meanwhile (the
    * player's controls wait for the response). A look outside a live response reads the whole window.
    * @param {string} campaignId

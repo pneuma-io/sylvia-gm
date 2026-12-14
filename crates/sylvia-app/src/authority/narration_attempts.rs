@@ -185,7 +185,7 @@ async fn capture(store: &StoreHandle, campaign_id: &str, sequence: i64, start_re
     Presentation { sequence, revision, start_revision, panels }
 }
 
-/// Show the player the live attempt's response so far (#956): commit its buffered TALK as a
+/// Show the player the live attempt's response so far: commit its buffered TALK as a
 /// segment, as [`flush_narration`] does, then move its presentation point to the campaign's latest
 /// canonical event and capture the panels there. Returns the canonical events the move presents,
 /// in sequence order and projected as `canonical_replay` projects them, for the session's
@@ -532,7 +532,7 @@ pub async fn reconnect_narration(
         }
     }
     // A resumed client is shown what it was shown before, and the live response's beats as they
-    // are presented (#956).
+    // are presented.
     let presented = narration.presentation(campaign_id).map(|point| point.sequence);
     Ok(super::player_reads::canonical_replay_in_operation(
         store,

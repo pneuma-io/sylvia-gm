@@ -7,7 +7,7 @@
 //!   `stream_provider_round`).
 //! - [`tool_checks`]: the tool batch's checks, refusals and settled results.
 //! - [`tool_batch`]: one round's tool batch, admitted and run.
-//! - [`beats`]: the response shown to the player as it is played (#956).
+//! - [`beats`]: the response shown to the player as it is played.
 //!
 //! A phase is given a [`TurnEvents`] sink and awaits each event it emits, so the session loop
 //! handles the event before the phase goes on.

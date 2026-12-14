@@ -88,8 +88,12 @@ Retry read every committed result the moment it commits, exactly as now. Only wh
 screen is shown of the **live** response is held.
 
 The owner keeps one **presentation point** per live narration attempt: the canonical event
-sequence and campaign revision the player has been shown. It starts at the attempt's start.
+sequence and campaign revision the player has been shown. A GM response run sets it with its
+first `Present`, where the campaign is when the turn begins; that first call presents nothing.
 Moving it always moves it to "now", so at that moment the current campaign *is* the presented one.
+An attempt that is never presented has no point and is shown as it is played, as before: a
+narration-only Retry (which can call no tool, D44) and the Builder. So the 0.4.1 comparison
+recordings of those paths are unchanged.
 
 - `present_narration(campaign, attempt)` (new owner call) commits any buffered TALK as its segment,
   as `flush_narration` does, moves the point to the latest committed event and revision, captures
@@ -115,6 +119,12 @@ Moving it always moves it to "now", so at that moment the current campaign *is* 
   its point arrives, after its words. Shots from before the response are not replayed.
 - **The page** renders a beat's words, then applies its panel changes, as `renderPlayerProjection`
   already orders them.
+- **Each look costs the same at step 28 as at step 2.** While a response is live, the page asks
+  `player_projection_page` only for what follows the highest card it already has, and appends it;
+  the cards it holds can't change meanwhile, since the player's controls wait for the GM. At the
+  close, and outside a live response, it reads the whole history window, as before. Panels during
+  the response are answered from the capture, without work on the store's thread. The history and
+  action-sequence reads are unchanged here (#968 measures them).
 - **Anywhere the player looks** mid-response (scrolling back, switching or detaching panels,
   opening the map in its own window) reads these same owner calls, so nothing ahead of the point
   shows anywhere.
@@ -208,8 +218,13 @@ response at the end. The beat comes from requests the turn already makes:
 - **The close:** the Campaign File disposition, as now. Its response blocks are the part not shown
   yet.
 
-The in-turn exchange keeps released words in the assistant message beside its calls, since they
-are now part of the story. Words that were not released (a refused batch) stay out of it, as today.
+Sylvia's copy of each reply keeps the model's own words beside its calls, whether or not they were
+released, so the GM always sees what it wrote. That copy is also what lets a kept Claude Code
+process continue (`continuation` compares it with what the process said; 0.4.1's copy dropped
+words beside mechanics, which forced a fresh process at every narrated beat). Words beside a
+refused call are never shown to the player, and the correction says so in plain words, so the GM
+doesn't build on text the player hasn't read. Every transport carries text beside calls in a past
+assistant message; a request-shape test per transport checks it.
 
 ## 9. Changed GM texts and prompt caching
 

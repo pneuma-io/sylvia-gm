@@ -396,3 +396,93 @@ async fn narration_attempts_answer_and_store_as_pythons_owner() {
     }
     assert!(failures.is_empty(), "{} narration steps differ:\n{}", failures.len(), failures.join("\n"));
 }
+
+/// The player's projection page from the start of the story.
+async fn page(store: &StoreHandle) -> Vec<PlayerProjection> {
+    sylvia_app::authority::player_projection::player_projection_page(store, CAMPAIGN, None).await.unwrap()
+}
+
+/// A GM response shown in beats (`docs/design/gm-response-beats.md` section 5): an attempt is
+/// shown as it is played until its first presentation, which sets the point where the campaign is
+/// and presents nothing. From then on the player's projection holds back what the attempt commits
+/// until it is presented, and a presentation returns exactly what it shows.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_presented_attempt_shows_only_what_it_has_presented() {
+    let vectors = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/narration_attempt");
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("narration-presentation");
+    if let Err(error) = std::fs::remove_dir_all(&folder) {
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "cannot clear {}: {error}", folder.display());
+    }
+    std::fs::create_dir_all(&folder).unwrap();
+    let database = folder.join("authority.sqlite3");
+    std::fs::write(&database, gunzip(&vectors.join("base.sqlite3.gz"))).unwrap();
+    let (store, _thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    store.narration().set_disconnect_grace(5.0).unwrap();
+    let canonical = |items: &[PlayerProjection]| -> Vec<i64> {
+        items.iter().filter(|item| !item.provisional).filter_map(|item| item.sequence).collect()
+    };
+
+    narration::start_narration_attempt(
+        &store,
+        narration::NarrationStart {
+            campaign_id: CAMPAIGN.into(),
+            attempt_id: "beats".into(),
+            turn_id: "turn".into(),
+            cancel: Box::new(|| {}),
+            last_action_id: None,
+            interruption_id: None,
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        store.narration().presentation(CAMPAIGN).is_none(),
+        "nothing is held before the first presentation"
+    );
+
+    // Not yet presented: committed words show as they are played, as before beats.
+    narration::emit_narration_token(&store, CAMPAIGN, "beats", ProseChannel::Talk, "Before. ", None)
+        .await
+        .unwrap();
+    narration::flush_narration(&store, CAMPAIGN, "beats").await.unwrap();
+    let played = canonical(&page(&store).await);
+    let before = *played.last().expect("the flushed words show");
+
+    // The first presentation sets the point there and presents nothing.
+    assert!(narration::present_narration(&store, CAMPAIGN, "beats").await.unwrap().is_empty());
+    let point = store.narration().presentation(CAMPAIGN).expect("a point").sequence;
+    assert_eq!(point, before);
+
+    // Committed after the point, not yet presented: held back.
+    narration::emit_narration_token(
+        &store,
+        CAMPAIGN,
+        "beats",
+        ProseChannel::Talk,
+        "You take the north road.",
+        None,
+    )
+    .await
+    .unwrap();
+    narration::flush_narration(&store, CAMPAIGN, "beats").await.unwrap();
+    assert_eq!(canonical(&page(&store).await), played, "words committed after the point wait");
+
+    // Presenting shows them, and returns exactly them.
+    let presented = narration::present_narration(&store, CAMPAIGN, "beats").await.unwrap();
+    assert_eq!(presented.len(), 1, "{presented:?}");
+    assert!(presented[0].sequence > point);
+    assert_eq!(*canonical(&page(&store).await).last().unwrap(), presented[0].sequence);
+    assert_eq!(store.narration().presentation(CAMPAIGN).unwrap().sequence, presented[0].sequence);
+
+    // Buffered words are committed and shown by the presentation itself.
+    narration::emit_narration_token(&store, CAMPAIGN, "beats", ProseChannel::Talk, "The gate opens.", None)
+        .await
+        .unwrap();
+    let presented = narration::present_narration(&store, CAMPAIGN, "beats").await.unwrap();
+    assert_eq!(presented.len(), 1, "{presented:?}");
+
+    // The attempt's end drops the point.
+    narration::complete_narration_attempt(&store, CAMPAIGN, "beats").await.unwrap();
+    assert!(store.narration().presentation(CAMPAIGN).is_none());
+}
