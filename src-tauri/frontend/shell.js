@@ -294,7 +294,6 @@
       const feedback = $('session-status-text');
       const available =
         (column?.clientHeight || window.innerHeight) -
-        (column?.querySelector('.story-column-header')?.offsetHeight || 0) -
         footer.offsetHeight -
         feedback.offsetHeight -
         ($('dictation-feedback')?.offsetHeight || 0) -

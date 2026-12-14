@@ -11,7 +11,9 @@
 //! an `internal_error` with that class, which the owner reports as its internal-error reply.
 
 use crate::campaign_archive::{
-    failure, limit, PRE_EFFORT_SOURCE_AUTHORITY_SCHEMA_VERSION, PRIVATE_FORMAT_VERSION, PRIVATE_MEMBER_NAME,
+    failure, limit, EXPECTED_SCHEMA_EXTENSION_PROVENANCE, FORMAT_ID,
+    PRE_EFFORT_SOURCE_AUTHORITY_SCHEMA_VERSION, PRIVATE_FORMAT_VERSION, PRIVATE_MEMBER_NAME,
+    PRODUCT_GENERATION, PRODUCT_ID, PURGE_SCHEMA_EXTENSION_PROVENANCE, SOURCE_AUTHORITY_SCHEMA_VERSION,
 };
 use crate::error::{StoreError, StoreResult};
 use crate::json_text::json_string;
@@ -31,6 +33,9 @@ pub const RECOVERY_MAX_CENTRAL_DIRECTORY_BYTES: u64 = 9_437_184;
 pub const RECOVERY_MAX_MEMBER_NAME_BYTES: usize = 70;
 /// The detail added to an archive's own refusal.
 const INVALID_DETAIL: &str = "Campaign file is invalid or unsupported. Try another export.";
+/// The detail when the refused archive was written by a newer Sylvia GM.
+const NEWER_DETAIL: &str =
+    "This campaign file was made by a newer version of Sylvia GM. Update Sylvia GM to open it.";
 
 /// A path-free `CommandRejected` with its code.
 pub fn recovery_failure(code: &str, detail: Option<&str>) -> StoreError {
@@ -336,6 +341,84 @@ fn recovery_zip_preflight(raw: &File, byte_count: u64) -> StoreResult<()> {
     })
 }
 
+/// What a refused archive's manifest says about the build that wrote it, read as leniently as
+/// possible: a field that is absent or of another type is `None`.
+struct WriterClaims {
+    format_id: Option<String>,
+    product_id: Option<String>,
+    product_generation: Option<String>,
+    format_version: Option<i64>,
+    source_schema_version: Option<i64>,
+    extension_names: Vec<String>,
+}
+
+impl WriterClaims {
+    /// The claims of the archive's last member, when it is a manifest within the size limit.
+    fn read(raw: &File) -> Option<Self> {
+        let archive = ZipArchive::open_file(raw).ok()?;
+        let last = archive.infos().last()?;
+        if last.filename != "manifest.json" || last.file_size as i64 > limit("manifest_bytes") {
+            return None;
+        }
+        let encoded = read_member(&archive, last).ok()?;
+        let manifest = json::loads(std::str::from_utf8(&encoded).ok()?).ok()?;
+        let text = |key: &str| manifest.get(key).and_then(Json::as_str).map(str::to_owned);
+        let integer = |key: &str| match manifest.get(key) {
+            Some(Json::Number(number)) => number.as_i64(),
+            _ => None,
+        };
+        let extension_names = manifest
+            .get("migration_provenance")
+            .and_then(|provenance| provenance.get("schema_extensions"))
+            .and_then(Json::as_array)
+            .map(|extensions| {
+                extensions
+                    .iter()
+                    .filter_map(|item| item.get("extension_name")?.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        Some(Self {
+            format_id: text("format_id"),
+            product_id: text("product_id"),
+            product_generation: text("product_generation"),
+            format_version: integer("format_version"),
+            source_schema_version: integer("source_authority_schema_version"),
+            extension_names,
+        })
+    }
+
+    /// Whether a newer Sylvia GM wrote the archive: it is this product's campaign export, and its
+    /// format version, product generation, source schema version or schema extensions go past
+    /// what this build knows.
+    fn newer_version(&self) -> bool {
+        if self.format_id.as_deref() != Some(FORMAT_ID) || self.product_id.as_deref() != Some(PRODUCT_ID) {
+            return false;
+        }
+        let expected = EXPECTED_SCHEMA_EXTENSION_PROVENANCE.map(|row| row.0);
+        let known = |name: &str| expected.contains(&name) || name == PURGE_SCHEMA_EXTENSION_PROVENANCE.0;
+        let has = |name: &str| self.extension_names.iter().any(|held| held == name);
+        // Every extension this build expects, and at least one it has never heard of.
+        let newer_extensions =
+            expected.iter().all(|name| has(name)) && self.extension_names.iter().any(|name| !known(name));
+        self.format_version.is_some_and(|version| version > PRIVATE_FORMAT_VERSION)
+            || self.source_schema_version.is_some_and(|version| version > SOURCE_AUTHORITY_SCHEMA_VERSION)
+            || self.product_generation.as_deref().is_some_and(|generation| generation != PRODUCT_GENERATION)
+            || newer_extensions
+    }
+}
+
+/// The detail for a refused archive: [`NEWER_DETAIL`] when its manifest shows a newer Sylvia GM
+/// wrote it, and [`INVALID_DETAIL`] otherwise. The archive is refused either way; this only picks
+/// the words the player reads.
+fn refusal_detail(raw: &File) -> &'static str {
+    if WriterClaims::read(raw).is_some_and(|claims| claims.newer_version()) {
+        NEWER_DETAIL
+    } else {
+        INVALID_DETAIL
+    }
+}
+
 /// The manifest's campaign and captured revision.
 fn discover_recovery_manifest(raw: &File) -> StoreResult<(String, i64)> {
     let Ok(archive) = ZipArchive::open_file(raw) else {
@@ -513,11 +596,20 @@ pub fn stage_campaign_archive(path: &Path) -> StoreResult<StagedCampaignArchive>
         other => other,
     };
     recovery_zip_preflight(&raw, byte_count).map_err(with_detail)?;
-    let (campaign_id, captured_revision) = discover_recovery_manifest(&raw).map_err(with_detail)?;
+    // Past the ZIP preflight the manifest can be read, so a refusal can say when the file is fine
+    // and this build is simply older than the one that wrote it.
+    let (campaign_id, captured_revision) = discover_recovery_manifest(&raw).map_err(|error| match error {
+        StoreError::Coded(coded)
+            if coded.code.starts_with("portable_export_") && coded.code != "internal_error" =>
+        {
+            recovery_failure(&coded.code, Some(refusal_detail(&raw)))
+        }
+        other => other,
+    })?;
     let manifest =
         crate::archive_validation::validate_campaign_archive_file(&raw, &campaign_id).map_err(|error| {
             match error.rejection() {
-                Some(coded) => recovery_failure(&coded.code, Some(INVALID_DETAIL)),
+                Some(coded) => recovery_failure(&coded.code, Some(refusal_detail(&raw))),
                 None => error,
             }
         })?;
