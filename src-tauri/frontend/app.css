@@ -6263,6 +6263,12 @@ html[data-host-platform='linux']
   height: calc(92 / 265 * 100%);
   translate: -50% -93%;
 }
+.connecting-scene.connecting-tall .connecting-mini {
+  height: calc(72 / 265 * 100%);
+}
+.connecting-scene.connecting-tall .connecting-mini.connecting-boss {
+  height: calc(104 / 265 * 100%);
+}
 .connecting-scene.connecting-pass .connecting-mini {
   animation:
     connecting-drop 0.6s ease-in both,

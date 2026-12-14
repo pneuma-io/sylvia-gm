@@ -166,12 +166,37 @@ enum Surface {
     Dust,
     Neon,
     Vault,
+    Snow,
+    Grass,
 }
 
-/// The kind of miniature: the look and material of a whole scene.
+/// The art style of a whole scene's miniatures. Only chibi is cute; the others are drawn with
+/// adult proportions and a serious tone, and stand taller on the table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Category {
+    /// Big-headed painted figures.
     Chibi,
+    /// Realistic hand-painted fantasy miniatures.
+    Painted,
+    /// Realistic anime collectible figures.
+    Anime,
+    /// Modern-era war-game miniatures.
+    Military,
+    /// Grim science-fiction troopers.
+    Troopers,
+    /// 1920s to 1940s crime miniatures.
+    Noir,
+}
+
+impl Category {
+    /// Hero and boss heights on the table. The realistic styles have no oversized heads, so they
+    /// stand taller to read as well as chibi does.
+    fn heights(self) -> (f32, f32) {
+        match self {
+            Category::Chibi => (58.0, 92.0),
+            _ => (72.0, 104.0),
+        }
+    }
 }
 
 struct Cast {
@@ -212,7 +237,7 @@ macro_rules! cast {
     };
 }
 
-const CASTS: [Cast; 9] = [
+const CASTS: [Cast; 34] = [
     cast!("chibi-fantasy", Chibi, Flagstones, D20, D8),
     cast!("chibi-modern", Chibi, Street, D6, Coin),
     cast!("chibi-scifi", Chibi, Deck, D12, D8),
@@ -222,6 +247,31 @@ const CASTS: [Cast; 9] = [
     cast!("chibi-western", Chibi, Dust, Card, Coin),
     cast!("chibi-cyberpunk", Chibi, Neon, D10Tens, D6),
     cast!("chibi-heist", Chibi, Vault, D6, Card),
+    cast!("painted-fantasy", Painted, Flagstones, D20, D8),
+    cast!("painted-crypt", Painted, Vault, D12, D20),
+    cast!("painted-frost", Painted, Snow, D6, D20),
+    cast!("painted-desert", Painted, Dust, D8, Coin),
+    cast!("painted-marsh", Painted, Grass, D10Tens, D6),
+    cast!("anime-fantasy", Anime, Flagstones, D20, D12),
+    cast!("anime-samurai", Anime, Floorboards, Mahjong, Coin),
+    cast!("anime-mecha", Anime, Deck, D12, D10Tens),
+    cast!("anime-sorcery", Anime, Neon, Card, D20),
+    cast!("anime-space", Anime, Deck, D8, D6),
+    cast!("military-modern", Military, Dust, D6, Coin),
+    cast!("military-arctic", Military, Snow, D6, D10Tens),
+    cast!("military-jungle", Military, Grass, Coin, D6),
+    cast!("military-desert", Military, Dust, D10Tens, D8),
+    cast!("military-nearfuture", Military, Street, D12, D6),
+    cast!("troopers-siege", Troopers, Dust, D6, D20),
+    cast!("troopers-boarding", Troopers, Deck, D10Tens, D6),
+    cast!("troopers-ash", Troopers, Dust, D20, D8),
+    cast!("troopers-ice", Troopers, Snow, D12, D6),
+    cast!("troopers-iron", Troopers, Vault, D8, Coin),
+    cast!("noir-city", Noir, Street, Card, Coin),
+    cast!("noir-docks", Noir, Planks, Coin, D6),
+    cast!("noir-club", Noir, Felt, Card, Mahjong),
+    cast!("noir-rumrun", Noir, Street, D6, Coin),
+    cast!("noir-heist", Noir, Vault, Card, D10Tens),
 ];
 
 /// Colours of a surface: two tile fills, the joins, the map's two sides and its light.
@@ -308,6 +358,22 @@ fn look(surface: Surface) -> Look {
             side_left: h(0x5a606c),
             side_right: h(0x464b55),
             light: h(0x9db5d4),
+        },
+        Surface::Snow => Look {
+            tile_a: h(0xc9d4df),
+            tile_b: h(0xc0ccd8),
+            join: h(0x8a9bb0),
+            side_left: h(0x6f8199),
+            side_right: h(0x5a6a80),
+            light: h(0xcfe8ff),
+        },
+        Surface::Grass => Look {
+            tile_a: h(0x3f6a33),
+            tile_b: h(0x3b642f),
+            join: h(0x2c4c24),
+            side_left: h(0x4a3524),
+            side_right: h(0x3a2a1c),
+            light: h(0xc8f08a),
         },
     }
 }
@@ -411,6 +477,23 @@ fn paint_tile(c: &mut Canvas, surface: Surface, i: usize, j: usize, squash: f32)
             }
         }
         Surface::Felt => {}
+        Surface::Snow => {
+            // Drifts packed by the wind.
+            let b = hash(seed) * 0.5 - 0.25;
+            stroke(c, corner(-0.32, b), corner(0.3, b - 0.06), 0.9, fill.scale(1.08));
+            let p = corner(hash(seed + 1) * 0.6 - 0.3, hash(seed + 2) * 0.6 - 0.3);
+            c.fill_solid(&ellipse(p.0, p.1, 1.2, 0.7 * squash.max(0.1), c.scale), dark);
+        }
+        Surface::Grass => {
+            // Tufts.
+            for k in 0..3 {
+                let (a, b) = (hash(seed + k) * 0.7 - 0.35, hash(seed + 10 + k) * 0.7 - 0.35);
+                let p = corner(a, b);
+                for dx in [-1.4f32, 0.0, 1.4] {
+                    stroke(c, p, (p.0 + dx, p.1 - 3.0 * squash.max(0.1)), 0.7, fill.scale(1.3));
+                }
+            }
+        }
         Surface::Dust => {
             // Pebbles and a scuff of wind-blown sand.
             for k in 0..3 {
@@ -461,6 +544,20 @@ fn paint_tile(c: &mut Canvas, surface: Surface, i: usize, j: usize, squash: f32)
 /// Map-wide touches painted once a surface is down.
 fn paint_props(c: &mut Canvas, surface: Surface) {
     match surface {
+        Surface::Snow => {
+            // A boulder half buried in snow, at the front edge.
+            let (x, y) = tile_centre(1.9, 3.3);
+            c.fill_solid(&ellipse(x, y + 1.0, 8.0, 3.0, c.scale), INK.alpha(0.25));
+            c.fill_solid(&ellipse(x, y - 3.0, 7.5, 5.0, c.scale), Rgba::hex(0x6a7280));
+            c.fill_solid(&ellipse(x - 1.0, y - 6.0, 6.0, 2.4, c.scale), Rgba::hex(0xe6eef6));
+        }
+        Surface::Grass => {
+            // A fallen log at the front edge.
+            let (p, q) = (tile_centre(1.3, 3.4), tile_centre(2.5, 3.4));
+            stroke(c, p, q, 5.0, Rgba::hex(0x5a4030));
+            stroke(c, (p.0, p.1 - 1.2), (q.0, q.1 - 1.2), 1.2, Rgba::hex(0x7a5a40));
+            c.fill_solid(&ellipse(q.0, q.1, 2.4, 2.4, c.scale), Rgba::hex(0x9a7a55));
+        }
         Surface::Flagstones => {
             // An X where the treasure is.
             let (x, y) = tile_centre(0.0, 1.6);
@@ -623,8 +720,8 @@ const SLOTS: [Slot; 5] = [
     Slot { tile: (0.5, 0.5), boss: true, drop: 2.7, leave: 8.8, phase: 0.5 },
 ];
 
-const HERO_HEIGHT: f32 = 58.0;
-const BOSS_HEIGHT: f32 = 92.0;
+/// The widest a boss may stand, whatever its height: wider ones are drawn smaller.
+const BOSS_MAX_WIDTH: f32 = 140.0;
 /// Where the base's middle sits in each picture, as a fraction of its height.
 const HERO_FOOT: f32 = 0.94;
 const BOSS_FOOT: f32 = 0.932;
@@ -635,8 +732,8 @@ const THROW_AT: f32 = 3.8;
 const THROW_LEAVE: f32 = 9.0;
 const THROW_BEGIN: Point = (548.0, 252.0);
 const THROW_END: Point = (398.0, 200.0);
-/// Where the result pops up: the clear space right of the boss.
-const POPUP_AT: Point = (486.0, 92.0);
+/// Where the result pops up: the clear space right of the boss, above the nearest hero.
+const POPUP_AT: Point = (486.0, 70.0);
 const REACT_AT: f32 = THROW_AT + ROLL_SECONDS + 0.15;
 /// Tiles flip to the new surface during the first part of a pass.
 const FLIP_SECONDS: f32 = 0.75;
@@ -771,16 +868,19 @@ impl Scene {
             return;
         }
         let s = self.canvas.scale;
-        let fit = |bytes: &[u8], height: f32| {
+        let fit = |bytes: &[u8], height: f32, widest: f32| {
             decode_png(bytes).map(|image| {
+                let aspect = image.width as f32 / image.height.max(1) as f32;
+                let height = height.min(widest / aspect.max(0.01));
                 let h = (height * s).round() as usize;
                 let w = (image.width as f32 * h as f32 / image.height as f32).round() as usize;
                 image.resized(w, h)
             })
         };
+        let (hero_height, boss_height) = CASTS[cast].category.heights();
         let [heroes @ .., boss] = &CASTS[cast].figures;
-        let heroes = heroes.iter().map(|bytes| fit(bytes, HERO_HEIGHT)).collect();
-        let boss = fit(boss, BOSS_HEIGHT);
+        let heroes = heroes.iter().map(|bytes| fit(bytes, hero_height, f32::INFINITY)).collect();
+        let boss = fit(boss, boss_height, BOSS_MAX_WIDTH);
         self.party = Some(Party { cast, heroes, boss });
     }
 
@@ -1263,6 +1363,39 @@ mod tests {
     }
 
     #[test]
+    fn every_cast_has_four_heroes_and_a_boss_and_nothing_else_ships() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("frontend/assets/start");
+        let mut files: Vec<String> = std::fs::read_dir(&folder)
+            .expect("the miniatures folder")
+            .map(|entry| entry.expect("a folder entry").file_name().to_string_lossy().into_owned())
+            .collect();
+        files.sort();
+        let mut expected: Vec<String> = CASTS
+            .iter()
+            .flat_map(|cast| ["h1", "h2", "h3", "h4", "boss"].map(|role| format!("{}-{role}.png", cast.name)))
+            .collect();
+        expected.sort();
+        assert_eq!(files, expected);
+        // Every category but chibi has five casts; chibi keeps its nine.
+        for category in
+            [Category::Painted, Category::Anime, Category::Military, Category::Troopers, Category::Noir]
+        {
+            assert_eq!(CASTS.iter().filter(|cast| cast.category == category).count(), 5, "{category:?}");
+        }
+    }
+
+    #[test]
+    fn every_boss_fits_its_tile_without_the_width_cap() {
+        // The cap is a safety net: the art itself is drawn compact.
+        for cast in &CASTS {
+            let boss = decode_png(cast.figures[4]).expect("a boss that decodes");
+            let (_, height) = cast.category.heights();
+            let width = boss.width as f32 * height / boss.height as f32;
+            assert!(width <= BOSS_MAX_WIDTH, "{}: {width}", cast.name);
+        }
+    }
+
+    #[test]
     fn the_page_lists_the_same_casts() {
         let names: Vec<&str> = CASTS.iter().map(|cast| cast.name).collect();
         assert_eq!(shared_list("SylviaStartCasts"), names);
@@ -1273,8 +1406,7 @@ mod tests {
 
     #[test]
     fn scenes_run_through_every_cast_without_a_category_twice_in_a_row() {
-        // Eight categories, as many casts as the full set: one of nine and seven of five.
-        let groups: Vec<usize> = (0..9).map(|_| 0).chain((1..8).flat_map(|g| [g; 5])).collect();
+        let groups: Vec<usize> = CASTS.iter().map(|cast| cast.category as usize).collect();
         let count = groups.len();
         let mut openings = std::collections::HashSet::new();
         for seed in 0..40 {

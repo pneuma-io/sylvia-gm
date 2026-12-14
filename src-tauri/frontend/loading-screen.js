@@ -156,6 +156,8 @@
     minis.forEach((mini, k) => {
       mini.src = `assets/start/${name}-${k === minis.length - 1 ? 'boss' : `h${k + 1}`}.png`;
     });
+    // The realistic styles stand taller than chibi (as the window draws them).
+    scene.classList.toggle('connecting-tall', !name.startsWith('chibi-'));
     // Restart the drop-in and leave animations for the new party.
     scene.classList.remove('connecting-pass');
     void scene.offsetWidth;
