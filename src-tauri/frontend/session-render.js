@@ -439,6 +439,21 @@
       question: 'Preparing a question',
       action: 'Running a tool',
     };
+    // The GM's live work in the game's words: whose turn is being played, or what kind of
+    // thing is happening, never what happens. A creature's name shows only once the fight has been
+    // shown; until then its turn reads as the GM deciding what happens next.
+    /**
+     * @param {string} phase
+     * @param {JsonRecord | null} progress
+     */
+    const gmActivityStatus = (phase, progress) => {
+      if (typeof progress?.actor === 'string')
+        return progress.actor ? `${progress.actor}'s turn…` : 'The GM is deciding what happens next…';
+      if (phase === 'provider') return 'The GM is thinking…';
+      if (phase !== 'tool') return null;
+      if (progress?.operation === 'read') return 'The GM is checking their notes…';
+      return 'The GM is rolling and checking the rules…';
+    };
     /** @type {Record<string, string>} */
     const phases = {
       queued: 'Starting',
@@ -467,6 +482,7 @@
         })[phase] ||
         'Working';
       if (live && phase === 'tool') status = operations[progress?.operation] || phases.tool;
+      if (live && role === 'dm') status = gmActivityStatus(phase, progress) || status;
       if (live && phase === 'waiting_to_retry') status = retryWaitStatus(progress?.operation, context);
       if (live && role === 'builder' && group.lastStage) status += ` · Last: ${group.lastStage}`;
       const timing = progress || group.timing;

@@ -68,18 +68,16 @@ fight before the words that start it: until the map is shown, the line says "The
 what happens next…". The line sits at the end of the story, after the last beat, so it reads as the
 GM pausing between beats rather than a hang.
 
-## 4. Decided, and one question for Daniel
+## 4. Decided
 
 - **The map appears right after the lead-in words.** Decided (it is what Daniel asked for).
 - **One Campaign File save at the close**, and beats shown before it count as established story
   that the next response records (section 7). Decided by the coordinator.
-- **Question for Daniel: speech boxes in the middle of a response.** Words the GM writes with a
-  tool call are plain narration. An NPC who speaks mid-fight ("Surrender!") appears in quotes
-  inside the narration; the speaker-labelled speech boxes and the out-of-character box stay for
-  the close, where the Campaign File call carries them as today. Giving every beat speech boxes
-  would need a new narration tool and an extra model request per beat. Building on plain narration
-  meanwhile; one function turns a beat's words into blocks, so boxes can be added there later
-  without changing the beat rules.
+- **Speech boxes appear live, with the beat that says them.** Daniel asked for it. Words the GM
+  writes beside a tool call stay plain narration; a beat with speech uses a narration tool whose
+  blocks are shown under rule 1. That is the next pull request, after this one; until it lands, an
+  NPC who speaks mid-fight appears in quotes inside the narration, and the speech boxes come with
+  the close as today.
 
 ## 5. Holding the presentation, not the commit
 
@@ -88,8 +86,12 @@ Retry read every committed result the moment it commits, exactly as now. Only wh
 screen is shown of the **live** response is held.
 
 The owner keeps one **presentation point** per live narration attempt: the canonical event
-sequence and campaign revision the player has been shown. It starts at the attempt's start.
+sequence and campaign revision the player has been shown. A GM response run sets it with its
+first `Present`, where the campaign is when the turn begins; that first call presents nothing.
 Moving it always moves it to "now", so at that moment the current campaign *is* the presented one.
+An attempt that is never presented has no point and is shown as it is played, as before: a
+narration-only Retry (which can call no tool, D44) and the Builder. So the 0.4.1 comparison
+recordings of those paths are unchanged.
 
 - `present_narration(campaign, attempt)` (new owner call) commits any buffered TALK as its segment,
   as `flush_narration` does, moves the point to the latest committed event and revision, captures
@@ -115,6 +117,14 @@ Moving it always moves it to "now", so at that moment the current campaign *is* 
   its point arrives, after its words. Shots from before the response are not replayed.
 - **The page** renders a beat's words, then applies its panel changes, as `renderPlayerProjection`
   already orders them.
+- **The page looks again only when something changed.** The owner keeps a change counter per open
+  campaign, bumped in the write path and by every change to what the page shows without a sequence
+  (activity, a pending choice, provisional items, the Retry offer, the presentation point). The
+  page's 500 ms cycle reads the counter with the activity line and does its full reads only when it
+  moved, so a turn with N visible changes costs about N full reads (#968's timing). Each full read
+  still returns the whole projection and the page replaces it, so everything computed from current
+  state (card controls, current speakers, a result's call, the unsequenced items) stays right. That
+  is the pull request after this one.
 - **Anywhere the player looks** mid-response (scrolling back, switching or detaching panels,
   opening the map in its own window) reads these same owner calls, so nothing ahead of the point
   shows anywhere.
@@ -186,13 +196,26 @@ acts on another: State plus the unsettled shown beats is the truth until the nex
 them in. Engine-owned facts (hit points, positions, combat, time the Ruleset tracks) are saved at
 commit and need nothing new.
 
-Tests, by name, each through the public session path:
-- `unsettled_beats_are_recorded_by_retry`
-- `unsettled_beats_are_recorded_by_a_redirect_after_stop`
-- `unsettled_beats_are_recorded_by_the_next_message_after_leaving_the_turn`
+A beat counts as recorded once a later response's Campaign File disposition succeeds (updated or
+unchanged, read from that response's saved tool results); a response that merely completes does
+not record it (a Retry that only narrates has no disposition). The words are read from the whole
+session: a Retry's own history ends at its basis, so the Retry is given the whole session for this
+read, and a Retry (which shows no beats itself) is still told the unsettled words.
+
+Tests, by name, each through the public session path (SRD Lite scenarios in
+`crates/sylvia-owner/tests/srd_lite_scenarios.rs`, through the production session loop with a
+scripted model; each checks the next request carries the beat and the control, and that the turn
+after the disposition still has the beat in the story but no control):
+- `unsettled_beats_are_recorded_by_retry` (the model service fails after the beat; the player
+  Retries)
+- `unsettled_beats_are_recorded_by_a_redirect_after_stop` (the player leaves the failed turn with
+  "Discard and send": their message redirects it, keeping what it saved)
+- `unsettled_beats_are_recorded_by_the_next_message_after_leaving_the_turn` (Stop Session, Resume,
+  then the next message)
 - `next_message_contradicting_an_unsettled_beat_keeps_the_beat_and_resolves_from_it` (the beat
-  said "you are on the road"; the player writes "I stay in the village": the GM treats the road as
-  where they are, and its disposition records the road and then the player's new action)
+  said "you are on the road"; the player writes "I stay in the village": the GM is given both,
+  with the road as established fact to resolve the message from, and the road stays in the story.
+  What a real model then writes is checked in the live run, not by a scripted reply)
 
 ## 8. How the GM produces a beat
 
@@ -208,8 +231,13 @@ response at the end. The beat comes from requests the turn already makes:
 - **The close:** the Campaign File disposition, as now. Its response blocks are the part not shown
   yet.
 
-The in-turn exchange keeps released words in the assistant message beside its calls, since they
-are now part of the story. Words that were not released (a refused batch) stay out of it, as today.
+Sylvia's copy of each reply keeps the model's own words beside its calls, whether or not they were
+released, so the GM always sees what it wrote. That copy is also what lets a kept Claude Code
+process continue (`continuation` compares it with what the process said; 0.4.1's copy dropped
+words beside mechanics, which forced a fresh process at every narrated beat). Words beside a
+refused call are never shown to the player, and the correction says so in plain words, so the GM
+doesn't build on text the player hasn't read. Every transport carries text beside calls in a past
+assistant message; a request-shape test per transport checks it.
 
 ## 9. Changed GM texts and prompt caching
 
@@ -266,7 +294,7 @@ implementation PR.
 **Not in this change:**
 - word-by-word streaming inside a beat (each beat appears whole when its reply's calls have run; the
   checks above run on whole replies);
-- speech boxes in mid-response beats (section 4);
+- speech boxes in mid-response beats (the next pull request, section 4);
 - a Campaign File disposition per beat (section 7);
 - any change to how mechanics commit, to saved campaigns, or to the isolated companion's context.
 

@@ -60,6 +60,10 @@ impl TurnEvents for LoopEvents<'_> {
             Err(failure)
         })
     }
+
+    fn shows_beats(&self) -> bool {
+        self.events.shows_beats()
+    }
 }
 
 impl SessionProvider for TurnProvider {

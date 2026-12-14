@@ -37,7 +37,7 @@ impl TurnEvents for Collected {
 
 #[tokio::test]
 async fn stream_round_matches_python() {
-    common::use_041_request_shape();
+    common::use_041_gm_texts();
     for case in vectors()["cases"].as_array().unwrap() {
         let name = format!("stream_provider_round ({})", case["variant"].as_str().unwrap_or("recorded"));
         let events = case["events"].as_array().unwrap();

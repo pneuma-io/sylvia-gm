@@ -170,7 +170,10 @@ pub async fn prepare_tool_batch(
     };
     let raw_calls = call_list(&ordered);
     let text: String = state.locals.assistant_text.concat();
-    let content = if non_narrative || text.is_empty() { Json::Null } else { Json::String(text) };
+    // Sylvia's copy keeps the words the model wrote beside its calls, released or not, so it sees
+    // what it wrote (D53); 0.4.1 dropped them beside mechanics.
+    let dropped = non_narrative && !crate::context_ledger::keeps_words_beside_calls();
+    let content = if dropped || text.is_empty() { Json::Null } else { Json::String(text) };
     let assistant_message = object(vec![
         ("role", json!("assistant")),
         ("content", content),

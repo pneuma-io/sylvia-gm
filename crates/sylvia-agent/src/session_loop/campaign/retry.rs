@@ -147,6 +147,7 @@ impl LoopRetry<'_> {
         provider_input.basis_message_id = Some(basis.message_id().to_owned());
         provider_input.recovery_kind = recovery_kind;
         provider_input.retry_action_receipt = input.action_receipt.clone();
+        provider_input.whole_session = Some(Arc::new(self.context.clone()));
         let ids = AttemptIds {
             session_id: self.session_id,
             attempt_id: self.retry_id,
@@ -271,7 +272,10 @@ impl RetryEvents<'_> {
                     .map_err(failure)?;
                 Ok(())
             }
-            ProviderEvent::ProseComplete => Err(failure(type_error("Unknown provider event"))),
+            // A Retry is released whole, so it is never sent a beat.
+            ProviderEvent::ProseComplete | ProviderEvent::Present => {
+                Err(failure(type_error("Unknown provider event")))
+            }
         }
     }
 

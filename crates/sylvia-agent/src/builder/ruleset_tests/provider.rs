@@ -34,6 +34,10 @@ pub const CALLABLE_LABEL: &str = "SYLVIA_GM_CALLABLE_TOOLS";
 /// `decision_owner()`: who holds the campaign's model decision now (`"none"`, `"gm"`, ...).
 pub type DecisionOwner = Arc<dyn Fn() -> BoxFuture<'static, CodedResult<String>> + Send + Sync>;
 
+/// What the player's story shows now, oldest first: its words, and each result card as
+/// `card: <tool>` (Sylvia's own scenarios' `shown`), or why it could not be read.
+pub type StoryReader = Arc<dyn Fn() -> BoxFuture<'static, Result<Vec<String>, String>> + Send + Sync>;
+
 #[derive(Default)]
 struct State {
     /// Provider name to Ruleset tool name, from the latest discovery.
@@ -53,6 +57,8 @@ pub struct RulesetTestProvider {
     /// A `stopped` step's signal (Sylvia's own scenarios): where the script ends, the provider
     /// says so here and keeps the turn waiting, as a model still working when the player stops.
     stop_at_end: Option<Arc<tokio::sync::Notify>>,
+    /// What a reply's `shown` expectation reads.
+    story: Option<StoryReader>,
 }
 
 /// The names `record` lists after `opening`, up to the sentence's full stop; none without it.
@@ -103,21 +109,24 @@ impl RulesetTestProvider {
     /// `RulesetTestProvider(replies, decision_owner=decision_owner)`: the step's saved replies,
     /// copied.
     pub fn new(replies: &[JsonMap], decision_owner: DecisionOwner) -> Arc<Self> {
-        Self::stopping(replies, decision_owner, None)
+        Self::stopping(replies, decision_owner, None, None)
     }
 
-    /// [`Self::new`], with a `stopped` step's signal: a request past the script's end notifies
-    /// `stop_at_end` and then waits for the turn to be stopped.
+    /// [`Self::new`], with a `stopped` step's signal (a request past the script's end notifies
+    /// `stop_at_end` and then waits for the turn to be stopped) and the story a `shown`
+    /// expectation reads.
     pub fn stopping(
         replies: &[JsonMap],
         decision_owner: DecisionOwner,
         stop_at_end: Option<Arc<tokio::sync::Notify>>,
+        story: Option<StoryReader>,
     ) -> Arc<Self> {
         Arc::new(Self {
             replies: replies.to_vec(),
             decision_owner,
             state: Mutex::new(State::default()),
             stop_at_end,
+            story,
         })
     }
 
@@ -255,6 +264,56 @@ impl RulesetTestProvider {
         if listed(expected.get("unavailable_tools")).iter().any(|item| named(&names, item)) {
             return Err(self.fail("An operation expected to be withheld is available at this request."));
         }
+        // `contains` and `omits` (Sylvia's own scenarios): text the GM's request must or must not
+        // carry, in any of its messages; `new_contains` and `new_omits` look only at what follows
+        // the player's latest message, so text the append-only history already carries is left out.
+        let latest_player = request
+            .messages
+            .iter()
+            .rposition(|message| message.get("role").and_then(Json::as_str) == Some("user"));
+        let messages = request.messages.as_slice();
+        let carried_from = |start: usize| {
+            move |item: &Json| {
+                item.as_str().is_some_and(|wanted| {
+                    messages[start..].iter().any(|message| {
+                        message
+                            .get("content")
+                            .map(python_text)
+                            .is_some_and(|content| content.contains(wanted))
+                    })
+                })
+            }
+        };
+        let (carried, carried_new) = (carried_from(0), carried_from(latest_player.unwrap_or(0)));
+        if !listed(expected.get("contains")).iter().all(&carried)
+            || !listed(expected.get("new_contains")).iter().all(&carried_new)
+        {
+            return Err(self.fail("The request lacks text the saved expectation names."));
+        }
+        if listed(expected.get("omits")).iter().any(&carried)
+            || listed(expected.get("new_omits")).iter().any(&carried_new)
+        {
+            return Err(self.fail("The request carries text the saved expectation omits."));
+        }
+        // `shown` (Sylvia's own scenarios): the words the player's story shows when the model is
+        // asked for this reply, exactly.
+        if let Some(wanted) = expected.get("shown") {
+            let Some(story) = &self.story else {
+                return Err(self.fail("This scenario cannot read the player's story."));
+            };
+            let shown = story().await.map_err(|message| self.fail(&message))?;
+            let shown = Json::from(shown);
+            if shown != *wanted {
+                return Err(
+                    self.fail(&format!("The player's story shows {shown}, not the saved expectation."))
+                );
+            }
+        }
+        // `fail` (Sylvia's own scenarios): the model service fails here, ending the turn with an
+        // interruption the player can Retry.
+        if reply.get("kind").and_then(Json::as_str) == Some("fail") {
+            return Err(ProviderError::new(ErrorKind::Unavailable, "The model service is unavailable."));
+        }
         let aliases_of = |tool: &str| -> Vec<String> {
             exposed
                 .iter()
@@ -292,6 +351,13 @@ impl RulesetTestProvider {
             (disposition[0].clone(), arguments)
         };
         Ok(ProviderStreamChunk {
+            // A tool reply's `text` (Sylvia's own scenarios): the words the model writes beside
+            // the call.
+            content: if reply.get("kind").and_then(Json::as_str) == Some("tool") {
+                text("text")
+            } else {
+                String::new()
+            },
             tool_call_delta: Some(serde_json::json!({
                 "index": 0,
                 "id": format!("scenario-call-{position}"),
@@ -403,6 +469,11 @@ impl SessionEvents for Observing<'_> {
             }
             self.events.emit(event).await
         })
+    }
+
+    /// An observed turn is shown as the loop it runs in shows it.
+    fn shows_beats(&self) -> bool {
+        self.events.shows_beats()
     }
 }
 
