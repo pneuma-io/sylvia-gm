@@ -122,7 +122,7 @@ fn constructed(fields: &Json, record_id: &str) -> ContextLedger {
 }
 
 fn deferral(name: &str) -> Option<Deferral> {
-    [Deferral::Native, Deferral::Provider, Deferral::Loader].into_iter().find(|kind| kind.as_str() == name)
+    [Deferral::Native, Deferral::Loader].into_iter().find(|kind| kind.as_str() == name)
 }
 
 /// A per-round ledger: built without one tool list and without a fixed catalog.
@@ -279,6 +279,7 @@ fn traced_ledger_calls_match_python() {
     let cases = common::replay::cases(text_vectors);
     assert!(cases.len() >= 150, "{} cases", cases.len());
     let mut replayed = 0;
+    let mut lost_records = 0;
     for (index, case) in cases.iter().enumerate() {
         let function = text(&case["function"]);
         let method = function.split_once('.').unwrap().1;
@@ -287,6 +288,14 @@ fn traced_ledger_calls_match_python() {
         if per_round(fields) {
             continue;
         }
+        // D58: a Claude Code plan that found Claude Code's records lost started its new
+        // generation offering every tool sent so far, for Claude Code's own tool search.
+        // Rust offers the request's tools, as every other reset does, so where that changes the
+        // callable record the case is not compared; `send_once_vectors`'
+        // `every_reset_brings_back_the_full_list` checks Rust's.
+        let lost = method == "plan"
+            && fields["transport"] == "claude_code"
+            && case["result"]["__frame__"]["reset"] == "native_records_unknown";
         replayed += 1;
         let (context, outcome) = if method == "__init__" {
             (constructed(&case["kwargs"], &record_id), Ok(Json::Null))
@@ -309,7 +318,13 @@ fn traced_ledger_calls_match_python() {
                 json!({ "result": sorted_sets(&case["result"]), "ledger_after": sorted_sets(&case["ledger_after"]) })
             }
         };
-        assert_same_json(&found, &without_dropped_frame_fields(&expected), format!("#{index} {function}"));
+        let expected = without_dropped_frame_fields(&expected);
+        if lost && found != expected {
+            lost_records += 1;
+            continue;
+        }
+        assert_same_json(&found, &expected, format!("#{index} {function}"));
     }
     assert!(replayed >= 450, "{replayed} cases replayed");
+    eprintln!("{lost_records} Claude Code plans after lost records differ (differences row 111)");
 }

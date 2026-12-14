@@ -725,13 +725,12 @@ impl ContextLedger {
             && native_gap(&state, base_count + appended.len())
         {
             // Claude Code's own context records for an earlier request are lost: start a new
-            // generation, offering every tool sent so far.
-            let retried = sent_tools.clone();
+            // generation offering this request's tools, as any other reset does.
             return self.plan_with(
                 canonical,
                 request_context_id,
                 history_records,
-                retried.as_deref(),
+                tools,
                 check_saved_tip,
                 thinking_enforced,
                 true,

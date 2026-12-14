@@ -962,6 +962,18 @@ impl KeptProcesses {
         (chosen, close)
     }
 
+    /// Why a request that [`Self::take`] found no process for starts a fresh one, given the
+    /// processes `take` closed: `kept_not_extended` when one of them was this home's (idle too
+    /// long, or not extended by the request), `none_kept` when there was none to continue (the
+    /// conversation's first step, or the reply before was not kept, and its own record says why).
+    pub fn fresh_reason(home: &Path, closed: &[Arc<KeptProcess>]) -> &'static str {
+        if closed.iter().any(|kept| kept.home == home) {
+            "kept_not_extended"
+        } else {
+            "none_kept"
+        }
+    }
+
     /// Hold an idle process; returns the processes to close, including it when refused (its
     /// home was released since `generation`).
     pub fn keep(self: &Arc<Self>, kept: Arc<KeptProcess>, generation: u64) -> Vec<Arc<KeptProcess>> {

@@ -200,7 +200,7 @@ fn sorted_sets(value: &Json) -> Json {
 /// A deferral by name; unnamed is the provider's own.
 fn deferral(name: &Json) -> Option<Deferral> {
     let name = name.as_str().unwrap_or("native");
-    [Deferral::Native, Deferral::Provider, Deferral::Loader].into_iter().find(|kind| kind.as_str() == name)
+    [Deferral::Native, Deferral::Loader].into_iter().find(|kind| kind.as_str() == name)
 }
 
 fn check(group: &str, minimum: usize) {
