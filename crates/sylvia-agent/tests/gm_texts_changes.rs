@@ -26,8 +26,41 @@ const CHANGED: &[(&str, &str, &str)] = &[
     ),
     (
         "gm_system_prompt",
-        "cc78d9eb956b7951dadf628fe633f06e40d2e19acb0db1f522696e51d7b80538",
-        "#952: the paragraph against out-of-character notes the player didn't ask for",
+        "bfbe8cd79ae0647a01d9d5ed777c2c593995f596670c2b58f7e8acd9d488badf",
+        "#952: the paragraph against out-of-character notes the player didn't ask for; #956: the \
+         response is shown in beats as it is played; #976: a fight is against the creatures \
+         established before it began",
+    ),
+    (
+        "campaign_file_disposition_prefix",
+        "6679a2a3ccedbc9ac7f427cdac15a5ae7a3d50eb7013919af125718c49fe6840",
+        "#956: the disposition covers the whole response, words already shown included",
+    ),
+    (
+        "gm_decision_suffix",
+        "3005241c991e0d520bca79f81b920851f7ac95d3cbe185989432a5229eec12ed",
+        "#956: an actor's decision narrates with each call and closes the actor's turn in words",
+    ),
+    (
+        "narration_facts_provisional",
+        "5a55543f6705bcc8d9a4bce7609842de2efc3534c94ad8c65c91c3773d7badf2",
+        "#956: words already shown are part of the story; continue after them",
+    ),
+    (
+        "refused_batch_words",
+        "15cb4ff0ec397c90045cc853632bdcf85be6394133743013c55757e71ea10ce0",
+        "#956: new, a refused batch's correction says its words beside the calls were not shown",
+    ),
+    (
+        "response_format_contract",
+        "76cb075f27e7df0194245e34d1609c54eb2c8f77f28c34da54925d1b932b4151",
+        "#956: the final call carries only the part of the response not yet shown; speech in a \
+         beat goes in a narrate call beside the calls it describes",
+    ),
+    (
+        "unsettled_beats_control",
+        "e40ea199555c10e54df48caa0470c5b26815b1c881d7afcff4ca7d313b629fea",
+        "#956: new, the words a stopped response already showed",
     ),
 ];
 

@@ -175,7 +175,7 @@ impl AuthorityStore {
 
     /// Every lock the campaign has had, oldest first.
     pub fn package_lock_lineage(&self, campaign_id: &str) -> StoreResult<Vec<PackageLockRecord>> {
-        crate::stored_campaigns::lock_lineage(&self.connect()?, campaign_id)
+        crate::stored_campaigns::lock_lineage(&*self.connect()?, campaign_id)
     }
 }
 

@@ -25,6 +25,7 @@
   // One entry per command: name: [arguments]. Keep in step with src-tauri/src.
   /** @type {Readonly<Record<string, readonly string[]>>} */
   const COMMANDS = Object.freeze({
+    main_window_painted: [],
     sync_panel_windows: ['context?', 'windows', 'restoreLayout?'],
     publish_panel_workspace: ['context', 'payload'],
     focus_panel_window: ['context', 'windowId'],
@@ -68,6 +69,9 @@
     player_projection_page: ['campaignId', 'afterSequence?', 'loadId?'],
     cancel_display_load: ['loadId'],
     campaign_panels: ['campaignId', 'afterRevision?', 'loadId?'],
+    campaign_portraits: ['campaignId', 'loadId?'],
+    portrait_image: ['artId'],
+    display_changes: ['campaignId', 'sessionId'],
     action_sequence: ['sessionId', 'sequenceId?'],
     compose_action_sequence: ['command'],
     execute_action_sequence: ['command'],
@@ -911,6 +915,23 @@
        */
       campaign_panels: (campaignId, afterRevision = null, loadId = null) =>
         invoke('campaign_panels', { campaignId, afterRevision, loadId }),
+      /**
+       * Who in the campaign has a ready-made portrait: art ids and frames, never images.
+       * @param {string} campaignId
+       * @param {string | null} [loadId]
+       */
+      campaign_portraits: (campaignId, loadId = null) => invoke('campaign_portraits', { campaignId, loadId }),
+      /**
+       * One portrait image by art id: `{art_id, image}`, the image a `data:` URL or null.
+       * @param {string} artId
+       */
+      portrait_image: (artId) => invoke('portrait_image', { artId }),
+      /**
+       * Whether the player's page needs to read again (the owner's `display_changes`).
+       * @param {string} campaignId
+       * @param {string} sessionId
+       */
+      display_changes: (campaignId, sessionId) => invoke('display_changes', { campaignId, sessionId }),
       /**
        * @param {string} loadId
        */

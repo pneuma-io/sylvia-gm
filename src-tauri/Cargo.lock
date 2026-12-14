@@ -3237,6 +3237,7 @@ dependencies = [
  "gtk",
  "hex",
  "hmac",
+ "png",
  "rand",
  "rfd",
  "serde",

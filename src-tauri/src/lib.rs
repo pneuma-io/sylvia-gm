@@ -140,13 +140,28 @@ fn already_open() {
 /// How long the main window may stay hidden waiting for its page before it is shown anyway.
 const MAIN_WINDOW_FALLBACK: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// Shows the main window once its page has loaded, and closes the "Starting Sylvia…" window.
-fn reveal_main_window(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
+/// Shows the main window. Once its page has loaded, the "Starting Sylvia…" window stays up until the
+/// page has painted (`main_window_painted`), and then closes; with no page after
+/// `MAIN_WINDOW_FALLBACK` it closes at once.
+fn reveal_main_window(app: &tauri::AppHandle, window: &tauri::WebviewWindow, page_loaded: bool) {
     if !window.is_visible().unwrap_or(true) {
         let _ = window.show();
         let _ = window.set_focus();
     }
-    splash::close(app);
+    if page_loaded {
+        splash::main_window_loaded(app);
+    } else {
+        splash::close(app);
+    }
+}
+
+/// The main window's page has painted its first frame: the "Starting Sylvia…" window can close.
+/// Other windows' signals are ignored.
+#[tauri::command]
+fn main_window_painted(app: tauri::AppHandle, window: tauri::WebviewWindow) {
+    if window.label() == "main" {
+        splash::main_window_painted(&app);
+    }
 }
 
 /// The exit code of the exit request the app last let through. Tauri's runtime ends its event loop with
@@ -242,9 +257,10 @@ pub fn run() {
                         return Ok(());
                     }
                 };
-            // The owner starts off the main thread, so the "Starting Sylvia…" window shows and the
-            // event loop keeps running until the main window opens.
-            splash::show(&handle);
+            // The owner starts off the main thread, so the starting window shows and the event
+            // loop keeps running until the main window opens. With no database yet this is the
+            // first start on this computer, which takes longest; the window says so.
+            splash::show(&handle, !database.is_file());
             let portable = portable.is_some();
             std::thread::Builder::new()
                 .name("sylvia-gm-owner-start".into())
@@ -322,7 +338,7 @@ fn start_owner(
 }
 
 /// The main window, after the owner's handshake: sized to fit its screen, hidden until its
-/// page has loaded, then shown as the "Starting Sylvia…" window closes.
+/// page has loaded, then shown; the "Starting Sylvia…" window closes once the page has painted.
 fn open_main_window(
     app: &tauri::AppHandle,
     bridge: OwnerBridge,
@@ -365,7 +381,7 @@ fn open_main_window(
     .disable_drag_drop_handler()
     .on_page_load(move |window, payload| {
         if payload.event() == PageLoadEvent::Finished {
-            reveal_main_window(&loaded_app, &window);
+            reveal_main_window(&loaded_app, &window, true);
         }
     })
     .build()?;
@@ -374,7 +390,7 @@ fn open_main_window(
     std::thread::Builder::new().name("sylvia-gm-main-window-fallback".into()).spawn(move || {
         std::thread::sleep(MAIN_WINDOW_FALLBACK);
         if let Some(window) = fallback_app.get_webview_window("main") {
-            reveal_main_window(&fallback_app, &window);
+            reveal_main_window(&fallback_app, &window, false);
         }
     })?;
     let exit_notice = app
@@ -492,6 +508,7 @@ fn open_main_window(
 
 fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
+        main_window_painted,
         panel_windows::sync_panel_windows,
         panel_windows::publish_panel_workspace,
         panel_windows::focus_panel_window,
@@ -535,6 +552,9 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         commands::sessions::player_projection_page,
         commands::sessions::cancel_display_load,
         commands::panels::campaign_panels,
+        commands::panels::campaign_portraits,
+        commands::panels::portrait_image,
+        commands::panels::display_changes,
         commands::panels::action_sequence,
         commands::panels::compose_action_sequence,
         commands::panels::execute_action_sequence,

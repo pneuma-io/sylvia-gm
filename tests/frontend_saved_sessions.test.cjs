@@ -3303,3 +3303,134 @@ test('a GM message sent while queued actions save is sent when they finish (G23)
   h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
   await h.flush();
 });
+
+// The read gate keeps only the newest projection read: a read that started earlier and resolves
+// after a newer one never replaces the newer page, so the idle polls after it redraw the newer one.
+test('an older projection read resolving last does not replace the newer page', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  // The projection page titles the card, so the story shows which page it was drawn from.
+  const card = (/** @type {string} */ title) => ({ status: 'committed',
+    result: { status: 'committed', result_card: { version: 1, title, summary: [], details: [], actions: [] } } });
+  /** @type {{ promise: Promise<void>, resolve: Function } | null} */
+  let historyHold = null;
+  h.state.bridge.session_history_page = async () => {
+    const wait = historyHold;
+    historyHold = null;
+    if (wait) await wait.promise;
+    return { latest_sequence: 1, messages: [
+      { sequence: 1, message_id: 'card-1', kind: 'canonical_reference', canonical_sequence: 1,
+        content: { event_type: 'tool_result', safe_payload: card('first page marker') } },
+    ] };
+  };
+  // Each projection read takes the next planned page, and waits if that plan says so.
+  /** @type {{ page: string, wait?: Promise<void> }[]} */
+  let plans = [];
+  h.state.bridge.player_projection_page = async () => {
+    const plan = plans.shift() || { page: 'first page marker' };
+    if (plan.wait) await plan.wait;
+    return [{ kind: 'tool_card', sequence: 1, safe_payload: card(plan.page) }];
+  };
+  h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('Open the gate.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+  };
+  await poll();
+  // A render outside the poll and the poll after a change share one history read, then each
+  // starts a projection read: the render's first, which resolves last with the older page.
+  const history = deferred();
+  historyHold = history;
+  const late = deferred();
+  plans = [{ page: 'older page marker', wait: late.promise }, { page: 'newer page marker' }];
+  const outside = h.renderDMSession('campaign', 'gm');
+  await h.flush();
+  changes.campaign++;
+  h.timers.get(activity.projectionTimer).fn();
+  await h.flush();
+  history.resolve();
+  for (let n = 0; n < 20 && activity.projectionPollBusy; n++) await h.flush();
+  assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+  assert.deepEqual(plans, [], 'both reads started');
+  late.resolve();
+  await outside;
+  // Nothing moves now, so an idle poll redraws from the kept page: the newer one.
+  await poll();
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /newer page marker/);
+  assert.doesNotMatch(html, /older page marker/);
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
+// The read gate: while a GM response runs, each 500 ms poll asks the owner whether anything
+// the page shows can have changed, and reads again only what a change reaches.
+test('the GM poll reads again only what a change reaches, and nothing while idle', async () => {
+  const h = harness();
+  configureGM(h);
+  const reads = { history: 0, projection: 0, panels: 0, checks: 0 };
+  let changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  let failCheck = false;
+  h.state.bridge.session_history_page = async () => { reads.history++; return { latest_sequence: 1, messages: [
+    { sequence: 1, message_id: 'reply-1', kind: 'canonical_reference', canonical_sequence: 1,
+      content: { event_type: 'talk', safe_payload: { text: 'The gate opens.' } } },
+  ] }; };
+  h.state.bridge.player_projection_page = async () => { reads.projection++; return []; };
+  h.state.bridge.campaign_panels = async () => { reads.panels++;
+    return { campaign_id: 'campaign', revision: 1 + reads.panels, surfaces: [] }; };
+  h.state.bridge.display_changes = async () => {
+    reads.checks++;
+    if (failCheck) throw new Error('unknown command');
+    return structuredClone(changes);
+  };
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('Open the gate.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+  };
+  const count = async (change) => {
+    change();
+    const before = { ...reads };
+    await poll();
+    return [reads.history - before.history, reads.projection - before.projection, reads.panels - before.panels];
+  };
+  await poll();
+  // Idle: nothing moved, so no read at all; the live progress still shows.
+  for (let i = 0; i < 5; i++) {
+    assert.deepEqual(await count(() => {
+      changes.live.activity_progress = { attempt_id: 'a', phase: 'working', elapsed_ms: 1000 * i, revision: 1 };
+    }), [0, 0, 0]);
+  }
+  // A message only the history shows: the history alone.
+  assert.deepEqual(await count(() => { changes.messages++; }), [1, 0, 0]);
+  // A campaign change: every read, once.
+  assert.deepEqual(await count(() => { changes.campaign++; }), [1, 1, 1]);
+  // Mechanics behind a held point: the history alone; once nothing is held, every read.
+  assert.deepEqual(await count(() => { changes.gated++; changes.held = true; }), [1, 0, 0]);
+  assert.deepEqual(await count(() => { changes.gated++; changes.held = false; }), [1, 1, 1]);
+  // N visible changes, N reads.
+  for (let i = 0; i < 3; i++) assert.deepEqual(await count(() => { changes.campaign++; }), [1, 1, 1]);
+  // The run ending is read again even with no saved change.
+  assert.deepEqual(await count(() => { changes.live.run = 'idle'; }), [1, 0, 0]);
+  // Another owner (a restart) starts its counters again: everything is read.
+  assert.deepEqual(await count(() => { changes = { ...changes, epoch: 8, campaign: 0 }; }), [1, 1, 1]);
+  // An owner without the check, or a failed check, reads everything every time.
+  failCheck = true;
+  assert.deepEqual(await count(() => {}), [1, 1, 1]);
+  assert.deepEqual(await count(() => {}), [1, 1, 1]);
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});

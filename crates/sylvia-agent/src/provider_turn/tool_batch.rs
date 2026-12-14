@@ -25,6 +25,7 @@ use crate::provider_session::arguments::{
 };
 use crate::provider_session::campaign_file::{
     campaign_file_arguments_establish_changes, current_referenced_entities, project_response_blocks,
+    unsupported_response_speaker_ids, validated_raw_response_blocks,
 };
 use crate::provider_session::context::{
     is_command_rejected, persisted_selected_party_roles, ProviderSessionAdapter,
@@ -33,9 +34,11 @@ use crate::provider_session::control_texts::preparation_keeps_intent_pending;
 use crate::provider_session::narration_facts::{action_sequence_narration_facts, mechanics_narration_facts};
 use crate::provider_session::request::contains_serialized_tool_call;
 use crate::provider_session::tagged::{Tagged, LEDGER_ENTRY_KEY};
-use crate::provider_session::tools::{resolve_provider_tool_alias, PREPARATION_INTENT_ARGUMENT};
+use crate::provider_session::tools::{
+    resolve_provider_tool_alias, NARRATE_BLOCKS_ARGUMENT, PREPARATION_INTENT_ARGUMENT,
+};
 use crate::provider_turn::decisions::{
-    buffered_narration_can_be_replaced, committed_tool_resolves_player_boundary,
+    buffered_narration_can_be_replaced, committed_tool_resolves_player_boundary, is_narrate,
     tool_call_needs_fresh_catalog,
 };
 use crate::provider_turn::round::current_combat_state;
@@ -170,7 +173,10 @@ pub async fn prepare_tool_batch(
     };
     let raw_calls = call_list(&ordered);
     let text: String = state.locals.assistant_text.concat();
-    let content = if non_narrative || text.is_empty() { Json::Null } else { Json::String(text) };
+    // Sylvia's copy keeps the words the model wrote beside its calls, released or not, so it sees
+    // what it wrote (D53); 0.4.1 dropped them beside mechanics.
+    let dropped = non_narrative && !crate::context_ledger::keeps_words_beside_calls();
+    let content = if dropped || text.is_empty() { Json::Null } else { Json::String(text) };
     let assistant_message = object(vec![
         ("role", json!("assistant")),
         ("content", content),
@@ -447,6 +453,83 @@ async fn run_campaign_file_tool(
     record_updated_campaign_file(state)
 }
 
+/// `narrate`: check a beat's blocks and speakers now, as the close's are checked, and keep them
+/// projected for the player. [`super::beats`] shows them once the reply's calls are all carried
+/// out; a loop that shows its response once (a Retry) does not show them on their own. A refused
+/// `narrate` shows nothing, and the calls beside it stand.
+async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnState) -> CodedResult<()> {
+    let refuse = |state: &mut ProviderTurnState, code: &str, extra: Vec<(&str, Json)>| {
+        let call_id = state.locals.assembly.call_id.clone();
+        state.locals.refused_beat_words.insert(call_id);
+        let mut result = object(vec![("status", json!("rejected")), ("code", json!(code))]);
+        for (key, value) in extra {
+            result.insert(key.to_owned(), value);
+        }
+        result.insert("state_changed".into(), json!(false));
+        result.insert("instruction".into(), json!(batch_instruction(code)));
+        leave(state, result, true)
+    };
+    let only_blocks = state.locals.parameters.keys().all(|key| key == NARRATE_BLOCKS_ARGUMENT);
+    let checked = match state.locals.parameters.get(NARRATE_BLOCKS_ARGUMENT) {
+        Some(blocks) if only_blocks => validated_raw_response_blocks(blocks, false),
+        _ => Err(CodedError::new("value_error", "narrate takes only blocks")),
+    };
+    let raw = match checked {
+        Ok(raw) => raw,
+        Err(error) => {
+            return refuse(state, "narrate_blocks_invalid", vec![("reason", json!(error.message))]);
+        }
+    };
+    let owner = adapter.turn_owner()?;
+    let campaign_id = state.locals.campaign_id.clone();
+    let snapshot = owner.snapshot(&campaign_id).await?;
+    // Nothing is recorded here, so a speaker is one the campaign knows now.
+    let unknown = unsupported_response_speaker_ids(
+        &raw,
+        &snapshot.state.participants,
+        &snapshot.continuity,
+        &JsonMap::new(),
+    );
+    if !unknown.is_empty() {
+        return refuse(state, "narrate_speaker_unknown", vec![("speaker_ids", json!(unknown))]);
+    }
+    let roles = persisted_selected_party_roles(owner, &campaign_id, &snapshot.state.participants).await?;
+    let blocks = match project_response_blocks(
+        &raw,
+        &snapshot.state.participants,
+        &snapshot.continuity,
+        roles.as_ref(),
+    ) {
+        Ok((_, blocks)) => blocks,
+        Err(error) if error.code == "command_rejected" || error.error_type == Some("ValueError") => {
+            return refuse(state, "narrate_blocks_invalid", vec![("reason", json!(error.message))]);
+        }
+        Err(error) => return Err(error),
+    };
+    let key = if state.locals.presented.is_none() {
+        "narrate_not_shown_here"
+    } else if state.locals.ordered.len() > 1 {
+        "narrate_shown_with_batch"
+    } else {
+        "narrate_shown"
+    };
+    let mut instruction = batch_instruction(key).to_owned();
+    if state.locals.presented.is_some() {
+        state.locals.beat_blocks.extend(blocks);
+        // One form per beat: the blocks are the beat's words, and words beside the calls are not
+        // shown.
+        if super::shown_words::releasable_words(state).is_some() {
+            instruction = format!("{instruction} {}", batch_instruction("narrate_words_beside_not_shown"));
+        }
+    }
+    let result = object(vec![
+        ("status", json!("accepted")),
+        ("state_changed", json!(false)),
+        ("instruction", json!(instruction)),
+    ]);
+    leave(state, result, false)
+}
+
 /// Check and run each of the round's calls in order.
 pub async fn execute_tool_batch(
     adapter: &ProviderSessionAdapter,
@@ -639,6 +722,10 @@ pub async fn execute_tool_batch(
             run_reference_tool(state, input).await?;
             continue;
         }
+        if is_narrate(&tool) {
+            run_narrate(adapter, state).await?;
+            continue;
+        }
         if tool.category == "narrative_state" {
             run_campaign_file_tool(adapter, state, input).await?;
             continue;
@@ -825,6 +912,16 @@ fn canonical_text(value: &Json) -> String {
     sylvia_base::json::dumps(value, sylvia_base::json::Dump::CANONICAL)
 }
 
+/// A mechanic result as the GM is given it: without `spatial_evidence`, the canonical query and
+/// replay evidence (hashes, snapshot ids, query echoes). Positions and distances reach the GM in
+/// the result card and the campaign state; the evidence stays in Full Audit and the saved action.
+pub(crate) fn without_replay_evidence(mut result: Json) -> Json {
+    if let (true, Some(fields)) = (crate::context_ledger::sends_once(), result.as_object_mut()) {
+        fields.shift_remove("spatial_evidence");
+    }
+    result
+}
+
 /// One `{"role": "tool", ...}` result message of the round.
 fn tool_message(assembly: &ToolCallAssembly, content: &Json) -> Tagged {
     Tagged::plain(object(vec![
@@ -962,6 +1059,7 @@ pub async fn reconcile_tool_batch(
             ),
             _ => result_payload.clone(),
         };
+        let model_result = without_replay_evidence(model_result);
         adapter.turn_owner()?.record_admin_full_audit(object(vec![
             ("kind", json!("gm_mechanic_receipt")),
             ("action_id", json!(tool_result_event.action_id)),

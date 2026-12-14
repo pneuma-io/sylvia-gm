@@ -188,20 +188,22 @@ pub(crate) fn append_message(
         &Json::Object(content.clone()),
         canonical_sequence,
     )?;
-    connection.execute(
-        &format!(
-            "INSERT INTO {table} (session_id, sequence, message_id, kind, content_json, canonical_sequence) \
-             VALUES (?, ?, ?, ?, ?, ?)"
-        ),
-        params![
-            session_id,
-            next,
-            message_id,
-            kind.as_str(),
-            dump(&Json::Object(content.clone())),
-            canonical_sequence
-        ],
-    )?;
+    crate::display_changes::inserting(&record, || {
+        connection.execute(
+            &format!(
+                "INSERT INTO {table} (session_id, sequence, message_id, kind, content_json, canonical_sequence) \
+                 VALUES (?, ?, ?, ?, ?, ?)"
+            ),
+            params![
+                session_id,
+                next,
+                message_id,
+                kind.as_str(),
+                dump(&Json::Object(content.clone())),
+                canonical_sequence
+            ],
+        )
+    })?;
     Ok(record)
 }
 
@@ -1223,12 +1225,12 @@ impl AuthorityStore {
 
     pub fn campaign_plan_hit(&self, plan_id: &str) -> StoreResult<Option<CampaignPlan>> {
         self.ensure_session_schema()?;
-        read_plan(&self.connect()?, plan_id)
+        read_plan(&*self.connect()?, plan_id)
     }
 
     pub fn handoff_hit(&self, handoff_id: &str) -> StoreResult<Option<BuilderDMHandoff>> {
         self.ensure_session_schema()?;
-        read_handoff(&self.connect()?, handoff_id)
+        read_handoff(&*self.connect()?, handoff_id)
     }
 
     /// The latest accepted revision.

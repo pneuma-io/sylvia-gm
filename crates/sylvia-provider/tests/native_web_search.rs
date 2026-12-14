@@ -10,9 +10,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_provider::anthropic::{
     server_web_search_tool, AnthropicEnvironment, AnthropicProvider, PAUSE_TURN,
 };
-use sylvia_provider::claude::transcript::{
-    builtin_tools, prepare_request, RecordIds, TOOL_SEARCH, WEB_SEARCH,
-};
+use sylvia_provider::claude::transcript::{builtin_tools, prepare_request, RecordIds, WEB_SEARCH};
 use sylvia_provider::http::{ScriptedReply, ScriptedTransport};
 use sylvia_provider::openai_compat::{OpenAICompatProvider, SdkEnvironment};
 use sylvia_provider::provider::{wants_native_web_search, NATIVE_WEB_SEARCH};
@@ -275,6 +273,6 @@ fn claude_code_gets_web_search_but_never_web_fetch() {
     assert!(builtin_tools(&plain.native_tools).is_empty(), "a GM or ordinary step gets no Claude Code tools");
     for builtins in [builtin_tools(&research.native_tools), builtin_tools(&plain.native_tools)] {
         assert!(!builtins.contains(&"WebFetch"));
-        assert!(!builtins.contains(&TOOL_SEARCH));
+        assert!(!builtins.contains(&"ToolSearch"));
     }
 }

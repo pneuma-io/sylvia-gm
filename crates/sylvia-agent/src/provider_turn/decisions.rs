@@ -2,6 +2,8 @@
 
 use super::state::ProviderTurnState;
 use crate::provider_session::context::{splitlines, SessionProviderInput};
+use crate::stateless_mcp::listing::NARRATE_CAPABILITY;
+use crate::stateless_mcp::ModelMechanicsTool;
 use sylvia_base::{text, Json};
 use sylvia_domain::authority::{ModelToolBehavior, WriterRole};
 
@@ -162,10 +164,20 @@ pub fn held_disposition_must_be_retried(state: &ProviderTurnState) -> bool {
         && (state.locals.buffered_narration.is_some() || state.locals.buffered_raw_response_blocks.is_some())
 }
 
+/// `narrate` changes no state: it shows the beat's speech, so it is offered at every step and runs
+/// beside the one state-changing call of its catalog snapshot.
+pub fn is_narrate(tool: &ModelMechanicsTool) -> bool {
+    tool.category == "narrative_state" && tool.capability == NARRATE_CAPABILITY
+}
+
 pub fn tool_call_needs_fresh_catalog(state: &ProviderTurnState, position: i64) -> bool {
     position > 0
         && state.progress.state_changing_call_submitted
-        && state.locals.catalog_tool.as_ref().is_some_and(|tool| tool.category != "reference")
+        && state
+            .locals
+            .catalog_tool
+            .as_ref()
+            .is_some_and(|tool| tool.category != "reference" && !is_narrate(tool))
 }
 
 pub fn exchange_has_committed_work(state: &ProviderTurnState) -> bool {

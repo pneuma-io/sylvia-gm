@@ -105,5 +105,9 @@
     "additionalProperties": false
    }
   }
+ },
+ "narrate_blocks": {
+  "description": "This beat's words in order: scene prose in narration blocks, each NPC's spoken words only in npc_utterance.spoken_words, any OOC note in an ooc block. Write only what this beat adds; never repeat words already shown.",
+  "speaker_id": "Exact current Campaign Entity or visible non-player participant ID. A named NPC not yet in the Campaign File speaks as anonymous with speaker_name set to what the player calls them."
  }
 }

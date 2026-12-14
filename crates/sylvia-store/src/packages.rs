@@ -1389,16 +1389,16 @@ impl AuthorityStore {
     }
 
     pub fn package_candidate(&self, candidate_id: &str) -> StoreResult<PackageCandidate> {
-        read_candidate(&self.connect()?, candidate_id)
+        read_candidate(&*self.connect()?, candidate_id)
     }
 
     /// Newest first.
     pub fn package_candidates(&self) -> StoreResult<Vec<PackageCandidate>> {
-        list_candidates(&self.connect()?)
+        list_candidates(&*self.connect()?)
     }
 
     pub fn package_staging(&self, install_id: &str) -> StoreResult<PackageStagingRecord> {
-        read_staging(&self.connect()?, install_id)
+        read_staging(&*self.connect()?, install_id)
     }
 
     /// One exact installed manifest.
@@ -1408,14 +1408,14 @@ impl AuthorityStore {
         version: &str,
         content_sha256: &str,
     ) -> StoreResult<PackageManifest> {
-        exact_manifest(&self.connect()?, (package_id, version, content_sha256))
+        exact_manifest(&*self.connect()?, (package_id, version, content_sha256))
     }
 
     pub fn package_participant_declarations(
         &self,
         candidate_id: &str,
     ) -> StoreResult<Vec<ParticipantArtifactDeclaration>> {
-        candidate_participant_declarations(&self.connect()?, candidate_id)
+        candidate_participant_declarations(&*self.connect()?, candidate_id)
     }
 
     pub fn exact_participant_declarations(
@@ -1424,7 +1424,7 @@ impl AuthorityStore {
         version: &str,
         content_sha256: &str,
     ) -> StoreResult<Vec<ParticipantArtifactDeclaration>> {
-        exact_participant_declarations(&self.connect()?, (package_id, version, content_sha256))
+        exact_participant_declarations(&*self.connect()?, (package_id, version, content_sha256))
     }
 }
 

@@ -7,16 +7,20 @@
 //!   `stream_provider_round`).
 //! - [`tool_checks`]: the tool batch's checks, refusals and settled results.
 //! - [`tool_batch`]: one round's tool batch, admitted and run.
+//! - [`beats`]: the response shown to the player as it is played.
+//! - [`shown_words`]: the words beside a reply's calls, and whether they may be shown.
 //!
 //! A phase is given a [`TurnEvents`] sink and awaits each event it emits, so the session loop
 //! handles the event before the phase goes on.
 
 pub mod actor;
+pub mod beats;
 pub mod decisions;
 pub mod loader;
 pub mod mistakes;
 pub mod narration;
 pub mod round;
+pub mod shown_words;
 pub mod state;
 pub mod tool_batch;
 pub mod tool_checks;
@@ -55,4 +59,9 @@ pub type TurnResult<T> = Result<T, TurnFailure>;
 pub trait TurnEvents: Send {
     /// Handle one event; an error stops the phase there.
     fn emit(&mut self, event: ProviderEvent) -> BoxFuture<'_, TurnResult<()>>;
+
+    /// Whether the loop shows the response in beats (`SessionEvents::shows_beats`).
+    fn shows_beats(&self) -> bool {
+        false
+    }
 }

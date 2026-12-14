@@ -258,6 +258,15 @@ class ScriptedOwner {
           allowed_placements: ['docked', 'floating', 'window'], actions: [], data: { characters: [] } }] };
     },
     action_sequence: () => null,
+    // No campaign here has a ready-made portrait.
+    campaign_portraits: ({ campaignId }) => ({ campaign_id: campaignId, actors: {}, speakers: {}, art: {} }),
+    portrait_image: ({ artId }) => ({ art_id: artId, image: null }),
+    // Every check reports a change, so the page reads everything on every poll; these journeys
+    // are about stopping and retrying, not about which reads a change reaches.
+    display_changes: function () {
+      this.changeChecks = (this.changeChecks || 0) + 1;
+      return { epoch: 1, messages: this.changeChecks, campaign: this.changeChecks, gated: 0, held: false, live: {} };
+    },
     session_history_page: function ({ sessionId }) {
       const c = this.#session(sessionId);
       const messages = c.messages.map((message, index) => ({ session_id: c.session_id, sequence: index + 1,

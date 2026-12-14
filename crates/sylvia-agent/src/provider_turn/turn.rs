@@ -14,6 +14,7 @@
 //! The control texts are data in `turn_texts.json`.
 
 use super::actor::{execute_required_transition, run_required_actor_decision};
+use super::beats;
 use super::decisions::{
     actor_decision_can_be_requested, buffered_narration_is_settled, campaign_file_must_be_settled,
     campaign_file_needs_narration, held_campaign_file_narration_is_needed,
@@ -689,10 +690,12 @@ async fn provider_events(
         }
     }
     state.progress.sequence_execution_stopped = stopped;
+    beats::begin(adapter, state, input, events).await?;
     loop {
         prepare_round_catalog(adapter, state, input, turn_id).await?;
         if required_transition_can_run(state) {
             execute_required_transition(adapter, state, input, turn_id, events).await?;
+            beats::at_turn_boundary(adapter, state, events).await?;
             continue;
         }
         if actor_decision_can_be_requested(state) {
@@ -702,7 +705,11 @@ async fn provider_events(
             let requested = request.is_some();
             state.locals.actor_request = request;
             if requested {
-                run_required_actor_decision(adapter, state, input, turn_id, events).await?;
+                input.control.progress.set_actor(beats::actor_label(state).as_deref());
+                let decided = run_required_actor_decision(adapter, state, input, turn_id, events).await;
+                input.control.progress.set_actor(None);
+                decided?;
+                beats::at_turn_boundary(adapter, state, events).await?;
                 continue;
             }
         }
@@ -784,6 +791,10 @@ async fn provider_events(
         execute_tool_batch(adapter, state, input, turn_id, events).await?;
         reconcile_tool_batch(adapter, state, input, turn_id, events).await?;
         if tool_round_needs_correction(state) {
+            // The refused reply's words stay a draft; what its other calls committed waits for the
+            // next words, or shows at a turn boundary. If only its `narrate` words were refused,
+            // the rest is shown without them.
+            beats::after_refused_words(adapter, state, events).await?;
             input.control.progress.expect_correction();
             if state.locals.round_has_non_narrative_call {
                 state.locals.buffered_narration = None;
@@ -809,7 +820,11 @@ async fn provider_events(
             };
             if state.locals.required_tool_failures.is_empty() {
                 state.obligations.pending_failed_tool_call = false;
-                let control = system(text("optional_reference_recovery").to_owned()).message;
+                let mut recovery = text("optional_reference_recovery").to_owned();
+                if let Some(note) = super::shown_words::unshown_words_note(state) {
+                    recovery = format!("{} {}", recovery.trim_end(), note.trim_end());
+                }
+                let control = system(recovery).message;
                 state.locals.current_application_controls.push(control);
                 continue;
             }
@@ -818,6 +833,7 @@ async fn provider_events(
             continue;
         }
         state.mistakes.clear();
+        beats::after_carried_out_batch(adapter, state, events).await?;
         if tool_round_can_release_narration(state) {
             let text = state.locals.buffered_narration.clone().unwrap_or_default();
             let response_blocks = state.locals.buffered_response_blocks.clone();

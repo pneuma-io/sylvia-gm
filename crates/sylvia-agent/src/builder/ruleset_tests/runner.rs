@@ -10,7 +10,7 @@
 
 use super::coverage::{checked_outcomes, is_int};
 use super::plain;
-use super::provider::{DecisionOwner, RulesetTestProvider};
+use super::provider::{DecisionOwner, RulesetTestProvider, StoryReader};
 use crate::builder::is_authority_error;
 use crate::campaign_memory::KnowledgeReference;
 use crate::owner_port::{OpeningReads, TurnOwner};
@@ -43,7 +43,7 @@ use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, Participant, ParticipantFields, PlayerProjectionKind, StateValue, WriterRole,
 };
-use sylvia_domain::session::SessionStatus;
+use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionStatus};
 use sylvia_domain::DomainError;
 use sylvia_engine::dice::{install_roll_source, RollSource};
 use sylvia_engine::error::{EngineError, EngineResult};
@@ -591,7 +591,38 @@ async fn play_turn(
     // DM's turn open.
     let stopped = step.get("stopped").filter(|value| value.as_bool() != Some(false)).cloned();
     let stop = stopped.is_some().then(|| Arc::new(tokio::sync::Notify::new()));
-    let scripted = RulesetTestProvider::stopping(&replies, decision_owner, stop.clone());
+    let story_store = store.clone();
+    let story: StoryReader = Arc::new(move || {
+        let store = story_store.clone();
+        Box::pin(async move {
+            // The story as the page lays it out: the session's references, in the session's order
+            // (a beat's words before the result cards they explain). Words as they read; a result
+            // card as `card: <tool>`.
+            let context = store.session_context(SESSION_ID).await.map_err(|error| format!("{error:?}"))?;
+            Ok(context
+                .messages
+                .iter()
+                .filter(|message| message.kind() == SessionMessageKind::CanonicalReference)
+                .map(SessionMessage::content)
+                .filter_map(|content| {
+                    let payload = content.get("safe_payload")?;
+                    match content.get("event_type").and_then(Json::as_str)? {
+                        "talk" => payload.get("text").and_then(Json::as_str).map(str::to_owned),
+                        "tool_result" => Some(format!(
+                            "card: {}",
+                            payload
+                                .get("result")
+                                .and_then(|result| result.get("tool"))
+                                .and_then(Json::as_str)
+                                .unwrap_or_default()
+                        )),
+                        _ => None,
+                    }
+                })
+                .collect())
+        })
+    });
+    let scripted = RulesetTestProvider::stopping(&replies, decision_owner, stop.clone(), Some(story));
     *provider = Some(Arc::clone(&scripted));
     let adapter = Arc::new(
         ProviderSessionAdapter::new(
@@ -626,6 +657,16 @@ async fn play_turn(
         if responding { SessionInputKind::PlayerActionResponse } else { SessionInputKind::User };
     request.player_action_id = player_action_id;
     request.automatic_response = automatic;
+    // `redirect` (Sylvia's own scenarios): the player's message continues the game from the latest
+    // interrupted turn instead of retrying it; with `discard`, as "Discard and send" leaves a failed
+    // turn (what it saved stays saved).
+    if flag(step, "redirect") {
+        let interruption = context.store.call(|store| store.interruptions(CAMPAIGN_ID)).await?.pop();
+        let interruption = interruption
+            .ok_or_else(|| ScenarioError::Script("There is no interruption to redirect.".into()))?;
+        request.redirect_interruption_id = Some(interruption.interruption_id);
+        request.discard_interruption = flag(step, "discard");
+    }
     let observed = Arc::new(scripted.observe(adapter.for_turn(&turn_id))) as Arc<dyn SessionProvider>;
     if let Some(stop) = stop {
         let as_041 = stopped.as_ref().and_then(Json::as_str) == Some("0.4.1");
@@ -650,7 +691,19 @@ async fn play_turn(
         played.receipt = Some(retry_offer(context.store).await?);
         return Ok(());
     }
-    let result = context.session_loop.run(request, observed).await?;
+    let outcome = context.session_loop.run(request, observed).await;
+    // `fails` (Sylvia's own scenarios): the script's `fail` reply ends the turn interrupted. The
+    // receipt is `{retry_offered}`.
+    if flag(step, "fails") {
+        if outcome.is_ok() {
+            return Err(ScenarioError::Script("The turn finished; the script expected it to fail.".into()));
+        }
+        scripted.assert_finished()?;
+        played.tool_results = plain::with_engine_results(scripted.tool_results(), &[]);
+        played.receipt = Some(retry_offer(context.store).await?);
+        return Ok(());
+    }
+    let result = outcome?;
     scripted.assert_finished()?;
     played.tool_results = plain::with_engine_results(scripted.tool_results(), &result.receipts);
     if result.interruption.is_some() {

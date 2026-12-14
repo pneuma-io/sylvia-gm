@@ -38,8 +38,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sylvia_app::authority::actions::ActionExecution;
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{
-    CanonicalEvent, CanonicalReplay, ManualRetryResult, MechanicsExecutionReceipt, NarrationInterruption,
-    ProseChannel, RetryNarrationInput, WriterRole,
+    CanonicalEvent, CanonicalEventType, CanonicalReplay, ManualRetryResult, MechanicsExecutionReceipt,
+    NarrationInterruption, ProseChannel, RetryNarrationInput, WriterRole,
 };
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::provider_records::ProviderPrivateRecord;
@@ -469,6 +469,22 @@ impl CampaignSessionLoop {
         write: impl FnOnce() -> CodedResult<T>,
     ) -> CodedResult<T> {
         excluding_admitted_work(&self.state(), session_id, write)
+    }
+
+    /// Where the session's run is (`active` with its attempt, `pending`, `preparing`, or `idle`),
+    /// from the loop's registry alone.
+    pub fn run_state(&self, session_id: &str) -> Json {
+        let state = self.state();
+        if let Some(run) = state.active.get(session_id) {
+            return json!({"active": run.attempt_id});
+        }
+        if state.pending.contains(session_id) {
+            return json!("pending");
+        }
+        if state.preparing.contains(session_id) {
+            return json!("preparing");
+        }
+        json!("idle")
     }
 
     /// No run is pending, preparing or active.

@@ -43,10 +43,12 @@ fn is_display_read(method: Method) -> bool {
             | Method::PlayerProjection
             | Method::PlayerProjectionPage
             | Method::CampaignPanels
+            | Method::CampaignPortraits
     )
 }
 
-/// Commands that may wait on a model: each runs as its own task and answers when it finishes.
+/// Commands that may wait on a model, and the portrait image read (one file, off the loop): each
+/// runs as its own task and answers when it finishes.
 fn is_worker(method: Method) -> bool {
     matches!(
         method,
@@ -57,6 +59,7 @@ fn is_worker(method: Method) -> bool {
             | Method::StartReadyCampaign
             | Method::CustomizeReadyCampaign
             | Method::SendCharacterChatMessage
+            | Method::PortraitImage
     )
 }
 
@@ -77,6 +80,8 @@ fn answered_unconfirmed(method: Method) -> bool {
             | Method::PlayerProjection
             | Method::PlayerProjectionPage
             | Method::CampaignPanels
+            | Method::CampaignPortraits
+            | Method::PortraitImage
             | Method::CancelDisplayLoad
             | Method::RecordLocalFault
     )

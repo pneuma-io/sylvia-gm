@@ -74,6 +74,7 @@ fn repeated_library_reads_reuse_validation_and_return_owned_choices() {
         campaign_plans_root: work.join("campaign-plans"),
         srd_starters: work.join("campaign").join("srd-starters.json"),
         ready_campaigns: work.join("campaign").join("ready-campaigns.json"),
+        portraits_root: work.join("portraits"),
     });
 
     let expected = bundled.bundled_campaign_content_catalog().unwrap();

@@ -6,7 +6,7 @@ use super::wire::{canonical_json, sha};
 use super::{Deferral, CALLABLE_LABEL, JOURNAL_KIND, TOOL_CHANGE_BLOCKS, TOOL_CHANGE_CLASS};
 use crate::tool_loader::{function_of, mechanic_tool, reader_tool, tool_name};
 use serde_json::Value as Json;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::JsonMap;
 use sylvia_domain::json_read::same_value;
@@ -170,6 +170,131 @@ pub fn callable_record(sent: &[JsonMap], offered: Option<&[JsonMap]>) -> String 
     )
 }
 
+/// The listed tool names and the ones callable now, both sorted, as [`callable_record`] reads
+/// them from the names of the tools sent and offered.
+pub fn callable_names(sent: &[String], offered: Option<&[String]>) -> (Vec<String>, Vec<String>) {
+    let mut listed: Vec<String> = sent.to_vec();
+    let allowed: BTreeSet<&String> = offered.unwrap_or_default().iter().collect();
+    listed.sort();
+    listed.dedup();
+    let callable = listed.iter().filter(|name| allowed.contains(name)).cloned().collect();
+    (listed, callable)
+}
+
+/// Whether [`callable_record`] names the callable tools themselves ("only these listed tools"),
+/// so its meaning holds whatever else the request lists.
+pub fn names_only_the_callable(listed: &[String], callable: &[String]) -> bool {
+    !callable.is_empty() && callable.len() < listed.len() && callable.len() <= listed.len() - callable.len()
+}
+
+/// What a callable-tools record says, kept on its journal entry (`v`, never sent) so a later
+/// record can be sent as a change to it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct CallableView {
+    /// The hash of the listed names.
+    pub listed: String,
+    /// The names callable now, as the model sees them.
+    pub callable: Vec<String>,
+    /// Whether the record names only the callable tools, so its meaning survives a longer list.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub only: bool,
+    /// The current argument choices by tool, when the record carries them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub choices: Option<BTreeMap<String, Json>>,
+}
+
+impl CallableView {
+    pub fn new(
+        listed: &[String],
+        callable: &[String],
+        choices: Option<BTreeMap<String, Json>>,
+        only: bool,
+    ) -> Self {
+        Self {
+            listed: sha(&canonical_json(&Json::from(listed.to_vec()))),
+            callable: callable.to_vec(),
+            only,
+            choices,
+        }
+    }
+
+    /// The view a journal entry keeps; `None` for an entry without one (a journal saved before
+    /// views were kept) or one that can't be read.
+    pub fn of_entry(value: Option<&Json>) -> Option<Self> {
+        serde_json::from_value(value?.clone()).ok()
+    }
+
+    pub fn to_json(&self) -> Json {
+        serde_json::to_value(self).unwrap_or(Json::Null)
+    }
+}
+
+/// Where a change record says what it changes: the record with this label just before it, a
+/// full record or another change, as Claude Code's own notices of tools becoming available or
+/// unavailable build on each other. The stand-in models read it as a model would.
+pub const CALLABLE_CHANGE_NOTE: &str =
+    "a change to the previous record with this label, which otherwise still applies";
+/// The names a change record adds, up to the sentence's full stop.
+pub const CALLABLE_ADDED: &str = "now also callable: ";
+/// The names a change record withdraws, up to the sentence's full stop.
+pub const CALLABLE_REMOVED: &str = "No longer callable: ";
+
+/// The callable-tools record as a change to `base` (the view of the previous record with this
+/// label in this journal generation), or `None` when the full record must be sent: no base, a
+/// different tool list where the last full record says "every listed tool" (a newly listed tool
+/// would read as callable), nothing callable now, no difference to name, or a change no shorter
+/// than `full`.
+pub fn callable_change_record(
+    base: Option<&CallableView>,
+    view: &CallableView,
+    full: &str,
+) -> Option<String> {
+    let base = base?;
+    if !base.only && base.listed != view.listed {
+        return None;
+    }
+    let before: BTreeSet<&String> = base.callable.iter().collect();
+    let now: BTreeSet<&String> = view.callable.iter().collect();
+    if now.is_empty() {
+        return None;
+    }
+    let added: Vec<&str> = now.difference(&before).map(|name| name.as_str()).collect();
+    let removed: Vec<&str> = before.difference(&now).map(|name| name.as_str()).collect();
+    let mut choices: BTreeMap<String, Json> = BTreeMap::new();
+    if let (Some(before), Some(now)) = (&base.choices, &view.choices) {
+        for (tool, value) in now {
+            if before.get(tool).is_none_or(|old| !same_value(old, value)) {
+                choices.insert(tool.clone(), value.clone());
+            }
+        }
+        for tool in before.keys() {
+            if !now.contains_key(tool) {
+                choices.insert(tool.clone(), Json::Null);
+            }
+        }
+    } else if base.choices.is_some() != view.choices.is_some() {
+        return None;
+    }
+    if added.is_empty() && removed.is_empty() && choices.is_empty() {
+        return None;
+    }
+    let mut text =
+        format!("{CALLABLE_LABEL} (application control, not player speech; {CALLABLE_CHANGE_NOTE}):");
+    if !added.is_empty() {
+        text.push_str(&format!(" {CALLABLE_ADDED}{}.", added.join(", ")));
+    }
+    if !removed.is_empty() {
+        text.push_str(&format!(" {CALLABLE_REMOVED}{}.", removed.join(", ")));
+    }
+    if !choices.is_empty() {
+        text.push_str(&format!(
+            " Argument choices changed since that record (null: no choices now): {}",
+            json::dumps(&Json::from_iter(choices), Dump::CANONICAL)
+        ));
+    }
+    (text.len() < full.len()).then_some(text)
+}
+
 /// The declared catalog: `core` in full and every other tool deferred to the provider or, with
 /// the loader, left out and reached through the one generic mechanic tool, declared last after
 /// the argument reader (unless the catalog already has a tool of the reader's name).
@@ -178,7 +303,7 @@ pub fn deferred_definitions(fixed: &[JsonMap], core: &BTreeSet<String>, deferral
     for tool in fixed {
         if core.contains(&tool_name(tool)) {
             declared.push(tool.clone());
-        } else if deferral.by_provider() {
+        } else if deferral == Deferral::Native {
             let mut deferred = tool.clone();
             deferred.insert("defer_loading".into(), Json::Bool(true));
             declared.push(deferred);
