@@ -165,12 +165,14 @@ impl Route {
 
     /// One request offering `tools`; its record is saved and the frame committed.
     fn request(&mut self, context: &str, turns: usize, tools: &[JsonMap]) -> WireFrame {
+        self.request_with(context, &canonical(turns), tools)
+    }
+
+    /// One request of `messages` offering `tools`; its record is saved and the frame committed.
+    fn request_with(&mut self, context: &str, messages: &[Tagged], tools: &[JsonMap]) -> WireFrame {
         let saved = Arc::clone(&self.saved);
         let records = move || saved.lock().unwrap().clone();
-        let frame = self
-            .ledger
-            .plan(&canonical(turns), context, &records, Some(tools), true, false)
-            .expect("a frame");
+        let frame = self.ledger.plan(messages, context, &records, Some(tools), true, false).expect("a frame");
         if let Some(record) = &frame.record {
             self.saved.lock().unwrap().push(Json::Object(record.clone()));
         }
@@ -444,4 +446,177 @@ fn every_reset_brings_back_the_full_list() {
     let records = callable_records(&frame, before);
     assert_eq!(records.len(), 1);
     assert!(!is_change(&records[0]), "an old journal sends the full list: {}", records[0]);
+}
+
+// ── creature records the request already holds (change 5) ─────────────────────────────────
+
+fn goblin(hit_points: u32) -> Json {
+    json!({"name": "Goblin", "hit_points": hit_points, "position": {"x": 2, "y": 5}, "conditions": []})
+}
+
+/// The request's campaign state, holding `entities`.
+fn state_record(entities: Json) -> Tagged {
+    let state = json!({"campaign": {"revision": 4}, "campaign_state": {"ruleset_owned_values": {"srd.entities": entities}}});
+    Tagged::plain(map(json!({
+        "role": "system",
+        "content": format!("SYLVIA_GM_FRESH_CAMPAIGN_STATE (application data):\n{}", serde_json::to_string(&state).unwrap()),
+    })))
+}
+
+/// A player turn, the GM's mechanic call and its result carrying `current_entities`, then any
+/// `more` host records and the campaign state.
+fn after_a_result(current_entities: Json, state: Json, more: Vec<Tagged>) -> Vec<Tagged> {
+    let mut messages = canonical(1);
+    messages.push(Tagged::plain(map(json!({"role": "assistant", "content": null, "tool_calls": [
+        {"id": "call-1", "type": "function", "function": {"name": "tool_5e1d_resolve_01_operation", "arguments": "{}"}},
+    ]}))));
+    let result = json!({"action_id": "action-1", "campaign_revision": 4, "current_entities": current_entities, "result": {"status": "committed"}});
+    messages.push(Tagged::plain(map(json!({
+        "role": "tool", "tool_call_id": "call-1", "name": "tool_5e1d_resolve_01_operation",
+        "content": serde_json::to_string(&result).unwrap(),
+    }))));
+    messages.extend(more);
+    messages.push(state_record(state));
+    messages
+}
+
+/// The `current_entities` of the journaled mechanic result (`null` when left out).
+fn journaled_entities(frame: &WireFrame) -> Json {
+    let entry = frame.state.entries.iter().find(|entry| entry["m"]["role"] == "tool");
+    let entry = entry.unwrap_or_else(|| panic!("the result is journaled: {:?}", frame.state.entries));
+    let content: Json = serde_json::from_str(entry["m"]["content"].as_str().unwrap()).unwrap();
+    content.get("current_entities").cloned().unwrap_or(Json::Null)
+}
+
+#[test]
+fn a_result_leaves_out_creatures_the_request_holds() {
+    for (name, mut route) in routes() {
+        // The goblin is in the state exactly as in the result; the wolf has changed since.
+        let frame = route.request_with(
+            "context-1",
+            &after_a_result(
+                json!({"goblin": goblin(7), "wolf": {"hit_points": 11}}),
+                json!({"goblin": goblin(7), "wolf": {"hit_points": 9}}),
+                vec![],
+            ),
+            &ten(&[]),
+        );
+        assert_eq!(journaled_entities(&frame), json!({"wolf": {"hit_points": 11}}), "{name}");
+        // The state record the GM reads in the same request holds the goblin.
+        let state = frame
+            .state
+            .entries
+            .iter()
+            .find(|entry| entry.get("l") == Some(&json!("SYLVIA_GM_FRESH_CAMPAIGN_STATE")));
+        assert!(state.unwrap()["m"]["content"].as_str().unwrap().contains("\"Goblin\""), "{name}");
+    }
+}
+
+#[test]
+fn what_a_request_holds_is_measured_per_request() {
+    // A new epoch rebuilds the request from its own state: a creature that changed since is kept.
+    let mut route = Route::new("openai_responses", None, None);
+    let result = json!({"goblin": goblin(7)});
+    let held = after_a_result(result.clone(), json!({"goblin": goblin(7)}), vec![]);
+    let first = route.request_with("context-1", &held, &ten(&[]));
+    assert_eq!(journaled_entities(&first), Json::Null, "covered: the key is left out");
+    let changed = after_a_result(result.clone(), json!({"goblin": goblin(3)}), vec![]);
+    let rebuilt = route.request_with("context-2", &changed, &ten(&[]));
+    assert_eq!(journaled_entities(&rebuilt), result, "the new epoch's state differs: kept");
+    // No campaign state in the request: nothing is held, so nothing is left out.
+    let mut route = Route::new("openai_responses", None, None);
+    let mut messages = after_a_result(result.clone(), json!({}), vec![]);
+    messages.pop();
+    let bare = route.request_with("context-1", &messages, &ten(&[]));
+    assert_eq!(journaled_entities(&bare), result);
+}
+
+#[test]
+fn a_decision_request_leaves_out_states_the_request_holds() {
+    for (name, mut route) in routes() {
+        let held = json!({"hit_points": 7, "conditions": ["prone"]});
+        let decision_message = Tagged::plain(gm_decision_control_message(&decision(
+            held.clone(),
+            &[("npc-1", held.clone()), ("npc-2", json!({"hit_points": 4}))],
+        )));
+        let state = json!({"npc-1": held, "npc-2": {"hit_points": 5}});
+        let frame = route.request_with(
+            "context-1",
+            &after_a_result(json!({}), state, vec![decision_message]),
+            &ten(&[]),
+        );
+        let entry = frame
+            .state
+            .entries
+            .iter()
+            .find(|entry| entry.get("l") == Some(&json!("SYLVIA_GM_DECISION_REQUEST")))
+            .expect("the decision request is journaled");
+        let data = data_of(entry["m"].as_object().unwrap());
+        assert!(data.get("actor_state").is_none(), "{name}: {data}");
+        assert!(data["eligible_actors"][0].get("actor_state").is_none(), "{name}: npc-1 is held: {data}");
+        assert_eq!(
+            data["eligible_actors"][1]["actor_state"],
+            json!({"hit_points": 4}),
+            "{name}: npc-2 differs"
+        );
+        assert_eq!(data["eligible_actors"][0]["actor_id"], "npc-1", "{name}");
+    }
+}
+
+// ── no keyframe inside one GM response (change 7) ─────────────────────────────────────────
+
+/// The state records a frame appended after `before`, as (label, size).
+fn state_records(frame: &WireFrame, before: usize) -> Vec<(String, usize)> {
+    frame.state.entries[before..]
+        .iter()
+        .filter(|entry| entry.get("c") == Some(&json!("state")))
+        .map(|entry| (entry["l"].as_str().unwrap().to_owned(), entry["m"]["content"].as_str().unwrap().len()))
+        .collect()
+}
+
+#[test]
+fn the_state_is_sent_whole_again_only_at_a_player_message() {
+    for (name, mut route) in routes() {
+        // A player message: the first state goes whole.
+        let small = json!({"goblin": goblin(7)});
+        let mut messages = canonical(1);
+        messages.push(state_record(small.clone()));
+        let opening = route.request_with("context-1", &messages, &ten(&[]));
+        assert_eq!(state_records(&opening, 0)[0].0, "SYLVIA_GM_FRESH_CAMPAIGN_STATE", "{name}");
+        // Inside the response the state grows past the keyframe's size: still an update.
+        let mut grown = small.as_object().unwrap().clone();
+        for index in 0..30 {
+            grown.insert(format!("bandit-{index:02}"), goblin(index));
+        }
+        let inside = after_a_result(json!({}), Json::Object(grown.clone()), vec![]);
+        let before = opening.state.entries.len();
+        let step = route.request_with("context-1", &inside, &ten(&[]));
+        let records = state_records(&step, before);
+        assert_eq!(records.len(), 1, "{name}: {records:?}");
+        assert_eq!(records[0].0, "SYLVIA_GM_CAMPAIGN_STATE_UPDATE", "{name}: no keyframe inside a response");
+        let keyframe = state_records(&opening, 0)[0].1;
+        assert!(
+            records[0].1 > keyframe,
+            "{name}: the update ({}) outgrew the keyframe ({keyframe})",
+            records[0].1
+        );
+        // The next player message decides: the updates outgrew the keyframe, so it goes whole.
+        grown.insert("goblin".into(), goblin(6));
+        let mut next = inside.clone();
+        next.retain(|message| {
+            !message.message["content"]
+                .as_str()
+                .is_some_and(|text| text.starts_with("SYLVIA_GM_FRESH_CAMPAIGN_STATE"))
+        });
+        next.push(Tagged::plain(map(json!({"role": "user", "content": "Player turn 1."}))));
+        next.push(state_record(Json::Object(grown)));
+        let before = step.state.entries.len();
+        let turn = route.request_with("context-1", &next, &ten(&[]));
+        let records = state_records(&turn, before);
+        assert_eq!(records.len(), 1, "{name}: {records:?}");
+        assert_eq!(
+            records[0].0, "SYLVIA_GM_FRESH_CAMPAIGN_STATE",
+            "{name}: whole again at the player message"
+        );
+    }
 }

@@ -9,7 +9,8 @@
 use super::journal::{chain, journal_int, load_journal, native_gap, saved_tip, JournalState};
 use super::state::{
     apply_state_update, comparable_facts, narration_facts_given, parse_state, request_values,
-    slim_narration_facts, slim_transition_result, split_narration_facts, state_update, update_record_content,
+    slim_decision_record, slim_narration_facts, slim_result_content, slim_transition_result,
+    split_narration_facts, state_update, update_record_content,
 };
 use super::tools::{
     addition_block, callable_change_record, callable_names, callable_record, canonical_tool,
@@ -22,9 +23,10 @@ use super::wire::{
 use super::{
     check_fixed_blocks_tagged, facts_added_header, facts_header, host_seal, ledger_contract, seal_prefix,
     withdrawn, Deferral, Tagged, ACTIVE_RECORDS_KEY, CALLABLE_LABEL, CONTINUE_LABEL, CONTINUE_RECORD_TEXT,
-    DROPPED_CONTROL_PREFIXES, IDENTITY_PREFIXES, JOURNAL_KIND, JOURNAL_VERSION, LATEST_WINS_LABELS,
-    LIFTING_TRANSPORTS, MARKER_KEYS, NARRATION_FACTS_LABEL, NOTE_LABEL, PREPARATION_LABEL, STABLE_KEY,
-    STATE_LABEL, TOOL_CHANGE_CLASS, TOOL_CHANGE_LABEL, TRANSITION_LABEL, UPDATE_LABEL, WITHDRAWN_LABELS,
+    DECISION_LABEL, DROPPED_CONTROL_PREFIXES, IDENTITY_PREFIXES, JOURNAL_KIND, JOURNAL_VERSION,
+    LATEST_WINS_LABELS, LIFTING_TRANSPORTS, MARKER_KEYS, NARRATION_FACTS_LABEL, NOTE_LABEL,
+    PREPARATION_LABEL, STABLE_KEY, STATE_LABEL, TOOL_CHANGE_CLASS, TOOL_CHANGE_LABEL, TRANSITION_LABEL,
+    UPDATE_LABEL, WITHDRAWN_LABELS,
 };
 use crate::fixed_tool_projection::{argument_choices, argument_choices_record};
 use crate::json_map::object;
@@ -508,6 +510,19 @@ impl ContextLedger {
             }
             journaled.push(key_json.clone());
             let mut wire = wire_message(message);
+            if super::sends_once()
+                && !planner.entities.is_empty()
+                && wire.get("role").and_then(Json::as_str) == Some("tool")
+            {
+                // A mechanic result's copies of creatures this request's campaign state holds
+                // exactly as they are.
+                let content = wire.get("content").and_then(Json::as_str);
+                if let Some(slimmed) =
+                    content.and_then(|content| slim_result_content(content, planner.entities))
+                {
+                    wire.insert("content".into(), Json::String(slimmed));
+                }
+            }
             if let Some(names) = &planner.ledger.mechanic_names {
                 // Loader: a mechanic call goes to the model as the call_mechanic call it made.
                 wire = project_conversation(&wire, &planner.ledger.declared_names, names)
@@ -654,7 +669,23 @@ impl ContextLedger {
         }
         if let Some(message) = state_messages.last() {
             let active = message.tag_of(ACTIVE_RECORDS_KEY).and_then(Json::as_object).cloned();
-            self.append_state(&mut state, &mut appended, &content_of(&message.message), active.as_ref())?;
+            // Inside one GM response (the newest conversational entry is not the player's) the
+            // state goes as updates only; whether to send it whole again is decided at the next
+            // player message, a new epoch or compaction.
+            let newest_turn = appended
+                .iter()
+                .rev()
+                .chain(state.entries.iter().rev())
+                .find(|entry| entry_text(entry, "c") == Some("conversation"))
+                .map(|entry| entry_message(entry).get("role").and_then(Json::as_str) == Some("user"));
+            let keyframe_allowed = !super::sends_once() || newest_turn.unwrap_or(true);
+            self.append_state(
+                &mut state,
+                &mut appended,
+                &content_of(&message.message),
+                active.as_ref(),
+                keyframe_allowed,
+            )?;
         }
         // Never end a Messages request on an assistant turn, and give claude_code a user turn
         // after a tool result: a sealed continue record closes the tail.
@@ -823,13 +854,15 @@ impl ContextLedger {
     }
 
     /// The campaign state as a keyframe, or as an update while updates stay smaller than the
-    /// keyframe.
+    /// keyframe. Without `keyframe_allowed` (inside one GM response) an update is sent even past
+    /// that size; the next request that allows one sends the keyframe.
     fn append_state(
         &self,
         state: &mut JournalState,
         appended: &mut Vec<JsonMap>,
         content: &str,
         active: Option<&JsonMap>,
+        keyframe_allowed: bool,
     ) -> DomainResult<()> {
         let canonical = parse_state(content);
         let size = content.len() as i64;
@@ -866,7 +899,7 @@ impl ContextLedger {
         };
         let update_content = update_record_content(&update);
         let update_size = update_content.len() as i64;
-        if state.update_bytes + update_size > state.keyframe_bytes {
+        if state.update_bytes + update_size > state.keyframe_bytes && keyframe_allowed {
             keyframe(state, appended);
             return Ok(());
         }
@@ -1024,6 +1057,11 @@ impl Planner<'_> {
                     wire_content =
                         format!("{}{}{}", facts_header(), canonical_json(&Json::Array(all)), record.rest);
                 }
+            }
+        } else if record_label == DECISION_LABEL && super::sends_once() && !self.entities.is_empty() {
+            // The actors' states this request's campaign state holds exactly as they are.
+            if let Some(slimmed) = slim_decision_record(&content, self.entities) {
+                wire_content = slimmed;
             }
         } else if record_label == TRANSITION_LABEL && !self.entities.is_empty() {
             if let Some((head, data)) = content.split_once('\n') {
