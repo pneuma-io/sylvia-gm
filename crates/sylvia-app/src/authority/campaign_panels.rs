@@ -251,15 +251,23 @@ pub async fn campaign_panels(
     let answer: StoreResult<Result<(JsonMap, Vec<Json>), ActionError>> =
         store.call(move |store| Ok(panels_on(store, &campaign, after.as_ref(), &live, transitioning))).await;
     let (panels, diagnostics) = answer??;
-    // An effect that can't play goes to the owner's safe mechanics diagnostics (the admin Full
-    // Audit page and its export) once per action, even when the player is told nothing.
-    let kept = if diagnostics.is_empty() { Vec::new() } else { store.narration().mechanics_diagnostics() };
-    for diagnostic in diagnostics.into_iter().filter(|diagnostic| !kept.contains(diagnostic)) {
+    record_effect_diagnostics(store, &diagnostics);
+    Ok(panels)
+}
+
+/// Records each effect that can't play in the owner's safe mechanics diagnostics (the admin Full
+/// Audit page and its export), even when the player is told nothing. One already kept is not
+/// recorded again, so every panel read of the same action logs it once.
+pub fn record_effect_diagnostics(store: &StoreHandle, diagnostics: &[Json]) {
+    if diagnostics.is_empty() {
+        return;
+    }
+    let kept = store.narration().mechanics_diagnostics();
+    for diagnostic in diagnostics.iter().filter(|diagnostic| !kept.contains(diagnostic)) {
         if let Some(diagnostic) = diagnostic.as_object() {
             store.narration().record_mechanics_diagnostic(diagnostic.clone());
         }
     }
-    Ok(panels)
 }
 
 #[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]

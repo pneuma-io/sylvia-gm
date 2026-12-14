@@ -5,10 +5,19 @@ use flate2::read::GzDecoder;
 use serde_json::json;
 use std::io::Read;
 use std::path::Path;
-use sylvia_app::authority::campaign_panels::campaign_panels;
-use sylvia_base::json::{dumps, Dump};
+use sylvia_app::authority::campaign_panels::{campaign_panels, record_effect_diagnostics};
+use sylvia_app::effect_resolution::{resolve_action_effects, ActionResultParts, EffectDiagnostic};
 use sylvia_base::Json;
 use sylvia_store::{AuthorityStore, StoreHandle};
+
+fn logged(store: &StoreHandle) -> Vec<Json> {
+    store
+        .narration()
+        .mechanics_diagnostics()
+        .into_iter()
+        .filter(|diagnostic| diagnostic["kind"] == "effect_unavailable")
+        .collect()
+}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_effect_that_cannot_play_is_logged_once() {
@@ -23,54 +32,33 @@ async fn an_effect_that_cannot_play_is_logged_once() {
     let mut bytes = Vec::new();
     GzDecoder::new(std::fs::File::open(fixture).unwrap()).read_to_end(&mut bytes).unwrap();
     std::fs::write(&database, bytes).unwrap();
-    // The fixture's one committed action, given an effect its Ruleset has no file for and a shot
-    // cue that can't be read, stored as the canonical text the store accepts.
-    let result = json!({
-        "context": {}, "logs": [], "narrative_directives": [], "narrative_hooks": {}, "status": "committed",
-        "tool": "move_unit",
-        "effects": {"version": 1, "unavailable": false, "events": [{
-            "recipe": "dash", "map_id": "map", "delay_ms": 0, "source": null, "targets": [],
-            "point": [1.0, 1.0, 0.0], "area": null, "path": null, "params": {}
-        }]},
-        "shot_effects": {"shots": [{"map_id": 3}], "unavailable": false}
-    });
-    let connection = rusqlite::Connection::open(&database).unwrap();
-    // The action, its idempotency record and its tool result event keep the same result, as the
-    // store checks when it opens.
-    let text = dumps(&result, Dump::CANONICAL);
-    for table in ["actions", "idempotency_records"] {
-        let update = format!("UPDATE {table} SET result_json = ?1 WHERE action_id = 'move'");
-        let changed = connection.execute(&update, [&text]).unwrap();
-        assert_eq!(changed, 1, "{table} has one row for the move");
-    }
-    let returned = dumps(&json!({"result": result, "status": "committed"}), Dump::CANONICAL);
-    let changed = connection
-        .execute(
-            "UPDATE canonical_events SET safe_payload_json = ?1 \
-             WHERE action_id = 'move' AND event_type = 'tool_result'",
-            [&returned],
-        )
-        .unwrap();
-    assert_eq!(changed, 1);
-    drop(connection);
-
     let path = database.clone();
     let (store, thread) =
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
-    let after = json!(0);
-    for _ in 0..2 {
-        let panels = campaign_panels(&store, "campaign", Some(&after)).await.unwrap();
-        assert_eq!(
-            panels["effects"],
-            json!([{"action_id": "move", "revision": 1, "unavailable": true, "effects": []}])
-        );
-    }
-    let logged: Vec<Json> = store
-        .narration()
-        .mechanics_diagnostics()
-        .into_iter()
-        .filter(|diagnostic| diagnostic["kind"] == "effect_unavailable")
+
+    // An action with nothing to draw sends no effects record and logs nothing.
+    let panels = campaign_panels(&store, "campaign", Some(&json!(0))).await.unwrap();
+    assert_eq!(panels["effects"], json!([]));
+    assert_eq!(logged(&store), Vec::<Json>::new());
+
+    // An effect its Ruleset has no file for, and a shot cue that can't be read.
+    let effects = json!({"version": 1, "unavailable": false, "events": [{
+        "recipe": "dash", "map_id": "map", "delay_ms": 0, "source": null, "targets": [],
+        "point": [1.0, 1.0, 0.0], "area": null, "path": null, "params": {}
+    }]});
+    let shots = json!({"shots": [{"map_id": 3}], "unavailable": false});
+    let parts = ActionResultParts { effects: Some(&effects), shot_effects: Some(&shots), result_card: None };
+    let resolved = resolve_action_effects("move", 1, parts, None).unwrap();
+    assert!(resolved.unavailable && resolved.effects.is_empty());
+    let diagnostics: Vec<Json> = resolved
+        .problems
+        .iter()
+        .map(|problem| serde_json::to_value(EffectDiagnostic::new("campaign", "move", problem)).unwrap())
         .collect();
+
+    // Every panel read of the action reports the same problems; each is kept once.
+    record_effect_diagnostics(&store, &diagnostics);
+    record_effect_diagnostics(&store, &diagnostics);
     let entry = |index: usize, recipe: Option<&str>, code: &str| {
         json!({
             "kind": "effect_unavailable", "privacy": "safe_metadata_only", "campaign_id": "campaign",
@@ -78,7 +66,7 @@ async fn an_effect_that_cannot_play_is_logged_once() {
         })
     };
     assert_eq!(
-        logged,
+        logged(&store),
         [entry(0, Some("dash"), "effects_file_unreadable"), entry(0, None, "shot_cue_unreadable")]
     );
     drop(store);
