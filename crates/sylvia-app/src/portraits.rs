@@ -54,7 +54,7 @@ enum Subject {
     /// An SRD creature form id.
     SrdForm(String),
     /// A character the Plan names.
-    PlanSubject(String),
+    PlanName(String),
 }
 
 /// The shipped portraits, read once. A missing or malformed catalogue has none.
@@ -148,7 +148,7 @@ fn parse_portrait(entry: &Json) -> Option<Portrait> {
             "character_file" => Subject::CharacterFile(field("id")?),
             "setting_file" => Subject::SettingFile { path: field("path")?, name: field("name") },
             "srd_form" => Subject::SrdForm(field("id")?),
-            "plan_subject" => Subject::PlanSubject(field("name")?),
+            "plan_subject" => Subject::PlanName(field("name")?),
             _ => continue,
         });
     }
@@ -350,7 +350,7 @@ fn match_member(catalogue: &PortraitCatalogue, in_scope: &[usize], member: &Cast
             portrait
                 .subjects
                 .iter()
-                .any(|s| matches!(s, Subject::PlanSubject(name) if name_key(name) == wanted))
+                .any(|s| matches!(s, Subject::PlanName(name) if name_key(name) == wanted))
         },
         |portrait, wanted| {
             portrait
@@ -460,11 +460,13 @@ pub fn portraits_for(bundled: &BundledPackages, campaign_id: &str, mut cast: Cas
 fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
     let snapshot = store.display_snapshot(campaign_id, &DisplayQuery::default())?;
     let state = &snapshot.state;
-    let mut cast = Cast::default();
-    cast.setting_ids = sylvia_domain::package_library::campaign_setting_entries(&state.package_lock)
-        .iter()
-        .map(|entry| entry.package_id().to_owned())
-        .collect();
+    let mut cast = Cast {
+        setting_ids: sylvia_domain::package_library::campaign_setting_entries(&state.package_lock)
+            .iter()
+            .map(|entry| entry.package_id().to_owned())
+            .collect(),
+        ..Cast::default()
+    };
     // The party's Character Files, from how the campaign was made. A campaign without that record
     // keeps initials for its party.
     let mut character_files: BTreeMap<String, String> = BTreeMap::new();
