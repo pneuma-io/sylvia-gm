@@ -2,7 +2,7 @@
 //! pixels through cairo, redrawn from a GLib timer. Text comes from cairo as coverage masks.
 
 use super::paint::Mask;
-use super::scene::{Font, Guarded, Typesetter, HEIGHT, WIDTH, ZOOM};
+use super::scene::{launch_seed, Font, Guarded, Typesetter, HEIGHT, WIDTH, ZOOM};
 use super::TITLE;
 use gtk::prelude::*;
 use gtk::{cairo, gdk, glib};
@@ -138,10 +138,7 @@ pub(super) fn show(first_start: bool) {
 
     let device = window.scale_factor().max(1);
     let scale = device as f32 * ZOOM;
-    let seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos() as u64)
-        .unwrap_or(0x5eed);
+    let seed = launch_seed();
     let motion = motion_allowed();
     let mut text = CairoText { scale: f64::from(scale) };
     let (width, height) = ((WIDTH * scale).round() as usize, (HEIGHT * scale).round() as usize);

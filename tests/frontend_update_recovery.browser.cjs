@@ -16,7 +16,8 @@ for (const retry of [false, true]) {
         const url = new URL(route.request().url());
         const name = url.pathname.slice(1) || 'update-recovery.html';
         if (url.hostname !== 'recovery.test' ||
-            !['update-recovery.html', 'host-commands.js', 'update-recovery.js', 'app.css', 'update-recovery.css'].includes(name)) {
+            !['update-recovery.html', 'host-commands.js', 'main-window-painted.js', 'update-recovery.js', 'app.css',
+              'update-recovery.css'].includes(name)) {
           return route.abort();
         }
         await route.fulfill({ body: fs.readFileSync(path.join(frontend, name)),
@@ -26,6 +27,7 @@ for (const retry of [false, true]) {
       await page.addInitScript(({ retry }) => {
         window.__TAURI_INTERNALS__ = { invoke: async command => {
           await window.recordRecoveryCall(command);
+          if (command === 'main_window_painted') return null;
           if (command !== 'desktop_update_recovery_state') throw new Error('Unexpected mutation');
           return { operation_id: 'a'.repeat(32), can_keep_data: true, can_recover: true,
             previous_version: '0.3.0-alpha.1101', restart_nonce: retry ? 'b'.repeat(32) : null,
@@ -57,7 +59,9 @@ for (const retry of [false, true]) {
       await page.keyboard.press('Enter');
       assert.equal(await page.locator('#recovery-confirm').isVisible(), false);
       assert.equal(await page.getByRole('button', { name: 'Review recovery and restart', exact: true }).evaluate(node => node === document.activeElement), true);
-      assert.deepEqual(calls, ['desktop_update_recovery_state']);
+      // The recovery page tells the host once that it has painted, so the starting window can close.
+      assert.deepEqual(calls.filter(command => command !== 'main_window_painted'), ['desktop_update_recovery_state']);
+      assert.equal(calls.filter(command => command === 'main_window_painted').length, 1);
       await page.close();
     } finally { await browser.close(); }
   });

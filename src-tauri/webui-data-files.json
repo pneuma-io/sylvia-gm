@@ -219,6 +219,7 @@
     "loading-messages.js",
     "loading-screen.js",
     "local-diagnostics.js",
+    "main-window-painted.js",
     "network-graph.js",
     "one-prompt.js",
     "panel-cards.js",
