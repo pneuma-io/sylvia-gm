@@ -73,10 +73,15 @@ fn a_recipe_fans_out_over_its_targets() {
         .unwrap()
         .iter()
         .map(|item| {
-            (item["id"].as_str().unwrap().into(), item["style"].as_str().unwrap().into(), item["start_ms"].as_u64().unwrap())
+            (
+                item["id"].as_str().unwrap().into(),
+                item["style"].as_str().unwrap().into(),
+                item["start_ms"].as_u64().unwrap(),
+            )
         })
         .collect();
-    let expected = [("0.0.0", "orb", 0), ("0.0.1", "orb", 0), ("0.1.0", "flare", 380), ("0.2.0", "damage", 380)];
+    let expected =
+        [("0.0.0", "orb", 0), ("0.0.1", "orb", 0), ("0.1.0", "flare", 380), ("0.2.0", "damage", 380)];
     assert_eq!(summary, expected.map(|(id, style, start)| (id.to_owned(), style.to_owned(), start)));
     // The miss ends at its miss point; the damage type chose the acid palette; the orb's sound
     // plays when it arrives; the label is a value the card shows.
@@ -116,8 +121,12 @@ fn a_hidden_label_drops_only_the_label() {
 #[test]
 fn an_effect_that_cannot_play_is_logged_with_its_ids() {
     let resolved = resolve(presentation(vec![event("fire_bolt"), event("nope")]), None).unwrap();
-    assert_eq!(resolved.problems, [EffectProblem { index: Some(1), recipe: Some("nope".into()), code: "effect_recipe_unknown" }]);
-    let diagnostic = serde_json::to_value(EffectDiagnostic::new("campaign-1", "action-1", &resolved.problems[0])).unwrap();
+    assert_eq!(
+        resolved.problems,
+        [EffectProblem { index: Some(1), recipe: Some("nope".into()), code: "effect_recipe_unknown" }]
+    );
+    let diagnostic =
+        serde_json::to_value(EffectDiagnostic::new("campaign-1", "action-1", &resolved.problems[0])).unwrap();
     assert_eq!(
         diagnostic,
         json!({
@@ -129,22 +138,43 @@ fn an_effect_that_cannot_play_is_logged_with_its_ids() {
     assert!(serde_json::to_value(&resolved).unwrap().get("problems").is_none());
 
     let codes = |parts: ActionResultParts<'_>, file: Option<&EffectsFile>| -> Vec<&'static str> {
-        resolve_action_effects("action-1", 7, parts, file).unwrap().problems.iter().map(|problem| problem.code).collect()
+        resolve_action_effects("action-1", 7, parts, file)
+            .unwrap()
+            .problems
+            .iter()
+            .map(|problem| problem.code)
+            .collect()
     };
     let events = presentation(vec![event("fire_bolt")]);
-    assert_eq!(codes(ActionResultParts { effects: Some(&events), ..Default::default() }, None), ["effects_file_unreadable"]);
+    assert_eq!(
+        codes(ActionResultParts { effects: Some(&events), ..Default::default() }, None),
+        ["effects_file_unreadable"]
+    );
     let lost = json!({"version": 1, "events": [], "unavailable": true});
-    assert_eq!(codes(ActionResultParts { effects: Some(&lost), ..Default::default() }, None), ["effect_not_projected"]);
+    assert_eq!(
+        codes(ActionResultParts { effects: Some(&lost), ..Default::default() }, None),
+        ["effect_not_projected"]
+    );
     let bad = json!({"version": 1, "events": "bad", "unavailable": false});
-    assert_eq!(codes(ActionResultParts { effects: Some(&bad), ..Default::default() }, None), ["effects_unreadable"]);
+    assert_eq!(
+        codes(ActionResultParts { effects: Some(&bad), ..Default::default() }, None),
+        ["effects_unreadable"]
+    );
     // A shot cue that can't be read is logged but tells the player nothing: no unavailable flag,
     // nothing to draw.
     let shots = json!({"shots": [{"map_id": 3}], "unavailable": false});
-    let resolved =
-        resolve_action_effects("action-1", 7, ActionResultParts { shot_effects: Some(&shots), ..Default::default() }, None)
-            .unwrap();
+    let resolved = resolve_action_effects(
+        "action-1",
+        7,
+        ActionResultParts { shot_effects: Some(&shots), ..Default::default() },
+        None,
+    )
+    .unwrap();
     assert!(!resolved.unavailable && resolved.effects.is_empty());
-    assert_eq!(resolved.problems, [EffectProblem { index: Some(0), recipe: None, code: "shot_cue_unreadable" }]);
+    assert_eq!(
+        resolved.problems,
+        [EffectProblem { index: Some(0), recipe: None, code: "shot_cue_unreadable" }]
+    );
 }
 
 #[test]
@@ -184,7 +214,10 @@ fn an_unknown_recipe_marks_the_action_unavailable() {
     let resolved = resolve(presentation(vec![event("nope"), event("fire_bolt")]), None).unwrap();
     assert!(resolved.unavailable);
     assert_eq!(resolved.effects.len(), 4);
-    let parts = ActionResultParts { effects: Some(&json!({"version": 1, "events": "bad", "unavailable": false})), ..Default::default() };
+    let parts = ActionResultParts {
+        effects: Some(&json!({"version": 1, "events": "bad", "unavailable": false})),
+        ..Default::default()
+    };
     assert!(resolve_action_effects("action-1", 7, parts, None).unwrap().unavailable);
 }
 
@@ -222,11 +255,22 @@ fn a_frozen_shot_plays_the_built_in_look() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|item| (item["component"].as_str().unwrap(), item["style"].as_str().unwrap(), item["start_ms"].as_u64().unwrap()))
+        .map(|item| {
+            (
+                item["component"].as_str().unwrap(),
+                item["style"].as_str().unwrap(),
+                item["start_ms"].as_u64().unwrap(),
+            )
+        })
         .collect();
     assert_eq!(
         looks,
-        [("impact", "muzzle", 120), ("projectile", "tracer", 120), ("impact", "ricochet", 140), ("impact", "tick", 200)]
+        [
+            ("impact", "muzzle", 120),
+            ("projectile", "tracer", 120),
+            ("impact", "ricochet", 140),
+            ("impact", "tick", 200)
+        ]
     );
     assert_eq!(all[0]["duration_ms"], 230);
     assert_eq!(all[0]["sound"]["layers"][0]["filter"], "bandpass");

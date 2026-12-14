@@ -68,8 +68,8 @@ fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
         .collect()
 }
 
-/// D50 (#917): the panels' `shot_effects` is `effects` now, the resolved effect instances. Every
-/// recorded answer carries an empty list there, so the key's name is the whole difference.
+/// The panels answer resolved effect instances under `effects`. The recorded answers name that
+/// list `shot_effects` and every one is empty, so only the key's name differs.
 fn with_effects(outcome: &Json) -> Json {
     let mut outcome = outcome.clone();
     if let Some(answer) = outcome.get_mut("ok").and_then(Json::as_object_mut) {

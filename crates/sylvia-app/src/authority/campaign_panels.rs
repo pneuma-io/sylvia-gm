@@ -9,14 +9,14 @@
 use super::actions::ActionError;
 use super::content_reads::{catalog_on, decision_scope_declaration, CatalogTool};
 use crate::common::rejected;
+use crate::effect_resolution::{resolve_action_effects, ActionResultParts, EffectDiagnostic};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, ActionStatus, LifecycleState, PackageRole, WriterRole};
+use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_BYTE_LIMIT, EFFECTS_PATH};
 use sylvia_domain::json_read::is_set;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::Renderer;
 use sylvia_domain::panel_layout::{parse_panel_layout, PANEL_LAYOUT_BYTE_LIMIT, PANEL_LAYOUT_PATH};
-use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_BYTE_LIMIT, EFFECTS_PATH};
-use crate::effect_resolution::{resolve_action_effects, ActionResultParts, EffectDiagnostic};
 use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
 use sylvia_domain::DomainError;
 use sylvia_store::snapshots::DisplayQuery;
@@ -445,7 +445,8 @@ fn panels_on(
         .actions
         .iter()
         .filter(|action| {
-            after.is_some_and(|after| action.resulting_revision > after) && action.status == ActionStatus::Committed
+            after.is_some_and(|after| action.resulting_revision > after)
+                && action.status == ActionStatus::Committed
         })
         .collect();
     let mut effects_file = None;
@@ -474,7 +475,8 @@ fn panels_on(
         .iter()
         .flat_map(|action| {
             action.problems.iter().map(|problem| {
-                let diagnostic = EffectDiagnostic::new(&snapshot.state.campaign_id, &action.action_id, problem);
+                let diagnostic =
+                    EffectDiagnostic::new(&snapshot.state.campaign_id, &action.action_id, problem);
                 serde_json::to_value(diagnostic).expect("diagnostics serialize")
             })
         })

@@ -6,12 +6,14 @@ use serde_json::json;
 use std::io::Read;
 use std::path::Path;
 use sylvia_app::authority::campaign_panels::campaign_panels;
+use sylvia_base::json::{dumps, Dump};
 use sylvia_base::Json;
 use sylvia_store::{AuthorityStore, StoreHandle};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_effect_that_cannot_play_is_logged_once() {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/campaign_panels/response/base.sqlite3.gz");
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/campaign_panels/response/base.sqlite3.gz");
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("effect-diagnostics");
     if let Err(error) = std::fs::remove_dir_all(&folder) {
         assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "cannot clear {}: {error}", folder.display());
@@ -22,7 +24,7 @@ async fn an_effect_that_cannot_play_is_logged_once() {
     GzDecoder::new(std::fs::File::open(fixture).unwrap()).read_to_end(&mut bytes).unwrap();
     std::fs::write(&database, bytes).unwrap();
     // The fixture's one committed action, given an effect its Ruleset has no file for and a shot
-    // cue that can't be read.
+    // cue that can't be read, stored as the canonical text the store accepts.
     let result = json!({
         "context": {}, "logs": [], "narrative_directives": [], "narrative_hooks": {}, "status": "committed",
         "tool": "move_unit",
@@ -33,14 +35,15 @@ async fn an_effect_that_cannot_play_is_logged_once() {
         "shot_effects": {"shots": [{"map_id": 3}], "unavailable": false}
     });
     let connection = rusqlite::Connection::open(&database).unwrap();
-    let changed = connection
-        .execute("UPDATE actions SET result_json = ?1 WHERE action_id = 'move'", [result.to_string()])
-        .unwrap();
+    let text = dumps(&result, Dump::CANONICAL);
+    let changed =
+        connection.execute("UPDATE actions SET result_json = ?1 WHERE action_id = 'move'", [text]).unwrap();
     assert_eq!(changed, 1);
     drop(connection);
 
     let path = database.clone();
-    let (store, thread) = StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
+    let (store, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
     let after = json!(0);
     for _ in 0..2 {
         let panels = campaign_panels(&store, "campaign", Some(&after)).await.unwrap();

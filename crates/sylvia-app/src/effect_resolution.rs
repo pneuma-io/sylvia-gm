@@ -11,11 +11,12 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::Json;
 use sylvia_domain::effects_file::{
-    step_starts, Component, EffectsFile, Filter, Palette, PaletteChoice, Recipe, SoundLayer, Sound, Step, StepAnchor,
-    Style, Waveform, When,
+    step_starts, Component, EffectsFile, Filter, Palette, PaletteChoice, Recipe, Sound, SoundLayer, Step,
+    StepAnchor, Style, Waveform, When,
 };
 use sylvia_engine::exec::effect_events::{
-    AreaFacts, ContactCue, EffectEvent, EffectPath, EffectPresentation, Outcome, ParamValue, Point, TargetAnchor,
+    AreaFacts, ContactCue, EffectEvent, EffectPath, EffectPresentation, Outcome, ParamValue, Point,
+    TargetAnchor,
 };
 
 /// How long a tracer stays after it arrives, as shots have always faded.
@@ -243,7 +244,11 @@ fn route(path: &EffectPath) -> (Vec<Point>, Vec<f64>) {
     route_fractions(path.origin, path.contacts.iter().map(|contact| contact.point), path.destination)
 }
 
-fn route_fractions(origin: Point, contacts: impl Iterator<Item = Point>, destination: Point) -> (Vec<Point>, Vec<f64>) {
+fn route_fractions(
+    origin: Point,
+    contacts: impl Iterator<Item = Point>,
+    destination: Point,
+) -> (Vec<Point>, Vec<f64>) {
     let mut points = vec![origin];
     points.extend(contacts);
     points.push(destination);
@@ -307,7 +312,10 @@ fn colors(choice: Option<&PaletteChoice>, file: &EffectsFile, event: &EffectEven
 }
 
 /// The steps a recipe plays, with its palette, size scale and sound changes (from `use`).
-fn recipe_parts<'f>(file: &'f EffectsFile, recipe: &'f Recipe) -> Option<(&'f [Step], Option<&'f PaletteChoice>, f64)> {
+fn recipe_parts<'f>(
+    file: &'f EffectsFile,
+    recipe: &'f Recipe,
+) -> Option<(&'f [Step], Option<&'f PaletteChoice>, f64)> {
     match &recipe.base {
         None => Some((&recipe.steps, recipe.palette.as_ref(), 1.0)),
         Some(base) => {
@@ -319,7 +327,12 @@ fn recipe_parts<'f>(file: &'f EffectsFile, recipe: &'f Recipe) -> Option<(&'f [S
 }
 
 /// One event's instances, or `None` when its recipe is not in the file.
-fn resolve_event(file: &EffectsFile, event: &EffectEvent, index: usize, card: &BTreeSet<String>) -> Option<Vec<EffectInstance>> {
+fn resolve_event(
+    file: &EffectsFile,
+    event: &EffectEvent,
+    index: usize,
+    card: &BTreeSet<String>,
+) -> Option<Vec<EffectInstance>> {
     let recipe = file.recipes.get(&event.recipe)?;
     let (steps, palette, size_scale) = recipe_parts(file, recipe)?;
     let palette = colors(palette, file, event);
@@ -339,7 +352,9 @@ fn resolve_event(file: &EffectsFile, event: &EffectEvent, index: usize, card: &B
             sound: sound_name.and_then(|name| file.sounds.get(name)).map(InstanceSound::of),
         };
         let found = step_instances(&look, event, path.as_ref(), along_path, card);
-        if step.anchor == StepAnchor::Path && matches!(step.component, Component::Projectile | Component::Beam) {
+        if step.anchor == StepAnchor::Path
+            && matches!(step.component, Component::Projectile | Component::Beam)
+        {
             along_path = Some((look.start_ms, step.travel_ms()));
         }
         instances.extend(found);
@@ -365,7 +380,8 @@ fn step_instances(
     let travelling = matches!(step.component, Component::Projectile | Component::Beam);
     let source = event.source.as_ref().map(|source| source.point);
     let start = look.start_ms;
-    let from_source = |end: Point| if travelling { source.map(|source| vec![source, end]) } else { Some(vec![end]) };
+    let from_source =
+        |end: Point| if travelling { source.map(|source| vec![source, end]) } else { Some(vec![end]) };
     let mut instances = Vec::new();
     match step.anchor {
         StepAnchor::Targets => {
@@ -394,7 +410,8 @@ fn step_instances(
             instances.extend(event.point.and_then(from_source).map(|points| look.instance(0, start, points)));
         }
         StepAnchor::Aim => {
-            instances.extend(event.aim_point.and_then(from_source).map(|points| look.instance(0, start, points)));
+            instances
+                .extend(event.aim_point.and_then(from_source).map(|points| look.instance(0, start, points)));
         }
         StepAnchor::Area => {
             if let Some(area) = &event.area {
@@ -426,7 +443,9 @@ fn step_instances(
             }
         }
         StepAnchor::PathContacts => {
-            let Some(((points, fractions), event_path)) = path.zip(event.path.as_ref()) else { return instances };
+            let Some(((points, fractions), event_path)) = path.zip(event.path.as_ref()) else {
+                return instances;
+            };
             if event_path.miss {
                 return instances;
             }
@@ -437,7 +456,9 @@ fn step_instances(
                 // Each contact plays when the projectile along the path reaches it.
                 let at = match along_path {
                     Some((path_start, travel)) => {
-                        path_start + (f64::from(travel) * fractions[number + 1]).round() as u32 + step.delay_ms
+                        path_start
+                            + (f64::from(travel) * fractions[number + 1]).round() as u32
+                            + step.delay_ms
                     }
                     None => start,
                 };
@@ -525,35 +546,37 @@ fn cue_name(cue: ContactCue) -> &'static str {
 /// contact as the tracer reaches it, in the cue's own colours, width and timing.
 fn shot_instances(cue: &ShotCue, index: usize) -> Vec<EffectInstance> {
     let style = &cue.style;
-    let (points, fractions) = route_fractions(cue.origin, cue.contacts.iter().map(|contact| contact.point), cue.destination);
+    let (points, fractions) =
+        route_fractions(cue.origin, cue.contacts.iter().map(|contact| contact.point), cue.destination);
     let (start, travel, impact) =
         (cue.delay_ms.round() as u32, style.travel_ms.round() as u32, style.impact_ms.round() as u32);
-    let base = |id: &str, component: Component, style_name: Style, at: u32, points: Vec<Point>| EffectInstance {
-        id: format!("s{index}.{id}"),
-        map_id: cue.map_id.clone(),
-        component,
-        style: style_name,
-        start_ms: at,
-        travel_ms: travel,
-        duration_ms: impact,
-        points,
-        heading: None,
-        area: None,
-        palette: Colors::single(&style.color),
-        color: None,
-        size: None,
-        width: Some(style.width),
-        curve: None,
-        arc: None,
-        count: None,
-        stagger_ms: None,
-        label: None,
-        outcome: None,
-        intensity: None,
-        cue: None,
-        sound: None,
-        sound_ms: 0,
-    };
+    let base =
+        |id: &str, component: Component, style_name: Style, at: u32, points: Vec<Point>| EffectInstance {
+            id: format!("s{index}.{id}"),
+            map_id: cue.map_id.clone(),
+            component,
+            style: style_name,
+            start_ms: at,
+            travel_ms: travel,
+            duration_ms: impact,
+            points,
+            heading: None,
+            area: None,
+            palette: Colors::single(&style.color),
+            color: None,
+            size: None,
+            width: Some(style.width),
+            curve: None,
+            arc: None,
+            count: None,
+            stagger_ms: None,
+            label: None,
+            outcome: None,
+            intensity: None,
+            cue: None,
+            sound: None,
+            sound_ms: 0,
+        };
     let mut muzzle = base("0", Component::Impact, Style::Muzzle, start, vec![cue.origin]);
     muzzle.heading = Some(minus(points[1], points[0]));
     muzzle.duration_ms = travel + impact;
@@ -630,8 +653,16 @@ pub fn resolve_action_effects(
                         Some(instances) => resolved.effects.extend(instances),
                         None => {
                             resolved.unavailable = true;
-                            let code = if file.is_some() { "effect_recipe_unknown" } else { "effects_file_unreadable" };
-                            resolved.problems.push(EffectProblem::new(Some(index), Some(&event.recipe), code));
+                            let code = if file.is_some() {
+                                "effect_recipe_unknown"
+                            } else {
+                                "effects_file_unreadable"
+                            };
+                            resolved.problems.push(EffectProblem::new(
+                                Some(index),
+                                Some(&event.recipe),
+                                code,
+                            ));
                         }
                     }
                 }
@@ -656,5 +687,6 @@ pub fn resolve_action_effects(
     }
     // Nothing to draw, report or log is no record at all, so a step about something hidden can't
     // be told from no step. The page gets only records that draw something or are unavailable.
-    (resolved.unavailable || !resolved.effects.is_empty() || !resolved.problems.is_empty()).then_some(resolved)
+    (resolved.unavailable || !resolved.effects.is_empty() || !resolved.problems.is_empty())
+        .then_some(resolved)
 }
