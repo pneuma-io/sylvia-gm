@@ -387,13 +387,23 @@ fn summary(tool: &JsonMap) -> String {
 }
 
 /// The appended definitions of mechanics first offered at this step, and which of them are
-/// defined in full (the rest are listed, read on demand).
-pub fn definitions_record(tools: &[JsonMap], names: &MechanicNames) -> DomainResult<(String, Vec<String>)> {
+/// defined in full (the rest are listed, read on demand). The mechanics in `carried` (name and the
+/// definition a read gave) are defined in full as they were read.
+pub fn definitions_record(
+    tools: &[JsonMap],
+    names: &MechanicNames,
+    carried: &[(String, String)],
+) -> DomainResult<(String, Vec<String>)> {
     let mut full = Vec::new();
     let mut listed = Vec::new();
     let mut defined = Vec::new();
     for tool in tools {
         let short = names.short(&tool_name(tool));
+        if let Some((name, text)) = carried.iter().find(|(name, _)| *name == tool_name(tool)) {
+            full.push(text.clone());
+            defined.push(name.clone());
+            continue;
+        }
         let text = compact_definition(tool, Some(&short))?;
         if text.chars().count() <= INLINE_LIMIT {
             full.push(text);
@@ -439,6 +449,20 @@ pub fn unread_refusal(tool: &JsonMap, short: &str) -> DomainResult<JsonMap> {
         .into(),
     );
     Ok(refusal)
+}
+
+/// The short name a tool result message gave the definition of, and that definition.
+pub fn definition_in_result(message: &Json) -> CodedResult<Option<(String, String)>> {
+    let Some(content) = message.get("content").and_then(Json::as_str) else {
+        return Ok(None);
+    };
+    if message.get("role").and_then(Json::as_str) != Some("tool") || !content.contains(DEFINED_KEY) {
+        return Ok(None);
+    }
+    let Some(value) = loads(content)? else { return Ok(None) };
+    let short = value.get(DEFINED_KEY).and_then(Json::as_str);
+    let text = value.get("definition").and_then(Json::as_str);
+    Ok(short.zip(text).map(|(short, text)| (short.to_owned(), text.to_owned())))
 }
 
 /// The short name a tool result gave the definition of.

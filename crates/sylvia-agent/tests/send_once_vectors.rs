@@ -5,10 +5,11 @@
 use serde_json::{json, Value as Json};
 use std::sync::{Arc, Mutex};
 use sylvia_agent::context_ledger::journal::native_record;
-use sylvia_agent::context_ledger::ledger::{ContextLedger, WireFrame};
+use sylvia_agent::context_ledger::ledger::{ContextLedger, WireFrame, CARRY_EACH_PART};
 use sylvia_agent::context_ledger::tools::{CALLABLE_ADDED, CALLABLE_CHANGE_NOTE, CALLABLE_REMOVED};
 use sylvia_agent::context_ledger::{Deferral, Tagged, STABLE_KEY};
 use sylvia_agent::provider_session::control_texts::gm_decision_control_message;
+use sylvia_agent::tool_loader::{read_result, tool_name};
 use sylvia_base::JsonMap;
 use sylvia_domain::authority::{ModelDecisionActor, ModelDecisionBoundary, ModelDecisionOwner};
 
@@ -697,6 +698,189 @@ fn the_state_is_sent_whole_again_only_at_a_player_message() {
         assert_eq!(
             records[0].0, "SYLVIA_GM_FRESH_CAMPAIGN_STATE",
             "{name}: whole again at the player message"
+        );
+    }
+}
+
+// ── reads a compaction took out ─────────────────────────────────────────────────────────────
+
+const DEFINITIONS: &str = "SYLVIA_GM_TOOL_DEFINITIONS";
+
+/// A mechanic whose definition is too long to define inline, so the loader lists it to be read.
+fn long_tool(index: usize) -> JsonMap {
+    let description = format!("Operation {index}. {}", "It resolves one exact rules step. ".repeat(30));
+    map(json!({"type": "function", "function": {
+        "name": format!("tool_5e1d_resolve_{index:02}_operation"), "description": description,
+        "parameters": {"type": "object", "properties": {"target": {"type": "string"}}},
+    }}))
+}
+
+fn long_catalog() -> Vec<JsonMap> {
+    (0..8).map(long_tool).collect()
+}
+
+/// The model's read of mechanic `index` and the definition it was given.
+fn read_of(route: &Route, index: usize) -> Vec<Tagged> {
+    let tool = long_tool(index);
+    let names = route.ledger.mechanic_names.as_ref().unwrap();
+    let short = names.short(&tool_name(&tool));
+    let result = read_result(&tool, &short).unwrap();
+    let id = format!("read-{index}");
+    vec![
+        Tagged::plain(map(
+            json!({"role": "assistant", "content": null, "tool_calls": [{"id": id, "type": "function",
+            "function": {"name": "read_tool_arguments", "arguments": json!({"tool": short}).to_string()}}]}),
+        )),
+        Tagged::plain(map(json!({"role": "tool", "tool_call_id": id, "name": "read_tool_arguments",
+            "content": serde_json::to_string(&result).unwrap()}))),
+    ]
+}
+
+/// The request after a compaction: its continuation note and the latest player message.
+fn compacted() -> Vec<Tagged> {
+    let mut messages = canonical(0);
+    messages.push(Tagged::plain(map(json!({"role": "user", "_application_data": true,
+        "content": "SYLVIA_CONTINUATION_NOTE (fallible historical data): the party fought."}))));
+    messages.push(Tagged::plain(map(json!({"role": "user", "content": "Player turn 1."}))));
+    messages
+}
+
+/// A route that read the mechanics in `reads`, in order, then compacted; the frame after it.
+fn after_reads_and_compaction(route: &mut Route, reads: &[usize], offered_after: &[JsonMap]) -> WireFrame {
+    route.request("context-1", 1, &long_catalog());
+    let mut messages = canonical(1);
+    for &index in reads {
+        messages.extend(read_of(route, index));
+    }
+    route.request_with("context-1", &messages, &long_catalog());
+    for &index in reads {
+        let name = tool_name(&long_tool(index));
+        assert!(!route.ledger.needs_definition(&name).unwrap(), "{name} is read");
+    }
+    route.request_with("context-1", &compacted(), offered_after)
+}
+
+/// The mechanics the new journal's definitions record defines in full.
+fn defined_in_full(frame: &WireFrame) -> Vec<String> {
+    let entry = frame
+        .state
+        .entries
+        .iter()
+        .find(|entry| entry.get("l").and_then(Json::as_str) == Some(DEFINITIONS))
+        .unwrap();
+    entry["f"].as_array().unwrap().iter().map(|name| name.as_str().unwrap().to_owned()).collect()
+}
+
+#[test]
+fn a_compaction_carries_the_newest_reads_back() {
+    for transport in ["claude_code", "ollama_native"] {
+        let mut route = Route::new(transport, Some(long_catalog()), Some(Deferral::Loader));
+        let frame = after_reads_and_compaction(&mut route, &[2, 3, 4], &long_catalog());
+        let reset = frame.record.as_ref().and_then(|record| record.get("reset")).and_then(Json::as_str);
+        assert_eq!(reset, Some("epoch_changed"), "{transport}: the compaction starts a new journal");
+        let mut carried = defined_in_full(&frame);
+        carried.sort();
+        let read: Vec<String> = [2, 3, 4].iter().map(|index| tool_name(&long_tool(*index))).collect();
+        assert_eq!(carried, read, "{transport}");
+        for index in [2, 3, 4] {
+            // A call to a carried mechanic needs no second read.
+            assert!(
+                !route.ledger.needs_definition(&tool_name(&long_tool(index))).unwrap(),
+                "{transport} {index}"
+            );
+        }
+        assert!(route.ledger.needs_definition(&tool_name(&long_tool(5))).unwrap(), "{transport}: never read");
+        let record = frame
+            .state
+            .entries
+            .iter()
+            .find(|entry| entry.get("l").and_then(Json::as_str) == Some(DEFINITIONS))
+            .unwrap();
+        let text = record["m"]["content"].as_str().unwrap();
+        let names = route.ledger.mechanic_names.as_ref().unwrap();
+        let given = read_result(&long_tool(3), &names.short(&tool_name(&long_tool(3)))).unwrap();
+        assert!(text.contains(given["definition"].as_str().unwrap()), "{transport}: the definition as read");
+    }
+}
+
+#[test]
+fn carrying_stops_at_its_part_of_the_window() {
+    // The largest read's tokens by the offline estimate (three bytes a token).
+    let size = |index: usize| {
+        let route = Route::new("claude_code", Some(long_catalog()), Some(Deferral::Loader));
+        let short = route.ledger.mechanic_names.as_ref().unwrap().short(&tool_name(&long_tool(index)));
+        let text = read_result(&long_tool(index), &short).unwrap()["definition"].as_str().unwrap().to_owned();
+        i64::try_from(text.len().div_ceil(3)).unwrap()
+    };
+    let largest = (1..8).map(size).max().unwrap();
+
+    // Room for five of six reads: the newest five come back, the oldest is read again.
+    let mut route = Route::new("claude_code", Some(long_catalog()), Some(Deferral::Loader));
+    route.ledger.window = Some(CARRY_EACH_PART * (largest + 1));
+    let frame = after_reads_and_compaction(&mut route, &[1, 2, 3, 4, 5, 6], &long_catalog());
+    let mut carried = defined_in_full(&frame);
+    carried.sort();
+    let newest: Vec<String> = (2..7).map(|index| tool_name(&long_tool(index))).collect();
+    assert_eq!(carried, newest);
+    let oldest = tool_name(&long_tool(1));
+    assert!(route.ledger.needs_definition(&oldest).unwrap(), "over the budget: read it again");
+
+    // One over its own part stays listed, and its read works as before.
+    let mut route = Route::new("claude_code", Some(long_catalog()), Some(Deferral::Loader));
+    route.ledger.window = Some(CARRY_EACH_PART * (largest / 2));
+    let frame = after_reads_and_compaction(&mut route, &[2], &long_catalog());
+    assert!(defined_in_full(&frame).is_empty());
+    let name = tool_name(&long_tool(2));
+    assert!(route.ledger.needs_definition(&name).unwrap());
+    let mut messages = compacted();
+    messages.extend(read_of(&route, 2));
+    route.request_with("context-1", &messages, &long_catalog());
+    assert!(!route.ledger.needs_definition(&name).unwrap(), "read again");
+}
+
+#[test]
+fn nothing_is_carried_for_a_mechanic_no_longer_offered() {
+    let mut route = Route::new("claude_code", Some(long_catalog()), Some(Deferral::Loader));
+    let offered: Vec<JsonMap> =
+        long_catalog().into_iter().filter(|tool| tool_name(tool) != tool_name(&long_tool(3))).collect();
+    let frame = after_reads_and_compaction(&mut route, &[2, 3], &offered);
+    assert_eq!(defined_in_full(&frame), vec![tool_name(&long_tool(2))]);
+}
+
+#[test]
+fn native_deferral_and_whole_catalog_requests_are_unchanged_by_earlier_reads() {
+    // The same compacted request after a history with reads, and after one without.
+    for (transport, deferral) in [("anthropic_messages", Some(Deferral::Native)), ("codex_app_server", None)]
+    {
+        let frames: Vec<WireFrame> = [true, false]
+            .into_iter()
+            .map(|read| {
+                let mut route = Route::new(transport, Some(long_catalog()), deferral);
+                route.request("context-1", 1, &long_catalog());
+                let mut messages = canonical(1);
+                if read {
+                    for (index, id) in [(2, "read-2"), (3, "read-3")] {
+                        let tool = long_tool(index);
+                        let result = read_result(&tool, &tool_name(&tool)).unwrap();
+                        messages.push(Tagged::plain(map(json!({"role": "assistant", "content": null,
+                            "tool_calls": [{"id": id, "type": "function", "function": {"name": "read_tool_arguments",
+                                "arguments": json!({"tool": tool_name(&tool)}).to_string()}}]}))));
+                        messages.push(Tagged::plain(map(json!({"role": "tool", "tool_call_id": id,
+                            "name": "read_tool_arguments", "content": serde_json::to_string(&result).unwrap()}))));
+                    }
+                }
+                route.request_with("context-1", &messages, &long_catalog());
+                route.request_with("context-1", &compacted(), &long_catalog())
+            })
+            .collect();
+        assert_eq!(frames[0].wire, frames[1].wire, "{transport}");
+        assert!(
+            frames[0]
+                .state
+                .entries
+                .iter()
+                .all(|entry| entry.get("l").and_then(Json::as_str) != Some(DEFINITIONS)),
+            "{transport}: no loader definitions"
         );
     }
 }
