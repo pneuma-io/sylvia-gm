@@ -92,3 +92,92 @@ fn repeated_library_reads_reuse_validation_and_return_owned_choices() {
     assert_eq!(bundled.bundled_campaign_content_catalog().unwrap(), expected);
     assert_eq!(bundled.bundled_rift_authority().unwrap(), &expected_authority);
 }
+
+/// Every ready-made character Sylvia ships (the Rift party template, the ready campaigns' parties,
+/// the SRD starters and the Plans' authored Character Files) starts with a usable active weapon
+/// set (#952): its main hand is a carried weapon of the set's kind, its off hand is empty, a
+/// carried shield beside a one-handed weapon, or the same two-handed weapon, and a ranged set has
+/// ammunition. A filled inactive set obeys the same rules.
+#[test]
+fn every_shipped_ready_made_character_has_a_usable_active_weapon_set() {
+    let root = repository();
+    let read = |path: PathBuf| -> Json {
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap_or_else(|error| {
+            panic!("{} is not JSON: {error}", path.display());
+        })
+    };
+    let catalog = read(root.join("rulesets/srd-lite/content/weapon-catalog.source.json"));
+    let weapons = catalog["weapons"].as_object().expect("the weapon catalogue");
+
+    let campaign = root.join("app-data").join("campaign");
+    let mut characters: Vec<(String, Json)> = Vec::new();
+    for (index, character) in read(campaign.join("the-rift-awakening.json"))["player_archetypes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        characters.push((format!("the Rift party template {index}"), character.clone()));
+    }
+    for ready in read(campaign.join("ready-campaigns.json"))["campaigns"].as_array().unwrap() {
+        for member in ready["party"].as_array().unwrap() {
+            if let Some(character) = member.get("character") {
+                characters.push((format!("ready campaign {}", ready["id"]), character.clone()));
+            }
+        }
+    }
+    for (index, character) in read(campaign.join("srd-starters.json")).as_array().unwrap().iter().enumerate() {
+        characters.push((format!("SRD starter {index} ({})", character["id"]), character.clone()));
+    }
+    for plan in std::fs::read_dir(root.join("campaign-plans")).unwrap() {
+        let files = plan.unwrap().path().join("setting-files").join("characters");
+        let Ok(entries) = std::fs::read_dir(&files) else { continue };
+        for entry in entries {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|extension| extension == "json") {
+                let character = read(path.clone());
+                // A Character File for another Ruleset (Riichi Mahjong's table seat) has no weapons.
+                if character["entity_state"].get("inventory").is_some() {
+                    characters.push((path.display().to_string(), character));
+                }
+            }
+        }
+    }
+    assert!(characters.len() >= 20, "the shipped ready-made characters were found");
+
+    for (label, character) in &characters {
+        let state = &character["entity_state"];
+        let sets = &state["weapon_sets"];
+        let inventory: Vec<&str> =
+            state["inventory"].as_array().unwrap().iter().filter_map(Json::as_str).collect();
+        let active = sets["active_set"].as_str().unwrap_or_else(|| panic!("{label} has no active weapon set"));
+        assert!(matches!(active, "melee" | "ranged"), "{label}: active set {active}");
+        assert!(sets[active]["main_hand"].is_string(), "{label}: the active {active} set is empty");
+        for kind in ["melee", "ranged"] {
+            let Some(main) = sets[kind]["main_hand"].as_str() else {
+                assert!(sets[kind]["off_hand"].is_null(), "{label}: an off hand without a main hand");
+                continue;
+            };
+            let weapon = weapons.get(main).unwrap_or_else(|| panic!("{label}: {main} is not a weapon"));
+            assert_eq!(weapon["kind"], kind, "{label}: {main} in the {kind} set");
+            assert!(inventory.contains(&main), "{label}: {main} is not carried");
+            let two_handed = weapon["properties"].as_array().unwrap().iter().any(|item| item == "two_handed");
+            match sets[kind]["off_hand"].as_str() {
+                None => assert!(!two_handed, "{label}: two-handed {main} with an empty off hand"),
+                Some(off) if off == main && two_handed => {}
+                Some("shield") => {
+                    assert!(kind == "melee" && !two_handed, "{label}: a shield beside {main}");
+                    assert!(inventory.contains(&"shield"), "{label}: the shield is not carried");
+                }
+                Some(off) => {
+                    assert!(!two_handed, "{label}: {off} beside two-handed {main}");
+                    assert!(inventory.contains(&off), "{label}: {off} is not carried");
+                }
+            }
+            if let Some(ammunition) = weapon["ammunition_type"].as_str() {
+                let count = state["ammunition"][ammunition].as_i64().unwrap_or(0);
+                assert!(count > 0, "{label}: {main} has no {ammunition}");
+            }
+        }
+    }
+}

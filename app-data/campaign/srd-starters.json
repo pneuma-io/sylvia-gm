@@ -108,8 +108,8 @@
           "off_hand": "greataxe"
         },
         "ranged": {
-          "main_hand": null,
-          "off_hand": null
+          "main_hand": "shortbow",
+          "off_hand": "shortbow"
         }
       },
       "ammunition": {
@@ -789,8 +789,8 @@
           "off_hand": "greatsword"
         },
         "ranged": {
-          "main_hand": null,
-          "off_hand": null
+          "main_hand": "shortbow",
+          "off_hand": "shortbow"
         }
       },
       "ammunition": {
@@ -907,8 +907,8 @@
           "off_hand": null
         },
         "ranged": {
-          "main_hand": null,
-          "off_hand": null
+          "main_hand": "shortbow",
+          "off_hand": "shortbow"
         }
       },
       "ammunition": {
@@ -1068,8 +1068,8 @@
           "off_hand": "shield"
         },
         "ranged": {
-          "main_hand": null,
-          "off_hand": null
+          "main_hand": "shortbow",
+          "off_hand": "shortbow"
         }
       },
       "ammunition": {

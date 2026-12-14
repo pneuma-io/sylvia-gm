@@ -429,8 +429,8 @@
                   "off_hand": "greatsword"
                 },
                 "ranged": {
-                  "main_hand": null,
-                  "off_hand": null
+                  "main_hand": "shortbow",
+                  "off_hand": "shortbow"
                 }
               },
               "worn_armor": {
@@ -1086,8 +1086,8 @@
                   "off_hand": "greatsword"
                 },
                 "ranged": {
-                  "main_hand": null,
-                  "off_hand": null
+                  "main_hand": "shortbow",
+                  "off_hand": "shortbow"
                 }
               },
               "worn_armor": {
@@ -1747,8 +1747,8 @@
                   "off_hand": "greatsword"
                 },
                 "ranged": {
-                  "main_hand": null,
-                  "off_hand": null
+                  "main_hand": "shortbow",
+                  "off_hand": "shortbow"
                 }
               },
               "worn_armor": {
