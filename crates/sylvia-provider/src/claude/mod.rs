@@ -29,9 +29,9 @@ use crate::types::{
 use futures_util::StreamExt;
 use process::{
     continuation, documented_context_window, find_runtime, kept_processes, native_environment,
-    process_setting, runtime_version, ClaudeConnection, ContinuationError, ContinuationMismatch, Delivery,
+    process_setting, step_version, ClaudeConnection, ContinuationError, ContinuationMismatch, Delivery,
     KeptProcess, KeptState, RuntimeEvent, DOCUMENTED_CONTEXT_WINDOW_AT, KEPT_SESSION, PERSISTENT,
-    PROCESS_SWITCH,
+    PROCESS_SWITCH, VERSION_CHECK_LIMIT,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -49,6 +49,10 @@ use transcript::{
 
 /// The context ledger's continue record text, which a kept process may skip.
 pub const CONTINUE_RECORD_TEXT: &str = "SYLVIA_GM_CONTINUE (application invocation, not player speech): Continue the response to the saved Sylvia conversation, using the committed tool results above.";
+
+/// The runtime log's code for a tool result Claude Code would save to a file instead of giving
+/// it to the GM.
+pub const RESULT_OVER_LIMIT: &str = "provider_result_over_limit";
 
 /// Session ids of steps running in this process, by runtime home (kept out of the sweep).
 fn active_steps() -> &'static Mutex<BTreeMap<PathBuf, BTreeSet<String>>> {
@@ -522,6 +526,29 @@ impl ClaudeProvider {
         .await;
     }
 
+    /// A waiting call's answer longer than Claude Code takes as text even at the declared
+    /// maximum: Claude Code saves it to a file the GM cannot read. It is still sent, and never
+    /// silently: the Audit gets the call and the size, the runtime log a `provider_warning`
+    ///.
+    async fn note_result_over_limit(&self, pending: &Json, content: Option<&Json>, is_error: Option<&Json>) {
+        let Some(characters) = transcript::result_characters(content, is_error) else { return };
+        if characters <= transcript::MAX_RESULT_SIZE_CHARS {
+            return;
+        }
+        let params = pending
+            .get("request")
+            .and_then(|request| request.get("message"))
+            .and_then(|message| message.get("params"));
+        let tool = params.and_then(|params| params.get("name")).cloned().unwrap_or(Json::Null);
+        let params = serde_json::json!({
+            "tool": tool,
+            "characters": characters,
+            "limit": transcript::MAX_RESULT_SIZE_CHARS,
+        });
+        self.audit(object(vec![("method", text("claude/result_over_limit")), ("params", params)])).await;
+        crate::log::warning_code(RESULT_OVER_LIMIT);
+    }
+
     async fn audit_failure(&self, plan: &mut KeepPlan, error: &ProviderError) {
         plan.reuse.insert("kept".into(), Json::Bool(false));
         plan.reuse.insert("failure".into(), text(failure_code(Some(error), false)));
@@ -644,6 +671,7 @@ impl ClaudeProvider {
                     let pending = Json::Object(state.pending.clone().unwrap_or_default());
                     self.audit_continued(Json::Object(object(vec![("tool_result", Json::Object(payload.clone()))])), searching)
                         .await;
+                    self.note_result_over_limit(&pending, payload.get("content"), payload.get("isError")).await;
                     let request_id = pending.get("request_id").cloned().ok_or_else(|| local("'request_id'"))?;
                     let message_id = pending
                         .get("request")
@@ -746,10 +774,13 @@ impl ClaudeProvider {
             return Err(ProviderError::new(
                 ErrorKind::Connection,
                 "Set up Claude Code for Sylvia in Settings > Accounts, then try again.",
-            ));
+            )
+            .at_local_runtime());
         };
+        // Once per unchanged executable, not before every step; a check that does not answer in
+        // time is not a connection failure, so the step goes ahead and the start decides.
         let (checked, home) = (executable.clone(), self.home.clone());
-        tokio::task::spawn_blocking(move || runtime_version(&checked, &home))
+        tokio::task::spawn_blocking(move || step_version(&checked, &home, VERSION_CHECK_LIMIT))
             .await
             .map_err(|error| local(error.to_string()))??;
         std::fs::create_dir_all(&self.home).map_err(|error| local(error.to_string()))?;
@@ -1286,7 +1317,9 @@ impl ClaudeProvider {
                             "capabilities": {"tools": {}},
                             "serverInfo": {"name": "sylvia", "version": "1"},
                         }),
-                        Some("tools/list") => serde_json::json!({"tools": step.tools}),
+                        Some("tools/list") => {
+                            serde_json::json!({"tools": transcript::listed_tools(&step.tools)})
+                        }
                         Some("notifications/initialized" | "ping") => Json::Object(JsonMap::new()),
                         _ => {
                             hashable(&method)?;
@@ -1653,12 +1686,10 @@ impl ClaudeProvider {
         let Some(call_id) = call_id.filter(|id| !id.is_empty()) else { return };
         let (config, session_id, call_id) =
             (session.config.to_owned(), session.session_id.to_owned(), call_id.to_owned());
-        let (final_id, requests) = if step.searches.is_empty() {
-            (None, None)
-        } else {
-            // The ToolSearch rounds after the answer are replayed with it.
-            (step.final_message_id.clone(), Some(step.searches.len() + 1))
-        };
+        // The ToolSearch rounds after the answer are replayed with it.
+        let beside = step.not_kept == Some("search_beside_call");
+        let requests = transcript::answer_requests(step.searches.len(), beside);
+        let final_id = requests.and(step.final_message_id.clone());
         let result = tokio::task::spawn_blocking(move || {
             collect_answer(&config, &session_id, &call_id, 2.0, final_id.as_deref(), requests)
         })

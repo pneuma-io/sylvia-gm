@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::claude::process;
-use sylvia_provider::claude::transcript::{with_native_route, NativeCollection, NativeRoute};
-use sylvia_provider::claude::ClaudeProvider;
+use sylvia_provider::claude::transcript::{self, with_native_route, NativeCollection, NativeRoute};
+use sylvia_provider::claude::{ClaudeProvider, RESULT_OVER_LIMIT};
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::provider::BoxFuture;
 use sylvia_provider::runtime_process::resolve_path;
@@ -70,6 +70,10 @@ fn stand_in(arguments: &[String]) -> i32 {
         .map(|position| arguments[position + 1].clone());
     let mut received = 0;
     let mut prompt = Json::Null;
+    // With `claude-code-limits` in the home, the stand-in also applies Claude Code's documented
+    // rule for MCP text results and writes what the model would get to
+    // `claude-code-saw.jsonl`.
+    let limits = ClaudeCodeLimits::new(&home);
     let stdin = std::io::stdin();
     let mut lines = stdin.lock();
     let mut read_line = |received: &mut usize, prompt: &mut Json| -> bool {
@@ -80,6 +84,7 @@ fn stand_in(arguments: &[String]) -> i32 {
         let message = json::loads(&line).unwrap();
         *received += 1;
         log(json!({"stdin": message}));
+        limits.received(&message);
         if message.get("type").and_then(Json::as_str) == Some("user") {
             *prompt = message.get("message").cloned().unwrap_or(Json::Null);
         }
@@ -96,6 +101,7 @@ fn stand_in(arguments: &[String]) -> i32 {
                 }
             }
         } else if let Some(event) = item.get("emit") {
+            limits.sent(event);
             let mut out = stdout.lock();
             out.write_all(format!("{}\n", json::dumps(event, Dump::DEFAULT)).as_bytes()).unwrap();
             out.flush().unwrap();
@@ -118,6 +124,65 @@ fn stand_in(arguments: &[String]) -> i32 {
     }
     while read_line(&mut received, &mut prompt) {}
     0
+}
+
+/// Claude Code's rule for an MCP tool's successful text result, as its documentation states it
+/// ("MCP output limits and warnings"): longer than the tool's `anthropic/maxResultSizeChars`
+/// (at most 500,000), or than 50,000 characters for a tool that declares none, and the result is
+/// saved to a file and the model gets a notice naming the file.
+struct ClaudeCodeLimits {
+    saw: Option<PathBuf>,
+    declared: std::cell::RefCell<std::collections::BTreeMap<String, u64>>,
+    calling: std::cell::RefCell<Option<String>>,
+}
+
+impl ClaudeCodeLimits {
+    fn new(home: &Path) -> Self {
+        Self {
+            saw: home.join("claude-code-limits").exists().then(|| home.join("claude-code-saw.jsonl")),
+            declared: Default::default(),
+            calling: Default::default(),
+        }
+    }
+
+    /// A call the stand-in makes.
+    fn sent(&self, event: &Value) {
+        if let Some(name) = event
+            .pointer("/request/message")
+            .filter(|message| message["method"] == "tools/call")
+            .and_then(|message| message.pointer("/params/name"))
+            .and_then(Value::as_str)
+        {
+            *self.calling.borrow_mut() = Some(name.to_owned());
+        }
+    }
+
+    /// Sylvia's answers: a tool list sets each tool's limit; a call's result is judged.
+    fn received(&self, message: &Value) {
+        let Some(saw) = &self.saw else { return };
+        let Some(result) = message.pointer("/response/response/mcp_response/result") else { return };
+        if let Some(tools) = result.get("tools").and_then(Value::as_array) {
+            for tool in tools {
+                let declared = tool.pointer("/_meta/anthropic~1maxResultSizeChars").and_then(Value::as_u64);
+                if let (Some(name), Some(declared)) = (tool["name"].as_str(), declared) {
+                    self.declared.borrow_mut().insert(name.to_owned(), declared.min(500_000));
+                }
+            }
+            return;
+        }
+        let Some(content) = result.get("content").and_then(Value::as_array) else { return };
+        let characters: usize = content
+            .iter()
+            .filter(|block| block["type"] == "text")
+            .map(|block| block["text"].as_str().unwrap_or_default().encode_utf16().count())
+            .sum();
+        let tool = self.calling.borrow().clone().unwrap_or_default();
+        let limit = self.declared.borrow().get(&tool).copied().unwrap_or(50_000);
+        let sees = if characters as u64 > limit { "file_notice" } else { "text" };
+        let mut file = std::fs::OpenOptions::new().create(true).append(true).open(saw).unwrap();
+        let line = json!({"tool": tool, "characters": characters, "limit": limit, "model_gets": sees});
+        file.write_all(format!("{line}\n").as_bytes()).unwrap();
+    }
 }
 
 // ── The provider runs ────────────────────────────────────────────────────────────────────
@@ -247,6 +312,48 @@ fn normalise(value: &Value, home: &str) -> Value {
     }
 }
 
+/// Every `tools/list` Sylvia answers declares Claude Code's `anthropic/maxResultSizeChars` at its
+/// maximum; the recorded vectors predate the key. Checks the key on each tool listed in `log`
+/// (the stand-in's stdin), removes it so the rest compares with the record, and returns how many
+/// lists there were.
+fn listed_result_size(log: &mut Value) -> usize {
+    let mut lists = 0;
+    for entry in log.as_array_mut().unwrap() {
+        let Some(tools) = entry
+            .pointer_mut("/stdin/response/response/mcp_response/result/tools")
+            .and_then(Value::as_array_mut)
+        else {
+            continue;
+        };
+        lists += 1;
+        for tool in tools {
+            let emptied = {
+                let meta =
+                    tool.get_mut("_meta").and_then(Value::as_object_mut).expect("a listed tool has _meta");
+                assert_eq!(
+                    meta.remove(transcript::MAX_RESULT_SIZE),
+                    Some(json!(transcript::MAX_RESULT_SIZE_CHARS)),
+                    "a listed tool declares its result size"
+                );
+                meta.is_empty()
+            };
+            if emptied {
+                tool.as_object_mut().unwrap().remove("_meta");
+            }
+        }
+    }
+    lists
+}
+
+/// How many `tools/list` answers a recorded stdin log holds.
+fn tool_lists(log: &Value) -> usize {
+    log.as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry.pointer("/stdin/response/response/mcp_response/result/tools").is_some())
+        .count()
+}
+
 fn dumps(value: &Value) -> String {
     json::dumps(value, Dump::DEFAULT)
 }
@@ -323,7 +430,7 @@ async fn run_case(case: &Value, now: &str) {
     let log_text = std::fs::read_to_string(home.join("standin-log.jsonl")).unwrap_or_default();
     let log: Vec<Value> = log_text.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
     let home_text = home.to_string_lossy().into_owned();
-    let ours = normalise(
+    let mut ours = normalise(
         &json!({"steps": steps, "audits": *recorder.events.lock().unwrap(), "log": log}),
         &home_text,
     );
@@ -337,6 +444,8 @@ async fn run_case(case: &Value, now: &str) {
             }
         }
     }
+    let listed = listed_result_size(&mut ours["log"]);
+    assert_eq!(listed, tool_lists(&theirs["log"]), "{name}: tools/list answers");
     for (index, (a, b)) in
         ours["steps"].as_array().unwrap().iter().zip(theirs["steps"].as_array().unwrap()).enumerate()
     {
@@ -397,6 +506,140 @@ async fn dropped_step(case: &Value, now: &str) {
     println!("case dropped-step ... ok");
 }
 
+/// a `claude --version` that takes longer than the check's limit does not end the step as
+/// "could not connect"; the step goes ahead and the stand-in answers it.
+async fn slow_version_check(case: &Value, now: &str) {
+    let home = resolve_path(&folder("slow-version")).join("claude-runtime");
+    let install = home.join("install").join("2.1.322");
+    std::fs::create_dir_all(&install).unwrap();
+    std::fs::copy(std::env::current_exe().unwrap(), install.join(process::executable_name())).unwrap();
+    std::fs::write(home.join("standin.json"), json!({"runs": case["runs"]}).to_string()).unwrap();
+    std::fs::create_dir_all(home.join("profile")).unwrap();
+    let over_limit = process::VERSION_CHECK_LIMIT + std::time::Duration::from_secs(2);
+    std::fs::write(home.join("profile").join("version-delay-ms"), over_limit.as_millis().to_string())
+        .unwrap();
+    let mut model =
+        ModelInfo::new("claude_runtime/claude-opus-5-5", "Opus", "Claude", "claude_runtime", "subscription");
+    model.transport = transport::CLAUDE_CODE.into();
+    let clock = now.to_owned();
+    let provider =
+        ClaudeProvider::new(&home, model).with_ids(Box::new(|| [9; 16]), Box::new(move || clock.clone()));
+    let spec = &case["steps_in"][0];
+    let mut request = ProviderRequest::new(spec["messages"].as_array().unwrap().clone());
+    request.tools = spec["tools"].as_array().cloned();
+    let mut stream = provider.generate_stream(request);
+    let mut content = String::new();
+    while let Some(item) = futures_util::StreamExt::next(&mut stream).await {
+        match item {
+            Ok(chunk) => content.push_str(&chunk.content),
+            Err(failure) => panic!("the slow version check ended the step: {}", failure.message),
+        }
+    }
+    drop(stream);
+    provider.close().await;
+    assert!(!content.is_empty(), "the step answered");
+    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+    println!("case slow-version-check ... ok");
+}
+
+/// The coded warnings this process sent to the runtime log's sink.
+fn warnings() -> &'static Mutex<Vec<String>> {
+    static WARNINGS: std::sync::OnceLock<Mutex<Vec<String>>> = std::sync::OnceLock::new();
+    WARNINGS.get_or_init(|| {
+        sylvia_provider::log::set_warning_sink(Arc::new(|code: &str| {
+            warnings().lock().unwrap().push(code.to_owned());
+        }));
+        Mutex::default()
+    })
+}
+
+/// the `kept-answer` case with a tool result of `characters` characters, answered in place
+/// by the kept process. Returns what the stand-in, applying Claude Code's rule, says the model
+/// got, and the provider's audits.
+async fn large_answer(case: &Value, now: &str, characters: usize) -> (Vec<Value>, Vec<Value>) {
+    let home = resolve_path(&folder(&format!("large-answer-{characters}"))).join("claude-runtime");
+    let install = home.join("install").join("2.1.322");
+    std::fs::create_dir_all(&install).unwrap();
+    std::fs::copy(std::env::current_exe().unwrap(), install.join(process::executable_name())).unwrap();
+    std::fs::write(home.join("standin.json"), json!({"runs": case["runs"]}).to_string()).unwrap();
+    std::fs::write(home.join("claude-code-limits"), "").unwrap();
+    let mut steps_in = case["steps_in"].as_array().unwrap().clone();
+    let result = steps_in[1]["messages"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|message| message["role"] == "tool")
+        .expect("the case answers a call");
+    result["content"] = json!("x".repeat(characters));
+    let mut model =
+        ModelInfo::new("claude_runtime/claude-opus-5-5", "Opus", "Claude", "claude_runtime", "subscription");
+    model.transport = transport::CLAUDE_CODE.into();
+    let mut counter = 0u128;
+    let clock = now.to_owned();
+    let provider = ClaudeProvider::new(&home, model).with_ids(
+        Box::new(move || {
+            counter += 1;
+            counter.to_be_bytes()
+        }),
+        Box::new(move || clock.clone()),
+    );
+    let recorder = Arc::new(Recorder::default());
+    provider.hooks().unwrap().register(recorder.clone());
+    for spec in &steps_in {
+        let native = route(&spec["route"], Arc::new(Mutex::new(Vec::new())));
+        let mut request = ProviderRequest::new(spec["messages"].as_array().unwrap().clone());
+        request.tools = spec["tools"].as_array().cloned();
+        with_native_route(Some(native), async {
+            let mut stream = provider.generate_stream(request);
+            while let Some(item) = futures_util::StreamExt::next(&mut stream).await {
+                if let Err(failure) = item {
+                    panic!("the large answer's step failed: {}", failure.message);
+                }
+            }
+        })
+        .await;
+    }
+    provider.close().await;
+    let saw = std::fs::read_to_string(home.join("claude-code-saw.jsonl")).unwrap_or_default();
+    let saw = saw.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let audits = recorder.events.lock().unwrap().clone();
+    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+    (saw, audits)
+}
+
+/// The audits of results Claude Code would still save to a file.
+fn over_limit(audits: &[Value]) -> Vec<Value> {
+    audits
+        .iter()
+        .filter(|event| event.pointer("/request/method") == Some(&json!("claude/result_over_limit")))
+        .map(|event| event["request"]["params"].clone())
+        .collect()
+}
+
+/// a result over 50,000 characters reaches the GM as text through the kept process; one
+/// over the 500,000 Claude Code allows still goes, and is recorded, never silent.
+async fn large_answers(case: &Value, now: &str) {
+    let before = warnings().lock().unwrap().len();
+    // A `complete_srd_pending_action` result measured in a live fight: 72,592 characters.
+    let (saw, audits) = large_answer(case, now, 72_592).await;
+    assert_eq!(saw.len(), 1, "one answer: {saw:?}");
+    assert_eq!(saw[0]["tool"], "roll");
+    assert_eq!(saw[0]["limit"], json!(transcript::MAX_RESULT_SIZE_CHARS));
+    assert!(saw[0]["characters"].as_u64().unwrap() >= 72_592, "{saw:?}");
+    assert_eq!(saw[0]["model_gets"], "text", "{saw:?}");
+    assert!(over_limit(&audits).is_empty());
+    assert_eq!(warnings().lock().unwrap().len(), before, "no warning for a result Claude Code shows");
+    let (saw, audits) = large_answer(case, now, transcript::MAX_RESULT_SIZE_CHARS + 1).await;
+    assert_eq!(saw[0]["model_gets"], "file_notice", "{saw:?}");
+    let recorded = over_limit(&audits);
+    assert_eq!(recorded.len(), 1, "{recorded:?}");
+    assert_eq!(recorded[0]["tool"], "roll");
+    assert_eq!(recorded[0]["characters"], saw[0]["characters"]);
+    assert_eq!(recorded[0]["limit"], json!(transcript::MAX_RESULT_SIZE_CHARS));
+    assert_eq!(warnings().lock().unwrap()[before..], [RESULT_OVER_LIMIT.to_owned()]);
+    println!("case large-answers ... ok");
+}
+
 fn run_cases(persistent: bool) {
     let vectors = vectors();
     let now = vectors["now"].as_str().unwrap().to_owned();
@@ -415,12 +658,23 @@ fn run_cases(persistent: bool) {
         let narrate =
             vectors["cases"].as_array().unwrap().iter().find(|case| case["name"] == "narrate").unwrap();
         runtime.block_on(dropped_step(narrate, &now));
+        runtime.block_on(slow_version_check(narrate, &now));
+    } else {
+        let kept =
+            vectors["cases"].as_array().unwrap().iter().find(|case| case["name"] == "kept-answer").unwrap();
+        runtime.block_on(large_answers(kept, &now));
     }
 }
 
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
     if arguments.len() == 2 && arguments[1] == "--version" {
+        // `version-delay-ms` in the profile makes the check slow.
+        if let Some(profile) = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from) {
+            if let Ok(delay) = std::fs::read_to_string(profile.join("version-delay-ms")) {
+                std::thread::sleep(std::time::Duration::from_millis(delay.trim().parse().unwrap()));
+            }
+        }
         println!("2.1.322 (Claude Code)");
         return;
     }

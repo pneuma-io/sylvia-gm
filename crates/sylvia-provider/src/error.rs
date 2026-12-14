@@ -233,6 +233,10 @@ pub struct ProviderError {
     /// A connection failure because the network or the server's name was unreachable
     /// (a transport's `Unreachable` failure).
     pub unreachable: bool,
+    /// Set by a provider whose runtime runs on this machine (Claude Code) when that runtime could
+    /// not be found, checked or started, so the player reads the error's own sentence instead of
+    /// a network one.
+    pub local_runtime: bool,
 }
 
 impl ProviderError {
@@ -246,12 +250,18 @@ impl ProviderError {
             continuation: None,
             local_server: false,
             unreachable: false,
+            local_runtime: false,
         }
     }
 
     /// The same error, marked as raised by a provider on a local model server.
     pub fn at_local_server(self) -> Self {
         Self { local_server: true, ..self }
+    }
+
+    /// The same error, marked as a failure of a runtime on this machine to start.
+    pub fn at_local_runtime(self) -> Self {
+        Self { local_runtime: true, ..self }
     }
 
     /// `isinstance(error, kind)`.

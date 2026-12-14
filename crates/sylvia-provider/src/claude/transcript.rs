@@ -30,6 +30,12 @@ pub const WEB_SEARCH: &str = "WebSearch";
 pub const SYLVIA_WEB_SEARCH: &str = "sylvia/webSearch";
 /// The MCP `_meta` key that keeps a tool loaded under the tool search.
 pub const ALWAYS_LOAD: &str = "anthropic/alwaysLoad";
+/// The MCP metadata key that sets how long a tool's text result may be before Claude Code saves it
+/// to a file and gives the model only a notice naming the file. Without it the limit is
+/// 50,000 characters, and the GM cannot read the file.
+pub const MAX_RESULT_SIZE: &str = "anthropic/maxResultSizeChars";
+/// The largest [`MAX_RESULT_SIZE`] Claude Code accepts: every tool Sylvia serves declares it.
+pub const MAX_RESULT_SIZE_CHARS: usize = 500_000;
 /// The stdin prompt when the transcript ends in tool results.
 pub const CONTINUE: &str = "SYLVIA_GM_RUNTIME_CONTINUE: Continue the response to the saved Sylvia conversation, using the committed tool results above. This is an application invocation, not player speech.";
 /// What Claude Code inserts after a trailing user record; Sylvia writes it instead.
@@ -356,6 +362,47 @@ pub fn prepare_request(
         parent = Json::String(identity);
     }
     Ok(PreparedRequest { system, records, prompt, native_tools })
+}
+
+/// The step's tools as Sylvia's MCP server lists them (`tools/list`): each declares
+/// [`MAX_RESULT_SIZE`] at [`MAX_RESULT_SIZE_CHARS`], so its results reach the GM as text.
+/// The step's own tools, and their kept-process key, stay as prepared.
+pub fn listed_tools(tools: &[Json]) -> Vec<Json> {
+    tools
+        .iter()
+        .map(|tool| {
+            let mut tool = tool.clone();
+            if let Some(entry) = tool.as_object_mut() {
+                let meta = entry.entry("_meta").or_insert_with(|| serde_json::json!({}));
+                if let Some(meta) = meta.as_object_mut() {
+                    meta.insert(MAX_RESULT_SIZE.into(), Json::from(MAX_RESULT_SIZE_CHARS));
+                }
+            }
+            tool
+        })
+        .collect()
+}
+
+/// How Claude Code measures an MCP tool result against [`MAX_RESULT_SIZE`], from the result's
+/// `content` and `isError`: the characters (UTF-16 code units, as JavaScript counts them) of its
+/// text content. `None` for a result the limit does not apply to: an error result or one with
+/// image content.
+pub fn result_characters(content: Option<&Json>, is_error: Option<&Json>) -> Option<usize> {
+    if is_error == Some(&Json::Bool(true)) {
+        return None;
+    }
+    let mut characters = 0;
+    for block in content.and_then(Json::as_array).into_iter().flatten() {
+        match block.get("type").and_then(Json::as_str) {
+            Some("text") => {
+                characters +=
+                    block.get("text").and_then(Json::as_str).map_or(0, |text| text.encode_utf16().count());
+            }
+            Some("image") => return None,
+            _ => {}
+        }
+    }
+    Some(characters)
 }
 
 /// Does this step offer Claude Code's own web search?
@@ -1066,6 +1113,14 @@ fn answer_row(rows: &[Json], call_id: &str) -> Option<usize> {
                     && field(first, "tool_use_id").and_then(Json::as_str) == Some(call_id)
             })
     })
+}
+
+/// How many model requests the CLI records after an answered call before the step's records
+/// are complete, given the ToolSearch rounds the step made. A search written beside the step's
+/// call is in the same message as the call, so it adds no request of its own; counting it would
+/// wait for a request the CLI never makes, and the answer would be lost to the next fresh start.
+pub fn answer_requests(searches: usize, search_beside_call: bool) -> Option<usize> {
+    (searches > 0).then(|| searches - usize::from(search_beside_call) + 1)
 }
 
 /// The tool-result message a kept process stored when its waiting call was answered, and the
