@@ -96,7 +96,7 @@ fn repeated_library_reads_reuse_validation_and_return_owned_choices() {
 /// Every ready-made character Sylvia ships (the Rift party template, the ready campaigns' parties,
 /// the SRD starters, the Plans' authored Character Files, and the characters inside every shipped
 /// campaign package, which a campaign started from that Plan reads) starts with a usable active weapon
-/// set (#952): its main hand is a carried weapon of the set's kind, its off hand is empty, a
+/// set: its main hand is a carried weapon of the set's kind, its off hand is empty, a
 /// carried shield beside a one-handed weapon, or the same two-handed weapon, and a ranged set has
 /// ammunition. A filled inactive set obeys the same rules.
 #[test]
@@ -199,6 +199,31 @@ fn every_shipped_ready_made_character_has_a_usable_active_weapon_set() {
             }
         }
     }
+}
+
+/// Each ready campaign's party member records its character's hash, which the start checks, so an
+/// edited character with a stale hash refuses its ready campaign ("The prepared template is
+/// unavailable or changed").
+#[test]
+fn every_ready_campaign_character_matches_its_recorded_hash() {
+    let path = repository().join("app-data/campaign/ready-campaigns.json");
+    let ready: Json = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut checked = 0;
+    for campaign in ready["campaigns"].as_array().unwrap() {
+        for member in campaign["party"].as_array().unwrap() {
+            let Some(character) = member.get("character") else { continue };
+            let digest = sylvia_base::hash::sha256_hex(sylvia_domain::package_library::canonical_json_bytes(
+                character,
+            ));
+            assert_eq!(
+                member["content_sha256"], digest,
+                "ready campaign {}: {}'s recorded hash",
+                campaign["id"], character["id"]
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked >= 9, "the ready campaigns' characters were found");
 }
 
 /// The JSON files of a campaign package's Campaign Setting, by their path in the Setting.

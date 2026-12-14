@@ -21,8 +21,9 @@
 //! - a file under the Plan's own `setting-files/` (its authored characters) replaces the
 //!   Setting's copy whole;
 //! - in the Rift party template, a player archetype with no weapon chosen takes the weapon sets
-//!   of the same archetype in `app-data/campaign/the-rift-awakening.json`. Nothing else in a
-//!   saved template changes, so a Plan keeps the template it was made with.
+//!   of the same archetype in `app-data/campaign/the-rift-awakening.json`, and an encounter
+//!   creature saved without a `size_rank` takes the same creature's. Nothing else in a saved
+//!   template changes, so a Plan keeps the template it was made with.
 
 use crate::fail;
 use crate::util::{error, read, read_text, write, Result, TempDir};
@@ -146,8 +147,8 @@ fn no_weapon_chosen(sets: &Value) -> bool {
     ["melee", "ranged"].iter().all(|set| sets[*set]["main_hand"].is_null())
 }
 
-/// The saved party template with each unchosen player archetype's weapon sets taken from its
-/// source, or `None` when nothing changes.
+/// The saved party template with each unchosen player archetype's weapon sets, and each sizeless
+/// encounter creature's `size_rank`, taken from its source, or `None` when nothing changes.
 fn template_update(root: &Path, saved: &[u8]) -> Result<Option<Vec<u8>>> {
     let mut template: Value =
         serde_json::from_slice(saved).map_err(|e| error(format!("{PARTY_TEMPLATE}: {e}")))?;
@@ -171,6 +172,15 @@ fn template_update(root: &Path, saved: &[u8]) -> Result<Option<Vec<u8>>> {
             .filter(|sets| sets.is_object() && !no_weapon_chosen(sets));
         if let Some(chosen) = chosen {
             archetype["entity_state"]["weapon_sets"] = chosen;
+            changed = true;
+        }
+    }
+    // A creature with no size can't occupy space on the map or be grappled, shoved, enlarged or
+    // reduced, so an encounter creature saved without one takes its source's.
+    for (id, creature) in template["encounter_entities"].as_object_mut().into_iter().flatten() {
+        let size = &source["encounter_entities"][id.as_str()]["size_rank"];
+        if creature.get("size_rank").is_none() && size.is_i64() {
+            creature.as_object_mut().expect("a creature record").insert("size_rank".into(), size.clone());
             changed = true;
         }
     }
