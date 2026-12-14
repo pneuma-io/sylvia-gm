@@ -3,13 +3,45 @@
 //! The vectors stay as Python recorded them. `vectors/intended_628.json` lists each case whose
 //! outcome changed on purpose, with the `differences.md` row (`VA…`) that explains it: a damaged
 //! value that Python read with `str()`, iterated, hashed or took as truthy, and the text of an
-//! internal fault. A test passes its recorded outcome through [`expected`], which gives the listed
+//! internal fault; and (`VA5`) a Builder tool's arguments refused by its schema check. A
+//! test passes its recorded outcome through [`expected`], which gives the listed
 //! outcome instead for such a case, and calls [`assert_all_met`] at its end.
 //!
 //! `SYLVIA_VECTOR_DIFFS=<file>` appends every unlisted case whose outcome differs to that file, one
 //! JSON line each, and lets the test go on, for review.
 
 #![allow(dead_code, reason = "each test binary uses only part of this shared module")]
+
+/// The Builder tools with optional arguments whose arguments are checked against their schema
+/// before they run.
+pub const CHECKED_TOOLS: [&str; 8] = [
+    "select_builder_ruleset",
+    "select_builder_setting",
+    "copy_builder_reference",
+    "inspect_library_sources",
+    "copy_library_source",
+    "open_character_draft",
+    "reuse_character_copy",
+    "get_content_definition",
+];
+
+/// `call` with each optional argument it leaves out given as `null` instead, for a checked tool:
+/// the tool must answer both alike. Other tools get `call` as it is.
+pub fn with_null_optionals(tool: &str, call: &Json, schema: Option<&Json>) -> Json {
+    let mut call = call.clone();
+    let (Some(schema), Some(arguments)) =
+        (schema.filter(|_| CHECKED_TOOLS.contains(&tool)), call.as_object_mut())
+    else {
+        return call;
+    };
+    let required = schema["required"].as_array().cloned().unwrap_or_default();
+    for name in schema["properties"].as_object().into_iter().flat_map(|properties| properties.keys()) {
+        if !required.iter().any(|item| item == name) {
+            arguments.entry(name.clone()).or_insert(Json::Null);
+        }
+    }
+    call
+}
 
 use serde_json::{json, Value as Json};
 use std::cell::RefCell;
