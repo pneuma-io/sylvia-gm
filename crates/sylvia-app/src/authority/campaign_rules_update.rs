@@ -13,8 +13,8 @@ use crate::bundled_packages::BundledPackages;
 use crate::common::rejected_with;
 use crate::interview_content::ARCHIVED_RULESET_IDS;
 use crate::package_runtime::{
-    load_bounded_runtime_yaml, package_tool_permanently_refused, PackageRuntimeFailure,
-    PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
+    load_bounded_runtime_yaml, package_tool_model_behavior, package_tool_permanently_refused,
+    PackageRuntimeFailure, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -22,14 +22,14 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::yaml::{data_key_eq, Data};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    owned_payload, LifecycleState, MechanicOutcome, PackageLock, PackageRole, ParticipantMutation,
-    TurnStatus, WriterRole,
+    owned_payload, LifecycleState, MechanicOutcome, ModelToolBehavior, PackageLock, PackageRole,
+    ParticipantMutation, TurnStatus, WriterRole,
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::Renderer;
 use sylvia_domain::package_library::{
     campaign_setting_entries, canonical_json_bytes, ActivationCommand, ActivationResult, PackageManifest,
-    SurfaceDeclaration, ToolDeclaration,
+    StatePredicate, SurfaceDeclaration, ToolDeclaration,
 };
 use sylvia_domain::package_library::{
     parse_campaign_setting_knowledge_bytes, parse_content_declarations_bytes, parse_gameplay_support_bytes,
@@ -609,29 +609,92 @@ fn compare_structured(
     Ok(())
 }
 
+/// A tool's runtime model behavior in the campaign's package and in the selected one, when both
+/// runtimes declare it.
+type ToolBehaviors = Option<[ModelToolBehavior; 2]>;
+
+/// The reviewed change to a tool's state predicates, compared as whole predicates with the prior
+/// declaration's: `Some(None)` when they are the same, `None` when the change is not reviewed. A
+/// tool the model may call, before and after, may only lose some (`relaxed_state_predicates`):
+/// it is offered in more states, and each call is still checked by the tool's own preconditions.
+/// A required engine transition, before and after, with no required inputs may only gain some
+/// (`engine_transition_predicates`): the engine runs it in fewer states and the model never
+/// supplies its inputs. Any other change, or a tool whose runtimes do not both say how it runs,
+/// is not reviewed.
+fn state_predicate_change(
+    prior: &ToolDeclaration,
+    incoming: &ToolDeclaration,
+    behaviors: ToolBehaviors,
+) -> Option<Option<&'static str>> {
+    let (old, new) = (&prior.state_predicates, &incoming.state_predicates);
+    if old == new {
+        return Some(None);
+    }
+    let within = |some: &[StatePredicate], all: &[StatePredicate]| some.iter().all(|item| all.contains(item));
+    let transition = ModelToolBehavior::RequiredEngineTransition;
+    let no_required = |tool: &ToolDeclaration| {
+        tool.input_schema.get("required").is_none_or(|names| names.as_array().is_some_and(Vec::is_empty))
+    };
+    match behaviors? {
+        [before, after] if before != transition && after != transition => {
+            (within(new, old) && !within(old, new)).then_some(Some("relaxed_state_predicates"))
+        }
+        [before, after] if before == transition && after == transition => {
+            (no_required(prior) && no_required(incoming) && within(old, new) && !within(new, old))
+                .then_some(Some("engine_transition_predicates"))
+        }
+        _ => None,
+    }
+}
+
 /// The reviewed changes to a tool's inputs, or `None` when anything else changed. Reviewed: model
 /// guidance (descriptions and Sylvia's annotations, `x-sylvia-gm-fact` and `x-sylvia-gm-role` among
 /// them, and an optional or defaulted input hidden from the model, `x-sylvia-gm-model-hidden`),
 /// narrowed or widened string choices, an input that stops being required and a new optional
 /// input, which every earlier call still satisfies, and a bare object (or a list of them) given
-/// its typed shape, which may refuse an earlier call. No saved data holds such a call: the preview
-/// already requires a completed turn, no pending rules decision and no unfinished action
+/// its typed shape, which may refuse an earlier call. Also reviewed, each checked against the
+/// prior declaration: the state predicate changes `state_predicate_change` accepts; an input the
+/// host derived (`x-sylvia-gm-derived`) that is dropped (`dropped_host_input`), since the model
+/// never supplied it; and a participant reference widened to an entity reference
+/// (`widened_actor_reference`), since every participant's ID is its entity's ID, together with
+/// an entity reference input the host now copies from it. No saved data holds such a call: the
+/// preview already requires a completed turn, no pending rules decision and no unfinished action
 /// sequence, so no saved tool arguments are checked or replayed against the new schema.
-fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Option<Vec<&'static str>> {
-    if (
-        &incoming.name,
-        &incoming.capability,
-        &incoming.state_predicates,
-        &incoming.turn_statuses,
-        &incoming.writers,
-    ) != (&prior.name, &prior.capability, &prior.state_predicates, &prior.turn_statuses, &prior.writers)
+fn tool_input_change(
+    prior: &ToolDeclaration,
+    incoming: &ToolDeclaration,
+    behaviors: ToolBehaviors,
+) -> Option<Vec<&'static str>> {
+    if (&incoming.name, &incoming.capability, &incoming.turn_statuses, &incoming.writers)
+        != (&prior.name, &prior.capability, &prior.turn_statuses, &prior.writers)
     {
         return None;
     }
+    let mut classes: Vec<&'static str> = Vec::new();
+    classes.extend(state_predicate_change(prior, incoming, behaviors)?);
     let (mut before, mut after) = (prior.input_schema.clone(), incoming.input_schema.clone());
     const METADATA: [&str; 3] =
         ["x-sylvia-gm-model-required", "x-sylvia-gm-castable-spells", "x-sylvia-gm-value-aliases"];
-    let mut classes: Vec<&'static str> = Vec::new();
+    const REFERENCE: &str = "x-sylvia-gm-reference";
+    const DERIVED: &str = "x-sylvia-gm-derived";
+    let derived = |child: &Json| child.get(DERIVED).is_some_and(|value| !value.is_null());
+    // An input the host derived may be dropped: the model never supplied it.
+    let (Some(old), Some(new)) = (
+        before.get("properties").and_then(Json::as_object),
+        after.get("properties").and_then(Json::as_object),
+    ) else {
+        return None;
+    };
+    let dropped: Vec<String> = old.keys().filter(|name| !new.contains_key(*name)).cloned().collect();
+    if !dropped.is_empty() {
+        if !dropped.iter().all(|name| derived(&before["properties"][name])) {
+            return None;
+        }
+        if let Some(properties) = before.get_mut("properties").and_then(Json::as_object_mut) {
+            properties.retain(|name, _| !dropped.contains(name));
+        }
+        classes.push("dropped_host_input");
+    }
     // Required inputs may only be dropped: an existing call still supplies every one left.
     let required = |schema: &JsonMap| -> Option<BTreeSet<String>> {
         match schema.get("required") {
@@ -640,7 +703,8 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
             Some(_) => None,
         }
     };
-    let (was_required, now_required) = (required(&before)?, required(&after)?);
+    let (mut was_required, now_required) = (required(&before)?, required(&after)?);
+    was_required.retain(|name| !dropped.contains(name));
     if !now_required.is_subset(&was_required) {
         return None;
     }
@@ -657,6 +721,22 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
         }
         _ => return None,
     };
+    // A participant reference may widen to an entity reference, and an entity reference input
+    // the model gave may instead be copied by the host from a widened one.
+    let reference = |properties: &Json, name: &str| {
+        properties.get(name).and_then(|child| child.get(REFERENCE)).and_then(Json::as_str).map(str::to_owned)
+    };
+    let widened: Vec<String> = names
+        .iter()
+        .filter(|name| {
+            reference(&before["properties"], name).as_deref() == Some("participant")
+                && reference(&after["properties"], name).as_deref() == Some("entity")
+        })
+        .cloned()
+        .collect();
+    if !widened.is_empty() {
+        classes.push("widened_actor_reference");
+    }
     // A new input is accepted only when it is optional.
     if let Some(Json::Object(properties)) = after.get_mut("properties") {
         let added: Vec<String> = properties.keys().filter(|name| !names.contains(name)).cloned().collect();
@@ -675,6 +755,22 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
         else {
             return None;
         };
+        if widened.contains(name) {
+            right.insert(REFERENCE.into(), "participant".into());
+        }
+        let entity = Some(&Json::from("entity"));
+        let copies_widened = |value: &Json| {
+            widened
+                .iter()
+                .any(|source| same_value(value, &serde_json::json!({"kind": "copy", "source": source})))
+        };
+        if right.get(DERIVED).is_some_and(copies_widened)
+            && !left.contains_key(DERIVED)
+            && left.get(REFERENCE) == entity
+            && right.get(REFERENCE) == entity
+        {
+            right.shift_remove(DERIVED);
+        }
         // An input now hidden from the model is guidance, as long as an earlier call that left it
         // out is still complete: it is optional, or it has a default the host fills.
         let hidden = |child: &JsonMap| child.get("x-sylvia-gm-model-hidden") == Some(&Json::Bool(true));
@@ -957,6 +1053,7 @@ fn compare(
     new: &PackageManifest,
     report: &mut Conflicts,
     retired: &BTreeSet<String>,
+    behaviors: &BTreeMap<String, [ModelToolBehavior; 2]>,
 ) -> Vec<&'static str> {
     let path = &old.package_id;
     let mut reviewed = Vec::new();
@@ -983,7 +1080,8 @@ fn compare(
             reviewed.push("retired_unavailable_actions");
             continue;
         }
-        if let Some(changes) = other.and_then(|other| tool_input_change(prior, other)) {
+        let known = behaviors.get(&prior.name).copied();
+        if let Some(changes) = other.and_then(|other| tool_input_change(prior, other, known)) {
             reviewed.extend(changes);
             continue;
         }
@@ -1147,7 +1245,31 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
                 }
             }
         }
-        let reviewed = compare(prior, incoming, &mut report, &retired);
+        // How each tool whose state predicates change runs, before and after. A runtime that
+        // cannot say leaves the tool out, so its change is not reviewed.
+        let new_raw = if incoming.files.iter().any(|file| file.path() == PACKAGE_RUNTIME_PATH) {
+            runtime_of(incoming)?
+        } else {
+            None
+        };
+        let mut behaviors: BTreeMap<String, [ModelToolBehavior; 2]> = BTreeMap::new();
+        if let (Some(old_raw), Some(new_raw)) = (&old_raw, &new_raw) {
+            for tool in &prior.tools {
+                let Some(other) = incoming.tools.iter().rev().find(|other| other.name == tool.name) else {
+                    continue;
+                };
+                if other.state_predicates == tool.state_predicates {
+                    continue;
+                }
+                if let (Ok((before, _)), Ok((after, _))) = (
+                    package_tool_model_behavior(package_id, tool, old_raw),
+                    package_tool_model_behavior(package_id, other, new_raw),
+                ) {
+                    behaviors.insert(tool.name.clone(), [before, after]);
+                }
+            }
+        }
+        let reviewed = compare(prior, incoming, &mut report, &retired, &behaviors);
         if !reviewed.is_empty() {
             // The package, then a count of each kind in first-seen order.
             let mut item = JsonMap::new();
@@ -1348,6 +1470,18 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if flag("retired_unavailable_actions") {
         notice.push_str("Actions that always refused are removed. ");
     }
+    if flag("relaxed_state_predicates") {
+        notice.push_str("Some actions are offered in more situations. ");
+    }
+    if flag("widened_actor_reference") {
+        notice.push_str("Some actions can be taken by any creature, not only a character. ");
+    }
+    if flag("engine_transition_predicates") {
+        notice.push_str("Some automatic steps happen in fewer situations. ");
+    }
+    if flag("dropped_host_input") {
+        notice.push_str("Some actions stop taking a value Sylvia worked out for them. ");
+    }
     if flag("added_panel_data") {
         notice.push_str("Panels show additional information. ");
     }
@@ -1451,7 +1585,10 @@ pub async fn adopt_campaign_rules_update(
 
 #[cfg(test)]
 mod tests {
-    use super::{actions_leave_out_measured_inputs, tool_input_change, SurfaceDeclaration, ToolDeclaration};
+    use super::{
+        actions_leave_out_measured_inputs, tool_input_change, ModelToolBehavior, StatePredicate,
+        SurfaceDeclaration, ToolBehaviors, ToolDeclaration,
+    };
     use serde_json::json;
 
     fn tool(schema: serde_json::Value) -> ToolDeclaration {
@@ -1489,13 +1626,13 @@ mod tests {
             &["target"],
         );
         assert_eq!(
-            tool_input_change(&before, &after).unwrap(),
+            tool_input_change(&before, &after, None).unwrap(),
             ["relaxed_required_inputs", "added_optional_inputs", "typed_object_inputs"]
         );
         let only_guidance =
             schema(json!({"target": {"type": "string", "x-sylvia-gm-role": "ruling"}}), &["target"]);
         let plain = schema(json!({"target": {"type": "string"}}), &["target"]);
-        assert_eq!(tool_input_change(&plain, &only_guidance).unwrap(), ["changed_model_guidance"]);
+        assert_eq!(tool_input_change(&plain, &only_guidance, None).unwrap(), ["changed_model_guidance"]);
     }
 
     /// A call that satisfied the old schema must satisfy the new one: a newly required input, a
@@ -1505,18 +1642,18 @@ mod tests {
         let base = schema(json!({"target": {"type": "string"}, "range": {"type": "number"}}), &["target"]);
         let newly_required =
             schema(json!({"target": {"type": "string"}, "range": {"type": "number"}}), &["target", "range"]);
-        assert!(tool_input_change(&base, &newly_required).is_none());
+        assert!(tool_input_change(&base, &newly_required, None).is_none());
         let new_required = schema(
             json!({"target": {"type": "string"}, "range": {"type": "number"}, "extra": {"type": "string"}}),
             &["target", "extra"],
         );
-        assert!(tool_input_change(&base, &new_required).is_none());
+        assert!(tool_input_change(&base, &new_required, None).is_none());
         let removed = schema(json!({"target": {"type": "string"}}), &["target"]);
-        assert!(tool_input_change(&base, &removed).is_none());
+        assert!(tool_input_change(&base, &removed, None).is_none());
         let typed = schema(json!({"spot": {"type": "object", "properties": {"x": {"type": "number"}}}}), &[]);
         let retyped =
             schema(json!({"spot": {"type": "object", "properties": {"y": {"type": "number"}}}}), &[]);
-        assert!(tool_input_change(&typed, &retyped).is_none());
+        assert!(tool_input_change(&typed, &retyped, None).is_none());
     }
 
     /// An optional or defaulted input hidden from the model is guidance; a required one with no
@@ -1528,14 +1665,14 @@ mod tests {
             json!({"target": {"type": "string"}, "state": {"type": "string", "x-sylvia-gm-model-hidden": true}}),
             &["target"],
         );
-        assert_eq!(tool_input_change(&shown, &hidden).unwrap(), ["changed_model_guidance"]);
+        assert_eq!(tool_input_change(&shown, &hidden, None).unwrap(), ["changed_model_guidance"]);
         let required =
             schema(json!({"target": {"type": "string"}, "state": {"type": "string"}}), &["target", "state"]);
         let required_hidden = schema(
             json!({"target": {"type": "string"}, "state": {"type": "string", "x-sylvia-gm-model-hidden": true}}),
             &["target", "state"],
         );
-        assert!(tool_input_change(&required, &required_hidden).is_none());
+        assert!(tool_input_change(&required, &required_hidden, None).is_none());
         let defaulted = schema(
             json!({"target": {"type": "string"},
                    "state": {"type": "string", "default": "state", "x-sylvia-gm-model-hidden": true}}),
@@ -1545,7 +1682,115 @@ mod tests {
             json!({"target": {"type": "string"}, "state": {"type": "string", "default": "state"}}),
             &["target", "state"],
         );
-        assert_eq!(tool_input_change(&defaulted_shown, &defaulted).unwrap(), ["changed_model_guidance"]);
+        assert_eq!(
+            tool_input_change(&defaulted_shown, &defaulted, None).unwrap(),
+            ["changed_model_guidance"]
+        );
+    }
+
+    const MODEL: ToolBehaviors = Some([ModelToolBehavior::Optional, ModelToolBehavior::Optional]);
+    const TRANSITION: ToolBehaviors =
+        Some([ModelToolBehavior::RequiredEngineTransition, ModelToolBehavior::RequiredEngineTransition]);
+    const BECOMES_TRANSITION: ToolBehaviors =
+        Some([ModelToolBehavior::Optional, ModelToolBehavior::RequiredEngineTransition]);
+
+    fn predicate(key: &str, equals: serde_json::Value) -> StatePredicate {
+        StatePredicate { namespace: "test".into(), key: key.into(), equals, negated: false }
+    }
+
+    fn guarded(tool: &ToolDeclaration, predicates: &[&StatePredicate]) -> ToolDeclaration {
+        ToolDeclaration {
+            state_predicates: predicates.iter().map(|item| (*item).clone()).collect(),
+            ..tool.clone()
+        }
+    }
+
+    /// A tool the model may call, before and after, may lose whole state predicates. Gaining one,
+    /// changing one, or a tool whose runtimes do not both say it is model-callable is not reviewed.
+    #[test]
+    fn a_model_callable_tool_may_lose_state_predicates() {
+        let tool = schema(json!({"actor": {"type": "string"}}), &["actor"]);
+        let phase = predicate("combat.phase", json!("turn_active"));
+        let kind = predicate("combat.active_actor_kind", json!("character"));
+        let (before, after) = (guarded(&tool, &[&phase, &kind]), guarded(&tool, &[&phase]));
+        assert_eq!(tool_input_change(&before, &after, MODEL).unwrap(), ["relaxed_state_predicates"]);
+        assert!(tool_input_change(&after, &before, MODEL).is_none());
+        let monster = predicate("combat.active_actor_kind", json!("monster"));
+        assert!(tool_input_change(&before, &guarded(&tool, &[&phase, &monster]), MODEL).is_none());
+        let not_character = StatePredicate { negated: true, ..kind.clone() };
+        assert!(tool_input_change(&before, &guarded(&tool, &[&phase, &not_character]), MODEL).is_none());
+        assert!(tool_input_change(&before, &after, None).is_none());
+        assert!(tool_input_change(&before, &after, BECOMES_TRANSITION).is_none());
+        assert!(tool_input_change(&before, &after, TRANSITION).is_none());
+    }
+
+    /// A required engine transition, before and after, with no required inputs may gain whole state
+    /// predicates. The same predicates added to a tool the model may call, to a transition with a
+    /// required input or to a tool that becomes a transition are not reviewed.
+    #[test]
+    fn a_required_engine_transition_may_gain_state_predicates() {
+        let tool = schema(json!({"witness_state_ids": {"type": "array", "items": {"type": "string"}}}), &[]);
+        let phase = predicate("combat.phase", json!("turn_active"));
+        let still = predicate("combat.movement_remaining", json!(0));
+        let (before, after) = (guarded(&tool, &[&phase]), guarded(&tool, &[&phase, &still]));
+        assert_eq!(tool_input_change(&before, &after, TRANSITION).unwrap(), ["engine_transition_predicates"]);
+        assert!(tool_input_change(&before, &after, MODEL).is_none());
+        assert!(tool_input_change(&before, &after, BECOMES_TRANSITION).is_none());
+        assert!(tool_input_change(&before, &after, None).is_none());
+        let needs = schema(json!({"target": {"type": "string"}}), &["target"]);
+        assert!(tool_input_change(
+            &guarded(&needs, &[&phase]),
+            &guarded(&needs, &[&phase, &still]),
+            TRANSITION
+        )
+        .is_none());
+    }
+
+    /// A participant reference may widen to an entity reference, and an entity reference the model
+    /// gave may become a host copy of it. An entity reference narrowed to a participant, or a copy
+    /// from an input that did not widen, is not reviewed.
+    #[test]
+    fn a_participant_reference_may_widen_to_an_entity_reference() {
+        let participant = json!({"type": "string", "x-sylvia-gm-reference": "participant"});
+        let entity = json!({"type": "string", "x-sylvia-gm-reference": "entity"});
+        let copy = json!({"type": "string", "x-sylvia-gm-reference": "entity",
+                          "x-sylvia-gm-derived": {"kind": "copy", "source": "actor"}});
+        let tool = |actor: &serde_json::Value, state: &serde_json::Value| {
+            schema(json!({"actor": actor, "actor_state": state}), &["actor", "actor_state"])
+        };
+        let before = tool(&participant, &entity);
+        assert_eq!(
+            tool_input_change(&before, &tool(&entity, &copy), None).unwrap(),
+            ["widened_actor_reference"]
+        );
+        assert_eq!(
+            tool_input_change(&before, &tool(&entity, &entity), None).unwrap(),
+            ["widened_actor_reference"]
+        );
+        assert!(tool_input_change(&tool(&entity, &entity), &before, None).is_none());
+        assert!(tool_input_change(&before, &tool(&participant, &copy), None).is_none());
+        let other = json!({"type": "string", "x-sylvia-gm-reference": "entity",
+                           "x-sylvia-gm-derived": {"kind": "copy", "source": "target"}});
+        assert!(tool_input_change(&before, &tool(&entity, &other), None).is_none());
+    }
+
+    /// An input the host derived may be dropped, since the model never supplied it; dropping one
+    /// the model supplied is not reviewed.
+    #[test]
+    fn an_input_the_host_derived_may_be_dropped() {
+        let skill = json!({"type": "string", "enum": ["insight", "perception"]});
+        let derived = json!({"type": "string", "enum": ["none", "normal"],
+            "x-sylvia-gm-derived": {"kind": "participant_membership", "participant": "actor",
+                                    "field": "skill_proficiencies", "source": "skill",
+                                    "present": "normal", "absent": "none"}});
+        let after = schema(json!({"skill": skill}), &["skill"]);
+        let before = schema(json!({"skill": skill, "factor": derived}), &["skill", "factor"]);
+        assert_eq!(tool_input_change(&before, &after, None).unwrap(), ["dropped_host_input"]);
+        let given = schema(
+            json!({"skill": skill, "factor": {"type": "string", "enum": ["none", "normal"]}}),
+            &["skill", "factor"],
+        );
+        assert!(tool_input_change(&given, &after, None).is_none());
     }
 
     fn panel(params: serde_json::Value) -> SurfaceDeclaration {
