@@ -701,6 +701,31 @@ mod tests {
         )));
     }
 
+    /// `narrate` is the application's own tool, not a Ruleset mechanic: a deferred list (Claude
+    /// Code, Sylvia's loader) declares it in full from the first request, so it is never loaded on
+    /// demand or reached through `call_mechanic`.
+    #[test]
+    fn narrate_is_declared_in_full_on_a_deferred_list() {
+        let schema = object(&[("type", json!("object")), ("properties", json!({}))]);
+        let mut mechanic = crate::stateless_mcp::ModelMechanicsTool::new(
+            "sylvia.srd-lite",
+            "1",
+            "0".repeat(64),
+            "roll_attack",
+            "combat.attack",
+            schema,
+        );
+        mechanic.parameter_derivations = Some(JsonMap::new());
+        mechanic.category = "mechanic".to_owned();
+        let narrate = crate::stateless_mcp::listing::narrate_tool();
+        let (tools, core) = session_catalog(&[mechanic, narrate]).expect("a catalog");
+        // Provider names carry the tool's alias prefix (`tool_<hash>_narrate`).
+        let names: Vec<&str> = tools.iter().filter_map(|tool| tool["function"]["name"].as_str()).collect();
+        let narrate = names.iter().find(|name| name.ends_with("_narrate")).expect("narrate is listed");
+        assert!(core.contains(*narrate), "{core:?}");
+        assert!(!core.iter().any(|name| name.contains("roll_attack")), "a mechanic stays deferred: {core:?}");
+    }
+
     #[test]
     fn the_room_rule_keeps_the_deferral_only_where_the_loader_is_needed() {
         let core = Some(BTreeSet::from(["roll".to_owned()]));

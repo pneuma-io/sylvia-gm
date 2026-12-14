@@ -43,7 +43,13 @@
   "campaign_file_update_must_be_only_tool": "A final Campaign File update must be the only tool call in its assistant message. Let any reference or Ruleset call finish first, then make one Campaign File update the final tool action. After it succeeds, narrate the admitted outcome.",
   "campaign_preparation_pending": "Resolve queued starting choices first. Until then, return only OOC questions with an unchanged Campaign File; no story, rewards or act progress.",
   "campaign_file_empty_collections": "Omit collections that have no items. If the decided outcome changes no durable Campaign File truth, send only the required complete narration; otherwise resubmit every lasting change as a non-empty collection.",
-  "campaign_file_unchanged_after_rejected_update": "The decided outcome already led you to attempt durable Campaign File changes. An empty review cannot retract those facts. Correct the rejected non-empty update; otherwise Sylvia must fail the turn without releasing narration."
+  "campaign_file_unchanged_after_rejected_update": "The decided outcome already led you to attempt durable Campaign File changes. An empty review cannot retract those facts. Correct the rejected non-empty update; otherwise Sylvia must fail the turn without releasing narration.",
+  "narrate_blocks_invalid": "These blocks were not shown. Send narrate again with one complete ordered block list in the declared fields.",
+  "narrate_speaker_unknown": "These blocks were not shown: a speaker_id is not a current Campaign Entity or visible participant. Send them again in a narrate call on its own, with a known speaker_id, or anonymous with speaker_name for a speaker the Campaign File has not recorded yet.",
+  "narrate_shown_with_batch": "Sylvia shows these blocks with this reply's other calls once every one of them is carried out, before their results.",
+  "narrate_shown": "Shown to the player. Continue after these words; the final Campaign File update covers only the part not yet shown.",
+  "narrate_not_shown_here": "Not shown on its own here: this response is shown once, at the end. Put these words in the final response.",
+  "narrate_words_beside_not_shown": "The words written beside the calls in this reply were not shown; the narrate blocks are this beat's words."
  },
  "sequence_stops": {
   "stopped": "SYLVIA_ACTION_SEQUENCE_STOP (trusted application instruction): The executable sequence stopped at an authoritative boundary. Preserve its saved committed action IDs and pending intentions. Do not execute, replace, or resume the remaining intentions in this exchange. Resolve only a currently required decision/Ruleset consequence; describe committed outcomes together through the ordinary final Campaign File disposition. Wait for fresh player direction before a further sequence execution.",

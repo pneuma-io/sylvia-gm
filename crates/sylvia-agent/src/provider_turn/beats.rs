@@ -8,6 +8,10 @@
 //!   committed something, releases the words the model wrote beside its calls: `Talk` after the
 //!   batch, then `Present`, so the story shows the words, then the result cards, then the panels.
 //!   A batch with a refused call releases nothing; its committed calls wait for the next words.
+//! - **Speech in a beat.** A reply's `narrate` blocks are its beat's words, in place of the words
+//!   beside its calls: shown as blocks (narration, speech boxes) before the batch's results, or at
+//!   once when the reply has no other call. A refused `narrate` beside calls that were all carried
+//!   out shows those calls' results without words.
 //! - **A turn ending shows what happened.** When the combat's active actor changes (a creature's
 //!   or companion's turn ends) and something is still unshown, it is presented, words or not.
 //!   The start of a fight stays strict: until words have been presented, an actor appearing is
@@ -23,13 +27,14 @@ use super::shown_words::releasable_words;
 use super::state::{PresentedPoint, ProviderTurnState};
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
+use crate::provider_session::campaign_file::domain_error;
 use crate::provider_session::context::ProviderSessionAdapter;
 use crate::provider_session::texts::gm_text;
 use crate::session_loop::{ProviderEvent, SessionProviderInput};
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::Json;
-use sylvia_domain::authority::{CampaignSnapshot, CanonicalEvent, CanonicalEventType};
+use sylvia_domain::authority::{response_blocks_text, CampaignSnapshot, CanonicalEvent, CanonicalEventType};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 
 /// The point a snapshot is at: its latest canonical sequence and the combat's active actor.
@@ -172,6 +177,13 @@ pub async fn after_carried_out_batch(
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
     let Some(presented) = state.locals.presented.clone() else { return Ok(()) };
+    let blocks = std::mem::take(&mut state.locals.beat_blocks);
+    if !blocks.is_empty() {
+        let listed = Json::Array(blocks.iter().cloned().map(Json::Object).collect());
+        let text = response_blocks_text(&listed).map_err(domain_error)?;
+        events.emit(ProviderEvent::Talk { text, response_blocks: Some(blocks), response_id: None }).await?;
+        return present(adapter, state, events).await;
+    }
     if !state.locals.round_has_non_narrative_call {
         return Ok(());
     }
@@ -186,6 +198,26 @@ pub async fn after_carried_out_batch(
         }
         None => at_turn_boundary(adapter, state, events).await,
     }
+}
+
+/// After a batch whose only refused calls were `narrate`: what the other calls committed stands
+/// and is shown, without words. The GM is asked for the words again.
+pub async fn after_refused_words(
+    adapter: &ProviderSessionAdapter,
+    state: &mut ProviderTurnState,
+    events: &mut dyn TurnEvents,
+) -> TurnResult<()> {
+    let Some(presented) = state.locals.presented.clone() else { return Ok(()) };
+    let failures = &state.locals.required_tool_failures;
+    if failures.is_empty()
+        || !failures.iter().all(|call_id| state.locals.refused_beat_words.contains(call_id))
+    {
+        return at_turn_boundary(adapter, state, events).await;
+    }
+    if current(adapter, state).await?.sequence > presented.sequence {
+        present(adapter, state, events).await?;
+    }
+    Ok(())
 }
 
 /// Present what happened when the combat's turn has passed to another actor (or the fight ended)

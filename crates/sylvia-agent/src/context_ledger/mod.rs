@@ -42,6 +42,12 @@ pub(crate) fn keeps_words_beside_calls() -> bool {
     sends_once()
 }
 
+/// Whether a DM listing offers `narrate`, speech in a beat (D53): always, outside the
+/// comparison tests that ask for 0.4.1's shape, whose listings had no such tool.
+pub(crate) fn offers_narrate() -> bool {
+    sends_once()
+}
+
 /// Whether the request sends each part once: always, outside the comparison tests that
 /// ask for 0.4.1's shape.
 pub(crate) fn sends_once() -> bool {

@@ -100,9 +100,15 @@
     return blocks
       .map((block) => {
         if (block.kind === 'npc_dialogue') {
+          const label = block.speaker_label || 'Unknown speaker';
+          // An empty slot for the speaker's portrait, named by the label the box shows and, for a
+          // known speaker, the speaker's id. Portraits fill it; nothing here goes to the model.
+          const speakerId =
+            typeof block.speaker_id === 'string' ? ` data-speaker-id="${escapeHtml(block.speaker_id)}"` : '';
           return (
             `<section class="response-block npc-dialogue" aria-label="NPC dialogue">` +
-            `<div class="response-label">${escapeHtml(block.speaker_label || 'Unknown speaker')}</div>` +
+            `<span class="speaker-portrait" data-speaker-name="${escapeHtml(label)}"${speakerId} aria-hidden="true"></span>` +
+            `<div class="response-label">${escapeHtml(label)}</div>` +
             `<div class="story-text">${renderNarrationMarkdown(block.text || '')}</div></section>`
           );
         }
