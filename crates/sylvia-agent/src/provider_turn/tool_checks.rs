@@ -292,7 +292,7 @@ pub async fn reject_ruleless_mechanics(
         return Ok(false);
     }
     let campaign_id = state.locals.campaign_id.clone();
-    if !has_no_ruleset(&adapter.turn_owner()?.snapshot(&campaign_id).await?.state) {
+    if !has_no_ruleset(&adapter.turn_owner()?.campaign_head(&campaign_id).await?.state) {
         return Ok(false);
     }
     let held_text = if !state.locals.revised_narration_supplied && state.locals.selected_raw_blocks.is_none()
@@ -499,11 +499,11 @@ pub async fn validate_revision_speakers(
         None => false,
         Some(blocks) => {
             let campaign_id = state.locals.campaign_id.clone();
-            let snapshot = adapter.turn_owner()?.snapshot(&campaign_id).await?;
+            let head = adapter.turn_owner()?.campaign_head(&campaign_id).await?;
             !unsupported_response_speaker_ids(
                 &blocks,
-                &snapshot.state.participants,
-                &snapshot.continuity,
+                &head.state.participants,
+                &head.continuity,
                 &state.locals.parameters,
             )
             .is_empty()

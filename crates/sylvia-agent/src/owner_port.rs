@@ -14,9 +14,9 @@ use crate::session_loop::SessionFailure;
 use std::sync::Arc;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
-    ActionReceipt, CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignSnapshot, CanonicalEvent,
-    CanonicalReplay, ManualRetryResult, ModelDecisionBoundary, ModelToolBehavior, NarrationInterruption,
-    ProseChannel,
+    ActionReceipt, CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignHead, CampaignSnapshot,
+    CanonicalEvent, CanonicalReplay, ManualRetryResult, ModelDecisionBoundary, ModelToolBehavior,
+    NarrationInterruption, ProseChannel,
 };
 use sylvia_domain::error::{DomainError, MechanicsDetails};
 use sylvia_domain::package_library::PackageLockRecord;
@@ -75,6 +75,13 @@ pub trait OpeningReads: Send + Sync {
     ) -> BoxFuture<'a, CodedResult<String>>;
 
     fn snapshot<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<CampaignSnapshot>>;
+
+    /// The snapshot without its history, for the reads that use only the campaign's current
+    /// state, turns, continuity and last event sequence. By default the head of [`Self::snapshot`];
+    /// an owner with a cheaper read of the same fields overrides it.
+    fn campaign_head<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<CampaignHead>> {
+        Box::pin(async move { self.snapshot(campaign_id).await.map(CampaignHead::from) })
+    }
 
     fn campaign_construction_basis<'a>(
         &'a self,

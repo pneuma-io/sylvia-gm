@@ -394,8 +394,8 @@ impl CampaignSessionLoop {
             return Err(failure(rejected("DM sessions require campaign authority")));
         };
         progress.campaign_id = Some(campaign_id.clone());
-        let snapshot = owner.snapshot(&campaign_id).await.map_err(failure)?;
-        progress.initial_high_water = snapshot.events.last().map_or(0, |event| event.sequence);
+        progress.initial_high_water =
+            owner.campaign_head(&campaign_id).await.map_err(failure)?.last_event_sequence;
         let interruption =
             owner.narration_interruption(&campaign_id, &interruption_id).await.map_err(owner_failure)?;
         let basis = resolve_interruption_basis(&context, &interruption).map_err(failure)?;
