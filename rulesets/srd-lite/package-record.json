@@ -21242,6 +21242,7 @@
             "x-sylvia-gm-role": "choice"
           },
           "mounted": {
+            "description": "Whether the attacker is mounted. Sylvia measures a rider of a summoned steed; leave it out for anyone not mounted, and give true from the fiction for any other mount.",
             "type": "boolean",
             "x-sylvia-gm-fact": {
               "fact": "mounted"
@@ -21389,7 +21390,6 @@
           "use_graze_on_miss",
           "attack_mode",
           "attack_ability",
-          "mounted",
           "circumstantial_modifier",
           "advantage",
           "disadvantage",
@@ -49939,6 +49939,7 @@
             "x-sylvia-gm-role": "choice"
           },
           "mounted": {
+            "description": "Whether the attacker is mounted. Sylvia measures a rider of a summoned steed; leave it out for anyone not mounted, and give true from the fiction for any other mount.",
             "type": "boolean",
             "x-sylvia-gm-fact": {
               "fact": "mounted"
@@ -50082,7 +50083,6 @@
           "use_graze_on_miss",
           "attack_mode",
           "attack_ability",
-          "mounted",
           "circumstantial_modifier",
           "advantage",
           "disadvantage",
@@ -50215,6 +50215,7 @@
             "x-sylvia-gm-role": "choice"
           },
           "mounted": {
+            "description": "Whether the attacker is mounted. Sylvia measures a rider of a summoned steed; leave it out for anyone not mounted, and give true from the fiction for any other mount.",
             "type": "boolean",
             "x-sylvia-gm-fact": {
               "fact": "mounted"
@@ -50358,7 +50359,6 @@
           "use_graze_on_miss",
           "attack_mode",
           "attack_ability",
-          "mounted",
           "circumstantial_modifier",
           "advantage",
           "disadvantage",

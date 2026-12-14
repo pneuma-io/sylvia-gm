@@ -1651,6 +1651,178 @@ fn an_ordinary_mount_is_left_to_the_gm() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// E3, nothing said: the bard is no steed's rider and the GM leaves `mounted` out. Nothing is
+/// measured for it, and the attack is carried out as not mounted.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_attack_that_says_nothing_of_a_mount_is_carried_out() {
+    let result = bard_attacks_wolf_with(
+        "mounted-unsaid",
+        json!({}),
+        json!({}),
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
+        vec![
+            json!({"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"}),
+            json!({"subject": "tool_results", "path": [2, "result", "result", "derived_facts"], "equals": [
+                json!({"input": "actor_can_see_target", "value": true, "source": "map"}),
+                json!({"input": "attack_distance", "value": 5, "source": "map"}),
+                json!({"input": "target_can_see_actor", "value": true, "source": "map"}),
+                json!({"input": "target_is_charmer", "value": false, "source": "record"}),
+                json!({"input": "witness_state_ids", "value": ["neri"], "source": "map"}),
+            ]}),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The fighter attacks the wolf beside him with a Lance held in one hand (no prepared weapon
+/// sets), the attack's arguments extended by `arguments`. A Lance needs two hands unless its
+/// wielder is mounted.
+fn fighter_lances_wolf(id: &str, arguments: J, rolls: Vec<J>, expect: Vec<J>) -> JsonMap {
+    let (fighter, mut fighter_state) = rift_member(1, "bram", None);
+    fighter_state["weapon_sets"] = J::Null;
+    fighter_state["inventory"].as_array_mut().unwrap().push(json!("lance"));
+    fighter_state["inventory_quantities"]["lance"] = json!(1);
+    let mut attack = json!({
+        "actor": "bram", "target": "wolf-1", "weapon": "lance", "attack_sequence": "primary",
+        "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength",
+        "wielding_two_handed": false, "circumstantial_modifier": 0, "advantage": false,
+        "disadvantage": false, "fear_source_in_sight": false});
+    for (key, value) in arguments.as_object().unwrap() {
+        attack[key] = value.clone();
+    }
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id, "description": "The fighter attacks the wolf with a one-handed Lance.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter], "rolls": all_rolls,
+        "steps": [{"kind": "gm_turn", "message": "Bram levels his lance at the wolf.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            tool("resolve_combat_attack", attack),
+            ends_the_fight(),
+            {"kind": "narration", "text": "The lance dips."}
+        ], "expect": expect}]
+    }))
+}
+
+/// The GM's `mounted: true` for a horse Sylvia doesn't record is believed: the one-handed Lance
+/// attack is carried out as mounted.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_mount_given_from_the_fiction_is_carried_out_as_mounted() {
+    let result = fighter_lances_wolf(
+        "lance-mounted",
+        json!({"mounted": true}),
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 10, "value": 4})],
+        vec![
+            json!({"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"}),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// With `mounted` left out the fighter is not mounted, so the same one-handed Lance attack is
+/// refused for the Lance's own rule, not for the missing input.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_lance_attack_that_says_nothing_of_a_mount_is_not_mounted() {
+    let result = fighter_lances_wolf(
+        "lance-unsaid",
+        json!({}),
+        vec![],
+        vec![json!({"subject": "tool_results", "path": [2, "result", "reason"],
+                    "equals": "A Lance requires two hands while the attacker is not mounted."})],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// E3: a character's Medicine modifier is measured from the saved character, as an ordinary
+/// ability check derives it. The cleric (Wisdom 17, proficient in Medicine, level 1: +5) gives the
+/// fallen bard first aid outside a fight and the GM does not give the modifier: 5 + 5 stabilizes
+/// her.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_characters_medicine_modifier_is_measured_from_the_character() {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    let (cleric, cleric_state) = rift_member(2, "oren", Some("companion"));
+    bard_state["hp"] = json!(0);
+    let result = play(json!({
+        "id": "medicine-from-character", "description": "The cleric tends the fallen bard.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "oren": cleric_state}}],
+        "participants": [bard, cleric], "rolls": [{"sides": 20, "value": 5}],
+        "steps": [{"kind": "gm_turn", "message": "Oren kneels beside Neri.", "replies": [
+            tool("stabilize_character", json!({"target": "neri", "actor_state": "oren",
+                                              "advantage": false, "disadvantage": false})),
+            {"kind": "narration", "text": "Neri breathes easier."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [0, "result", "result", "derived_facts"],
+             "equals": [{"input": "medicine_modifier", "value": 5, "source": "record"}]},
+            {"subject": "state", "path": [ENTITIES, "neri", "stable"], "equals": true}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// E3, no value: a level 2 bard may have Expertise in Medicine, which the character doesn't
+/// record, so nothing is measured and the GM's +7 stands: 3 + 7 stabilizes the cleric. Measured
+/// from her Wisdom (+1) the check would fail.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_medicine_modifier_expertise_could_change_is_left_to_the_gm() {
+    let (mut bard, bard_state) = rift_member(0, "neri", None);
+    let (cleric, mut cleric_state) = rift_member(2, "oren", Some("companion"));
+    bard["data"]["level"] = json!(2);
+    bard["data"]["classes"][0]["level"] = json!(2);
+    cleric_state["hp"] = json!(0);
+    let result = play(json!({
+        "id": "medicine-expertise", "description": "The bard tends the fallen cleric.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "oren": cleric_state}}],
+        "participants": [bard, cleric], "rolls": [{"sides": 20, "value": 3}],
+        "steps": [{"kind": "gm_turn", "message": "Neri kneels beside Oren.", "replies": [
+            tool("stabilize_character", json!({"target": "oren", "actor_state": "neri", "medicine_modifier": 7,
+                                              "advantage": false, "disadvantage": false})),
+            {"kind": "narration", "text": "Oren breathes easier."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [ENTITIES, "oren", "stable"], "equals": true}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A creature prepared with skill proficiencies but no Proficiency Bonus is refused, and the
+/// refusal names the input to give.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_refusal_names_its_field() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut creature = wolf();
+    creature["arguments"]["skill_proficiencies"] = json!(["perception", "stealth"]);
+    let result = play(json!({
+        "id": "creature-refusal-field", "description": "The GM prepares a wolf without its Proficiency Bonus.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": [],
+        "steps": [{"kind": "gm_turn", "message": "A wolf pads out of the trees.", "replies": [
+            creature,
+            {"kind": "narration", "text": "The wolf watches."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [0, "result", "reason"],
+             "equals": "Explicit NPC proficiency facts require the source's actual Proficiency Bonus. Check input 'proficiency_bonus'."},
+            {"subject": "tool_results", "path": [0, "result", "validation", "field_paths"],
+             "equals": ["proficiency_bonus"]}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// E3: a prepared creature's recorded Medicine modifier is measured. The wolf, prepared with
 /// Medicine +3, gives the bard first aid at 0 Hit Points and the GM does not give the modifier:
 /// 12 + 3 stabilizes her.

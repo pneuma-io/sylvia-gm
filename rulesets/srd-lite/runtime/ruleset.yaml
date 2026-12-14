@@ -40444,7 +40444,7 @@ tools:
     - require:
         condition: (skill_proficiencies == null and saving_throw_proficiencies == null) or proficiency_bonus
           != null
-        error: Explicit NPC proficiency facts require the source's actual Proficiency Bonus.
+        error: Explicit NPC proficiency facts require the source's actual Proficiency Bonus. Check input 'proficiency_bonus'.
     - require:
         condition: strength_score != null and dexterity_score != null and constitution_score != null and
           intelligence_score != null and wisdom_score != null and charisma_score != null
@@ -105374,6 +105374,14 @@ tools:
           field: _mf_value
           value: subject_state.skill_check_modifiers.medicine
         condition: subject_state.skill_check_modifiers != null
+      - call: measure_srd_character_medicine
+        params:
+          subject: '{_subject_state_id}'
+          subject_state: '{_subject_state_id}'
+        export_context:
+          _mf_value: _mf_value
+          _mf_reason: _mf_reason
+        condition: _mf_value == null and subject_state.creature_kind == 'character'
     - set:
         field: _mf_reason
         value: null
@@ -105390,6 +105398,64 @@ tools:
       type: string
       required: false
       default: ''
+  measure_srd_character_medicine:
+    description: A character's Wisdom (Medicine) modifier, derived as an ordinary ability check derives
+      it from the saved character. Exports _mf_value, or null with _mf_reason while a form's statistics
+      replace the character's own, or when a class level can give Expertise, which the character doesn't
+      record.
+    effects:
+    - set:
+        field: _mf_value
+        value: null
+    - set:
+        field: _mf_expertise_class
+        value: false
+    - for_each:
+        collection: subject.data.classes
+        as: _mf_class
+        do:
+        - set:
+            field: _mf_expertise_class
+            value: true
+          condition: (_mf_class.id == 'rogue' and _mf_class.level >= 1) or (_mf_class.id == 'bard' and _mf_class.level
+            >= 2) or (_mf_class.id == 'ranger' and _mf_class.level >= 2) or (_mf_class.id == 'wizard' and _mf_class.level
+            >= 2)
+    - set:
+        field: _mf_reason
+        value: '''This character's class can give Expertise, which Sylvia does not record; give its Medicine
+          modifier from its character.'''
+    - set:
+        field: _mf_reason
+        value: '''This character is in a form whose statistics replace its own; give its Medicine modifier
+          from that form.'''
+      condition: subject_state.form_statistics_replaced == true
+    - condition: subject_state.form_statistics_replaced != true and _mf_expertise_class != true
+      on_true:
+      - set:
+          field: _mf_wisdom
+          value: subject.data.abilities.wisdom
+      - set:
+          field: _mf_wisdom
+          value: subject_state.ability_scores.wisdom
+        condition: subject_state.has_recovery_ability_reductions == true
+      - set:
+          field: _mf_value
+          value: (_mf_wisdom - 10) // 2
+      - set:
+          field: _mf_value
+          value: _mf_value + 2 + ((subject.data.level - 1) // 4)
+        condition: subject.data.skill_proficiencies != null and 'medicine' in subject.data.skill_proficiencies
+      - set:
+          field: _mf_reason
+          value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject
+      resolve: participant
+    - name: subject_state
+      resolve: entity
   measure_srd_action_fact_pair:
     description: One fact between two creatures on the map, measured as the package's own checks measure
       it. Exports _mf_value, or null with _mf_reason.
@@ -379395,6 +379461,10 @@ parameter_declarations:
   param_mounted_33a78d7f7574e0f9:
     name: mounted
     type: boolean
+    required: false
+    default: false
+    description: Whether the attacker is mounted. Sylvia measures a rider of a summoned steed; leave
+      it out for anyone not mounted, and give true from the fiction for any other mount.
   param_moving_subject_0f0ceb83dc16cfe3:
     name: moving_subject
   param_name_03b541ca8efb6e80:
