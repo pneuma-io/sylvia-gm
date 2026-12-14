@@ -1,6 +1,4 @@
-//! Compare sylvia-provider's base types, errors and retry timing with the frozen Python source.
-//!
-//! Regenerate with `tests/vectors/generate_base_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia-provider's base types, errors and retry timing with 0.4.1's recordings.
 
 use serde_json::Value;
 use sylvia_base::text::casefold;
@@ -80,15 +78,15 @@ fn owner_replies_match_python() {
         assert_eq!(reply.code, expected["code"], "{case}");
         let python = expected["message"].as_str().unwrap();
         if error.is(ErrorKind::Connection) {
-            // Differences row 59 (#261): Python's sentence only for a local model server; a
+            // Port difference 59: the recorded sentence only for a local model server; a
             // hosted provider gets the sentence without the local-server advice.
             assert!(python.contains(LOCAL_CONNECTION_MESSAGE), "{case}");
             let local = provider_error_reply(&error.clone().at_local_server(), submitted);
             assert_eq!(local.message, python, "{case}");
             assert_eq!(reply.message, python.replace(LOCAL_CONNECTION_MESSAGE, CONNECTION_MESSAGE), "{case}");
         } else if error.retry_after.is_some_and(|delay| delay < 1e-4) && reply.message != python {
-            // Differences row T7 (#629): a delay below 0.0001 s is written out (`0.00001`), where
-            // Python's `:g` wrote `1e-05`.
+            // Differences row T7: a delay below 0.0001 s is written out (`0.00001`), where
+            // 0.4.1 wrote `1e-05`.
             let (sentence, _) = python.split_once(" Retry delay: ").expect("Python's text has the delay");
             let (ours, delay) = reply.message.split_once(" Retry delay: ").expect("the delay is shown");
             assert_eq!(ours, sentence, "{case}");
@@ -120,7 +118,7 @@ fn tool_deltas_match_python() {
     for case in vectors()["tool_deltas"].as_array().unwrap() {
         let parsed = parse_tool_call_delta(&case["delta"]);
         let expected = &case["parsed"];
-        // Python returns `True` itself as the index; it indexes as 1.
+        // The recording returns `true` itself as the index; it indexes as 1.
         let index = sylvia_provider::tool_delta::python_int(&expected[0]).unwrap();
         assert_eq!(parsed.index as i128, index, "{case}");
         assert_eq!(parsed.call_id, expected[1].as_str().unwrap(), "{case}");
@@ -129,9 +127,9 @@ fn tool_deltas_match_python() {
     }
 }
 
-/// `Retry-After` values whose reading departs from 0.4.1's (ledger row 94): Sylvia reads RFC 9110's
-/// forms only (seconds, or an IMF, RFC 850 or asctime date in GMT), not Python's other float
-/// spellings and email date forms.
+/// `Retry-After` values whose reading departs from 0.4.1's (port difference 94): Sylvia reads
+/// RFC 9110's forms only (seconds, or an IMF, RFC 850 or asctime date in GMT), not 0.4.1's other
+/// number spellings and email date forms.
 const RETRY_AFTER_DEPARTURES: [(&str, Option<f64>); 24] = [
     ("Sat Nov 21 13:00:00 2026", Some(1784.75)),
     ("1_000", None),
@@ -178,8 +176,8 @@ fn retry_after_matches_python() {
     assert!(differing.is_empty(), "{differing:#?}");
 }
 
-/// One of the policies Python's vectors were recorded with (its default and its per-provider
-/// ones). Sylvia now has one policy; these still check the backoff arithmetic.
+/// One of the policies the vectors were recorded with (the default and the per-provider ones).
+/// Sylvia has one policy; these still check the backoff arithmetic.
 fn config(name: &str) -> RetryConfig {
     let configs = &vectors()["retry_configs"];
     let fields = if name == "default" {
@@ -323,7 +321,7 @@ async fn fake_provider_follows_python() {
     let response = fake.generate(ProviderRequest::new(Vec::new())).await.unwrap();
     assert_eq!(response.content.as_deref(), Some("I don't know what to do next."));
     assert_eq!(fake.calls().len(), 2);
-    // A stream that is never polled records nothing, like an un-iterated Python generator.
+    // A stream that is never polled records nothing.
     drop(fake.generate_stream(ProviderRequest::new(Vec::new())));
     assert_eq!(fake.calls().len(), 2);
 }

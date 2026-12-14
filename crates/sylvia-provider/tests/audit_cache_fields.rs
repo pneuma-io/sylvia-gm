@@ -1,7 +1,7 @@
-//! Python test audit (lane 4): `test_provider_cache.py`'s two parse tests, ported. A reported
+//! 0.4.1's two cache parse tests. A reported
 //! cache read or write keeps its presence: absent stays unknown (`None`), a measured zero stays
 //! zero, a figure stays that figure, for a Chat Completions response (OpenRouter's shape) and a
-//! Responses one. The inputs and expected values are the Python tests'.
+//! Responses one. The inputs and expected values are those tests'.
 
 use serde_json::{json, Value};
 use sylvia_provider::{chat, responses};

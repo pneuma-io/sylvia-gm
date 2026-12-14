@@ -1,6 +1,5 @@
 //! The ChatGPT provider's rules and kept-thread pool (`chatgpt`) and `lifecycle` against the
-//! frozen `provider/_chatgpt.py` and `provider/_lifecycle.py`
-//! (`vectors/generate_chatgpt_rules_vectors.py`).
+//! recordings of 0.4.1's.
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -25,7 +24,7 @@ fn dumps(value: &Value) -> String {
     json::dumps(value, Dump::DEFAULT)
 }
 
-/// Departure D43 (differences row 80): `SYLVIA_GM_CONTEXT_MODE` is no longer read, so Python's
+/// Departure D43 (port difference 80): `SYLVIA_GM_CONTEXT_MODE` isn't read, so the recordings'
 /// one case where `legacy` alone chose `fresh` takes the default instead; every other case,
 /// `legacy` with a named thread mode included, is compared as recorded.
 #[test]

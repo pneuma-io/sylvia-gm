@@ -1,31 +1,32 @@
-//! Lane 4 (providers): the Rust home of `src/sylvia_gm/provider` and `config`.
+//! Model providers: the connections Sylvia sends model requests through, and their settings.
 //!
 //! Stream event types, the scripted transport used by tests, four API protocols, two supervised
 //! account runtimes, model settings and credential storage. See `docs/rust-port/README.md`.
 //!
-//! - [`types`] holds `provider/_base.py` data types.
+//! - [`types`] holds the messages, tool calls, stream chunks and replies providers exchange.
 //! - [`provider`] holds the `Provider` contract and `FakeProvider`.
-//! - [`error`] holds `provider/_exceptions.py`.
+//! - [`error`] holds the provider error kinds.
 //! - [`reply`] holds the owner's player-facing sentence for each provider error.
-//! - [`retry`] holds `provider/_retry.py` and `provider/_retry_after.py`.
-//! - [`tool_delta`] holds `provider/_tool_delta.py`.
-//! - [`chat`] holds the Chat Completions transport (`provider/_openai_compat.py` without HTTP).
+//! - [`retry`] holds the retry settings and `Retry-After` reading.
+//! - [`tool_delta`] joins streamed tool-call pieces into whole calls.
+//! - [`chat`] holds the Chat Completions transport without HTTP.
 //! - [`http`] holds the HTTP seam and the scripted transport for tests.
 //! - [`sse`] holds the OpenAI SDK's server-sent-event reading.
 //! - [`chat_models`] holds the Chat Completions SDK's declared fields, and [`json_value`] the typed
 //!   reads of provider JSON (text, flags, values, lists, usage counts) and the [`json_value::Malformed`]
 //!   fault.
 //! - [`openai_compat`] holds `OpenAICompatProvider` over the HTTP seam.
-//! - [`hooks`] holds `provider/_hooks.py`'s context and manager.
+//! - [`hooks`] holds the request and response hooks and their manager.
 //! - [`request_url`] reads the URLs requests go to, and [`endpoints`] holds every URL check
 //!   (sign-in links, endpoint facts, loopback presets, saved base URLs, OpenCode, audit).
-//! - [`catalog`] holds `provider/_models.py` and `provider/_output_policy.py`.
-//! - [`reasoning`] and [`speed`] hold `provider/_reasoning.py` and `provider/_speed.py`.
-//! - [`admin_audit`] holds `provider/_admin_audit.py` (Admin Full Audit).
+//! - [`catalog`] holds the model catalog and output limits.
+//! - [`reasoning`] and [`speed`] hold the reasoning-effort and speed settings.
+//! - [`admin_audit`] holds Admin Full Audit.
 //! - [`context_mode`] holds the parts of the GM context ledger that providers read.
-//! - [`context_fit`] holds `provider/_context_fit.py`, and [`token_estimate`] `provider/_token_estimate.py`.
-//! - [`request_metadata`] holds `provider/_request_metadata.py`.
-//! - [`registry`] holds `provider/_registry.py`'s `ProviderRegistry`.
+//! - [`context_fit`] trims a request to the model's context, and [`token_estimate`] estimates
+//!   token counts.
+//! - [`request_metadata`] holds the metadata sent with requests.
+//! - [`registry`] holds `ProviderRegistry`.
 
 #![warn(unreachable_pub)]
 

@@ -1,6 +1,6 @@
 //! The account runtimes' process layer (`claude::process`, `chatgpt::process`, `runtime_process`)
-//! against the frozen Python (`vectors/generate_runtime_vectors.py`), and the process
-//! behaviour Python relies on: what reaches the child, how its output is read, and how it stops.
+//! against 0.4.1's recordings, and the process behaviour the runtimes rely on: what reaches the
+//! child, how its output is read, and how it stops.
 //!
 //! This test runs without libtest's harness because it is also its own stand-in runtime: started
 //! with `--fake-runtime` or `app-server` it follows the script `fake-script.json` in its working
@@ -231,7 +231,7 @@ fn versions_and_statuses() {
             (Ok(version), Some(value), None) => assert_eq!(version, value.as_str().unwrap(), "{case}"),
             (Err(error), None, Some(expected)) => {
                 assert_eq!(class_of(&error), expected[0].as_str().unwrap(), "{case}");
-                // Differences row VPR9 (#628).
+                // VPR9.
                 assert!(
                     py_literal::fault_matches(&error.message, expected[1].as_str().unwrap()),
                     "{case}: {}",
@@ -249,7 +249,7 @@ fn versions_and_statuses() {
             }
             (Err(error), None, Some(expected)) => {
                 assert_eq!(class_of(&error), expected[0].as_str().unwrap(), "{case}");
-                // Differences row VPR9 (#628).
+                // VPR9.
                 assert!(
                     py_literal::fault_matches(&error.message, expected[1].as_str().unwrap()),
                     "{case}: {}",
@@ -324,7 +324,7 @@ fn which_and_codex_lookup() {
 // ── Through a real child ─────────────────────────────────────────────────────────────────
 
 /// How long the test waits for each event from the fake runtime. `next_event`'s timeout is its
-/// caller's (Python's `next_event(timeout)` has no default either), so this is a test-only bound:
+/// caller's (it has no default), so this is a test-only bound:
 /// it ends the wait early when an event arrives, and only fails a run whose child never answers.
 /// The child is this test binary started again, and one case writes an 8 MiB frame, which can
 /// take far longer than usual while other checks load the machine; 20 s was not enough.

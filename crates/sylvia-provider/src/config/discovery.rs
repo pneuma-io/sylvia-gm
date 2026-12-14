@@ -4,8 +4,8 @@
 //!
 //! Each step asks a [`ClientFor`] for a short-lived client that follows no redirects, so tests
 //! replay recorded exchanges through the scripted transport. The recordings compare the headers
-//! Sylvia sets; the client's own follow differences row 8 (`Host` and `Accept` first,
-//! [`crate::net::wire_headers`]; no `Accept-Encoding`, `Connection` or client `User-Agent`).
+//! Sylvia sets; the client's own are `Host` and `Accept` first ([`crate::net::wire_headers`]),
+//! with no `Accept-Encoding`, `Connection` or client `User-Agent`.
 
 use super::data::from_json;
 use super::loader::{load_config, provider_credentials};
@@ -97,7 +97,7 @@ pub(super) async fn fetch(
     // Every request URL is normalised; the catalogue's already was, so this changes nothing.
     let url = normalise(&url).unwrap_or(url);
     // The client's defaults come first. Of those, Sylvia sends only its own `User-Agent`
-    // (differences row 8), unless a configured private header already names one.
+    // unless a configured private header already names one.
     let mut headers: Vec<(String, String)> =
         if request_headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("user-agent")) {
             Vec::new()
@@ -114,8 +114,8 @@ pub(super) async fn fetch(
     Ok(Reply { status: response.status, content })
 }
 
-/// `json.loads(content)` for bytes: `detect_encoding`, then a decode with `surrogatepass`. A
-/// lone surrogate cannot be held (differences row 3), so it fails as a decoding error would.
+/// The JSON in `content`: its encoding detected from the first bytes, then decoded. A lone
+/// surrogate can't be held, so it fails as a decoding error would.
 pub(super) fn json_document(content: &[u8]) -> Result<Data, Fetch> {
     let decoded = decode_json_bytes(content).ok_or(Fetch::Value)?;
     let value: Json = sylvia_base::json::loads(&decoded).map_err(|_| Fetch::Value)?;

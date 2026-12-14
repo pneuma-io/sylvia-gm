@@ -1,13 +1,11 @@
-//! The Python test-suite audit's Anthropic cases against the frozen Python provider
-//! (`vectors/generate_audit_anthropic_vectors.py`, which records them with lane 5's own request
-//! and stream runners).
+//! 0.4.1's Anthropic test cases against its recorded provider behaviour.
 //!
-//! - Requests: the forced tool choice and temperature for each Claude model id Python's tests
-//!   name (one tool, several), thinking off by default and kept when given, native assistant
-//!   content replayed in order: `format_request` must give Python's request.
+//! - Requests: the forced tool choice and temperature for each Claude model id the tests name
+//!   (one tool, several), thinking off by default and kept when given, native assistant content
+//!   replayed in order: `format_request` must give the recorded request.
 //! - Streams: initial thinking text on `content_block_start`, a streamed `redacted_thinking`
 //!   block, and each native stop after visible text: the same bytes through the Rust provider
-//!   must give Python's chunks (each one's native content included) and Python's failure.
+//!   must give the recorded chunks (each one's native content included) and failure.
 
 use futures_util::StreamExt;
 use serde_json::Value;

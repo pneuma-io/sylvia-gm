@@ -13,7 +13,7 @@ use sylvia_base::yaml::{data_key_eq, Data};
 #[derive(Debug, Clone, Default)]
 pub struct Environment {
     /// Names and values in the order the system gives them; upper-case names on Windows. A value
-    /// that is not UTF-8 is `None`, refused when read (differences row 3).
+    /// that is not UTF-8 is `None`, refused when read.
     vars: Vec<(String, Option<String>)>,
     case_insensitive: bool,
 }
@@ -134,8 +134,8 @@ fn coerce_value(env_value: &str, config: &Data, key_parts: &[String]) -> Result<
 }
 
 /// `text` as JSON, `None` when it is not JSON (the override then stays text). JSON Sylvia cannot
-/// hold (integers beyond 64 bits, `NaN`, `Infinity`, floats beyond range: differences rows 1 and
-/// 2) is refused, never read as text.
+/// hold (integers beyond 64 bits, `NaN`, `Infinity`, floats beyond range) is refused, never read
+/// as text.
 fn json_loads(text: &str) -> Result<Option<Data>, ConfigFailure> {
     match sylvia_base::json::loads(text) {
         Ok(value) => from_json(&value).map(Some),

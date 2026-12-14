@@ -197,8 +197,8 @@ fn is_text(value: Option<&Json>, literal: &str) -> bool {
     value.and_then(Json::as_str) == Some(literal)
 }
 
-/// One native message's ordered blocks, built from Claude Code's stream events and complete at
-/// `message_stop`.
+/// One native message's ordered blocks, built from Claude Code's stream events; complete once
+/// `message_stop` arrives.
 #[derive(Default)]
 struct NativeContent {
     blocks: Vec<(Json, JsonMap)>,

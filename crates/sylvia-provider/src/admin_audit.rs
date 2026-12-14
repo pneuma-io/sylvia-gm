@@ -1,15 +1,15 @@
-//! `provider/_admin_audit.py`: Admin Full Audit, the opt-in, current-process capture of exact
-//! provider requests and responses.
+//! Admin Full Audit: the opt-in, current-process capture of exact provider requests and
+//! responses.
 //!
-//! [`AdminAuditedProvider`] mirrors each call to the owner's in-memory sink (Python's
-//! `record_admin_full_audit`): the neutral request, the provider-specific wire request seen by
+//! [`AdminAuditedProvider`] mirrors each call to the owner's in-memory sink: the neutral
+//! request, the provider-specific wire request seen by
 //! a task-scoped hook on the wrapped provider, and the completed response or the failure. It
 //! also records context-fit preflights, which may never reach a transport.
 //!
 //! Not reproduced exactly: the measured `duration_ms` (a clock reading in both) and the
 //! random `audit-<uuid4 hex>` exchange ids. A call the caller stops is recorded when Rust drops
-//! it, as `CancelledError` (an unfinished `generate`) or an `interrupted` stream; Python records
-//! a cancelled task the same way.
+//! it, as `CancelledError` (an unfinished `generate`) or an `interrupted` stream, as a
+//! cancelled task is recorded.
 
 use crate::context_mode::ledger_request;
 use crate::error::ProviderResult;
@@ -27,7 +27,7 @@ use sylvia_base::JsonMap;
 /// The owner's audit sink (`record_admin_full_audit`).
 pub type AuditSink = Arc<dyn Fn(Json) + Send + Sync>;
 
-/// `_plain(TokenUsage)`.
+/// The token counts as plain JSON.
 fn plain_usage(usage: &TokenUsage) -> Json {
     json!({
         "prompt_tokens": usage.prompt_tokens.to_json(),
@@ -37,7 +37,7 @@ fn plain_usage(usage: &TokenUsage) -> Json {
     })
 }
 
-/// `_plain(CacheUsage)`.
+/// The cache counts as plain JSON.
 fn plain_cache(cache: &CacheUsage) -> Json {
     json!({
         "cache_read_tokens": cache.cache_read_tokens,
@@ -47,7 +47,7 @@ fn plain_cache(cache: &CacheUsage) -> Json {
     })
 }
 
-/// `_plain(response)`: `dataclasses.asdict` of a `ProviderResponse`, in field order.
+/// A `ProviderResponse` as plain JSON, every field in order.
 pub fn plain_response(response: &ProviderResponse) -> Json {
     let tool_calls: Vec<Json> = response
         .tool_calls
@@ -70,7 +70,7 @@ pub fn plain_response(response: &ProviderResponse) -> Json {
     })
 }
 
-/// `_plain(chunk)`: `dataclasses.asdict` of a `ProviderStreamChunk`, in field order.
+/// A `ProviderStreamChunk` as plain JSON, every field in order.
 pub fn plain_chunk(chunk: &ProviderStreamChunk) -> Json {
     json!({
         "content": chunk.content,
@@ -93,7 +93,7 @@ fn counted(value: &Json) -> bool {
     }
 }
 
-/// `_usage_projection(response)`: provider-reported counts apart from absent usage.
+/// The counts the provider reported, told apart from usage it didn't report.
 pub fn usage_projection(response: Option<&ProviderResponse>) -> Json {
     let reported = match response {
         None => false,
@@ -126,7 +126,7 @@ pub fn usage_projection(response: Option<&ProviderResponse>) -> Json {
     })
 }
 
-/// `_serialization_projection(value, layer=...)`: one canonical serialization measured.
+/// One canonical serialization of `value`, measured.
 pub fn serialization_projection(value: &Json, layer: &str) -> Json {
     let encoded = json::dump_bytes(value, Dump::CANONICAL);
     json!({
@@ -138,13 +138,13 @@ pub fn serialization_projection(value: &Json, layer: &str) -> Json {
     })
 }
 
-/// `round(seconds * 1000, 3)`.
+/// The milliseconds since `started`, to three decimals.
 fn duration_ms(started: Instant) -> Json {
     let ms = started.elapsed().as_secs_f64() * 1000.0;
     serde_json::Number::from_f64((ms * 1000.0).round() / 1000.0).map_or(Json::Null, Json::Number)
 }
 
-/// `uuid.uuid4().hex`.
+/// A random version 4 UUID as 32 hex digits.
 fn uuid4_hex() -> String {
     let mut bytes = [0u8; 16];
     getrandom::getrandom(&mut bytes).expect("the operating system supplies random bytes");
@@ -153,7 +153,7 @@ fn uuid4_hex() -> String {
     hex::encode(bytes)
 }
 
-/// `_CompletedResponseObserver`: the transport request and completed response of one call.
+/// The transport request and completed response of one call.
 struct Observer {
     sink: AuditSink,
     session_id: String,
@@ -226,7 +226,7 @@ impl ProviderHook for Observer {
     }
 }
 
-/// `AdminAuditedProvider`.
+/// A provider whose calls are recorded for Admin Full Audit.
 pub struct AdminAuditedProvider {
     provider: Arc<dyn Provider>,
     sink: AuditSink,
@@ -239,9 +239,8 @@ pub struct AdminAuditedProvider {
 }
 
 impl AdminAuditedProvider {
-    /// `AdminAuditedProvider(provider, sink=..., session_id=..., role=..., provider_id=...,
-    /// model_id=..., selection_mode=...)`. Python's defaults are `"unavailable"`,
-    /// `"unavailable"` and `"session"`.
+    /// Wraps `provider`, recording to `sink`. A provider or model id that isn't known is
+    /// `"unavailable"`; the selection mode is usually `"session"`.
     pub fn new(
         provider: Arc<dyn Provider>,
         sink: AuditSink,
@@ -263,7 +262,7 @@ impl AdminAuditedProvider {
         }
     }
 
-    /// `_exchange_id()`: the ledger's mark on the Codex runtime, else a fresh id.
+    /// The ledger's mark on the Codex runtime, else a fresh id.
     fn exchange_id(&self) -> String {
         let codex = self.provider.model_info().is_some_and(|model| model.transport == "codex_app_server");
         if codex {
@@ -274,7 +273,7 @@ impl AdminAuditedProvider {
         format!("audit-{}", uuid4_hex())
     }
 
-    /// `_provider_metadata()`: provider identity without credentials, headers or URL queries.
+    /// The provider's identity without credentials, headers or URL queries.
     fn provider_metadata(&self) -> Json {
         let model: Option<&ModelInfo> = self.provider.model_info();
         let endpoint = self
@@ -294,7 +293,7 @@ impl AdminAuditedProvider {
         })
     }
 
-    /// `_request(...)`: the neutral application request, and the clock started.
+    /// Records the neutral application request and starts the clock.
     fn record_request(&self, exchange_id: &str, request: &ProviderRequest, options: &JsonMap) -> Instant {
         let started_at = utc_now_isoformat();
         let messages = Json::Array(request.messages.clone());
@@ -331,7 +330,7 @@ impl AdminAuditedProvider {
     }
 }
 
-/// `{"stream": stream, "timeout": timeout, **kwargs}`.
+/// The call's options: `stream` and `timeout`, then `kwargs`.
 fn call_options(stream: bool, timeout: f64, kwargs: &JsonMap) -> JsonMap {
     let mut options = JsonMap::new();
     options.insert("stream".into(), stream.into());

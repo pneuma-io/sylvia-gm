@@ -1,4 +1,4 @@
-//! Typed reads of settings and owner-request values (#628): what counts as given, a flag, and the
+//! Typed reads of settings and owner-request values: what counts as given, a flag, and the
 //! text of a value.
 
 use sylvia_base::yaml::Data;

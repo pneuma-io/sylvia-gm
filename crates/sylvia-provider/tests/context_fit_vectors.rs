@@ -1,7 +1,5 @@
-//! Compare context fitting, the token estimator and turn reasoning with vectors written by the
-//! frozen Python reference.
+//! Compare context fitting, the token estimator and turn reasoning with 0.4.1's recordings.
 //!
-//! Regenerate with `tests/vectors/generate_context_fit_vectors.py` (needs the snapshot's Python).
 //! The fake provider stands for a transport that may have `provider_request_representation`,
 //! `record_context_fit` and `set_audit_context`; the cases wrap it in Sylvia's own wrappers and
 //! compare the measurement or refusal, every call the fake received and every capability call.
@@ -114,7 +112,7 @@ impl Fake {
             "options": request.options,
         });
         // With `digest`, the messages received, by the SHA-256 of their compact JSON (keys in
-        // their order, as Python's `json.dumps` writes them).
+        // their order).
         if self.has("digest") {
             use sha2::Digest;
             let text = serde_json::to_string(&request.messages).unwrap();
@@ -422,7 +420,7 @@ async fn token_estimates_match_python() {
             Ok(()) => json!({"ok": true}),
             Err(message) => json!({"error": {"class": "TypeError", "message": message}}),
         };
-        // Differences row VPR9 (#628): Sylvia's fault text in place of Python's exception.
+        // VPR9: Sylvia's fault text in place of 0.4.1's.
         let same_fault = || {
             let (ours, python) = (actual["error"]["message"].as_str(), expected["error"]["message"].as_str());
             ours.zip(python).is_some_and(|(ours, python)| py_literal::fault_matches(ours, python))
@@ -487,7 +485,7 @@ fn the_gm_narration_hint_matches_python() {
 }
 
 /// Departure D43: GM play always assembles its request through the context ledger, so
-/// Python's `context_mode` cases are compared for their route only; the mode and its setting
+/// the recorded `context_mode` cases are compared for their route only; the mode and its setting
 /// are gone.
 #[test]
 fn the_route_matches_python() {

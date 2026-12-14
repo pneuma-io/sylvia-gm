@@ -1,10 +1,9 @@
-//! `provider/_models.py`: the built-in model catalogue (18 entries), and
-//! `provider/_output_policy.py`: Sylvia's reply allowance for a model.
+//! The built-in model catalogue (18 entries), and Sylvia's reply allowance for a model.
 
 use crate::types::{transport, ModelInfo};
 
 /// `(id, name, provider_name, provider_key, provider_mode, recommended, premium, context_window,
-/// max_output_tokens, cost_per_1k_tokens, transport)`, in Python's order.
+/// max_output_tokens, cost_per_1k_tokens, transport)`, in catalogue order.
 type Entry = (
     &'static str,
     &'static str,
@@ -69,7 +68,7 @@ pub fn build_catalog() -> Vec<ModelInfo> {
         .collect()
 }
 
-/// `DEFAULT_OUTPUT_ALLOWANCE`.
+/// The reply allowance of a model whose output limit isn't known.
 pub const DEFAULT_OUTPUT_ALLOWANCE: i64 = 4096;
 
 /// Whether the model reports that it thinks before it answers: it offers reasoning efforts,

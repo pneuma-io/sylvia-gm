@@ -1,8 +1,7 @@
-//! Compare provider model discovery with vectors written by the frozen Python reference.
+//! Compare provider model discovery with 0.4.1's recordings.
 //!
-//! Regenerate with `tests/vectors/generate_discovery_vectors.py` (needs the snapshot's Python).
 //! Each case's HTTP replies are replayed in order through the scripted transport; the requests
-//! Sylvia sends, the clients it opens and the reply must all be Python's. Credentials are
+//! Sylvia sends, the clients it opens and the reply must all be the recorded ones. Credentials are
 //! disposable values under a deterministic fake seal; settings files live in a temporary folder.
 
 use serde_json::{json, Value as J};
@@ -17,7 +16,7 @@ use sylvia_provider::config::provider_settings::ConfigSources;
 use sylvia_provider::config::{data_from_json, reply_json, ConfigFailure, Data};
 use sylvia_provider::http::{HttpTransport, Piece, ScriptedReply, ScriptedTransport, TransportError};
 
-/// The HTTP client's own headers (differences row 8), left out of the comparison.
+/// The HTTP client's own headers (port difference 8), left out of the comparison.
 const LIBRARY_HEADERS: [&str; 6] =
     ["host", "accept", "accept-encoding", "connection", "user-agent", "content-length"];
 
@@ -59,8 +58,8 @@ fn token(value: J) -> J {
     serde_json::from_str(&text).unwrap()
 }
 
-/// The generator's `catalog(size)`: `{"data": [rows]}` as Python's `json.dumps` writes it, checked
-/// against the recorded hash.
+/// The recordings' catalogue of `size` rows, `{"data": [rows]}` as JSON with a space after each
+/// separator, checked against the recorded hash.
 fn catalog(size: u64, sha256: &str) -> Vec<u8> {
     use sha2::Digest;
     let rows: Vec<String> = (0..size)
@@ -123,7 +122,7 @@ impl Exchange {
         })
     }
 
-    /// What Python records beside the result.
+    /// What the recordings hold beside the result.
     fn record(&self, actual: &mut J) {
         let requests = self.transport.requests();
         actual["clients"] = J::Array(

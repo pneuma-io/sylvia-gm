@@ -1,15 +1,13 @@
-//! httpx 0.28.1's reading of a response as text, and `urllib.parse.quote`, shared by the
-//! validation probe (`config::validation`, lane 4) and the Gemini transport (`gemini`, lane 5).
+//! Reading a response as text the way the 0.4.1 HTTP client did, and percent-encoding, shared by
+//! the validation probe (`config::validation`) and the Gemini transport (`gemini`).
 //!
-//! - [`TextDecoder`] is httpx's incremental text decoder (`codecs.getincrementaldecoder(...)`
-//!   with `errors="replace"`), for the encoding `Response.encoding` names (differences row 35
-//!   for charsets other than UTF-8, ASCII and Latin-1).
-//! - `LineDecoder` is httpx's line decoder for `aiter_lines()`: lines split as
-//!   `str.splitlines()` splits them, with a trailing carriage return held back for the next piece.
-//! - `quote` is `urllib.parse.quote(text, safe="")`.
+//! - [`TextDecoder`] decodes the body piece by piece, replacing bytes that aren't valid in the
+//!   response's encoding (UTF-8, ASCII and Latin-1; other charsets read as UTF-8).
+//! - `LineDecoder` splits a streamed body into lines at every line break Unicode knows, holding
+//!   a trailing carriage return back for the next piece.
+//! - `quote` percent-encodes every character but letters, digits and `_.-~`.
 //!
-//! Moved unchanged from `config::validation` (lane 4, 23 Nov 2026); `validation_vectors` is the
-//! proof for all five.
+//! `validation_vectors` is the proof for all five.
 
 /// `str.splitlines()`'s line boundaries.
 pub(crate) fn is_line_break(c: char) -> bool {
@@ -27,7 +25,7 @@ pub(crate) fn is_line_break(c: char) -> bool {
     )
 }
 
-/// `text.splitlines()`.
+/// The lines of `text`, split at every line break Unicode knows, without their breaks.
 pub(crate) fn splitlines(text: &str) -> Vec<String> {
     let mut lines = Vec::new();
     let mut current = String::new();
@@ -48,7 +46,7 @@ pub(crate) fn splitlines(text: &str) -> Vec<String> {
     lines
 }
 
-/// httpx's `LineDecoder`.
+/// Splits a streamed body into lines.
 #[derive(Default)]
 pub(crate) struct LineDecoder {
     buffer: Vec<String>,
@@ -169,7 +167,7 @@ impl TextDecoder {
     }
 }
 
-/// `urllib.parse.quote(text, safe="")`.
+/// `text` with every character but letters, digits and `_.-~` percent-encoded as UTF-8.
 pub(crate) fn quote(text: &str) -> String {
     let mut out = String::new();
     for byte in text.bytes() {

@@ -1,4 +1,4 @@
-//! Settings values ([`Data`]) and JSON (#628): reading JSON into settings values, the JSON text
+//! Settings values ([`Data`]) and JSON: reading JSON into settings values, the JSON text
 //! the settings file stores, the JSON the owner replies with, and the type names settings
 //! messages use.
 

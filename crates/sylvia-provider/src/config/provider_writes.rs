@@ -836,7 +836,7 @@ pub fn refresh_subscription_reasoning(
         let id = row.get_str("id").cloned().unwrap_or(Data::None);
         let Some(advertised) = advertised_for(&id) else {
             if row.get_str("service_tiers").is_none() {
-                // The runtime answered and no longer lists this model: nothing to offer.
+                // The runtime answered without this model: nothing to offer.
                 set(row, "service_tiers", Data::List(Vec::new()));
                 changed = true;
             }

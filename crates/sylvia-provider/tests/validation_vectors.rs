@@ -1,9 +1,9 @@
-//! Compare the provider compatibility probe with vectors written by the frozen Python reference.
+//! Compare the provider compatibility probe with 0.4.1's recordings.
 //!
-//! Regenerate with `tests/vectors/generate_validation_vectors.py` (needs the snapshot's Python).
 //! Each case's HTTP replies, streamed bodies in their recorded pieces, are replayed in order
 //! through the scripted transport; the requests Sylvia sends, the clients it opens and the report
-//! must all be Python's. Credentials are disposable values under a deterministic fake seal.
+//! must all be the recorded ones. Credentials are disposable values under a deterministic fake
+//! seal.
 
 mod py_literal;
 
@@ -18,7 +18,7 @@ use sylvia_provider::config::validation::{validate_provider_model, Validate};
 use sylvia_provider::config::{data_from_json, reply_json, ConfigFailure, Data};
 use sylvia_provider::http::{HttpTransport, Piece, ScriptedReply, ScriptedTransport, TransportError};
 
-/// The HTTP client's own headers (differences row 8), left out of the comparison.
+/// The HTTP client's own headers (port difference 8), left out of the comparison.
 const LIBRARY_HEADERS: [&str; 6] =
     ["host", "accept", "accept-encoding", "connection", "user-agent", "content-length"];
 
@@ -186,13 +186,13 @@ async fn the_probe_matches_python() {
             expected.as_object_mut().unwrap().shift_remove(key);
         }
         let actual = token(actual);
-        // Differences row VPR6 (#628): `tool_calls` that isn't a list holds no calls, so the
+        // VPR6: `tool_calls` that isn't a list holds no calls, so the
         // model fails the tool-calling check instead of the probe failing with a TypeError.
         let not_a_list =
             expected["error"]["message"].as_str().is_some_and(|m| m.ends_with("object is not iterable"))
                 && actual["value"]["tool_calling"] == "failed"
                 && actual["value"]["agent_ready"] == false;
-        // Differences row VPR9 (#628): Sylvia's fault text in place of Python's exception.
+        // VPR9: Sylvia's fault text in place of 0.4.1's.
         let same_fault = {
             let (ours, python) = (actual["error"]["message"].as_str(), expected["error"]["message"].as_str());
             let without = |value: &J| {

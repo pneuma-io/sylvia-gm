@@ -1,4 +1,4 @@
-//! The model API connections' trust (#673): this machine's, as the downloads' (#627).
+//! The model API connections' trust: this machine's, as the downloads'.
 //!
 //! Without `SSL_CERT_FILE` or `SSL_CERT_DIR`, a connection trusts this machine: the operating
 //! system's verifier on Windows and macOS (every root installed on the machine, so antivirus that
@@ -111,8 +111,7 @@ async fn a_self_signed_server_is_refused_unless_ssl_cert_file_names_it() {
 
 /// The real model API hosts answer through this machine's trust. No API key is sent, so each
 /// answers with an HTTP error (401, 403 or 404); any HTTP answer means the TLS handshake passed
-/// this machine's verifier. Opt in:
-/// `cargo test -p sylvia-provider --test provider_tls -- --ignored`.
+/// this machine's verifier. Opt in by running this file's ignored tests.
 #[tokio::test]
 #[ignore = "reaches the OpenAI, Anthropic and Gemini API hosts"]
 async fn real_model_apis_answer_through_this_machines_trust() {

@@ -1,5 +1,4 @@
-//! The Rust `GeminiProvider` against the Python provider's recorded behaviour
-//! (`vectors/generate_gemini_vectors.py`, lane 5). The same bytes go through the Rust provider
+//! `GeminiProvider` against 0.4.1's recorded behaviour. The same bytes go through the provider
 //! over the scripted transport, and everything observable is compared: the request body and
 //! the HTTP request (URL, body bytes, headers), the chunks or response, the error (with a
 //! continuation's private values), and the hooks fired.
@@ -107,7 +106,7 @@ fn reply_for(scenario: &Value, pieces: Vec<Vec<u8>>) -> ScriptedReply {
     }
 }
 
-/// `UUID(int=n)` for n = 1, 2, ..., as the Python generator's counter writes them.
+/// The UUIDs whose integer values are 1, 2, ..., as the recordings' counter wrote them.
 fn counter() -> sylvia_provider::gemini::CallIds {
     let next = AtomicU64::new(1);
     Arc::new(move || format!("00000000-0000-0000-0000-{:012x}", next.fetch_add(1, Ordering::SeqCst)))
@@ -130,8 +129,8 @@ fn provider_for(base_url: &str, model: &str, headers: Vec<(String, String)>, rep
     Run { provider, transport, recorder }
 }
 
-/// Python's error class as Rust reports it: plain Python exceptions escape the provider as
-/// they are, which is Rust's `Internal`.
+/// The recorded error class as Rust reports it: a failure that wasn't a provider error is an
+/// `Internal` error.
 fn class_of(python: &str) -> &str {
     match python {
         "TypeError" | "AttributeError" | "KeyError" | "ValueError" | "JSONDecodeError" => "Exception",
@@ -139,8 +138,8 @@ fn class_of(python: &str) -> &str {
     }
 }
 
-/// Python's headers less httpx's own (`Host`, `Accept`, `Accept-Encoding`, `Connection`), with
-/// Sylvia's `User-Agent` for httpx's (differences row 8).
+/// The recorded headers less the HTTP client's own (`Host`, `Accept`, `Accept-Encoding`,
+/// `Connection`), with Sylvia's `User-Agent` for the client's (port difference 8).
 fn expected_headers(python: &Value) -> Vec<(String, String)> {
     python
         .as_array()
@@ -175,7 +174,7 @@ fn check_requests(run: &Run, scenario: &Value, name: &str) {
         let body = String::from_utf8(ours.body.clone()).unwrap();
         let recorded = theirs["body"].as_str().unwrap();
         if body != recorded {
-            // Differences row VPR3 (#628): a value Python sent as its `str()` is sent as JSON.
+            // VPR3: a value once sent as its text form is sent as JSON.
             let sent: Value = serde_json::from_str(&body).unwrap();
             let python = py_literal::strings_as_sylvia_text(&serde_json::from_str(recorded).unwrap());
             assert_eq!(sent, python, "body for {name}");
@@ -249,7 +248,7 @@ fn check_hooks(run: &Run, scenario: &Value, name: &str) {
         assert_eq!(ours.http_status.map(u64::from), theirs["http_status"].as_u64(), "{context}");
         let request = ours.request_json.clone().map(Json::Object).unwrap_or(Json::Null);
         if dumps(&request) != dumps(&theirs["request_json"]) {
-            // Differences row VPR3 (#628).
+            // VPR3.
             let python = py_literal::strings_as_sylvia_text(&theirs["request_json"]);
             assert_eq!(dumps(&request), dumps(&python), "request_json, {context}");
         }
@@ -293,7 +292,7 @@ fn check_error(error: Option<&ProviderError>, expected: &Value, name: &str) {
         (expected, Some(error)) if !expected.is_null() => {
             let class = expected["class"].as_str().unwrap();
             assert_eq!(error.kind.class_name(), class_of(class), "error class for {name}");
-            // Differences row VPR4 (#628): an error body is shown as JSON.
+            // VPR4: an error body is shown as JSON.
             let recorded = expected["message"].as_str().unwrap();
             assert!(
                 error.message == recorded
@@ -350,7 +349,7 @@ async fn requests_match_python() {
             (Ok(request), None) => {
                 let ours = dumps(&Json::Object(request));
                 if ours != dumps(&case["representation"]) {
-                    // Differences row VPR3 (#628): a value Python sent as its `str()` is JSON.
+                    // VPR3: a value once sent as its text form is JSON.
                     let python = py_literal::strings_as_sylvia_text(&case["representation"]);
                     assert_eq!(ours, dumps(&python), "representation of {name}");
                 }
@@ -506,8 +505,8 @@ fn a_random_call_id_is_a_version_4_uuid() {
     assert_ne!(id, sylvia_provider::gemini::uuid4());
 }
 
-/// Python's Gemini client is a plain `httpx.AsyncClient(follow_redirects=False)`, so the
-/// factory builds it from its no-redirect builder, never the SDK providers' one.
+/// Gemini's client is a plain client that doesn't follow redirects, so the factory builds it
+/// from its no-redirect builder, never the SDK providers' one.
 #[test]
 fn the_factory_gives_gemini_the_plain_client() {
     use sylvia_provider::factory::{BuiltProvider, ClientBuilder, DefaultProviderFactory};

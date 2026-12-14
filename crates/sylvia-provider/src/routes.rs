@@ -1,10 +1,10 @@
-//! `provider/_protocol_routes.py`: documented protocol routes for OpenCode.
+//! Documented protocol routes for OpenCode.
 //!
 //! `model_protocol` reads the documented families in [`crate::model_facts`].
 
 use crate::endpoints::{endpoint, opencode_inference, with_path, UrlError};
 
-/// `SUPPORTED_PROTOCOLS`.
+/// The protocols a route may name.
 pub const SUPPORTED_PROTOCOLS: [&str; 6] = [
     "chat_completions",
     "responses",

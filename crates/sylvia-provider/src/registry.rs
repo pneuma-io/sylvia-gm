@@ -1,12 +1,12 @@
-//! `provider/_registry.py`'s `ProviderRegistry`: model resolution and provider caching.
+//! `ProviderRegistry`: model resolution and provider caching.
 //!
 //! Canonical model ids are `provider_key/model_name`. A short name resolves only when exactly one
-//! catalogue entry has it. Providers are built through a [`ProviderFactory`] (Python's
-//! `ProviderFactory.create`) and cached by `(provider_key, model id)`.
+//! catalogue entry has it. Providers are built through a [`ProviderFactory`] and cached by
+//! provider key and model id.
 //!
 //! `ModelDiscovery`, `discover_models`, `configure_providers`, `list_providers`,
 //! `get_recommended` and `model_count` are not ported: no live caller in the 0.4.1 snapshot
-//! (nothing calls `discover_models`, so the discovered-model lookup in `_resolve_model_info` is
+//! (nothing calls `discover_models`, so the discovered-model lookup when resolving a model is
 //! always empty).
 
 use crate::error::{ErrorKind, ProviderError};
@@ -16,17 +16,17 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use sylvia_base::CodedError;
 
-/// Python's `ProviderFactory.create(config)`.
+/// Builds providers.
 pub trait ProviderFactory: Send + Sync {
-    /// Build the provider for one model. The error is the coded failure Python's owner would
-    /// answer with (`ValueError` is a rejection; any other exception `internal_error`).
+    /// Build the provider for one model. The error is the coded failure the owner answers with:
+    /// a rejection, or `internal_error`.
     fn create(&self, config: ProviderConfig) -> Result<Arc<dyn Provider>, CodedError>;
 }
 
 /// Why `resolve` failed.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RegistryError {
-    /// `ModelNotFoundError`.
+    /// No such model (`ModelNotFoundError`).
     NotFound(ProviderError),
     /// The factory refused.
     Build(CodedError),
@@ -41,17 +41,17 @@ struct Connection {
     runtime_home: String,
 }
 
-/// `ProviderRegistry`.
+/// The catalogue of models, their connections and the providers built for them.
 pub struct ProviderRegistry {
     /// Every catalogue entry in order, including one a later entry with the same id replaced.
     entries: Vec<ModelInfo>,
-    /// `_catalog`: id → entry, in first-insertion order (a dict keeps a replaced key's place).
+    /// Id → entry, in first-insertion order (a replaced id keeps its place).
     catalog: Vec<(String, usize)>,
-    /// `_by_short_name`.
+    /// Short name → the entries that have it.
     by_short_name: HashMap<String, Vec<usize>>,
-    /// `_provider_configs`.
+    /// Provider key → its connection.
     connections: HashMap<String, Connection>,
-    /// `_providers`.
+    /// The providers built so far, by provider key and model id.
     providers: HashMap<(String, String), Arc<dyn Provider>>,
     factory: Arc<dyn ProviderFactory>,
 }
@@ -102,7 +102,7 @@ impl ProviderRegistry {
         );
     }
 
-    /// `_resolve_model_info(model_id)`: the catalogue entry's index.
+    /// The index of the catalogue entry `model_id` names.
     fn resolve_index(&self, model_id: &str) -> Result<usize, ProviderError> {
         if let Some((_, index)) = self.catalog.iter().find(|(id, _)| id == model_id) {
             return Ok(*index);
@@ -139,7 +139,7 @@ impl ProviderRegistry {
         Ok((provider, info))
     }
 
-    /// `_get_or_create_provider(provider_key, model_info)`.
+    /// The cached provider for a model, built on first use.
     fn get_or_create_provider(&mut self, info: &ModelInfo) -> Result<Arc<dyn Provider>, RegistryError> {
         let cache_key = (info.provider_key.clone(), info.id.clone());
         let fresh_each_time = info.transport == transport::CLAUDE_CODE;
@@ -189,8 +189,7 @@ impl ProviderRegistry {
         }
     }
 
-    /// The catalogue entry `resolve(model_id)` answers with, for changing it in place (Python
-    /// mutates the shared `ModelInfo`).
+    /// The catalogue entry `resolve(model_id)` answers with, for changing it in place.
     pub fn model_mut(&mut self, model_id: &str) -> Option<&mut ModelInfo> {
         let index = self.resolve_index(model_id).ok()?;
         self.entries.get_mut(index)

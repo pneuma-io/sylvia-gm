@@ -1,4 +1,4 @@
-//! `provider/_context_fit.py`: request admission against the selected model's context, with
+//! Request admission against the selected model's context, with
 //! provider-managed (native runtime) limits left to the runtime.
 //!
 //! [`ContextFittingProvider`] measures every request before it is sent: the exact client
@@ -11,8 +11,8 @@
 //!
 //! Not ported: the `count_request_tokens` capability. No provider in the 0.4.1 snapshot defines
 //! it, so the authoritative-count branch is unreachable and every measurement is a conservative
-//! bound. The measured bytes include `timeout` as a JSON float, as every live Python caller
-//! passes a float (`120.0`, `60.0`) and the opening preflight passes none.
+//! bound. The measured bytes include `timeout` as a JSON float (`120.0`, `60.0`), as every live
+//! caller passes one; the opening preflight passes none.
 
 use crate::catalog::{output_allowance, reply_room_can_grow, DEFAULT_OUTPUT_ALLOWANCE};
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
@@ -104,8 +104,8 @@ fn token_limit(message: impl Into<String>) -> ProviderError {
     ProviderError::new(ErrorKind::TokenLimit, message)
 }
 
-/// A request option as Python's `isinstance(value, int) and not isinstance(value, bool)` sees
-/// it: an integer, saturated beyond `i64` (only its comparison with the limit matters).
+/// A request option that is an integer (not a flag), saturated beyond `i64` (only its
+/// comparison with the limit matters).
 fn int_option(value: &Json) -> Option<i64> {
     match value {
         Json::Number(number) if number.is_i64() => number.as_i64(),
@@ -114,7 +114,7 @@ fn int_option(value: &Json) -> Option<i64> {
     }
 }
 
-/// `output_allowance(model)` where the model may be absent (Python's `getattr` on `None`).
+/// The model's output allowance, or `None` without a model.
 fn allowance(model: Option<&ModelInfo>) -> Option<i64> {
     match model {
         Some(model) => output_allowance(model, false),
@@ -293,7 +293,7 @@ impl ContextFittingProvider {
         Ok(measurement)
     }
 
-    /// The call's options as Python builds them: native runtimes lose `max_tokens` and
+    /// The call's options: native runtimes lose `max_tokens` and
     /// `max_output_tokens`; other providers get `max_tokens` from the output allowance when
     /// neither is given.
     fn call_options(&self, mut options: JsonMap) -> JsonMap {
@@ -310,7 +310,7 @@ impl ContextFittingProvider {
         options
     }
 
-    /// `{"stream": stream, "timeout": timeout, **kwargs}`.
+    /// The admission's options: `stream` and `timeout`, then `kwargs`.
     fn admission_options(stream: bool, timeout: f64, kwargs: &JsonMap) -> JsonMap {
         let mut options = JsonMap::new();
         options.insert("stream".into(), stream.into());
@@ -373,8 +373,7 @@ impl Provider for ContextFittingProvider {
     }
 }
 
-/// `_context_fitted_provider(provider, gm_mode=...)` (`interfaces/owner_process.py`): the one
-/// request-fit wrapper every live Builder and GM call path uses, the same in every mode: no
+/// The one request-fit wrapper every live Builder and GM call path uses, the same in every mode: no
 /// request is refused on its estimated size, on any model.
 pub fn context_fitted_provider(provider: Arc<dyn Provider>) -> ContextFittingProvider {
     ContextFittingProvider::new(provider)

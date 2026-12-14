@@ -14,7 +14,8 @@ use crate::config::ConfigFailure;
 /// How long `xdg-open` has to report a failure.
 pub const OPENER_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// `posixpath.normpath(path)`.
+/// `path` normalised as a POSIX path: repeated and trailing slashes, `.` and resolvable `..`
+/// removed.
 pub fn posix_normpath(path: &[u8]) -> Vec<u8> {
     if path.is_empty() {
         return b".".to_vec();

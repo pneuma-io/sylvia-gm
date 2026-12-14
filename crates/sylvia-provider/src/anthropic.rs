@@ -1,12 +1,11 @@
-//! Anthropic's Messages API: `provider/_anthropic.py` (`AnthropicMessagesTransport`,
-//! `AnthropicProvider`, `with_cache_breakpoints` and the model helpers) and the parts of the
-//! locked anthropic SDK (0.122.0) it relies on: the request the SDK sends, how it reads responses
-//! and stream events, and its status errors. Lane 5, on lane 4's split.
+//! Anthropic's Messages API: the request format, `AnthropicProvider`, cache breakpoints and the
+//! model helpers, and the parts of the locked anthropic SDK (0.122.0) they rely on: the request
+//! the SDK sends, how it reads responses and stream events, and its status errors.
 //!
 //! Responses and events are read as the SDK builds them (`crate::sdk_models`, from
 //! `anthropic_models.json`). The request carries Sylvia's `User-Agent` and none of the SDK's
-//! identity headers (differences row 8); its protocol headers (`X-Api-Key` or the OpenCode bearer,
-//! `anthropic-version`, `anthropic-beta`) are sent as Python sends them.
+//! identity headers; its protocol headers (`X-Api-Key` or the OpenCode bearer,
+//! `anthropic-version`, `anthropic-beta`) are sent as the SDK sends them.
 
 use crate::chat::{ChatError, SdkRequest};
 use crate::error::{is_context_rejection, ErrorKind, ProviderError, ProviderResult};
@@ -47,7 +46,7 @@ fn get<'a>(value: &'a Json, key: &str) -> Option<&'a Json> {
     value.as_object().and_then(|map| map.get(key))
 }
 
-/// `value.get(key)` on a value Python calls `.get` on: a dict, or an `AttributeError`.
+/// The field `key` of an object; any other value is malformed.
 fn dict_get<'a>(value: &'a Json, key: &str) -> AnthropicResult<Option<&'a Json>> {
     match value {
         Json::Object(map) => Ok(map.get(key)),
@@ -66,7 +65,7 @@ pub fn accepts_temperature(model_id: &str) -> bool {
     claude_model_id(model_id).is_none_or(|claude| claude_model_facts(&claude).temperature)
 }
 
-/// `_is_tool_change(message)`: a system message made only of tool additions and removals.
+/// Whether a system message is made only of tool additions and removals.
 fn is_tool_change(message: &Json) -> bool {
     match get(message, "content") {
         Some(Json::Array(blocks)) if !blocks.is_empty() => blocks.iter().all(|block| {
@@ -80,12 +79,12 @@ fn object(pairs: &[(&str, Json)]) -> Json {
     Json::Object(pairs.iter().map(|(key, value)| ((*key).to_owned(), value.clone())).collect())
 }
 
-/// `json.loads(text)`, or `None` for Python's `JSONDecodeError` and `TypeError`.
+/// The JSON in `text`, or `None` when it isn't JSON.
 fn loads(text: &str) -> Option<Json> {
     sylvia_base::json::loads(text).ok()
 }
 
-/// `"\n\n".join(m.get("content", "") for m in system_messages).strip()`.
+/// The system messages' text joined by blank lines and trimmed; a missing content is empty.
 fn legacy_system(system: &[&Json]) -> AnthropicResult<String> {
     let mut parts = Vec::new();
     for (index, message) in system.iter().enumerate() {
@@ -104,7 +103,8 @@ fn legacy_system(system: &[&Json]) -> AnthropicResult<String> {
     Ok(sylvia_base::text::strip(&parts.join("\n\n")).to_owned())
 }
 
-/// `AnthropicMessagesTransport.format_request(model_id, messages, tools, stream, **kwargs)`.
+/// The Messages API request for a conversation: system text, messages, tools and the options
+/// in `kwargs`.
 pub fn format_request(
     model_id: &str,
     messages: &[Json],
@@ -275,7 +275,7 @@ pub fn format_request(
             if dict_get(tool, "defer_loading")? == Some(&Json::Bool(true)) {
                 item.insert("defer_loading".into(), Json::Bool(true));
             }
-            // Builder research (#722): kept for the transport, which turns it into its own web
+            // Builder research: kept for the transport, which turns it into its own web
             // search (or removes it) before anything is sent.
             if dict_get(tool, crate::provider::NATIVE_WEB_SEARCH)? == Some(&Json::Bool(true)) {
                 item.insert(crate::provider::NATIVE_WEB_SEARCH.into(), Json::Bool(true));
@@ -284,7 +284,7 @@ pub fn format_request(
         }
         let requested = kwargs.get("tool_choice").and_then(Json::as_str);
         let forced = requested == Some("required") && accepts_forced_tool_choice(model_id);
-        // A step that can call nothing (#789 D44): every model takes "none", with or without
+        // A step that can call nothing (D44): every model takes "none", with or without
         // thinking, and it keeps the tool and system caches.
         let choice = if requested == Some("none") {
             Some(object(&[("type", Json::String("none".into()))]))
@@ -457,8 +457,8 @@ pub fn rejects_replayed_thinking(error: &ProviderError) -> bool {
 static EMPTY: Json = Json::String(String::new());
 static NONE: Json = Json::Null;
 
-/// The refusal for a usage count Python would carry as a float or add as text (differences
-/// row 42, Anthropic values that are not integers or text).
+/// The refusal for a usage count that is a float, or text or a list that would be joined
+/// rather than added.
 pub const NON_INTEGER_COUNT: &str = "Anthropic usage count is not an integer";
 /// The refusal for a streamed block index that is not an integer (the same row).
 pub const NON_INTEGER_INDEX: &str = "Anthropic stream block index is not an integer";
@@ -470,7 +470,7 @@ fn table() -> &'static Table {
     TABLE.get_or_init(|| Table::parse(include_str!("anthropic_models.json")))
 }
 
-/// The anthropic and pydantic versions the model table was generated from.
+/// The anthropic SDK and model-library versions the model table was generated from.
 pub fn model_table_versions() -> (&'static str, &'static str) {
     (table().version("anthropic"), table().version("pydantic"))
 }
@@ -489,8 +489,8 @@ fn required_attr<'a>(node: &Node<'a>, name: &str) -> Result<Node<'a>, Malformed>
     node.attr(name).ok_or_else(|| Malformed::no_field(node.value, name))
 }
 
-/// `_content_block_dict(block)`: a dict as itself, a model as `model_dump(mode="json",
-/// exclude_none=True)`, anything else `vars()`'s `TypeError`.
+/// A content block as JSON: an object as itself, an SDK model as its fields without empty
+/// ones; anything else is malformed.
 fn content_block_dict(block: Option<&Node>) -> Result<Json, Malformed> {
     match block {
         Some(block) if block.model().is_some() => Ok(block.dump()),
@@ -499,7 +499,7 @@ fn content_block_dict(block: Option<&Node>) -> Result<Json, Malformed> {
     }
 }
 
-/// An integer count as Python holds it: an `int` or a `bool`.
+/// An integer count: an integer, or `true`/`false` as 1/0.
 fn int_like(value: &Json) -> Option<Result<i64, Malformed>> {
     match value {
         Json::Bool(flag) => Some(Ok(i64::from(*flag))),
@@ -510,9 +510,8 @@ fn int_like(value: &Json) -> Option<Result<i64, Malformed>> {
     }
 }
 
-/// Python's `a + b` on two usage values. Integers add; the pairs Python cannot add raise its
-/// `TypeError`; floats, and text or lists Python would concatenate, are refused with
-/// [`NON_INTEGER_COUNT`].
+/// The sum of two usage values. Integers add; floats, and two texts or two lists, are refused
+/// with [`NON_INTEGER_COUNT`]; any other pair is malformed.
 fn add_counts(a: &Json, b: &Json) -> Result<i64, Malformed> {
     let type_name = crate::json_value::json_type;
     if let (Some(x), Some(y)) = (int_like(a), int_like(b)) {
@@ -561,7 +560,7 @@ fn refused_stop(stop: &Json) -> Option<ProviderError> {
     None
 }
 
-/// The finish reason of a server tool loop that paused (#722): the caller sends the
+/// The finish reason of a server tool loop that paused: the caller sends the
 /// conversation again, ending with the paused assistant content, and the server resumes.
 pub const PAUSE_TURN: &str = "pause_turn";
 
@@ -605,7 +604,7 @@ pub fn server_web_search_tool(model_id: &str) -> Json {
     ])
 }
 
-/// Builder research (#722): remove the request marker from every tool and, when `enabled` and
+/// Builder research: remove the request marker from every tool and, when `enabled` and
 /// a tool carried it, add the server web search tool.
 pub fn apply_server_web_search(request: &mut JsonMap, model_id: &str, enabled: bool) {
     let Some(Json::Array(tools)) = request.get_mut("tools") else { return };
@@ -691,7 +690,7 @@ fn parse_response_inner(raw: &Json, model_id: &str) -> AnthropicResult<ProviderR
         }
         None => (zero.clone(), zero.clone()),
     };
-    // `TokenUsage(total_tokens=input + output)` is evaluated first, as Python does.
+    // The total is checked first, so an unaddable pair fails before the cache counts are read.
     if usage.is_some() {
         add_counts(&prompt, &completion)?;
     }
@@ -873,7 +872,7 @@ fn parse_stream_chunk(event: &Node) -> AnthropicResult<Option<ProviderStreamChun
     }
 }
 
-/// A block index as a dict key: integers only (differences row 42).
+/// A block index, used as a map key: integers only.
 fn block_index(value: &Json) -> Result<i64, Malformed> {
     int_like(value).unwrap_or_else(|| Err(Malformed(NON_INTEGER_INDEX.into())))
 }
@@ -889,7 +888,7 @@ fn concat(existing: Option<&Json>, addition: &Json) -> Result<String, Malformed>
     }
 }
 
-/// `_AnthropicStreamContent`: one response's ordered native blocks, for the private tool-result
+/// One response's ordered native blocks, for the private tool-result
 /// continuation, complete only after `message_stop`.
 #[derive(Debug, Default)]
 struct StreamContent {
@@ -977,7 +976,7 @@ impl StreamContent {
     }
 
     /// Whether `event` belongs to one of the server's own tool blocks (`server_tool_use` and its
-    /// streamed input), which Sylvia neither runs nor shows (#722).
+    /// streamed input), which Sylvia neither runs nor shows.
     fn is_server_block(&self, event: &Node) -> bool {
         let kind = event.attr_or("type", &EMPTY);
         if is_str(kind, "content_block_start") {
@@ -996,7 +995,7 @@ impl StreamContent {
             .is_some_and(|(_, block)| block.get("type").is_some_and(is_server_block_type))
     }
 
-    /// `require_complete()`.
+    /// Refuses a stream that ended before `message_stop`.
     fn require_complete(&self) -> ProviderResult<()> {
         if self.completed {
             return Ok(());
@@ -1156,8 +1155,8 @@ fn sdk_event(event: &ServerSentEvent, status: u16) -> Result<SdkEvent, Malformed
 
 // ── Errors ────────────────────────────────────────────────────────────────────────────────
 
-/// `_raise_from_anthropic_error(exc, retryable_statuses)`; Sylvia always passes the retry
-/// configuration's statuses.
+/// The provider error for an SDK status error; `retryable` is the retry configuration's
+/// statuses.
 pub fn status_error(
     status: u16,
     message: &str,
@@ -1216,7 +1215,7 @@ fn not_a_mapping(value: &Json) -> Malformed {
 
 /// `client.messages.create(**request)`: the body in the SDK's order with `extra_body` merged
 /// over it, and the request's headers (`user_profile_id` as `anthropic-user-profile-id`, then
-/// `extra_headers`). An unknown or missing keyword is Python's `TypeError`.
+/// `extra_headers`). An unknown or missing keyword is malformed.
 pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Malformed> {
     let mut extra_headers = None;
     let mut extra_query = None;
@@ -1318,7 +1317,7 @@ impl AnthropicEnvironment {
     }
 }
 
-/// A Python dict assignment: the same key (case-sensitive) keeps its place.
+/// Sets a header; the same name (case-sensitive) keeps its place.
 fn set_header<V>(headers: &mut Vec<(String, V)>, name: &str, value: V) {
     match headers.iter_mut().find(|(existing, _)| existing == name) {
         Some(slot) => slot.1 = value,
@@ -1339,18 +1338,19 @@ pub struct AnthropicProvider {
     default_headers: Vec<(String, String)>,
     client_headers: Vec<(String, String)>,
     api_key: String,
-    /// `is_opencode_inference(base_url)`, which Python evaluates on each request.
+    /// Whether the base URL is OpenCode's inference endpoint, or why it can't be read; checked
+    /// on each request.
     opencode: Result<bool, String>,
     endpoint: String,
     cache_breakpoints: bool,
     transport: Arc<dyn HttpTransport>,
-    /// `provider.hooks`.
+    /// The hooks run around each request.
     pub hooks: HookManager,
     consecutive_errors: AtomicU32,
     closed: AtomicBool,
 }
 
-/// Python's `MAX_CONSECUTIVE_CONNECTION_ERRORS`.
+/// Connection errors in a row after which the provider stops retrying.
 pub const MAX_CONSECUTIVE_CONNECTION_ERRORS: u32 = 3;
 
 impl AnthropicProvider {
@@ -1371,7 +1371,7 @@ impl AnthropicProvider {
         environment: AnthropicEnvironment,
         transport: Arc<dyn HttpTransport>,
     ) -> Result<Self, BuildError> {
-        // `_build_client`: the SDK adds `/v1/messages` itself.
+        // The SDK adds `/v1/messages` itself.
         let trimmed = base_url.trim_end_matches('/');
         let sdk_base = trimmed.strip_suffix("/v1").unwrap_or(trimmed);
         let endpoint = crate::request_url::sdk_endpoint(sdk_base, "/v1/messages")
@@ -1406,12 +1406,12 @@ impl AnthropicProvider {
         &self.endpoint
     }
 
-    /// `model_info`.
+    /// The model this provider sends to.
     pub fn model(&self) -> &ModelInfo {
         &self.model_info
     }
 
-    /// `_retry_config`.
+    /// The retry settings.
     pub fn retry_config(&self) -> &RetryConfig {
         &self.retry_config
     }
@@ -1421,19 +1421,19 @@ impl AnthropicProvider {
         &self.timeout_config
     }
 
-    /// `_default_headers`, in their configured order.
+    /// The custom headers, in their configured order.
     pub fn default_headers(&self) -> &[(String, String)] {
         &self.default_headers
     }
 
-    /// `_max_tokens`.
+    /// The output token limit sent with each request.
     pub fn max_tokens(&self) -> i64 {
         self.max_tokens
     }
 
-    /// `_format(**arguments)`: the transport's request, with cache breakpoints on first-party
-    /// Anthropic. A conversion failure escapes before any hook: Python's provider error, or an
-    /// accidental exception (here `Internal`).
+    /// The transport's request, with cache breakpoints on first-party Anthropic. A conversion
+    /// failure is returned before any hook runs: a provider error as it is, anything else as an
+    /// `Internal` error.
     fn format(
         &self,
         messages: &[Json],
@@ -1487,7 +1487,7 @@ impl AnthropicProvider {
         Ok((request_json, context))
     }
 
-    /// `_credential_request_options(headers)`: whether the request omits `X-Api-Key` (OpenCode
+    /// Whether the request omits `X-Api-Key` (OpenCode
     /// authenticates with a bearer token; a connection without a key sends none), which needs
     /// the request's `extra_headers` as a mapping.
     fn credential_options(&self, extra_headers: Option<&Json>) -> Result<bool, Malformed> {
@@ -1507,7 +1507,7 @@ impl AnthropicProvider {
 
     /// The headers the SDK sends that Sylvia or the protocol sets, in the SDK's order: the
     /// client's defaults (credentials, custom headers, `anthropic-version`) merged with the
-    /// request's, `Omit` removed, then the SDK's credential check (differences row 8).
+    /// request's, `Omit` removed, then the SDK's credential check.
     fn headers(
         &self,
         extra_headers: Option<&Json>,
@@ -1601,7 +1601,7 @@ impl AnthropicProvider {
         }
     }
 
-    /// One attempt of `generate`'s `_call`.
+    /// One attempt of `generate`'s request.
     async fn call_once(&self, request_json: &JsonMap, timeout: f64) -> Result<ProviderResponse, CallFailure> {
         let omit =
             self.credential_options(request_json.get("extra_headers")).map_err(CallFailure::Malformed)?;
@@ -1680,7 +1680,7 @@ impl AnthropicProvider {
     }
 }
 
-/// An exception Python lets escape as it is: provider errors unchanged, the rest `Internal`.
+/// A failure passed on as it is: provider errors unchanged, the rest `Internal`.
 fn escaped(error: ChatError) -> ProviderError {
     match error {
         ChatError::Provider(error) => error,
@@ -1714,7 +1714,7 @@ enum Phase {
     Finished,
 }
 
-/// One `generate_stream` call: Python's async generator, pulled chunk by chunk.
+/// One `generate_stream` call, pulled chunk by chunk.
 struct StreamRun<'a> {
     provider: &'a AnthropicProvider,
     request: ProviderRequest,
@@ -1731,7 +1731,7 @@ struct StreamRun<'a> {
     usage: StreamUsage,
     out: VecDeque<ProviderStreamChunk>,
     failure: Option<ProviderError>,
-    /// The request asked for the server's web search (#722).
+    /// The request asked for the server's web search.
     server_search: bool,
 }
 
@@ -1913,7 +1913,7 @@ impl<'a> StreamRun<'a> {
                 self.fail(error).await;
                 return;
             }
-            // An httpx error while reading escapes the SDK's iterator as it is.
+            // A connection error while reading is passed on as it is.
             Some(Err(TransportError::Connection(message) | TransportError::Unreachable(message))) => {
                 self.fail_generic(ProviderError::new(ErrorKind::Internal, message)).await;
                 return;
@@ -1952,7 +1952,7 @@ impl<'a> StreamRun<'a> {
             }
             self.usage.observe(&node)?;
             if server_search {
-                // Builder research (#722): the server's own tool calls are not Sylvia's, and a
+                // Builder research: the server's own tool calls are not Sylvia's, and a
                 // paused server loop is continued by the caller, not refused.
                 if self.content.is_server_block(&node) {
                     return Ok(());
@@ -1989,12 +1989,12 @@ impl Provider for AnthropicProvider {
     }
 
     /// First-party Anthropic has a server web search; OpenCode and other compatible endpoints
-    /// may not (#722).
+    /// may not.
     fn native_web_search(&self) -> bool {
         self.model_info.provider_key == "anthropic" && self.opencode == Ok(false)
     }
 
-    /// `_base_url`, as configured.
+    /// The base URL, as configured.
     fn base_url(&self) -> Option<&str> {
         Some(&self.base_url)
     }

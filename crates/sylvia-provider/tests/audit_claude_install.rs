@@ -1,8 +1,7 @@
-//! Python test audit (lane 4): `test_claude_install.py`'s situations beyond lane 5's
-//! `install_vectors.rs`, ported:
+//! Claude Code installation situations from 0.4.1's tests, beyond `install_vectors.rs`:
 //!
-//! - every published build the Python test names, from machine, platform and C library;
-//! - the setup states move only along Python's table;
+//! - every published build those tests name, from machine, platform and C library;
+//! - the setup states move only along the recorded table;
 //! - the status during a download, then a cancel that stops it and leaves nothing installed;
 //! - the release list's signature checked by the real `gpgv` against the test's throwaway key and
 //!   signatures (`tests/fixtures/claude-release-signing`), and refused without `gpgv`.
@@ -123,8 +122,8 @@ fn the_status_reports_a_download_and_cancel_stops_it() {
     assert_eq!(seen, expected);
     installer.cancel();
     wait_for(&installer, "idle");
-    // Python's `_finish` reports idle before its `finally` removes the partial download, as the
-    // port does; wait for that clean-up rather than racing it.
+    // The install reports idle before its clean-up removes the partial download; wait for that
+    // clean-up rather than racing it.
     let install = home.join("install");
     let listing = || -> Vec<_> {
         std::fs::read_dir(&install)

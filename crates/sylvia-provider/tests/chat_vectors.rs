@@ -1,7 +1,6 @@
-//! Compare the Chat Completions transport with vectors written by the frozen Python source.
+//! Compare the Chat Completions transport with 0.4.1's recordings.
 //!
-//! Regenerate with `tests/vectors/generate_chat_vectors.py` (needs the snapshot's Python). The
-//! streams there are the real `OpenAICompatProvider.generate_stream` reading the given bytes;
+//! The recorded streams are the real provider's `generate_stream` reading the given bytes;
 //! here the same bytes go through the pure pipeline (SSE decoding, the `[DONE]` tracker, chunk
 //! parsing and the per-stream state). The HTTP, hook and retry parts are checked with the
 //! provider itself.
@@ -164,7 +163,7 @@ fn inline_filter_matches_python() {
     }
 }
 
-/// Whether `value` holds a boolean or a float anywhere, where Python's `==` matched `1`.
+/// Whether `value` holds a boolean or a float anywhere, which 0.4.1 compared equal to `1`.
 fn holds_bool_or_float(value: &Value) -> bool {
     match value {
         Value::Bool(_) => true,
@@ -204,8 +203,8 @@ fn metadata_matches_python() {
                     "{case}"
                 );
             }
-            // Differences row VPR1 (#628): a field repeated with `true` for `1`, or `1.0` for `1`,
-            // was equal for Python; it is a changed value now.
+            // VPR1: a field repeated with `true` for `1`, or `1.0` for `1`,
+            // was equal in 0.4.1; it is a changed value now.
             (Value::Null, Err(error))
                 if error_json(&error).1 == "Provider reasoning detail identity changed"
                     && holds_bool_or_float(&case["deltas"]) => {}
@@ -266,7 +265,7 @@ fn check_chunk(actual: &ProviderStreamChunk, expected: &Value, context: &str) {
         expected["reasoning_content"].as_str().unwrap(),
         "reasoning, {context}"
     );
-    // Python keeps the provider's value, `7` included.
+    // The provider's value is kept, `7` included.
     let finish = actual.finish_reason.as_ref().map(PyValue::to_json).unwrap_or(Value::Null);
     assert_eq!(finish, expected["finish_reason"], "finish, {context}");
     match (&actual.tool_call_delta, &expected["tool_call_delta"]) {
@@ -292,7 +291,7 @@ fn check_chunk(actual: &ProviderStreamChunk, expected: &Value, context: &str) {
     );
 }
 
-/// Scenarios where Python's message comes from an exception whose text is not reproduced (it is
+/// Scenarios whose recorded message is an internal fault's text, which is not reproduced (it is
 /// never stored or shown; the owner replaces it).
 const INCIDENTAL_TEXT: [&str; 1] = ["malformed-json"];
 
@@ -333,7 +332,7 @@ fn check_stream(scenario: &Value, pieces: &[Vec<u8>]) {
             (expected, Some(error)) if !expected.is_null() => {
                 assert_eq!(kind_name(error), expected["class"].as_str().unwrap(), "error class for {name}");
                 if !INCIDENTAL_TEXT.contains(&name) {
-                    // Differences row VPR4 (#628): an error body is shown as JSON.
+                    // VPR4: an error body is shown as JSON.
                     let recorded = expected["message"].as_str().unwrap();
                     let sylvia = py_literal::as_sylvia_text(recorded);
                     assert!(
@@ -388,7 +387,7 @@ fn completions_match_python() {
                     .iter()
                     .map(|c| serde_json::json!([c.id.to_json(), c.name.to_json(), c.arguments.to_json()]))
                     .collect();
-                // Python keeps a missing id, name or arguments as None.
+                // A missing id, name or arguments is kept as `null`.
                 assert_eq!(Value::Array(calls), want["tool_calls"], "{name}");
                 let usage = &response.usage;
                 assert_eq!(
@@ -420,7 +419,7 @@ fn completions_match_python() {
             }
             (expected, Err(error)) if !expected.is_null() => {
                 assert_eq!(kind_name(&error), expected["class"].as_str().unwrap(), "{name}");
-                // Differences row VPR4 (#628).
+                // VPR4.
                 let recorded = expected["message"].as_str().unwrap();
                 let sylvia = py_literal::as_sylvia_text(recorded);
                 assert!(
@@ -443,10 +442,10 @@ fn completions_match_python() {
 fn usage_sums_outside_64_bits_are_refused() {
     use sylvia_provider::chat::stream_usage;
     use sylvia_provider::json_value::COUNT_OVERFLOW;
-    // Python carries on with unbounded integers; Rust refuses (the integer-overflow row of differences.md).
+    // A count beyond 64 bits is refused (the integer-overflow row of differences.md).
     assert_eq!(stream_usage(&serde_json::json!({"prompt_tokens": 1e30})).unwrap_err().0, COUNT_OVERFLOW);
     // A JSON object is the SDK's usage model, which declares total_tokens: a missing total reads
-    // as None and becomes 0, as in Python, so the prompt + completion sum is never computed.
+    // as `null` and becomes 0, so the prompt + completion sum is never computed.
     let missing_total = serde_json::json!({"prompt_tokens": i64::MAX, "completion_tokens": 1});
     assert_eq!(stream_usage(&missing_total).unwrap().0.total_tokens, PyValue::int(0));
     let negative_prompt =

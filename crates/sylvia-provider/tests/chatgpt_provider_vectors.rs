@@ -1,9 +1,9 @@
-//! `ChatGPTProvider` against the frozen `provider/_chatgpt.py`, both on their real
-//! `CodexConnection` to the same scripted app-server (`vectors/generate_chatgpt_provider_vectors.py`).
+//! `ChatGPTProvider` against 0.4.1's recordings, on its real `CodexConnection` to a scripted
+//! app-server.
 //!
 //! This test runs without libtest's harness because it is also the stand-in app-server: started
-//! as `<this binary> app-server ...` in a runtime home's workspace, it plays
-//! `vectors/chatgpt_turn_standin.py`'s script the same way.
+//! as `<this binary> app-server ...` in a runtime home's workspace, it plays the recorded script
+//! the same way.
 
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
@@ -179,8 +179,8 @@ fn dumps(value: &Value) -> String {
 fn sorted(value: &Value) -> String {
     json::dumps(value, Dump { sort_keys: true, ..Dump::DEFAULT })
 }
-/// Differences row 71 (#228): on a kept-thread mode, a request whose turn ended in prose keeps
-/// its runtime thread, where 0.4.1 closed it. Python's expectations brought up to that rule:
+/// Port difference 71: on a kept-thread mode, a request whose turn ended in prose keeps
+/// its runtime thread, where 0.4.1 closed it. The recorded expectations brought up to that rule:
 /// such a request's `kept` count is one more, its reuse receipts (`sylvia/thread_reuse` and the
 /// lifecycle receipt's copy) say `kept: true`, and its lifecycle receipt has no closing
 /// `shutdown` spans.
@@ -369,7 +369,7 @@ fn reuse_receipts(audits: &Value) -> Vec<Value> {
         .collect()
 }
 
-/// #228, beyond Python's cases: a thread whose turn ended in prose is continued by the next
+/// Beyond the recorded cases: a thread whose turn ended in prose is continued by the next
 /// request that holds that prose, with only what follows it injected, or that dropped it; a
 /// request holding other assistant text starts a fresh thread instead.
 async fn prose_cases(now: &str) {

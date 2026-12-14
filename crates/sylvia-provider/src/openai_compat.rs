@@ -1,15 +1,14 @@
-//! `OpenAICompatProvider` (`provider/_openai_compat.py`): any OpenAI-compatible Chat Completions
-//! endpoint, or a Responses one (`transport == "responses"`, [`crate::responses`], lane 5), over
-//! an [`HttpTransport`].
+//! `OpenAICompatProvider`: any OpenAI-compatible Chat Completions endpoint, or a Responses one
+//! (`transport == "responses"`, [`crate::responses`]), over an [`HttpTransport`].
 //!
-//! The OpenAI SDK's part of each request is reproduced here: the URL (`httpx.URL` with the
+//! The OpenAI SDK's part of each request is reproduced here: the URL (with the
 //! SDK's trailing-slash join), the body (`chat::sdk_request`), and the headers Sylvia or the
 //! protocol sets, in the SDK's order. Headers the SDK adds about itself (`X-Stainless-*`, its
-//! `User-Agent`) and httpx's own (`Accept-Encoding`, `Connection`) are not imitated; Sylvia sends
-//! `User-Agent: SylviaGM/<version>` instead (`differences.md`).
+//! `User-Agent`) and the HTTP client's own (`Accept-Encoding`, `Connection`) are not imitated;
+//! Sylvia sends `User-Agent: SylviaGM/<version>` instead (`differences.md`).
 //!
-//! The control flow follows Python's, including which failures fire `on_error`, which are
-//! retried, and which escape unconverted.
+//! The control flow is the recorded one, including which failures fire `on_error`, which are
+//! retried, and which are passed on unconverted.
 
 use crate::chat::{self, ChatError, ChatStreamState};
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
@@ -36,12 +35,13 @@ pub fn sylvia_user_agent() -> String {
     format!("SylviaGM/{}", env!("CARGO_PKG_VERSION"))
 }
 
-/// Why a provider could not be built. Python raises these from `__init__`.
+/// Why a provider could not be built.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BuildError {
-    /// `ValueError` from `urlsplit` (the owner answers `command_rejected` with this message).
+    /// The base URL can't be split into parts (the owner answers `command_rejected` with this
+    /// message).
     Value(String),
-    /// `httpx.InvalidURL` from the SDK client (not a `ValueError`: the owner's `internal_error`).
+    /// The SDK client refused the URL (the owner answers `internal_error`).
     InvalidUrl(String),
 }
 
@@ -78,17 +78,17 @@ pub struct OpenAICompatProvider {
     preserve_reasoning: bool,
     preserve_content: bool,
     transport: Arc<dyn HttpTransport>,
-    /// `provider.hooks`.
+    /// The hooks run around each request.
     pub hooks: HookManager,
     consecutive_errors: AtomicU32,
     closed: AtomicBool,
 }
 
-/// Python's `MAX_CONSECUTIVE_CONNECTION_ERRORS`.
+/// Connection errors in a row after which the provider stops retrying.
 pub const MAX_CONSECUTIVE_CONNECTION_ERRORS: u32 = 3;
 
 fn dict_insert(headers: &mut Vec<(String, String)>, name: &str, value: &str) {
-    // A Python dict: the same key (case-sensitive) keeps its place and takes the new value.
+    // The same name (case-sensitive) keeps its place and takes the new value.
     match headers.iter_mut().find(|(existing, _)| existing == name) {
         Some(slot) => slot.1 = value.to_owned(),
         None => headers.push((name.to_owned(), value.to_owned())),
@@ -96,9 +96,7 @@ fn dict_insert(headers: &mut Vec<(String, String)>, name: &str, value: &str) {
 }
 
 impl OpenAICompatProvider {
-    /// `OpenAICompatProvider(base_url, api_key, model_info, retry_config, ..., default_headers)`.
-    ///
-    /// The arguments mirror Python's constructor, plus the SDK's environment and the transport.
+    /// A provider for one model at `base_url`, with the SDK's environment and the transport.
     #[expect(
         clippy::too_many_arguments,
         reason = "takes each input separately; not yet grouped into a parameter struct"
@@ -160,7 +158,7 @@ impl OpenAICompatProvider {
     }
 
     /// A connection failure of a model server on this machine or its local network carries that
-    /// fact, so the player is told to check that the server is running (#261).
+    /// fact, so the player is told to check that the server is running.
     fn located(&self, error: ProviderError) -> ProviderError {
         if error.is(ErrorKind::Connection) && crate::endpoints::local_server(&self.base_url) {
             error.at_local_server()
@@ -179,22 +177,22 @@ impl OpenAICompatProvider {
         &self.timeout_config
     }
 
-    /// `_retry_config`.
+    /// The retry settings.
     pub fn retry_config(&self) -> &RetryConfig {
         &self.retry_config
     }
 
-    /// `_default_headers`, in their configured order.
+    /// The custom headers, in their configured order.
     pub fn default_headers(&self) -> &[(String, String)] {
         &self.default_headers
     }
 
-    /// `model_info`.
+    /// The model this provider sends to.
     pub fn model(&self) -> &ModelInfo {
         &self.model_info
     }
 
-    /// `_wire_messages`: Groq does not accept `name` on messages.
+    /// The messages as sent: Groq does not accept `name` on messages.
     fn wire_messages(&self, messages: &[Json]) -> Vec<Json> {
         if self.hostname.as_deref() == Some("api.groq.com") || self.model_info.provider_key == "groq" {
             return messages
@@ -213,7 +211,7 @@ impl OpenAICompatProvider {
         messages.to_vec()
     }
 
-    /// `_response_continuation_options`: OpenRouter's session id, and stateless reasoning on the
+    /// The continuation options: OpenRouter's session id, and stateless reasoning on the
     /// direct OpenAI and xAI Responses APIs.
     fn response_continuation_options(&self, options: &mut JsonMap) {
         let context_id = options.shift_remove("_request_context_id");
@@ -334,9 +332,8 @@ impl OpenAICompatProvider {
         )
     }
 
-    /// `self._transport.format_request(...)`. Chat Completions cannot fail; the Responses
-    /// conversion raises Python's provider errors, or an incidental exception, which escape
-    /// before any hook (here an `Internal` error, as the owner reports an escaped exception).
+    /// The transport's request. Chat Completions cannot fail; a failed Responses conversion is
+    /// returned before any hook, a provider error as it is and anything else as `Internal`.
     fn format(
         &self,
         messages: &[Json],
@@ -362,7 +359,7 @@ impl OpenAICompatProvider {
                         ProviderError::new(ErrorKind::Internal, message)
                     }
                 })?;
-        // Builder research (#722): OpenAI's own web search, when the request asks for it.
+        // Builder research: OpenAI's own web search, when the request asks for it.
         if self.native_web_search() && crate::provider::wants_native_web_search(tools) {
             let web_search = serde_json::json!({"type": "web_search"});
             match request.get_mut("tools") {
@@ -514,7 +511,7 @@ impl OpenAICompatProvider {
         }
     }
 
-    /// One attempt of `generate`'s `_call`. The server sends nothing until the reply is
+    /// One attempt of `generate`'s request. The server sends nothing until the reply is
     /// written, so a local model server gets at least
     /// [`LOCAL_SILENCE_SECONDS`](crate::types::LOCAL_SILENCE_SECONDS) for it.
     async fn call_once(&self, request_json: &JsonMap, timeout: f64) -> Result<ProviderResponse, CallFailure> {
@@ -625,7 +622,7 @@ enum CallFailure {
 }
 
 impl CallFailure {
-    /// The SDK's mapping of httpx failures: `APITimeoutError`, `APIConnectionError`.
+    /// A transport failure as the SDK reports it: a timeout, or a connection error.
     fn from_transport(error: TransportError) -> Self {
         Self::Provider(match error {
             TransportError::Timeout(_) => {
@@ -656,7 +653,7 @@ pub(crate) fn sdk_completion_data(response: &HttpResponse, body: &[u8]) -> Resul
 /// How a stream ended badly while reading, for the catch-all handling.
 enum StreamFailure {
     Chat(ChatError),
-    /// An httpx error while reading the body (raised raw through the SDK iterator).
+    /// A transport error while reading the body, passed on as it is.
     Transport(TransportError),
 }
 
@@ -892,7 +889,7 @@ impl<'a> StreamRun<'a> {
         self.provider.hooks.fire_on_request(&self.context).await;
         self.started = Instant::now();
         let opened = loop {
-            // An unknown keyword is Python's TypeError, which escapes the provider unconverted.
+            // An unknown keyword is malformed and is passed on unconverted.
             let http = self
                 .provider
                 .http_request(&request_json)
@@ -1090,7 +1087,7 @@ impl Provider for OpenAICompatProvider {
         Some(&self.model_info)
     }
 
-    /// OpenAI's own Responses API has a hosted web search (#722); Chat Completions and other
+    /// OpenAI's own Responses API has a hosted web search; Chat Completions and other
     /// compatible endpoints get Sylvia's research tools instead.
     fn native_web_search(&self) -> bool {
         self.is_responses() && self.hostname.as_deref() == Some("api.openai.com")

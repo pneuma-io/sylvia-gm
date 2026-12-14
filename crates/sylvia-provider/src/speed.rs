@@ -1,4 +1,4 @@
-//! `provider/_speed.py`: provider-native speed tiers and the per-turn selection.
+//! Provider-native speed tiers and the per-turn selection.
 //!
 //! Speed is separate from reasoning effort, model identity and output limits. Sylvia only offers
 //! a tier where the exact route documents or advertises it, sends the provider's own value, and
@@ -53,7 +53,7 @@ fn anthropic_fast() -> SpeedOption {
 pub struct AdvertisedTier<'a> {
     /// `value.get("id")`: `None` when absent or not text.
     pub id: Option<&'a str>,
-    /// `value.get("name")`.
+    /// The value's `name`, when it is text.
     pub name: Option<&'a str>,
     /// `value.get("description", "")`: `Some("")` when absent, `None` when present but not text.
     pub description: Option<&'a str>,
@@ -62,7 +62,7 @@ pub struct AdvertisedTier<'a> {
 /// The `service_tiers` value as `speed_options` sees it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AdvertisedTiers<'a> {
-    /// `None`.
+    /// No value.
     Missing,
     /// A `list` or `tuple`: each item a mapping (`Some`) or something else (`None`).
     List(Vec<Option<AdvertisedTier<'a>>>),
@@ -120,7 +120,7 @@ pub fn speed_options(values: &AdvertisedTiers<'_>) -> Result<Option<Vec<SpeedOpt
 }
 
 /// `configure_speed(model, base_url)`: documented tiers bound only to their actual endpoint,
-/// transport and model. `Err` is Python's `ValueError` from `urlsplit`.
+/// transport and model. `Err` is a base URL that can't be split into parts.
 pub fn configure_speed(model: ModelInfo, base_url: &str) -> Result<ModelInfo, UrlError> {
     let mut model = model;
     if model.transport == transport::CODEX_APP_SERVER {
@@ -203,7 +203,7 @@ impl SpeedSelection {
         map
     }
 
-    /// `projection()`.
+    /// The selection as recorded with the turn.
     pub fn projection(&self) -> Json {
         let text = |value: &Option<String>| value.clone().map_or(Json::Null, Json::String);
         let mut map = JsonMap::new();
@@ -220,8 +220,8 @@ impl SpeedSelection {
 pub const UNSUPPORTED_SPEED: &str =
     "This model does not offer the selected speed. Choose an available speed or Standard before sending.";
 
-/// `select_speed(model, requested, strict=..., scope=...)`. `requested` is `None` for Python's
-/// `None` and `Some(None)` for a non-text value.
+/// The speed for one turn. `requested` is `None` when unset and `Some(None)` for a non-text
+/// value.
 pub fn select_speed(
     model: Option<&ModelInfo>,
     requested: Option<Option<&str>>,

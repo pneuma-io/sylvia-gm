@@ -1,6 +1,6 @@
 //! A hand-edited provider settings file holding a value no Sylvia value can hold (an unquoted
-//! date, binary data, a set) still reads, so the providers around it stay available (#625,
-//! `docs/rust-port/differences.md` row Y2). Package runtimes and Ruleset sources refuse such a
+//! date, binary data, a set) still reads, so the providers around it stay available (Y2 in
+//! `docs/rust-port/differences.md`). Package runtimes and Ruleset sources refuse such a
 //! value while loading; the settings reader builds it and leaves the entry that holds it to refuse
 //! it, as 0.4.1 did.
 

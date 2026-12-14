@@ -1,4 +1,4 @@
-//! `provider/_request_metadata.py`: provider-protocol request metadata bound per session, without
+//! Provider-protocol request metadata bound per session, without
 //! changing shared clients.
 //!
 //! The wrapper's `provider_request_representation` (the fit and Full Audit preview) comes with
@@ -18,14 +18,14 @@ const SESSION_HEADER: &str = "x-opencode-session";
 const CLIENT_HEADER: &str = "x-opencode-client";
 const USER_AGENT_HEADER: &str = "User-Agent";
 
-/// `_OPENCODE_PROTOCOL_HEADER_NAMES`: the casefolded names Sylvia owns per request.
+/// Whether a casefolded header name is one Sylvia owns per request.
 fn is_protocol_header(name: &str) -> bool {
     let name = casefold(name);
     [SESSION_HEADER, CLIENT_HEADER, USER_AGENT_HEADER].iter().any(|owned| casefold(owned) == name)
 }
 
 /// `opencode_request_headers(session_id)`: opaque, stable OpenCode metadata for one durable
-/// Sylvia session, in Python's order.
+/// Sylvia session, in their recorded order.
 pub fn opencode_request_headers(session_id: &str) -> Vec<(String, String)> {
     let digest = hex::encode(Sha256::digest(session_id.as_bytes()));
     vec![
@@ -35,7 +35,7 @@ pub fn opencode_request_headers(session_id: &str) -> Vec<(String, String)> {
     ]
 }
 
-/// A Python `dict[str, str]` assignment: an existing key keeps its place.
+/// Sets a header; an existing name keeps its place.
 fn assign(pairs: &mut Vec<(String, String)>, name: String, value: String) {
     match pairs.iter_mut().find(|(existing, _)| *existing == name) {
         Some(slot) => slot.1 = value,
@@ -55,7 +55,7 @@ pub fn without_opencode_protocol_headers(headers: &[(String, String)]) -> Vec<(S
     kept
 }
 
-/// `_with_protocol_headers(options, protocol_headers)`: one call's extra headers merged, the
+/// One call's extra headers merged, the
 /// protocol-owned values taking precedence. A header whose value is `null` is not sent; another
 /// value that isn't text is sent as its JSON (`1`, `true`).
 pub fn with_protocol_headers(options: &JsonMap, protocol_headers: &[(String, String)]) -> JsonMap {
@@ -86,7 +86,7 @@ pub struct SessionBoundRequestMetadataProvider {
 }
 
 impl SessionBoundRequestMetadataProvider {
-    /// `SessionBoundRequestMetadataProvider(provider, headers=...)`.
+    /// Wraps `provider`, adding `headers` to each request.
     pub fn new(provider: Arc<dyn Provider>, headers: Vec<(String, String)>) -> Self {
         Self { provider, headers }
     }
@@ -142,7 +142,7 @@ impl Provider for SessionBoundRequestMetadataProvider {
 
     /// `provider_request_representation`: the wrapped provider's, with the same per-request
     /// headers, or the neutral `{"messages", "tools", "options"}` when it has none (one level,
-    /// as Python's `getattr`).
+    /// down only).
     fn request_representation(
         &self,
         messages: &[Json],

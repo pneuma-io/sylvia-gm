@@ -1,5 +1,5 @@
-//! Python test audit (lane 4): two `test_provider_stream_failures.py` tests, ported over the
-//! scripted transport with the tests' own inputs and assertions.
+//! Two of 0.4.1's provider stream failure tests, over the scripted transport with the tests' own
+//! inputs and assertions.
 //!
 //! - `test_anthropic_optional_auth_reaches_real_sdk_transport`: with no key, a key, a configured
 //!   `X-Api-Key` or a configured `Authorization` header, streaming or not, the request carries

@@ -1,7 +1,5 @@
-//! Compare the read-only provider settings (config C2) with vectors written by the frozen
-//! Python reference.
+//! Compare the read-only provider settings with 0.4.1's recordings.
 //!
-//! Regenerate with `tests/vectors/generate_settings_vectors.py` (needs the snapshot's Python).
 //! Protection is the same deterministic fake seal on both sides and the clock is fixed; every
 //! credential is a disposable test value.
 
@@ -99,7 +97,7 @@ fn provider_settings_and_session_readers_match_python() {
             std::fs::write(&path, text.replace("<PROTECTION>", protection::PROTECTION)).unwrap();
         }
         let actual = reply(settings::provider_settings(sources, &path));
-        // Differences row Y3 (#674): where Python's page failed on a model value JSON cannot hold
+        // Y3: where 0.4.1's page failed on a model value JSON cannot hold
         // (a date), the page now shows, with that model listed as unreadable.
         let unreadable_model_reported = case["provider_settings"]["error"]["message"]
             .as_str()
@@ -107,8 +105,8 @@ fn provider_settings_and_session_readers_match_python() {
             && actual["value"]["configured"].as_array().is_some_and(|providers| {
                 providers.iter().any(|provider| provider.get("unreadable_models").is_some())
             });
-        // Differences row VPR5 (#628): a saved model whose id is the number 0 has the canonical
-        // id `<provider>/0`, as any other whole-number id; Python's `if id` skipped it.
+        // VPR5: a saved model whose id is the number 0 has the canonical
+        // id `<provider>/0`, as any other whole-number id; 0.4.1 skipped it.
         let mut expected = case["provider_settings"].clone();
         if let Some(providers) = expected.pointer_mut("/value/configured").and_then(J::as_array_mut) {
             for provider in providers {
@@ -249,11 +247,11 @@ fn open_provider_setup_refuses_like_python() {
     assert_eq!(refuse(Data::Str("custom".into())), "Ask your custom service for its connection instructions");
 }
 
-/// differences.md row 12: httpx IDNA-encodes a non-ASCII host name (`http://bücher.example` is
-/// sent to `xn--bcher-kva.example`). Sylvia refuses such a host before any request
-/// (`request_url::problem`: an authority that isn't ASCII), and so refuses every name httpx
-/// refuses too. ASCII hosts, punycode ones included, are sent as httpx sends them, apart from `/`
-/// for an empty path, which both send on the wire.
+/// Port difference 12: 0.4.1's HTTP client IDNA-encoded a non-ASCII host name
+/// (`http://bücher.example` was sent to `xn--bcher-kva.example`). Sylvia refuses such a host
+/// before any request (`request_url::problem`: an authority that isn't ASCII), and so refuses
+/// every name 0.4.1 refused too. ASCII hosts, punycode ones included, are sent as 0.4.1 sent
+/// them, apart from `/` for an empty path, which both send on the wire.
 #[test]
 fn non_ascii_hosts_are_refused_where_httpx_would_encode_them() {
     use sylvia_provider::request_url::normalise;

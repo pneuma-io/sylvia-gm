@@ -1,19 +1,16 @@
-//! Gemini's GenerateContent API: `provider/_gemini.py` (`GeminiProvider`), over an
-//! [`HttpTransport`]. Lane 5, on lane 4's split.
+//! Gemini's GenerateContent API: `GeminiProvider`, over an [`HttpTransport`].
 //!
-//! Python talks to the endpoint with a plain `httpx.AsyncClient` (no SDK): `json=` bodies, its
-//! own client headers, and `aiter_lines()` for the stream ([`crate::httpx_text`]). Requests are
-//! sent once; no hook sees an error, as in Python.
+//! The endpoint is spoken to without an SDK: JSON bodies, the client's own headers, and the
+//! stream read line by line ([`crate::httpx_text`]). Requests are sent once; no hook sees an
+//! error.
 //!
-//! Python's exceptions keep their classes here. Inside the request's `try`, a `ValueError`,
-//! `TypeError` or `KeyError` becomes `InvalidResponseError("Gemini returned malformed ...")`;
-//! anything else (an `AttributeError` from a document of the wrong shape, an error while the
-//! request is built) escapes as it is, which is Rust's `Internal`.
+//! A malformed response (a missing key, a value of the wrong type) becomes
+//! `InvalidResponse("Gemini returned malformed ...")`; a document of the wrong shape, or an error
+//! while the request is built, is `Internal`.
 //!
-//! Where this differs from Python (differences row 43, Gemini): the stream chunk's `content`
-//! and `reasoning_content` are text, so Python's `None` there is `""`; stored `gemini_parts`
-//! must be a list; httpx's per-operation timeouts are the provider's own per-step timeouts; and
-//! `alt=sse` is appended to a base URL's query rather than merged into it.
+//! The stream chunk's `content` and `reasoning_content` are text, empty when absent; stored
+//! `gemini_parts` must be a list; the per-step timeouts are the provider's own; and `alt=sse` is
+//! appended to a base URL's query rather than merged into it.
 
 use crate::chat::ChatError;
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
@@ -33,7 +30,7 @@ use std::time::Duration;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
-/// The refusal for stored `gemini_parts` that are not a list (differences row 43).
+/// The refusal for stored `gemini_parts` that are not a list.
 pub const NON_LIST_PARTS: &str = "Gemini parts are not a list";
 
 /// The message of `ProviderContinuationRequiredError` for a `CONTINUATION` finish.
@@ -54,7 +51,7 @@ pub fn uuid4() -> String {
     format!("{}-{}-{}-{}-{}", &hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..])
 }
 
-// ── Python's view of the JSON ──────────────────────────────────────────────────────────────
+// ── Reading the JSON ───────────────────────────────────────────────────────────────────────
 
 fn object(pairs: Vec<(&str, Json)>) -> Json {
     Json::Object(pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect())
@@ -98,13 +95,12 @@ fn hashable(value: &Json) -> Result<(), Malformed> {
     }
 }
 
-/// `value or default`.
+/// `value` when it is set, otherwise `default`.
 fn or<'a>(value: Option<&'a Json>, default: &'a Json) -> &'a Json {
     value.filter(|value| is_set(Some(value))).unwrap_or(default)
 }
 
-/// The items of a list; none when the value is unset. Anything else is refused (Python iterated
-/// a string's characters or a mapping's keys).
+/// The items of a list; none when the value is unset. Anything else is refused.
 fn iterate(value: Option<&Json>) -> Result<Vec<Json>, Malformed> {
     match value {
         Some(Json::Array(items)) => Ok(items.clone()),
@@ -116,9 +112,8 @@ fn iterate(value: Option<&Json>) -> Result<Vec<Json>, Malformed> {
 
 // ── The request ───────────────────────────────────────────────────────────────────────────
 
-/// `provider_request_representation(messages, tools, options)`: the GenerateContent body.
-/// Python's `InvalidRequestError` for a tool result without its call, or an accidental
-/// exception.
+/// The GenerateContent body. A tool result without its call is an `InvalidRequest` error;
+/// other failures are malformed input.
 pub fn request_representation(
     messages: &[Json],
     tools: Option<&[Json]>,
@@ -334,7 +329,7 @@ fn raw(error: Malformed) -> Fault {
     Fault::Raw(error.0)
 }
 
-/// What `_parse` returns.
+/// A parsed response document.
 struct Parsed {
     text: String,
     reasoning: String,
@@ -343,7 +338,7 @@ struct Parsed {
     finish: Option<&'static str>,
 }
 
-/// `"".join(part.get("text", "") for part in parts if <filter>)`.
+/// The text of the parts that are (`thought`) or aren't reasoning, joined.
 fn joined(parts: &[Json], thought: bool) -> Result<String, Fault> {
     let mut out = String::new();
     for part in parts {
@@ -360,7 +355,7 @@ fn joined(parts: &[Json], thought: bool) -> Result<String, Fault> {
     Ok(out)
 }
 
-/// `GeminiProvider._parse(document)`.
+/// A response document's text, reasoning, tool calls, parts and finish reason.
 fn parse(document: &Json, call_ids: &CallIds) -> Result<Parsed, Fault> {
     let candidates = match document {
         Json::Object(map) => map.get("candidates"),
@@ -485,7 +480,7 @@ async fn status_error(response: &mut HttpResponse, read: Duration) -> Result<Pro
     Ok(ProviderError::new(ErrorKind::InvalidRequest, format!("Gemini rejected the request (HTTP {status}).")))
 }
 
-/// One read of the body within httpx's read timeout.
+/// One read of the body within the read timeout.
 async fn next_piece(response: &mut HttpResponse, read: Duration) -> Option<Result<Vec<u8>, TransportError>> {
     match tokio::time::timeout(read, response.body.next_piece()).await {
         Ok(piece) => piece,
@@ -509,11 +504,12 @@ pub struct GeminiProvider {
     model_info: ModelInfo,
     api_key: String,
     default_headers: Vec<(String, String)>,
-    /// `is_opencode_inference(base_url)`, which Python evaluates on each request.
+    /// Whether the base URL is OpenCode's inference endpoint, or why it can't be read; checked
+    /// on each request.
     opencode: Result<bool, String>,
     transport: Arc<dyn HttpTransport>,
     call_ids: CallIds,
-    /// `provider.hooks`.
+    /// The hooks run around each request.
     pub hooks: HookManager,
 }
 
@@ -532,8 +528,7 @@ fn set<V>(headers: &mut Vec<(String, V)>, name: &str, value: V) {
 }
 
 impl GeminiProvider {
-    /// `GeminiProvider(base_url=..., model_info=..., api_key=..., default_headers=...)` over
-    /// `transport`.
+    /// A provider for one model at `base_url`, sending through `transport`.
     pub fn new(
         base_url: &str,
         api_key: &str,
@@ -565,22 +560,22 @@ impl GeminiProvider {
         self
     }
 
-    /// `_base_url` (without trailing slashes).
+    /// The base URL, without trailing slashes.
     pub fn base_url(&self) -> &str {
         &self.base_url
     }
 
-    /// `model_info`.
+    /// The model this provider sends to.
     pub fn model(&self) -> &ModelInfo {
         &self.model_info
     }
 
-    /// `_headers`, in their configured order.
+    /// The custom headers, in their configured order.
     pub fn default_headers(&self) -> &[(String, String)] {
         &self.default_headers
     }
 
-    /// `provider_request_representation(messages, tools, options)`.
+    /// The GenerateContent body for a request.
     pub fn provider_request_representation(
         &self,
         messages: &[Json],
@@ -590,8 +585,8 @@ impl GeminiProvider {
         request_representation(messages, tools, options).map_err(escaped)
     }
 
-    /// `_request(...)`: the headers, the endpoint and the body, then `on_request`. Every failure
-    /// here escapes as it is, before any hook.
+    /// The headers, the endpoint and the body, then `on_request`. Every failure here is returned
+    /// as it is, before any hook.
     async fn prepare(&self, request: &ProviderRequest, stream: bool) -> ProviderResult<Prepared> {
         let internal = |Malformed(message)| ProviderError::new(ErrorKind::Internal, message);
         let mut headers: Vec<(String, Json)> = self
@@ -643,9 +638,8 @@ impl GeminiProvider {
         Ok(Prepared { url, headers, request: body })
     }
 
-    /// The request httpx builds: the client's `User-Agent` (Sylvia's, differences row 8) unless
-    /// a header names one, the headers, and the `json=` body with its `Content-Length`. A header
-    /// value that is not text is httpx's `TypeError`, inside the `try`.
+    /// The HTTP request: Sylvia's `User-Agent` unless a header names one, the headers, and the
+    /// JSON body with its `Content-Length`. A header value that is not text is malformed.
     fn http_request(prepared: &Prepared) -> Result<HttpRequest, Fault> {
         let url = crate::request_url::normalise(&prepared.url).map_err(|error| Fault::Raw(error.0))?;
         let mut headers: Vec<(String, String)> =
@@ -779,7 +773,7 @@ impl From<Fault> for CallError {
     }
 }
 
-/// An exception Python lets escape as it is: provider errors unchanged, the rest `Internal`.
+/// A failure passed on as it is: provider errors unchanged, the rest `Internal`.
 fn escaped(error: ChatError) -> ProviderError {
     match error {
         ChatError::Provider(error) => error,
@@ -1027,7 +1021,7 @@ impl Provider for GeminiProvider {
         Some(&self.model_info)
     }
 
-    /// `_base_url`, without trailing slashes.
+    /// The base URL, without trailing slashes.
     fn base_url(&self) -> Option<&str> {
         Some(&self.base_url)
     }

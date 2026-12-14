@@ -1,9 +1,9 @@
-//! Python test audit (lane 4): `test_claude_native_protocol.py::
-//! test_publisher_check_accepts_anthropic_and_rejects_other_files`, ported (Windows only, as the
-//! Python test is). The real code-signature check accepts a published Claude Code binary and
+//! The Claude Code publisher check, as 0.4.1's
+//! `test_publisher_check_accepts_anthropic_and_rejects_other_files` checked it (Windows only).
+//! The real code-signature check accepts a published Claude Code binary and
 //! refuses a program signed by another publisher and an unsigned file.
 //!
-//! Like the Python test, it borrows a published binary only to read its signature
+//! It borrows a published binary only to read its signature
 //! (`SYLVIA_TEST_CLAUDE_CODE`, else `~/.local/bin/claude.exe`) and passes without checking when
 //! none is installed; nothing is copied, run or changed.
 #![cfg(windows)]

@@ -67,7 +67,7 @@ pub(crate) const OPENAI_ALIASES: &[(&str, &str)] = &[
     ("gpt-5.5-2026-04-23", "gpt-5.5"),
 ];
 
-/// `_DEFAULTS` keys, in insertion order (`documented_model_ids()`).
+/// Every documented model, as service and model id, in table order.
 pub(crate) const DOCUMENTED_IDS: &[(&str, &str)] = &[
     ("openai", "gpt-6-sol"),
     ("openai", "gpt-6-astra"),
@@ -79,7 +79,7 @@ pub(crate) const DOCUMENTED_IDS: &[(&str, &str)] = &[
     ("opencode_go", "minimax-m3"),
 ];
 
-/// `_OPENCODE_ROUTES`: (preset, exact?, identities, protocol), in order.
+/// OpenCode's routes: (preset, exact?, identities, protocol), in order.
 pub(crate) const OPENCODE_ROUTES: &[(&str, bool, &[&str], &str)] = &[
     ("opencode_zen", true, &["qwen3.8-max"], "chat_completions"),
     ("opencode_zen", false, &["gemini-"], "gemini_generate_content"),

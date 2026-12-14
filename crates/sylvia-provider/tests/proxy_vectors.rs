@@ -35,7 +35,7 @@ fn settings(scenario: &Value) -> ProxySettings {
     }
 }
 
-/// Where the choice departs from 0.4.1's (differences D46, ledger row 93), and why.
+/// Where the choice departs from 0.4.1's (differences D46, port difference 93), and why.
 fn departure(scenario: &Value, target: &str) -> Option<&'static str> {
     let host = Url::parse(target).unwrap().host_str().unwrap().to_owned();
     let environment = scenario["environment"].as_object().unwrap();

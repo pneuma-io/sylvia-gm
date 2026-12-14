@@ -1,11 +1,11 @@
-//! Python test audit (lane 4): `test_provider_transport_matrix.py`, ported with its own inputs
-//! and assertions. Every HTTP preset (each one whose default transport is not a managed runtime)
-//! goes through the product's factory and the context-fitting wrapper, over a scripted transport
-//! in place of the network: the request reaches its protocol's path with the automatic output
-//! allowance (4096) and the preset's credential header; a streamed tool call parses to one
-//! fragment set and finish reason; the continuation carrying the tool result is sent and its
-//! text read back. The per-protocol request bodies and chunks are compared with Python's in
-//! `chat_vectors`, `responses_vectors` and `anthropic_vectors`.
+//! 0.4.1's provider transport matrix test, with its own inputs and assertions. Every HTTP preset
+//! (each one whose default transport is not a managed runtime) goes through the product's factory
+//! and the context-fitting wrapper, over a scripted transport in place of the network: the request
+//! reaches its protocol's path with the automatic output allowance (4096) and the preset's
+//! credential header; a streamed tool call parses to one fragment set and finish reason; the
+//! continuation carrying the tool result is sent and its text read back. The per-protocol request
+//! bodies and chunks are compared with the recordings in `chat_vectors`,
+//! `responses_vectors` and `anthropic_vectors`.
 
 use futures_util::StreamExt;
 use serde_json::{json, Value};

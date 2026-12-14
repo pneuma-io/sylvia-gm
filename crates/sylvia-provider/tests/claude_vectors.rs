@@ -1,5 +1,4 @@
-//! The Claude Code provider's request side and rules against the frozen `provider/_claude.py`
-//! (`tests/vectors/generate_claude_vectors.py`). Lane 5.
+//! The Claude Code provider's request side and rules against 0.4.1's recordings.
 
 mod py_literal;
 
@@ -71,8 +70,8 @@ fn check_prepare(case: &Json, now: &str, workspace: &Path, native: bool) {
         (Ok(prepared), None) => {
             assert_eq!(prepared.system, case["system"].as_str().unwrap(), "{name}: system");
             assert_eq!(dumps(&Json::Array(prepared.records)), dumps(&case["records"]), "{name}: records");
-            // Differences row VPR8 (#628): `_application_data` marks a synthetic prompt only when it
-            // is `true`, as Sylvia writes it (Python took any truthy value, `{"x": 1}` here).
+            // VPR8: the application-data flag marks a synthetic prompt only when it is `true`,
+            // as Sylvia writes it (0.4.1 took any value that was set, `{"x": 1}` here).
             let mut expected = case["prompt"].clone();
             let marker = case["messages"].as_array().unwrap().last().map(|last| &last["_application_data"]);
             if marker.is_some_and(|marker| !marker.is_null() && *marker != Json::Bool(true)) {
@@ -91,7 +90,7 @@ fn check_prepare(case: &Json, now: &str, workspace: &Path, native: bool) {
         }
         (Err(ChatError::Malformed(error)), Some(expected)) => {
             assert_ne!(expected[0], "InvalidResponseError", "{name}");
-            // Differences row VPR9 (#628): Sylvia's fault text in place of Python's exception.
+            // VPR9: Sylvia's fault text in place of 0.4.1's.
             assert!(
                 py_literal::fault_matches(&error.0, expected[1].as_str().unwrap()),
                 "{name}: {}",
@@ -134,7 +133,7 @@ fn tool_search_matches_python() {
 fn runtime_failures_match_python() {
     for case in vectors()["failures"].as_array().unwrap() {
         let error = claude::runtime_failure(case["event"].as_object().unwrap());
-        // Differences row VPR2 (#628): a status that isn't an integer (`403.0`, `true`) is not a
+        // VPR2: a status that isn't an integer (`403.0`, `true`) is not a
         // status, so only the event's words classify it.
         let status = &case["event"]["api_error_status"];
         if (status.is_f64() || status.is_boolean()) && error.kind.class_name() != case["class"] {
@@ -166,7 +165,7 @@ fn still_waiting_matches_python() {
                 assert_eq!(mismatch.reason, case["mismatch"].as_str().unwrap(), "{}", case["events"])
             }
             (Err(ContinuationError::Raw(text)), case) if case.get("raw").is_some() => {
-                // Differences row VPR9 (#628).
+                // VPR9.
                 assert!(
                     py_literal::fault_matches(&text, case["raw"][1].as_str().unwrap()),
                     "{}: {text}",

@@ -1,13 +1,11 @@
-//! Python test audit (lane 4): `ChatGPTProvider` against the frozen `provider/_chatgpt.py` in
-//! cases beyond lane 5's provider vectors (`vectors/generate_audit_chatgpt_vectors.py`): both on
-//! their real `CodexConnection` to the same scripted app-server, with the model's configured
+//! `ChatGPTProvider` against 0.4.1's recorded behaviour in cases beyond the provider vectors: on
+//! its real `CodexConnection` to a scripted app-server, with the model's configured
 //! context figures, `generate` as well as `generate_stream`, and `ContextFittingProvider`'s
 //! admission after the requests.
 //!
-//! Like `chatgpt_provider_vectors.rs` (whose stand-in this repeats, so lane 5's file stays
-//! theirs), it runs without libtest's harness because it is also the stand-in app-server:
-//! started as `<this binary> app-server ...`, it plays `vectors/chatgpt_turn_standin.py`'s
-//! script the same way.
+//! Like `chatgpt_provider_vectors.rs` (whose stand-in this repeats), it runs without libtest's
+//! harness because it is also the stand-in app-server: started as `<this binary> app-server
+//! ...`, it plays the recorded script the same way.
 
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
@@ -218,8 +216,8 @@ fn figures(model: &ModelInfo) -> Value {
     })
 }
 
-/// The case's configured figures, set before the provider is built (Python sets them on its
-/// model right after construction, before any request).
+/// The case's configured figures, set before the provider is built (the recordings set them
+/// right after construction, before any request).
 fn configure(model: &mut ModelInfo, fields: &Value) {
     let Some(fields) = fields.as_object() else { return };
     for (field, value) in fields {
@@ -235,8 +233,8 @@ fn configure(model: &mut ModelInfo, fields: &Value) {
         }
     }
 }
-/// Differences row 71 (#228): on a kept-thread mode, a request whose turn ended in prose keeps
-/// its runtime thread, where 0.4.1 closed it. Python's expectations brought up to that rule:
+/// Port difference 71: on a kept-thread mode, a request whose turn ended in prose keeps
+/// its runtime thread, where 0.4.1 closed it. The recorded expectations brought up to that rule:
 /// such a request's `kept` count is one more, its reuse receipts (`sylvia/thread_reuse` and the
 /// lifecycle receipt's copy) say `kept: true`, and its lifecycle receipt has no closing
 /// `shutdown` spans.
@@ -309,7 +307,7 @@ async fn run_case(case: &Value, now: &str) -> Result<(), String> {
     let executable = runtime.join(if cfg!(windows) { "codex.exe" } else { "codex" });
     std::fs::copy(std::env::current_exe().unwrap(), &executable).unwrap();
     // `missing_runtime`: an executable that does not exist (a boot failure; `.exe` on every
-    // platform, so Windows and Linux both try to start it, as Python does).
+    // platform, so Windows and Linux both try to start it).
     let executable =
         if case["missing_runtime"] == json!(true) { runtime.join("missing.exe") } else { executable };
     let mut model = ModelInfo::new(
@@ -414,7 +412,7 @@ async fn run_case(case: &Value, now: &str) -> Result<(), String> {
                         break;
                     }
                 }
-                // Python's `aclose()`.
+                // The consumer closes the stream early.
                 drop(stream);
             }
             (chunks, response, error)
@@ -468,8 +466,8 @@ async fn run_case(case: &Value, now: &str) -> Result<(), String> {
     let audits = normalise(&Value::Array(recorder.events.lock().unwrap().clone()));
     let ours = audits.as_array().unwrap();
     let mut theirs = case["audits"].as_array().unwrap().clone();
-    // Differences row 46: a turn whose stream its consumer drops writes no `sylvia/thread_reuse`
-    // or `sylvia/provider_lifecycle` audit in Rust (Python's `finally` writes them on `aclose`).
+    // Port difference 46: a turn whose stream its consumer drops writes no `sylvia/thread_reuse`
+    // or `sylvia/provider_lifecycle` audit (0.4.1 wrote them when the stream closed).
     let closed_early = case["requests"]
         .as_array()
         .unwrap()

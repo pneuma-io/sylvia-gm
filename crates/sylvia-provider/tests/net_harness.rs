@@ -2,8 +2,8 @@
 //!
 //! A raw TCP server records each request exactly as it arrives. The ruleless-turn requests go out
 //! through `OpenAICompatProvider` and `NetworkTransport`, and their bytes are compared with what
-//! the Python SDK sent for the same messages and tools (`chat_vectors.json`, captured through an
-//! httpx mock): the body byte for byte, and every header Sylvia or the protocol sets. The other
+//! 0.4.1's SDK sent for the same messages and tools (`chat_vectors.json`, captured through a
+//! mock transport): the body byte for byte, and every header Sylvia or the protocol sets. The other
 //! tests cover proxy routing, header decoding and the cookie jar.
 
 use futures_util::StreamExt;
@@ -196,7 +196,7 @@ async fn ruleless_turn_requests_go_out_as_python_sent_them() {
         assert_eq!(ours.request_line(), "POST /v1/chat/completions HTTP/1.1");
         // The body, byte for byte.
         assert_eq!(ours.body, wire["body"].as_str().unwrap().as_bytes(), "body of {}", case["name"]);
-        // Headers: Python's set minus differences row 8, names compared without case, plus the
+        // Headers: the recorded set minus port difference 8, names compared without case, plus the
         // two the HTTP client writes.
         let mut expected: Vec<(String, String)> = wire["headers"]
             .as_array()
@@ -309,7 +309,7 @@ fn wire_request(case: &Value, url: Option<String>) -> sylvia_provider::http::Htt
     }
 }
 
-/// `wire_headers` against httpx's own order (`tests/vectors/generate_wire_header_vectors.py`).
+/// `wire_headers` against the recorded HTTP client's own order.
 #[test]
 fn wire_headers_follow_httpx_order() {
     for case in wire_cases() {

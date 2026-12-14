@@ -1,6 +1,5 @@
-//! Compare `DefaultProviderFactory` with vectors written by the frozen Python reference.
+//! Compare `DefaultProviderFactory` with 0.4.1's recordings.
 //!
-//! Regenerate with `tests/vectors/generate_factory_vectors.py` (needs the snapshot's Python).
 //! The HTTP client is the scripted transport: nothing here opens a connection.
 
 use serde_json::{json, Value as J};
@@ -89,7 +88,7 @@ fn the_factory_builds_what_python_builds() {
     for case in vectors()["cases"].as_array().unwrap() {
         let built = factory.build(config(&case["config"]));
         let actual = match (&built, case.get("value")) {
-            // Python's stand-in records only the kind of an Anthropic or Gemini provider; their own
+            // The recordings hold only the kind of an Anthropic or Gemini provider; their own
             // vectors (`anthropic_vectors.rs`, `gemini_vectors.rs`) check what they send.
             (Ok(BuiltProvider::Anthropic(_)), Some(_)) => json!({"value": {"kind": "AnthropicProvider"}}),
             (Ok(BuiltProvider::Gemini(_)), Some(_)) => json!({"value": {"kind": "GeminiProvider"}}),
@@ -108,9 +107,8 @@ fn the_factory_builds_what_python_builds() {
                     "default_headers": provider.default_headers().iter().map(|(n, v)| json!([n, v])).collect::<Vec<_>>(),
                 }})
             }
-            // Differences row 12: a non-ASCII host is refused when the provider is built, where
-            // httpx would have IDNA-encoded it on the first request (since #627 with
-            // `request_url::problem`'s text).
+            // Port difference 12: a non-ASCII host is refused when the provider is built, where
+            // 0.4.1 IDNA-encoded it on the first request (with `request_url::problem`'s text).
             (Err(error), Some(expected))
                 if !case["config"]["base_url"].as_str().unwrap().is_ascii()
                     && error.message.contains("not ASCII") =>

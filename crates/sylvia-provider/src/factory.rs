@@ -1,8 +1,8 @@
-//! `provider/_factory.py`: `ProviderFactory.create(config)`, the provider for one model.
+//! The provider factory: the provider for one model.
 //!
 //! Chat Completions and Responses build an [`OpenAICompatProvider`], Anthropic Messages an
-//! [`AnthropicProvider`] and Gemini a [`GeminiProvider`] (lane 5), each over its own HTTP client,
-//! as each Python provider builds its own client (its own connection pool and cookie jar). Claude
+//! [`AnthropicProvider`] and Gemini a [`GeminiProvider`], each over its own HTTP client (its own
+//! connection pool and cookie jar). Claude
 //! Code builds a [`ClaudeProvider`] over Sylvia's copy in the runtime home, and the ChatGPT
 //! subscription a [`ChatGPTProvider`] over Sylvia's Codex runtime home.
 
@@ -35,7 +35,7 @@ pub type ClientBuilder = dyn Fn(&TimeoutConfig) -> Result<Arc<dyn HttpTransport>
 /// The product's factory.
 pub struct DefaultProviderFactory {
     client: Arc<ClientBuilder>,
-    /// Gemini's client: Python's plain `httpx.AsyncClient(follow_redirects=False)`.
+    /// Gemini's client: a plain client that doesn't follow redirects.
     plain_client: Arc<ClientBuilder>,
     environment: SdkEnvironment,
     anthropic: AnthropicEnvironment,
@@ -65,7 +65,7 @@ impl DefaultProviderFactory {
     }
 
     /// The product's factory: a network client per provider, configured from the process
-    /// environment as the SDK configures httpx, and the SDK's `OPENAI_*` variables.
+    /// environment as the SDK configures its client, and the SDK's `OPENAI_*` variables.
     pub fn network() -> Self {
         let client: Arc<ClientBuilder> = Arc::new(|timeouts: &TimeoutConfig| {
             let settings = crate::net::ClientSettings::from_system(timeouts.clone());
@@ -108,9 +108,8 @@ pub enum BuiltProvider {
     ChatGPT(Box<ChatGPTProvider>),
 }
 
-/// The client timeouts for a Gemini provider. Python's `httpx.AsyncClient` applies each call's
-/// `timeout` to every phase; the provider enforces that itself, so the client's own are only a
-/// backstop (differences row 43, Gemini).
+/// The client timeouts for a Gemini provider. Each call's `timeout` applies to every phase; the
+/// provider enforces that itself, so the client's own are only a backstop.
 pub const GEMINI_CLIENT_TIMEOUTS: TimeoutConfig =
     TimeoutConfig { connect: 600.0, read: 600.0, write: 600.0, pool: 600.0 };
 
@@ -154,7 +153,7 @@ impl DefaultProviderFactory {
         let retry_config = config.retry_config.clone();
         match wire {
             // `transport in {"chat_completions", "responses"}`: one provider, the transport chosen
-            // inside it (Responses ported by lane 5).
+            // inside it.
             transport::CHAT_COMPLETIONS | transport::RESPONSES => {
                 let timeouts = TimeoutConfig::for_model(&model_info);
                 let client = (self.client)(&timeouts).map_err(|error| ConfigFailure::from(error).coded())?;
@@ -171,8 +170,7 @@ impl DefaultProviderFactory {
                 .map_err(|error| ConfigFailure::from(error).coded())?;
                 Ok(BuiltProvider::OpenAICompat(provider))
             }
-            // Python also passes `timeout=config.timeout`, which the provider stores and never
-            // reads.
+            // `config.timeout` isn't passed: the provider would never read it.
             transport::ANTHROPIC_MESSAGES => {
                 let timeouts = TimeoutConfig::for_model(&model_info);
                 let client = (self.client)(&timeouts).map_err(|error| ConfigFailure::from(error).coded())?;

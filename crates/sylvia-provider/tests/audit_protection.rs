@@ -1,7 +1,7 @@
-//! Python test audit (lane 4): `test_protected_provider_settings.py`'s platform-independent
-//! situations, ported. Every key and header is a disposable value made here; protection is a
-//! reversible stand-in seal (or one that fails or must never be called), and every settings file
-//! lives in a folder this test creates and removes. No real settings file or credential is read.
+//! Protected provider settings in 0.4.1's platform-independent test situations. Every key and
+//! header is a disposable value made here; protection is a reversible stand-in seal (or one that
+//! fails or must never be called), and every settings file lives in a folder this test creates and
+//! removes. No real settings file or credential is read.
 //!
 //! - a foreign protection kind is refused before anything is unsealed;
 //! - a relabelled, re-versioned or corrupted envelope is unavailable;
@@ -38,7 +38,7 @@ impl Seal for FakeSeal {
     }
 }
 
-/// Python's `never_unseal`: a foreign envelope must be refused before unsealing.
+/// A seal that must never unseal: a foreign envelope must be refused before unsealing.
 struct NeverUnseal;
 
 impl Seal for NeverUnseal {
@@ -47,7 +47,7 @@ impl Seal for NeverUnseal {
     }
 }
 
-/// Python's `fail_second`: protecting the second provider's secret fails.
+/// A seal that fails on the second provider's secret.
 struct FailSecond;
 
 impl Seal for FailSecond {
@@ -140,7 +140,7 @@ fn the_user_facing_messages_match_the_platform() {
 fn a_migration_is_all_or_nothing_and_idempotent() {
     let root = folder("migration");
     let path = root.join("config.yaml");
-    // `yaml.safe_dump(legacy)` of the Python test's document.
+    // The recorded test's legacy document, as YAML.
     let original = "app:\n  name: Synthetic preserved setting\nproviders:\n  first:\n    api_key: synthetic-first\n    models: []\n  second:\n    headers:\n      X-Synthetic: synthetic-second\n    models: []\n";
     std::fs::write(&path, original).unwrap();
     let refused = read_user_settings(&FailSecond, &path).unwrap_err().to_string();
@@ -161,7 +161,7 @@ fn a_migration_is_all_or_nothing_and_idempotent() {
 }
 
 /// The settings file held open without delete sharing: Windows refuses the final replace, as
-/// Python's test makes `os.replace` fail.
+/// the recorded test made it fail.
 #[cfg(windows)]
 #[test]
 fn a_failed_replace_keeps_the_previous_settings_and_leaves_no_temporary() {

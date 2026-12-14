@@ -23,7 +23,7 @@ pub struct HttpRequest {
 }
 
 /// Why a request or a body read failed below HTTP. The provider maps these the way the OpenAI
-/// SDK maps httpx's exceptions (`APITimeoutError`, `APIConnectionError`).
+/// SDK maps its client's failures: to a timeout or a connection error.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TransportError {
     /// Connect, write, read or pool timeout.
@@ -91,8 +91,8 @@ pub trait HttpTransport: Send + Sync {
     /// Send `request` and return once the status and headers have arrived.
     fn send(&self, request: HttpRequest) -> BoxFuture<'_, Result<HttpResponse, TransportError>>;
 
-    /// Drop pooled connections and start a fresh pool (Python closes the SDK client and builds a
-    /// new one after repeated connection errors). Default: nothing to recycle.
+    /// Drop pooled connections and start a fresh pool, after repeated connection errors.
+    /// Default: nothing to recycle.
     fn recycle(&self) -> BoxFuture<'_, ()> {
         Box::pin(async {})
     }
@@ -170,7 +170,7 @@ struct ScriptState {
 }
 
 /// Replays scripted replies in order, recording every request. When the script runs out, the
-/// last reply repeats (as the Python vectors' mock transport does).
+/// last reply repeats, as the recordings expect.
 #[derive(Clone, Default)]
 pub struct ScriptedTransport {
     state: Arc<Mutex<ScriptState>>,

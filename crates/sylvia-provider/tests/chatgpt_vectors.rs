@@ -1,11 +1,9 @@
-//! The ChatGPT account (`chatgpt::account`, `config::chatgpt_settings`) and Python's
-//! catalog timestamps (`timestamp`) against the frozen Python
-//! (`vectors/generate_chatgpt_vectors.py`).
+//! The ChatGPT account (`chatgpt::account`, `config::chatgpt_settings`) and the catalog
+//! timestamps (`timestamp`) against 0.4.1's recordings.
 //!
 //! This test runs without libtest's harness because it is also the stand-in Codex app-server:
 //! started as `<this binary> app-server ...` in a runtime home's workspace, it plays
-//! `vectors/chatgpt_standin.py`'s script the same way, so the account runs on the real
-//! `CodexConnection` as Python's does.
+//! the recorded script the same way, so the account runs on the real `CodexConnection`.
 
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
@@ -125,9 +123,9 @@ fn now_micros(now: &str) -> i128 {
 
 // ── Cases ────────────────────────────────────────────────────────────────────────────────
 
-/// Catalog timestamps (#629): every one Python read with an offset and that is RFC 3339 reads to
-/// the same stored text; nothing Python refused, or read without an offset, is read; the other
-/// forms Python's `fromisoformat` took (differences row T6) are listed.
+/// Catalog timestamps: every one 0.4.1 read with an offset and that is RFC 3339 reads to the
+/// same stored text; nothing 0.4.1 refused, or read without an offset, is read; the other forms
+/// 0.4.1 took (T6) are listed.
 fn fromisoformat() {
     let mut mismatches = Vec::new();
     let mut refused = Vec::new();
@@ -151,9 +149,9 @@ fn fromisoformat() {
     assert_eq!(refused, REFUSED_FORMS, "update row T6 with the forms no longer read");
 }
 
-/// Timestamps with an offset that Python's `fromisoformat` read and that are not RFC 3339
-/// (differences row T6): a comma fraction, basic and week-date forms, offsets without a colon
-/// or with seconds, a time without seconds, another separator.
+/// Timestamps with an offset that 0.4.1 read and that are not RFC 3339 (T6): a comma fraction,
+/// basic and week-date forms, offsets without a colon or with seconds, a time without seconds,
+/// another separator.
 const REFUSED_FORMS: &[&str] = &[
     "2026-11-23T09:30:00,5+01:00",
     "20261123T093000Z",
@@ -203,8 +201,8 @@ fn facts(now: i128) {
             case["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect();
         let found = subscription_model_facts(&home, &ids, now);
         let ours: JsonMap = found.into_iter().map(|(key, value)| (key, Json::Object(value))).collect();
-        // Differences row T6 (#629): a catalog whose `fetched_at` is not RFC 3339 is not read, so
-        // its runtime context facts are not there (Python read a week date, `2026-W48-1T09:30Z`).
+        // T6: a catalog whose `fetched_at` is not RFC 3339 is not read, so its runtime context
+        // facts are not there (0.4.1 read a week date, `2026-W48-1T09:30Z`).
         let mut expected = case["facts"].clone();
         let fetched = content.as_str().and_then(|text| serde_json::from_str::<Value>(text).ok());
         let fetched = fetched.as_ref().and_then(|catalog| catalog["fetched_at"].as_str().map(str::to_owned));

@@ -2,11 +2,10 @@
 //! crate); the ledger itself is `sylvia-agent`'s, which re-exports this module. GM play always
 //! assembles its request through the ledger (differences D43).
 //!
-//! `LEDGER_REQUEST` is Python's task-scoped `ContextVar`: the ledger marks the one request it
-//! has just built, and a provider reads (and the ChatGPT runtime clears) the mark. Here it is a
-//! tokio task-local, opened per provider round by [`with_ledger_request_scope`], as each Python
-//! round runs in its own task with a copy of the context. Outside a scope it reads as unset and
-//! a set does nothing, which is the `ContextVar`'s default `False`.
+//! `LEDGER_REQUEST` is task-scoped: the ledger marks the one request it has just built, and a
+//! provider reads (and the ChatGPT runtime clears) the mark. It is a tokio task-local, opened per
+//! provider round by [`with_ledger_request_scope`], so each round has its own. Outside a scope it
+//! reads as unset and a set does nothing.
 
 use std::cell::RefCell;
 use std::future::Future;
@@ -15,7 +14,7 @@ use std::future::Future;
 pub const LEDGER_MODE: &str = "ledger";
 /// `ANTHROPIC_API_ROUTE`: the first-party Claude API connection.
 pub const ANTHROPIC_API_ROUTE: &str = "anthropic_api";
-/// `CONTINUE_LABEL`.
+/// The label of the ledger's continue message.
 pub const CONTINUE_LABEL: &str = "SYLVIA_GM_CONTINUE";
 /// `CONTINUE_RECORD_TEXT`: the continue record's text after its seal.
 pub const CONTINUE_RECORD_TEXT: &str = "SYLVIA_GM_CONTINUE (application invocation, not player speech): Continue the \
@@ -32,7 +31,7 @@ pub fn gm_route(transport: Option<&str>, provider_key: Option<&str>) -> String {
 }
 
 tokio::task_local! {
-    /// `LEDGER_REQUEST`: `None` is Python's `False`; a mark is the exchange id.
+    /// The mark: `None` when unmarked, else the exchange id.
     static LEDGER_REQUEST: RefCell<Option<String>>;
 }
 
@@ -46,7 +45,7 @@ pub fn set_ledger_request(value: Option<String>) {
     let _ = LEDGER_REQUEST.try_with(|mark| *mark.borrow_mut() = value);
 }
 
-/// `LEDGER_REQUEST.get()`.
+/// The current round's mark.
 pub fn ledger_request() -> Option<String> {
     LEDGER_REQUEST.try_with(|mark| mark.borrow().clone()).ok().flatten()
 }

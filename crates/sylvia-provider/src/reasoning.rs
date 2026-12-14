@@ -1,4 +1,4 @@
-//! `provider/_reasoning.py`: provider-native reasoning capabilities and the per-turn selection.
+//! Provider-native reasoning capabilities and the per-turn selection.
 //!
 //! [`TurnReasoningProvider`] and [`bind_session_reasoning`] wrap a provider for one reply.
 
@@ -22,10 +22,10 @@ pub(crate) fn native_name(value: &str) -> bool {
         && characters.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
 }
 
-/// A reasoning or speed value as Python's validators see it.
+/// A reasoning or speed value as the validators see it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Advertised<'a> {
-    /// `None`.
+    /// No value.
     Missing,
     /// A `list` or `tuple`, each item a text or something else (`None`).
     List(Vec<Option<&'a str>>),
@@ -56,7 +56,7 @@ pub fn suggested_from_data(value: Option<&sylvia_base::yaml::Data>) -> Option<Op
 }
 
 /// `reasoning_values(values, suggested)`: validated native names without inventing a universal
-/// option list. `suggested` is `None` for Python's `None` and `Some(None)` for a non-text value.
+/// option list. `suggested` is `None` when unset and `Some(None)` for a non-text value.
 pub fn reasoning_values(
     values: &Advertised<'_>,
     suggested: Option<Option<&str>>,
@@ -101,13 +101,13 @@ pub(crate) fn secure_endpoint(base_url: &str) -> Result<(Endpoint, bool), UrlErr
     Ok((endpoint, secure))
 }
 
-/// `path.rstrip("/")`.
+/// `path` without trailing slashes.
 fn without_trailing_slashes(path: &str) -> &str {
     path.trim_end_matches('/')
 }
 
 /// `configure_reasoning(model, base_url)`: documented controls bound only to their actual
-/// endpoint and supported transport. `Err` is Python's `ValueError` from `urlsplit`.
+/// endpoint and supported transport. `Err` is a base URL that can't be split into parts.
 pub fn configure_reasoning(model: ModelInfo, base_url: &str) -> Result<ModelInfo, UrlError> {
     let mut model = model;
     if model.transport == transport::CODEX_APP_SERVER {
@@ -290,8 +290,8 @@ pub const UNSUPPORTED_REASONING: &str =
                                          supported value or use the mode default before sending.";
 
 /// `select_reasoning(model, role, requested, scope=...)`: an unsupported explicit value is
-/// refused before inference; absence uses the role default. `requested` is `None` for Python's
-/// `None` and `Some(None)` for a non-text value.
+/// refused before inference; absence uses the role default. `requested` is `None` when unset and
+/// `Some(None)` for a non-text value.
 pub fn select_reasoning(
     model: Option<&ModelInfo>,
     role: &str,
@@ -327,16 +327,16 @@ pub fn select_reasoning(
 /// call in a reply. Tool continuations and retries inside the reply reuse the same selections.
 pub struct TurnReasoningProvider {
     provider: Arc<dyn Provider>,
-    /// `selection`.
+    /// The reasoning chosen for this turn.
     pub selection: ReasoningSelection,
-    /// `speed`.
+    /// The speed chosen for this turn.
     pub speed: SpeedSelection,
 }
 
 impl TurnReasoningProvider {
     /// `TurnReasoningProvider(provider, selection, speed)`. `None` for `speed` is
-    /// `SpeedSelection(None, None, None, "provider_default")`. Like Python's constructor, it
-    /// calls `set_audit_context({})`, which hands the selections to the wrapped provider.
+    /// the provider's default speed. It calls `set_audit_context({})`, which hands the
+    /// selections to the wrapped provider.
     pub fn new(
         provider: Arc<dyn Provider>,
         selection: ReasoningSelection,
@@ -358,7 +358,7 @@ impl TurnReasoningProvider {
         &self.provider
     }
 
-    /// `{**context, **_selections()}`.
+    /// `context` with the selections added over it.
     fn with_selections(&self, context: &JsonMap) -> JsonMap {
         let mut merged = context.clone();
         merged.insert("reasoning_selection".into(), self.selection.projection());
@@ -366,7 +366,7 @@ impl TurnReasoningProvider {
         merged
     }
 
-    /// `_options(options)`: the snapshotted choice wins over call-local reasoning defaults.
+    /// The call's options: the snapshotted choice wins over call-local reasoning defaults.
     pub fn options(&self, options: &JsonMap) -> JsonMap {
         let mut result = options.clone();
         for key in ["reasoning_effort", "thinking", "service_tier", "speed"] {

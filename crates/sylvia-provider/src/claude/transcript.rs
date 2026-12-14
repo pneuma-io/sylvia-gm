@@ -25,10 +25,10 @@ pub const TOOL_SEARCH: &str = "ToolSearch";
 /// never offered: it fetches from this machine without Sylvia's public-address check, so Builder
 /// reads pages with its own `web_fetch`.
 pub const WEB_SEARCH: &str = "WebSearch";
-/// The MCP `_meta` key Sylvia puts on a step's tool when the request asked for Claude Code's own
+/// The MCP metadata key Sylvia puts on a step's tool when the request asked for Claude Code's own
 /// web search. It travels with the step's tools and their kept-process key.
 pub const SYLVIA_WEB_SEARCH: &str = "sylvia/webSearch";
-/// The MCP `_meta` key that keeps a tool loaded under the tool search.
+/// The MCP metadata key that keeps a tool loaded under the tool search.
 pub const ALWAYS_LOAD: &str = "anthropic/alwaysLoad";
 /// The stdin prompt when the transcript ends in tool results.
 pub const CONTINUE: &str = "SYLVIA_GM_RUNTIME_CONTINUE: Continue the response to the saved Sylvia conversation, using the committed tool results above. This is an application invocation, not player speech.";
@@ -861,7 +861,7 @@ fn requests_after(rows: &[Json], start: usize) -> usize {
 const ROUND_MESSAGE_KEYS: [&str; 7] =
     ["id", "type", "role", "model", "content", "stop_reason", "stop_sequence"];
 
-/// A ToolSearch round's block kept for replay (differences row 72): everything Claude Code sent,
+/// A ToolSearch round's block kept for replay: everything Claude Code sent,
 /// so a fresh process sends the round as a kept one did, except reasoning that can be read,
 /// which never goes into the journal. Claude Code's thinking arrives as a signature with empty
 /// text, so that is kept, as is redacted thinking (opaque); thinking with text, or without a
