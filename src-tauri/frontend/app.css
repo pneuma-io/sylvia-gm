@@ -11941,3 +11941,40 @@ dialog.app-dialog .tutorial-entry {
   overflow: hidden;
   visibility: hidden;
 }
+
+/* Ready-made character portraits (portraits.js): a token with art shows it inside its own shape, and its
+   initials come back whenever there is no image. */
+.panel-actor-token.has-portrait,
+.grim-plinth.has-portrait {
+  position: relative;
+}
+.actor-portrait {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.actor-portrait .actor-portrait-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.suite-medal > .actor-portrait {
+  /* The medal's face circle: radius 14.5 of 20. */
+  inset: 13.75%;
+  border-radius: 50%;
+}
+.op-art > .actor-portrait {
+  clip-path: var(--look-plate-clip);
+}
+.panel-actor-token.has-portrait {
+  color: transparent;
+}
+.has-portrait > b,
+.has-portrait > small,
+.has-portrait > .op-monogram,
+.has-portrait > .map-token-label {
+  visibility: hidden;
+}

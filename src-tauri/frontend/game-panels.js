@@ -367,6 +367,9 @@
       return { revision: snapshot.revision };
     }
     if (method === 'campaign_panels') return state.panelProjection;
+    // Portraits are read for the window's campaign only; an image is asked for by its art id.
+    if (method === 'campaign_portraits') return state.bridge.campaign_portraits?.(scope.campaign_id) ?? null;
+    if (method === 'portrait_image') return state.bridge.portrait_image?.(String(args.art_id || '')) ?? null;
     if (method === 'refresh') {
       await refreshSelectedCampaign();
       return null;
@@ -495,6 +498,8 @@
     return {
       snapshot: () => request('snapshot', {}),
       campaign_panels: () => request('campaign_panels', {}),
+      campaign_portraits: () => request('campaign_portraits', {}),
+      portrait_image: (/** @type {string} */ artId) => request('portrait_image', { art_id: artId }),
       player_action_availability: (/** @type {JsonRecord} */ command) => request('player_action_availability', command),
       preview_panel_action: (/** @type {JsonRecord} */ command) => request('preview_panel_action', command),
       queue_panel_action: (/** @type {JsonRecord} */ command) => request('queue_panel_action', command),
@@ -1473,7 +1478,7 @@
   function actorTokenMarkup(id, name) {
     const display = mapBodyForActor(id)?.display;
     return (
-      `<span class="panel-actor-token" data-tone="${entityTone(id, display)}"` +
+      `<span class="panel-actor-token" data-tone="${entityTone(id, display)}" data-portrait-actor="${escapeHtml(id)}"` +
       `${display?.kind === 'drone' ? ' data-token-kind="drone"' : ''} aria-hidden="true">${escapeHtml(actorInitials(name || id))}</span>`
     );
   }
@@ -1618,7 +1623,7 @@
         ? Math.max(0, Math.min(1, entity.hp / entity.max_hp))
         : null;
     return (
-      `<span class="suite-medal" data-tone="${entityTone(id)}" style="--s:${size}px" aria-hidden="true">` +
+      `<span class="suite-medal" data-tone="${entityTone(id)}" data-portrait-actor="${escapeHtml(id)}" style="--s:${size}px" aria-hidden="true">` +
       `<svg viewBox="0 0 40 40"><circle class="m-rim" cx="20" cy="20" r="18"/>` +
       (fraction === null
         ? ''
@@ -2062,6 +2067,12 @@
     if (state.panelProjectionSource !== nativeProjection) state.panelActionChecks.clear();
     state.panelProjectionSource = nativeProjection;
     state.panelProjection = projection;
+    // Who has a portrait is read again only when the campaign or its cast changes.
+    const portraits = window.SylviaPortraits;
+    if (portraits) {
+      portraits.configure(() => state.bridge);
+      void portraits.update(projection);
+    }
     if (globalThis.SylviaPanelLooks) globalThis.SylviaPanelLooks.apply(document.documentElement, panelLook());
     state.queuePreviousCards = new Set(
       Array.from(container.querySelectorAll('[data-sequence-step]'), (node) => node.dataset.sequenceStep),
