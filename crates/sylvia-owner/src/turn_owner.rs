@@ -567,7 +567,9 @@ impl TurnOwner for OwnerReads {
         attempt_id: &'a str,
     ) -> BoxFuture<'a, Result<Vec<CanonicalEvent>, AuthorityFailure>> {
         Box::pin(async move {
-            narration::present_narration(self.store(), campaign_id, attempt_id).await.map_err(authority_failure)
+            narration::present_narration(self.store(), campaign_id, attempt_id)
+                .await
+                .map_err(authority_failure)
         })
     }
 

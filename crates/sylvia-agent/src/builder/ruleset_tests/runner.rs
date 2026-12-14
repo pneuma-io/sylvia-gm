@@ -648,13 +648,15 @@ async fn play_turn(
         if responding { SessionInputKind::PlayerActionResponse } else { SessionInputKind::User };
     request.player_action_id = player_action_id;
     request.automatic_response = automatic;
-    // `redirect` (Sylvia's own scenarios): the player leaves the latest interrupted turn and their
-    // message continues the game from it, as "Stop here" and "Discard and send" do.
+    // `redirect` (Sylvia's own scenarios): the player's message continues the game from the latest
+    // interrupted turn instead of retrying it; with `discard`, as "Discard and send" leaves a failed
+    // turn (what it saved stays saved).
     if flag(step, "redirect") {
         let interruption = context.store.call(|store| store.interruptions(CAMPAIGN_ID)).await?.pop();
         let interruption = interruption
             .ok_or_else(|| ScenarioError::Script("There is no interruption to redirect.".into()))?;
         request.redirect_interruption_id = Some(interruption.interruption_id);
+        request.discard_interruption = flag(step, "discard");
     }
     let observed = Arc::new(scripted.observe(adapter.for_turn(&turn_id))) as Arc<dyn SessionProvider>;
     if let Some(stop) = stop {

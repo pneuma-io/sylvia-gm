@@ -2523,8 +2523,9 @@ fn unsettled_beats_are_recorded_by_retry() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The player leaves the failed response ("Stop here") and sends a new message, which redirects
-/// the interrupted turn: that response is told the beat, and its disposition records it.
+/// The player discards the failed response and sends their message ("Discard and send"), which
+/// redirects the interrupted turn and keeps what it saved: that response is told the beat, and its
+/// disposition records it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn unsettled_beats_are_recorded_by_a_redirect_after_stop() {
@@ -2532,7 +2533,7 @@ fn unsettled_beats_are_recorded_by_a_redirect_after_stop() {
         "unsettled-redirect",
         None,
         vec![
-            json!({"kind": "gm_turn", "message": "We keep going.", "redirect": true, "expect": [],
+            json!({"kind": "gm_turn", "message": "We keep going.", "redirect": true, "discard": true, "expect": [],
                    "replies": [narrates("The road bends past a mill.", true)]}),
             the_beat_stays_recorded(),
         ],

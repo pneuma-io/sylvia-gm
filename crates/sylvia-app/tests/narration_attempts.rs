@@ -399,7 +399,10 @@ async fn narration_attempts_answer_and_store_as_pythons_owner() {
 
 /// The player's projection page from the start of the story.
 async fn page(store: &StoreHandle) -> Vec<PlayerProjection> {
-    sylvia_app::authority::player_projection::player_projection_page(store, CAMPAIGN, None).await.unwrap()
+    let start = serde_json::Value::from(0);
+    sylvia_app::authority::player_projection::player_projection_page(store, CAMPAIGN, Some(&start))
+        .await
+        .unwrap()
 }
 
 /// A GM response shown in beats (`docs/design/gm-response-beats.md` section 5): an attempt is

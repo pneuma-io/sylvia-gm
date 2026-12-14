@@ -208,8 +208,8 @@ scripted model; each checks the next request carries the beat and the control, a
 after the disposition still has the beat in the story but no control):
 - `unsettled_beats_are_recorded_by_retry` (the model service fails after the beat; the player
   Retries)
-- `unsettled_beats_are_recorded_by_a_redirect_after_stop` (the failed turn is left with "Stop
-  here", and the player's next message redirects it)
+- `unsettled_beats_are_recorded_by_a_redirect_after_stop` (the player leaves the failed turn with
+  "Discard and send": their message redirects it, keeping what it saved)
 - `unsettled_beats_are_recorded_by_the_next_message_after_leaving_the_turn` (Stop Session, Resume,
   then the next message)
 - `next_message_contradicting_an_unsettled_beat_keeps_the_beat_and_resolves_from_it` (the beat

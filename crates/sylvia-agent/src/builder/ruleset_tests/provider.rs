@@ -418,6 +418,11 @@ impl SessionEvents for Observing<'_> {
             self.events.emit(event).await
         })
     }
+
+    /// An observed turn is shown as the loop it runs in shows it.
+    fn shows_beats(&self) -> bool {
+        self.events.shows_beats()
+    }
 }
 
 #[cfg(test)]
