@@ -30,8 +30,8 @@ use futures_util::StreamExt;
 use process::{
     continuation, documented_context_window, find_runtime, kept_processes, native_environment,
     process_setting, step_version, ClaudeConnection, ContinuationError, ContinuationMismatch, Delivery,
-    KeptProcess, KeptState, RuntimeEvent, DOCUMENTED_CONTEXT_WINDOW_AT, KEPT_SESSION, PERSISTENT,
-    PROCESS_SWITCH, VERSION_CHECK_LIMIT,
+    KeptProcess, KeptProcesses, KeptState, RuntimeEvent, DOCUMENTED_CONTEXT_WINDOW_AT, KEPT_SESSION,
+    PERSISTENT, PROCESS_SWITCH, VERSION_CHECK_LIMIT,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -575,6 +575,11 @@ impl ClaudeProvider {
                 &planned.tools_key,
                 &planned.history,
             );
+            if kept.is_none() {
+                // A fresh process always says why it is fresh.
+                let reason = KeptProcesses::fresh_reason(&planned.home, &stale);
+                planned.reuse.insert("fresh_reason".into(), text(reason));
+            }
             Self::close_kept(stale).await;
             if let Some(kept) = kept {
                 let delivery = {

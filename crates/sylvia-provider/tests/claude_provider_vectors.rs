@@ -436,6 +436,7 @@ async fn run_case(case: &Value, now: &str) {
     );
     let mut theirs =
         normalise(&json!({"steps": case["steps"], "audits": case["audits"], "log": case["log"]}), "\u{0}");
+    says_why_fresh(&mut theirs["audits"]);
     if !cfg!(windows) {
         // `write_text` wrote the per-step transcript with Windows line endings.
         for entry in theirs["log"].as_array_mut().unwrap() {
@@ -638,6 +639,20 @@ async fn large_answers(case: &Value, now: &str) {
     assert_eq!(recorded[0]["limit"], json!(transcript::MAX_RESULT_SIZE_CHARS));
     assert_eq!(warnings().lock().unwrap()[before..], [RESULT_OVER_LIMIT.to_owned()]);
     println!("case large-answers ... ok");
+}
+
+/// A step that starts a fresh process with no kept process to continue says so (`none_kept`),
+/// where the recorded cases leave `fresh_reason` null. In these cases that is each first step.
+fn says_why_fresh(audits: &mut Value) {
+    for audit in audits.as_array_mut().unwrap() {
+        let request = &mut audit["request"];
+        if request["method"] == "claude/process_reuse"
+            && request["params"]["continued"] == false
+            && request["params"]["fresh_reason"].is_null()
+        {
+            request["params"]["fresh_reason"] = json!("none_kept");
+        }
+    }
 }
 
 /// Claude Code on Sylvia's loader: the GM reaches mechanics through `call_mechanic`, and a tool

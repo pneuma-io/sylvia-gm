@@ -256,6 +256,39 @@ fn expiry() {
     assert!(!kept.is_closed());
 }
 
+/// A request that finds no kept process says why it starts a fresh one.
+fn fresh_reasons() {
+    let pool = KeptProcesses::new(4, 60.0);
+    let held = vec![json!({"role": "user", "content": "a"}), json!({"role": "assistant", "content": "b"})];
+    // Nothing kept for this home: the conversation's first step, or a reply that was not kept.
+    let (chosen, closed) = pool.take(Path::new("home"), "m", "s", "t", &held);
+    assert!(chosen.is_none());
+    assert_eq!(KeptProcesses::fresh_reason(Path::new("home"), &closed), "none_kept");
+    // This conversation's kept process does not extend the request: it is closed for it.
+    let connection = ClaudeConnection::new(Path::new("claude"), Path::new("."), Vec::new(), Vec::new());
+    let kept = KeptProcess::new(
+        connection,
+        Path::new("home"),
+        "m",
+        "s",
+        "t",
+        "s",
+        Path::new("step"),
+        Path::new("cfg"),
+        None,
+        KeptState { held: held.clone(), ..KeptState::default() },
+    );
+    pool.keep(kept.clone(), 0);
+    let differs = vec![json!({"role": "user", "content": "a"}), json!({"role": "assistant", "content": "c"})];
+    let (chosen, closed) = pool.take(Path::new("home"), "m", "s", "t", &differs);
+    assert!(chosen.is_none());
+    assert!(closed.iter().any(|closing| Arc::ptr_eq(closing, &kept)));
+    assert_eq!(KeptProcesses::fresh_reason(Path::new("home"), &closed), "kept_not_extended");
+    // Another home's process closing is not this conversation's.
+    assert_eq!(KeptProcesses::fresh_reason(Path::new("elsewhere"), &closed), "none_kept");
+    kept.close();
+}
+
 // ── The native transcript ────────────────────────────────────────────────────────────────
 
 fn native() {
@@ -521,6 +554,7 @@ fn main() {
         ("continuations", continuations),
         ("pools", pools),
         ("expiry", expiry),
+        ("fresh_reasons", fresh_reasons),
         ("native", native),
         ("loader_tools_declare_result_size", loader_tools_declare_result_size),
         ("cleanup", cleanup),
