@@ -2,7 +2,7 @@
 //! loop and a timer, showing the scene's pixels. Text comes from GDI as coverage masks.
 
 use super::paint::Mask;
-use super::scene::{Font, Guarded, Typesetter, HEIGHT, WIDTH, ZOOM};
+use super::scene::{launch_seed, Font, Guarded, Typesetter, HEIGHT, WIDTH, ZOOM};
 use super::TITLE;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -246,10 +246,7 @@ unsafe fn run(first_start: bool) {
     RegisterClassExW(&registration);
 
     let scale = GetDpiForSystem().max(96) as f32 / 96.0;
-    let seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos() as u64)
-        .unwrap_or(0x5eed);
+    let seed = launch_seed();
     let motion = motion_allowed();
     let frames = Frames::new(scale, first_start, seed);
     let (width, height) = frames.size();

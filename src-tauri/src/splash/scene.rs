@@ -80,6 +80,15 @@ pub(crate) fn messages() -> Vec<&'static str> {
     shared_list("SylviaLoadingMessages")
 }
 
+/// The seed for one launch's orders of scenes and messages: the clock, so each start opens on a
+/// different cast (any of them, of any category) and a different message.
+pub(crate) fn launch_seed() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0x5eed)
+}
+
 /// A shuffled order with no repeat until everything has shown, and never two of a group in a row
 /// where that can be helped. Each message is a group of its own; each scene's group is its
 /// category.
@@ -1422,6 +1431,37 @@ mod tests {
             openings.insert(order.at(0));
         }
         assert!(openings.len() > 10, "the opening scene hardly varies: {openings:?}");
+    }
+
+    #[test]
+    fn a_launch_opens_on_any_cast_so_every_category_opens_about_as_often_as_its_casts_share() {
+        let groups: Vec<usize> = CASTS.iter().map(|cast| cast.category as usize).collect();
+        let categories = groups.iter().max().unwrap() + 1;
+        assert_eq!(categories, 6);
+        // Seeds as launch_seed makes them: the clock in nanoseconds, which Windows counts in steps of
+        // 100 ns, so the low digits are always zero there.
+        let launches = 6_800;
+        let clock = 1_765_700_000_000_000_000_u64;
+        let mut by_cast = vec![0_usize; CASTS.len()];
+        let mut by_category = vec![0_usize; categories];
+        for launch in 0..launches {
+            let seed = clock + launch * 100 * 7_919;
+            let first = Order::scenes(groups.clone(), seed).at(0);
+            by_cast[first] += 1;
+            by_category[groups[first]] += 1;
+        }
+        for (cast, count) in by_cast.iter().enumerate() {
+            assert!(*count > 0, "{} never opens", CASTS[cast].name);
+        }
+        for (category, count) in by_category.iter().enumerate() {
+            let casts = groups.iter().filter(|group| **group == category).count();
+            let expected = launches as f64 * casts as f64 / CASTS.len() as f64;
+            let share = *count as f64 / expected;
+            assert!(
+                (0.8..1.2).contains(&share),
+                "category {category} opens {count} times, not about {expected}"
+            );
+        }
     }
 
     // ---- Whole frames, as the windows draw them ----
