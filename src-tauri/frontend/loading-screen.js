@@ -38,28 +38,54 @@
     [0.5, 0.5],
   ];
 
-  /** A shuffled order with no repeat until everything has shown; `first` picks the opening. */
-  /** @param {number} count @param {number} first */
-  const shuffled = (count, first) => {
+  /**
+   * A shuffled order with no repeat until everything has shown, and never two of a group in a row
+   * where that can be helped, as the window's order (Order::at in src/splash/scene.rs). The opening
+   * comes from the first `first` of the list. Each message is a group of its own; each cast's group
+   * is its category.
+   * @param {readonly (number | string)[]} groups @param {number} first
+   */
+  const shuffled = (groups, first) => {
+    const count = groups.length;
     /** @type {number[]} */
-    let round = [];
+    let pending = [];
     let last = -1;
+    /**
+     * Whether, after taking `round[i]`, the rest can follow with no two of a group in a row.
+     * @param {number[]} round @param {number} i
+     */
+    const arrangeable = (round, i) => {
+      const taken = groups[round[i]];
+      const rest = round.length - 1;
+      /** @type {Map<number | string, number>} */
+      const counts = new Map();
+      round.forEach((m, j) => {
+        if (j !== i) counts.set(groups[m], (counts.get(groups[m]) || 0) + 1);
+      });
+      return [...counts].every(([group, n]) => n <= (group === taken ? Math.floor(rest / 2) : Math.ceil(rest / 2)));
+    };
     return () => {
-      if (!round.length) {
-        round = Array.from({ length: count }, (_, k) => k);
+      if (!pending.length && count) {
+        const round = Array.from({ length: count }, (_, k) => k);
         for (let i = round.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [round[i], round[j]] = [round[j], round[i]];
         }
         if (last < 0) {
-          const pick = Math.floor(Math.random() * Math.min(first, count));
-          round.splice(round.indexOf(pick), 1);
-          round.unshift(pick);
-        } else if (round[0] === last && round.length > 1) {
-          [round[0], round[1]] = [round[1], round[0]];
+          const at = round.indexOf(Math.floor(Math.random() * Math.min(first, count)));
+          [round[0], round[at]] = [round[at], round[0]];
+        }
+        // Take items in shuffled order, skipping one whose group just showed unless the rest could
+        // then not avoid it.
+        while (round.length) {
+          const previous = pending.length ? pending[pending.length - 1] : last;
+          const before = previous < 0 ? undefined : groups[previous];
+          let at = round.findIndex((m, i) => groups[m] !== before && arrangeable(round, i));
+          if (at < 0) at = round.findIndex((m) => groups[m] !== before);
+          pending.push(round.splice(Math.max(at, 0), 1)[0]);
         }
       }
-      last = /** @type {number} */ (round.shift());
+      last = /** @type {number} */ (pending.shift());
       return last;
     };
   };
@@ -137,8 +163,14 @@
   overlay.prepend(scene);
   status.after(joke);
 
-  const nextMessage = shuffled(messages.length, 2);
-  const nextCast = shuffled(casts.length, casts.length);
+  const nextMessage = shuffled(
+    messages.map((_, k) => k),
+    2,
+  );
+  const nextCast = shuffled(
+    casts.map((name) => name.split('-')[0]),
+    casts.length,
+  );
   /** @type {number | undefined} */
   let messageTimer;
   /** @type {number | undefined} */
