@@ -268,7 +268,7 @@ test('without art every place keeps its initials, without an error', { timeout: 
   }),
 );
 
-// GM Turn Flow's speech box markup (#956): an empty .speaker-portrait slot with the shown name and, for a known
+// The speech box markup: an empty .speaker-portrait slot with the shown name and, for a known
 // entity, its id. Placeholder markup until the speech-box PR renders it through renderResponseBlocks.
 const speech = (id, label) =>
   `<section class="response-block npc-dialogue" aria-label="NPC dialogue">` +
