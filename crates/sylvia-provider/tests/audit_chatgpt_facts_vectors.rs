@@ -1,7 +1,6 @@
-//! Python test audit (lane 4): `subscription_model_facts` against Python's over the catalogues of
-//! `test_chatgpt_model_defaults.py` (`vectors/generate_audit_chatgpt_facts_vectors.py`): the
+//! `subscription_model_facts` against 0.4.1's recordings over the catalogues its tests used: the
 //! runtime's own catalogue shape, and a stale catalogue or invalid figures that must not give a
-//! context window. Compared as lane 5's `chatgpt_vectors.rs` compares its facts cases.
+//! context window. Compared as `chatgpt_vectors.rs` compares its facts cases.
 
 use std::collections::BTreeSet;
 use sylvia_base::json::{self, Dump};

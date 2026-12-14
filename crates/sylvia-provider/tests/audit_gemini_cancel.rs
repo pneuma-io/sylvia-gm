@@ -1,9 +1,8 @@
-//! Python test audit (`test_native_gemini_provider.py::
-//! test_native_cancel_closes_http_stream_without_resubmitting`): a consumer that stops a native
-//! Gemini stream after its first chunk closes the HTTP body (Python's `aclose`), and the
+//! As 0.4.1's `test_native_cancel_closes_http_stream_without_resubmitting` checked: a consumer
+//! that stops a native Gemini stream after its first chunk closes the HTTP body, and the
 //! provider never sends the request again.
 //!
-//! The Python test's server sends one SSE event (`partial`) and then waits forever; the test
+//! That test's server sends one SSE event (`partial`) and then waits forever; the test
 //! reads the first chunk, closes the stream, and checks the body was closed once and one request
 //! was made. Here the body is a script of that event and a hold, and closing it is its drop.
 
@@ -88,7 +87,7 @@ async fn closing_a_native_stream_closes_its_body_without_resending() {
     let first = stream.next().await.expect("a first chunk").expect("not an error");
     assert_eq!(first.content, "partial");
     assert_eq!(transport.closed.load(Ordering::SeqCst), 0, "the body is still open while the stream is");
-    // Python's `await stream.aclose()`.
+    // The consumer closes the stream.
     drop(stream);
     assert_eq!(transport.closed.load(Ordering::SeqCst), 1, "closing the stream closes the body once");
     assert_eq!(transport.requests.lock().unwrap().len(), 1, "the request is not sent again");

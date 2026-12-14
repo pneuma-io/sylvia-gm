@@ -1,12 +1,11 @@
 //! Kept Claude Code processes (`claude::process`), the native transcript (`claude::transcript`) and the
-//! Claude settings action (`config::claude_settings`) against the frozen Python
-//! (`vectors/generate_kept_vectors.py`).
+//! Claude settings action (`config::claude_settings`) against 0.4.1's recordings.
 //!
 //! This test runs without libtest's harness because, for the settings cases, it is also the
 //! stand-in for Sylvia's copy of Claude Code: copied into a runtime home as `claude`, it answers
 //! `--version` and `auth status` from `fake-claude.json` in its `CLAUDE_CONFIG_DIR`, records each
-//! `auth` action in `fake-calls.txt` there, waits to be stopped for `auth login`, and exits for
-//! `auth logout`.
+//! `auth` action in `fake-calls.txt` there, waits to be stopped for `auth login`,
+//! and exits for `auth logout`.
 
 mod py_literal;
 
@@ -116,7 +115,7 @@ fn continuations() {
                 assert_eq!(mismatch.reason, reason.as_str().unwrap(), "{name}")
             }
             (Err(ContinuationError::Raw(message)), None, None, Some(raw)) => {
-                // Differences row VPR9 (#628).
+                // VPR9.
                 assert!(py_literal::fault_matches(&message, raw[1].as_str().unwrap()), "{name}: {message}")
             }
             (ours, ..) => panic!("{name}: Rust {ours:?}, Python {case}"),
@@ -218,8 +217,8 @@ fn expiry() {
     assert!(pool.keep(kept.clone(), 0).is_empty());
     assert_eq!(pool.len(), 1);
     // The reaper runs on its own thread; under load (other checks on the same machine) it can be
-    // scheduled late, so wait for it with a generous deadline instead of a fixed sleep. As in
-    // Python's `KeptProcess.close`, the closed flag is set first and the callbacks run after it,
+    // scheduled late, so wait for it with a generous deadline instead of a fixed sleep. When a
+    // kept process closes, the closed flag is set first and the callbacks run after it,
     // on the reaper's thread, so wait for the callback too.
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
     let reaped =
@@ -300,7 +299,7 @@ fn native() {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
-/// #220 (differences row 72), beyond Python's cases: a ToolSearch round is kept as Claude Code
+/// Port difference 72, beyond the recorded cases: a ToolSearch round is kept as Claude Code
 /// sent it, so a fresh process replays it byte for byte: its text, its signature-only thinking
 /// and redacted thinking stay; thinking whose text can be read is still left out of the journal.
 fn native_signed_rounds() {
@@ -468,7 +467,7 @@ impl Seal for FakeSeal {
 }
 
 /// The stand-in's answers for a case's runtime: what `runtime_version` and
-/// `authentication_status` reported in Python.
+/// `authentication_status` reported in the recordings.
 fn behaviour(runtime: &Value) -> Value {
     if runtime == "damaged" {
         return json!({"version": "garbage\n", "status": "{}", "status_code": 0});

@@ -1,8 +1,7 @@
-//! The Rust Claude Code installer against the frozen Python (`vectors/generate_install_vectors.py`,
-//! lane 5): the same URL answers and the same stand-in checks, then the URLs requested, the checks
-//! that ran, `progress()` and the install folder compared. The install cases for the other
-//! platform's binary name run on that platform. Also `_version`, `_dearmor` and the two signature
-//! verdicts.
+//! The Claude Code installer against 0.4.1's recordings: the same URL answers and the same stand-in
+//! checks, then the URLs requested, the checks that ran, `progress()` and the install folder
+//! compared. The install cases for the other platform's binary name run on that platform. Also the
+//! version check, the armour removal and the two signature verdicts.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};

@@ -28,7 +28,7 @@ impl Secret {
         Self(value.into())
     }
 
-    /// `get_secret_value()`.
+    /// The secret itself, for the one place that sends it.
     pub fn expose(&self) -> &str {
         &self.0
     }
@@ -102,7 +102,7 @@ pub struct SylviaGMConfig {
 }
 
 impl SylviaGMConfig {
-    /// `config.providers.get(provider_id)`.
+    /// The connection named `provider_id`, if there is one.
     pub fn provider(&self, provider_id: &str) -> Option<&ProviderDef> {
         self.providers.iter().find(|(id, _)| id == provider_id).map(|(_, definition)| definition)
     }

@@ -30,7 +30,8 @@ fn now_micros() -> i64 {
     i64::try_from(since.as_micros()).unwrap_or(i64::MAX)
 }
 
-/// `text` as a number the way Python's `float()` reads it, `None` where it raises.
+/// `text` read as a floating-point number by [`sylvia_base::text::parse_float`], `None` when it
+/// isn't one.
 pub fn python_float(text: &str) -> Option<f64> {
     sylvia_base::text::parse_float(text).ok()
 }

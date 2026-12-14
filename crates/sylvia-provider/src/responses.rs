@@ -1,16 +1,15 @@
-//! The OpenAI Responses transport: `ResponsesTransport`, `_responses_reasoning_effort` and
-//! `_responses_service_tier` in `provider/_openai_compat.py`, and `native_output` and
-//! `responses_finish` in `provider/_native_output.py`. Lane 5, on lane 4's split.
+//! The OpenAI Responses transport: the request format, the reasoning effort and service tier a
+//! response reports, `native_output` and `responses_finish`.
 //!
 //! The internal conversation stays Chat-Completions-shaped; this converts history and tools at
 //! the provider boundary and reads Responses output and stream events back into Sylvia's types.
 //! `OpenAICompatProvider` picks it for `transport == "responses"` (`openai_compat.rs`).
 //!
 //! The response JSON is read as the OpenAI SDK reads it, from the SDK's own model table
-//! (`responses_models.json`, from `generate_sdk_models.py`). The SDK builds its models
-//! leniently: a declared field the JSON lacks reads as `None`, an undeclared name falls back to
-//! `getattr`'s default, and a plain dict has no attributes at all. Retained output items are
-//! dumped as `model_dump(mode="json", exclude_none=True)` dumps the constructed models.
+//! (`responses_models.json`, generated from the SDK). The SDK builds its models leniently: a
+//! declared field the JSON lacks reads as `None`, an undeclared name falls back to its default,
+//! and a plain object has no fields at all. Retained output items are kept as the SDK writes the
+//! built models, without empty fields.
 
 use crate::chat::{ChatError, SdkRequest};
 use crate::error::{ErrorKind, ProviderError};
@@ -144,14 +143,14 @@ pub fn tools(tools: Option<&[Json]>) -> Vec<Json> {
 }
 
 /// `request.setdefault("text", {})`: the request's `text` object, which an earlier keyword may
-/// have set to something that is not one (Python then fails on the item assignment).
+/// have set to something that is not one, which is malformed.
 fn text_object(request: &mut JsonMap) -> ResponsesResult<&mut JsonMap> {
     let text = request.entry("text").or_insert_with(|| Json::Object(JsonMap::new()));
     let kind = crate::json_value::json_type(text);
     text.as_object_mut().ok_or_else(|| Malformed(format!("a JSON {kind} is not an object")).into())
 }
 
-/// `ResponsesTransport.format_request(model_id, messages, tools, stream, **kwargs)`.
+/// The Responses API request for a conversation: input items, tools and the options in `kwargs`.
 pub fn format_request(
     model_id: &str,
     messages: &[Json],
@@ -253,7 +252,7 @@ pub const CREATE_PARAMETERS: [&str; 31] = [
 ];
 
 /// `client.responses.create(**request)`: the body in the SDK's order, `extra_body` merged over
-/// it, and the SDK's own options. An unknown keyword is Python's `TypeError`.
+/// it, and the SDK's own options. An unknown keyword is malformed.
 pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Malformed> {
     let mut extra_headers = None;
     let mut extra_query = None;
@@ -304,7 +303,7 @@ fn table() -> &'static Table {
     TABLE.get_or_init(|| Table::parse(include_str!("responses_models.json")))
 }
 
-/// The SDK's `openai` and `pydantic` versions the table was made from.
+/// The `openai` SDK and model-library versions the table was made from.
 pub fn model_table_versions() -> (String, String) {
     (table().version("openai").into(), table().version("pydantic").into())
 }
@@ -374,7 +373,7 @@ pub fn responses_finish(response: Option<&Json>) -> ResponsesResult<String> {
     finish_of(response.map(|value| Node::root(table(), value, "response")))
 }
 
-/// `_responses_reasoning_effort(response)`: the effort the Responses result says it used, if it
+/// The effort the Responses result says it used, if it
 /// is a native setting name; absence is not confirmation of the request.
 fn reasoning_effort(response: Option<Node<'_>>) -> Option<String> {
     let value = response?.attr("reasoning")?.attr("effort")?.value;
@@ -388,7 +387,7 @@ fn reasoning_effort(response: Option<Node<'_>>) -> Option<String> {
     }
 }
 
-/// `_responses_service_tier(response)`: the tier the result says it used.
+/// The service tier the result says it used.
 fn service_tier(response: Option<Node<'_>>) -> Option<String> {
     match response?.attr("service_tier")?.value {
         Json::String(tier) if !tier.is_empty() && tier.chars().count() <= 32 && tier.is_ascii() => {
@@ -466,14 +465,14 @@ fn output_text(response: Node<'_>) -> ResponsesResult<Option<String>> {
     Ok(Some(joined))
 }
 
-/// `int(getattr(value, name, 0) or 0)`.
+/// The count `name` of `value`, 0 when missing or unset.
 fn count(value: Option<Node<'_>>, name: &str) -> ResponsesResult<i64> {
     let zero = Json::from(0);
     let held = value.map_or(&zero, |node| node.attr_or(name, &zero));
     Ok(crate::json_value::count_or_zero(held)?)
 }
 
-/// `str(getattr(item, "call_id", None) or getattr(item, "id", ""))`.
+/// An item's `call_id` when set, else its `id`, as text; empty when neither is there.
 fn call_identity(item: Node<'_>) -> String {
     match item.attr("call_id").filter(|node| is_set(Some(node.value))) {
         Some(node) => text_of(node.value),
@@ -481,7 +480,7 @@ fn call_identity(item: Node<'_>) -> String {
     }
 }
 
-/// `ResponsesTransport.parse_response(raw_response, model_id)`.
+/// A complete Responses result as a provider response.
 pub fn parse_response(raw: &Json, model_id: &str) -> ResponsesResult<ProviderResponse> {
     // A body that is not an object is not constructed: every attribute is its default.
     let response = raw.is_object().then(|| Node::root(table(), raw, "response"));
@@ -535,7 +534,7 @@ pub fn parse_response(raw: &Json, model_id: &str) -> ResponsesResult<ProviderRes
     })
 }
 
-/// `{"responses_output": retained} if retained else None`.
+/// The retained output items under `responses_output`, or `None` when there are none.
 fn metadata(retained: Vec<Json>) -> Option<JsonMap> {
     if retained.is_empty() {
         return None;
@@ -545,9 +544,8 @@ fn metadata(retained: Vec<Json>) -> Option<JsonMap> {
     Some(map)
 }
 
-/// `_stream_usage(raw_usage)` as Python runs it on a Responses usage object: `getattr(usage,
-/// "prompt_tokens", getattr(usage, "input_tokens", 0))` and the like, where an undeclared name
-/// falls back and a declared one the JSON lacks reads as `None`.
+/// The stream usage of a Responses usage object: `prompt_tokens`, else `input_tokens`, else 0,
+/// and the like. An undeclared name falls back; a declared one the JSON lacks reads as `None`.
 fn stream_usage_of(usage: Node<'_>) -> ResponsesResult<(TokenUsage, CacheUsage)> {
     let zero = Json::from(0);
     let either = |first: &str, second: &str| {
@@ -580,8 +578,7 @@ fn event_type<'a>(event: Node<'a>) -> &'a str {
     event.attr("type").and_then(|node| node.value.as_str()).unwrap_or("")
 }
 
-/// `ResponsesTransport.parse_stream_chunk(raw_chunk)` on an event constructed as the SDK's
-/// `ResponseStreamEvent`.
+/// One stream event, read as the SDK builds it, as a provider chunk or `None`.
 fn parse_event(event: Node<'_>) -> ResponsesResult<Option<ProviderStreamChunk>> {
     let delta_text = || event.attr("delta").map_or_else(String::new, |node| text_of(node.value));
     let zero = Json::from(0);
@@ -773,7 +770,7 @@ mod tests {
 
     #[test]
     fn a_declared_field_the_json_lacks_reads_as_no_text() {
-        // Differences row VPR3 (#628): Python's `str(None)` made these "None".
+        // A call without its id or name reads as empty text, not "None" (VPR3).
         let response = json!({"status": "completed", "output": [{"type": "function_call"}]});
         let parsed = parse_response(&response, "m").unwrap();
         assert_eq!(parsed.tool_calls, vec![ToolCall::new("", "", "{}")]);

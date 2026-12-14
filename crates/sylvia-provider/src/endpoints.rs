@@ -136,7 +136,7 @@ pub fn loopback_preset(base_url: &str) -> Result<bool, UrlError> {
 }
 
 /// Whether a base URL names a model server on this machine or its local network, by its host
-/// as written (#261): `localhost` or a name ending `.localhost`, `.local` (mDNS) or `.lan`; a
+/// as written: `localhost` or a name ending `.localhost`, `.local` (mDNS) or `.lan`; a
 /// loopback, private or link-local IPv4 address; or the IPv6 loopback, a unique-local
 /// (`fc00::/7`) or a link-local (`fe80::/10`) address. A connection failure there suggests
 /// checking that the server is running. Any other host, and a URL that cannot be read, is not

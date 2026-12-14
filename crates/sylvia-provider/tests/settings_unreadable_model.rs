@@ -1,5 +1,5 @@
 //! A date (or binary data) in a saved model's metadata leaves the provider settings page working
-//! (#674): that model is reported as unreadable, with a message saying which value to quote, and
+//!: that model is reported as unreadable, with a message saying which value to quote, and
 //! the rest of the page shows as usual. In 0.4.1 the whole page failed ("Owner projection type is
 //! not JSON-compatible: date").
 

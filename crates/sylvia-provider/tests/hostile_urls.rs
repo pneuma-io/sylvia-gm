@@ -71,7 +71,7 @@ fn chatgpt_sign_in_links() {
         (link("https://auth.openai.com:abc"), false),
         (link("https://auth.openai.com:"), true),
         // Whitespace and control characters.
-        // Tightened (was true): Python removed or stripped these before reading the link.
+        // Tightened (was true): 0.4.1 removed or stripped these before reading the link.
         (link(" https://auth.openai.com"), false),
         (link("https://auth.openai.com\t"), false),
         (link("https://auth.open\tai.com"), false),
@@ -178,8 +178,8 @@ fn loopback_presets() {
     table("loopback presets", rows, local);
 }
 
-/// Which connections are told to check their local model server when they cannot connect
-/// (#261): a host on this machine or its local network, as written.
+/// Which connections are told to check their local model server when they cannot connect:
+/// a host on this machine or its local network, as written.
 #[test]
 fn local_model_servers() {
     let rows: &[(&str, bool)] = &[
@@ -368,8 +368,8 @@ fn provider_builds_refuse_what_the_old_build_refused() {
         "https://[api.openai.com/v1",
         "https://u[1]@api.openai.com/v1",
         "https://[::1]x:8080/v1",
-        // Found by the differential fuzz against main's httpx: each would build and send to a
-        // host other than the one written (or one httpx refused).
+        // Found by the differential fuzz against 0.4.1's HTTP client: each would build and send to
+        // a host other than the one written (or one that client refused).
         "https:/auth.chatgpt.com/x",
         "https:///api.mistral.ai/v1",
         "https://api.gro%2Eq.com/openai/v1",

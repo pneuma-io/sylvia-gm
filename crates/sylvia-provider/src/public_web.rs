@@ -1,4 +1,4 @@
-//! Fetching a public web page for Builder's campaign research (#722): `GET` only, to the public
+//! Fetching a public web page for Builder's campaign research: `GET` only, to the public
 //! internet only, with bounded time, size and redirects.
 //!
 //! The address check: every host name is resolved here and refused unless every address it

@@ -1,7 +1,7 @@
-//! Compare Admin Full Audit with vectors written by the frozen Python reference.
+//! Compare Admin Full Audit with 0.4.1's recordings.
 //!
-//! Regenerate with `tests/vectors/generate_admin_audit_vectors.py`. A fake provider fires its
-//! hooks as a transport does; the audited wrapper's sink records must be Python's, with the
+//! A fake provider fires its hooks as a transport does; the audited wrapper's sink records must
+//! be the recorded ones, with the
 //! random exchange ids numbered by first appearance and the clock readings fixed on both sides.
 
 use futures_util::StreamExt;
@@ -379,7 +379,7 @@ impl Provider for Hanging {
     }
 }
 
-/// Differences row 44 (Admin Full Audit early close): a dropped call is recorded as cancelled.
+/// Port difference 44 (Admin Full Audit early close): a dropped call is recorded as cancelled.
 #[tokio::test]
 async fn a_dropped_call_is_recorded_as_cancelled() {
     use futures_util::FutureExt;
@@ -412,7 +412,7 @@ async fn a_dropped_call_is_recorded_as_cancelled() {
 }
 
 /// Two audited wrappers over one provider, one after the other and at once: each keeps only its
-/// own wire request under its own exchange (the Python test-suite audit).
+/// own wire request under its own exchange, as 0.4.1's tests checked.
 #[tokio::test]
 async fn two_wrappers_match_python() {
     let vectors = vectors();

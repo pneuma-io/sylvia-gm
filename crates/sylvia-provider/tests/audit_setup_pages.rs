@@ -1,13 +1,11 @@
-//! The Python test-suite audit: `test_automatic_model_defaults.py::
-//! test_setup_pages_use_fixed_preset_urls_and_handle_no_browser`, ported.
+//! As 0.4.1's `test_setup_pages_use_fixed_preset_urls_and_handle_no_browser` checked.
 //!
 //! Every shipped preset has a setup hint; each one except `custom` opens exactly its own fixed
 //! setup page; `custom`, an address and a non-text value are refused; and when no browser starts
-//! the answer is `{"opened": false, "url": ...}`. Python's test replaces `webbrowser.open`; here a
-//! stand-in `xdg-open` first on `PATH` records each address and answers with the exit code in a
-//! file. Unix only, like `audit_host_browser.rs` (Windows opens through the shell, which a test
-//! cannot stand in for without starting a real browser). This test binary holds this one test, as
-//! it changes its own environment.
+//! the answer is `{"opened": false, "url": ...}`. A stand-in `xdg-open` first on `PATH` records
+//! each address and answers with the exit code in a file. Unix only, like `audit_host_browser.rs`
+//! (Windows opens through the shell, which a test cannot stand in for without starting a real
+//! browser). This test binary holds this one test, as it changes its own environment.
 #![cfg(unix)]
 
 use serde_json::Value as J;

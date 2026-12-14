@@ -1,4 +1,4 @@
-//! Builder research with the provider's own web search (#722, design section 3): a request
+//! Builder research with the provider's own web search (design section 3): a request
 //! whose tools carry the `native_web_search` marker gets the provider's search; a request
 //! without it (every GM request, every ordinary Builder request) gets none, and the marker never
 //! reaches the wire.

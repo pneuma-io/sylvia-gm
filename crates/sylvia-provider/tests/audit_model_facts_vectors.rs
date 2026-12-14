@@ -1,5 +1,4 @@
-//! Python test audit (lane 4): the model facts table against Python's, row by row
-//! (`vectors/generate_audit_model_facts_vectors.py`): every `_MODEL_FACTS` row through `facts`,
+//! The model facts table against 0.4.1's, row by row: every recorded row through `facts`,
 //! `claude_model_facts` for current, older, dated, prefixed and unknown ids, and the Claude Code
 //! runtime's `documented_context_window` for exact ids and aliases.
 

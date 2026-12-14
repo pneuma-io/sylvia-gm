@@ -1,6 +1,5 @@
-//! Server-sent events as the OpenAI SDK reads them (`openai/_streaming.py`), plus Sylvia's
-//! `DoneTrackingStream` (`provider/_native_output.py`), which watches the raw bytes for the
-//! `[DONE]` sentinel the SDK hides.
+//! Server-sent events as the OpenAI SDK reads them, plus Sylvia's `DoneTrackingStream`, which
+//! watches the raw bytes for the `[DONE]` sentinel the SDK hides.
 //!
 //! Bytes arrive in whatever pieces the network delivers. The decoder keeps the SDK's exact
 //! rules: a piece is split into lines keeping their endings, lines accumulate until the data
@@ -65,7 +64,7 @@ fn strip_line_ending(line: &[u8]) -> &[u8] {
 /// One decoded event, or the line that is not UTF-8, which ends the stream.
 pub type Decoded = Result<ServerSentEvent, Malformed>;
 
-/// `SSEDecoder` with `_aiter_chunks`.
+/// Decodes server-sent events from the pieces of a body.
 #[derive(Debug, Default)]
 pub struct SseDecoder {
     pending: Vec<u8>,
@@ -126,7 +125,7 @@ impl SseDecoder {
         true
     }
 
-    /// `SSEDecoder.decode(line)`.
+    /// Takes one line; a blank line completes the event it ends.
     fn decode(&mut self, line: &str) -> Option<ServerSentEvent> {
         if line.is_empty() {
             if self.event.as_deref().unwrap_or("").is_empty()

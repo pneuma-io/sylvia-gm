@@ -1,9 +1,8 @@
-//! Warnings the Python modules write with `logging`.
+//! Warnings for whoever reads the owner's stderr.
 //!
-//! The Python owner configures no logging handler, so a `WARNING` record reaches stderr through
-//! `logging.lastResort` as the bare message. This keeps that one observable effect.
+//! A warning is written to stderr as the bare message, with no level or source.
 
-/// `logger.warning(message)` with no handler configured.
+/// Writes `message` to stderr as a warning.
 pub fn warning(message: &str) {
     eprintln!("{message}");
 }

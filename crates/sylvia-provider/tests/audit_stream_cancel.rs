@@ -1,17 +1,15 @@
-//! Python test audit (lane 4): stream timing on the Chat Completions provider, ported over the
-//! scripted transport.
+//! Stream timing on the Chat Completions provider, over the scripted transport, as 0.4.1's tests
+//! checked it.
 //!
-//! - `test_provider_official_spec_contracts.py`'s
-//!   `test_stream_cancellation_closes_transport_without_resubmission`: a stream that has given one
-//!   chunk and then waits is dropped by its consumer (Python cancels the task and closes the
-//!   stream): the request was sent once and is never sent again.
-//! - `test_alpha_f4_provider_session_adapter.py`'s
-//!   `test_openai_compatible_timeout_detects_stream_inactivity`: nothing arrives within the
+//! - `test_stream_cancellation_closes_transport_without_resubmission`: a stream that has given one
+//!   chunk and then waits is dropped by its consumer: the request was sent once and is never sent
+//!   again.
+//! - `test_openai_compatible_timeout_detects_stream_inactivity`: nothing arrives within the
 //!   request timeout, a `ProviderTimeoutError` after exactly that long;
 //!   `test_openai_compatible_timeout_resets_when_stream_chunks_arrive`: four chunks four seconds
 //!   apart under a ten-second timeout complete (sixteen seconds in all), and without a terminal
-//!   chunk the stream is incomplete (both end with the wire's `[DONE]`, where Python's fake SDK
-//!   iterator stopped). Paused tokio time stands in for Python's controlled clock.
+//!   chunk the stream is incomplete (both end with the wire's `[DONE]`, where the recorded fake
+//!   SDK iterator stopped). Paused tokio time stands in for a controlled clock.
 
 use futures_util::StreamExt;
 use serde_json::json;
@@ -121,7 +119,7 @@ async fn timeout_resets_when_stream_chunks_arrive() {
             pieces.push(Piece::Delay(Duration::from_secs(4)));
             pieces.push(Piece::Bytes(chunk_bytes("token", (terminal && index == 3).then_some("stop"))));
         }
-        // Python's test fakes the SDK iterator, which ends at the wire's `[DONE]`: both variants
+        // The recorded test faked the SDK iterator, which ends at the wire's `[DONE]`: both variants
         // end there, so only the finish reason differs.
         pieces.push(Piece::Bytes(
             b"data: [DONE]
@@ -191,7 +189,7 @@ async fn stream_cancellation_closes_transport_without_resubmission() {
     let mut stream = provider.generate_stream(request);
     let first = stream.next().await.expect("a first chunk").expect("not an error");
     assert_eq!(first.content, "partial");
-    // The consumer stops: Python's task is cancelled and the stream closed.
+    // The consumer stops, and the stream is closed.
     drop(stream);
     tokio::task::yield_now().await;
     assert_eq!(transport.requests().len(), 1, "the request is never sent again");

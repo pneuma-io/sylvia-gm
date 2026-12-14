@@ -1,7 +1,6 @@
-//! The Chat Completions transport: `ChatCompletionsTransport`, `_InlineReasoningFilter`, the
-//! usage and reasoning readers of `provider/_openai_compat.py`, `ChatCompletionMetadata`
-//! (`provider/_chat_metadata.py`), `split_chat_content` (`provider/_native_output.py`), and the
-//! part of the OpenAI SDK that turns Sylvia's request into body bytes.
+//! The Chat Completions transport: the request format, the inline reasoning filter, the usage
+//! and reasoning readers, `ChatCompletionMetadata`, `split_chat_content`, and the part of the
+//! OpenAI SDK that turns Sylvia's request into body bytes.
 //!
 //! Everything here is pure: bytes and JSON in, chunks, responses and errors out. The HTTP
 //! client, timeouts, hooks and retries sit on top in the provider.
@@ -20,9 +19,8 @@ use crate::types::{CacheUsage, ProviderResponse, ProviderStreamChunk, PyValue, T
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
 
-/// A failure while reading provider data: a provider error Python raises on purpose, or an
-/// accidental Python exception that the surrounding `except Exception` turns into
-/// `ProviderConnectionError(str(exc))` (and that `retry_with_backoff` does not retry).
+/// A failure while reading provider data: a provider error, or malformed data, which the
+/// provider reports as a connection error that is not retried.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChatError {
     Provider(ProviderError),
@@ -42,8 +40,8 @@ impl From<Malformed> for ChatError {
 }
 
 impl ChatError {
-    /// What the provider's `except Exception` makes of it: provider errors as they are, the rest
-    /// as `ProviderConnectionError(str(exc))`.
+    /// The error the provider reports: provider errors as they are, malformed data as a
+    /// connection error with its text.
     pub fn into_provider_error(self) -> ProviderError {
         match self {
             Self::Provider(error) => error,
@@ -55,8 +53,7 @@ impl ChatError {
 type ChatResult<T> = Result<T, ChatError>;
 
 /// The items of a list; none when the value is unset (`null`, empty, `false`). Any other value
-/// is refused with `refusal`, where Python iterated its characters or keys into the same
-/// refusal.
+/// is refused with `refusal`.
 fn listed<'a>(value: Option<&'a Json>, refusal: &str) -> ChatResult<&'a [Json]> {
     match value {
         Some(Json::Array(items)) => Ok(items),
@@ -150,9 +147,9 @@ pub struct SdkRequest {
     pub body: JsonMap,
     /// `extra_headers`, merged over the client's headers.
     pub extra_headers: Option<Json>,
-    /// `extra_query`.
+    /// Query parameters added to the request URL.
     pub extra_query: Option<Json>,
-    /// `timeout`.
+    /// The request's own timeout, in place of the client's.
     pub timeout: Option<Json>,
 }
 
@@ -169,8 +166,7 @@ impl SdkRequest {
 
 /// `create(**request)`: sort the keywords into the body, the SDK's options and an error.
 ///
-/// An unknown keyword is Python's `TypeError`, an [`Malformed`] failure: Python lets it escape
-/// the provider unconverted, so the owner reports an internal error.
+/// An unknown keyword is a [`Malformed`] failure, which the owner reports as an internal error.
 pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Malformed> {
     let mut extra_headers = None;
     let mut extra_query = None;
@@ -251,7 +247,7 @@ pub fn split_chat_content(content: &Json) -> ChatResult<(String, String)> {
     }
 }
 
-/// `_chat_reasoning(message)`: `reasoning_content`, then `reasoning`, then the text of
+/// A message's reasoning: `reasoning_content`, then `reasoning`, then the text of
 /// `reasoning_details`. `message` is the SDK delta or message model (`declared` fields).
 pub fn chat_reasoning(message: &Json, declared: &[&str]) -> ChatResult<String> {
     for field in ["reasoning_content", "reasoning"] {
@@ -288,7 +284,7 @@ pub fn chat_reasoning(message: &Json, declared: &[&str]) -> ChatResult<String> {
     Ok(out)
 }
 
-/// `str.strip()` on a Python string.
+/// The text without leading and trailing whitespace.
 fn strip(text: &str) -> &str {
     sylvia_base::text::strip(text)
 }
@@ -318,7 +314,8 @@ const MARKERS: [(&str, Option<bool>); 20] = [
     ("<|end|>", None),
 ];
 
-/// Python `text[start:end]` by code points, with Python's clamping.
+/// The code points from `start` to `end`; a negative index counts from the end, and both are
+/// clamped to the text.
 fn char_slice(text: &[char], start: isize, end: Option<isize>) -> String {
     let len = text.len() as isize;
     let clamp = |index: isize| if index < 0 { (len + index).max(0) } else { index.min(len) };
@@ -336,12 +333,12 @@ fn find_chars(haystack: &[char], needle: &[char]) -> Option<usize> {
     haystack.windows(needle.len()).position(|window| window == needle)
 }
 
-/// `_InlineReasoningFilter`: moves reasoning channel markup that some local servers put in
+/// Moves reasoning channel markup that some local servers put in
 /// `content` to the reasoning channel, holding back a marker split across chunks.
 ///
-/// Python finds markers in the *casefolded* buffer and slices the *original* buffer with those
+/// Markers are found in the *casefolded* buffer and the *original* buffer is sliced with those
 /// indexes. Where casefolding changes the length (`ß` becomes `ss`), the slices are off by the
-/// difference. That is ported as it is.
+/// difference. That is kept, so recorded outcomes stay the same.
 #[derive(Debug, Clone, Default)]
 pub struct InlineReasoningFilter {
     buffer: Vec<char>,
@@ -443,7 +440,7 @@ pub struct ChatCompletionMetadata {
 }
 
 impl ChatCompletionMetadata {
-    /// `ChatCompletionMetadata(preserve_reasoning=..., preserve_content=...)`.
+    /// Metadata that keeps the reasoning, the content, or both, for the private continuation.
     pub fn new(preserve_reasoning: bool, preserve_content: bool) -> Self {
         Self { preserve_reasoning, preserve_content, ..Self::default() }
     }
@@ -627,7 +624,8 @@ fn tool_call_fields(call: &Json, parent: &[&str]) -> &'static [&'static str] {
 
 // ── Usage ─────────────────────────────────────────────────────────────────────────────────
 
-/// A value Python holds as an SDK model (`Some(declared)`) or as a plain value (`None`).
+/// A value read as an SDK model with its declared fields (`Some(declared)`), or as a plain
+/// value (`None`).
 type Held<'a> = (&'a Json, Option<&'static [&'static str]>);
 
 fn model_or(value: &Json, declared: &'static [&'static str]) -> Option<&'static [&'static str]> {
@@ -643,7 +641,7 @@ fn held_or<'a>(a: Held<'a>, b: Held<'a>) -> Held<'a> {
     }
 }
 
-/// `field(value, key)` from `_reported_cache_usage`: `.get` on a plain dict, `getattr` otherwise.
+/// A field of a usage value: a declared field of a model, or a key of a plain object.
 fn cache_field<'a>(held: Held<'a>, key: &str) -> Option<&'a Json> {
     match held.1 {
         Some(declared) => field(held.0, declared, key),
@@ -651,7 +649,7 @@ fn cache_field<'a>(held: Held<'a>, key: &str) -> Option<&'a Json> {
     }
 }
 
-/// `_reported_cache_usage(raw_usage, prompt_tokens)`.
+/// The cache counts a usage reports, from its prompt or input token details.
 pub fn reported_cache_usage(raw_usage: &Json, prompt_tokens: i64) -> Result<CacheUsage, Malformed> {
     let usage: Held = (raw_usage, model_or(raw_usage, models::USAGE));
     let first = cache_field(usage, "prompt_tokens_details").unwrap_or(&Json::Null);
@@ -679,7 +677,7 @@ pub fn reported_cache_usage(raw_usage: &Json, prompt_tokens: i64) -> Result<Cach
     })
 }
 
-/// `_stream_usage(raw_usage)`: usage from a delta-bearing or usage-only chunk.
+/// Usage from a delta-bearing or usage-only chunk.
 pub fn stream_usage(raw_usage: &Json) -> Result<(TokenUsage, CacheUsage), Malformed> {
     let get = |name: &str| field(raw_usage, models::USAGE, name);
     let zero = Json::from(0);
@@ -715,7 +713,8 @@ pub fn stream_usage(raw_usage: &Json) -> Result<(TokenUsage, CacheUsage), Malfor
 
 // ── Stream chunks ─────────────────────────────────────────────────────────────────────────
 
-/// `choices[0]` of a value Python holds as it arrived.
+/// The first choice: the first item of a list, or the first character of a text; anything else
+/// is malformed.
 fn first_choice(choices: &Json) -> Result<Json, Malformed> {
     match choices {
         Json::Array(items) => {
@@ -749,12 +748,12 @@ fn chunk_delta(raw_chunk: &Json) -> Result<(Json, Json), Malformed> {
     Ok((delta, finish))
 }
 
-/// A stream chunk's finish reason: `None`, or whatever the provider sent, as Python keeps it.
+/// A stream chunk's finish reason: `None`, or whatever the provider sent, kept as sent.
 fn finish_value(value: &Json) -> Option<PyValue> {
     (!value.is_null()).then(|| PyValue::from_json(value.clone()))
 }
 
-/// `ChatCompletionsTransport.parse_stream_chunk(raw_chunk)`.
+/// One stream chunk as a provider chunk, or `None` for a chunk without a delta.
 pub fn parse_stream_chunk(raw_chunk: &Json) -> ChatResult<Option<ProviderStreamChunk>> {
     let (delta, finish) = chunk_delta(raw_chunk)?;
     if delta.is_null() {
@@ -880,7 +879,8 @@ impl ChatStreamState {
         self.final_metadata()
     }
 
-    /// The terminal check Python runs inside the stream's `try` (so its error fires `on_error`).
+    /// Refuses a stream that ended before its terminal event; the error reaches the `on_error`
+    /// hook.
     pub fn check_terminal(&self, done_seen: bool) -> ChatResult<()> {
         if !self.terminal_seen || !done_seen {
             return Err(ChatError::Provider(ProviderError::new(
@@ -891,8 +891,8 @@ impl ChatStreamState {
         Ok(())
     }
 
-    /// The private continuation chunk Python yields after the stream's `try`, where a failure
-    /// escapes without `on_error`.
+    /// The private continuation chunk sent after the stream; a failure here skips the
+    /// `on_error` hook.
     pub fn final_metadata(&self) -> ChatResult<Option<ProviderStreamChunk>> {
         Ok(self.metadata.payload()?.map(|metadata| ProviderStreamChunk {
             chat_completion_metadata: Some(metadata),
@@ -903,7 +903,7 @@ impl ChatStreamState {
 
 // ── Complete responses ────────────────────────────────────────────────────────────────────
 
-/// `_parse_completion(completion, model_id, ...)`: a non-streaming chat completion.
+/// A non-streaming chat completion as a provider response.
 pub fn parse_completion(
     completion: &Json,
     model_id: &str,
@@ -973,8 +973,8 @@ pub fn parse_completion(
             };
             Some(crate::json_value::count_or_zero(value)?)
         };
-        // TokenUsage(prompt_tokens=getattr(usage_raw, "prompt_tokens", 0), ...): kept as the SDK
-        // held it, None included; consumers coerce the way Python's code does.
+        // Each count is kept as the SDK held it, `null` included (a missing one is 0); the
+        // readers of the usage turn it into a number.
         let count = |name: &str| {
             PyValue::from_json(
                 field(usage_raw, models::USAGE, name).cloned().unwrap_or_else(|| Json::from(0)),
@@ -1019,7 +1019,7 @@ pub fn parse_completion(
 // ── HTTP status errors ────────────────────────────────────────────────────────────────────
 
 /// `str(APIStatusError)` as the SDK builds it from the response body: the stripped text parsed
-/// as JSON and shown with Python's `str()`, or the text itself, or `Error code: <status>`.
+/// as JSON and shown as the SDK shows it, or the text itself, or `Error code: <status>`.
 pub fn status_error_message(status: u16, body: &[u8]) -> String {
     let text = String::from_utf8_lossy(body);
     let text = strip(&text);
@@ -1030,11 +1030,11 @@ pub fn status_error_message(status: u16, body: &[u8]) -> String {
     }
 }
 
-/// `_raise_from_openai_error(exc, retryable_statuses)`.
+/// The provider error for an SDK status error.
 ///
 /// With `retryable` (the non-streaming path), statuses in the set become retryable rate-limit
-/// or connection errors and the rest are classified; without it (the streaming path), Python's
-/// fixed ranges apply. `retry_after_header` is the response's `retry-after` value.
+/// or connection errors and the rest are classified; without it (the streaming path), fixed
+/// status ranges apply. `retry_after_header` is the response's `retry-after` value.
 pub fn status_error(
     status: u16,
     message: &str,
@@ -1106,7 +1106,7 @@ mod value_tests {
         }
     }
 
-    // Differences row VPR7 (#628): only a list holds a message's tool calls.
+    // Only a list holds a message's tool calls (VPR7).
     #[test]
     fn tool_calls_that_are_not_a_list_are_refused() {
         for calls in [json!("abc"), json!({"id": "x"}), json!(5)] {

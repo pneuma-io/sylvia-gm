@@ -1,5 +1,5 @@
-//! Documented model facts keyed by service and exact model identity, listed in
-//! `model_facts_table.rs`.
+//! Documented model facts keyed by service and exact model identity. The table itself is in
+//! `model_facts_table.rs`, next to this file.
 
 #[rustfmt::skip]
 #[path = "model_facts_table.rs"]
@@ -13,7 +13,7 @@ pub enum Present<T> {
     Present(T),
 }
 
-/// One documented catalogue entry (`_DEFAULTS[...]`).
+/// One documented catalogue entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Catalog {
     pub name: Option<&'static str>,
@@ -28,7 +28,7 @@ pub struct Catalog {
     pub documented_at: Option<&'static str>,
 }
 
-/// `ModelFacts`.
+/// What the documentation says about one model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ModelFacts {
     pub efforts: Option<&'static [&'static str]>,
@@ -42,11 +42,11 @@ pub struct ModelFacts {
     pub flex: bool,
     pub context_window: Option<i64>,
     pub gm_narration_hint: bool,
-    /// `catalog`, empty in Python where this is `None`.
+    /// The catalogue entry, when the model has one.
     pub catalog: Option<Catalog>,
 }
 
-/// `_UNKNOWN`.
+/// The facts of a model the table doesn't list.
 pub const UNKNOWN: ModelFacts = ModelFacts {
     efforts: None,
     default_effort: "medium",
@@ -61,7 +61,7 @@ pub const UNKNOWN: ModelFacts = ModelFacts {
     catalog: None,
 };
 
-/// `_MODEL_FACTS.get((route, model_id), _UNKNOWN)`.
+/// The facts for `model_id` on `route`, or [`UNKNOWN`].
 pub fn facts(route: &str, model_id: &str) -> ModelFacts {
     table::FACTS.iter().find(|((r, m), _)| *r == route && *m == model_id).map_or(UNKNOWN, |(_, facts)| *facts)
 }
@@ -74,12 +74,12 @@ pub fn uses_gm_narration_hint(model: &crate::types::ModelInfo) -> bool {
         && facts(&model.provider_key, wire_id).gm_narration_hint
 }
 
-/// `documented_openai_id(model_id)`.
+/// The documented OpenAI id `model_id` stands for.
 pub fn documented_openai_id(model_id: &str) -> &str {
     table::OPENAI_ALIASES.iter().find(|(alias, _)| *alias == model_id).map_or(model_id, |(_, target)| target)
 }
 
-/// `openai_model_facts(model_id)`.
+/// The facts of an OpenAI model.
 pub fn openai_model_facts(model_id: &str) -> ModelFacts {
     facts("openai", documented_openai_id(model_id))
 }
@@ -103,12 +103,12 @@ pub fn claude_model_id(model_id: &str) -> Option<String> {
     bare.starts_with("claude-").then_some(bare)
 }
 
-/// `claude_model_facts(model_id)`.
+/// The facts of a Claude model.
 pub fn claude_model_facts(model_id: &str) -> ModelFacts {
     facts("anthropic", claude_model_id(model_id).as_deref().unwrap_or(""))
 }
 
-/// `claude_code_context_window(model_id)`.
+/// The context window Claude Code gives a model, when documented.
 pub fn claude_code_context_window(model_id: &str) -> Option<i64> {
     facts("claude_runtime", model_id).context_window
 }
@@ -119,7 +119,7 @@ pub fn documented_model_defaults(preset_id: &str, model_id: &str) -> Option<Cata
     facts(preset_id, model_id).catalog
 }
 
-/// `documented_model_ids()`.
+/// Every documented model, as service and model id.
 pub fn documented_model_ids() -> &'static [(&'static str, &'static str)] {
     table::DOCUMENTED_IDS
 }

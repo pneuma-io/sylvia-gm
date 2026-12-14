@@ -1,6 +1,6 @@
 //! The Linux key file: AES-256-GCM under a 32-byte per-user
-//! key in `<state>/sylvia-gm/credential-key`, where state is an absolute `XDG_STATE_HOME` or
-//! `~/.local/state`.
+//! key in `<state>/sylvia-gm/credential-key`, where state is an absolute `XDG_STATE_HOME`, or
+//! else `~/.local/state`.
 //!
 //! The folder is opened without following a link and must belong to the user with no group or
 //! other write permission; the key must be a private regular file with one link and exactly 32

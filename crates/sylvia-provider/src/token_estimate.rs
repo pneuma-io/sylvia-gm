@@ -1,4 +1,4 @@
-//! `provider/_token_estimate.py`: per-model planning estimates learned from reported usage,
+//! Per-model planning estimates learned from reported usage,
 //! without keeping requests.
 //!
 //! [`TokenEstimateHook`] keeps the most conservative observed bytes-per-token ratio for each
@@ -12,8 +12,7 @@ use std::sync::{Arc, Mutex};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
 
-/// `_size(value)`: the UTF-8 length of `json.dumps(value, ensure_ascii=False, sort_keys=True,
-/// separators=(",", ":"))`.
+/// The UTF-8 length of `value` as compact JSON with sorted keys and characters unescaped.
 fn size(value: &Json) -> usize {
     json::dump_bytes(value, Dump::CANONICAL).len()
 }
@@ -23,7 +22,7 @@ fn size(value: &Json) -> usize {
 /// means the server's count is wrong, not that the text is cheap.
 pub const MAX_BYTES_PER_TOKEN: f64 = 8.0;
 
-/// `TokenEstimateHook`.
+/// The hook that learns bytes per token from each reported usage.
 #[derive(Debug, Default)]
 pub struct TokenEstimateHook {
     bytes_per_token: Mutex<HashMap<(String, String), f64>>,
@@ -37,8 +36,7 @@ pub struct TokenEstimateHook {
 /// this range of Sylvia's estimate is not a real count of the same request.
 pub const CALIBRATION_RANGE: (f64, f64) = (0.5, 1.5);
 
-/// A reported prompt token count as the number Python divides by, or the `TypeError` its
-/// `<= 0` comparison raises.
+/// A reported prompt token count as a number to divide by, or why it can't be compared with 0.
 fn prompt_tokens(value: &Json) -> Result<f64, String> {
     match value {
         Json::Bool(flag) => Ok(f64::from(u8::from(*flag))),
@@ -203,8 +201,8 @@ impl TokenEstimator {
 
 /// `token_estimator(provider)`: the `TokenEstimateHook` already among the provider's hooks, or
 /// a new one registered there, so wrappers and turns share one. A provider without a hook
-/// manager of its own (`None` from [`Provider::hooks`]) gets an unregistered one, as Python's
-/// fresh `HookManager` would hold a hook nothing fires.
+/// manager of its own (`None` from [`Provider::hooks`]) gets an unregistered one, which nothing
+/// fires.
 pub fn token_estimator(provider: &dyn Provider) -> TokenEstimator {
     let Some(hooks) = provider.hooks() else {
         return TokenEstimator(Arc::new(TokenEstimateHook::new()));

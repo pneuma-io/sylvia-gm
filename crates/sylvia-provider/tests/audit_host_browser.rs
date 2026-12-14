@@ -1,10 +1,10 @@
-//! The Python test-suite audit: `test_host_browser.py::test_a_real_opener_is_found_outside_the_bundle_and_started_clean`,
-//! ported (Linux and other Unix only, as the Python test is).
+//! As 0.4.1's `test_a_real_opener_is_found_outside_the_bundle_and_started_clean` checked (Linux
+//! and other Unix only).
 //!
 //! Inside the packaged application (`APPDIR` set), `open_in_browser` must start the `xdg-open`
 //! found outside the bundle, with the bundle's entries gone from its environment. Two stand-in
 //! openers, one inside the bundle and one on the host, record which ran, the address, and the two
-//! variables a bundle sets; the record must be the one Python's test asserts. This test binary
+//! variables a bundle sets; the record must be the one that test asserted. This test binary
 //! holds this one test, as it changes its own environment.
 #![cfg(unix)]
 

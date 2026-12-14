@@ -1,9 +1,8 @@
-//! The Rust `OpenAICompatProvider` with the Responses transport against the Python provider's
-//! recorded behaviour (`vectors/generate_responses_vectors.py`, lane 5). The same bytes go
-//! through the Rust provider over the scripted transport, and everything observable is compared:
-//! the request formatted and sent (URL, body bytes, headers), the chunks or response, the error,
-//! the hooks fired, and the retained output items. The comparisons follow lane 4's
-//! `provider_vectors.rs`.
+//! `OpenAICompatProvider` with the Responses transport against 0.4.1's recorded behaviour. The
+//! same bytes go through the provider over the scripted transport, and everything observable is
+//! compared: the request formatted and sent (URL, body bytes, headers), the chunks or response,
+//! the error, the hooks fired, and the retained output items, compared as
+//! `provider_vectors.rs` compares them.
 
 mod py_literal;
 mod rechunk;
@@ -104,9 +103,8 @@ fn reply_for(status: u16, headers: &Value, pieces: Vec<Vec<u8>>) -> ScriptedRepl
     }
 }
 
-/// Python's error class as Rust reports it: plain Python exceptions that escape the provider
-/// (`TypeError` from the SDK) are Rust's `Internal`; inside the stream's handler they became
-/// `ProviderConnectionError`.
+/// The recorded error class as Rust reports it: a failure that wasn't a provider error (an
+/// unknown SDK keyword) is `Internal`; inside the stream's handler it became a connection error.
 fn class_of(python: &str) -> &str {
     match python {
         "TypeError" | "AttributeError" | "KeyError" => "Exception",
@@ -115,9 +113,9 @@ fn class_of(python: &str) -> &str {
     }
 }
 
-/// Python's class in a hook context as Rust reports it: where Python's hooks saw a plain exception,
-/// Python raises `ProviderConnectionError` afterwards, which is what Rust hands the hooks (as in
-/// lane 4's `provider_vectors.rs`).
+/// The recorded class in a hook context as Rust reports it: where the recorded hooks saw a
+/// failure that wasn't a provider error, it became a connection error afterwards, which is what
+/// the hooks get here (as in `provider_vectors.rs`).
 fn hook_class_of(python: &str) -> &str {
     match python {
         "APIError" | "JSONDecodeError" | "AttributeError" | "KeyError" | "TypeError" => {
@@ -127,8 +125,8 @@ fn hook_class_of(python: &str) -> &str {
     }
 }
 
-/// Python's headers less httpx's own and the SDK's identity headers, with Sylvia's User-Agent
-/// (differences row 8).
+/// The recorded headers less the HTTP client's own and the SDK's identity headers, with
+/// Sylvia's User-Agent (port difference 8).
 fn expected_headers(python: &Value) -> Vec<(String, String)> {
     python
         .as_array()
@@ -154,7 +152,7 @@ fn check_requests(run: &Run, scenario: &Value, name: &str) {
         let body = String::from_utf8(ours.body.clone()).unwrap();
         let recorded = theirs["body"].as_str().unwrap();
         if body != recorded {
-            // Differences row VPR3 (#628): a value Python sent as its `str()` is sent as JSON.
+            // VPR3: a value once sent as its text form is sent as JSON.
             let sent: Value = serde_json::from_str(&body).unwrap();
             let python = py_literal::strings_as_sylvia_text(&serde_json::from_str(recorded).unwrap());
             assert_eq!(sent, python, "body for {name}");
@@ -176,7 +174,7 @@ fn check_hooks(run: &Run, scenario: &Value, name: &str) {
         assert_eq!(ours.http_status.map(u64::from), theirs["http_status"].as_u64(), "{context}");
         let request = ours.request_json.clone().map(Json::Object).unwrap_or(Json::Null);
         if json::dumps(&request, Dump::DEFAULT) != json::dumps(&theirs["request_json"], Dump::DEFAULT) {
-            // Differences row VPR3 (#628).
+            // VPR3.
             let python = py_literal::strings_as_sylvia_text(&theirs["request_json"]);
             assert_eq!(
                 json::dumps(&request, Dump::DEFAULT),
@@ -282,7 +280,7 @@ fn check_error(error: Option<&ProviderError>, expected: &Value, name: &str) {
                 class_of(expected["class"].as_str().unwrap()),
                 "error class for {name}"
             );
-            // Differences row VPR4 (#628): an error body is shown as JSON.
+            // VPR4: an error body is shown as JSON.
             let recorded = expected["message"].as_str().unwrap();
             assert!(
                 error.message == recorded
@@ -322,14 +320,14 @@ fn format_request_matches_python() {
             (Ok(request), None) => {
                 let ours = json::dumps(&Json::Object(request), Dump::DEFAULT);
                 if ours != json::dumps(&case["format_request"], Dump::DEFAULT) {
-                    // Differences row VPR3 (#628).
+                    // VPR3.
                     let python = py_literal::strings_as_sylvia_text(&case["format_request"]);
                     assert_eq!(ours, json::dumps(&python, Dump::DEFAULT), "{name}");
                 }
             }
             (Err(sylvia_provider::chat::ChatError::Provider(error)), Some(expected)) => {
                 assert_eq!(error.kind.class_name(), expected["class"].as_str().unwrap(), "{name}");
-                // Differences row VPR4 (#628): an error body is shown as JSON.
+                // VPR4: an error body is shown as JSON.
                 let recorded = expected["message"].as_str().unwrap();
                 assert!(
                     error.message == recorded
@@ -427,7 +425,7 @@ async fn completions_through_the_provider_match_python() {
                     .iter()
                     .map(|c| serde_json::json!([c.id.to_json(), c.name.to_json(), c.arguments.to_json()]))
                     .collect();
-                // Differences row VPR3 (#628): Python's `str(None)` id or name is no text now.
+                // VPR3: a missing id or name is empty text, not "None".
                 let python_calls = &expected["tool_calls"];
                 if Value::Array(calls.clone()) != *python_calls {
                     let python = py_literal::strings_as_sylvia_text(python_calls);

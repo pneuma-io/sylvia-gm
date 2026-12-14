@@ -1,6 +1,5 @@
-//! Compare sylvia_provider::config with vectors written by the frozen Python reference.
+//! Compare sylvia_provider::config with 0.4.1's recordings.
 //!
-//! Regenerate with `tests/vectors/generate_config_vectors.py` (needs the snapshot's Python).
 //! Platform protection is replaced on both sides by the same deterministic fake seal, so no
 //! real credential is involved; every key and header is a disposable test value.
 
@@ -195,9 +194,9 @@ fn the_platform_seal_opens_its_own_envelopes() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
-/// DPAPI both ways against the Python reference, on this Windows machine and user, with a
-/// disposable value only. Opt in with `SYLVIA_REFERENCE_PYTHON` set to the snapshot's Python:
-/// `cargo test -p sylvia-provider --test config_vectors -- --ignored`.
+/// DPAPI both ways against 0.4.1's reference implementation, on this Windows machine and user,
+/// with a disposable value only. Opt in with `SYLVIA_REFERENCE_PYTHON` set to its interpreter,
+/// then run this file's ignored tests.
 #[cfg(windows)]
 #[test]
 #[ignore = "needs the Python reference (SYLVIA_REFERENCE_PYTHON)"]
@@ -212,7 +211,7 @@ fn dpapi_envelopes_open_on_both_sides() {
         String::from_utf8(output.stdout).unwrap().trim().to_owned()
     };
     let env = Environment::default();
-    // Python seals, Rust opens.
+    // The reference seals, Sylvia opens.
     let sealed_by_python = run(
         "import json,sys; from sylvia_gm.config._credential_protection import protect_credentials as p; \
          print(json.dumps(p(sys.argv[1], {'X-Disposable': 'h'})))",
@@ -238,7 +237,7 @@ fn dpapi_envelopes_open_on_both_sides() {
         opened,
         ("sk-disposable-from-python".to_owned(), vec![("X-Disposable".to_owned(), "h".to_owned())])
     );
-    // Rust seals, Python opens.
+    // Sylvia seals, the reference opens.
     let envelope =
         protection::protect_credentials(&protection::PlatformSeal, "sk-disposable-from-rust", &[]).unwrap();
     let data = envelope.get_str("data").and_then(Data::as_str).unwrap();

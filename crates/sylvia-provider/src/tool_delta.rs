@@ -1,13 +1,13 @@
-//! `provider/_tool_delta.py`: read one tool-call fragment from any transport's shape.
+//! Read one tool-call fragment from any transport's shape.
 
 use sylvia_base::Json;
 
-/// `_delta_value(delta, name)`: a key of a JSON object; any other value has no fields.
+/// A key of a JSON object; any other value has no fields.
 pub fn delta_value<'a>(delta: &'a Json, name: &str) -> Option<&'a Json> {
     delta.as_object().and_then(|map| map.get(name))
 }
 
-/// Python's `isinstance(value, int)` for a JSON value, where `bool` counts as an `int`.
+/// A JSON integer, or a flag as 1 or 0.
 pub fn python_int(value: &Json) -> Option<i128> {
     match value {
         Json::Bool(flag) => Some(i128::from(*flag)),
@@ -31,7 +31,7 @@ fn text(value: Option<&Json>) -> String {
     value.and_then(Json::as_str).unwrap_or_default().to_owned()
 }
 
-/// `parse_tool_call_delta(delta)`.
+/// One tool-call fragment from a stream delta.
 ///
 /// A missing or invalid index is 0; a non-text identity, name or argument fragment is empty.
 /// `function` (Chat Completions) wins over top-level `name` / `arguments` / `partial_json`.

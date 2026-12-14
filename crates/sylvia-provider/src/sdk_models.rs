@@ -1,5 +1,5 @@
 //! The Stainless-generated SDKs' models (OpenAI's and Anthropic's): how a provider transport
-//! reads a response the way the Python SDK built it. Lane 5.
+//! reads a response the way the SDK builds it.
 //!
 //! Both SDKs turn response JSON into their models leniently (`construct_type`, `construct`):
 //! - a declared field the JSON lacks reads as `None`;
@@ -14,9 +14,8 @@
 //! float. Values that are not models (list items, `Dict` and `Any` values, extras) are kept as
 //! sent, `None`s included.
 //!
-//! A [`Table`] holds one SDK's models, generated from the locked SDK (`generate_*_models.py`).
-//! Each SDK's validation step, which can coerce a mistyped value before construction, is not
-//! reproduced (differences row 39).
+//! A [`Table`] holds one SDK's models, generated from the locked SDK. Each SDK's validation
+//! step, which can coerce a mistyped value before construction, is not reproduced.
 
 use sylvia_base::{Json, JsonMap};
 
@@ -112,7 +111,7 @@ impl Table {
         Self { models, roots, metadata }
     }
 
-    /// A version the table records (`openai`, `anthropic`, `pydantic`, `python`).
+    /// A version the table records: the SDK's, its model library's or its language's.
     pub(crate) fn version(&self, name: &str) -> &str {
         self.metadata.get(name).and_then(Json::as_str).unwrap_or_default()
     }

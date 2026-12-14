@@ -1,10 +1,9 @@
-//! `ClaudeProvider` against the frozen `provider/_claude.py`, both run against the same scripted
-//! Claude Code (`vectors/generate_claude_provider_vectors.py`).
+//! `ClaudeProvider` against 0.4.1's recordings, run against a scripted Claude Code.
 //!
 //! This test runs without libtest's harness because it is also the stand-in Claude Code: copied
-//! into each case's runtime home as `claude`, it plays `vectors/claude_standin.py`'s scripts the
-//! same way. The cases run in two child runs of this binary, one per `SYLVIA_CLAUDE_PROCESS`
-//! setting, since the provider reads that switch from its environment.
+//! into each case's runtime home as `claude`, it plays the recorded scripts the same way. The cases
+//! run in two child runs of this binary, one per `SYLVIA_CLAUDE_PROCESS` setting, since the
+//! provider reads that switch from its environment.
 
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
@@ -363,7 +362,7 @@ async fn run_case(case: &Value, now: &str) {
     let _ = std::fs::remove_dir_all(home.parent().unwrap());
 }
 
-/// Rust's side of differences row 45: a step dropped after its first chunk (Stop) closes its
+/// Rust's side of port difference 45: a step dropped after its first chunk (Stop) closes its
 /// process and removes its files from the drop guard.
 async fn dropped_step(case: &Value, now: &str) {
     let home = resolve_path(&folder("dropped")).join("claude-runtime");

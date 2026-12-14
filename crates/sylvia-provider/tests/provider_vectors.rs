@@ -1,7 +1,7 @@
-//! The Rust `OpenAICompatProvider` against the Python provider's recorded behaviour.
+//! The Rust `OpenAICompatProvider` against its recorded behaviour.
 //!
-//! `chat_vectors.json` holds what the real Python provider did with each scenario's response
-//! bytes (an httpx mock transport). Here the same bytes go through the Rust provider over the
+//! `chat_vectors.json` holds what 0.4.1's provider did with each scenario's response bytes
+//! (over a mock transport). Here the same bytes go through the provider over the
 //! scripted transport, and everything observable is compared: the chunks or response, the error,
 //! the hooks fired with their contexts, the requests sent (URL, body bytes, headers) and the
 //! number of attempts. `http_vectors.json` covers URL splitting, the OpenCode routes, the SDK's
@@ -122,9 +122,9 @@ fn reply_for(status: u16, headers: &Value, pieces: Vec<Vec<u8>>) -> ScriptedRepl
     }
 }
 
-/// Python's error class as the Rust provider reports it. Where Python's hooks saw a plain
-/// exception (`APIError`, `JSONDecodeError`, `AttributeError`, `KeyError`), Python itself
-/// raises `ProviderConnectionError` afterwards, which is what Rust hands the hooks.
+/// The recorded error class as the provider reports it. Where the recorded hooks saw a failure
+/// that wasn't a provider error (an SDK error, malformed JSON, a missing field), it became a
+/// connection error afterwards, which is what the hooks get here.
 fn hook_error_class(python: &str) -> &str {
     match python {
         "APIError" | "JSONDecodeError" | "AttributeError" | "KeyError" | "TypeError" => {
@@ -134,7 +134,7 @@ fn hook_error_class(python: &str) -> &str {
     }
 }
 
-/// The headers Python sends that Rust must send too: without httpx's own (`Host`,
+/// The recorded headers Sylvia must send too: without the HTTP client's own (`Host`,
 /// `Accept-Encoding`, `Connection`, `Content-Length`, which the HTTP client writes) and the
 /// SDK's identity headers (`X-Stainless-*`), and with Sylvia's `User-Agent` in place of the SDK's.
 fn expected_headers(python: &Value) -> Vec<(String, String)> {
@@ -192,7 +192,7 @@ fn check_hooks(run: &Run, scenario: &Value, name: &str) {
         assert_eq!(ours.http_status.map(u64::from), theirs["http_status"].as_u64(), "{context}");
         let request = ours.request_json.clone().map(Json::Object).unwrap_or(Json::Null);
         if json::dumps(&request, Dump::DEFAULT) != json::dumps(&theirs["request_json"], Dump::DEFAULT) {
-            // Differences row VPR3 (#628).
+            // VPR3.
             let python = py_literal::strings_as_sylvia_text(&theirs["request_json"]);
             assert_eq!(
                 json::dumps(&request, Dump::DEFAULT),
@@ -279,7 +279,7 @@ fn check_error(error: Option<&ProviderError>, expected: &Value, name: &str) {
                 "error class for {name}"
             );
             if name != "malformed-json" {
-                // Differences row VPR4 (#628): an error body is shown as JSON.
+                // VPR4: an error body is shown as JSON.
                 let recorded = expected["message"].as_str().unwrap();
                 assert!(
                     error.message == recorded

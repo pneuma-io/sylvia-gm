@@ -1,9 +1,8 @@
 //! The owner's player-facing sentence for a provider error.
 //!
-//! Python builds it in `interfaces/owner_process.py` (the `except (..., ProviderError, ...)`
-//! branch of the command loop). Lane 5's owner calls [`provider_error_reply`] instead of keeping
-//! a second copy. The checks run in the same order as Python's `isinstance` chain, because a
-//! subclass must meet its own branch before its parent's.
+//! The owner calls [`provider_error_reply`] when a command fails with a provider error. The
+//! checks run from the most specific kind to the most general, because a kind must meet its own
+//! branch before its parent's.
 
 use crate::error::{ErrorKind, ProviderError};
 
@@ -14,12 +13,12 @@ pub const INTERNAL_ERROR_MESSAGE: &str = "Sylvia encountered an internal error, 
 
 /// The sentence for a connection failure of a hosted provider: a subscription (ChatGPT, Claude)
 /// or an API on the internet, where there is no model server of the player's own to check
-/// (#261; Python gave everyone [`LOCAL_CONNECTION_MESSAGE`]).
+/// (unlike [`LOCAL_CONNECTION_MESSAGE`]).
 pub const CONNECTION_MESSAGE: &str = "Sylvia could not connect to the provider. Check your network \
      and this connection's settings in Settings, then retry. Saved work is kept.";
 
 /// The sentence for a connection failure of a model server on this machine or its local network
-/// ([`crate::endpoints::local_server`]): Python's sentence, which suggests checking the server.
+/// ([`crate::endpoints::local_server`]), which suggests checking the server.
 pub const LOCAL_CONNECTION_MESSAGE: &str = "Sylvia could not connect to the provider. Check the \
      connection address, network, and whether your local model server is running, then retry. \
      Saved work is kept.";
@@ -103,7 +102,7 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
          Check the model selection in Settings. Saved work is kept."
             .into()
     } else if is(ErrorKind::Connection) && error.local_server {
-        // Only a connection to a model server on this machine or its network (#261).
+        // Only a connection to a model server on this machine or its network.
         LOCAL_CONNECTION_MESSAGE.into()
     } else if is(ErrorKind::Connection) {
         CONNECTION_MESSAGE.into()
@@ -150,7 +149,7 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
 
 /// A retry delay in seconds as players read it: six significant digits, without trailing zeros
 /// (`30`, `1.5`, `2.33333`, `604800`). The delay is above 0 and below a week; from 0.0001 s up
-/// this is the text 0.4.1 showed (Python's `:g`), and below it is written out in full.
+/// this is the text 0.4.1 showed, and below it is written out in full.
 fn seconds_text(delay: f64) -> String {
     let whole_digits = delay.log10().floor() as i32 + 1;
     let decimals = usize::try_from(6 - whole_digits).unwrap_or(0);
@@ -168,7 +167,7 @@ mod tests {
 
     #[test]
     fn retry_delays_read_as_they_did() {
-        // Python's f"{delay:g}" for each.
+        // The text 0.4.1 showed for each.
         for (delay, shown) in [
             (30.0, "30"),
             (1.5, "1.5"),

@@ -1,16 +1,16 @@
-//! Request, response and stream types from `provider/_base.py`.
+//! Request, response and stream types.
 //!
-//! Field names and defaults are Python's. Opaque provider payloads (native continuation
-//! blocks, tool-call fragments) stay ordered JSON, so they reach storage and the next request
-//! exactly as the provider sent them.
+//! Field names and defaults match the stored and recorded forms. Opaque provider payloads
+//! (native continuation blocks, tool-call fragments) stay ordered JSON, so they reach storage
+//! and the next request exactly as the provider sent them.
 
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
 
 /// `TokenUsage`: token counts for one request.
 ///
-/// The three counts hold Python's value. A stream's usage is always an integer (Python coerces
-/// it with `int(...)`), but a complete response keeps what the SDK held: `None` when missing,
+/// The three counts hold the value as read. A stream's usage is always an integer, but a
+/// complete response keeps what the SDK held: `None` when missing,
 /// or `3.9`, `"12"` from a malformed reply. Code that does arithmetic or comparisons on a count
 /// read it as a whole number first ([`crate::json_value::count_or_zero`] where a missing count is
 /// none, [`PyValue::as_int`] for an exact integer).
@@ -41,12 +41,12 @@ impl TokenUsage {
     }
 }
 
-/// A field Python keeps as whatever the provider sent. Normally text; a malformed reply (common
-/// from small local models) can leave `None` or another JSON value, which Python then saves in
-/// history and sends back to the model unchanged.
+/// A field kept as whatever the provider sent. Normally text; a malformed reply (common from
+/// small local models) can leave `None` or another JSON value, which is saved in history and
+/// sent back to the model unchanged.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PyValue {
-    /// A Python `str`.
+    /// Text.
     Text(String),
     /// Anything else, `None` included (`Json::Null`). Never a JSON string.
     Other(Json),
@@ -67,17 +67,17 @@ impl PyValue {
         }
     }
 
-    /// Python's `None`.
+    /// No value.
     pub fn none() -> Self {
         Self::Other(Json::Null)
     }
 
-    /// A Python `int`.
+    /// An integer.
     pub fn int(value: i64) -> Self {
         Self::Other(Json::from(value))
     }
 
-    /// The value when it is a Python `int` (not a `bool`, `float` or text), else `None`.
+    /// The value when it is an integer (not a flag, a float or text), else `None`.
     pub fn as_int(&self) -> Option<i64> {
         match self {
             Self::Other(Json::Number(number)) if !number.is_f64() => number.as_i64(),
@@ -93,12 +93,12 @@ impl PyValue {
         }
     }
 
-    /// Whether it is Python's `None`.
+    /// Whether there is no value.
     pub fn is_none(&self) -> bool {
         matches!(self, Self::Other(Json::Null))
     }
 
-    /// As JSON, the way Python's `json.dumps` would write the value.
+    /// As JSON, as history stores the value.
     pub fn to_json(&self) -> Json {
         match self {
             Self::Text(text) => Json::String(text.clone()),
@@ -120,7 +120,7 @@ impl From<String> for PyValue {
 }
 
 /// `ToolCall`: a completed tool call. `arguments` is the JSON text exactly as received. Each
-/// field holds what Python held: text normally, but `None` or another value from a malformed
+/// field holds what the provider sent: text normally, but `None` or another value from a malformed
 /// complete response.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ToolCall {
@@ -217,7 +217,7 @@ pub struct ProviderStreamChunk {
     pub content: String,
     pub reasoning_content: String,
     pub tool_call_delta: Option<Json>,
-    /// `None`, or the provider's value as Python held it (normally text).
+    /// `None`, or the provider's value as sent (normally text).
     pub finish_reason: Option<PyValue>,
     /// Complete native assistant content at message end, including signed thinking blocks.
     pub anthropic_content: Option<Vec<Json>>,
@@ -274,7 +274,7 @@ pub mod transport {
 }
 
 /// The context figures an account runtime rewrites on its `ModelInfo` after construction
-/// (`_claude.py`'s `_apply_runtime_window`, `_chatgpt.py`'s `_observe_context_window`).
+/// (the Claude runtime's window, the context window ChatGPT reports).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContextFigures {
     pub context_window: Option<i64>,
@@ -301,9 +301,8 @@ pub struct ContextFigures {
 
 /// A runtime's live context figures, shared by every clone of its `ModelInfo`.
 ///
-/// Python's wrappers, runner and prompt assembler hold the runtime's one `ModelInfo` object, so
-/// a window the runtime observes is what the next request plans within. Here every clone of
-/// that `ModelInfo` shares this cell. Only a runtime creates one
+/// The wrappers, runner and prompt assembler must all see a window the runtime observes, so the
+/// next request plans within it. Every clone of that `ModelInfo` shares this cell. Only a runtime creates one
 /// ([`ModelInfo::share_live_context`]) and writes it ([`LiveContext::update`]).
 #[derive(Clone)]
 pub struct LiveContext(std::sync::Arc<std::sync::Mutex<ContextFigures>>);
@@ -330,9 +329,8 @@ impl std::fmt::Debug for LiveContext {
 
 /// `ModelInfo`: what the registry knows about one model.
 ///
-/// Build with [`ModelInfo::new`] and set fields, then call [`ModelInfo::post_init`] where Python
-/// constructs the dataclass (it runs `__post_init__`). `transport` stays a string as in Python,
-/// which does not check it; the known values are in [`transport`].
+/// Build with [`ModelInfo::new`] and set fields, then call [`ModelInfo::post_init`] to finish
+/// it. `transport` stays an unchecked string; the known values are in [`transport`].
 ///
 /// `Debug` and `PartialEq` go by the current figures, as the dataclass's `__repr__` and `__eq__`
 /// read its fields.
@@ -399,7 +397,7 @@ pub struct ModelInfo {
 }
 
 impl ModelInfo {
-    /// The five required fields, every other field at its Python default.
+    /// The five required fields, every other field at its default.
     pub fn new(
         id: impl Into<String>,
         name: impl Into<String>,
@@ -752,7 +750,7 @@ impl Default for RetryConfig {
     }
 }
 
-/// `TimeoutConfig`: per-operation timeouts in seconds, with httpx's meanings.
+/// `TimeoutConfig`: per-operation timeouts in seconds (connect, read, write, pool).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TimeoutConfig {
     /// TCP handshake and TLS.
@@ -818,7 +816,7 @@ pub struct ProviderConfig {
     pub runtime_home: String,
     /// Header names keep their configured order.
     pub default_headers: Vec<(String, String)>,
-    /// Never printed: `Debug` leaves it out, as Python's `repr=False` does.
+    /// Never printed: `Debug` leaves it out.
     pub api_key: String,
     pub models: Vec<ModelInfo>,
     pub default_model: String,
@@ -829,7 +827,7 @@ pub struct ProviderConfig {
 }
 
 impl ProviderConfig {
-    /// Required fields, the rest at Python's defaults.
+    /// Required fields, the rest at their defaults.
     pub fn new(
         provider_key: impl Into<String>,
         transport: impl Into<String>,

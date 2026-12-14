@@ -14,12 +14,12 @@ pub struct InvalidUrl(pub String);
 /// Why `url` can't be used as written, before any parsing. Each of these is a URL the parser would
 /// quietly rewrite into another one (so the request, and its API key, could go to a host other
 /// than the one written), and the old code refused it when the provider was built:
-/// - an ASCII control character anywhere (httpx refused it; the parser drops tab, CR and LF);
+/// - an ASCII control character anywhere (the parser drops tab, CR and LF);
 /// - a space at the start or end (the parser trims it), or in the authority;
 /// - a backslash anywhere (the parser reads it as `/`, ending the host early);
 /// - an authority that isn't ASCII, or has a bracket outside an IPv6 host
-///   ([`sylvia_base::weburl::written_authority_problem`]: CPython's `urlsplit` refused NFKC
-///   look-alikes of `/ ? # @ :` and unbalanced brackets).
+///   ([`sylvia_base::weburl::written_authority_problem`]: Unicode look-alikes of `/ ? # @ :`
+///   and unbalanced brackets).
 pub fn problem(url: &str) -> Option<InvalidUrl> {
     if let Some((index, character)) = url.chars().enumerate().find(|(_, c)| c.is_ascii_control()) {
         return Some(InvalidUrl(format!(
@@ -34,7 +34,7 @@ pub fn problem(url: &str) -> Option<InvalidUrl> {
         return invalid("it holds a backslash");
     }
     // A scheme must be followed by `//`: the parser reads `https:/host` and `https:host` as a
-    // host, where httpx read no host (and sent nothing).
+    // host, where it has none.
     if let Some((scheme, rest)) = url.split_once(':') {
         let mut characters = scheme.chars();
         let is_scheme = characters.next().is_some_and(|first| first.is_ascii_alphabetic())
@@ -47,7 +47,7 @@ pub fn problem(url: &str) -> Option<InvalidUrl> {
     if after_scheme[..after_scheme.find(['/', '?', '#']).unwrap_or(after_scheme.len())].contains(' ') {
         return invalid("its authority holds a space");
     }
-    // httpx refused a host of four dot-separated numbers that isn't an IPv4 address, whatever the
+    // A host of four dot-separated numbers that isn't an IPv4 address is refused, whatever the
     // scheme (`127.0.0.01`, `127.0.0.300`).
     let host = sylvia_base::weburl::written_authority(url).map(|written| written.host).unwrap_or_default();
     let parts: Vec<&str> = host.split('.').collect();
@@ -98,15 +98,17 @@ pub fn normalise(url: &str) -> Result<String, InvalidUrl> {
 }
 
 /// The SDK's request URL for an endpoint path such as `/chat/completions`. A base with any
-/// [`problem`], or one httpx refused (an IPv6 host the parser refuses, a port that is not digits),
-/// fails here, so the provider is not built. A base httpx accepted but the parser cannot use
+/// [`problem`], or one the SDK's client refused (an IPv6 host the parser refuses, a port that is
+/// not digits), fails here, so the provider is not built. A base the client accepted but the
+/// parser cannot use
 /// (empty, relative, a port of digits out of range) is joined as text, so building the provider
 /// succeeds and its first request fails, as the SDK's did.
 pub fn sdk_endpoint(base_url: &str, endpoint: &str) -> Result<String, InvalidUrl> {
     if let Some(problem) = problem(base_url) {
         return Err(problem);
     }
-    // httpx's port: everything after the first `:` of the host and port (not inside brackets).
+    // The port as the client read it: everything after the first `:` of the host and port (not
+    // inside brackets).
     let digits_port = || {
         let after_scheme = base_url.split_once("://").map_or("", |(_, rest)| rest);
         let authority = &after_scheme[..after_scheme.find(['/', '?', '#']).unwrap_or(after_scheme.len())];
@@ -122,7 +124,7 @@ pub fn sdk_endpoint(base_url: &str, endpoint: &str) -> Result<String, InvalidUrl
             host_kept(base_url, &url)?;
             url
         }
-        // httpx refused a relative URL whose path starts with `//` or `:`.
+        // A relative URL whose path starts with `//` or `:` is refused.
         Err(url::ParseError::RelativeUrlWithoutBase)
             if base_url.starts_with("//") || base_url.starts_with(':') =>
         {

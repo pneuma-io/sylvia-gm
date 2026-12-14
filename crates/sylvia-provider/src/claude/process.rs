@@ -308,8 +308,8 @@ pub fn runtime_version(executable: &Path, home: &Path) -> Result<String, Provide
 const AUTH_METHODS: [&str; 6] =
     ["none", "claude.ai", "oauth_token", "api_key", "api_key_helper", "third_party"];
 
-/// `claude auth status`'s report, allowlisted fields only: `signed_in`, `auth_method` and
-/// `billing`.
+/// `claude auth status`'s report, allowlisted fields only: `signed_in`, `auth_method` and the
+/// billing kind.
 pub fn parse_authentication_status(run: Result<Captured, RunError>) -> Result<JsonMap, ProviderError> {
     let failed = || connection("Claude could not report its sign-in status.");
     let run = run.map_err(|_| failed())?;

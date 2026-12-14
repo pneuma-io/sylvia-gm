@@ -1,9 +1,8 @@
-//! The `Provider` contract from `provider/_base.py`.
+//! The `Provider` contract.
 //!
-//! Python's provider is an object with async `generate`, an async-generator `generate_stream`,
-//! `close` and `release_idle`. Here `generate_stream` returns a pull-based [`ChunkStream`]: like
-//! a Python async generator, it does no work until it is polled, and dropping it stops it (the
-//! counterpart of `aclose()`). The GM loop consumes it chunk by chunk.
+//! A provider has `generate`, `generate_stream`, `close` and `release_idle`. `generate_stream`
+//! returns a pull-based [`ChunkStream`]: it does no work until it is polled, and dropping it
+//! stops it. The GM loop consumes it chunk by chunk.
 
 use crate::error::ProviderResult;
 use crate::hooks::HookManager;
@@ -33,7 +32,7 @@ pub struct ProviderRequest {
     /// ([`crate::types::SILENCE_SECONDS`] unless a caller needs less).
     pub timeout: f64,
     /// The remaining keyword arguments (`max_tokens`, `tool_choice`, `extra_body`,
-    /// `_retry_attempt`, `_request_context_id`, ...), in the order the caller passed them.
+    /// the retry attempt, the request context id, ...), in the order the caller passed them.
     pub options: JsonMap,
 }
 
@@ -50,7 +49,7 @@ impl ProviderRequest {
     }
 }
 
-/// Builder research (#722): the top-level key on a tool definition that asks the provider for
+/// Builder research: the top-level key on a tool definition that asks the provider for
 /// its own web search in this request. Builder sets it only for a provider whose
 /// [`Provider::native_web_search`] is true; tool conversions ignore the key otherwise.
 pub const NATIVE_WEB_SEARCH: &str = "native_web_search";
@@ -62,7 +61,7 @@ pub fn wants_native_web_search(tools: Option<&[Json]>) -> bool {
 
 /// An LLM provider.
 pub trait Provider: Send + Sync {
-    /// `provider.model_info`.
+    /// The model this provider sends to, when it has one.
     fn model_info(&self) -> Option<&ModelInfo>;
 
     /// Send one request and return the complete response.
@@ -79,18 +78,17 @@ pub trait Provider: Send + Sync {
         Box::pin(async {})
     }
 
-    // Optional capabilities. Python finds these by attribute (`getattr(provider, name, None)`),
-    // some one level down and some by walking Sylvia's wrappers through `_provider`
-    // ([`capability`]). Each default says the provider has no such attribute.
+    // Optional capabilities, some one level down and some found by walking Sylvia's wrappers
+    // ([`capability`]). Each default says the provider has no such capability.
 
     /// `provider.hooks`. A transport returns its own manager; a Sylvia wrapper returns its
-    /// wrapped provider's, since Python's wrappers share `provider.hooks`. `None` stands for a
-    /// fresh manager nobody fires (Python's `Provider()` default).
+    /// wrapped provider's, since wrappers share their provider's hooks. `None` stands for a
+    /// fresh manager nobody fires.
     fn hooks(&self) -> Option<&HookManager> {
         None
     }
 
-    /// `_provider`: the provider a Sylvia wrapper wraps. `None` for every transport.
+    /// The provider a Sylvia wrapper wraps. `None` for every transport.
     fn wrapped(&self) -> Option<&dyn Provider> {
         None
     }
@@ -117,7 +115,7 @@ pub trait Provider: Send + Sync {
         false
     }
 
-    /// Builder research (#722): whether this provider has a web search of its own that a
+    /// Builder research: whether this provider has a web search of its own that a
     /// request can switch on by marking a tool definition with [`NATIVE_WEB_SEARCH`]. A
     /// transport that has one says so; a Sylvia wrapper asks the provider it wraps.
     fn native_web_search(&self) -> bool {
@@ -131,7 +129,7 @@ pub trait Provider: Send + Sync {
     }
 }
 
-/// `_provider_capability(provider, name)`: the first provider in the wrapper chain, from
+/// The first provider in the wrapper chain, from
 /// `provider` down through [`Provider::wrapped`], for which `has` gives a result.
 pub fn capability<'a, T>(
     provider: &'a dyn Provider,
@@ -174,7 +172,7 @@ pub struct FakeProvider {
 }
 
 impl FakeProvider {
-    /// `FakeProvider(responses=..., stream_chunks=...)`.
+    /// A fake provider that answers with `responses` and streams `stream_chunks`, in order.
     pub fn new(responses: Vec<ProviderResponse>, stream_chunks: Vec<ProviderStreamChunk>) -> Self {
         Self { responses, stream_chunks, state: Mutex::new(FakeState::default()) }
     }
@@ -211,7 +209,7 @@ impl Provider for FakeProvider {
     }
 
     fn generate_stream(&self, request: ProviderRequest) -> ChunkStream<'_> {
-        // The Python generator records the call (and takes a response) when iteration starts.
+        // The call is recorded (and a response taken) when the stream is first polled.
         let chunks = futures_util::stream::once(async move {
             let mut chunks = Vec::new();
             if self.stream_chunks.is_empty() {

@@ -1,15 +1,14 @@
-//! Python test audit (lane 4): `ClaudeProvider` against the frozen `provider/_claude.py` in cases
-//! beyond lane 5's provider vectors (`vectors/generate_audit_claude_vectors.py`), both run against
-//! the same scripted Claude Code; plus `prepare_request` for further histories and
+//! `ClaudeProvider` against 0.4.1's recordings in cases beyond the provider vectors, run against
+//! a scripted Claude Code; plus `prepare_request` for further histories and
 //! `native_environment` for inherited environments carrying what the runtime must not see.
 //!
-//! Like `claude_provider_vectors.rs` (whose stand-in this repeats, so lane 5's file stays theirs),
-//! it runs without libtest's harness because it is also the stand-in Claude Code: copied into each
-//! case's runtime home, it plays `vectors/claude_standin.py`'s scripts the same way. Every case runs
+//! Like `claude_provider_vectors.rs` (whose stand-in this repeats), it runs without libtest's
+//! harness because it is also the stand-in Claude Code: copied into each case's runtime home, it
+//! plays the recorded scripts the same way. Every case runs
 //! with `SYLVIA_CLAUDE_PROCESS=per-step`, in a child run of this binary.
 //!
-//! Python sets some figures on the provider's model after construction (`after`). Rust's
-//! `ModelInfo` is fixed once the provider holds it, so Rust sets them before; every such case uses
+//! The recordings set some figures on the provider's model after construction (`after`). A
+//! `ModelInfo` is fixed once the provider holds it, so these are set before; every such case uses
 //! an unlisted model, whose construction leaves its figures alone (`unlisted-reported` shows it), so
 //! only the figures read right after construction differ, and those are not compared there.
 
@@ -449,7 +448,7 @@ fn prepare_cases(vectors: &Value) -> Vec<String> {
             None => json!({"system": case["system"], "records": case["records"], "prompt": case["prompt"],
                            "native_tools": case["native_tools"]}),
         };
-        // Differences rows VPR3 and VPR4 (#628): a value Python wrote with `str()`/`repr()` is JSON.
+        // VPR3 and VPR4: a value 0.4.1 wrote in its own text form is JSON.
         if dumps(&found) != dumps(&expected)
             && dumps(&found) != dumps(&py_literal::strings_as_sylvia_text(&expected))
         {

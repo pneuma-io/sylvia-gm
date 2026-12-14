@@ -1,5 +1,4 @@
-//! The Rust `AnthropicProvider` against the Python provider's recorded behaviour
-//! (`vectors/generate_anthropic_vectors.py`, lane 5). The same bytes go through the Rust
+//! `AnthropicProvider` against 0.4.1's recorded behaviour. The same bytes go through the
 //! provider over the scripted transport, and everything observable is compared: the request
 //! formatted and sent (URL, body bytes, headers), the chunks or response, the error, the hooks
 //! fired, and the retained native content. The comparisons follow `responses_vectors.rs`.
@@ -100,7 +99,7 @@ impl Default for Setup<'_> {
     }
 }
 
-/// Python's default retry policy, which the vectors were recorded with: 529 is not retryable, so
+/// The default retry policy the vectors were recorded with: 529 is not retryable, so
 /// it is `ProviderUnavailableError`. Sylvia's one policy retries it.
 fn python_retry() -> RetryConfig {
     RetryConfig {
@@ -142,9 +141,9 @@ fn reply_for(status: u16, headers: &Value, pieces: Vec<Vec<u8>>) -> ScriptedRepl
     }
 }
 
-/// Python's error class as Rust reports it: plain Python exceptions (`TypeError` from the SDK,
-/// `KeyError` from the stream's block bookkeeping) escape the Anthropic provider as they are,
-/// which is Rust's `Internal`, and its hooks see them so.
+/// The recorded error class as Rust reports it: a failure that wasn't a provider error (an
+/// unknown SDK keyword, a missing block in the stream's bookkeeping) is `Internal`, and the
+/// hooks see it so.
 fn class_of(python: &str) -> &str {
     match python {
         "TypeError" | "AttributeError" | "KeyError" | "JSONDecodeError" => "Exception",
@@ -152,8 +151,8 @@ fn class_of(python: &str) -> &str {
     }
 }
 
-/// Python's headers less httpx's own and the SDK's identity headers, with Sylvia's User-Agent
-/// (differences row 8).
+/// The recorded headers less the HTTP client's own and the SDK's identity headers, with
+/// Sylvia's User-Agent (port difference 8).
 fn expected_headers(python: &Value) -> Vec<(String, String)> {
     python
         .as_array()
@@ -179,7 +178,7 @@ fn check_requests(run: &Run, scenario: &Value, name: &str) {
         let body = String::from_utf8(ours.body.clone()).unwrap();
         let recorded = theirs["body"].as_str().unwrap();
         if body != recorded {
-            // Differences row VPR3 (#628): a value Python sent as its `str()` is sent as JSON.
+            // VPR3: a value once sent as its text form is sent as JSON.
             let sent: Value = serde_json::from_str(&body).unwrap();
             let python = py_literal::strings_as_sylvia_text(&serde_json::from_str(recorded).unwrap());
             assert_eq!(sent, python, "body for {name}");
@@ -227,7 +226,7 @@ fn check_hooks(run: &Run, scenario: &Value, name: &str) {
         assert_eq!(ours.http_status.map(u64::from), theirs["http_status"].as_u64(), "{context}");
         let request = ours.request_json.clone().map(Json::Object).unwrap_or(Json::Null);
         if dumps(&request) != dumps(&theirs["request_json"]) {
-            // Differences row VPR3 (#628).
+            // VPR3.
             let python = py_literal::strings_as_sylvia_text(&theirs["request_json"]);
             assert_eq!(dumps(&request), dumps(&python), "request_json, {context}");
         }
@@ -282,7 +281,7 @@ fn check_error(error: Option<&ProviderError>, expected: &Value, name: &str) {
                 class_of(expected["class"].as_str().unwrap()),
                 "error class for {name}"
             );
-            // Differences row VPR4 (#628): an error body is shown as JSON, not Python's `str()`.
+            // VPR4: an error body is shown as JSON.
             let recorded = expected["message"].as_str().unwrap();
             if error.message != recorded {
                 assert!(
@@ -351,7 +350,7 @@ fn format_request_matches_python() {
             (Ok(request), None) => {
                 let ours = dumps(&Json::Object(request));
                 if ours != dumps(&case["format_request"]) {
-                    // Differences row VPR3 (#628).
+                    // VPR3.
                     let python = py_literal::strings_as_sylvia_text(&case["format_request"]);
                     assert_eq!(ours, dumps(&python), "{name}");
                 }
@@ -360,7 +359,7 @@ fn format_request_matches_python() {
                 assert_eq!(error.kind.class_name(), expected["class"].as_str().unwrap(), "{name}");
                 let recorded = expected["message"].as_str().unwrap();
                 if error.message != recorded {
-                    // Differences row VPR4 (#628): a value in a message is shown as JSON.
+                    // VPR4: a value in a message is shown as JSON.
                     assert!(
                         error.message == py_literal::as_sylvia_text(recorded)
                             || py_literal::fault_matches(&error.message, recorded),
@@ -444,7 +443,7 @@ async fn requests_sent_through_the_provider_match_python() {
             (Ok(request), Some(expected)) => {
                 let ours = dumps(&Json::Object(request));
                 if ours != dumps(expected) {
-                    // Differences row VPR3 (#628).
+                    // VPR3.
                     let python = py_literal::strings_as_sylvia_text(expected);
                     assert_eq!(ours, dumps(&python), "representation of {name}");
                 }

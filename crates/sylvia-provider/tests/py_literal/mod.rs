@@ -1,15 +1,14 @@
-//! Python literals in the recorded vectors, read as JSON (#628, differences rows VPR3 and VPR4).
+//! 0.4.1's literals in the recorded vectors, read as JSON (VPR3 and VPR4).
 //!
-//! The Python reference wrote some values with `str()`/`repr()` (`{'total': 7}`, `None`,
-//! `True`); Sylvia now writes the value's JSON (`{"total":7}`, nothing, `true`). These helpers
-//! turn a recorded Python literal into Sylvia's form, so a test can check that only the notation
-//! changed.
+//! 0.4.1 wrote some values in its own text form (`{'total': 7}`, `None`, `True`); Sylvia writes
+//! the value's JSON (`{"total":7}`, nothing, `true`). These helpers turn a recorded literal into
+//! Sylvia's form, so a test can check that only the notation changed.
 
 #![allow(dead_code, reason = "each test binary uses only part of this shared module")]
 
 use serde_json::{Map, Value};
 
-/// `text` read as a Python literal (dict, list, str, int, float, `None`, `True`, `False`), or
+/// `text` read as a recorded literal (dict, list, str, int, float, `None`, `True`, `False`), or
 /// `None` when it is not one.
 pub fn parse(text: &str) -> Option<Value> {
     let mut reader = Reader { chars: text.chars().collect(), at: 0 };
@@ -18,7 +17,7 @@ pub fn parse(text: &str) -> Option<Value> {
     (reader.at == reader.chars.len()).then_some(value)
 }
 
-/// Sylvia's text for a recorded Python `str()`: a dict or list literal becomes its compact JSON;
+/// Sylvia's text for a recorded text form: a dict or list literal becomes its compact JSON;
 /// `Error code: N - <literal>` keeps its prefix. Anything else is returned as it is.
 pub fn as_sylvia_text(recorded: &str) -> String {
     match recorded {
@@ -201,9 +200,9 @@ impl Reader {
     }
 }
 
-/// Whether `ours` is `python` with Python's exception text for a wrong-shape value replaced by
-/// Sylvia's fault text (differences row VPR9): the same message up to where Python's exception
-/// text starts, then a Sylvia fault (`a JSON list is not an object`, `no field "content"`, ...).
+/// Whether `ours` is the recorded message with 0.4.1's fault text for a wrong-shape value replaced
+/// by Sylvia's (VPR9): the same message up to where the recorded fault text starts, then a Sylvia
+/// fault (`a JSON list is not an object`, `no field "content"`, ...).
 pub fn fault_matches(ours: &str, python: &str) -> bool {
     if ours == python {
         return true;

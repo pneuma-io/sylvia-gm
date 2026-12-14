@@ -1,10 +1,9 @@
-//! A pull-based stream written as straight-line async code, for providers that port a Python
-//! async generator whose body interleaves `yield` with awaits and `try`/`finally`.
+//! A pull-based stream written as straight-line async code, for providers whose stream body
+//! interleaves yielding items with awaits and clean-up.
 //!
 //! [`generator`] turns `body(co)` into a [`Stream`]: the body runs only while the stream is
 //! polled, `co.yield_item(item).await` hands one item to the consumer and resumes when the next
-//! item is asked for, and dropping the stream drops the suspended body (Python's `aclose()`),
-//! so its guards run.
+//! item is asked for, and dropping the stream drops the suspended body, so its guards run.
 
 use futures_util::Stream;
 use std::future::Future;

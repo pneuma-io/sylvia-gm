@@ -1,4 +1,4 @@
-//! Timestamps other programs write (the Codex runtime's model catalog) and Sylvia's clock (#629).
+//! Timestamps other programs write (the Codex runtime's model catalog) and Sylvia's clock.
 //!
 //! A timestamp is read as RFC 3339 (`2026-11-23T09:30:00.5Z`, `...+01:00`), the form the Codex
 //! runtime writes, with the `time` crate. One without an offset cannot be compared with now, so

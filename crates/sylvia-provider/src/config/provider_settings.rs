@@ -70,8 +70,8 @@ pub(super) fn native_setting(value: Option<&Data>) -> Data {
     }
 }
 
-/// A connection's preset: the one it declares if shipped, else the one named like it, else
-/// `custom`.
+/// A connection's preset: the one it declares if shipped, else the one named like it, else the
+/// `custom` preset.
 pub(super) fn provider_preset_id(provider_id: &str, raw: Option<&Data>) -> &'static str {
     if let Some(Data::Str(declared)) = mapping_get(raw, "preset_id") {
         if let Some(found) = preset(declared) {
@@ -219,7 +219,7 @@ pub(super) fn capacity_pairs(capacity: &ResolvedContextCapacity) -> Vec<(&'stati
         .collect()
 }
 
-/// `row.get(key, default)`.
+/// The row's `key`, or `default` when it has none.
 fn row_get(row: &Data, key: &str, default: Data) -> Data {
     row.get_str(key).cloned().unwrap_or(default)
 }
@@ -441,9 +441,9 @@ fn opt_bool(value: Option<bool>) -> Data {
     value.map_or(Data::None, Data::Bool)
 }
 
-/// The first value of a projected model the page cannot show (#674): the model's key holding it,
+/// The first value of a projected model the page cannot show: the model's key holding it,
 /// and what it is. A hand-edited settings file can hold an unquoted date, a date and time, or
-/// binary data (#625 reads them so the providers around it stay available); JSON has no such
+/// binary data (they are read so the providers around it stay available); JSON has no such
 /// value, so the model is reported instead of failing the whole page.
 fn unreadable_value(model: &Data) -> Option<(String, &'static str)> {
     fn kind(value: &Data) -> Option<&'static str> {

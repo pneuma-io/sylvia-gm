@@ -1,9 +1,9 @@
-//! The provider hook system from `provider/_hooks.py`: `HookContext`, the `ProviderHook`
+//! The provider hook system: `HookContext`, the `ProviderHook`
 //! callbacks and the `HookManager` every provider carries.
 //!
 //! Hooks fire in registration order; a failing hook is logged and never stops the others or
-//! the request. Python's built-in hooks (logging, metrics, dump, usage tracking, diagnostics)
-//! are ported with their consumers; task-scoped hooks are [`HookManager::scoped`].
+//! the request. The built-in hooks (logging, metrics, dump, usage tracking, diagnostics) live
+//! with their consumers; task-scoped hooks are [`HookManager::scoped`].
 
 use crate::error::ProviderError;
 use crate::provider::BoxFuture;
@@ -21,10 +21,9 @@ pub struct HookContext {
     /// The provider-specific request (`format_request`'s dict).
     pub request_json: Option<JsonMap>,
     pub response: Option<ProviderResponse>,
-    /// The error, as the provider raises it. Python passes the raw exception, which for an
-    /// accidental failure in a stream is, say, a `JSONDecodeError`; here it is already the
-    /// `ProviderConnectionError` Python turns it into. No hook in the snapshot reads more than
-    /// `retry_attempt` from an error context except the never-enabled `DumpHook`.
+    /// The error, as the provider reports it; malformed stream data is already a connection
+    /// error here. No hook reads more than `retry_attempt` from an error context except the
+    /// never-enabled `DumpHook`.
     pub error: Option<ProviderError>,
     pub duration_ms: f64,
     pub http_status: Option<u16>,
@@ -34,8 +33,8 @@ pub struct HookContext {
     pub stream: bool,
 }
 
-/// `ProviderHook`: implement any of the three callbacks. An `Err` is a hook failure, logged as
-/// Python logs an exception from a hook.
+/// `ProviderHook`: implement any of the three callbacks. An `Err` is a hook failure, which is
+/// logged.
 pub trait ProviderHook: Send + Sync {
     /// The hook's class name, for the failure warning.
     fn name(&self) -> &str;
@@ -72,8 +71,7 @@ pub trait ProviderHook: Send + Sync {
 pub type LateUsageListener = Arc<dyn Fn(&ProviderResponse) + Send + Sync>;
 
 tokio::task_local! {
-    /// `HookManager._scoped_hooks`: each manager's task-local hooks, by manager identity. A
-    /// Python `ContextVar` per manager; one task-local list here, keyed by [`HookManager`] id.
+    /// Each manager's task-local hooks: one task-local list, keyed by [`HookManager`] id.
     static SCOPED_HOOKS: Vec<(u64, Arc<dyn ProviderHook>)>;
 }
 
@@ -179,7 +177,7 @@ impl HookManager {
     }
 
     /// `with hooks.scoped(hook):`: run `future` with `hook` observing this manager's calls made
-    /// from the current task (Python's `ContextVar`; a task spawned inside does not inherit it).
+    /// from the current task (a task spawned inside does not inherit it).
     pub async fn scoped<F: std::future::Future>(&self, hook: Arc<dyn ProviderHook>, future: F) -> F::Output {
         let mut scoped = SCOPED_HOOKS.try_with(Clone::clone).unwrap_or_default();
         scoped.push((self.id, hook));
@@ -206,7 +204,7 @@ impl HookManager {
     }
 
     async fn fire(&self, callback: Callback, context: &HookContext) {
-        // Registered hooks first, then the task's scoped ones (`_fire_scoped`).
+        // Registered hooks first, then the task's scoped ones.
         let mut hooks = self.hooks();
         hooks.extend(self.scoped_hooks());
         for hook in hooks {
@@ -221,17 +219,17 @@ impl HookManager {
         }
     }
 
-    /// `fire_on_request(ctx)`.
+    /// Runs every hook's `on_request`.
     pub async fn fire_on_request(&self, context: &HookContext) {
         self.fire(Callback::Request, context).await;
     }
 
-    /// `fire_on_response(ctx)`.
+    /// Runs every hook's `on_response`.
     pub async fn fire_on_response(&self, context: &HookContext) {
         self.fire(Callback::Response, context).await;
     }
 
-    /// `fire_on_error(ctx)`.
+    /// Runs every hook's `on_error`.
     pub async fn fire_on_error(&self, context: &HookContext) {
         self.fire(Callback::Error, context).await;
     }

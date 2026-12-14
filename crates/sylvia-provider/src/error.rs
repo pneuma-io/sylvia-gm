@@ -1,9 +1,9 @@
-//! The provider error hierarchy, from `provider/_exceptions.py`.
+//! The provider errors.
 //!
-//! Python models these as exception classes with single inheritance, and callers branch with
-//! `isinstance`. Rust keeps one error type with a [`ErrorKind`] naming the concrete class;
-//! [`ProviderError::is`] answers `isinstance` by walking the same class tree. The message is
-//! `str(error)` and is behaviour: it is copied byte for byte and never reworded.
+//! The kinds form a tree with single inheritance (a stale connection is a timeout), and callers
+//! ask whether an error is of a kind or below it. One error type carries an [`ErrorKind`] naming
+//! the concrete kind; [`ProviderError::is`] walks the tree. The message is behaviour: it is
+//! copied byte for byte and never reworded.
 
 use sylvia_base::Json;
 
@@ -20,7 +20,7 @@ pub enum ErrorCategory {
 }
 
 impl ErrorCategory {
-    /// The enum's Python value.
+    /// The category's stored name.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::RateLimit => "rate_limit",
@@ -34,24 +34,24 @@ impl ErrorCategory {
     }
 }
 
-/// The concrete Python exception class.
+/// The concrete kind of a provider error; each has the class name diagnostics record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ErrorKind {
     /// `ProviderError` itself.
     Provider,
-    /// `AuthenticationError`.
+    /// Credentials were refused (`AuthenticationError`).
     Authentication,
-    /// `RateLimitError`.
+    /// Too many requests (`RateLimitError`).
     RateLimit,
-    /// `ModelNotFoundError`.
+    /// The model doesn't exist at the endpoint (`ModelNotFoundError`).
     ModelNotFound,
-    /// `ProviderTimeoutError`.
+    /// The request timed out (`ProviderTimeoutError`).
     Timeout,
     /// `StaleConnectionError` (a `ProviderTimeoutError`).
     StaleConnection,
-    /// `ProviderConnectionError`.
+    /// The connection failed (`ProviderConnectionError`).
     Connection,
-    /// `InvalidResponseError`.
+    /// The response can't be used (`InvalidResponseError`).
     InvalidResponse,
     /// `ProviderRefusalError` (an `InvalidResponseError`).
     Refusal,
@@ -65,24 +65,24 @@ pub enum ErrorKind {
     IncompleteStream,
     /// `InvalidToolArgumentsError` (an `InvalidResponseError`).
     InvalidToolArguments,
-    /// `TokenLimitError`.
+    /// The request doesn't fit the model's context (`TokenLimitError`).
     TokenLimit,
     /// `ContextCompactionRequiredError` (a `TokenLimitError`).
     ContextCompactionRequired,
-    /// `ProviderOutputLimitError`.
+    /// The reply reached its output limit (`ProviderOutputLimitError`).
     OutputLimit,
     /// `ProviderContinuationRequiredError` (a `ProviderOutputLimitError`).
     ContinuationRequired,
-    /// `ProviderUnavailableError`.
+    /// The provider is down or overloaded (`ProviderUnavailableError`).
     Unavailable,
     /// `ModelCapacityError` (a `ProviderUnavailableError`).
     ModelCapacity,
-    /// Not a `ProviderError`: a plain Python exception that escapes the provider unconverted
-    /// (for example `TypeError` from an unknown request keyword in the streaming path). The owner
-    /// answers it with `internal_error`. It is outside the class tree: `is(Provider)` is false.
+    /// Not a `ProviderError`: a failure inside the provider itself (for example an unknown
+    /// request keyword in the streaming path). The owner answers it with `internal_error`. It is
+    /// outside the class tree: `is(Provider)` is false.
     Internal,
     /// Not a `ProviderError`: `asyncio.CancelledError`, raised inside provider work once its
-    /// control was cancelled (the working context's `_check_cancelled`). Outside the class
+    /// control was cancelled (the working context's cancellation check). Outside the class
     /// tree, as [`ErrorKind::Internal`] is.
     Cancelled,
 }
@@ -112,7 +112,7 @@ impl ErrorKind {
         Self::ModelCapacity,
     ];
 
-    /// The Python class name (`type(error).__name__`), which the owner records in diagnostics.
+    /// The class name the owner records in diagnostics.
     pub fn class_name(self) -> &'static str {
         match self {
             Self::Provider => "ProviderError",
@@ -140,7 +140,7 @@ impl ErrorKind {
         }
     }
 
-    /// The Python base class, or `None` for `ProviderError`.
+    /// The parent kind, or `None` for `ProviderError`.
     pub fn parent(self) -> Option<ErrorKind> {
         match self {
             Self::Provider | Self::Internal | Self::Cancelled => None,
@@ -158,7 +158,7 @@ impl ErrorKind {
         }
     }
 
-    /// `issubclass(self, other)`.
+    /// Whether this kind is `other` or below it.
     pub fn is_a(self, other: ErrorKind) -> bool {
         let mut current = Some(self);
         while let Some(kind) = current {
@@ -173,8 +173,8 @@ impl ErrorKind {
     /// The class attribute `category`, inherited where a subclass does not set its own.
     pub fn category(self) -> ErrorCategory {
         match self {
-            // `Internal` and `Cancelled` have no category in Python; they never reach retry or
-            // category checks.
+            // `Internal` and `Cancelled` have no category of their own; they never reach retry
+            // or category checks.
             Self::Provider
             | Self::Connection
             | Self::Unavailable
@@ -212,13 +212,13 @@ pub struct Continuation {
     pub native_parts: Json,
 }
 
-/// One provider failure: the class, `str(error)` and the attributes Python attaches.
+/// One provider failure: its kind, its message and the details a kind carries.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[error("{message}")]
 pub struct ProviderError {
-    /// The concrete Python class.
+    /// The concrete kind.
     pub kind: ErrorKind,
-    /// `str(error)`.
+    /// The message, as shown.
     pub message: String,
     /// `retry_after` for `RateLimitError` and `ProviderConnectionError`; `None` elsewhere.
     pub retry_after: Option<f64>,
@@ -228,7 +228,7 @@ pub struct ProviderError {
     pub continuation: Option<Continuation>,
     /// Set by a provider whose base URL is a model server on this machine or its local network
     /// ([`crate::endpoints::local_server`]), so a connection failure can suggest checking that
-    /// the server is running (#261). Not in Python, which gave everyone that advice.
+    /// the server is running. Other providers don't get that advice.
     pub local_server: bool,
     /// A connection failure because the network or the server's name was unreachable
     /// (a transport's `Unreachable` failure).
@@ -254,27 +254,27 @@ impl ProviderError {
         Self { local_server: true, ..self }
     }
 
-    /// `isinstance(error, kind)`.
+    /// Whether the error is of `kind` or below it.
     pub fn is(&self, kind: ErrorKind) -> bool {
         self.kind.is_a(kind)
     }
 
-    /// `error.category`.
+    /// The error's category.
     pub fn category(&self) -> ErrorCategory {
         self.kind.category()
     }
 
-    /// `RateLimitError(message, retry_after)`.
+    /// A rate-limit error, with the seconds to wait when the provider said.
     pub fn rate_limit(message: impl Into<String>, retry_after: Option<f64>) -> Self {
         Self { retry_after, ..Self::new(ErrorKind::RateLimit, message) }
     }
 
-    /// `ProviderConnectionError(message, retry_after=...)`.
+    /// A connection error, with the seconds to wait when the provider said.
     pub fn connection(message: impl Into<String>, retry_after: Option<f64>) -> Self {
         Self { retry_after, ..Self::new(ErrorKind::Connection, message) }
     }
 
-    /// `ProviderContinuationRequiredError(message, continuation_token=..., native_parts=...)`.
+    /// An output limit the provider can continue past, with what the continuation needs.
     pub fn continuation_required(
         message: impl Into<String>,
         continuation_token: impl Into<String>,

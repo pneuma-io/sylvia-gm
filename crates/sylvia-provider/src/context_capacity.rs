@@ -1,9 +1,9 @@
-//! `provider/_context_capacity.py`: model context capacity, keeping a model's maximum, a
+//! Model context capacity, keeping a model's maximum, a
 //! runtime's limit and a user's cap apart.
 
 use sylvia_base::{Json, JsonMap};
 
-/// `CONTEXT_CAPACITY_SOURCES`.
+/// The names a capacity's source may have.
 pub const CONTEXT_CAPACITY_SOURCES: [&str; 6] = [
     "runtime_reported",
     "user_configured",
@@ -13,7 +13,7 @@ pub const CONTEXT_CAPACITY_SOURCES: [&str; 6] = [
     "unknown",
 ];
 
-/// `_source(value, fallback=...)`: a known source name, else the fallback.
+/// A known source name, else the fallback.
 fn source<'a>(value: Option<&'a str>, fallback: &'a str) -> &'a str {
     match value {
         Some(value) if CONTEXT_CAPACITY_SOURCES.contains(&value) => value,
@@ -21,7 +21,7 @@ fn source<'a>(value: Option<&'a str>, fallback: &'a str) -> &'a str {
     }
 }
 
-/// `ResolvedContextCapacity`.
+/// A model's resolved context capacity and where each figure came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedContextCapacity {
     pub declared_context_window: Option<i64>,
@@ -38,7 +38,7 @@ pub struct ResolvedContextCapacity {
     pub configured_declared_mismatch: bool,
 }
 
-/// The inputs of `resolve_context_capacity`, each defaulting as in Python.
+/// The inputs of `resolve_context_capacity`; each may be left out.
 #[derive(Debug, Clone, Default)]
 pub struct CapacityInputs<'a> {
     pub declared_context_window: Option<i64>,

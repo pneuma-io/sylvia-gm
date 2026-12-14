@@ -1,6 +1,4 @@
-//! Compare the model catalogue and settings with vectors written by the frozen Python reference.
-//!
-//! Regenerate with `tests/vectors/generate_model_settings_vectors.py` (needs the snapshot's Python).
+//! Compare the model catalogue and settings with 0.4.1's recordings.
 
 use serde_json::{json, Map, Value as J};
 use std::sync::{Arc, Mutex};
@@ -87,7 +85,7 @@ fn speed_list(options: &Option<Vec<SpeedOption>>) -> J {
         .map_or(J::Null, |options| J::Array(options.iter().map(SpeedOption::projection).collect()))
 }
 
-/// One `ModelInfo` field as Python's `getattr` shows it.
+/// One `ModelInfo` field as the recordings show it.
 fn model_field(model: &ModelInfo, name: &str) -> J {
     let int = |value: Option<i64>| value.map_or(J::Null, J::from);
     let flag = |value: Option<bool>| value.map_or(J::Null, J::Bool);
@@ -145,7 +143,7 @@ fn the_catalogue_matches_python() {
     let actual = build_catalog();
     assert_eq!(actual.len(), expected.len());
     for (model, record) in actual.iter().zip(expected) {
-        // Every Python field has a Rust counterpart.
+        // Every recorded field has a counterpart.
         assert_eq!(record.as_object().unwrap().len(), 34, "{record}");
         let got = record_like(model, record);
         assert!(same(&got, record), "{}\n  expected {record}\n  got      {got}", model.id);
@@ -355,8 +353,8 @@ fn pairs(value: &J) -> Vec<(String, String)> {
         .collect()
 }
 
-/// OpenCode's `User-Agent` names the running version; the vectors were recorded from the Python
-/// reference, whose version is 0.4.1 (`sylvia_gm.__version__`). Only that exact value is mapped.
+/// OpenCode's `User-Agent` names the running version; the vectors were recorded from 0.4.1. Only
+/// that exact value is mapped.
 fn reference_user_agent(headers: Vec<(String, String)>) -> Vec<(String, String)> {
     let running = format!("Sylvia-GM/{}", env!("CARGO_PKG_VERSION"));
     headers
@@ -390,7 +388,7 @@ fn request_metadata_matches_python() {
         vec![("x-opencode-session".to_owned(), "S".to_owned()), ("User-Agent".to_owned(), "U".to_owned())];
     for case in vectors["with_protocol_headers"].as_array().unwrap() {
         let result = with_protocol_headers(case["options"].as_object().unwrap(), &protocol);
-        // Differences row VPR3 (#628): Python sent a header that isn't text as its `str()`
+        // VPR3: 0.4.1 sent a header that isn't text in its own text form
         // (`True`, `None`, `[1, 'x']`); now `null` is not sent and the rest are JSON.
         let mut expected = case["result"].clone();
         if let (Some(configured), Some(headers)) =

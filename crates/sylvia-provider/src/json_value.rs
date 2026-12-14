@@ -1,4 +1,4 @@
-//! Typed reads of the JSON values providers send and Sylvia builds (#628): text is text, a flag
+//! Typed reads of the JSON values providers send and Sylvia builds: text is text, a flag
 //! is `true`, and a value of another type is not taken as one by accident.
 
 use sylvia_base::Json;
@@ -24,7 +24,7 @@ pub fn nonempty_text(value: Option<&Json>) -> Option<&str> {
 }
 
 /// Whether a value is there: anything but a missing value, `null`, `false`, empty text, or an
-/// empty list or object. (Python's truthiness also took `0` as unset.)
+/// empty list or object. `0` is set.
 pub fn is_set(value: Option<&Json>) -> bool {
     match value {
         None | Some(Json::Null | Json::Bool(false)) => false,
@@ -51,7 +51,7 @@ pub fn nonempty_object(value: Option<&Json>) -> Option<&sylvia_base::JsonMap> {
 }
 
 /// The items of a list; nothing for `null` or a missing value. `Err` with the value's JSON type
-/// for anything else, where Python iterated a dict's keys or a string's characters.
+/// for anything else.
 pub fn list_items(value: Option<&Json>) -> Result<&[Json], &'static str> {
     match value {
         None | Some(Json::Null) => Ok(&[]),
@@ -61,7 +61,7 @@ pub fn list_items(value: Option<&Json>) -> Result<&[Json], &'static str> {
 }
 
 /// A value without the shape its reader needs: a provider reply, or one of Sylvia's own messages,
-/// that is not what the code reading it expects (#628). It never reaches players: every caller
+/// that is not what the code reading it expects. It never reaches players: every caller
 /// turns it into one of the fixed provider sentences. The text names the JSON types involved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Malformed(pub String);
@@ -73,10 +73,10 @@ impl Malformed {
     }
 }
 
-/// The refusal for a provider usage count outside the 64-bit range (`differences.md` row 7).
+/// The refusal for a provider usage count outside the 64-bit range.
 pub const COUNT_OVERFLOW: &str = "Provider usage count is outside the supported integer range";
 
-/// A provider's usage count where a missing one counts as none (#628, row VPR10): `null` or a
+/// A provider's usage count where a missing one counts as none (VPR10): `null` or a
 /// missing value is 0, an integer is itself, a finite float is cut to its whole part (`3.9` is 3),
 /// and text of ASCII digits (`"12"`) is that number. Anything else is refused: a boolean, other
 /// text, a list or object, an infinite float, or a count outside 64 bits ([`COUNT_OVERFLOW`]).

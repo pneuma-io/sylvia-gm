@@ -1,7 +1,7 @@
-//! Python test audit (lane 4): `test_protected_provider_settings.py`'s Linux key-file tests,
-//! ported (Linux only, as the Python tests are). Each test seals with its own disposable key in a
-//! state folder it creates (`KeyFile::in_state_folder`), so no real key is read or written; the
-//! one test of the `XDG_STATE_HOME` rule points the environment at its own temporary folders.
+//! The Linux key file in 0.4.1's test situations (Linux only). Each test seals with its own
+//! disposable key in a state folder it creates (`KeyFile::in_state_folder`), so no real key is read
+//! or written; the one test of the `XDG_STATE_HOME` rule points the environment at its own
+//! temporary folders.
 #![cfg(target_os = "linux")]
 
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -22,7 +22,7 @@ fn root(name: &str) -> PathBuf {
     path
 }
 
-/// The Python fixture `key_state`: a missing state folder, its key folder and key file.
+/// A missing state folder, its key folder and key file.
 fn key_state(root: &Path) -> (KeyFile, PathBuf, PathBuf) {
     let state = root.join("state");
     let folder = state.join("sylvia-gm");
@@ -56,7 +56,7 @@ fn with_data(envelope: &Data, data: &str) -> Data {
     )
 }
 
-/// Python's `_snapshot`: mode, inode, links, size, modification time and content.
+/// A file's mode, inode, links, size, modification time and content.
 fn snapshot(path: &Path) -> (u32, u64, u64, u64, i64, i64, Vec<String>, Vec<u8>) {
     let status = std::fs::symlink_metadata(path).unwrap();
     let (listing, content) = if status.file_type().is_symlink() {

@@ -1,6 +1,5 @@
-//! Compare the provider settings writes with vectors written by the frozen Python reference.
+//! Compare the provider settings writes with 0.4.1's recordings.
 //!
-//! Regenerate with `tests/vectors/generate_writes_vectors.py` (needs the snapshot's Python).
 //! Credentials are disposable test values under a deterministic fake seal, and every settings
 //! file is written in a temporary folder the test creates and deletes.
 
@@ -176,9 +175,9 @@ fn settings_writes_match_python() {
                 actual["file"] = std::fs::read_to_string(&path).map_or(J::Null, J::String);
             }
             let actual = token(actual);
-            // Differences row VPR5 (#628): a model name of `0`, `false` or a list is given, so the
-            // name check refuses it; Python's `if model_name` used the model id instead. Python's
-            // file is put back so the case's later steps start where Python's did.
+            // VPR5: a model name of `0`, `false` or a list is given, so the
+            // name check refuses it; 0.4.1 used the model id instead. The recorded file is put
+            // back so the case's later steps start where 0.4.1's did.
             let name = &step["op"]["params"]["model_name"];
             if matches!(name, J::Number(_) | J::Bool(_) | J::Array(_))
                 && step.get("value").is_some()
