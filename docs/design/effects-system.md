@@ -64,15 +64,18 @@ target. With **Off**, nothing is drawn; sounds follow their own volume and mute.
 ## 3. Decisions for Daniel
 
 1. **No Ruleset campaigns.** They have no combat map, so there is nothing to draw spells or shots
-   on. *Proposal: no effects for No Ruleset campaigns in 0.5.* If wanted later, a GM tool could
-   ask for a small fixed set of cues on the Party panel's portraits ("hurt", "healed", "charmed");
-   that would change what the GM is sent and needs its own design.
+   on. **Decided on 14 Dec: no effects for No Ruleset campaigns in 0.5.** Effects come only from
+   a Ruleset that requires `effects.v1`. If wanted later, a GM tool could ask for a small fixed
+   set of cues on the Party panel's portraits ("hurt", "healed", "charmed"); that would change
+   what the GM is sent and needs its own design.
 2. **Sounds.** The format takes either kind of sound (section 8), so this is only a content
    choice. Synthesized sounds are made in the app from a few tones and noise: no files, nothing to
    license, but they sound plain. Recorded sounds are short CC0 or CC BY files (for example from
    Freesound) carried in the package with each file's source and licence, credited in the app's
-   notices; they sound better and each file has to be chosen and checked. The published reel used
-   recorded sounds. Which should SRD Lite's and TD's effects use in 0.5?
+   notices; they sound better and each file has to be chosen and checked. **Decided on 14 Dec:
+   recorded sounds**, chosen for quality, each with its source and licence in
+   `ui/sounds/sources.json`. The synthesized form stays in the format for tests and for Rulesets
+   that want it.
 3. **The look.** After the four spells exist in the real app, Daniel sees captures and accepts
    or corrects the look before the rest of the roster is made (section 13, PR 5).
 
@@ -164,7 +167,7 @@ already an ordinary key in Ruleset data, such as a condition level's text):
     point: '{area_origin}'         # optional map point (a Fireball's centre, where a thrown flask landed)
     aim_point: '{_aim_point}'      # optional: where it was aimed, when it landed elsewhere
     area: '{_cast_area}'           # optional: the same area object the mechanic queried with,
-                                   #   or {shape: cells, cells: [[x, y], ...]}; optional bands: [radius, ...]
+                                   #   or {kind: cells, cells: [[x, y], ...]}; optional bands: [radius, ...]
     area_clip: line_of_effect      # optional: draw only what the area reaches from its origin
     segment: '{_border_id}'        # optional: a geometry id, such as a wall section or a door
     moves: '{_pushed}'             # optional: [{id, from}], tokens moved by the mechanic
@@ -191,11 +194,11 @@ failure never undoes the mechanic. It:
    admitted as cells inside the map on its grid (at most 1,024); `bands` are up to four radii
    inside a sphere or cylinder, each smaller than the last. With `area_clip: line_of_effect` the
    engine works out the area's reach from its origin past the scene's player-known blocking
-   geometry (a fan of rays through the compiled scene, at most 256 points) and records it as a
-   polygon in the area, so a blast in a corridor stops at its walls and the drawing never shows
+   geometry (a fan of rays through the compiled scene, at most 256 points; spheres, cylinders and
+   cones, whose areas spread from a point) and records it as a polygon in the area, so a blast in a corridor stops at its walls and the drawing never shows
    a wall the player doesn't know about. The other anchors are admitted the same way:
-   - `segment` names a geometry the player knows; the engine records its footprint's long edge
-     as two points;
+   - `segment` names a geometry the player knows; the engine records the long edge of its box,
+     through the middle of its short side, as two points;
    - `aim_point` is admitted like `point`;
    - each of `moves` names a visible entity; its new position is read from the snapshot and its
      old one is `from`, so the event holds both ends of a shove, a pull or a slide;
@@ -205,13 +208,37 @@ failure never undoes the mechanic. It:
    round use the same rule;
 5. applies the player-known boundary to everything it records: a target the player can't see is
    dropped, a source the player can't see is left out (a hidden caster's spell shows only its
-   arrival), a path whose aim target is hidden is dropped, and `params` are read only from the
-   action's published result (section 7);
-6. records a typed `EffectEvent` on the committed action. A step whose request is invalid
-   records nothing and marks the action's effects `unavailable`, which the map already reports
-   ("Some effects are unavailable. The action result is saved.").
+   arrival), a path whose source, aim or any contact is hidden is dropped, a segment or move the
+   player can't see is dropped, and `params` are read only from the action's published result
+   (section 7);
+6. records a typed `EffectEvent` on the committed action. A step about nothing the player can
+   see records nothing and marks nothing, so what reaches the page is the same as for an action
+   with no such step: an `unavailable` mark would tell the player that something hidden
+   happened. A step whose request is invalid (an unknown id, an area or point off the map, a
+   malformed field, a recipe that is not a name) records nothing and marks the action's effects
+   `unavailable`, which the map already reports ("Some effects are unavailable. The action
+   result is saved."). The Ruleset check reports a literal `recipe` that is not a recipe name
+   (1 to 64 of `a-z`, `0-9`, `_`, `.` and `-`) when the Ruleset is built, and, once the recipe
+   file exists, a literal recipe the file doesn't define; a templated name is checked when it
+   runs.
 
-At most 256 events per action, as for shots today.
+**Limits**, each a bound on what one Ruleset step may hand the page, not on play:
+
+| Limit | Value | Over it | Why |
+| --- | --- | --- | --- |
+| Events per action | 256 | the step is invalid | the shot projection's bound since 0.4.1; a ten-round burst is 10 |
+| Targets and moves per event | 64 each | the first 64 the player can see are kept | one draw per target; a Fireball over a crowd still shows |
+| Params per event | 8 | the step is refused by the Ruleset check, the rest ignored at run time | params choose looks (section 7); 8 is more than any recipe reads |
+| Param text | 32 characters | that param is left out | a damage type or a kind, never prose |
+| `delay_ms` | 0 to 60,000 | the step is invalid | a minute at the slowest fire rate; anything longer is a mistake |
+| Cells per area | 1,024 | the step is invalid | a 32 by 32 patch, the scene's own cell-set zone limit |
+| Bands per area | 4 | the step is invalid | rings inside a blast; more can't be told apart |
+| `intensity` | 1 to 4 | the step is invalid | a degree the recipe scales by |
+| Reach points | 64 for a whole turn, at least 8 for a cone | | a smooth outline at the map's sizes |
+
+None of these can stop or refuse a player: a step past one shows less, never blocks the action,
+which is why they live here and not in the harness limits register (the same as the shot
+projection's bound).
 
 ### The event
 
@@ -399,8 +426,8 @@ palettes, 64 sounds, 512 recipes and 128 lasting entries; a recipe has 1 to 16 s
 ### Lasting looks
 
 `ui/effects.json` has one more table, `lasting`, saying how the map draws the zones and links
-saved in the scene. Each entry picks the scene's player display `kind`, then a component, a
-style and a palette, with a look per display `state`:
+saved in the scene. Each entry picks a `kind` (a zone's player display `kind`, or a link's own
+`kind`), then a component, a style and a palette, with a look per `state`:
 
 ```json
 "lasting": {
@@ -411,11 +438,13 @@ style and a palette, with a look per display `state`:
 }
 ```
 
-A zone drawn this way is any shape the scene admits. A link is an entity whose player display
-names another entity the player knows (`link`, an entity id, with the link's `kind` and
-`state`). Both of those, a cell-set zone shape and the display's `link`, are additions to the
-spatial scene format, which the Spatial lane owns; this note asks for them and doesn't define
-them (section 11). A kind with no entry is drawn as the map draws zones today.
+A zone drawn this way is any shape the scene admits, a set of cells included
+(`{"kind": "cells", "cells": [...], "elevation", "height"}`, #934). A link is one entry of an
+entity's player display `links` (`[{"to": "<entity id>", "kind": "hex", "state": "steady"}]`,
+at most eight, #935), drawn from the entity holding it to `to`; the player-known view drops a
+link whose `to` the player doesn't know. Both are spatial scene format additions owned by the
+Spatial lane, which agreed these shapes with this lane. A kind with no entry is drawn as the
+map draws zones today.
 
 ### Prop drawings: `ui/props/*.svg`
 
@@ -514,6 +543,12 @@ time, projection to the map) to SVG markup, with its moving and still forms. `pr
 its tracks with the Web Animations API on the prop drawing's named parts. Nothing in either file
 names a Ruleset, a spell or a weapon.
 
+Effects reach the screen from one place: `startPendingEffects` in `panel-host.js`, which hands an
+action's records to `effect-playback.js`. Every instance's start time counts from that moment,
+not from when the action committed, so holding the release holds the whole effect with its
+timing intact. When the GM's response reaches the player in beats (#956), the effect is released
+with its beat there and nowhere else; panel windows draw what the main window released.
+
 ### Rendering and cost
 
 - **Drawn in the map's existing effect overlay,** the SVG layer in map coordinates that tracers
@@ -608,7 +643,7 @@ private material goes into a public PR beyond generic component and style names)
 - a marker where something was last seen is part of the player-known view itself (above).
 
 These go to the Spatial lane and the TD thread, as do the two scene additions above (cell-set
-zones and the display's `link`). Until the scene has them, a cell-set area can still play as a
+zones and the display's `links`). Until the scene has them, a cell-set area can still play as a
 timed `area_burst` when it is set, and a link shows as a condition on each token.
 
 Until TD's package moves over, TD shows exactly what it shows now.
@@ -654,9 +689,22 @@ in, one lane at a time.
      shots playing through the built-in `shot_effect` recipe, with captures before and after.
 4. **Prop motion:** the `props` table, `ui/props/` admission (refused until then), the
    `prop_motion` component and the asset command; TD's weapon handling moves over when TD's
-   package arrives (section 11).
+   package arrives (section 11). With packaged sounds playing for the first time, one MP3 and one
+   WAV are played in a real Linux AppImage build and in the Windows build. A file that can't be
+   decoded plays as silence, so nothing else would show a missing decoder. A format that fails in
+   either build is fixed in the bundle or dropped from admission before any package ships it.
+   The Linux bundle carries only the GStreamer plugins in `MEDIA_PLUGINS` (`xtask/src/build.rs`),
+   and none of them reads WAV or MP3: PR 4 adds `wavparse`, `audioparsers` and `mpg123`, and the
+   release's third-party notices cover their libraries as they cover the bundled GStreamer ones.
+   Once `serde_path_to_error` is on main, the file check uses it, so an unknown style, component
+   or variant names its field and not only its step.
 5. **The four spells:** SRD Lite's first bump with the `play_effect` steps and four recipes; real
-   captures (video and stills) in the app; the cost measurement. **Stop for Daniel's look.**
+   captures (video and stills) in the app; the cost measurement. A test checks that every literal
+   `play_effect` recipe in a shipped Ruleset's runtime is in its `ui/effects.json`, as the
+   Builder source check does for a new Ruleset. Builder's BUILD RULESET skill gains the format
+   (palettes, sounds, recipes, steps, components, anchors and styles, with one example), so Builder
+   writes an `effects` section from the guide and not by trial against refusals. **Stop for
+   Daniel's look.**
 6. **The roster:** the second SRD Lite bump with recipes for every spell with a visible result,
    grouped by shape and damage type; then TD's remaining effects as the TD thread's package
    provides them.

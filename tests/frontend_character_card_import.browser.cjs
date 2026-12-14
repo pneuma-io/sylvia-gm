@@ -8,7 +8,7 @@ test('card preview is escaped, explicit, guarded against duplicate clicks and re
  try {const page=await browser.newPage({viewport:{width:1280,height:900}});
  await page.route('https://sylvia-card.test/**',async route=>{
   const name=new URL(route.request().url()).pathname.slice(1)||'app.html';
-  if(!['app.html',...APP_PARTS,'app.css','panel-workspace.js','shot-playback.js','panel-host.js','assets/sylvia-portrait.png'].includes(name))return route.abort();
+  if(!['app.html',...APP_PARTS,'app.css','panel-workspace.js','effect-components.js', 'effect-playback.js','panel-host.js','assets/sylvia-portrait.png'].includes(name))return route.abort();
   const body=frontendFile(name,{init:false,expose:{cardTest:['state','wireControls','renderCharacterProfiles']}});
   await route.fulfill({body,contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html'});
  });
@@ -64,7 +64,7 @@ test('campaign picker and rendered Ready summary use the package-friendly Lite n
   const page=await browser.newPage({viewport:{width:1280,height:900}});
   await page.route('https://sylvia-setup-name.test/**',async route=>{
    const name=new URL(route.request().url()).pathname.slice(1)||'app.html';
-   if(!['app.html',...APP_PARTS,'app.css','panel-workspace.js','shot-playback.js','panel-host.js','campaign-plan-browser.js','assets/sylvia-portrait.png'].includes(name))return route.abort();
+   if(!['app.html',...APP_PARTS,'app.css','panel-workspace.js','effect-components.js', 'effect-playback.js','panel-host.js','campaign-plan-browser.js','assets/sylvia-portrait.png'].includes(name))return route.abort();
    const body=frontendFile(name,{init:false,expose:{setupNameTest:['state','showConstructionPanel','showConstructionStep','constructionReviewText']}});
    await route.fulfill({body,contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html'});
   });

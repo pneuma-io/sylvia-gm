@@ -190,10 +190,10 @@
     const settings = gamePanels().effects.preferences();
     return (
       `<details class="shot-controls"><summary>Effects</summary>` +
-      `<label>Visuals <select data-shot-visual aria-label="Shot visual effects">` +
+      `<label>Visuals <select data-shot-visual aria-label="Visual effects">` +
       [
-        ['motion', 'Moving tracers'],
-        ['static', 'Static lines'],
+        ['motion', 'Animated'],
+        ['static', 'Still cues'],
         ['off', 'Off'],
       ]
         .map(
@@ -2068,8 +2068,8 @@
     );
     const markup = gamePanels().markup(projection);
     applySidebarWidth();
-    const effectsNotice = projection?.shot_effects?.some((/** @type {JsonRecord} */ record) => record.unavailable)
-      ? '<p class="shot-effects-notice" role="status">Some shot effects are unavailable. The action result is saved.</p>'
+    const effectsNotice = projection?.effects?.some((/** @type {JsonRecord} */ record) => record.unavailable)
+      ? '<p class="shot-effects-notice" role="status">Some effects are unavailable. The action result is saved.</p>'
       : '';
     const pendingCommand = pendingPanelCommand();
     const recovery =

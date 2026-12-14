@@ -63,7 +63,7 @@ function harness(surface = networkSurface()) {
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     setTimeout, clearTimeout,
   };
-  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'],
+  runFrontend(context, { scripts: ['panel-workspace.js', 'effect-components.js', 'effect-playback.js', 'panel-host.js'],
     expose: { networkActorTest: ['state', 'ensureSessionActivity', 'panelMarkup', 'networkSelection',
       'renderRulesetPanelProjection', 'applyPanelSelection', 'panelActionCheckKey', 'updateModelSwitchButtons'] },
     inject: [['refreshSelectedCampaign', 'refreshSelectedCampaign = async () => {};'],

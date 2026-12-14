@@ -15,7 +15,7 @@ async function withPanel(failStartup, check, renderer = 'party') {
     page.on('pageerror', error => errors.push(error.stack));
     await page.route('https://sylvia-panel.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1);
-      if (!['panel.html', 'app.css', ...APP_PARTS, 'panel-workspace.js', 'shot-playback.js', 'panel-host.js', 'piece-table.js'].includes(name)) return route.abort();
+      if (!['panel.html', 'app.css', ...APP_PARTS, 'panel-workspace.js', 'effect-components.js', 'effect-playback.js', 'panel-host.js', 'piece-table.js'].includes(name)) return route.abort();
       await route.fulfill({ body: frontendFile(name),
         contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : 'text/html' });
     });
@@ -56,7 +56,7 @@ async function withPanel(failStartup, check, renderer = 'party') {
             presentation = {
               presentation_sequence: 1, busy: false, theme: 'slate',
               characterInspection: { campaignId: 'synthetic', rulesetId: 'fixture', id: 'asha', expanded: [] },
-              projection: { campaign_id: 'synthetic', ruleset_id: 'fixture', revision: 1, shot_effects: [], surfaces: [
+              projection: { campaign_id: 'synthetic', ruleset_id: 'fixture', revision: 1, effects: [], surfaces: [
                 { id: 'party', title: 'Party', renderer, actions: renderer === 'piece_table' ? [{
                   id: 'run', label: 'Run program', intent: 'activate', params: {},
                   bindings: {selected_piece: 'piece'}, available: true, checks_required: true,
@@ -131,7 +131,7 @@ test('detached inspection retains keyboard focus after the asynchronous owner pr
     await page.getByRole('button', { name: 'Inspecting Bram', exact: true }).focus();
     await page.evaluate(() => window.presentPanel({ characterInspection: {
       campaignId: 'synthetic', rulesetId: 'other-rules', id: 'bram', expanded: [],
-    }, projection: { campaign_id: 'synthetic', ruleset_id: 'other-rules', revision: 2, shot_effects: [], surfaces: [
+    }, projection: { campaign_id: 'synthetic', ruleset_id: 'other-rules', revision: 2, effects: [], surfaces: [
       { id: 'party', title: 'Party', renderer: 'party', actions: [], data: {
         participants: [{ id: 'bram', kind: 'character', data: { name: 'Bram' } }], entities: { bram: { hp: 10 } },
       } },

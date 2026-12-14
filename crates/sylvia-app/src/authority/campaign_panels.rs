@@ -9,8 +9,10 @@
 use super::actions::ActionError;
 use super::content_reads::{catalog_on, decision_scope_declaration, CatalogTool};
 use crate::common::rejected;
+use crate::effect_resolution::{resolve_action_effects, ActionResultParts, EffectDiagnostic};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, ActionStatus, LifecycleState, PackageRole, WriterRole};
+use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_BYTE_LIMIT, EFFECTS_PATH};
 use sylvia_domain::json_read::is_set;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::Renderer;
@@ -246,9 +248,26 @@ pub async fn campaign_panels(
     let live = Live { busy: store.lanes().work.count(campaign_id) != 0 };
     let transitioning = store.lanes().work.ensure_not_transitioning(campaign_id).err();
     let (campaign, after) = (campaign_id.to_owned(), after_revision.cloned());
-    let answer: StoreResult<Result<JsonMap, ActionError>> =
+    let answer: StoreResult<Result<(JsonMap, Vec<Json>), ActionError>> =
         store.call(move |store| Ok(panels_on(store, &campaign, after.as_ref(), &live, transitioning))).await;
-    answer?
+    let (panels, diagnostics) = answer??;
+    record_effect_diagnostics(store, &diagnostics);
+    Ok(panels)
+}
+
+/// Records each effect that can't play in the owner's safe mechanics diagnostics (the admin Full
+/// Audit page and its export), even when the player is told nothing. One already kept is not
+/// recorded again, so every panel read of the same action logs it once.
+pub fn record_effect_diagnostics(store: &StoreHandle, diagnostics: &[Json]) {
+    if diagnostics.is_empty() {
+        return;
+    }
+    let kept = store.narration().mechanics_diagnostics();
+    for diagnostic in diagnostics.iter().filter(|diagnostic| !kept.contains(diagnostic)) {
+        if let Some(diagnostic) = diagnostic.as_object() {
+            store.narration().record_mechanics_diagnostic(diagnostic.clone());
+        }
+    }
 }
 
 #[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
@@ -258,7 +277,7 @@ fn panels_on(
     after_revision: Option<&Json>,
     live: &Live,
     transitioning: Option<sylvia_store::StoreError>,
-) -> Result<JsonMap, ActionError> {
+) -> Result<(JsonMap, Vec<Json>), ActionError> {
     let query = DisplayQuery {
         actions_after_revision: after_revision.and_then(Json::as_i64),
         ..DisplayQuery::default()
@@ -428,25 +447,54 @@ fn panels_on(
             layout = Json::Object(parse_panel_layout(&bytes, &ui)?);
         }
     }
-    let shot_effects: Vec<Json> = snapshot
+    // The Ruleset's effect looks, read only when there is a new action to show. A file that no
+    // longer parses shows that action's effects as unavailable and never blocks the panels.
+    let new_actions: Vec<_> = snapshot
         .actions
         .iter()
         .filter(|action| {
             after.is_some_and(|after| action.resulting_revision > after)
                 && action.status == ActionStatus::Committed
-                && matches!(action.result.get("shot_effects"), Some(Json::Object(_)))
         })
-        .map(|action| {
-            let effects = action.result["shot_effects"].as_object().expect("checked");
-            serde_json::json!({
-                "action_id": action.action_id,
-                "revision": action.resulting_revision,
-                "shots": effects.get("shots").cloned().unwrap_or_else(|| Json::Array(Vec::new())),
-                "unavailable": effects.get("unavailable").cloned().unwrap_or(Json::Bool(false)),
+        .collect();
+    let mut effects_file = None;
+    if let Some(primary) = primary.filter(|_| !new_actions.is_empty()) {
+        let bytes = store.package_file_bytes(
+            primary.package_id(),
+            primary.version(),
+            primary.sha256(),
+            EFFECTS_PATH,
+            EFFECTS_BYTE_LIMIT as i64,
+        )?;
+        effects_file = bytes.and_then(|bytes| parse_effects_file(&bytes).ok());
+    }
+    let resolved: Vec<_> = new_actions
+        .iter()
+        .filter_map(|action| {
+            let parts = ActionResultParts {
+                effects: action.result.get("effects"),
+                shot_effects: action.result.get("shot_effects"),
+                result_card: action.result.get("result_card"),
+            };
+            resolve_action_effects(&action.action_id, action.resulting_revision, parts, effects_file.as_ref())
+        })
+        .collect();
+    let diagnostics = resolved
+        .iter()
+        .flat_map(|action| {
+            action.problems.iter().map(|problem| {
+                let diagnostic =
+                    EffectDiagnostic::new(&snapshot.state.campaign_id, &action.action_id, problem);
+                serde_json::to_value(diagnostic).expect("diagnostics serialize")
             })
         })
         .collect();
-    Ok(owned_payload(&serde_json::json!({
+    let effects: Vec<Json> = resolved
+        .iter()
+        .filter(|action| action.unavailable || !action.effects.is_empty())
+        .map(|action| serde_json::to_value(action).expect("effects serialize"))
+        .collect();
+    let panels = owned_payload(&serde_json::json!({
         "campaign_id": snapshot.state.campaign_id,
         "revision": revision,
         "direct_actions_available": actions_available,
@@ -455,6 +503,7 @@ fn panels_on(
         "player_control": control_scope.map_or(Json::Null, Json::Object),
         "response_action": response_action,
         "surfaces": Json::Array(linked_surfaces.into_iter().map(Json::Object).collect()),
-        "shot_effects": shot_effects,
-    }))?)
+        "effects": effects,
+    }))?;
+    Ok((panels, diagnostics))
 }

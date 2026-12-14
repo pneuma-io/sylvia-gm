@@ -51,7 +51,7 @@ test('coordinate Tab entry retains Map tools and focus only in the same campaign
     await page.route('https://map-tools.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
       if (!['app.html', ...APP_PARTS, 'app.css', 'panel-workspace.js', 'panel-host.js',
-          'shot-playback.js', 'assets/sylvia-portrait.png'].includes(name)) return route.abort();
+          'effect-components.js', 'effect-playback.js', 'assets/sylvia-portrait.png'].includes(name)) return route.abort();
       const body = frontendFile(name, { init: false,
         expose: { mapToolsTest: ['state', 'gamePanels', 'renderRulesetPanelProjection'] } });
       await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript'

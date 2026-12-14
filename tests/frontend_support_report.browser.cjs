@@ -21,7 +21,7 @@ test('Settings report previews exact text, cancels, saves, and keeps Full Audit 
       }
       const name = url.pathname.slice(1) || 'app.html';
       if (!['app.html', 'app.css', ...APP_PARTS, 'support-report.js', 'local-diagnostics.js', 'panel-workspace.js',
-        'shot-playback.js', 'panel-host.js', 'tile-faces.js', 'tile-table.js', 'piece-table.js',
+        'effect-components.js', 'effect-playback.js', 'panel-host.js', 'tile-faces.js', 'tile-table.js', 'piece-table.js',
         'campaign-plan-browser.js', 'dictation.js', 'tile-table.css'].includes(name)) return route.abort();
       const body = frontendFile(name, { init: false, expose: { reportTest: ['state', 'wireControls', 'openSettings'] },
         inject: [['controllers',

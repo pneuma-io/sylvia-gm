@@ -84,6 +84,7 @@ first") is also on this list. Claude Code and Codex queue the message instead (#
 | `MAX_SECONDS`, `MAX_LENGTH` | `sylvia-owner` `dictation/` | 120 s, 448 tokens | One dictation recording and its transcript |
 | `MAX_BYTES`, `MAX_UPLOAD_BYTES`, `MAX_UPLOAD_PARAMS_BYTES`, `OWNER_EXIT_TIMEOUT` | `sylvia-owner` `webui/mod.rs` | 64 MB, 48 MB, 16 KB, 15 s | Remote WebUI request sizes and shutdown |
 | `EFFECTS_READY_TIMEOUT_MS` | page `panel-host.js` | 2 s | Waiting for panel effects before showing a panel |
+| `FRAME_BUDGET` | page `effect-playback.js` | 600 elements | Drawing cost of one effects frame when many effects overlap. Every core shape is drawn; only particles and trails past the budget are dropped. Refuses nothing |
 
 The WebUI's login rate limit (5 a minute) and its 32 remote sessions are security bounds in
 `webui/host.rs`.

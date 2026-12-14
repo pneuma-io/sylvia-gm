@@ -760,8 +760,10 @@ fn literal_effect_recipes(value: &Py, recipes: &mut BTreeSet<String>) {
 fn check_effect_recipes(effects: Option<&[u8]>, runtime: &Py, package: &str) -> DomainResult<()> {
     let mut used = BTreeSet::new();
     literal_effect_recipes(runtime, &mut used);
-    let guidance = "Give the Ruleset an effects section with a recipe for every play_effect step \
-                    (docs/design/effects-system.md, section 8).";
+    let invalid = "Fix the named field of the effects section. It holds format 1 with palettes, sounds, \
+                   props and recipes; each recipe step names a component, an anchor and a style.";
+    let unknown = "Add a recipe with this name to the effects section's recipes, or change the play_effect \
+                   step to name a recipe the section has.";
     let recipes = match effects {
         Some(bytes) => {
             let file = parse_effects_file(bytes).map_err(|error| {
@@ -770,7 +772,7 @@ fn check_effect_recipes(effects: Option<&[u8]>, runtime: &Py, package: &str) -> 
                     "ruleset_source_effects_invalid",
                     "$.effects",
                     Some(package),
-                    Some(guidance),
+                    Some(invalid),
                 )
             })?;
             file.recipes.into_keys().collect()
@@ -783,7 +785,7 @@ fn check_effect_recipes(effects: Option<&[u8]>, runtime: &Py, package: &str) -> 
             "ruleset_source_effect_recipe_unknown",
             "$.effects.recipes",
             Some(package),
-            Some(guidance),
+            Some(unknown),
         )),
         None => Ok(()),
     }

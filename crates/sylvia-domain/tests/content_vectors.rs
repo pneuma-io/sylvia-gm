@@ -127,7 +127,7 @@ fn catalogue_matches_python_bytes() {
     const CHANGED: [(&str, &str, &str); 5] = [
         (
             "package_runtime",
-            "3348c2ab6e860580488206383ccd4c1306df23dd4b9e614969ed4ab0cfa0c5d7",
+            "9312c0fefad05ee7c0d79fdc11c018001e5aa74ce09db43360ee0d5826f4305f",
             "VD11: a runtime may declare action_guarantees (#291); VD13: the play_effect step (#917)",
         ),
         (

@@ -35,7 +35,7 @@ function harness({ confirmationRequired = true } = {}) {
   context.setTimeout ||= setTimeout;
   context.clearTimeout ||= clearTimeout;
   context.window.innerWidth = 1400;
-  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'],
+  runFrontend(context, { scripts: ['panel-workspace.js', 'effect-components.js', 'effect-playback.js', 'panel-host.js'],
     expose: { resultCardTest: ['state', 'ensureSessionActivity', 'wireResultCardActions',
       'rulesetCardMarkup', 'toolPresentation'] },
     inject: [['refreshSelectedCampaign', 'refreshSelectedCampaign = async () => {};'],

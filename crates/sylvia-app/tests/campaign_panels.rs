@@ -68,6 +68,19 @@ fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
         .collect()
 }
 
+/// The panels answer resolved effect instances under `effects`. The recorded answers name that
+/// list `shot_effects` and every one is empty, so only the key's name differs.
+fn with_effects(outcome: &Json) -> Json {
+    let mut outcome = outcome.clone();
+    if let Some(answer) = outcome.get_mut("ok").and_then(Json::as_object_mut) {
+        if let Some(recorded) = answer.remove("shot_effects") {
+            assert_eq!(recorded, json!([]), "a recorded panel answer played shots");
+            answer.insert("effects".into(), recorded);
+        }
+    }
+    outcome
+}
+
 async fn run(store: &StoreHandle, step: &Json) -> Result<Json, ActionError> {
     let campaign = step["campaign"].as_str().unwrap_or("campaign");
     let _held = match step["holding"].as_str() {
@@ -108,7 +121,7 @@ async fn panels_answer_as_pythons_owner() {
                 Ok(value) => json!({"ok": value}),
                 Err(error) => failure(error),
             };
-            if let Some(difference) = json_difference(&got, &item["outcome"]) {
+            if let Some(difference) = json_difference(&got, &with_effects(&item["outcome"])) {
                 failures.push(format!("{name} #{index} {}: {difference}", item["step"]));
             }
         }

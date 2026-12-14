@@ -35,7 +35,7 @@ test('Reload queues the planned declared steps once and keeps the granular actio
       const character = JSON.parse(JSON.stringify(fixture.character));
       // Vesper holds the projected spent manual rifle with a fuller spare: magazine change, then cycle.
       character.data.entities.vesper.weapon = { ...character.data.entities.hostile_alpha.weapon, magazine: { rounds: 1 } };
-      const projection = { campaign_id: 'reload-qa', ruleset_id: 'td', revision: 7, shot_effects: [],
+      const projection = { campaign_id: 'reload-qa', ruleset_id: 'td', revision: 7, effects: [],
         surfaces: [fixture.map, character], player_control: fixture.player_control };
       window.composed = [];
       let queue = null;
