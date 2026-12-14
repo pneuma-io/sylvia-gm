@@ -207,14 +207,14 @@ fn is_change(record: &str) -> bool {
 }
 
 /// Every route the ledger serves a callable record on: plain API (system role), a lifting
-/// transport (sealed user record), a fixed catalog with argument choices, the provider's own
-/// deferral (Claude Code) and Sylvia's loader (local models).
+/// transport (sealed user record), a fixed catalog with argument choices, and Sylvia's loader
+/// (Claude Code's kept process and local models).
 fn routes() -> Vec<(&'static str, Route)> {
     vec![
         ("openai_responses", Route::new("openai_responses", None, None)),
         ("anthropic_messages", Route::new("anthropic_messages", None, None)),
         ("chatgpt fixed catalog", Route::new("codex_app_server", Some(catalog()), None)),
-        ("claude_code deferred", Route::new("claude_code", Some(catalog()), Some(Deferral::Provider))),
+        ("claude_code loader", Route::new("claude_code", Some(catalog()), Some(Deferral::Loader))),
         ("ollama loader", Route::new("ollama_native", Some(catalog()), Some(Deferral::Loader))),
     ]
 }
@@ -401,7 +401,7 @@ fn every_reset_brings_back_the_full_list() {
 
     // A fresh Claude Code process whose rebuilt request has lost the base list: the
     // kept process's records are lost, so a new generation starts with the full list.
-    let mut route = Route::new("claude_code", Some(catalog()), Some(Deferral::Provider));
+    let mut route = Route::new("claude_code", Some(catalog()), Some(Deferral::Loader));
     route.request("context-1", 1, &catalog());
     route.request("context-1", 1, &ten(&[]));
     let kept = route.request("context-1", 2, &ten(&[7]));
@@ -415,6 +415,11 @@ fn every_reset_brings_back_the_full_list() {
         !records.is_empty() && !is_change(&records[0]),
         "a fresh process gets the full list: {records:?}"
     );
+    // The new generation offers this request's tools, as a first request offering them does:
+    // not every tool sent so far, which on the loader would offer `call_mechanic` itself.
+    let mut first = Route::new("claude_code", Some(catalog()), Some(Deferral::Loader));
+    let clean = first.request("context-1", 3, &ten(&[9]));
+    assert_eq!(records, callable_records(&clean, 0), "a fresh process offers what this request offers");
 
     // A journal reload keeps the base it saved: the change still applies to a list the
     // reloaded request holds.

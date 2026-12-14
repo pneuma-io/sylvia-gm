@@ -640,6 +640,35 @@ async fn large_answers(case: &Value, now: &str) {
     println!("case large-answers ... ok");
 }
 
+/// Claude Code on Sylvia's loader: the GM reaches mechanics through `call_mechanic`, and a tool
+/// another route would defer is listed whole. The case runs exactly as its plain form does: the
+/// same launch (no ToolSearch in `--tools` or `--allowedTools`, `ENABLE_TOOL_SEARCH=false`), the
+/// same audits, the call answered in place by a kept process or replayed to a fresh one, and no
+/// search rounds.
+fn on_the_loader(case: &Value) -> Value {
+    let text = serde_json::to_string(case)
+        .unwrap()
+        .replace("mcp__sylvia__roll", "mcp__sylvia__call_mechanic")
+        .replace("\"roll\"", "\"call_mechanic\"")
+        .replace("\\\"roll\\\"", "\\\"call_mechanic\\\"");
+    let mut case: Value = serde_json::from_str(&text).unwrap();
+    case["name"] = json!(format!("{}-on-the-loader", case["name"].as_str().unwrap()));
+    let mut deferred = 0;
+    for step in case["steps_in"].as_array_mut().unwrap() {
+        for tool in step["tools"].as_array_mut().into_iter().flatten() {
+            if tool["function"]["name"] == "look" {
+                tool["defer_loading"] = json!(true);
+                deferred += 1;
+            }
+        }
+    }
+    assert!(deferred > 0 && text.contains("call_mechanic") && !text.contains("\"roll\""));
+    let log = case["log"].to_string();
+    assert!(!log.contains("ToolSearch") && !log.contains("\"ENABLE_TOOL_SEARCH\":\"true\""));
+    assert!(log.contains("\"ENABLE_TOOL_SEARCH\":\"false\""));
+    case
+}
+
 fn run_cases(persistent: bool) {
     let vectors = vectors();
     let now = vectors["now"].as_str().unwrap().to_owned();
@@ -659,7 +688,17 @@ fn run_cases(persistent: bool) {
             vectors["cases"].as_array().unwrap().iter().find(|case| case["name"] == "narrate").unwrap();
         runtime.block_on(dropped_step(narrate, &now));
         runtime.block_on(slow_version_check(narrate, &now));
-    } else {
+    }
+    // Each process mode runs its cases on Sylvia's loader too: in place, fresh after the kept
+    // process is gone, and per step.
+    let loader = if persistent { ["kept-answer", "kept-gone"].as_slice() } else { ["route-call"].as_slice() };
+    for name in loader {
+        let case = vectors["cases"].as_array().unwrap().iter().find(|case| case["name"] == *name).unwrap();
+        let case = on_the_loader(case);
+        runtime.block_on(run_case(&case, &now));
+        println!("case {} ... ok", case["name"].as_str().unwrap());
+    }
+    if persistent {
         let kept =
             vectors["cases"].as_array().unwrap().iter().find(|case| case["name"] == "kept-answer").unwrap();
         runtime.block_on(large_answers(kept, &now));

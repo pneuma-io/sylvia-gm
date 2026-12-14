@@ -145,12 +145,33 @@ fn run(function: &str, args: &[Json], kwargs: &JsonMap, record_id: &str) -> Resu
     })
 }
 
+/// `value` with every native record one version up. Sylvia's native records are at version 2
+/// (Claude Code on Sylvia's loader), one above the traced ones, so a traced case reads the same
+/// one version up: a record of the current version is loaded, one of another version is not.
+fn one_native_version_up(value: &Json) -> Json {
+    match value {
+        Json::Object(map) => {
+            let mut map: JsonMap =
+                map.iter().map(|(key, item)| (key.clone(), one_native_version_up(item))).collect();
+            if map.get("kind") == Some(&json!("gm_native_records")) {
+                if let Some(version) = map.get("version").and_then(Json::as_i64) {
+                    map.insert("version".into(), json!(version + 1));
+                }
+            }
+            Json::Object(map)
+        }
+        Json::Array(items) => Json::Array(items.iter().map(one_native_version_up).collect()),
+        other => other.clone(),
+    }
+}
+
 fn check(group: &str, minimum: usize) {
     let vectors = vectors();
     let record_id = text(&vectors["record_id"]).to_owned();
     let cases = vectors[group].as_array().unwrap();
     assert!(cases.len() >= minimum, "{group}: {} cases", cases.len());
     for (index, case) in cases.iter().enumerate() {
+        let case = &one_native_version_up(case);
         let function = text(&case["function"]);
         let found = match run(
             function,

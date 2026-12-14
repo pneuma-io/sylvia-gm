@@ -272,15 +272,11 @@ fn native() {
         if let Some(rows) = case["rows"].as_str() {
             std::fs::write(&file, rows).unwrap();
         }
-        let requests = case["requests"].as_u64().map(|count| count as usize);
-        let final_id = case["final"].as_str();
         let found = match case["op"].as_str().unwrap() {
-            "collect" => {
-                transcript::collect(case["rows"].is_string().then_some(file.as_path()), prompt, final_id)
-            }
-            "answer" => transcript::collect_answer(&config, session, "toolu_1", 0.1, final_id, requests),
+            "collect" => transcript::collect(case["rows"].is_string().then_some(file.as_path()), prompt),
+            "answer" => transcript::collect_answer(&config, session, "toolu_1", 0.1),
             _ => {
-                let flushed = transcript::wait_for_flush(&config, session, prompt, 0.5, requests);
+                let flushed = transcript::wait_for_flush(&config, session, prompt, 0.5);
                 assert_eq!(flushed, case["flushed"].as_bool().unwrap(), "{name}");
                 continue;
             }
@@ -300,101 +296,6 @@ fn native() {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
-/// #220 (differences row 72), beyond Python's cases: a ToolSearch round is kept as Claude Code
-/// sent it, so a fresh process replays it byte for byte: its text, its signature-only thinking
-/// and redacted thinking stay; thinking whose text can be read is still left out of the journal.
-fn native_signed_rounds() {
-    let vectors = vectors();
-    let prompt = &vectors["prompt"];
-    let root = folder("native-signed-rounds");
-    let file = root.join("session.jsonl");
-    let rows = [
-        json!({"type": "user", "message": {"role": "user", "content": prompt}}),
-        json!({"type": "assistant", "message": {"id": "msg_round", "role": "assistant", "content": [
-            {"type": "thinking", "thinking": "", "signature": "sig-1"},
-            {"type": "text", "text": "Loading the attack."},
-            {"type": "tool_use", "id": "ts", "name": "ToolSearch", "input": {"query": "select:x"}},
-        ]}}),
-        json!({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "ts"}]}}),
-        json!({"type": "assistant", "message": {"id": "msg_round_2", "role": "assistant", "content": [
-            {"type": "thinking", "thinking": "Readable reasoning.", "signature": "sig-2"},
-            {"type": "redacted_thinking", "data": "opaque"},
-            {"type": "tool_use", "id": "ts2", "name": "ToolSearch", "input": {"query": "select:y"}},
-        ]}}),
-        json!({"type": "assistant", "message": {"id": "msg_final", "content": [{"type": "text", "text": "done"}]}}),
-    ];
-    let text: String = rows
-        .iter()
-        .map(|row| {
-            format!(
-                "{row}
-"
-            )
-        })
-        .collect();
-    std::fs::write(&file, text).unwrap();
-    let found = transcript::collect(Some(file.as_path()), prompt, Some("msg_final"));
-    assert_eq!(found.status, "collected");
-    let contents: Vec<Value> = found
-        .records
-        .iter()
-        .filter(|record| record["type"] == "assistant")
-        .map(|record| record["message"]["content"].clone())
-        .collect();
-    assert_eq!(
-        contents,
-        vec![
-            json!([{"type": "thinking", "thinking": "", "signature": "sig-1"},
-                   {"type": "text", "text": "Loading the attack."},
-                   {"type": "tool_use", "id": "ts", "name": "ToolSearch", "input": {"query": "select:x"}}]),
-            json!([{"type": "redacted_thinking", "data": "opaque"},
-                   {"type": "tool_use", "id": "ts2", "name": "ToolSearch", "input": {"query": "select:y"}}]),
-        ]
-    );
-    assert!(!format!("{:?}", found.records).contains("Readable reasoning"));
-}
-
-/// A kept process answered in place and then wrote a ToolSearch beside its next call, so it was
-/// closed (the live fight's shape). The session file holds the answer and one model request; the
-/// call's own message may or may not have been written. The answer must still be collected, so
-/// the next fresh start lays it out as the live request did and the prompt cache holds.
-fn answer_before_search_beside_call() {
-    assert_eq!(transcript::answer_requests(0, false), None);
-    assert_eq!(transcript::answer_requests(1, false), Some(2));
-    assert_eq!(transcript::answer_requests(1, true), Some(1));
-    assert_eq!(transcript::answer_requests(2, true), Some(2));
-    let vectors = vectors();
-    let session = vectors["session_id"].as_str().unwrap();
-    let answer = json!({"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": [
-        {"type": "text", "text": "{\"result\":\"end of turn\"}"},
-        {"type": "text", "text": "host records"},
-    ]}]});
-    let call_message = json!({"type": "assistant", "message": {"id": "msg_call", "role": "assistant", "content": [
-        {"type": "tool_use", "id": "ts", "name": "ToolSearch", "input": {"query": "select:move"}},
-    ]}});
-    for written in [false, true] {
-        let root = folder(&format!("answer-beside-{written}"));
-        let config = root.join("claude-runtime").join("profile");
-        let project = config.join("projects").join("-workspace");
-        std::fs::create_dir_all(&project).unwrap();
-        let mut rows = vec![json!({"type": "user", "message": answer}), json!({"type": "api-request"})];
-        if written {
-            rows.push(call_message.clone());
-        }
-        let text: String = rows.iter().map(|row| format!("{row}\n")).collect();
-        std::fs::write(project.join(format!("{session}.jsonl")), text).unwrap();
-        let requests = transcript::answer_requests(1, true);
-        let found = transcript::collect_answer(&config, session, "toolu_1", 0.1, Some("msg_call"), requests);
-        assert_eq!(found.status, "collected", "written {written}");
-        assert_eq!(found.answer, Some(answer.clone()), "written {written}");
-        assert!(found.records.is_empty(), "the call's own message is not a round: written {written}");
-        // Counting the beside search as a round waits for a request that never comes.
-        let counted = transcript::answer_requests(1, false);
-        let lost = transcript::collect_answer(&config, session, "toolu_1", 0.1, Some("msg_call"), counted);
-        assert_eq!(lost.reason, Some("answer_record_missing"), "written {written}");
-        let _ = std::fs::remove_dir_all(&root);
-    }
-}
 
 /// The loader tools carry the result-size declaration like any other listed tool, and keep
 /// their own metadata beside it.
@@ -402,7 +303,7 @@ fn loader_tools_declare_result_size() {
     let tools = [
         json!({"name": "call_mechanic", "description": "Run a mechanic.", "inputSchema": {"type": "object"}}),
         json!({"name": "read_tool_arguments", "inputSchema": {"type": "object"},
-               "_meta": {"anthropic/alwaysLoad": true}}),
+               "_meta": {"sylvia/webSearch": true}}),
     ];
     let listed = transcript::listed_tools(&tools);
     assert_eq!(listed.len(), 2);
@@ -414,7 +315,7 @@ fn loader_tools_declare_result_size() {
             tool["name"]
         );
     }
-    assert_eq!(listed[1]["_meta"]["anthropic/alwaysLoad"], json!(true));
+    assert_eq!(listed[1]["_meta"][transcript::SYLVIA_WEB_SEARCH], json!(true));
     assert_eq!(listed[0]["description"], tools[0]["description"]);
 }
 
@@ -621,8 +522,6 @@ fn main() {
         ("pools", pools),
         ("expiry", expiry),
         ("native", native),
-        ("native_signed_rounds", native_signed_rounds),
-        ("answer_before_search_beside_call", answer_before_search_beside_call),
         ("loader_tools_declare_result_size", loader_tools_declare_result_size),
         ("cleanup", cleanup),
         ("settings", settings),

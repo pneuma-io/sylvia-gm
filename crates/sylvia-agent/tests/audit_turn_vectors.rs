@@ -46,6 +46,18 @@ const ENDED_BY_THE_ONE_COUNT: &[&str] = &[
     "test_player_boundary_prose.py::test_prose_at_a_gm_owned_actor_decision_is_still_discarded",
 ];
 
+/// The recorded turns whose Claude Code requests deferred a mechanic to Claude Code's own tool
+/// search (D58). Claude Code uses Sylvia's loader now, so the request offers `call_mechanic` with
+/// the mechanic's definition appended, the call is saved as a `call_mechanic` call, and the
+/// native record is version 2; the recording of the old shape cannot be made again. Saving
+/// Claude Code's records once and replaying them is checked by
+/// `sylvia-provider`'s `claude_provider_vectors` (`kept-gone-on-the-loader`, a call replayed to
+/// a fresh process), `native_record_order` and `send_once_vectors` (the Claude Code route).
+const ON_SYLVIAS_LOADER: &[&str] = &[
+    "test_claude_native_route.py::test_gm_turn_saves_cli_records_once_and_replays_them",
+    "test_claude_runtime.py::test_game_tool_commit_survives_interruption_and_reopen",
+];
+
 /// Every recorded file's turns, replayed in order.
 #[test]
 fn python_test_turns_match_python() {
@@ -95,6 +107,10 @@ fn python_test_turns_match_python() {
                 skipped.push(format!("{test} (differences row 85: the one count of mistakes)"));
                 continue;
             }
+            if let Some(test) = ON_SYLVIAS_LOADER.iter().find(|test| name.contains(*test)) {
+                skipped.push(format!("{test} (differences row 111: Claude Code on Sylvia's loader)"));
+                continue;
+            }
             // A test that replaced the adapter's `_events` ran its own events, not the turn.
             if let Some((seam, _)) = group.iter().find(|(_, case)| case["events_replaced"] == true) {
                 skipped.push(format!("{seam} (the test's own `_events`)"));
@@ -126,7 +142,7 @@ fn python_test_turns_match_python() {
     }
     if !skipped.is_empty() {
         eprintln!(
-            "not replayable (a test's own control subclass, the test replaced the turn's events or one of the agent's functions, or the one count of mistakes ends the turn elsewhere):\n  {}",
+            "not replayable (a test's own control subclass, the test replaced the turn's events or one of the agent's functions, the one count of mistakes ends the turn elsewhere, or Claude Code's request is on Sylvia's loader):\n  {}",
             skipped.join("\n  ")
         );
     }

@@ -303,7 +303,7 @@ pub fn deferred_definitions(fixed: &[JsonMap], core: &BTreeSet<String>, deferral
     for tool in fixed {
         if core.contains(&tool_name(tool)) {
             declared.push(tool.clone());
-        } else if deferral.by_provider() {
+        } else if deferral == Deferral::Native {
             let mut deferred = tool.clone();
             deferred.insert("defer_loading".into(), Json::Bool(true));
             declared.push(deferred);
