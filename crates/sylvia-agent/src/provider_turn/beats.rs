@@ -22,10 +22,10 @@ use super::decisions::looks_like_private_deliberation;
 use super::round::current_combat_state;
 use super::state::{PresentedPoint, ProviderTurnState};
 use super::{TurnEvents, TurnResult};
+use crate::json_map::object;
 use crate::provider_session::context::ProviderSessionAdapter;
 use crate::provider_session::request::contains_serialized_tool_call;
 use crate::provider_session::tagged::LEDGER_ENTRY_KEY;
-use crate::json_map::object;
 use crate::provider_session::texts::gm_text;
 use crate::session_loop::{ProviderEvent, SessionProviderInput};
 use serde_json::json;
@@ -67,7 +67,10 @@ pub async fn begin(
     let unsettled = unsettled_beats(input, &snapshot);
     if !unsettled.is_empty() {
         let content = format!("{}{}", gm_text("unsettled_beats_control"), unsettled.join("\n\n"));
-        state.locals.current_application_controls.push(object(vec![("role", json!("system")), ("content", json!(content))]));
+        state
+            .locals
+            .current_application_controls
+            .push(object(vec![("role", json!("system")), ("content", json!(content))]));
     }
     // The owner starts holding the response back here: its first presentation shows nothing new.
     events.emit(ProviderEvent::Present).await?;
@@ -93,8 +96,9 @@ pub fn unsettled_beats(input: &SessionProviderInput, snapshot: &CampaignSnapshot
         .filter_map(|content| content.get("attempt_id").and_then(Json::as_str))
         .collect();
     let talk = |event: &&CanonicalEvent| event.event_type == CanonicalEventType::Talk;
-    let interrupted_attempt =
-        |event: &CanonicalEvent| event.attempt_id.as_deref().is_some_and(|attempt| interrupted.contains(attempt));
+    let interrupted_attempt = |event: &CanonicalEvent| {
+        event.attempt_id.as_deref().is_some_and(|attempt| interrupted.contains(attempt))
+    };
     let settled = snapshot
         .events
         .iter()
