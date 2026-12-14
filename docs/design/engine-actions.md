@@ -584,7 +584,9 @@ replaces them (PR 2; usage in `xtask/README.md`):
 - **`version X.Y.Z`** sets the version and runs `record`.
 - **`rebind`** rebinds the bundled Lite Plans to the current SRD Lite through the Builder's
   snapshot path, as `refresh_public_lite_plans.py` did, then re-pins the ready campaigns and the
-  Builder's worked examples.
+  Builder's worked examples. A Plan whose owned Setting is behind its sources (its authored
+  Character Files, or a Rift party template archetype with no weapon chosen or encounter
+  creature without a size) is rebuilt with those files updated.
 - **`check`** (run by `check-release source`) fails on stale records, stale Plans or examples,
   tool-schema drift from the runtime, and argument contracts naming unknown inputs.
 

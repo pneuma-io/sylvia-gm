@@ -363,6 +363,13 @@ pub const D43_OWNER_ALLOWANCES: [&str; 6] = [
     "round-list journal",
 ];
 
+/// Departure D51: the GM runs on 0.4.1's fixed texts (`tests/frozen/gm_texts_0.4.1.json`), so
+/// a replay of 0.4.1's recordings still compares its requests byte for byte. Call it before
+/// anything reads a GM text; every test in the binary then runs on the frozen texts.
+pub fn use_041_gm_texts() {
+    sylvia_agent::provider_session::texts::use_frozen_gm_texts(include_str!("../frozen/gm_texts_0.4.1.json"));
+}
+
 thread_local! {
     /// Departure D43: the case being replayed ran an assembly 0.4.2 dropped, as its owner
     /// was told ([`Recorded::with_assembly`]); the state comparison's tag allowances read it.

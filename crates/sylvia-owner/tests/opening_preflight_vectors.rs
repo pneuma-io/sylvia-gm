@@ -427,6 +427,10 @@ fn no_facts(_query: &str, references: &[KnowledgeReference]) -> CodedResult<Vec<
 
 #[test]
 fn opening_preflights_match_python() {
+    // Departure D51: the GM on 0.4.1's fixed texts, as the recorded preflights were.
+    sylvia_agent::provider_session::texts::use_frozen_gm_texts(include_str!(
+        "../../sylvia-agent/tests/frozen/gm_texts_0.4.1.json"
+    ));
     let vectors = vectors();
     for case in vectors["cases"].as_array().unwrap() {
         assert_eq!(case["outcome"], json!({"ok": true}), "the recorded preflights pass");

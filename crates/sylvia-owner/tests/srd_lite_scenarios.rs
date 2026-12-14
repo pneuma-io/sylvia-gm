@@ -2334,3 +2334,122 @@ fn a_group_fight_turn_reaches_every_combatant() {
         "the bard's castable spells: {castable}"
     );
 }
+
+/// The bard with a sorcerer level that grants Ice Knife, the spell's material and `slots`
+/// 1st-level slots.
+fn ice_knife_bard(slots: i64) -> (J, J) {
+    let (mut bard, mut bard_state) = rift_member(0, "neri", Some("companion"));
+    bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": "sorcerer", "level": 1}));
+    bard["data"]["level"] = json!(2);
+    bard["data"]["spellcasting_grants"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"ability": "charisma", "source": "sorcerer", "spells": ["ice_knife"]}));
+    bard_state["prepared_spells"].as_array_mut().unwrap().push(json!("ice_knife"));
+    bard_state["inventory"].as_array_mut().unwrap().push(json!("ice_shard"));
+    bard_state["inventory_quantities"]["ice_shard"] = json!(1);
+    bard_state["spell_materials"].as_array_mut().unwrap().push(json!({
+        "components": ["ice_knife.1"], "id": "ice_shard", "inventory_item": "ice_shard",
+        "kind": "specific", "quantity": 1, "value_cp": 0}));
+    bard_state["resources"]["spell_slot_1"] = json!(slots);
+    (bard, bard_state)
+}
+
+/// Ice Knife on the caster's last slot of its level. Its tool checked for a remaining slot again
+/// after the cast had spent it, so the last slot was refused ("The caster has no selected spell
+/// slot remaining"). The bard is given a sorcerer level that grants Ice Knife, one 1st-level slot
+/// and the spell's material.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ice_knife_can_spend_the_last_slot_of_its_level() {
+    let (bard, bard_state) = ice_knife_bard(1);
+    let scenario = json!({
+        "id": "ice-knife-last-slot",
+        "description": "The bard throws Ice Knife at a wolf with her last 1st-level slot.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
+                  {"sides": 10, "value": 5}, {"sides": 6, "value": 3}, {"sides": 6, "value": 3},
+                  {"sides": 20, "value": 2}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I throw Ice Knife at the wolf.",
+            "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "ice_knife", "caster": "neri", "caster_state": "neri", "target": "wolf-1",
+                    "targets": ["wolf-1"], "target_distance": 30, "slot_resource": "spell_slot_1",
+                    "verbal_component_available": true, "somatic_component_available": true,
+                    "material_component_available": true, "material_item_ids": ["ice_shard"]})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
+                {"kind": "narration", "text": "The shard bursts into freezing splinters."}
+            ],
+            "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "tool_results", "path": [3, "result", "result", "result_card", "summary"], "equals": [
+                    {"label": "Caster", "value": "Neri Vale", "emphasis": false},
+                    {"label": "Spell slots spent", "value": 1, "emphasis": false},
+                    {"label": "Slot level", "value": 1, "emphasis": false},
+                    {"label": "Slots remaining", "value": 0, "emphasis": false},
+                    {"label": "Area damage rolled", "value": 6, "emphasis": false},
+                    {"label": "Material used", "value": "ice_shard (retained)", "emphasis": false},
+                    {"label": "Wolf", "value": "Hit; damage 5", "emphasis": false},
+                    {"label": "Wolf", "value": "Save failure; damage 6", "emphasis": false}]}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Ice Knife with no 1st-level slot left is still refused, when it begins and before anything is
+/// spent: `cast_spell` checks the slot it will spend ("The caster has no selected spell slot
+/// remaining") before it spends it and before it calls the spell's family tool, which is not a
+/// package tool the GM can call on its own.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ice_knife_with_no_slot_of_its_level_left_is_refused() {
+    let (bard, bard_state) = ice_knife_bard(0);
+    let scenario = json!({
+        "id": "ice-knife-no-slot",
+        "description": "The bard tries Ice Knife with no 1st-level slot left; the cast is refused.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I throw Ice Knife at the wolf.",
+            "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "ice_knife", "caster": "neri", "caster_state": "neri", "target": "wolf-1",
+                    "targets": ["wolf-1"], "target_distance": 30, "slot_resource": "spell_slot_1",
+                    "verbal_component_available": true, "somatic_component_available": true,
+                    "material_component_available": true, "material_item_ids": ["ice_shard"]})),
+                ends_the_fight(),
+                {"kind": "narration", "text": "Neri reaches for magic that isn't there."}
+            ],
+            "expect": [
+                {"subject": "tool_results", "path": [2, "result", "code"], "equals": "ruleset_precondition_failed"},
+                {"subject": "tool_results", "path": [2, "result", "reason"],
+                 "equals": "The caster has no selected spell slot remaining."},
+                {"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_1"], "equals": 0}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

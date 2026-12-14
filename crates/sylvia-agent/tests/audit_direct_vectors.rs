@@ -395,6 +395,7 @@ fn messages(name: &str, case: &J, adapter: &ProviderSessionAdapter) {
 
 #[test]
 fn python_test_direct_calls_match_python() {
+    common::use_041_gm_texts();
     let mut failures = Vec::new();
     let mut skipped: Vec<String> = Vec::new();
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/audit");

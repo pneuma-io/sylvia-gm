@@ -36,7 +36,17 @@ serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
 
+[features]
+# Comparison tests only (`docs/rust-port/differences.md` D51): `provider_session::texts::
+# use_frozen_gm_texts`, which runs the GM on a frozen copy of 0.4.1's fixed texts, so the tests
+# that replay 0.4.1's recordings still compare its requests byte for byte. Only test builds
+# enable it, through `[dev-dependencies]`; `cargo xtask owner-features` refuses a shipped owner
+# that does.
+frozen-gm-texts = []
+
 [dev-dependencies]
+# This crate's own tests with `frozen-gm-texts`.
+sylvia-agent = { workspace = true, features = ["frozen-gm-texts"] }
 # The Python test-suite audit's turn vectors are stored gzipped.
 flate2.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "time", "sync", "test-util"] }

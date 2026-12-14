@@ -1785,6 +1785,15 @@ the ledger resets. Builder and participant requests do not use it.
   only the latest weapon. This holds for every package, older SRD Lite versions in saved campaigns
   included. `begin_srd_creature_attack` refuses a creature attacking itself before it commits;
   such a call was accepted and then failed (#836).
+- **Weapons chosen and the last slot (SRD Lite 0.3.33).** Every shipped ready-made character
+  starts with weapon sets chosen from what it carries: melee is the weapon its sheet fights with,
+  a shield goes in the off hand only beside a one-handed weapon, ranged is a carried ranged
+  weapon with ammunition, and melee is in hand. The guide asks the player for a weapon only when
+  an action needs one that isn't chosen, and no longer points at the Equipment controls during
+  setup (#952). Ice Knife spends the caster's last slot of its level, and with none left it is
+  refused as any spell is (#948). `cargo xtask srd-lite rebind` brings a shipped Plan's owned
+  Setting up to its sources (a Character File under `setting-files/`, and a Rift party
+  template's missing weapon sets and encounter-creature sizes); saved campaigns are not migrated.
 - **ChatGPT runtime thread.** On `codex_app_server` the provider keeps the Codex runtime process
   and thread between the requests of a GM turn and between turns. At a Sylvia tool call the turn
   is left waiting, and the next request, which brings the call's result, answers the call inside
