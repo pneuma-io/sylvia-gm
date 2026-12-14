@@ -60,12 +60,16 @@ impl AuthorityStore {
             closed: false,
             faults,
             tool_cache: std::sync::Arc::default(),
+            session_schema_ready: std::sync::atomic::AtomicBool::new(false),
         };
         // Startup admission stays under the ownership lock through migrations.
         if let Some(before_migration) = before_migration {
             before_migration()?;
         }
         store.migrate()?;
+        // The migrations' own connection is not watched, and a page may hold another store's
+        // reads.
+        crate::display_changes::bump_campaign();
         Ok(store)
     }
 
@@ -357,6 +361,12 @@ impl AuthorityStore {
 
     /// Additive migration 4 when the session surface is first used.
     pub fn ensure_session_schema(&self) -> StoreResult<()> {
+        use std::sync::atomic::Ordering;
+        // Checked once per open store: the version only moves forward, and only through here or
+        // the startup chain.
+        if self.session_schema_ready.load(Ordering::SeqCst) {
+            return Ok(());
+        }
         let connection = self.connect()?;
         let result = (|| -> StoreResult<()> {
             connection.execute_batch("BEGIN IMMEDIATE;")?;
@@ -383,6 +393,9 @@ impl AuthorityStore {
             Ok(())
         })();
         rollback_if_open(&connection);
+        if result.is_ok() {
+            self.session_schema_ready.store(true, Ordering::SeqCst);
+        }
         result
     }
 

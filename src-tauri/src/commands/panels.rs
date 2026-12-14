@@ -36,6 +36,17 @@ pub async fn portrait_image(window: WebviewWindow, art_id: String) -> Result<Val
     owner_call_async(window, "portrait_image", json!({"art_id": art_id})).await
 }
 
+/// Whether the player's page needs to read again (see the owner's `display_changes`).
+#[tauri::command]
+pub async fn display_changes(
+    window: WebviewWindow,
+    campaign_id: String,
+    session_id: String,
+) -> Result<Value, String> {
+    owner_call_async(window, "display_changes", json!({"campaign_id": campaign_id, "session_id": session_id}))
+        .await
+}
+
 #[tauri::command]
 pub async fn action_sequence(
     window: WebviewWindow,
