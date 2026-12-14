@@ -64,6 +64,60 @@ fn a_move_ending_a_tenth_of_a_foot_into_a_body_still_ends_inside_it() {
 }
 
 #[test]
+fn an_overlap_under_the_touch_tolerance_only_touches_and_one_over_it_ends_inside() {
+    // 1e-10 ft is the tolerance: half of it only touches; the 5e-10 overlap the recorded spatial
+    // vectors test still counts.
+    for (x, inside) in [(27.49999999995, false), (27.4999999995, true)] {
+        let scene = scene(&[("mover", [17.5, 17.5, 0.0]), ("body", [x, 22.5, 0.0])]);
+        let result = overlap(&scene, "body", [22.5, 22.5, 0.0]);
+        assert_eq!(
+            (&result["hit"], &result["ends_inside"]),
+            (&json!(inside), &json!(inside)),
+            "body at x {x}: {result}"
+        );
+    }
+}
+
+#[test]
+fn the_longest_move_on_the_map_cut_at_a_reach_boundary_stops_within_the_touch_tolerance() {
+    // A 130 ft diagonal move leaving a reach near its start, cut as SRD Lite cuts it. The 12-decimal
+    // exit fraction puts the stop at most half a trillionth of the move's length off the boundary,
+    // here 6.5e-11 ft at worst: inside the 1e-10 tolerance.
+    let (start, destination, reactor) = ([4.0, 4.0, 0.0], [96.0, 96.0, 0.0], [4.0, 12.0, 0.0]);
+    let scene = scene(&[("mover", start), ("reactor", reactor)]);
+    let reach = resolve(
+        &scene,
+        json!({"kind": "body_proximity", "map_id": "field", "moving_entity_id": "mover",
+               "fixed_entity_id": "reactor", "destination": destination, "radius": 5}),
+    );
+    let exit = reach["exit"].as_f64().expect("the move leaves the reach");
+    let stop = [0, 1].map(|i| start[i] + (destination[i] - start[i]) * exit);
+    // Where the boundary really is: s ft along the move, 10 ft (reach plus both radii) from the reactor.
+    let unit = [std::f64::consts::FRAC_1_SQRT_2; 2];
+    let along = (start[0] - reactor[0]) * unit[0] + (start[1] - reactor[1]) * unit[1];
+    let gap2 = (start[0] - reactor[0]).powi(2) + (start[1] - reactor[1]).powi(2);
+    let s = -along + (along * along - gap2 + 100.0).sqrt();
+    let boundary = [start[0] + unit[0] * s, start[1] + unit[1] * s];
+    let off = (stop[0] - boundary[0]).hypot(stop[1] - boundary[1]);
+    println!("stopped {off:e} ft off the reach boundary");
+    assert!(off < 1e-10, "the stop is {off:e} ft off the boundary");
+
+    // A creature coming in square to the move and ending touching where the boundary really is,
+    // on either side, is not inside the stopped one.
+    for side in [-5.0, 5.0] {
+        let end = [boundary[0] + unit[0] * side, boundary[1] + unit[1] * side, 0.0];
+        let from = [end[0] - unit[0] * 10.0, end[1] + unit[1] * 10.0, 0.0];
+        let scene = self::scene(&[("mover", from), ("stopped", [stop[0], stop[1], 0.0])]);
+        let result = overlap(&scene, "stopped", end);
+        assert_eq!(
+            (&result["hit"], &result["ends_inside"]),
+            (&json!(false), &json!(false)),
+            "ending at {end:?}: {result}"
+        );
+    }
+}
+
+#[test]
 fn a_move_cut_short_at_a_reach_boundary_stops_within_a_touch_of_it() {
     // A creature leaving a reactor's 5 ft reach along a long move, cut at the reach boundary the
     // way the SRD Lite opportunity check cuts it: the start plus the move times the exit fraction.
