@@ -820,7 +820,7 @@ async fn provider_events(
             if state.locals.required_tool_failures.is_empty() {
                 state.obligations.pending_failed_tool_call = false;
                 let mut recovery = text("optional_reference_recovery").to_owned();
-                if let Some(note) = beats::unshown_words_note(state) {
+                if let Some(note) = super::shown_words::unshown_words_note(state) {
                     recovery = format!("{} {}", recovery.trim_end(), note.trim_end());
                 }
                 let control = system(recovery).message;

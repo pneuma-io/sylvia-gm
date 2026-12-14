@@ -18,13 +18,12 @@
 //! words) is unchanged. A No Ruleset campaign commits no mechanics, so its response is released
 //! whole, after `ruleless_play`'s check of the complete response.
 
-use super::decisions::looks_like_private_deliberation;
 use super::round::current_combat_state;
+use super::shown_words::releasable_words;
 use super::state::{PresentedPoint, ProviderTurnState};
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::provider_session::context::ProviderSessionAdapter;
-use crate::provider_session::request::contains_serialized_tool_call;
 use crate::provider_session::texts::gm_text;
 use crate::session_loop::{ProviderEvent, SessionProviderInput};
 use serde_json::json;
@@ -163,27 +162,6 @@ async fn present(
     events.emit(ProviderEvent::Present).await?;
     state.locals.presented = Some(current(adapter, state).await?);
     Ok(())
-}
-
-/// For the correction of a refused batch: Sylvia's copy keeps the words the reply wrote beside its
-/// mechanics, but a refused batch's words are never shown, so the GM is told so in plain words and
-/// doesn't build on text the player hasn't read (D53).
-pub fn unshown_words_note(state: &ProviderTurnState) -> Option<&'static str> {
-    (crate::context_ledger::keeps_words_beside_calls()
-        && state.locals.round_has_non_narrative_call
-        && releasable_words(state).is_some())
-    .then(|| gm_text("refused_batch_words"))
-}
-
-/// Whether words the model wrote beside its calls can be shown: not empty, not tool syntax written
-/// as text and not private planning.
-pub fn can_show(text: &str) -> bool {
-    !text.trim().is_empty() && !contains_serialized_tool_call(text) && !looks_like_private_deliberation(text)
-}
-
-fn releasable_words(state: &ProviderTurnState) -> Option<String> {
-    let text = state.locals.assistant_text.concat();
-    can_show(&text).then_some(text)
 }
 
 /// After a tool batch that was all carried out: release the reply's words with what its calls
