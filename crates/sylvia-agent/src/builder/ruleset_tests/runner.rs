@@ -43,7 +43,7 @@ use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, Participant, ParticipantFields, PlayerProjectionKind, StateValue, WriterRole,
 };
-use sylvia_domain::session::SessionStatus;
+use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionStatus};
 use sylvia_domain::DomainError;
 use sylvia_engine::dice::{install_roll_source, RollSource};
 use sylvia_engine::error::{EngineError, EngineResult};
@@ -595,20 +595,29 @@ async fn play_turn(
     let story: StoryReader = Arc::new(move || {
         let store = story_store.clone();
         Box::pin(async move {
-            let projected = sylvia_app::authority::player_projection::player_projection(&store, CAMPAIGN_ID)
-                .await
-                .map_err(|error| format!("{error:?}"))?;
-            // Words as they read; a result card as `card: <tool>`.
-            Ok(projected
-                .into_iter()
-                .filter(|item| !item.provisional)
-                .filter_map(|item| match item.kind {
-                    PlayerProjectionKind::Talk => item.text,
-                    PlayerProjectionKind::ToolCard => Some(format!(
-                        "card: {}",
-                        item.safe_payload.get("tool_name").and_then(Json::as_str).unwrap_or_default()
-                    )),
-                    _ => None,
+            // The story as the page lays it out: the session's references, in the session's order
+            // (a beat's words before the result cards they explain). Words as they read; a result
+            // card as `card: <tool>`.
+            let context = store.session_context(SESSION_ID).await.map_err(|error| format!("{error:?}"))?;
+            Ok(context
+                .messages
+                .iter()
+                .filter(|message| message.kind() == SessionMessageKind::CanonicalReference)
+                .map(SessionMessage::content)
+                .filter_map(|content| {
+                    let payload = content.get("safe_payload")?;
+                    match content.get("event_type").and_then(Json::as_str)? {
+                        "talk" => payload.get("text").and_then(Json::as_str).map(str::to_owned),
+                        "tool_result" => Some(format!(
+                            "card: {}",
+                            payload
+                                .get("result")
+                                .and_then(|result| result.get("tool"))
+                                .and_then(Json::as_str)
+                                .unwrap_or_default()
+                        )),
+                        _ => None,
+                    }
                 })
                 .collect())
         })

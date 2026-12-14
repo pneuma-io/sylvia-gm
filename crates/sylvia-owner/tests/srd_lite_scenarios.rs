@@ -2664,14 +2664,17 @@ fn fight_beats(id: &str) -> JsonMap {
         "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                      body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
     );
+    // The engine's own step (the bard's turn beginning) is shown with the words, in order.
     let led_in = json!([
         lead_in,
         "card: prepare_srd_creature",
         "card: start_combat_encounter_entities",
+        "card: begin_combat_turn",
         "card: take_dodge_action"
     ]);
+    // The bard's turn ends and the engine begins the wolf's: both shown, without words.
     let mut turned = led_in.clone();
-    turned.as_array_mut().unwrap().push(json!("card: end_combat_turn"));
+    turned.as_array_mut().unwrap().extend([json!("card: end_combat_turn"), json!("card: begin_combat_turn")]);
     play(json!({
         "id": id, "description": "A fight waits for its lead-in; a turn ending is shown.",
         "covers": [],
