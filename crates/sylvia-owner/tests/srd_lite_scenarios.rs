@@ -3093,3 +3093,111 @@ fn a_bonus_action_hide_keeps_the_action() {
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+fn bard_moves_to(x: f64) -> J {
+    tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [x, 0, 0]}))
+}
+
+/// The companion bard's Dissonant Whispers kills the wolf 10 ft away (12 Psychic damage against
+/// its 11 Hit Points); then she makes `moves` and the fight ends.
+fn bard_moves_after_the_wolf_dies(id: &str, moves: Vec<J>, expect: J) -> JsonMap {
+    let mut after = moves;
+    after.push(ends_the_fight());
+    whispers_fight(id, wolf(), 10.0, failed_save([4, 4, 4]), after, expect)
+}
+
+/// A dead creature takes up no space: the bard's move can end in the dead wolf's square.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_can_end_in_a_dead_creatures_space() {
+    let result = bard_moves_after_the_wolf_dies(
+        "move-ends-on-the-dead",
+        vec![bard_moves_to(10.0)],
+        json!([
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "is_alive"], "equals": false},
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+             "equals": [10.0, 0.0, 0.0]}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A dead creature is no Difficult Terrain: the bard's 20 ft move through the dead wolf's square
+/// costs 20 ft, so a further 10 ft still fits her 30 ft Speed.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_passes_a_dead_creatures_space_at_normal_cost() {
+    let result = bard_moves_after_the_wolf_dies(
+        "move-passes-the-dead",
+        vec![bard_moves_to(20.0), bard_moves_to(30.0)],
+        json!([
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+             "equals": [30.0, 0.0, 0.0]}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A dying character at 0 Hit Points still takes up its space: the bard's move can't end in it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_cannot_end_in_a_dying_characters_space() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let (cleric, mut cleric_state) = rift_member(2, "oren", None);
+    cleric_state["hp"] = json!(0);
+    cleric_state["conditions"] = json!(["unconscious", "prone"]);
+    cleric_state["death_failures"] = json!(1);
+    let result = play(json!({
+        "id": "move-ends-on-the-dying", "description": "The bard tries to stand in the dying cleric's space.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "oren": cleric_state}}],
+        "participants": [bard, cleric],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [{"kind": "gm_turn", "message": "I step over to Oren.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("oren", [10.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [50.0, 0.0, 0.0], "beast")])]})),
+            bard_moves_to(10.0),
+            ends_the_fight(),
+            {"kind": "narration", "text": "Neri kneels beside Oren."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [2, "result", "reason"],
+             "equals": "A willing move cannot end in another creature's occupied space. Check input 'destination'."},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+             "equals": [0.0, 0.0, 0.0]}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A living enemy still blocks: the wolf saves against the whispers and the bard's move can't end
+/// in its square.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_living_enemy_still_blocks_a_move() {
+    let result = whispers_fight(
+        "move-ends-on-the-living",
+        wolf(),
+        10.0,
+        vec![
+            json!({"sides": 20, "value": 20}),
+            json!({"sides": 6, "value": 1}),
+            json!({"sides": 6, "value": 1}),
+            json!({"sides": 6, "value": 1}),
+        ],
+        vec![bard_moves_to(10.0), ends_the_fight()],
+        json!([
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "is_alive"], "equals": true},
+            {"subject": "tool_results", "path": [4, "result", "reason"],
+             "equals": "A willing move cannot end in another creature's occupied space. Check input 'destination'."}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

@@ -34418,58 +34418,78 @@ tools:
             or _space_mover.metadata.plane == 'material'))) and _space_body.metadata.creature_type !=
             'spell_force'
           on_true:
-          - call: query_srd_creature_space_pair
+          - call: read_srd_space_body_alive
             params:
-              actor_state: '{_actor_state_id}'
-              other_state: '{_space_body.metadata.participant_ref}'
-              destination: '{destination}'
-              moving_entity: '{_space_mover.id}'
-              moving_position: '{_space_mover.position}'
-              moving_radius: '{_space_route_radius}'
-              start: '{start}'
+              subject: '{_space_body.metadata.participant_ref}'
             export_context:
-              _space_overlap: _space_overlap
-              _space_allowed: _space_allowed
-              _space_difficult: _space_difficult
-              _space_other_rank: _space_other_rank
-              _space_fixed_radius: _space_fixed_radius
-          - condition: _form_share_creature_space != true
+              _space_body_alive: _space_body_alive
+          - condition: _space_body_alive == true
             on_true:
-            - set:
-                field: _space_route_blocked
-                value: true
-              condition: _space_overlap.hit == true and _space_allowed != true and _space_overlap.starts_inside
-                != true
-            - list_push:
-                list: _space_route_circles
-                value:
-                  entity_id: _space_body.id
-                  radius: _space_fixed_radius
-                  blocking: _space_allowed != true
-            - require:
-                condition: endpoint != true or _space_overlap.ends_inside != true
-                error: A willing move cannot end in another creature's occupied space. Check input 'destination'.
-            - require:
-                condition: passage != true or _space_overlap.hit != true or _space_allowed == true or
-                  _space_overlap.starts_inside == true
-                error: This creature does not permit passage through its occupied space.
-          - condition: _space_overlap.hit == true and _space_difficult == true
-            on_true:
-            - list_push:
-                list: _space_intervals
-                value:
-                  entry: _space_overlap.entry
-                  exit: _space_overlap.exit
-          - condition: _space_overlap.ends_inside == true and actor_state.size_rank != 0 and actor_state.size_rank
-              <= _space_other_rank and _form_share_creature_space != true
-            on_true:
-            - set:
-                field: _space_turn_prone
-                value: true
+            - call: query_srd_creature_space_pair
+              params:
+                actor_state: '{_actor_state_id}'
+                other_state: '{_space_body.metadata.participant_ref}'
+                destination: '{destination}'
+                moving_entity: '{_space_mover.id}'
+                moving_position: '{_space_mover.position}'
+                moving_radius: '{_space_route_radius}'
+                start: '{start}'
+              export_context:
+                _space_overlap: _space_overlap
+                _space_allowed: _space_allowed
+                _space_difficult: _space_difficult
+                _space_other_rank: _space_other_rank
+                _space_fixed_radius: _space_fixed_radius
+            - condition: _form_share_creature_space != true
+              on_true:
+              - set:
+                  field: _space_route_blocked
+                  value: true
+                condition: _space_overlap.hit == true and _space_allowed != true and _space_overlap.starts_inside
+                  != true
+              - list_push:
+                  list: _space_route_circles
+                  value:
+                    entity_id: _space_body.id
+                    radius: _space_fixed_radius
+                    blocking: _space_allowed != true
+              - require:
+                  condition: endpoint != true or _space_overlap.ends_inside != true
+                  error: A willing move cannot end in another creature's occupied space. Check input 'destination'.
+              - require:
+                  condition: passage != true or _space_overlap.hit != true or _space_allowed == true or
+                    _space_overlap.starts_inside == true
+                  error: This creature does not permit passage through its occupied space.
+            - condition: _space_overlap.hit == true and _space_difficult == true
+              on_true:
+              - list_push:
+                  list: _space_intervals
+                  value:
+                    entry: _space_overlap.entry
+                    exit: _space_overlap.exit
+            - condition: _space_overlap.ends_inside == true and actor_state.size_rank != 0 and actor_state.size_rank
+                <= _space_other_rank and _form_share_creature_space != true
+              on_true:
+              - set:
+                  field: _space_turn_prone
+                  value: true
     metadata:
       category: internal
       visible_to_player: false
       costs_action: false
+  read_srd_space_body_alive:
+    description: Whether a scene body's creature is alive. A dead creature is an object and takes up
+      no space for movement; a dying or stable creature at 0 Hit Points is alive. Exports _space_body_alive.
+    effects:
+    - set:
+        field: _space_body_alive
+        value: subject.is_alive != false
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject
+      resolve: entity
   query_srd_creature_space_pair:
     description: Query one actual creature pair; attitude alone does not establish an ally.
     parameters:
