@@ -18,7 +18,7 @@ use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
-use sylvia_engine::ruleset::authoring_shape::runtime_authoring_shape_errors;
+use sylvia_engine::ruleset::authoring_shape::{runtime_authoring_shape_errors, runtime_dot_less_writes};
 use sylvia_engine::ruleset::data_ops::{declared, str_is_alnum};
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
 use sylvia_engine::ruleset::parameter_declarations::{resolve_parameter_declarations_with, ResolveError};
@@ -629,6 +629,29 @@ fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outc
     validate_trigger_links(&runtime)?;
     validate_static_call_graph(&runtime)?;
     Ok(runtime)
+}
+
+/// A package runtime's dot-less writes (`runtime_dot_less_writes`) as Ruleset diagnostics.
+/// Admission doesn't refuse them, so a runtime that doesn't read has none here: its admission
+/// reports why.
+pub fn runtime_dot_less_write_diagnostics(package_id: &str, runtime_bytes: &[u8]) -> Vec<RulesetDiagnostic> {
+    let Ok(raw) = load_yaml(runtime_bytes, true) else { return Vec::new() };
+    let Ok(writes) = runtime_dot_less_writes(&raw) else { return Vec::new() };
+    writes
+        .into_iter()
+        .map(|(path, message)| RulesetDiagnostic {
+            code: "runtime_write_field_dot_less".into(),
+            phase: "runtime".into(),
+            message,
+            file: Some(PACKAGE_RUNTIME_PATH.into()),
+            path: Some(path),
+            package_id: Some(package_id.to_owned()),
+            guidance: Some(
+                "Store a working value in a '_' variable, or write a field of an entity or of combat.".into(),
+            ),
+            ..Default::default()
+        })
+        .collect()
 }
 
 pub fn validate_package_runtime(

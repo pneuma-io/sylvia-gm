@@ -68161,11 +68161,6 @@ tools:
       - set:
           field: _ms
           value: definitions.srd_lite_aliases[spell]
-    - condition: _ms in definitions.srd_lite_aliases
-      on_true:
-      - set:
-          field: spell
-          value: definitions.srd_lite_aliases[_ms]
     - require:
         condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
@@ -68243,7 +68238,7 @@ tools:
           export_context:
             _coord_fact_cover: _coord_fact_cover
             _coord_fact_caster_can_hear_target: _coord_fact_caster_can_hear_target
-        - condition: spell == 'vicious_mockery'
+        - condition: _ms == 'vicious_mockery'
           on_true:
           - require:
               condition: _cantrip_fact_caster_can_see_target == true or _coord_fact_caster_can_hear_target
@@ -72439,7 +72434,7 @@ tools:
         value: _grant_uses_before + 1
       condition: _feature_cast == true
     - decrement:
-        field: caster_state.spell_uses_remaining.{spell}
+        field: caster_state.spell_uses_remaining.{_ms}
         amount: 1
       condition: _casting_pc_actor != true and _npc_spell.uses_per_day > 0
     - call: install_srd_conjured_presence
@@ -72599,7 +72594,7 @@ tools:
       on_true:
       - call: cast_spell_instantaneous_attack_area_save_damage
         params:
-          spell: '{spell}'
+          spell: '{_ms}'
           family: '{_spell_definition.family}'
           caster_state: '{_caster_state_id}'
           target: '{_scalar_target_id}'
@@ -72672,7 +72667,7 @@ tools:
       on_true:
       - call: cast_spell_self_temporary_hit_points
         params:
-          spell: '{spell}'
+          spell: '{_ms}'
           family: '{_spell_definition.family}'
           caster_state: '{_caster_state_id}'
           slot_resource: '{_cast_resource}'
@@ -72708,7 +72703,7 @@ tools:
       on_true:
       - call: cast_spell_multi_target_concentration_ability_advantage
         params:
-          spell: '{spell}'
+          spell: '{_ms}'
           family: '{_spell_definition.family}'
           caster_state: '{_caster_state_id}'
           targets: '{targets}'
@@ -73064,7 +73059,7 @@ tools:
           field: _retained_cast_tail_choices
           value:
           - material_item_ids: material_item_ids
-            spell: spell
+            spell: _ms
             caster_can_touch_target: _coord_fact_caster_can_touch_target
             reaction_trigger_id: reaction_trigger_id
             information_position: information_position
@@ -73614,7 +73609,7 @@ tools:
       - set:
           field: _spell_detail_rows
           value: _ice_card_rows
-    - condition: combat.encounter_active == true and (spell == 'burning_hands' or spell == 'fireball')
+    - condition: combat.encounter_active == true and (_ms == 'burning_hands' or _ms == 'fireball')
       on_true:
       - for_each:
           collection: _instant_cast_area_object_targets
@@ -74553,11 +74548,6 @@ tools:
       - set:
           field: _ms
           value: definitions.srd_lite_aliases[spell]
-    - condition: _ms in definitions.srd_lite_aliases
-      on_true:
-      - set:
-          field: spell
-          value: definitions.srd_lite_aliases[_ms]
     - require:
         condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
@@ -88186,19 +88176,22 @@ tools:
       turn, or account for uninterrupted exploration rounds; then finish using cast_spell with current
       target facts. A failed Slow gesture spends the casting costs immediately.
     effects:
+    - set:
+        field: _ms
+        value: spell
     - condition: spell in definitions.srd_lite_aliases
       on_true:
       - set:
-          field: spell
+          field: _ms
           value: definitions.srd_lite_aliases[spell]
     - require:
-        condition: spell in definitions.srd_lite_catalogue
+        condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
     - require:
-        condition: spell in definitions.srd_lite_implemented
+        condition: _ms in definitions.srd_lite_implemented
         error: This SRD Lite profile is pending; it cannot be selected or cast yet.
     - call: require_srd_pending_window_closed
-    - condition: spell == 'control_weather'
+    - condition: _ms == 'control_weather'
       on_true:
       - call: srd_information_scene_entity
         params:
@@ -88250,7 +88243,7 @@ tools:
             or _weather_fact.direction == 'southwest' or _weather_fact.direction == 'west' or _weather_fact.direction
             == 'northwest'
           error: Admit the actual supported cardinal or diagonal wind direction.
-    - condition: spell == 'simulacrum'
+    - condition: _ms == 'simulacrum'
       on_true:
       - require:
           condition: target != null
@@ -88268,8 +88261,8 @@ tools:
     - call: require_srd_created_undead_night
       params:
         caster_state: '{_caster_state_id}'
-      condition: spell == 'create_undead'
-    - condition: spell == 'identify'
+      condition: _ms == 'create_undead'
+    - condition: _ms == 'identify'
       on_true:
       - call: format_srd_information_projection
         params:
@@ -88294,7 +88287,7 @@ tools:
         material_item_ids: '{material_item_ids}'
         verbal_component_available: '{verbal_component_available}'
         somatic_component_available: '{somatic_component_available}'
-        spell: '{spell}'
+        spell: '{_ms}'
         caster: '{_caster_id}'
         caster_state: '{_caster_state_id}'
         slot_resource: '{slot_resource}'
@@ -88331,8 +88324,8 @@ tools:
         _spell_detail_rows: _spell_detail_rows
         _slow_cast_failed: _slow_cast_failed
         _slow_cast_failure_roll: _slow_cast_failure_roll
-    - condition: spell == 'identify' and caster_state.extended_casting != null and caster_state.extended_casting.spell
-        == spell
+    - condition: _ms == 'identify' and caster_state.extended_casting != null and caster_state.extended_casting.spell
+        == _ms
       on_true:
       - call: format_srd_information_projection
         params:
@@ -88358,9 +88351,9 @@ tools:
       params:
         caster_state: '{_caster_state_id}'
         targets: '{prayer_targets}'
-      condition: spell == 'prayer_of_healing' and caster_state.extended_casting != null and caster_state.extended_casting.spell
+      condition: _ms == 'prayer_of_healing' and caster_state.extended_casting != null and caster_state.extended_casting.spell
         == 'prayer_of_healing'
-    - condition: spell == 'planar_binding' and caster_state.extended_casting != null
+    - condition: _ms == 'planar_binding' and caster_state.extended_casting != null
       on_true:
       - require:
           condition: target != null
@@ -88401,7 +88394,7 @@ tools:
     - call: finalize_srd_time_stop
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
         == true
-    - condition: spell == 'simulacrum' and caster_state.extended_casting.spell == 'simulacrum'
+    - condition: _ms == 'simulacrum' and caster_state.extended_casting.spell == 'simulacrum'
       on_true:
       - set:
           field: caster_state.extended_casting.simulacrum_original
@@ -90357,21 +90350,24 @@ tools:
     description: Dismiss only this caster's saved time-span senses spell without spending an action. An
       Incapacitated caster cannot dismiss it. Native senses and other casters' grants remain active.
     effects:
+    - set:
+        field: _ms
+        value: spell
     - condition: spell in definitions.srd_lite_aliases
       on_true:
       - set:
-          field: spell
+          field: _ms
           value: definitions.srd_lite_aliases[spell]
     - require:
-        condition: spell in definitions.srd_lite_catalogue
+        condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
     - require:
-        condition: spell in definitions.srd_lite_implemented
+        condition: _ms in definitions.srd_lite_implemented
         error: This SRD Lite profile is pending; it cannot be selected or cast yet.
     - call: dismiss_srd_senses_spell_node
       params:
         caster_state: '{_caster_state_id}'
-        spell: '{spell}'
+        spell: '{_ms}'
         lasting_state: state
       export_context:
         _sense_dismiss_count: _sense_dismiss_count
@@ -100780,11 +100776,6 @@ tools:
       - set:
           field: _ms
           value: definitions.srd_lite_aliases[spell]
-    - condition: _ms in definitions.srd_lite_aliases
-      on_true:
-      - set:
-          field: spell
-          value: definitions.srd_lite_aliases[_ms]
     - require:
         condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
@@ -100862,7 +100853,7 @@ tools:
           export_context:
             _coord_fact_cover: _coord_fact_cover
             _coord_fact_caster_can_hear_target: _coord_fact_caster_can_hear_target
-        - condition: spell == 'vicious_mockery'
+        - condition: _ms == 'vicious_mockery'
           on_true:
           - require:
               condition: _cantrip_fact_caster_can_see_target == true or _coord_fact_caster_can_hear_target
@@ -102286,7 +102277,7 @@ tools:
           missing: somatic_component_available == null
           value: somatic_component_available
         - key: '''spell'''
-          missing: spell == null
+          missing: _ms == null
           value: _ms
         - key: '''caster'''
           missing: _caster_id == null
@@ -103960,7 +103951,7 @@ tools:
         value:
           roll: null
           failed: _slow_cast_failed
-          spell: spell
+          spell: _ms
           caster_state_id: _caster_state_id
       condition: lasting_state.pending_srd_actions[_pending_action_id].slow_cast == null
     - set:
@@ -106216,16 +106207,19 @@ tools:
   cast_srd_reaction_spell:
     description: Cast a prepared Reaction spell against an actual saved trigger.
     effects:
+    - set:
+        field: _ms
+        value: spell
     - condition: spell in definitions.srd_lite_aliases
       on_true:
       - set:
-          field: spell
+          field: _ms
           value: definitions.srd_lite_aliases[spell]
     - require:
-        condition: spell in definitions.srd_lite_catalogue
+        condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
     - require:
-        condition: spell in definitions.srd_lite_implemented
+        condition: _ms in definitions.srd_lite_implemented
         error: This SRD Lite profile is pending; it cannot be selected or cast yet.
     - set:
         field: _caster_id
@@ -106274,7 +106268,7 @@ tools:
         material_item_ids: '{material_item_ids}'
         verbal_component_available: '{verbal_component_available}'
         somatic_component_available: '{somatic_component_available}'
-        spell: '{spell}'
+        spell: '{_ms}'
         caster: '{_caster_id}'
         caster_state: '{_caster_state_id}'
         target: '{_target_id}'
@@ -110791,16 +110785,19 @@ tools:
   query_srd_information_spell:
     description: Consume an active information spell using calculated scene facts and source-only outputs.
     effects:
+    - set:
+        field: _ms
+        value: spell
     - condition: spell in definitions.srd_lite_aliases
       on_true:
       - set:
-          field: spell
+          field: _ms
           value: definitions.srd_lite_aliases[spell]
     - require:
-        condition: spell in definitions.srd_lite_catalogue
+        condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
     - require:
-        condition: spell in definitions.srd_lite_implemented
+        condition: _ms in definitions.srd_lite_implemented
         error: This SRD Lite profile is pending; it cannot be selected or cast yet.
     - require:
         condition: current_place != '' and current_plane != '' and current_place == caster_state.information_world_place
@@ -110810,7 +110807,7 @@ tools:
     - call: collect_srd_information_record
       params:
         caster_state: '{_caster_state_id}'
-        spell: '{spell}'
+        spell: '{_ms}'
       export_context:
         _info_record: _info_record
         _info_active: _info_active
@@ -110819,11 +110816,11 @@ tools:
         condition: _info_active == true
         error: The selected information spell is not active for this caster.
     - require:
-        condition: (spell != 'find_traps' and spell != 'locate_animals_or_plants' and spell != 'tongues'
-          and spell != 'speak_with_animals' and spell != 'speak_with_plants')
+        condition: (_ms != 'find_traps' and _ms != 'locate_animals_or_plants' and _ms != 'tongues'
+          and _ms != 'speak_with_animals' and _ms != 'speak_with_plants')
         error: Use the spell's casting, language or plants consumer.
     - require:
-        condition: mode != 'aura' or spell == 'detect_magic'
+        condition: mode != 'aura' or _ms == 'detect_magic'
         error: Only Detect Magic has an aura Magic action.
     - condition: mode == 'aura' and combat.encounter_active == true
       on_true:
@@ -110836,7 +110833,7 @@ tools:
     - call: scan_srd_information_spell
       params:
         caster_state: '{_caster_state_id}'
-        spell: '{spell}'
+        spell: '{_ms}'
         mode: '{mode}'
         sought_kind: '{_info_record.sought_kind}'
         sought_subject: '{_info_record.sought_subject}'
@@ -111356,16 +111353,19 @@ tools:
   dismiss_srd_information_spell:
     description: Dismiss this caster's information spell without an action.
     effects:
+    - set:
+        field: _ms
+        value: spell
     - condition: spell in definitions.srd_lite_aliases
       on_true:
       - set:
-          field: spell
+          field: _ms
           value: definitions.srd_lite_aliases[spell]
     - require:
-        condition: spell in definitions.srd_lite_catalogue
+        condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
     - require:
-        condition: spell in definitions.srd_lite_implemented
+        condition: _ms in definitions.srd_lite_implemented
         error: This SRD Lite profile is pending; it cannot be selected or cast yet.
     - call: require_srd_pending_window_closed
     - require:
@@ -111376,7 +111376,7 @@ tools:
     - call: collect_srd_information_record
       params:
         caster_state: '{_caster_state_id}'
-        spell: '{spell}'
+        spell: '{_ms}'
         instance_id: '{instance_id}'
       export_context:
         _info_record: _info_record
@@ -111395,7 +111395,7 @@ tools:
       - call: remove_srd_information_effects
         params:
           caster_state: '{_caster_state_id}'
-          spell: '{spell}'
+          spell: '{_ms}'
           instance_id: '{_info_instance_id}'
     - set:
         field: _info_dismissed
@@ -111810,22 +111810,25 @@ tools:
   operate_srd_information_proxy:
     description: Move Arcane Eye or switch Clairvoyance's sense using its actual Bonus Action.
     effects:
+    - set:
+        field: _ms
+        value: spell
     - condition: spell in definitions.srd_lite_aliases
       on_true:
       - set:
-          field: spell
+          field: _ms
           value: definitions.srd_lite_aliases[spell]
     - require:
-        condition: spell in definitions.srd_lite_catalogue
+        condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
     - require:
-        condition: spell in definitions.srd_lite_implemented
+        condition: _ms in definitions.srd_lite_implemented
         error: This SRD Lite profile is pending; it cannot be selected or cast yet.
     - call: require_srd_pending_window_closed
     - call: operate_srd_information_proxy_node
       params:
         caster_state: '{_caster_state_id}'
-        spell: '{spell}'
+        spell: '{_ms}'
         destination: '{destination}'
         modality: '{modality}'
         lasting_state: state
@@ -119269,16 +119272,19 @@ tools:
     description: Perform this longer casting or Ritual action, then leave its actual Counterspell window
       open. Complete the saved window before further casting progress.
     effects:
+    - set:
+        field: _ms
+        value: spell
     - condition: spell in definitions.srd_lite_aliases
       on_true:
       - set:
-          field: spell
+          field: _ms
           value: definitions.srd_lite_aliases[spell]
     - require:
-        condition: spell in definitions.srd_lite_catalogue
+        condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
     - require:
-        condition: spell in definitions.srd_lite_implemented
+        condition: _ms in definitions.srd_lite_implemented
         error: This SRD Lite profile is pending; it cannot be selected or cast yet.
     - require:
         condition: lasting_state.has_rope_trick_pending_drops != true
@@ -119291,7 +119297,7 @@ tools:
         condition: lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
           == 0
         error: Complete the pending reaction window before this casting action.
-    - condition: spell == 'control_weather'
+    - condition: _ms == 'control_weather'
       on_true:
       - call: srd_information_scene_entity
         params:
@@ -119343,7 +119349,7 @@ tools:
             or _weather_fact.direction == 'southwest' or _weather_fact.direction == 'west' or _weather_fact.direction
             == 'northwest'
           error: Admit the actual supported cardinal or diagonal wind direction.
-    - condition: spell == 'simulacrum'
+    - condition: _ms == 'simulacrum'
       on_true:
       - require:
           condition: target != null
@@ -119361,8 +119367,8 @@ tools:
     - call: require_srd_created_undead_night
       params:
         caster_state: '{_caster_state_id}'
-      condition: spell == 'create_undead'
-    - condition: spell == 'identify'
+      condition: _ms == 'create_undead'
+    - condition: _ms == 'identify'
       on_true:
       - call: format_srd_information_projection
         params:
@@ -119387,7 +119393,7 @@ tools:
         material_item_ids: '{material_item_ids}'
         verbal_component_available: '{verbal_component_available}'
         somatic_component_available: '{somatic_component_available}'
-        spell: '{spell}'
+        spell: '{_ms}'
         caster: '{_caster_id}'
         caster_state: '{_caster_state_id}'
         slot_resource: '{slot_resource}'
@@ -119423,8 +119429,8 @@ tools:
         _spell_detail_rows: _spell_detail_rows
         _slow_cast_failed: _slow_cast_failed
         _slow_cast_failure_roll: _slow_cast_failure_roll
-    - condition: spell == 'identify' and caster_state.extended_casting != null and caster_state.extended_casting.spell
-        == spell
+    - condition: _ms == 'identify' and caster_state.extended_casting != null and caster_state.extended_casting.spell
+        == _ms
       on_true:
       - call: format_srd_information_projection
         params:
@@ -119450,9 +119456,9 @@ tools:
       params:
         caster_state: '{_caster_state_id}'
         targets: '{prayer_targets}'
-      condition: spell == 'prayer_of_healing' and caster_state.extended_casting != null and caster_state.extended_casting.spell
+      condition: _ms == 'prayer_of_healing' and caster_state.extended_casting != null and caster_state.extended_casting.spell
         == 'prayer_of_healing'
-    - condition: spell == 'planar_binding' and caster_state.extended_casting != null
+    - condition: _ms == 'planar_binding' and caster_state.extended_casting != null
       on_true:
       - require:
           condition: target != null
@@ -119493,7 +119499,7 @@ tools:
     - call: finalize_srd_time_stop
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
         == true
-    - condition: spell == 'simulacrum' and caster_state.extended_casting.spell == 'simulacrum'
+    - condition: _ms == 'simulacrum' and caster_state.extended_casting.spell == 'simulacrum'
       on_true:
       - set:
           field: caster_state.extended_casting.simulacrum_original
@@ -120053,21 +120059,24 @@ tools:
     description: Ask within the source-owned question count and actual one-minute interval; the GM supplies
       the source-authorized answer.
     effects:
+    - set:
+        field: _ms
+        value: spell
     - condition: spell in definitions.srd_lite_aliases
       on_true:
       - set:
-          field: spell
+          field: _ms
           value: definitions.srd_lite_aliases[spell]
     - require:
-        condition: spell in definitions.srd_lite_catalogue
+        condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
     - require:
-        condition: spell in definitions.srd_lite_implemented
+        condition: _ms in definitions.srd_lite_implemented
         error: This SRD Lite profile is pending; it cannot be selected or cast yet.
     - call: ask_srd_divination_question_node
       params:
         caster_state: '{_caster_state_id}'
-        spell: '{spell}'
+        spell: '{_ms}'
         question: '{question}'
         answer_words: '{answer_words}'
         answer_reason: '{answer_reason}'
@@ -121411,21 +121420,24 @@ tools:
   dismiss_srd_divination_spell:
     description: Dismiss one exact source-owned time-span spell without an action.
     effects:
+    - set:
+        field: _ms
+        value: spell
     - condition: spell in definitions.srd_lite_aliases
       on_true:
       - set:
-          field: spell
+          field: _ms
           value: definitions.srd_lite_aliases[spell]
     - require:
-        condition: spell in definitions.srd_lite_catalogue
+        condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
     - require:
-        condition: spell in definitions.srd_lite_implemented
+        condition: _ms in definitions.srd_lite_implemented
         error: This SRD Lite profile is pending; it cannot be selected or cast yet.
     - call: dismiss_srd_divination_spell_node
       params:
         caster_state: '{_caster_state_id}'
-        spell: '{spell}'
+        spell: '{_ms}'
         instance_id: '{instance_id}'
         lasting_state: state
       export_context:
@@ -139834,22 +139846,25 @@ tools:
   dismiss_srd_illumination_spell:
     description: Dismiss this caster's selected illumination effect, preserving every independent source.
     effects:
+    - set:
+        field: _ms
+        value: spell
     - condition: spell in definitions.srd_lite_aliases
       on_true:
       - set:
-          field: spell
+          field: _ms
           value: definitions.srd_lite_aliases[spell]
     - require:
-        condition: spell in definitions.srd_lite_catalogue
+        condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
     - require:
-        condition: spell in definitions.srd_lite_implemented
+        condition: _ms in definitions.srd_lite_implemented
         error: This SRD Lite profile is pending; it cannot be selected or cast yet.
     - call: require_srd_pending_window_closed
     - call: dismiss_srd_illumination_spell_node
       params:
         caster_state: '{_caster_state_id}'
-        spell: '{spell}'
+        spell: '{_ms}'
         lasting_state: state
       export_context:
         _dismiss_light_count: _dismiss_light_count
@@ -183795,9 +183810,6 @@ tools:
         field: _dp_panel_plane
         value: _xd_caster.metadata.plane
     - set:
-        field: surface_id
-        value: ''''''
-    - set:
         field: _dp_panel_min
         value:
         - _dp_physical_origin[0] - _dp_physical_extent[0] * 0.5
@@ -183839,7 +183851,6 @@ tools:
         do:
         - condition: _dp_panel_solid.active == true and _dp_panel_solid.movement == 'blocking' and (_dp_panel_solid.metadata.plane
             == _dp_panel_plane or (_dp_panel_solid.metadata.plane == null and _dp_panel_plane == 'material'))
-            and _dp_panel_solid.id != surface_id
           on_true:
           - require:
               condition: _dp_panel_solid.volume.kind == 'box'
@@ -187574,17 +187585,8 @@ tools:
         destination: '{destination}'
         plane: '{plane}'
     - set:
-        field: teleport
+        field: _move_teleport
         value: false
-    - set:
-        field: levitate_source_id
-        value: ''
-    - set:
-        field: telekinesis_source_id
-        value: ''
-    - set:
-        field: sphere_source_id
-        value: ''
     - condition: lasting_state.has_prismatic_walls == true
       on_true:
       - call: srd_information_scene_entity
@@ -187611,7 +187613,7 @@ tools:
     - condition: thunderwave_receipt_id > 0
       on_true:
       - require:
-          condition: teleport == false
+          condition: _move_teleport == false
           error: Thunderwave is a source-forced push, not teleportation.
       - call: qualify_srd_thunderwave_motion
         params:
@@ -187716,7 +187718,7 @@ tools:
         start: '{_wall_relocation_origin}'
         end: '{destination}'
         origin_plane: '{_wall_relocation_plane}'
-        teleport: '{teleport}'
+        teleport: '{_move_teleport}'
       condition: lasting_state.has_prismatic_walls == true
     - call: queue_srd_rope_trick_drop
     metadata:
@@ -256266,13 +256268,13 @@ tools:
           == _target_id
         error: Select the actual captured Bond source and its caster.
     - set:
-        field: source_state_id
+        field: _bond_source_state_id
         value: _target_id
     - set:
-        field: critical_hit
+        field: _bond_critical_hit
         value: false
     - set:
-        field: witness_state_ids
+        field: _bond_witness_state_ids
         value: null
     - call: resolve_srd_superior_defense
       params:
@@ -256500,7 +256502,7 @@ tools:
               target_state: '{_target_id}'
               damage_taken: '{_effective_damage}'
               radiant_damage: '{_divination_argument_2}'
-              critical_hit: '{critical_hit}'
+              critical_hit: '{_bond_critical_hit}'
         - condition: target.hp == 0
           on_true:
           - set:
@@ -256597,7 +256599,7 @@ tools:
         - set:
             field: target.stable_recovery_hours_remaining
             value: 0
-        - condition: critical_hit == true
+        - condition: _bond_critical_hit == true
           on_true:
           - set:
               field: target.death_failures
@@ -256645,7 +256647,7 @@ tools:
             victim_state: '{_target_id}'
             lasting_state: state
             damage_taken: '{_effective_damage}'
-            witness_state_ids: '{witness_state_ids}'
+            witness_state_ids: '{_bond_witness_state_ids}'
           condition: _effective_damage > 0 and lasting_state.has_calm_indifference == true
         - call: project_srd_transformation
           params:
@@ -256655,7 +256657,7 @@ tools:
       - call: resolve_srd_control_after_damage
         params:
           target_state: '{_target_id}'
-          source_state_id: '{source_state_id}'
+          source_state_id: '{_bond_source_state_id}'
         condition: _effective_damage > 0 and target.timed_condition_source_ids != null and len(target.timed_condition_source_ids)
           > 0
     - set:
@@ -256719,7 +256721,7 @@ tools:
     - set:
         field: _effective_damage_lifecycle_needed
         value: false
-    - condition: (((_effective_damage > 0 and source_state_id != null and len(source_state_id) > 0 and
+    - condition: (((_effective_damage > 0 and _bond_source_state_id != null and len(_bond_source_state_id) > 0 and
         (lasting_state.has_illumination_spells == true or lasting_state.has_illusion_spells == true))
         or (lasting_state.has_spell_wards == true and target.hp == 0)) or (_effective_damage > 0 and lasting_state.has_spell_wards
         == true)) or (_effective_damage>0 and target.has_contingency == true)
@@ -256741,7 +256743,7 @@ tools:
           reason: damage
         condition: _effective_damage > 0 and (target.spell_preparation_open == true or target.short_rest_hit_dice_available
           == true or target.rest_phase == 'active' or target.rest_added_unconscious == true)
-      - condition: (_effective_damage > 0 and source_state_id != null and len(source_state_id) > 0 and
+      - condition: (_effective_damage > 0 and _bond_source_state_id != null and len(_bond_source_state_id) > 0 and
           (lasting_state.has_illumination_spells == true or lasting_state.has_illusion_spells == true))
           or (lasting_state.has_spell_wards == true and target.hp == 0)
         on_true:
@@ -256755,10 +256757,10 @@ tools:
     - call: observe_srd_time_stop_creature_effect
       params:
         target_state: '{_target_id}'
-        source_state: '{source_state_id}'
+        source_state: '{_bond_source_state_id}'
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and source_state_id !=
-        null and len(source_state_id) > 0 and _effective_damage > 0
+        == true and time_stop_state.time_stop_source.spell_action_active == true and _bond_source_state_id !=
+        null and len(_bond_source_state_id) > 0 and _effective_damage > 0
     - call: observe_srd_astral_receiving
       params:
         target: '{_target_id}'
@@ -271109,18 +271111,6 @@ tools:
     - require:
         condition: _gust_push_allowed == true
         error: Use the actual failed-save Gust receipt.
-    - set:
-        field: teleport
-        value: false
-    - set:
-        field: levitate_source_id
-        value: ''
-    - set:
-        field: telekinesis_source_id
-        value: ''
-    - set:
-        field: sphere_source_id
-        value: ''
     - call: push_srd_gust_subject_node
       params:
         subject: '{subject}'
@@ -271218,20 +271208,20 @@ tools:
         condition: _gust_push_allowed == true
         error: Use the actual failed-save Gust receipt.
     - set:
-        field: teleport
+        field: _move_teleport
         value: false
     - set:
-        field: levitate_source_id
+        field: _move_levitate_source_id
         value: ''
     - set:
-        field: telekinesis_source_id
+        field: _move_telekinesis_source_id
         value: ''
     - set:
-        field: sphere_source_id
+        field: _move_sphere_source_id
         value: ''
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
-    - condition: lasting_state.has_spell_magic_zones == true and teleport != true
+    - condition: lasting_state.has_spell_magic_zones == true and _move_teleport != true
       on_true:
       - call: normalize_srd_barrier_scene_subject
         params:
@@ -271264,8 +271254,8 @@ tools:
         subject: '{subject}'
         destination: '{destination}'
         plane: '{plane}'
-        teleport: '{teleport}'
-        sphere_source_id: '{sphere_source_id}'
+        teleport: '{_move_teleport}'
+        sphere_source_id: '{_move_sphere_source_id}'
       condition: lasting_state.has_spell_barriers == true
     - call: check_srd_mansion_servant_movement
       params:
@@ -271322,15 +271312,15 @@ tools:
       params:
         target_state: '{_travel_guard_target}'
         destination_plane: '{plane}'
-        teleport: '{teleport}'
+        teleport: '{_move_teleport}'
       condition: _travel_guard_needed == true
     - call: check_srd_levitate_movement
       params:
         subject: '{_travel_mover.id}'
         destination: '{destination}'
         plane: '{plane}'
-        levitate_source_id: '{levitate_source_id}'
-        teleport: '{teleport}'
+        levitate_source_id: '{_move_levitate_source_id}'
+        teleport: '{_move_teleport}'
       condition: lasting_state.has_levitate_sources == true or lasting_state.has_levitate_pending_returns
         == true
     - condition: lasting_state.has_active_symbol_auras == true and _travel_guard_needed == true
@@ -271365,15 +271355,15 @@ tools:
         subject: '{_travel_mover.id}'
         destination: '{destination}'
         plane: '{plane}'
-        teleport: '{teleport}'
-        telekinesis_source_id: '{telekinesis_source_id}'
+        teleport: '{_move_teleport}'
+        telekinesis_source_id: '{_move_telekinesis_source_id}'
       condition: lasting_state.has_telekinesis_sources == true
     - call: check_srd_solid_wall_movement
       params:
         subject: '{subject}'
         destination: '{destination}'
         plane: '{plane}'
-        teleport: '{teleport}'
+        teleport: '{_move_teleport}'
       condition: lasting_state.has_solid_spell_walls == true
     - condition: lasting_state.has_spell_secure_areas == true
       on_true:
@@ -271785,18 +271775,6 @@ tools:
         plane: '{plane}'
       export_context:
         _ps_carrier_id: _ps_carrier_id
-    - set:
-        field: teleport
-        value: false
-    - set:
-        field: levitate_source_id
-        value: ''
-    - set:
-        field: telekinesis_source_id
-        value: ''
-    - set:
-        field: sphere_source_id
-        value: ''
     - call: move_srd_phantom_steed_rider_node
       params:
         subject: '{subject}'
@@ -271882,20 +271860,20 @@ tools:
       export_context:
         _ps_carrier_id: _ps_carrier_id
     - set:
-        field: teleport
+        field: _move_teleport
         value: false
     - set:
-        field: levitate_source_id
+        field: _move_levitate_source_id
         value: ''
     - set:
-        field: telekinesis_source_id
+        field: _move_telekinesis_source_id
         value: ''
     - set:
-        field: sphere_source_id
+        field: _move_sphere_source_id
         value: ''
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
-    - condition: lasting_state.has_spell_magic_zones == true and teleport != true
+    - condition: lasting_state.has_spell_magic_zones == true and _move_teleport != true
       on_true:
       - call: normalize_srd_barrier_scene_subject
         params:
@@ -271928,8 +271906,8 @@ tools:
         subject: '{subject}'
         destination: '{destination}'
         plane: '{plane}'
-        teleport: '{teleport}'
-        sphere_source_id: '{sphere_source_id}'
+        teleport: '{_move_teleport}'
+        sphere_source_id: '{_move_sphere_source_id}'
       condition: lasting_state.has_spell_barriers == true
     - call: check_srd_mansion_servant_movement
       params:
@@ -271986,15 +271964,15 @@ tools:
       params:
         target_state: '{_travel_guard_target}'
         destination_plane: '{plane}'
-        teleport: '{teleport}'
+        teleport: '{_move_teleport}'
       condition: _travel_guard_needed == true
     - call: check_srd_levitate_movement
       params:
         subject: '{_travel_mover.id}'
         destination: '{destination}'
         plane: '{plane}'
-        levitate_source_id: '{levitate_source_id}'
-        teleport: '{teleport}'
+        levitate_source_id: '{_move_levitate_source_id}'
+        teleport: '{_move_teleport}'
       condition: lasting_state.has_levitate_sources == true or lasting_state.has_levitate_pending_returns
         == true
     - condition: lasting_state.has_active_symbol_auras == true and _travel_guard_needed == true
@@ -272029,15 +272007,15 @@ tools:
         subject: '{_travel_mover.id}'
         destination: '{destination}'
         plane: '{plane}'
-        teleport: '{teleport}'
-        telekinesis_source_id: '{telekinesis_source_id}'
+        teleport: '{_move_teleport}'
+        telekinesis_source_id: '{_move_telekinesis_source_id}'
       condition: lasting_state.has_telekinesis_sources == true
     - call: check_srd_solid_wall_movement
       params:
         subject: '{subject}'
         destination: '{destination}'
         plane: '{plane}'
-        teleport: '{teleport}'
+        teleport: '{_move_teleport}'
       condition: lasting_state.has_solid_spell_walls == true
     - condition: state.otherworldly_steed_movement_receipt != null
       on_true:
@@ -287584,22 +287562,25 @@ tools:
     description: Record GM-observed physical candidates at this named place and plane; no spell answer
       is supplied.
     effects:
+    - set:
+        field: _ms
+        value: spell
     - condition: spell in definitions.srd_lite_aliases
       on_true:
       - set:
-          field: spell
+          field: _ms
           value: definitions.srd_lite_aliases[spell]
     - require:
-        condition: spell in definitions.srd_lite_catalogue
+        condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
     - require:
-        condition: spell in definitions.srd_lite_implemented
+        condition: _ms in definitions.srd_lite_implemented
         error: This SRD Lite profile is pending; it cannot be selected or cast yet.
     - call: require_srd_pending_window_closed
     - call: record_srd_information_world_facts_node
       params:
         caster_state: '{_caster_state_id}'
-        spell: '{spell}'
+        spell: '{_ms}'
         current_place: '{current_place}'
         current_plane: '{current_plane}'
         coverage_feet: '{coverage_feet}'
@@ -293060,9 +293041,6 @@ tools:
           - set:
               field: '{_retained_cast_tail_row.key}'
               value: _retained_cast_tail_row.value
-    - set:
-        field: weapon_info
-        value: _hit_weapon_rows[0]
     - condition: _attack_outcome != 'miss'
       on_true:
       - condition: _mirror_redirected != true
@@ -296755,26 +296733,29 @@ tools:
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
     effects:
+    - set:
+        field: _ms
+        value: spell
     - condition: spell in definitions.srd_lite_aliases
       on_true:
       - set:
-          field: spell
+          field: _ms
           value: definitions.srd_lite_aliases[spell]
     - require:
-        condition: spell in definitions.srd_lite_catalogue
+        condition: _ms in definitions.srd_lite_catalogue
         error: This spell is excluded from the SRD Lite normal-player catalogue.
     - require:
-        condition: spell in definitions.srd_lite_implemented
+        condition: _ms in definitions.srd_lite_implemented
         error: This SRD Lite profile is pending; it cannot be selected or cast yet.
     - require:
-        condition: spell == 'divine_smite' or spell == 'searing_smite' or spell == 'shining_smite' or
-          spell == 'ensnaring_strike'
+        condition: _ms == 'divine_smite' or _ms == 'searing_smite' or _ms == 'shining_smite' or
+          _ms == 'ensnaring_strike'
         error: Select a supported paid after-hit rider for this final weapon hit.
     - call: prepare_srd_smite_hit
       params:
         caster_state: '{_caster_state_id}'
         pending_action_id: '{rider_pending_action_id}'
-        spell: '{spell}'
+        spell: '{_ms}'
       export_context:
         _smite_target_id: _smite_target_id
     - require:
@@ -296827,7 +296808,7 @@ tools:
       params:
         caster_state: '{_caster_state_id}'
         original_state: '{_target_id}'
-      condition: spell == 'simulacrum'
+      condition: _ms == 'simulacrum'
     - call: end_srd_mislead_cast_source
       params:
         caster_state: '{_caster_state_id}'
@@ -296839,7 +296820,7 @@ tools:
         value: slot_resource
     - table_lookup:
         table: definitions.spells
-        key: spell
+        key: _ms
         required: true
         exact_selector: false
       store_as: _spell_definition
@@ -296879,7 +296860,7 @@ tools:
         error: Resolve the pending action before another ordinary spell.
     - table_lookup:
         table: definitions.spell_casting
-        key: spell
+        key: _ms
         required: true
       store_as: _casting_requirements
     - set:
@@ -296945,7 +296926,7 @@ tools:
         on_true:
         - call: validate_srd_simulacrum_character_grants
           params:
-            spell: '{spell}'
+            spell: '{_ms}'
             selected_source: '{spell_grant}'
             ritual: '{_ritual_cast}'
             caster_state: '{_caster_state_id}'
@@ -296961,7 +296942,7 @@ tools:
         - call: validate_srd_spell_grants
           params:
             caster: '{_caster_id}'
-            spell: '{spell}'
+            spell: '{_ms}'
             selected_source: '{spell_grant}'
             ritual: '{_ritual_cast}'
           export_context:
@@ -297048,16 +297029,16 @@ tools:
         condition: _cast_resource != 'cantrip' and _cast_resource != 'no_slot'
       on_false:
       - require:
-          condition: caster_state.spell_definitions[spell] != null
+          condition: caster_state.spell_definitions[_ms] != null
           error: The creature lacks a saved definition for this spell.
       - set:
           field: _casting_profile
           value: caster_state.spellcasting_profile
       - set:
           field: _npc_spell
-          value: caster_state.spell_definitions[spell]
+          value: caster_state.spell_definitions[_ms]
       - require:
-          condition: _npc_spell.uses_per_day == 0 or caster_state.spell_uses_remaining[spell] >= 1
+          condition: _npc_spell.uses_per_day == 0 or caster_state.spell_uses_remaining[_ms] >= 1
           error: The creature has no uses of this spell remaining until its next Long Rest.
       - set:
           field: _cast_resource
@@ -297077,7 +297058,7 @@ tools:
       export_context: '*'
     - set:
         field: _spell_id
-        value: spell
+        value: _ms
     - set:
         field: _material_waived
         value: '''material'' in _component_exemptions'
@@ -297122,8 +297103,8 @@ tools:
       export_context:
         _contingent_prepared: _contingent_prepared
         _contingent_statuette_item: _contingent_statuette_item
-      condition: spell == 'contingency'
-    - condition: spell == 'banishment' or spell == 'maze'
+      condition: _ms == 'contingency'
+    - condition: _ms == 'banishment' or _ms == 'maze'
       on_true:
       - set:
           field: _exile_selected_slot
@@ -297167,7 +297148,7 @@ tools:
       - call: validate_srd_travel_exile_cast
         params:
           caster_state: '{_caster_state_id}'
-          spell: '{spell}'
+          spell: '{_ms}'
           slot_level: '{_exile_selected_slot}'
           targets: '{targets}'
     - call: validate_srd_teleport_cast
@@ -297178,7 +297159,7 @@ tools:
         teleport_holder_willing: '{teleport_holder_willing}'
         targets: '{targets}'
         all_targets_willing: '{all_targets_willing}'
-      condition: spell == 'teleport'
+      condition: _ms == 'teleport'
     - call: validate_srd_demiplane_cast
       params:
         caster_state: '{_caster_state_id}'
@@ -297192,7 +297173,7 @@ tools:
         door_width: '{demiplane_door_width}'
         door_height: '{demiplane_door_height}'
         door_depth: '{demiplane_door_depth}'
-      condition: spell == 'demiplane'
+      condition: _ms == 'demiplane'
     - call: validate_srd_passwall_cast
       params:
         caster_state: '{_caster_state_id}'
@@ -297203,7 +297184,7 @@ tools:
         width: '{passwall_width}'
         height: '{passwall_height}'
         depth: '{passwall_depth}'
-      condition: spell == 'passwall'
+      condition: _ms == 'passwall'
     - call: validate_srd_telekinesis_start
       params:
         caster_state: '{_caster_state_id}'
@@ -297211,7 +297192,7 @@ tools:
         destination: '{telekinesis_destination}'
         targets: '{targets}'
         operation: '{telekinesis_operation}'
-      condition: spell == 'telekinesis'
+      condition: _ms == 'telekinesis'
     - call: validate_srd_levitate_cast
       params:
         caster_state: '{_caster_state_id}'
@@ -297219,8 +297200,8 @@ tools:
         rise: '{levitate_rise}'
         targets: '{targets}'
         all_targets_willing: '{all_targets_willing}'
-      condition: spell == 'levitate'
-    - condition: spell == 'magnificent_mansion'
+      condition: _ms == 'levitate'
+    - condition: _ms == 'magnificent_mansion'
       on_true:
       - require:
           condition: targets == null or len(targets) == 0
@@ -297238,7 +297219,7 @@ tools:
           furnishings: '{mansion_furnishings}'
           banquet: '{mansion_banquet}'
           servants: '{mansion_servants}'
-    - condition: spell == 'rope_trick'
+    - condition: _ms == 'rope_trick'
       on_true:
       - require:
           condition: targets == null or len(targets) == 0
@@ -297253,7 +297234,7 @@ tools:
           wall_thickness: '{rope_trick_wall_thickness}'
           door_depth: '{rope_trick_door_depth}'
           lighting: '{rope_trick_lighting}'
-    - condition: spell == 'secret_chest'
+    - condition: _ms == 'secret_chest'
       on_true:
       - require:
           condition: targets == null or len(targets) == 0
@@ -297265,7 +297246,7 @@ tools:
           replica_id: '{secret_chest_replica}'
           ethereal_anchor: '{secret_chest_ethereal_anchor}'
           material_item_ids: '{material_item_ids}'
-    - condition: spell == 'gate'
+    - condition: _ms == 'gate'
       on_true:
       - require:
           condition: targets == null or len(targets) == 0
@@ -297285,8 +297266,8 @@ tools:
         destination_subject: '{travel_destination_subject}'
         point: '{travel_destination}'
         depiction_depth: '{circle_depiction_depth}'
-      condition: spell == 'teleportation_circle'
-    - condition: spell == 'create_undead'
+      condition: _ms == 'teleportation_circle'
+    - condition: _ms == 'create_undead'
       on_true:
       - call: require_srd_created_undead_night
         params:
@@ -297309,7 +297290,7 @@ tools:
       - call: validate_srd_conjured_presence_cast
         params:
           caster_state: '{_caster_state_id}'
-          spell: '{spell}'
+          spell: '{_ms}'
           conjured_source_id: '{conjured_source_id}'
           conjured_point: '{conjured_point}'
           celestial_healing_targets: '{celestial_healing_targets}'
@@ -297349,7 +297330,7 @@ tools:
             axis: '{earthquake_fissure_axis}'
             offsets: '{earthquake_fissure_offsets}'
             edges: '{earthquake_fissure_edges}'
-    - condition: spell == 'astral_projection'
+    - condition: _ms == 'astral_projection'
       on_true:
       - call: prepare_srd_astral_targets
         params:
@@ -297364,7 +297345,7 @@ tools:
     - set:
         field: _secure_materials_consumed
         value: false
-    - condition: spell == 'forbiddance' and _spell_definition.family == 'spell_secure_area'
+    - condition: _ms == 'forbiddance' and _spell_definition.family == 'spell_secure_area'
       on_true:
       - set:
           field: _secure_material_slot
@@ -297420,7 +297401,7 @@ tools:
       - call: prepare_srd_secure_area_cast
         params:
           caster_state: '{_caster_state_id}'
-          spell: '{spell}'
+          spell: '{_ms}'
           slot_level: '{_secure_material_slot}'
           save_dc: '{_casting_profile.save_dc}'
           origin: '{secure_area_origin}'
@@ -297440,7 +297421,7 @@ tools:
       params:
         caster_state: '{_caster_state_id}'
         permitted_focus_kinds: '{_material_focus_kinds}'
-        spell: '{spell}'
+        spell: '{_ms}'
         item_ids: '{material_item_ids}'
         materials_available: '{material_component_available}'
         components_waived: '{_material_waived}'
@@ -297516,7 +297497,7 @@ tools:
     - call: validate_srd_reaction_spell_trigger
       params:
         caster_state: '{_caster_state_id}'
-        spell: '{spell}'
+        spell: '{_ms}'
         reaction_trigger_id: '{reaction_trigger_id}'
         targets: '{targets}'
       condition: _spell_definition.casting_time == 'reaction'
@@ -297764,8 +297745,8 @@ tools:
         value: null
     - set:
         field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.spell
-        value: spell
-      condition: spell != null
+        value: _ms
+      condition: _ms != null
     - set:
         field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.caster
         value: null
@@ -301352,7 +301333,7 @@ tools:
       condition: disintegrate_source_id != null
     - set:
         field: lasting_state.pending_srd_actions.{_pending_action_id}.spell
-        value: spell
+        value: _ms
     - set:
         field: _pending_actual_components
         value: []
@@ -306873,9 +306854,6 @@ tools:
         field: _object_damage_applied
         value: min(_object_hp_before, 50)
     - set:
-        field: damage_type
-        value: '''bludgeoning'''
-    - set:
         field: _object_hp_after
         value: _object_hp_before - _object_damage_applied
     - set:
@@ -307669,16 +307647,16 @@ tools:
         destination: '{destination}'
         plane: '{plane}'
     - set:
-        field: teleport
+        field: _move_teleport
         value: false
     - set:
-        field: levitate_source_id
+        field: _move_levitate_source_id
         value: ''
     - set:
-        field: telekinesis_source_id
+        field: _move_telekinesis_source_id
         value: ''
     - set:
-        field: sphere_source_id
+        field: _move_sphere_source_id
         value: ''
     - set:
         field: _srd_factored_context
@@ -307687,23 +307665,23 @@ tools:
           missing: destination == null
           value: destination
         - key: '''_srd_factored_choice_levitate_source_id'''
-          missing: levitate_source_id == null
-          value: levitate_source_id
+          missing: _move_levitate_source_id == null
+          value: _move_levitate_source_id
         - key: '''_srd_factored_choice_plane'''
           missing: plane == null
           value: plane
         - key: '''_srd_factored_choice_sphere_source_id'''
-          missing: sphere_source_id == null
-          value: sphere_source_id
+          missing: _move_sphere_source_id == null
+          value: _move_sphere_source_id
         - key: '''_srd_factored_choice_subject'''
           missing: subject == null
           value: subject
         - key: '''_srd_factored_choice_telekinesis_source_id'''
-          missing: telekinesis_source_id == null
-          value: telekinesis_source_id
+          missing: _move_telekinesis_source_id == null
+          value: _move_telekinesis_source_id
         - key: '''_srd_factored_choice_teleport'''
-          missing: teleport == null
-          value: teleport
+          missing: _move_teleport == null
+          value: _move_teleport
         - key: '''_srd_factored_choice_thunderwave_receipt_id'''
           missing: thunderwave_receipt_id == null
           value: thunderwave_receipt_id
@@ -307787,17 +307765,8 @@ tools:
         destination: '{destination}'
         plane: '{plane}'
     - set:
-        field: teleport
+        field: _move_teleport
         value: false
-    - set:
-        field: levitate_source_id
-        value: ''
-    - set:
-        field: telekinesis_source_id
-        value: ''
-    - set:
-        field: sphere_source_id
-        value: ''
     - condition: lasting_state.has_prismatic_walls == true
       on_true:
       - call: srd_information_scene_entity
@@ -307824,7 +307793,7 @@ tools:
     - condition: thunderwave_receipt_id > 0
       on_true:
       - require:
-          condition: teleport == false
+          condition: _move_teleport == false
           error: Thunderwave is a source-forced push, not teleportation.
       - call: qualify_srd_thunderwave_motion
         params:
@@ -307929,7 +307898,7 @@ tools:
         start: '{_wall_relocation_origin}'
         end: '{destination}'
         origin_plane: '{_wall_relocation_plane}'
-        teleport: '{teleport}'
+        teleport: '{_move_teleport}'
       condition: lasting_state.has_prismatic_walls == true
     metadata:
       category: internal
@@ -308561,16 +308530,16 @@ tools:
         destination: '{destination}'
         plane: '{plane}'
     - set:
-        field: teleport
+        field: _move_teleport
         value: false
     - set:
-        field: levitate_source_id
+        field: _move_levitate_source_id
         value: ''
     - set:
-        field: telekinesis_source_id
+        field: _move_telekinesis_source_id
         value: ''
     - set:
-        field: sphere_source_id
+        field: _move_sphere_source_id
         value: ''
     - set:
         field: _srd_factored_context
@@ -308579,23 +308548,23 @@ tools:
           missing: destination == null
           value: destination
         - key: '''_srd_factored_choice_levitate_source_id'''
-          missing: levitate_source_id == null
-          value: levitate_source_id
+          missing: _move_levitate_source_id == null
+          value: _move_levitate_source_id
         - key: '''_srd_factored_choice_plane'''
           missing: plane == null
           value: plane
         - key: '''_srd_factored_choice_sphere_source_id'''
-          missing: sphere_source_id == null
-          value: sphere_source_id
+          missing: _move_sphere_source_id == null
+          value: _move_sphere_source_id
         - key: '''_srd_factored_choice_subject'''
           missing: subject == null
           value: subject
         - key: '''_srd_factored_choice_telekinesis_source_id'''
-          missing: telekinesis_source_id == null
-          value: telekinesis_source_id
+          missing: _move_telekinesis_source_id == null
+          value: _move_telekinesis_source_id
         - key: '''_srd_factored_choice_teleport'''
-          missing: teleport == null
-          value: teleport
+          missing: _move_teleport == null
+          value: _move_teleport
         - key: '''_srd_factored_choice_thunderwave_receipt_id'''
           missing: thunderwave_receipt_id == null
           value: thunderwave_receipt_id

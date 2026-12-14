@@ -2454,6 +2454,175 @@ fn ice_knife_with_no_slot_of_its_level_left_is_refused() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The saved fight state has no empty key, where a write whose field has no `.` lands.
+fn no_empty_combat_key(directory: &Path) {
+    passes_startup_check(directory);
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let combat: Option<String> = connection
+        .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'combat'", [], |row| row.get(0))
+        .ok();
+    let combat: J = combat.map_or(J::Null, |text| serde_json::from_str(&text).unwrap());
+    assert!(combat.get("").is_none(), "the fight state has an empty key: {}", combat[""]);
+}
+
+/// The fighter's greatsword hit drops the wolf, and the hit saves nothing under an empty key in
+/// the fight state.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_weapon_hit_saves_nothing_under_an_empty_key() {
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    let result = play_then(
+        json!({
+            "id": "weapon-hit-no-empty-key",
+            "description": "The fighter hits the wolf with his greatsword.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+            "participants": [fighter],
+            "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 18},
+                      {"sides": 6, "value": 4}, {"sides": 6, "value": 4}],
+            "steps": [{"kind": "gm_turn", "message": "Bram swings at the wolf.", "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_character_attack", json!({
+                    "actor": "bram", "target": "wolf-1", "weapon": "greatsword", "attack_sequence": "primary",
+                    "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength",
+                    "mounted": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false,
+                    "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false,
+                    "fear_source_in_sight": false, "attack_distance": 5, "wielding_two_handed": true})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                ends_the_fight(),
+                {"kind": "narration", "text": "The wolf falls."}
+            ], "expect": [
+                {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+                {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 0}
+            ]}]
+        }),
+        no_empty_combat_key,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The player's bard with a sorcerer level and Mage Armor granted, wearing no armour, carrying
+/// the cured leather Mage Armor needs.
+fn mage_armor_bard() -> (J, J) {
+    let (mut bard, mut bard_state) = rift_member(0, "neri", None);
+    bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": "sorcerer", "level": 1}));
+    bard["data"]["level"] = json!(2);
+    bard["data"]["spellcasting_grants"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"ability": "charisma", "source": "sorcerer", "spells": ["mage_armor"]}));
+    bard_state["prepared_spells"].as_array_mut().unwrap().push(json!("mage_armor"));
+    bard_state["resources"]["spell_slot_1"] = json!(2);
+    bard_state["inventory"].as_array_mut().unwrap().push(json!("cured_leather"));
+    bard_state["inventory_quantities"]["cured_leather"] = json!(1);
+    bard_state["worn_armor"] = J::Null;
+    bard_state["armor_class"] = json!(12);
+    bard_state["spell_materials"].as_array_mut().unwrap().push(json!({
+        "components": ["mage_armor.1"], "id": "cured_leather", "inventory_item": "cured_leather",
+        "kind": "specific", "quantity": 1, "value_cp": 0}));
+    (bard, bard_state)
+}
+
+/// A Mage Armor call on the bard herself, naming the spell `spell`.
+fn mage_armor_call(tool_name: &str, spell: &str) -> J {
+    tool(
+        tool_name,
+        json!({
+        "spell": spell, "caster": "neri", "caster_state": "neri", "target": "neri",
+        "slot_resource": "spell_slot_1", "verbal_component_available": true,
+        "somatic_component_available": true, "material_component_available": true,
+        "material_item_ids": ["cured_leather"], "target_willing": true, "all_targets_willing": true,
+        "caster_can_touch_all_targets": true, "targets": ["neri"], "caster_can_touch_target": true,
+        "target_distance": 0}),
+    )
+}
+
+/// Mage Armor named by its alias (`mage_armour`) casts out of a fight and, in one, begins and
+/// completes as an action, and leaves no empty key in the fight state, which is still running
+/// when it is read.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_named_by_its_alias_is_cast() {
+    let (bard, bard_state) = mage_armor_bard();
+    let result = play_then(
+        json!({
+            "id": "alias-cast",
+            "description": "The bard casts Mage Armour, then again in a fight.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+            "participants": [bard],
+            "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+            "steps": [
+                {"kind": "gm_turn", "message": "I cast Mage Armour on myself.", "replies": [
+                    mage_armor_call("cast_spell_outside_combat", "mage_armour"),
+                    {"kind": "narration", "text": "A shimmer settles over Neri."}
+                ], "expect": [
+                    {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+                    {"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_1"], "equals": 1},
+                    {"subject": "state", "path": [ENTITIES, "neri", "has_timed_actor_defenses"], "equals": true}
+                ]},
+                {"kind": "gm_turn", "message": "A wolf! I cast Mage Armour again.", "replies": [
+                    wolf(),
+                    tool("start_combat_encounter_entities", json!({
+                        "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                        "second_surprised": false, "tie_winner": "first",
+                        "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                     body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                    mage_armor_call("begin_srd_spell_action", "mage_armour"),
+                    tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                    {"kind": "narration", "text": "The shimmer renews."}
+                ], "expect": [
+                    {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+                    {"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_1"], "equals": 0}
+                ]}
+            ]
+        }),
+        no_empty_combat_key,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The follow-up spell tools take a spell's alias like its id. Named `mage_armour`, each passes
+/// the catalogue check and answers with its own reason: Mage Armor isn't a spell any of them
+/// dismisses.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn follow_up_spell_tools_take_a_spells_alias() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let calls = [
+        ("dismiss_srd_senses_spell", "This caster has no saved effect of the selected spell to dismiss."),
+        ("dismiss_srd_information_spell", "This caster has no active selected information spell."),
+        ("dismiss_srd_divination_spell", "There is no active selected source instance."),
+        ("dismiss_srd_illumination_spell", "This caster has no selected illumination spell to dismiss."),
+    ];
+    let steps: Vec<J> = calls
+        .iter()
+        .map(|(name, reason)| {
+            json!({
+                "kind": "gm_turn", "message": "Neri lets her Mage Armour go.",
+                "replies": [tool(name, json!({"spell": "mage_armour", "caster_state": "neri"})),
+                            {"kind": "narration", "text": "Nothing changes."}],
+                "expect": [{"subject": "tool_results", "path": [0, "result", "reason"], "equals": reason}]
+            })
+        })
+        .collect();
+    let result = play(json!({
+        "id": "alias-follow-ups",
+        "description": "The GM names Mage Armour by its alias to each dismissal tool.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": steps
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The words a stopped response showed beside its committed call (`docs/design/gm-response-beats.md`
 /// section 7), and the label of the control that tells the next response about them.
 const ROAD: &str = "You leave the village behind; you are on the road to the city.";
