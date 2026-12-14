@@ -2453,3 +2453,131 @@ fn ice_knife_with_no_slot_of_its_level_left_is_refused() {
     let result = play(scenario);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// The words a stopped response showed beside its committed call (`docs/design/gm-response-beats.md`
+/// section 7), and the label of the control that tells the next response about them.
+const ROAD: &str = "You leave the village behind; you are on the road to the city.";
+const UNSETTLED: &str = "SYLVIA_GM_UNSETTLED_BEATS";
+
+/// A GM turn shows [`ROAD`] beside the wolf it prepares, then stops before its Campaign File
+/// disposition: the model service fails (`stopped` null), or the player presses Stop Session.
+/// Then `after`.
+fn shown_then_stopped(id: &str, stopped: Option<bool>, after: Vec<J>) -> J {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut beat = wolf();
+    beat["text"] = json!(ROAD);
+    let mut first = json!({"kind": "gm_turn", "message": "We set out for the city.", "replies": [beat],
+        "expect": [{"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+                   {"subject": "receipt", "path": ["retry_offered"], "equals": stopped.is_none()}]});
+    match stopped {
+        Some(_) => first["stopped"] = json!(true),
+        None => {
+            first["replies"].as_array_mut().unwrap().push(json!({"kind": "fail"}));
+            first["fails"] = json!(true);
+        }
+    }
+    let mut steps = vec![first];
+    steps.extend(after);
+    json!({
+        "id": id, "description": "A response shows a beat and stops before its disposition.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": steps
+    })
+}
+
+/// A narration-only reply whose request must carry the unsettled [`ROAD`] (`unsettled`), or must
+/// not carry the control any more once a disposition recorded it.
+fn narrates(text: &str, unsettled: bool) -> J {
+    let expect = if unsettled {
+        json!({"contains": [UNSETTLED, ROAD]})
+    } else {
+        json!({"omits": [UNSETTLED], "contains": [ROAD]})
+    };
+    json!({"kind": "narration", "text": text, "expect_request": expect})
+}
+
+/// The player's next turn after the beat is recorded: the beat stays in the story, and no
+/// response is told about it as unsettled again.
+fn the_beat_stays_recorded() -> J {
+    json!({"kind": "gm_turn", "message": "We walk on.", "expect": [],
+           "replies": [narrates("The road climbs toward the city gates.", false)]})
+}
+
+/// A Retry of the failed response is told the beat it showed, and its disposition records it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn unsettled_beats_are_recorded_by_retry() {
+    let result = play(shown_then_stopped(
+        "unsettled-retry",
+        None,
+        vec![
+            json!({"kind": "gm_turn", "retry": true,
+                   "replies": [narrates("The road runs on toward the city.", true)],
+                   "expect": [{"subject": "receipt", "path": ["retried"], "equals": true}]}),
+            the_beat_stays_recorded(),
+        ],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The player leaves the failed response ("Stop here") and sends a new message, which redirects
+/// the interrupted turn: that response is told the beat, and its disposition records it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn unsettled_beats_are_recorded_by_a_redirect_after_stop() {
+    let result = play(shown_then_stopped(
+        "unsettled-redirect",
+        None,
+        vec![
+            json!({"kind": "gm_turn", "message": "We keep going.", "redirect": true, "expect": [],
+                   "replies": [narrates("The road bends past a mill.", true)]}),
+            the_beat_stays_recorded(),
+        ],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Stop Session ends the turn after the beat; after Resume, the player's next message is told the
+/// beat, and its disposition records it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn unsettled_beats_are_recorded_by_the_next_message_after_leaving_the_turn() {
+    let result = play(shown_then_stopped(
+        "unsettled-next-message",
+        Some(true),
+        vec![
+            json!({"kind": "resume", "expect": [
+                {"subject": "receipt", "path": ["retry_offered"], "equals": false}]}),
+            json!({"kind": "gm_turn", "message": "We keep going.", "expect": [],
+                   "replies": [narrates("The road bends past a mill.", true)]}),
+            the_beat_stays_recorded(),
+        ],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The beat said the party is on the road; the player writes as if they never left. The GM is
+/// given both, with the beat as established fact newer than Campaign State to resolve the message
+/// from, and the beat stays in the story. What the model then writes is the model's: a scripted
+/// reply can only show what it was given.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn next_message_contradicting_an_unsettled_beat_keeps_the_beat_and_resolves_from_it() {
+    let staying = "I stay in the village.";
+    let mut reply = narrates("Turning back, you see the village roofs far behind you on the road.", true);
+    reply["expect_request"]["contains"].as_array_mut().unwrap().push(json!(staying));
+    let result = play(shown_then_stopped(
+        "unsettled-contradicted",
+        Some(true),
+        vec![
+            json!({"kind": "resume", "expect": [
+                {"subject": "receipt", "path": ["retry_offered"], "equals": false}]}),
+            json!({"kind": "gm_turn", "message": staying, "expect": [], "replies": [reply]}),
+            the_beat_stays_recorded(),
+        ],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

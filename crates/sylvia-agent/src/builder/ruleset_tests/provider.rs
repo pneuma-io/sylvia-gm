@@ -219,6 +219,26 @@ impl RulesetTestProvider {
         if listed(expected.get("unavailable_tools")).iter().any(|item| named(&names, item)) {
             return Err(self.fail("An operation expected to be withheld is available at this request."));
         }
+        // `contains` and `omits` (Sylvia's own scenarios): text the GM's request must or must not
+        // carry, in any of its messages.
+        let carried = |item: &Json| {
+            item.as_str().is_some_and(|wanted| {
+                request.messages.iter().any(|message| {
+                    message.get("content").map(python_text).is_some_and(|content| content.contains(wanted))
+                })
+            })
+        };
+        if !listed(expected.get("contains")).iter().all(carried) {
+            return Err(self.fail("The request lacks text the saved expectation names."));
+        }
+        if listed(expected.get("omits")).iter().any(carried) {
+            return Err(self.fail("The request carries text the saved expectation omits."));
+        }
+        // `fail` (Sylvia's own scenarios): the model service fails here, ending the turn with an
+        // interruption the player can Retry.
+        if reply.get("kind").and_then(Json::as_str) == Some("fail") {
+            return Err(ProviderError::new(ErrorKind::Unavailable, "The model service is unavailable."));
+        }
         let aliases_of = |tool: &str| -> Vec<String> {
             exposed
                 .iter()
@@ -256,6 +276,13 @@ impl RulesetTestProvider {
             (disposition[0].clone(), arguments)
         };
         Ok(ProviderStreamChunk {
+            // A tool reply's `text` (Sylvia's own scenarios): the words the model writes beside
+            // the call.
+            content: if reply.get("kind").and_then(Json::as_str) == Some("tool") {
+                text("text")
+            } else {
+                String::new()
+            },
             tool_call_delta: Some(serde_json::json!({
                 "index": 0,
                 "id": format!("scenario-call-{position}"),

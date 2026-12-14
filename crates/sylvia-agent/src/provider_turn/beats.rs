@@ -51,26 +51,33 @@ async fn current(adapter: &ProviderSessionAdapter, state: &ProviderTurnState) ->
     Ok(point_of(&adapter.turn_owner()?.snapshot(&campaign_id).await?))
 }
 
-/// Start showing the response in beats, from the campaign as it is when the turn begins. Nothing
-/// happens for a loop that releases its response once.
+/// Start the response: a response after one that stopped before its Campaign File disposition is
+/// told the words that response already showed (section 7 of the design), and a loop that shows
+/// beats starts holding the response back. A Retry and the Builder release their response once,
+/// so they only get the unsettled words.
 pub async fn begin(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
     input: &SessionProviderInput,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
-    if !events.shows_beats() {
+    let messages = &input.whole_session.as_deref().unwrap_or(&input.history).messages;
+    let interrupted = interrupted_attempts(messages);
+    if !events.shows_beats() && interrupted.is_empty() {
         return Ok(());
     }
     let campaign_id = state.locals.campaign_id.clone();
     let snapshot = adapter.turn_owner()?.snapshot(&campaign_id).await?;
-    let unsettled = unsettled_beats(input, &snapshot);
+    let unsettled = unsettled_beats(messages, &interrupted, &snapshot);
     if !unsettled.is_empty() {
         let content = format!("{}{}", gm_text("unsettled_beats_control"), unsettled.join("\n\n"));
         state
             .locals
             .current_application_controls
             .push(object(vec![("role", json!("system")), ("content", json!(content))]));
+    }
+    if !events.shows_beats() {
+        return Ok(());
     }
     // The owner starts holding the response back here: its first presentation shows nothing new.
     events.emit(ProviderEvent::Present).await?;
@@ -79,13 +86,9 @@ pub async fn begin(
     Ok(())
 }
 
-/// The words shown from responses that stopped before their Campaign File disposition, after the
-/// last words of a response that completed (section 7 of the design): each interrupted attempt's
-/// TALK, oldest first. A completed response's disposition recorded everything before its close.
-pub fn unsettled_beats(input: &SessionProviderInput, snapshot: &CampaignSnapshot) -> Vec<String> {
-    let interrupted: BTreeSet<&str> = input
-        .history
-        .messages
+/// The attempts that stopped (Stop, or a failure) before they completed.
+fn interrupted_attempts(messages: &[SessionMessage]) -> BTreeSet<&str> {
+    messages
         .iter()
         .filter(|message| message.kind() == SessionMessageKind::Evidence)
         .map(SessionMessage::content)
@@ -94,16 +97,51 @@ pub fn unsettled_beats(input: &SessionProviderInput, snapshot: &CampaignSnapshot
                 && content.get("status").and_then(Json::as_str) == Some("interrupted")
         })
         .filter_map(|content| content.get("attempt_id").and_then(Json::as_str))
-        .collect();
+        .collect()
+}
+
+/// The attempts whose Campaign File disposition succeeded (updated or unchanged), from their saved
+/// tool results.
+fn disposed_attempts(messages: &[SessionMessage]) -> BTreeSet<&str> {
+    let settled = |row: &Json| {
+        let Some(Json::String(text)) = row.get("content") else { return false };
+        let Ok(Json::Object(result)) = sylvia_base::json::loads(text) else { return false };
+        matches!(
+            result.get("status").and_then(Json::as_str),
+            Some("campaign_file_updated" | "campaign_file_unchanged")
+        )
+    };
+    messages
+        .iter()
+        .filter(|message| message.kind() == SessionMessageKind::Evidence)
+        .map(SessionMessage::content)
+        .filter(|content| content.get("kind").and_then(Json::as_str) == Some("provider_tool_results"))
+        .filter(|content| {
+            content.get("results").and_then(Json::as_array).is_some_and(|rows| rows.iter().any(settled))
+        })
+        .filter_map(|content| content.get("activity")?.get("attempt_id")?.as_str())
+        .collect()
+}
+
+/// The words shown from responses that stopped before their Campaign File disposition, after the
+/// last words of a response whose disposition succeeded (section 7 of the design): each such
+/// attempt's TALK, oldest first. A disposition records the lasting truth of everything shown
+/// before its close; a response without one (a Retry that only narrates) records nothing.
+fn unsettled_beats(
+    messages: &[SessionMessage],
+    interrupted: &BTreeSet<&str>,
+    snapshot: &CampaignSnapshot,
+) -> Vec<String> {
+    let disposed = disposed_attempts(messages);
     let talk = |event: &&CanonicalEvent| event.event_type == CanonicalEventType::Talk;
-    let interrupted_attempt = |event: &CanonicalEvent| {
-        event.attempt_id.as_deref().is_some_and(|attempt| interrupted.contains(attempt))
+    let of = |event: &CanonicalEvent, attempts: &BTreeSet<&str>| {
+        event.attempt_id.as_deref().is_some_and(|attempt| attempts.contains(attempt))
     };
     let settled = snapshot
         .events
         .iter()
         .filter(talk)
-        .filter(|event| event.attempt_id.is_some() && !interrupted_attempt(event))
+        .filter(|event| of(event, &disposed))
         .map(|event| event.sequence)
         .max()
         .unwrap_or(0);
@@ -111,7 +149,7 @@ pub fn unsettled_beats(input: &SessionProviderInput, snapshot: &CampaignSnapshot
         .events
         .iter()
         .filter(talk)
-        .filter(|event| event.sequence > settled && interrupted_attempt(event))
+        .filter(|event| event.sequence > settled && of(event, interrupted))
         .filter_map(|event| event.safe_payload.get("text").and_then(Json::as_str))
         .filter(|text| !text.trim().is_empty())
         .map(str::to_owned)

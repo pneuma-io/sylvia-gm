@@ -132,6 +132,9 @@ pub struct SessionProviderInput {
     pub basis_message_id: Option<String>,
     pub recovery_kind: Option<String>,
     pub retry_action_receipt: Option<ActionReceipt>,
+    /// The whole session when `history` is cut short (a Retry's history ends at its basis): what
+    /// the words still unsettled from stopped responses are read from.
+    pub whole_session: Option<Arc<SessionContext>>,
 }
 
 impl std::fmt::Debug for SessionProviderInput {
@@ -147,6 +150,7 @@ impl std::fmt::Debug for SessionProviderInput {
             .field("basis_message_id", &self.basis_message_id)
             .field("recovery_kind", &self.recovery_kind)
             .field("retry_action_receipt", &self.retry_action_receipt)
+            .field("whole_session", &self.whole_session.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -170,6 +174,7 @@ impl SessionProviderInput {
             basis_message_id: None,
             recovery_kind: None,
             retry_action_receipt: None,
+            whole_session: None,
         }
     }
 
