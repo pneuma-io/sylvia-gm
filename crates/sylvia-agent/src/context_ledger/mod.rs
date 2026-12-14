@@ -106,6 +106,7 @@ const WITHDRAWN_LABELS: [&str; 2] = ["SYLVIA_PLAYER_CONTROL_RESULTS", "SYLVIA_GM
 const IDENTITY_PREFIXES: [&str; 4] = ["user:", "talk:", "narration:", "steering:"];
 const NARRATION_FACTS_LABEL: &str = "SYLVIA_GM_EXACT_NARRATION_FACTS";
 const TRANSITION_LABEL: &str = "SYLVIA_GM_AUTOMATIC_ENGINE_TRANSITION_RESULT";
+const DECISION_LABEL: &str = "SYLVIA_GM_DECISION_REQUEST";
 /// Put in front of player text that itself begins like a host seal.
 const PLAYER_TEXT_MARKER: &str = "(player text) ";
 

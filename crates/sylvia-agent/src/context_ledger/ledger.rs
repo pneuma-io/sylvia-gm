@@ -9,7 +9,8 @@
 use super::journal::{chain, journal_int, load_journal, native_gap, saved_tip, JournalState};
 use super::state::{
     apply_state_update, comparable_facts, narration_facts_given, parse_state, request_values,
-    slim_narration_facts, slim_transition_result, split_narration_facts, state_update, update_record_content,
+    slim_decision_record, slim_narration_facts, slim_result_content, slim_transition_result,
+    split_narration_facts, state_update, update_record_content,
 };
 use super::tools::{
     addition_block, callable_change_record, callable_names, callable_record, canonical_tool,
@@ -22,9 +23,10 @@ use super::wire::{
 use super::{
     check_fixed_blocks_tagged, facts_added_header, facts_header, host_seal, ledger_contract, seal_prefix,
     withdrawn, Deferral, Tagged, ACTIVE_RECORDS_KEY, CALLABLE_LABEL, CONTINUE_LABEL, CONTINUE_RECORD_TEXT,
-    DROPPED_CONTROL_PREFIXES, IDENTITY_PREFIXES, JOURNAL_KIND, JOURNAL_VERSION, LATEST_WINS_LABELS,
-    LIFTING_TRANSPORTS, MARKER_KEYS, NARRATION_FACTS_LABEL, NOTE_LABEL, PREPARATION_LABEL, STABLE_KEY,
-    STATE_LABEL, TOOL_CHANGE_CLASS, TOOL_CHANGE_LABEL, TRANSITION_LABEL, UPDATE_LABEL, WITHDRAWN_LABELS,
+    DECISION_LABEL, DROPPED_CONTROL_PREFIXES, IDENTITY_PREFIXES, JOURNAL_KIND, JOURNAL_VERSION,
+    LATEST_WINS_LABELS, LIFTING_TRANSPORTS, MARKER_KEYS, NARRATION_FACTS_LABEL, NOTE_LABEL,
+    PREPARATION_LABEL, STABLE_KEY, STATE_LABEL, TOOL_CHANGE_CLASS, TOOL_CHANGE_LABEL, TRANSITION_LABEL,
+    UPDATE_LABEL, WITHDRAWN_LABELS,
 };
 use crate::fixed_tool_projection::{argument_choices, argument_choices_record};
 use crate::json_map::object;
@@ -508,6 +510,19 @@ impl ContextLedger {
             }
             journaled.push(key_json.clone());
             let mut wire = wire_message(message);
+            if super::sends_once()
+                && !planner.entities.is_empty()
+                && wire.get("role").and_then(Json::as_str) == Some("tool")
+            {
+                // A mechanic result's copies of creatures this request's campaign state holds
+                // exactly as they are.
+                let content = wire.get("content").and_then(Json::as_str);
+                if let Some(slimmed) =
+                    content.and_then(|content| slim_result_content(content, planner.entities))
+                {
+                    wire.insert("content".into(), Json::String(slimmed));
+                }
+            }
             if let Some(names) = &planner.ledger.mechanic_names {
                 // Loader: a mechanic call goes to the model as the call_mechanic call it made.
                 wire = project_conversation(&wire, &planner.ledger.declared_names, names)
@@ -1024,6 +1039,11 @@ impl Planner<'_> {
                     wire_content =
                         format!("{}{}{}", facts_header(), canonical_json(&Json::Array(all)), record.rest);
                 }
+            }
+        } else if record_label == DECISION_LABEL && super::sends_once() && !self.entities.is_empty() {
+            // The actors' states this request's campaign state holds exactly as they are.
+            if let Some(slimmed) = slim_decision_record(&content, self.entities) {
+                wire_content = slimmed;
             }
         } else if record_label == TRANSITION_LABEL && !self.entities.is_empty() {
             if let Some((head, data)) = content.split_once('\n') {
