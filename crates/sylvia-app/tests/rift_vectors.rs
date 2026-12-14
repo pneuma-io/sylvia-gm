@@ -1,6 +1,7 @@
 //! Compare sylvia_app::campaign_rift with 0.4.1's recorded answers: template validation, the
 //! shipped template, the public setup metadata, party materialization and the final handoff check,
-//! all rebuilt from the generator's named inputs.
+//! all rebuilt from the generator's named inputs. Every party made also shows that each
+//! participant's ID is its entity's ID, which the rules update's widened actor references rely on.
 
 mod intended;
 
@@ -14,7 +15,7 @@ use sylvia_app::campaign_rift::{
 use sylvia_app::reusable_participants::ReusableParticipant;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{json, Json, JsonMap};
-use sylvia_domain::authority::{PackageLockEntry, PackageRole, Participant, ParticipantFields};
+use sylvia_domain::authority::{PackageLockEntry, PackageRole, Participant, ParticipantFields, StateValue};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::{DomainError, DomainResult};
 
@@ -96,6 +97,22 @@ fn participant_payload(participant: &Participant) -> Json {
         "schema_id": fields.schema_id, "schema_sha256": fields.schema_sha256,
         "validation_status": fields.validation_status,
     })
+}
+
+/// Each participant's ID is its entity's ID: the starting state holds one entity map with every
+/// participant under its own participant ID, so a participant reference also names an entity.
+/// The party roles, player character and companion, that it held. A monster is never a
+/// participant: it is only a prepared entity.
+fn participants_are_entities(participants: &[Participant], state: &[StateValue]) -> Vec<String> {
+    let held = state.iter().any(|value| {
+        value.value().as_object().is_some_and(|entities| {
+            participants
+                .iter()
+                .all(|participant| entities.get(participant.participant_id()).is_some_and(Json::is_object))
+        })
+    });
+    assert!(held, "a participant is not its own entity: {:?}", participants);
+    participants.iter().map(|participant| participant.data()["party_role"].to_string()).collect()
 }
 
 fn selection_payload(selection: RiftSelection, plan_markdown: &str) -> Json {
@@ -190,6 +207,7 @@ fn rift_matches_python() {
     .unwrap();
     let declaration = bundled.bundled_rift_participant_declaration().unwrap();
     let plan = bundled.bundled_rift_campaign_plan().unwrap();
+    let mut roles = std::collections::BTreeSet::new();
     for (index, case) in vectors["materialize"].as_array().unwrap().iter().enumerate() {
         let companions: Vec<String> = case["companions"].as_array().unwrap().iter().map(text).collect();
         let participants = library(&vectors, &case["reusable"]);
@@ -213,6 +231,7 @@ fn rift_matches_python() {
             setting_character_schema: schema,
         };
         let actual = outcome(materialize_rift_selection(&bundled, &choices), |selection| {
+            roles.extend(participants_are_entities(&selection.participants, &selection.initial_state));
             selection_payload(selection, &plan.readable_markdown)
         });
         check(
@@ -222,6 +241,7 @@ fn rift_matches_python() {
             &case["outcome"],
         );
     }
+    assert_eq!(roles, ["\"companion\"", "\"player_character\""].map(str::to_owned).into());
 
     let policies = &vectors["handoff_policies"];
     for case in vectors["handoff"].as_array().unwrap() {

@@ -2897,7 +2897,7 @@ fn a_monster_dashes() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The wolf's Bite spends its action, so Disengage, Dash and Hide are no longer offered. Its
+/// The wolf's Bite spends its action, so Disengage, Dash and Hide are withheld from then on. Its
 /// stat block grants Hide as a Bonus Action, so its turn stays open and that is still offered.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -3063,7 +3063,7 @@ fn a_bonus_action_disengage_leaves_the_action_for_an_attack() {
 }
 
 /// A wolf whose Bonus Actions include Hide spends its Bonus Action on Hide: the same Stealth check
-/// as the Hide action. Its action is still offered and its Bonus Action no longer is.
+/// as the Hide action. Its action is still offered; its spent Bonus Action is not.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_bonus_action_hide_keeps_the_action() {
@@ -3525,8 +3525,9 @@ fn an_opportunity_move_stops_on_the_reach_boundary() {
 
 const COMBAT: &str = "sylvia.srd-lite.bg3.combat";
 
-/// The wolf closes 15 ft on the Dodging bard, Bites (and misses), then moves 20 ft away. With
-/// movement left its turn stays open after the Bite, so it can still move; the GM ends it.
+/// The wolf closes 15 ft on the Dodging bard, Bites (and misses), then circles to her other side,
+/// staying within her reach. With movement left its turn stays open after the Bite, so it can still
+/// move; the GM ends it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_monster_moves_attacks_and_moves_again() {
@@ -3537,7 +3538,14 @@ fn a_monster_moves_attacks_and_moves_again() {
             wolf_moves_to(5.0),
             wolf_bites(json!({})),
             tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-            offered(wolf_moves_to(25.0), &["move_srd_scene_creature", "end_combat_turn"], &[]),
+            offered(
+                tool(
+                    "move_srd_scene_creature",
+                    json!({"actor_state": "wolf-1", "destination": [0.0, 5.0, 0.0]}),
+                ),
+                &["move_srd_scene_creature", "end_combat_turn"],
+                &[],
+            ),
             offered(ends_the_turn(), &["end_combat_turn"], &[]),
         ],
         vec![json!({"sides": 20, "value": 1}), json!({"sides": 20, "value": 1})],
@@ -3545,7 +3553,7 @@ fn a_monster_moves_attacks_and_moves_again() {
             {"subject": "receipt", "path": ["status"], "equals": "committed"},
             {"subject": "tool_results", "path": [7, "result", "status"], "equals": "action_committed"},
             {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
-             "equals": [25.0, 0.0, 0.0]},
+             "equals": [0.0, 5.0, 0.0]},
             {"subject": "state", "path": [COMBAT, "active_actor"], "equals": "neri"}
         ]),
     );

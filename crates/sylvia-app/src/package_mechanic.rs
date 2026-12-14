@@ -230,13 +230,13 @@ fn unknown_reference_reason(references: &[String], inputs: &[String]) -> String 
     reason
 }
 
-/// The tool's own parameters, in order, whose argument from the model is one of `references`
-/// or is a list holding one: at most three, each model-safe. An input the model does not choose
-/// (`model_inputs` leaves out derived and hidden ones) is never named.
-fn unknown_reference_inputs(
+/// The tool's own parameters, in order, whose argument from the model (`argument` gives it by
+/// name) is one of `references` or is a list holding one: at most three, each model-safe. An input
+/// the model does not choose (`model_inputs` leaves out derived and hidden ones) is never named.
+fn unknown_reference_inputs<'a>(
     tool: &ExecTool,
     model_inputs: &[String],
-    arguments: &JsonMap,
+    argument: impl Fn(&str) -> Option<&'a Json>,
     references: &[String],
 ) -> Vec<String> {
     let unknown = |value: &Json| value.as_str().is_some_and(|id| references.iter().any(|r| r == id));
@@ -247,7 +247,7 @@ fn unknown_reference_inputs(
         {
             continue;
         }
-        let chose = match arguments.get(&name) {
+        let chose = match argument(&name) {
             Some(Json::Array(items)) => items.iter().any(unknown),
             Some(value) => unknown(value),
             None => false,
@@ -262,7 +262,7 @@ fn unknown_reference_inputs(
 /// The inputs `declaration` has the model choose: its schema's properties that are neither
 /// derived nor hidden from the model.
 fn model_chosen_inputs(declaration: &ToolDeclaration) -> Vec<String> {
-    let Some(Json::Object(properties)) = declaration.input_schema.get("properties") else {
+    let Some(properties) = declaration.input_schema.get("properties").and_then(Json::as_object) else {
         return Vec::new();
     };
     properties
@@ -489,7 +489,7 @@ impl PackageMechanic {
                 let inputs = unknown_reference_inputs(
                     tool,
                     &inner.model_inputs,
-                    &context.parameters,
+                    |name| context.parameters.get(name),
                     &result.unknown_references,
                 );
                 return Err(rejected(&unknown_reference_reason(&result.unknown_references, &inputs), &[]));
