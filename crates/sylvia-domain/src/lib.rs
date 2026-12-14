@@ -16,7 +16,8 @@
 //! - [`starting_state`], [`inventory`]: package-declared starting state and the shared holding schema.
 //! - [`state_ownership`]: state namespace ownership under a lock.
 //! - [`package_archive`]: package archive admission and the ZIP directory bounds, with the
-//!   `zipfile` read path; [`panel_layout`]: a Ruleset's starting panel arrangement.
+//!   `zipfile` read path; [`panel_layout`]: a Ruleset's starting panel arrangement;
+//!   [`effects_file`]: a Ruleset's effect looks and packaged sounds.
 //! - [`schema_admission`]: the admitted JSON-schema subset.
 //! - [`player_actions`]: the owner marker checks the stored-authority verifier uses.
 //! - [`value_ops`]: comparing and probing JSON values in parsers of untrusted records.
@@ -34,6 +35,7 @@ pub mod campaign_ending;
 pub mod campaign_plan;
 pub mod campaign_sequel;
 pub mod content;
+pub mod effects_file;
 pub mod error;
 pub mod interview_contribution;
 pub mod inventory;

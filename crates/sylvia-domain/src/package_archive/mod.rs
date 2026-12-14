@@ -20,13 +20,14 @@ pub mod zipfile_write;
 
 use crate::authority::{PackageLock, PackageRole};
 use crate::content::validate_content_shape;
+use crate::effects_file::{check_effect_files, effect_file_byte_limit, effects_refusal, EFFECTS_PATH};
 use crate::error::{DomainError, DomainResult, RulesetDiagnostic};
 use crate::package_library::{
     manifest_from_record, parse_campaign_setting_knowledge_bytes, parse_canonical_json_bytes,
     parse_content_declarations_bytes, parse_gameplay_support_bytes, resolve_exact_closure,
     validate_campaign_setting_knowledge_links, validate_content_declaration_links, validate_portable_path,
     JsonShapeLimits, PackageFile, PackageManifest, CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT,
-    CAMPAIGN_SETTING_KNOWLEDGE_PATH, CONTENT_DECLARATION_BYTE_LIMIT, DEFAULT_LABEL,
+    CAMPAIGN_SETTING_KNOWLEDGE_PATH, CONTENT_DECLARATION_BYTE_LIMIT, DEFAULT_LABEL, ENGINE_FEATURE_EFFECTS,
     ENGINE_FEATURE_PANEL_WORKSPACES, GAMEPLAY_SUPPORT_BYTE_LIMIT, GAMEPLAY_SUPPORT_PATH,
 };
 use crate::panel_layout::{parse_panel_layout, PANEL_LAYOUT_BYTE_LIMIT, PANEL_LAYOUT_PATH};
@@ -385,6 +386,29 @@ fn admit(source: &[u8]) -> Result<AdmittedPackageArchive, Fault> {
             }
             let bytes = read_member(&archive, info, Some(PANEL_LAYOUT_BYTE_LIMIT))?;
             parse_panel_layout(&bytes, &manifest.ui_surfaces)?;
+        }
+        let mut effect_files = BTreeMap::new();
+        for file in &manifest.files {
+            let Some(limit) = effect_file_byte_limit(file.path()) else { continue };
+            if usize::try_from(file.byte_count()).map_or(true, |count| count > limit) {
+                let message = format!("is {} bytes, above its limit of {limit}", file.byte_count());
+                return Err(Fault::Domain(effects_refusal(&manifest.package_id, file.path(), &message)));
+            }
+            let Some(info) = manifest_files.get(file.path()).copied() else {
+                return Err(value("Indexed package file is absent"));
+            };
+            effect_files.insert(file.path().to_owned(), read_member(&archive, info, Some(limit))?);
+        }
+        if !effect_files.is_empty() {
+            let requires = manifest.compatibility.get("requires").and_then(Json::as_array);
+            let supports = requires
+                .is_some_and(|items| items.iter().any(|item| item.as_str() == Some(ENGINE_FEATURE_EFFECTS)));
+            if manifest.role != PackageRole::Primary || !supports {
+                let message =
+                    format!("effect files need a primary Ruleset that requires {ENGINE_FEATURE_EFFECTS}");
+                return Err(Fault::Domain(effects_refusal(&manifest.package_id, EFFECTS_PATH, &message)));
+            }
+            check_effect_files(&manifest.package_id, &effect_files)?;
         }
     }
     let actual: BTreeSet<String> = names.keys().cloned().collect();
