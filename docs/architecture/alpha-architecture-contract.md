@@ -1734,8 +1734,11 @@ the ledger resets. Builder and participant requests do not use it.
   checks exactly as with the full schema, so a flat call that worked still works. SRD Lite
   0.3.28 declares contracts for `begin_srd_spell_action` and
   `cast_spell_outside_combat`, derived by `scripts.srd_lite_argument_contracts` as a sound
-  over-approximation and stamped by `scripts.update_srd_argument_contracts`. Saved-campaign
-  rules updates treat the declaration as model guidance.
+  over-approximation and stamped by `scripts.update_srd_argument_contracts`. SRD Lite 0.3.33
+  also gives `cast_spell` and `cast_srd_reaction_spell` contracts, derived from those two by
+  `cargo xtask srd-lite contracts`: each spell's inputs are the ones either source lists that the
+  tool has, over the spells it offers, and `srd-lite check` fails when one would change.
+  Saved-campaign rules updates treat the declaration as model guidance.
 - **Combat casting windows (SRD Lite 0.3.29, #279).** In combat `begin_srd_spell_action`
   reserves the Action and opens a casting window; `complete_srd_pending_action` resolves the
   spell. A begin that commits must not leave a window its completion refuses for a scene fact:

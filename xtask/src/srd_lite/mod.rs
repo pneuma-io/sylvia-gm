@@ -6,6 +6,7 @@
 //!     cargo xtask srd-lite rebind [--check]
 //!     cargo xtask srd-lite check
 //!     cargo xtask srd-lite inventory [--check]
+//!     cargo xtask srd-lite contracts [--check]
 //!
 //! A package bump is: edit the runtime, `tools` for every tool whose parameters changed,
 //! `version X.Y.Z` (which also runs `record`), then `rebind`. After that come the steps no tool
@@ -45,6 +46,10 @@
 //!
 //! `inventory` writes `docs/design/engine-actions-inventory.md` from the record's input
 //! annotations; `--check` fails when it would change.
+//!
+//! `contracts` writes the argument contracts of the spell tools that take theirs from the two
+//! hand-kept casting contracts ([`DERIVED_CONTRACTS`]), then runs `record`; `--check` (also part
+//! of `check`) fails when one would change.
 
 mod inventory;
 mod pin;
@@ -80,6 +85,17 @@ const KNOWN_DRIFT: &[&str] = &[
     "prepare_srd_coordinate_opportunity",
     "resolve_combat_attack",
 ];
+
+/// The schema key of a tool's argument contract.
+const CONTRACT_KEY: &str = "x-sylvia-gm-argument-contracts";
+
+/// The spell tools whose argument contracts are kept by hand: in combat and outside it.
+const CONTRACT_SOURCES: &[&str] = &["begin_srd_spell_action", "cast_spell_outside_combat"];
+
+/// The spell tools whose argument contract is derived from [`CONTRACT_SOURCES`], so no copy can
+/// drift: a spell's inputs are every input a source lists for it that this tool has, over the
+/// spells this tool offers, and `common` likewise.
+const DERIVED_CONTRACTS: &[&str] = &["cast_spell", "cast_srd_reaction_spell"];
 
 /// One regenerated record: where it lives and the bytes it should hold.
 pub(crate) struct Regenerated {
@@ -396,6 +412,7 @@ pub(crate) fn check(root: &Path) -> Result<()> {
     println!("SRD Lite tool schemas match their runtime parameters");
     contract_inputs(root)?;
     println!("SRD Lite argument contracts name only inputs their tools declare");
+    derive_contracts(root, true)?;
     guarantees_declared(root)?;
     println!("SRD Lite's runtime declares action_guarantees");
     let catalogue = read_json(&root.join(SPELL_CATALOGUE))?;
@@ -519,6 +536,92 @@ fn contract_inputs(root: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The names in a contract list, sorted.
+fn names_of(value: &Value) -> std::collections::BTreeSet<String> {
+    value.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
+}
+
+/// The contract [`DERIVED_CONTRACTS`] gives a tool with `schema`, from the record's sources.
+fn derived_contract(tools: &[Value], schema: &Value) -> Result<Value> {
+    let sources: Vec<&Value> = CONTRACT_SOURCES
+        .iter()
+        .map(|name| {
+            tools
+                .iter()
+                .find(|tool| tool["name"] == *name)
+                .map(|tool| &tool["input_schema"][CONTRACT_KEY])
+                .filter(|contract| contract.is_object())
+                .ok_or_else(|| error(format!("{name} declares no argument contract")))
+        })
+        .collect::<Result<_>>()?;
+    let mut contract = sources[0].as_object().cloned().unwrap_or_default();
+    for key in ["version", "selector", "field", "derived_from_sha256"] {
+        if sources.iter().any(|source| source.get(key) != contract.get(key)) {
+            fail!("the argument contracts of {} differ in {key}", CONTRACT_SOURCES.join(" and "));
+        }
+    }
+    let inputs = schema["properties"].as_object().cloned().unwrap_or_default();
+    let selector = contract.get("selector").and_then(Value::as_str).unwrap_or_default().to_owned();
+    // A selector with choices offers only those values; one without offers every listed value.
+    let offered = inputs.get(&selector).and_then(|input| input.get("enum")).map(names_of);
+    let restrict = |names: std::collections::BTreeSet<String>| -> Value {
+        names.into_iter().filter(|name| inputs.contains_key(name)).collect::<Vec<_>>().into()
+    };
+    let mut common = std::collections::BTreeSet::new();
+    let mut by_value: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
+        std::collections::BTreeMap::new();
+    for source in &sources {
+        common.extend(names_of(&source["common"]));
+        for (value, names) in source["by_value"].as_object().into_iter().flatten() {
+            if offered.as_ref().is_none_or(|offered| offered.contains(value)) {
+                by_value.entry(value.clone()).or_default().extend(names_of(names));
+            }
+        }
+    }
+    contract.insert("common".into(), restrict(common));
+    contract.insert(
+        "by_value".into(),
+        Value::Object(by_value.into_iter().map(|(value, names)| (value, restrict(names))).collect()),
+    );
+    Ok(Value::Object(contract))
+}
+
+/// Write (or with `check`, compare) the contracts of [`DERIVED_CONTRACTS`].
+fn derive_contracts(root: &Path, check: bool) -> Result<()> {
+    let path = root.join(PRIMARY_RECORD);
+    let mut record = read_json(&path)?;
+    let tools = record["tools"].as_array().cloned().unwrap_or_default();
+    let mut differ = Vec::new();
+    for name in DERIVED_CONTRACTS {
+        let index = tools
+            .iter()
+            .position(|tool| tool["name"] == *name)
+            .ok_or_else(|| error(format!("{name} is not a public SRD Lite tool")))?;
+        let derived = derived_contract(&tools, &tools[index]["input_schema"])?;
+        if tools[index]["input_schema"][CONTRACT_KEY] != derived {
+            differ.push(*name);
+            record["tools"][index]["input_schema"][CONTRACT_KEY] = derived;
+        }
+    }
+    if check {
+        if !differ.is_empty() {
+            fail!(
+                "argument contracts differ from the casting tools' (run `cargo xtask srd-lite contracts`): {}",
+                differ.join(", ")
+            );
+        }
+        println!("SRD Lite's derived argument contracts follow the casting tools'");
+        return Ok(());
+    }
+    if differ.is_empty() {
+        println!("derived argument contracts unchanged");
+        return Ok(());
+    }
+    write(&path, record_bytes(&record))?;
+    println!("wrote the argument contracts of {}", differ.join(", "));
+    record_files(root, false)
+}
+
 fn record_files(root: &Path, check: bool) -> Result<()> {
     if check {
         let differ = stale(root)?;
@@ -558,9 +661,11 @@ pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
         ["tools", names @ ..] if !names.is_empty() => refresh_tools(root, names),
         ["inventory"] => inventory::inventory(root, false),
         ["inventory", "--check"] => inventory::inventory(root, true),
+        ["contracts"] => derive_contracts(root, false),
+        ["contracts", "--check"] => derive_contracts(root, true),
         _ => {
             eprintln!(
-                "usage: cargo xtask srd-lite record [--check] | tools NAME... | tools --all | version X.Y.Z                  | rebind [--check] | check | inventory [--check]"
+                "usage: cargo xtask srd-lite record [--check] | tools NAME... | tools --all | version X.Y.Z                  | rebind [--check] | check | inventory [--check] | contracts [--check]"
             );
             return 2;
         }
@@ -636,5 +741,53 @@ mod tests {
         let mut drifted = super::drifted(&root).unwrap();
         drifted.sort();
         assert_eq!(drifted, super::KNOWN_DRIFT.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>());
+    }
+
+    /// The checked-in derived contracts are what the casting tools' contracts give.
+    #[test]
+    fn the_derived_contracts_follow_the_casting_tools() {
+        super::derive_contracts(&crate::util::root(), true).unwrap();
+    }
+
+    /// A derived contract unites the sources' lists, keeps only the tool's own inputs and, where
+    /// its selector has choices, only those values.
+    #[test]
+    fn a_derived_contract_keeps_the_tools_inputs_and_spells() {
+        use serde_json::json;
+        let source = |name: &str, common: serde_json::Value, by_value: serde_json::Value| {
+            json!({"name": name, "input_schema": {"x-sylvia-gm-argument-contracts": {
+                "version": 1, "selector": "spell", "field": "spell_arguments",
+                "derived_from_sha256": "s", "common": common, "by_value": by_value,
+            }}})
+        };
+        let tools = vec![
+            source(
+                "begin_srd_spell_action",
+                json!(["caster", "known_area"]),
+                json!({"bless": ["material"], "fireball": ["known_area", "origin"]}),
+            ),
+            source(
+                "cast_spell_outside_combat",
+                json!(["caster"]),
+                json!({"bless": ["material"], "fireball": ["origin", "far"]}),
+            ),
+        ];
+        let reaction = json!({"properties": {
+            "spell": {"type": "string", "enum": ["fireball"]},
+            "caster": {}, "origin": {}, "far": {},
+        }});
+        assert_eq!(
+            super::derived_contract(&tools, &reaction).unwrap(),
+            json!({"version": 1, "selector": "spell", "field": "spell_arguments", "derived_from_sha256": "s",
+                   "common": ["caster"], "by_value": {"fireball": ["far", "origin"]}})
+        );
+        let open = json!({"properties": {"spell": {"type": "string"}, "caster": {}, "known_area": {}, "material": {}}});
+        assert_eq!(
+            super::derived_contract(&tools, &open).unwrap()["by_value"],
+            json!({"bless": ["material"], "fireball": ["known_area"]})
+        );
+        let mut differing = tools.clone();
+        differing[1]["input_schema"]["x-sylvia-gm-argument-contracts"]["field"] = json!("other");
+        assert!(super::derived_contract(&differing, &open).is_err());
     }
 }
