@@ -19,10 +19,10 @@ use sylvia_base::{Json, JsonMap};
 
 pub(crate) const EPSILON: f64 = 1e-12;
 /// How far two circle bodies may overlap and still only touch. A position worked out from a
-/// fraction of a move, such as a move cut at a reach boundary, can sit about a trillionth of the
-/// move's length off the point the rules put it at; a millionth of a map unit leaves room for that
-/// on any map and is far below anything a creature's space can show (#987).
-pub(crate) const TOUCH: f64 = 1e-6;
+/// fraction of a move, such as a move cut at a reach boundary, can sit up to half a trillionth of
+/// the move's length off the point the rules put it at: within this for a move of 200 units.
+/// Overlaps of 5e-10 and more still count, as the recorded vectors test.
+pub(crate) const TOUCH: f64 = 1e-10;
 const SQRT_TWO: f64 = std::f64::consts::SQRT_2;
 
 type V2 = [f64; 2];
@@ -1396,7 +1396,7 @@ fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     result.insert("exit".into(), json!(clean(exit)));
     if query.get("points") == Some(&Json::Bool(true)) {
         // The points themselves, from the unrounded fractions: start + move x the rounded fraction
-        // can land about 1e-12 of the move's length off the boundary (#987).
+        // can land up to half a trillionth of the move's length off the boundary.
         let point = |t: f64| clean_point(&[0, 1, 2].map(|i| origin[i] + delta[i] * t));
         result.insert("entry_point".into(), point(entry));
         result.insert("exit_point".into(), point(exit));
@@ -1431,16 +1431,14 @@ fn circle_overlap(scene: &CompiledScene, query: &OverlapQuery<'_>) -> JsonMap {
     let a = delta[0] * delta[0] + delta[1] * delta[1];
     let b = offset[0] * delta[0] + offset[1] * delta[1];
     let (mut entry, mut exit) = (0.0f64, 1.0f64);
-    if a <= EPSILON * EPSILON {
-        if hypot(&offset) >= radius - TOUCH {
-            return result;
-        }
-    } else {
+    // Bodies that only touch somewhere along the move, its ends included, don't overlap.
+    let nearest = if a <= EPSILON * EPSILON { 0.0 } else { (-b / a).clamp(0.0, 1.0) };
+    if hypot(&[offset[0] + delta[0] * nearest, offset[1] + delta[1] * nearest]) >= radius - TOUCH {
+        return result;
+    }
+    if a > EPSILON * EPSILON {
         let closest = -b / a;
         let gap = hypot(&[offset[0] + delta[0] * closest, offset[1] + delta[1] * closest]);
-        if gap >= radius - TOUCH {
-            return result;
-        }
         let span = ((radius - gap) * (radius + gap) / a).sqrt();
         entry = max_first([entry, closest - span]);
         exit = min_first([exit, closest + span]);

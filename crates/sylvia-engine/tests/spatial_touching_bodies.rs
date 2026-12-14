@@ -1,4 +1,4 @@
-//! Bodies that only touch (#987). A creature whose move was cut short at a reach boundary is left
+//! Bodies that only touch. A creature whose move was cut short at a reach boundary is left
 //! where the move's fraction puts it, which can sit a hair off the boundary. A later move that
 //! ends touching it must not count as ending in its space.
 
@@ -43,7 +43,7 @@ fn overlap(scene: &AdmittedSpatialScene, fixed: &str, destination: [f64; 3]) -> 
 
 #[test]
 fn a_move_ending_against_a_body_left_a_hair_short_of_its_square_does_not_end_inside_it() {
-    // The positions in #987: the body is 4.99999999998932 ft from the move's end.
+    // The positions from the issue: the body is 4.99999999998932 ft from the move's end.
     let scene = scene(&[("mover", [17.5, 17.5, 0.0]), ("left_short", [27.49999999998932, 22.5, 0.0])]);
     let result = overlap(&scene, "left_short", [22.5, 22.5, 0.0]);
     assert_eq!((&result["hit"], &result["ends_inside"]), (&json!(false), &json!(false)), "{result}");
