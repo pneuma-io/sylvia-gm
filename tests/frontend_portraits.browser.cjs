@@ -295,6 +295,10 @@ test(
           speech('', 'Lite caster'),
           speech('guard', 'Guard'),
           speech('', 'A stranger'),
+          // Part of a known name, or more than it, is someone else.
+          speech('', 'Lite'),
+          speech('', 'Lite caster the Wise'),
+          speech('', 'lite caster'),
         ].join(''),
       );
       await page.waitForFunction(
@@ -318,8 +322,9 @@ test(
           };
         }),
       );
-      // The speaker id wins over its label; a label alone finds art; a known speaker without art and an anonymous
-      // one keep an empty slot that takes no room.
+      // The speaker id wins over its label; a label alone finds art only when it is a whole name the owner
+      // gave; a known speaker without art, an anonymous one and a partial name keep an empty slot that takes no
+      // room.
       assert.deepEqual(
         boxes.map(({ label, drawn, art }) => ({ label, drawn, art })),
         [
@@ -327,6 +332,9 @@ test(
           { label: 'Lite caster', drawn: true, art: 'srd-starter-wizard' },
           { label: 'Guard', drawn: false, art: null },
           { label: 'A stranger', drawn: false, art: null },
+          { label: 'Lite', drawn: false, art: null },
+          { label: 'Lite caster the Wise', drawn: false, art: null },
+          { label: 'lite caster', drawn: false, art: null },
         ],
       );
       for (const box of boxes.slice(0, 2)) {
