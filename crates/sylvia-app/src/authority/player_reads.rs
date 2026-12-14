@@ -54,16 +54,17 @@ pub async fn canonical_replay(
     acknowledged_sequence: i64,
 ) -> StoreResult<CanonicalReplay> {
     let _operation = store.operation()?;
-    canonical_replay_in_operation(store, narration, campaign_id, acknowledged_sequence).await
+    canonical_replay_in_operation(store, narration, campaign_id, acknowledged_sequence, None).await
 }
 
 /// The replay for an operation that already holds the owner's operation guard
-/// (`reconnect_narration`).
+/// (`reconnect_narration`), up to the `presented` sequence when one is given.
 pub(super) async fn canonical_replay_in_operation(
     store: &StoreHandle,
     narration: &NarrationState,
     campaign_id: &str,
     acknowledged_sequence: i64,
+    presented: Option<i64>,
 ) -> StoreResult<CanonicalReplay> {
     if acknowledged_sequence < 0 {
         return Err(sylvia_store::error::value_error("Acknowledged canonical sequence cannot be negative"));
@@ -76,6 +77,7 @@ pub(super) async fn canonical_replay_in_operation(
             .events
             .into_iter()
             .filter(|event| event.sequence > acknowledged_sequence)
+            .filter(|event| presented.is_none_or(|point| event.sequence <= point))
             .collect(),
         provisional: narration.provisional_projection(campaign_id),
         high_water,

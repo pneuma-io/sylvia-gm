@@ -9,11 +9,13 @@
 use super::journal::{chain, journal_int, load_journal, native_gap, saved_tip, JournalState};
 use super::state::{
     apply_state_update, comparable_facts, narration_facts_given, parse_state, request_values,
-    slim_narration_facts, slim_transition_result, split_narration_facts, state_update, update_record_content,
+    slim_decision_record, slim_narration_facts, slim_repeated_copies, slim_result_content,
+    slim_transition_result, split_narration_facts, state_update, update_record_content,
 };
 use super::tools::{
-    addition_block, callable_record, canonical_tool, deferred_definitions, merged_tool_list,
-    prefix_fingerprint, surfaced as surfaced_names, tools_fingerprint, toolset_fingerprint, MergedTools,
+    addition_block, callable_change_record, callable_names, callable_record, canonical_tool,
+    deferred_definitions, merged_tool_list, names_only_the_callable, prefix_fingerprint,
+    surfaced as surfaced_names, tools_fingerprint, toolset_fingerprint, CallableView, MergedTools,
 };
 use super::wire::{
     canonical_json, conversation_keys, is_data_record, is_host_record, label, sha, wire_message,
@@ -21,14 +23,16 @@ use super::wire::{
 use super::{
     check_fixed_blocks_tagged, facts_added_header, facts_header, host_seal, ledger_contract, seal_prefix,
     withdrawn, Deferral, Tagged, ACTIVE_RECORDS_KEY, CALLABLE_LABEL, CONTINUE_LABEL, CONTINUE_RECORD_TEXT,
-    DROPPED_CONTROL_PREFIXES, IDENTITY_PREFIXES, JOURNAL_KIND, JOURNAL_VERSION, LATEST_WINS_LABELS,
-    LIFTING_TRANSPORTS, MARKER_KEYS, NARRATION_FACTS_LABEL, NOTE_LABEL, PREPARATION_LABEL, STABLE_KEY,
-    STATE_LABEL, TOOL_CHANGE_CLASS, TOOL_CHANGE_LABEL, TRANSITION_LABEL, UPDATE_LABEL, WITHDRAWN_LABELS,
+    DECISION_LABEL, DROPPED_CONTROL_PREFIXES, IDENTITY_PREFIXES, JOURNAL_KIND, JOURNAL_VERSION,
+    LATEST_WINS_LABELS, LIFTING_TRANSPORTS, MARKER_KEYS, NARRATION_FACTS_LABEL, NOTE_LABEL,
+    PREPARATION_LABEL, STABLE_KEY, STATE_LABEL, TOOL_CHANGE_CLASS, TOOL_CHANGE_LABEL, TRANSITION_LABEL,
+    UPDATE_LABEL, WITHDRAWN_LABELS,
 };
-use crate::fixed_tool_projection::argument_choices_record;
+use crate::fixed_tool_projection::{argument_choices, argument_choices_record};
 use crate::json_map::object;
 use crate::tool_loader::{
-    callable_record as loader_callable_record, choices_record as loader_choices_record, defined_in_result,
+    callable_names as loader_callable_names, callable_record as loader_callable_record,
+    choices_record as loader_choices_record, defined_in_result,
     definitions_record as loader_definitions_record, project_conversation, tool_name, MechanicNames,
     CHOICES_LABEL, DEFINITIONS_LABEL,
 };
@@ -506,6 +510,19 @@ impl ContextLedger {
             }
             journaled.push(key_json.clone());
             let mut wire = wire_message(message);
+            if super::sends_once()
+                && !planner.entities.is_empty()
+                && wire.get("role").and_then(Json::as_str) == Some("tool")
+            {
+                // A mechanic result's copies of creatures this request's campaign state holds
+                // exactly as they are.
+                let content = wire.get("content").and_then(Json::as_str);
+                if let Some(slimmed) =
+                    content.and_then(|content| slim_result_content(content, planner.entities))
+                {
+                    wire.insert("content".into(), Json::String(slimmed));
+                }
+            }
             if let Some(names) = &planner.ledger.mechanic_names {
                 // Loader: a mechanic call goes to the model as the call_mechanic call it made.
                 wire = project_conversation(&wire, &planner.ledger.declared_names, names)
@@ -603,6 +620,10 @@ impl ContextLedger {
             }
         }
         let visible_nonempty = !visible.is_empty();
+        // The names sent and offered, for the callable-tools record's view.
+        let sent_names: Vec<String> = visible.iter().map(tool_name).collect();
+        let offered_names: Option<Vec<String>> =
+            offered_tools.as_ref().map(|tools| tools.iter().map(tool_name).collect());
         if let (Some(names), true) = (planner.ledger.mechanic_names.clone(), visible_nonempty) {
             // Loader: what the engine accepts now, and the current argument choices, each in
             // its own latest-wins record appended only when it changed.
@@ -617,10 +638,9 @@ impl ContextLedger {
                 }
             }
             let content = loader_callable_record(&visible, offered_tools.as_deref(), &names, reading);
-            if planner.last_hash(CALLABLE_LABEL).as_deref() != Some(sha(&content).as_str()) {
-                let message = planner.ledger.host_message(&object(vec![("role", json!("user"))]), &content);
-                planner.push_latest(message, CALLABLE_LABEL, &content);
-            }
+            let (listed, callable) =
+                loader_callable_names(&sent_names, offered_names.as_deref(), &names, reading);
+            planner.push_callable("user", &content, CallableView::new(&listed, &callable, None, false));
             let fixed = planner.ledger.fixed_tools.clone().unwrap_or_default();
             let content = loader_choices_record(&fixed, offered_tools.as_deref(), &names)?;
             let previous = planner.last_hash(CHOICES_LABEL);
@@ -634,21 +654,38 @@ impl ContextLedger {
         } else if visible_nonempty {
             // Tell the model which listed tools can be called now, only when that changed.
             let mut content = callable_record(&visible, offered_tools.as_deref());
+            let mut choices = None;
             if let Some(fixed) = &planner.ledger.fixed_tools {
                 let fixed: Vec<Json> = fixed.iter().cloned().map(Json::Object).collect();
                 let offered: Option<Vec<Json>> =
                     offered_tools.as_ref().map(|tools| tools.iter().cloned().map(Json::Object).collect());
                 content.push_str(&argument_choices_record(&fixed, offered.as_deref())?);
+                choices = Some(argument_choices(&fixed, offered.as_deref())?);
             }
-            if planner.last_hash(CALLABLE_LABEL).as_deref() != Some(sha(&content).as_str()) {
-                let role = if planner.ledger.fixed_tools.is_some() { "user" } else { "system" };
-                let message = planner.ledger.host_message(&object(vec![("role", json!(role))]), &content);
-                planner.push_latest(message, CALLABLE_LABEL, &content);
-            }
+            let role = if planner.ledger.fixed_tools.is_some() { "user" } else { "system" };
+            let (listed, callable) = callable_names(&sent_names, offered_names.as_deref());
+            let only = names_only_the_callable(&listed, &callable);
+            planner.push_callable(role, &content, CallableView::new(&listed, &callable, choices, only));
         }
         if let Some(message) = state_messages.last() {
             let active = message.tag_of(ACTIVE_RECORDS_KEY).and_then(Json::as_object).cloned();
-            self.append_state(&mut state, &mut appended, &content_of(&message.message), active.as_ref())?;
+            // Inside one GM response (the newest conversational entry is not the player's) the
+            // state goes as updates only; whether to send it whole again is decided at the next
+            // player message, a new epoch or compaction.
+            let newest_turn = appended
+                .iter()
+                .rev()
+                .chain(state.entries.iter().rev())
+                .find(|entry| entry_text(entry, "c") == Some("conversation"))
+                .map(|entry| entry_message(entry).get("role").and_then(Json::as_str) == Some("user"));
+            let keyframe_allowed = !super::sends_once() || newest_turn.unwrap_or(true);
+            self.append_state(
+                &mut state,
+                &mut appended,
+                &content_of(&message.message),
+                active.as_ref(),
+                keyframe_allowed,
+            )?;
         }
         // Never end a Messages request on an assistant turn, and give claude_code a user turn
         // after a tool result: a sealed continue record closes the tail.
@@ -817,13 +854,15 @@ impl ContextLedger {
     }
 
     /// The campaign state as a keyframe, or as an update while updates stay smaller than the
-    /// keyframe.
+    /// keyframe. Without `keyframe_allowed` (inside one GM response) an update is sent even past
+    /// that size; the next request that allows one sends the keyframe.
     fn append_state(
         &self,
         state: &mut JournalState,
         appended: &mut Vec<JsonMap>,
         content: &str,
         active: Option<&JsonMap>,
+        keyframe_allowed: bool,
     ) -> DomainResult<()> {
         let canonical = parse_state(content);
         let size = content.len() as i64;
@@ -860,7 +899,7 @@ impl ContextLedger {
         };
         let update_content = update_record_content(&update);
         let update_size = update_content.len() as i64;
-        if state.update_bytes + update_size > state.keyframe_bytes {
+        if state.update_bytes + update_size > state.keyframe_bytes && keyframe_allowed {
             keyframe(state, appended);
             return Ok(());
         }
@@ -928,6 +967,39 @@ impl Planner<'_> {
         ]));
     }
 
+    /// The callable-tools record, appended only when what it says changed. After the first full
+    /// record of this journal generation it is sent as a change to the previous record (what became
+    /// callable or stopped being callable, and changed argument choices), unless the full record
+    /// is not longer than the change. Every entry keeps the full record's hash, so "unchanged" is
+    /// judged as before, and the view the next change is measured against. A new epoch or
+    /// generation (compaction, a rebase, a lost native context) starts with no entries, and a
+    /// journal saved before this has no view: both send the full record.
+    fn push_callable(&mut self, role: &str, full: &str, mut view: CallableView) {
+        if self.last_hash(CALLABLE_LABEL).as_deref() == Some(sha(full).as_str()) {
+            return;
+        }
+        let sends_once = super::sends_once();
+        let base = CallableView::of_entry(
+            self.newest_first()
+                .find(|entry| entry_text(entry, "l") == Some(CALLABLE_LABEL))
+                .and_then(|entry| entry.get("v")),
+        )
+        .filter(|_| sends_once);
+        let change = callable_change_record(base.as_ref(), &view, full);
+        if let (true, Some(base)) = (change.is_some(), &base) {
+            // A change keeps the form of the full record it builds on: whether a longer list
+            // still reads the same is that record's question.
+            view.only = base.only;
+        }
+        let sent = change.as_deref().unwrap_or(full);
+        let message = self.ledger.host_message(&object(vec![("role", json!(role))]), sent);
+        self.push_latest(message, CALLABLE_LABEL, full);
+        if let (true, Some(entry)) = (sends_once, self.appended.last_mut()) {
+            entry.insert("v".into(), view.to_json());
+            entry.insert("d".into(), json!(change.is_some()));
+        }
+    }
+
     /// The host records since the last conversational entry.
     fn trailing_hosts(&self) -> Vec<&JsonMap> {
         self.newest_first().take_while(|entry| entry_text(entry, "c") != Some("conversation")).collect()
@@ -986,6 +1058,11 @@ impl Planner<'_> {
                         format!("{}{}{}", facts_header(), canonical_json(&Json::Array(all)), record.rest);
                 }
             }
+        } else if record_label == DECISION_LABEL && super::sends_once() && !self.entities.is_empty() {
+            // The actors' states this request's campaign state holds exactly as they are.
+            if let Some(slimmed) = slim_decision_record(&content, self.entities) {
+                wire_content = slimmed;
+            }
         } else if record_label == TRANSITION_LABEL && !self.entities.is_empty() {
             if let Some((head, data)) = content.split_once('\n') {
                 let payload = match json::loads(data) {
@@ -995,7 +1072,15 @@ impl Planner<'_> {
                     Err(error) => return Err(DomainError::uncaught("ValueError", error.message)),
                 };
                 if let Some(payload) = payload {
-                    let slimmed = slim_transition_result(&payload, self.entities, self.namespaces);
+                    let mut slimmed = slim_transition_result(&payload, self.entities, self.namespaces);
+                    // Two references to one entity carry its copy once (D52).
+                    if super::sends_once() {
+                        if let Some(context) =
+                            slimmed.get_mut("result").and_then(|result| result.get_mut("context"))
+                        {
+                            slim_repeated_copies(context);
+                        }
+                    }
                     wire_content = format!("{head}\n{}", canonical_json(&Json::Object(slimmed)));
                 }
             }

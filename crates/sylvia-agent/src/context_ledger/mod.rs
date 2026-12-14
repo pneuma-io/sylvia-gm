@@ -22,6 +22,39 @@ use sylvia_provider::model_facts::claude_model_facts;
 
 use crate::tool_loader::CALLABLE_LABEL;
 
+#[cfg(feature = "replay-041")]
+static SHAPE_041: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Comparison tests only (`docs/rust-port/differences.md` D52): build 0.4.1's request shape,
+/// which gave the GM each mechanic result with its `spatial_evidence`, the acting creature's
+/// state twice in a decision request and the callable-tools record whole each time it changed,
+/// and dropped the words a reply wrote beside mechanics calls from its copy (D53), so a replay of
+/// 0.4.1's recordings still compares its requests byte for byte. Every test of a
+/// binary that calls it gets that shape.
+#[cfg(feature = "replay-041")]
+pub fn use_041_request_shape() {
+    SHAPE_041.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether Sylvia's copy of a reply keeps the words beside its mechanics calls (D53): always,
+/// outside the comparison tests that ask for 0.4.1's shape.
+pub(crate) fn keeps_words_beside_calls() -> bool {
+    sends_once()
+}
+
+/// Whether the request sends each part once: always, outside the comparison tests that
+/// ask for 0.4.1's shape.
+pub(crate) fn sends_once() -> bool {
+    #[cfg(feature = "replay-041")]
+    {
+        !SHAPE_041.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    #[cfg(not(feature = "replay-041"))]
+    {
+        true
+    }
+}
+
 pub use crate::provider_session::tagged::{
     Tagged, ACTIVE_RECORDS_KEY, HOST_RECORD_KEY, LEDGER_ENTRY_KEY, LEDGER_KEY, STABLE_KEY,
 };
@@ -73,6 +106,7 @@ const WITHDRAWN_LABELS: [&str; 2] = ["SYLVIA_PLAYER_CONTROL_RESULTS", "SYLVIA_GM
 const IDENTITY_PREFIXES: [&str; 4] = ["user:", "talk:", "narration:", "steering:"];
 const NARRATION_FACTS_LABEL: &str = "SYLVIA_GM_EXACT_NARRATION_FACTS";
 const TRANSITION_LABEL: &str = "SYLVIA_GM_AUTOMATIC_ENGINE_TRANSITION_RESULT";
+const DECISION_LABEL: &str = "SYLVIA_GM_DECISION_REQUEST";
 /// Put in front of player text that itself begins like a host seal.
 const PLAYER_TEXT_MARKER: &str = "(player text) ";
 

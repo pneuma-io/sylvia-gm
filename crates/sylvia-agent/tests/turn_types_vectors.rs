@@ -6,6 +6,8 @@
 //! the turn's control messages, `_preparation_keeps_intent_pending`,
 //! `_mechanics_rejection_feedback` and `ProviderEvent.private_continuation`.
 
+mod common;
+
 use indexmap::IndexMap;
 use serde_json::Value as J;
 use std::sync::{Arc, Mutex};
@@ -145,6 +147,7 @@ fn provider_input(role: &str) -> SessionProviderInput {
 
 #[test]
 fn decisions_match_python() {
+    common::use_041_gm_texts();
     let vectors = vectors();
     let sample_boundary = &vectors["sample_boundary"];
     let inputs = [("dm", provider_input("dm")), ("builder", provider_input("builder"))];
@@ -219,6 +222,7 @@ fn decisions_match_python() {
 
 #[test]
 fn operation_categories_match_python() {
+    common::use_041_gm_texts();
     for case in vectors()["operation_category"].as_array().unwrap() {
         assert_eq!(operation_category(case["name"].as_str()), case["category"], "{}", case["name"]);
     }
@@ -237,6 +241,7 @@ fn error_text(error: &CodedError) -> J {
 
 #[test]
 fn attempt_progress_matches_python() {
+    common::use_041_gm_texts();
     for case in vectors()["attempt_progress"].as_array().unwrap() {
         let (now, clock) = fake_clock();
         let progress = AttemptProgress::new(clock);
@@ -272,6 +277,7 @@ fn attempt_progress_matches_python() {
 
 #[tokio::test]
 async fn provider_control_matches_python() {
+    common::use_041_gm_texts();
     for case in vectors()["provider_control"].as_array().unwrap() {
         let (_now, clock) = fake_clock();
         let control = ProviderControl::with_clock(clock);
@@ -310,6 +316,7 @@ async fn provider_control_matches_python() {
 
 #[test]
 fn control_texts_match_python() {
+    common::use_041_gm_texts();
     for case in vectors()["control_texts"].as_array().unwrap() {
         let kind = case["kind"].as_str().unwrap();
         let message = match kind {
@@ -358,6 +365,7 @@ fn control_texts_match_python() {
 
 #[test]
 fn preparation_scopes_match_python() {
+    common::use_041_gm_texts();
     for case in vectors()["preparation_scope"].as_array().unwrap() {
         let scope = (case["scope"] != "<unspecified>").then(|| &case["scope"]);
         let result = match texts::preparation_keeps_intent_pending(scope, case["pending"].as_bool().unwrap())
@@ -392,6 +400,7 @@ fn issue(value: &J) -> MechanicsValidationIssue {
 
 #[test]
 fn rejection_feedback_matches_python() {
+    common::use_041_gm_texts();
     let strings = |value: &J| -> Vec<String> {
         value.as_array().unwrap().iter().map(|item| item.as_str().unwrap().to_owned()).collect()
     };
@@ -414,6 +423,7 @@ fn rejection_feedback_matches_python() {
 
 #[test]
 fn private_continuations_match_python() {
+    common::use_041_gm_texts();
     for case in vectors()["private_continuation"].as_array().unwrap() {
         let event = ProviderEvent::private_continuation(
             &map(&case["payload"]),

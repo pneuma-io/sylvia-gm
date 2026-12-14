@@ -7,6 +7,7 @@
 //! `select_actor_action` and validated by the engine, and only a committed exchange kept.
 
 use super::state::ProviderTurnState;
+use super::tool_batch::without_replay_evidence;
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
@@ -149,6 +150,11 @@ pub async fn execute_required_transition(
         ("result", result_payload),
         ("current_entities", Json::Object(current_entities)),
     ]);
+    // The GM's copy leaves out the replay evidence; Full Audit below keeps the whole result.
+    let mut model_transition = transition_result.clone();
+    if let Some(result) = model_transition.get_mut("result") {
+        *result = without_replay_evidence(result.take());
+    }
     state.locals.messages.push(Tagged::plain(object(vec![
         ("role", json!("system")),
         (
@@ -156,7 +162,7 @@ pub async fn execute_required_transition(
             json!(format!(
                 "SYLVIA_GM_AUTOMATIC_ENGINE_TRANSITION_RESULT (authoritative application result; no model chose or \
                  called this bookkeeping operation):\n{}",
-                canonical(&Json::Object(transition_result.clone()))
+                canonical(&Json::Object(model_transition))
             )),
         ),
     ])));

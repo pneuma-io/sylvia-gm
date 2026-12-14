@@ -258,6 +258,9 @@ class ScriptedOwner {
           allowed_placements: ['docked', 'floating', 'window'], actions: [], data: { characters: [] } }] };
     },
     action_sequence: () => null,
+    // No campaign here has a ready-made portrait.
+    campaign_portraits: ({ campaignId }) => ({ campaign_id: campaignId, actors: {}, speakers: {}, art: {} }),
+    portrait_image: ({ artId }) => ({ art_id: artId, image: null }),
     session_history_page: function ({ sessionId }) {
       const c = this.#session(sessionId);
       const messages = c.messages.map((message, index) => ({ session_id: c.session_id, sequence: index + 1,

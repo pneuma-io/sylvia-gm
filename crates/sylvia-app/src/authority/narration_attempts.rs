@@ -10,7 +10,7 @@
 //! state cannot deadlock.
 
 use super::actions::ActionError;
-use super::narration::{CancelHandle, NarrationAttempt, NarrationState};
+use super::narration::{CancelHandle, NarrationAttempt, NarrationState, Presentation};
 use crate::common::rejected;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -169,6 +169,63 @@ pub(crate) async fn start_attempt(
         }
         Ok(())
     })
+}
+
+/// The presentation point at `sequence`: the campaign's revision and panels now, the panels with
+/// the shot effects since `start_revision`. A failed capture leaves the player reading the panels
+/// as they are rather than failing the response.
+async fn capture(store: &StoreHandle, campaign_id: &str, sequence: i64, start_revision: i64) -> Presentation {
+    let after = Json::from(start_revision);
+    let panels =
+        super::campaign_panels::campaign_panels(store, campaign_id, Some(&after)).await.ok().map(Json::from);
+    let revision = panels
+        .as_ref()
+        .and_then(|panels| panels.get("revision"))
+        .and_then(Json::as_i64)
+        .unwrap_or(start_revision);
+    Presentation { sequence, revision, start_revision, panels }
+}
+
+/// Show the player the live attempt's response so far: commit its buffered TALK as a
+/// segment, as [`flush_narration`] does, then move its presentation point to the campaign's latest
+/// canonical event and capture the panels there. Returns the canonical events the move presents,
+/// in sequence order and projected as `canonical_replay` projects them, for the session's
+/// references.
+///
+/// An attempt has no point until its first call, which sets it where the campaign is and presents
+/// nothing: from then on the player sees the response only as it is presented. An attempt that is
+/// never presented (a Retry, the Builder) is shown as it is played, as before.
+pub async fn present_narration(
+    store: &StoreHandle,
+    campaign_id: &str,
+    attempt_id: &str,
+) -> Result<Vec<CanonicalEvent>, ActionError> {
+    let _operation = store.operation()?;
+    let narration = store.narration();
+    let key = key(campaign_id, attempt_id);
+    let _region = narration.region().await;
+    let (buffered, previous) = live_attempt(narration, &key, |attempt| {
+        if attempt.disconnect_deadline.is_some() {
+            return Err(rejected("Disconnected narration cannot present"));
+        }
+        Ok((!attempt.buffer.is_empty(), attempt.presented.clone()))
+    })?;
+    if buffered {
+        flush_buffer(store, &key).await?;
+    }
+    let id = campaign_id.to_owned();
+    let snapshot = store
+        .call(move |store| super::player_reads::project_private_tool_inputs(store, store.snapshot(&id)?))
+        .await?;
+    let latest = snapshot.events.last().map_or(0, |event| event.sequence);
+    let Some(previous) = previous else {
+        let point = capture(store, campaign_id, latest, snapshot.state.revision).await;
+        attempt(narration, &key, |attempt| attempt.presented = Some(point))?;
+        return Ok(Vec::new());
+    };
+    let point = capture(store, campaign_id, latest.max(previous.sequence), previous.start_revision).await;
+    attempt(narration, &key, |attempt| attempt.presented = Some(point))?;
+    Ok(snapshot.events.into_iter().filter(|event| event.sequence > previous.sequence).collect())
 }
 
 /// Commit the attempt's prose as its next segment.
@@ -475,11 +532,15 @@ pub async fn reconnect_narration(
             return Err(rejected("Narration reconnect deadline elapsed"));
         }
     }
+    // A resumed client is shown what it was shown before, and the live response's beats as they
+    // are presented.
+    let presented = narration.presentation(campaign_id).map(|point| point.sequence);
     Ok(super::player_reads::canonical_replay_in_operation(
         store,
         narration,
         campaign_id,
         acknowledged_sequence,
+        presented,
     )
     .await?)
 }

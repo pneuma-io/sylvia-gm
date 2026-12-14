@@ -170,7 +170,10 @@ pub async fn prepare_tool_batch(
     };
     let raw_calls = call_list(&ordered);
     let text: String = state.locals.assistant_text.concat();
-    let content = if non_narrative || text.is_empty() { Json::Null } else { Json::String(text) };
+    // Sylvia's copy keeps the words the model wrote beside its calls, released or not, so it sees
+    // what it wrote (D53); 0.4.1 dropped them beside mechanics.
+    let dropped = non_narrative && !crate::context_ledger::keeps_words_beside_calls();
+    let content = if dropped || text.is_empty() { Json::Null } else { Json::String(text) };
     let assistant_message = object(vec![
         ("role", json!("assistant")),
         ("content", content),
@@ -825,6 +828,16 @@ fn canonical_text(value: &Json) -> String {
     sylvia_base::json::dumps(value, sylvia_base::json::Dump::CANONICAL)
 }
 
+/// A mechanic result as the GM is given it: without `spatial_evidence`, the canonical query and
+/// replay evidence (hashes, snapshot ids, query echoes). Positions and distances reach the GM in
+/// the result card and the campaign state; the evidence stays in Full Audit and the saved action.
+pub(crate) fn without_replay_evidence(mut result: Json) -> Json {
+    if let (true, Some(fields)) = (crate::context_ledger::sends_once(), result.as_object_mut()) {
+        fields.shift_remove("spatial_evidence");
+    }
+    result
+}
+
 /// One `{"role": "tool", ...}` result message of the round.
 fn tool_message(assembly: &ToolCallAssembly, content: &Json) -> Tagged {
     Tagged::plain(object(vec![
@@ -962,6 +975,7 @@ pub async fn reconcile_tool_batch(
             ),
             _ => result_payload.clone(),
         };
+        let model_result = without_replay_evidence(model_result);
         adapter.turn_owner()?.record_admin_full_audit(object(vec![
             ("kind", json!("gm_mechanic_receipt")),
             ("action_id", json!(tool_result_event.action_id)),

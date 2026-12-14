@@ -3,7 +3,7 @@
 //! crate's import graph.
 //!
 //! The modules that read the bundled assets (`bundled_packages`, `bundled_campaign_plans`,
-//! `bundled_starter_characters`, `plan_snapshot`, `reusable_plans`) implement their parts on
+//! `bundled_starter_characters`, `plan_snapshot`, `portraits`, `reusable_plans`) implement their parts on
 //! [`BundledPackages`] or take it as a parameter. Each module's caches live on it in a
 //! `CacheSlot`, made on first use, so this index names none of their types.
 
@@ -34,6 +34,8 @@ pub struct BundledSources {
     pub srd_starters: PathBuf,
     /// `app-data/campaign/ready-campaigns.json`, the four prepared parties.
     pub ready_campaigns: PathBuf,
+    /// `app-data/portraits`, the ready-made character portraits and their catalogue.
+    pub portraits_root: PathBuf,
 }
 
 impl BundledSources {
@@ -51,6 +53,7 @@ impl BundledSources {
             campaign_plans_root: root.join("campaign-plans"),
             srd_starters: root.join("app-data").join("campaign").join("srd-starters.json"),
             ready_campaigns: root.join("app-data").join("campaign").join("ready-campaigns.json"),
+            portraits_root: root.join("app-data").join("portraits"),
         }
     }
 }
@@ -79,6 +82,8 @@ pub struct BundledPackages {
     pub(crate) starter_caches: CacheSlot,
     /// `bundled_campaign_plans`' caches (its `PlanCaches`).
     pub(crate) plan_caches: CacheSlot,
+    /// `portraits`' catalogue (its `PortraitCache`).
+    pub(crate) portrait_cache: CacheSlot,
 }
 
 impl BundledPackages {
@@ -93,6 +98,7 @@ impl BundledPackages {
             rift_template: OnceLock::new(),
             starter_caches: Default::default(),
             plan_caches: Default::default(),
+            portrait_cache: Default::default(),
         }
     }
 }

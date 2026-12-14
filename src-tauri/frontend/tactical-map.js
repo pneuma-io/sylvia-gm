@@ -786,7 +786,7 @@
             return (
               `<button type="button" class="tactical-entity${actor ? ' actor' : ''}` +
               `${target ? ' target' : ''}${crossFocused ? ' cross-focused' : ''}" ` +
-              `data-tactical-entity="${escapeHtml(item.id)}" data-tone="${entityTone(item.id, item.display)}" ` +
+              `data-tactical-entity="${escapeHtml(item.id)}" data-portrait-actor="${escapeHtml(item.id)}" data-tone="${entityTone(item.id, item.display)}" ` +
               `data-token-kind="${escapeHtml(item.display?.kind || 'unit')}" ` +
               (continuous ? `data-space-state="${space?.status || 'physical'}" ` : '') +
               `aria-label="${escapeHtml(label)}${posture ? `, ${escapeHtml(posture)}` : ''}" ` +

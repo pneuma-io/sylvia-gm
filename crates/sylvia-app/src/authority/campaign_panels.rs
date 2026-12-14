@@ -237,6 +237,7 @@ fn project_control(
     Ok(owned_payload(&Json::Object(projected))?)
 }
 
+/// The campaign's panels as they are now: what the GM, the engine and the action sequences read.
 pub async fn campaign_panels(
     store: &StoreHandle,
     campaign_id: &str,
@@ -249,6 +250,20 @@ pub async fn campaign_panels(
     let answer: StoreResult<Result<JsonMap, ActionError>> =
         store.call(move |store| Ok(panels_on(store, &campaign, after.as_ref(), &live, transitioning))).await;
     answer?
+}
+
+/// The panels the player is shown. While the GM's response is live they are those of the point the
+/// player has reached, captured when the point moved, so nothing the response has not yet
+/// narrated shows; otherwise they are the campaign's panels now.
+pub async fn presented_campaign_panels(
+    store: &StoreHandle,
+    campaign_id: &str,
+    after_revision: Option<&Json>,
+) -> Result<Json, ActionError> {
+    if let Some(panels) = store.narration().presentation(campaign_id).and_then(|point| point.panels) {
+        return Ok(panels);
+    }
+    campaign_panels(store, campaign_id, after_revision).await.map(Json::from)
 }
 
 #[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
