@@ -89,18 +89,36 @@ test('only owner timing reaches the row and elapsed time stays outside the live 
   const observed = { attempt_id: 'a', basis_message_id: 'input', phase: 'provider',
     elapsed_ms: 65000, quiet_ms: 12000, operation: null, last_operation: 'read' };
   const html = app.groupedAgentActivity([input], ['USER'], { activity_progress: observed }, 'dm', live).join('');
-  assert.match(html, /Waiting for model/);
+  assert.match(html, /The GM is thinking…/);
   assert.match(html, /data-activity-time>1m 05s/);
   assert.match(html, /No new activity for 12s\. Last observed: Reading campaign data/);
   assert.doesNotMatch(html, /\b(stall|estimated|ETA)\b|%|<span[^>]*role="status"[^>]*>[^<]*1m/i);
   const stale = app.groupedAgentActivity([input], ['USER'], {
     activity_progress: { ...observed, attempt_id: 'old' },
   }, 'dm', live).join('');
-  assert.doesNotMatch(stale, /1m 05s|No new activity|Waiting for model/);
+  assert.doesNotMatch(stale, /1m 05s|No new activity|The GM is thinking/);
   const firstTick = app.groupedAgentActivity([input], ['USER'], {
     activity_progress: { ...observed, quiet_ms: 500 },
   }, 'dm', live).join('');
   assert.doesNotMatch(firstTick, /No new activity for 0s/);
+});
+
+test('GM: the live status says whose turn it is or what kind of thing the GM is doing, never what happens', () => {
+  const app = sandbox.window.SylviaGMFrontend;
+  const live = { attemptId: 'a', phase: 'working' };
+  const status = (role, progress) => {
+    const observed = { attempt_id: 'a', basis_message_id: 'input', elapsed_ms: 1000, quiet_ms: 0, ...progress };
+    const html = app.groupedAgentActivity([input], ['USER'], { activity_progress: observed }, role, live).join('');
+    return (html.match(/agent-activity-status">([^<]*)</) || [])[1];
+  };
+  assert.equal(status('dm', { phase: 'provider' }), 'The GM is thinking…');
+  assert.equal(status('dm', { phase: 'tool', operation: 'read' }), 'The GM is checking their notes…');
+  assert.equal(status('dm', { phase: 'tool', operation: 'action' }), 'The GM is rolling and checking the rules…');
+  assert.equal(status('dm', { phase: 'provider', actor: 'Wolf' }), 'Wolf&#39;s turn…');
+  assert.equal(status('dm', { phase: 'tool', operation: 'action', actor: 'Neri' }), 'Neri&#39;s turn…');
+  // A creature not yet shown is not named: its turn is the GM deciding.
+  assert.equal(status('dm', { phase: 'provider', actor: '' }), 'The GM is deciding what happens next…');
+  assert.doesNotMatch(status('builder', { phase: 'provider' }), /The GM/);
 });
 
 test('an old completed provider reasoning record cannot complete an unfinished attempt', () => {
