@@ -25,7 +25,6 @@ use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::provider_session::context::ProviderSessionAdapter;
 use crate::provider_session::request::contains_serialized_tool_call;
-use crate::provider_session::tagged::LEDGER_ENTRY_KEY;
 use crate::provider_session::texts::gm_text;
 use crate::session_loop::{ProviderEvent, SessionProviderInput};
 use serde_json::json;
@@ -166,19 +165,14 @@ async fn present(
     Ok(())
 }
 
-/// Released words become part of the story, so the in-turn exchange keeps them beside the calls
-/// they were written with (the batch's assistant message drops words beside mechanics until then),
-/// and the GM's next words follow on from them. Words that are not released stay out of it.
-fn keep_in_exchange(state: &mut ProviderTurnState, text: &str) {
-    let batch = state.locals.messages.iter_mut().rev().find(|tagged| {
-        tagged.message.get("role").and_then(Json::as_str) == Some("assistant")
-            && tagged.message.contains_key("tool_calls")
-    });
-    let Some(batch) = batch else { return };
-    batch.message.insert("content".into(), Json::from(text));
-    if let Some(entry) = batch.tags.get_mut(LEDGER_ENTRY_KEY).filter(|entry| entry.is_object()) {
-        entry["content"] = Json::from(text);
-    }
+/// For the correction of a refused batch: Sylvia's copy keeps the words the reply wrote beside its
+/// mechanics, but a refused batch's words are never shown, so the GM is told so in plain words and
+/// doesn't build on text the player hasn't read (D53).
+pub fn unshown_words_note(state: &ProviderTurnState) -> Option<&'static str> {
+    (crate::context_ledger::keeps_words_beside_calls()
+        && state.locals.round_has_non_narrative_call
+        && releasable_words(state).is_some())
+    .then(|| gm_text("refused_batch_words"))
 }
 
 /// Whether words the model wrote beside its calls can be shown: not empty, not tool syntax written
@@ -209,7 +203,6 @@ pub async fn after_carried_out_batch(
     }
     match releasable_words(state) {
         Some(text) => {
-            keep_in_exchange(state, &text);
             events.emit(ProviderEvent::Talk { text, response_blocks: None, response_id: None }).await?;
             present(adapter, state, events).await
         }

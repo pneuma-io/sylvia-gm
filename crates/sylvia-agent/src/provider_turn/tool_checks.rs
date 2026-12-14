@@ -552,6 +552,9 @@ pub fn retry_rejected_tool_call(state: &mut ProviderTurnState, attempt: Option<i
         state.locals.buffered_narration.is_some() || state.locals.buffered_raw_response_blocks.is_some();
     let maximum = super::mistakes::CORRECTIONS;
     let mut content = instruction("tool_correction").to_owned();
+    if let Some(note) = super::beats::unshown_words_note(state) {
+        content.push_str(note);
+    }
     if held {
         content.push_str(instruction("tool_correction_held"));
     }

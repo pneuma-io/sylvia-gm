@@ -47,6 +47,11 @@ const CHANGED: &[(&str, &str, &str)] = &[
         "#956: words already shown are part of the story; continue after them",
     ),
     (
+        "refused_batch_words",
+        "15cb4ff0ec397c90045cc853632bdcf85be6394133743013c55757e71ea10ce0",
+        "#956: new, a refused batch's correction says its words beside the calls were not shown",
+    ),
+    (
         "response_format_contract",
         "9e6c0cce7797e82baf50e8b1fd670bc381d06036b96d9ff81d28c8159152c356",
         "#956: the final call carries only the part of the response not yet shown",
