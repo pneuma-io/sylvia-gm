@@ -403,7 +403,8 @@
     const width = item.width || 2;
     const opacity = 1 - age / item.duration_ms;
     if (view.still) {
-      drawing.core.push(contactMarker(cue, at, item.palette.core, Math.max(1, width * 0.7), opacity));
+      // Still cues keep 0.4.1's static markers, drawn at the shot's own width.
+      drawing.core.push(contactMarker(cue, at, item.palette.core, width, opacity));
       return drawing;
     }
     const direction = (item.heading && screenHeading(view, item.points[0], item.heading)) || [1, 0];

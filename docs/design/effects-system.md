@@ -64,15 +64,18 @@ target. With **Off**, nothing is drawn; sounds follow their own volume and mute.
 ## 3. Decisions for Daniel
 
 1. **No Ruleset campaigns.** They have no combat map, so there is nothing to draw spells or shots
-   on. *Proposal: no effects for No Ruleset campaigns in 0.5.* If wanted later, a GM tool could
-   ask for a small fixed set of cues on the Party panel's portraits ("hurt", "healed", "charmed");
-   that would change what the GM is sent and needs its own design.
+   on. **Decided on 14 Dec: no effects for No Ruleset campaigns in 0.5.** Effects come only from
+   a Ruleset that requires `effects.v1`. If wanted later, a GM tool could ask for a small fixed
+   set of cues on the Party panel's portraits ("hurt", "healed", "charmed"); that would change
+   what the GM is sent and needs its own design.
 2. **Sounds.** The format takes either kind of sound (section 8), so this is only a content
    choice. Synthesized sounds are made in the app from a few tones and noise: no files, nothing to
    license, but they sound plain. Recorded sounds are short CC0 or CC BY files (for example from
    Freesound) carried in the package with each file's source and licence, credited in the app's
-   notices; they sound better and each file has to be chosen and checked. The published reel used
-   recorded sounds. Which should SRD Lite's and TD's effects use in 0.5?
+   notices; they sound better and each file has to be chosen and checked. **Decided on 14 Dec:
+   recorded sounds**, chosen for quality, each with its source and licence in
+   `ui/sounds/sources.json`. The synthesized form stays in the format for tests and for Rulesets
+   that want it.
 3. **The look.** After the four spells exist in the real app, Daniel sees captures and accepts
    or corrects the look before the rest of the roster is made (section 13, PR 5).
 
