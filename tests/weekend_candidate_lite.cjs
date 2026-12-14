@@ -18,6 +18,7 @@ test('actual Lite panels, Settings, separate drafts and reopen at desktop and ph
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
       const errors = [], commands = [], external = [];
+      let closing = false;
       page.on('pageerror', error => errors.push(error.message));
       await page.route('**/*', async route => {
         const request = route.request(), url = new URL(request.url());
@@ -26,8 +27,11 @@ test('actual Lite panels, Settings, separate drafts and reopen at desktop and ph
         if (!privateMode) return route.continue();
         const response = await route.fetch({ url: backend + url.pathname + url.search,
           headers: { ...await request.allHeaders(), host: url.host }, maxRetries: 0, maxRedirects: 0 });
-        // A request the page has given up on (a reload, or the page closing) can no longer be answered.
-        await route.fulfill({ response }).catch(error => { if (!/already handled/i.test(error.message)) throw error; });
+        // Only once the test is closing: removing this proxy hands a request still in flight to the
+        // abort route below, so it is already answered. Any other failure, at any time, fails the test.
+        await route.fulfill({ response }).catch(error => {
+          if (!(closing && /already handled/i.test(error.message))) throw error;
+        });
       });
       try {
         await page.goto(origin + '/app.html');
@@ -111,6 +115,7 @@ test('actual Lite panels, Settings, separate drafts and reopen at desktop and ph
           loading: await page.locator('#campaign-loading-status').textContent() }));
         throw error;
       } finally {
+        closing = true;
         await context.route('**/*', route => route.abort());
         await page.unrouteAll({ behavior: 'wait' });
         await context.close();
