@@ -726,7 +726,7 @@ Inputs the host fills are counted, not listed.
 | `fear_source_in_sight` | required | always (GM rules) | A3 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `minor_elementals_damage_type` | optional | always (caller) | C1 |
-| `mounted` | required | derived when saved | R1 |
+| `mounted` | optional | derived when saved | R1 |
 | `other_wielded_weapons` | optional | always (GM rules) | A3 |
 | `request_after_hit_smite` | optional | always (caller) | C1 |
 | `shillelagh_damage_type` | optional | always (caller) | C1 |
@@ -3394,7 +3394,7 @@ Inputs the host fills are counted, not listed.
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `lasting_state` | optional | always (caller) | C2 |
 | `minor_elementals_damage_type` | optional | always (caller) | C1 |
-| `mounted` | required | derived when saved | R1 |
+| `mounted` | optional | derived when saved | R1 |
 | `other_wielded_weapons` | optional | always (GM rules) | A3 |
 | `shillelagh_damage_type` | optional | always (caller) | C1 |
 | `stunning_forego_save` | optional | always (caller) | C1 |
@@ -3428,7 +3428,7 @@ Inputs the host fills are counted, not listed.
 | `fear_source_in_sight` | required | always (GM rules) | A3 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `minor_elementals_damage_type` | optional | always (caller) | C1 |
-| `mounted` | required | derived when saved | R1 |
+| `mounted` | optional | derived when saved | R1 |
 | `other_wielded_weapons` | optional | always (GM rules) | A3 |
 | `shillelagh_damage_type` | optional | always (caller) | C1 |
 | `stunning_forego_save` | optional | always (caller) | C1 |

@@ -199,25 +199,80 @@ pub(crate) fn runtime_parameters(
     Ok(bound)
 }
 
-/// Bounded model-safe text saying a chosen ID has no saved game state.
-fn unknown_reference_reason(references: &[String]) -> String {
-    // A match of `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`, whole.
-    let safe = |reference: &str| {
-        let mut chars = reference.chars();
-        chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
-            && reference.chars().count() <= 64
-            && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'))
-    };
-    let named: Vec<&str> = references.iter().map(String::as_str).filter(|r| safe(r)).take(3).collect();
+/// Whether `text` may be repeated to the model: a match of `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`,
+/// whole.
+fn model_safe(text: &str) -> bool {
+    let mut chars = text.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
+        && text.chars().count() <= 64
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'))
+}
+
+/// Bounded model-safe text saying a chosen ID has no saved game state, naming the model's own
+/// inputs that chose it (`inputs`).
+fn unknown_reference_reason(references: &[String], inputs: &[String]) -> String {
+    let named: Vec<&str> = references.iter().map(String::as_str).filter(|r| model_safe(r)).take(3).collect();
     let opening = if !named.is_empty() && named.len() == references.len() {
         let subject = named.iter().map(|r| format!("'{r}'")).collect::<Vec<_>>().join(", ");
         format!("This campaign has no saved game statistics for {subject}.")
     } else {
         "This campaign has no saved game statistics for a chosen target.".to_owned()
     };
-    format!(
+    let mut reason = format!(
         "{opening} This action only works on creatures and objects in the campaign's game state. Choose one that is listed there, add the missing one first if a tool for that is offered, or narrate the outcome without this action."
-    )
+    );
+    let fields: Vec<String> = inputs.iter().map(|input| format!("input '{input}'")).collect();
+    match fields.as_slice() {
+        [] => {}
+        [one] => reason.push_str(&format!(" Check {one}.")),
+        [rest @ .., last] => reason.push_str(&format!(" Check {} and {last}.", rest.join(", "))),
+    }
+    reason
+}
+
+/// The tool's own parameters, in order, whose argument from the model (`argument` gives it by
+/// name) is one of `references` or is a list holding one: at most three, each model-safe. An input
+/// the model does not choose (`model_inputs` leaves out derived and hidden ones) is never named.
+fn unknown_reference_inputs<'a>(
+    tool: &ExecTool,
+    model_inputs: &[String],
+    argument: impl Fn(&str) -> Option<&'a Json>,
+    references: &[String],
+) -> Vec<String> {
+    let unknown = |value: &Json| value.as_str().is_some_and(|id| references.iter().any(|r| r == id));
+    let mut inputs: Vec<String> = Vec::new();
+    for parameter in &tool.parameters {
+        let name = parameter.name.to_str();
+        if inputs.len() == 3 || inputs.contains(&name) || !model_safe(&name) || !model_inputs.contains(&name)
+        {
+            continue;
+        }
+        let chose = match argument(&name) {
+            Some(Json::Array(items)) => items.iter().any(unknown),
+            Some(value) => unknown(value),
+            None => false,
+        };
+        if chose {
+            inputs.push(name);
+        }
+    }
+    inputs
+}
+
+/// The inputs `declaration` has the model choose: its schema's properties that are neither
+/// derived nor hidden from the model.
+fn model_chosen_inputs(declaration: &ToolDeclaration) -> Vec<String> {
+    let Some(properties) = declaration.input_schema.get("properties").and_then(Json::as_object) else {
+        return Vec::new();
+    };
+    properties
+        .iter()
+        .filter(|(_, schema)| {
+            schema.get("x-sylvia-gm-derived").is_none_or(Json::is_null)
+                && schema.get("x-sylvia-gm-model-hidden") != Some(&Json::Bool(true))
+        })
+        .map(|(name, _)| name.clone())
+        .collect()
 }
 
 fn dict_of(map: &JsonMap) -> Dict {
@@ -239,6 +294,8 @@ struct Inner {
     package_version: String,
     package_sha256: String,
     tool_name: String,
+    /// The declaration's inputs the model chooses (`model_chosen_inputs`).
+    model_inputs: Vec<String>,
     runtime: Arc<RuntimeTables>,
     host: OnceLock<Arc<PackageHost>>,
     /// The runtime's `action_guarantees`, read on first use.
@@ -286,6 +343,7 @@ pub fn materialize_package_mechanic(
         package_version: package_version.to_owned(),
         package_sha256: package_sha256.to_owned(),
         tool_name: declaration.name.clone(),
+        model_inputs: model_chosen_inputs(declaration),
         runtime,
         host: OnceLock::new(),
         guarantees: OnceLock::new(),
@@ -428,7 +486,13 @@ impl PackageMechanic {
             if kind == Some("parameter_validation") && !result.unknown_references.is_empty() {
                 // The model chose a target the campaign holds no game state for: a refusal it
                 // can act on, not a Ruleset defect.
-                return Err(rejected(&unknown_reference_reason(&result.unknown_references), &[]));
+                let inputs = unknown_reference_inputs(
+                    tool,
+                    &inner.model_inputs,
+                    |name| context.parameters.get(name),
+                    &result.unknown_references,
+                );
+                return Err(rejected(&unknown_reference_reason(&result.unknown_references, &inputs), &[]));
             }
             let cause = result.error.clone().filter(|e| !e.is_empty());
             return Err(MechanicFailure::package_runtime(

@@ -211,11 +211,19 @@ fn recorded_test_checks_and_previews_as_python() {
     #[cfg(not(windows))]
     let overrides: Json =
         serde_json::from_str(include_str!("vectors/player_action_check_runs.linux-overrides.json")).unwrap();
+    // The port's deliberate differences (`docs/rust-port/ledger/port-differences.md`), on every
+    // platform.
+    let differences: Json =
+        serde_json::from_str(include_str!("vectors/player_action_check_runs.port-differences.json")).unwrap();
     let mut failures = Vec::new();
     for case in cases {
         let input = expand(case, shared);
         let name = format!("{} {} ({})", input["kind"], input["identity"], input["tests"]);
-        let wanted = overrides["records"].get(case["identity"].as_str().unwrap()).unwrap_or(&case["record"]);
+        let identity = case["identity"].as_str().unwrap();
+        let wanted = differences["records"]
+            .get(identity)
+            .or_else(|| overrides["records"].get(identity))
+            .unwrap_or(&case["record"]);
         compare(&name, &record(&input, &runtimes), wanted, &mut failures);
     }
     assert!(

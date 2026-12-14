@@ -21242,6 +21242,7 @@
             "x-sylvia-gm-role": "choice"
           },
           "mounted": {
+            "description": "Whether the attacker is mounted. Sylvia measures a rider of a summoned steed; leave it out for anyone not mounted, and give true from the fiction for any other mount.",
             "type": "boolean",
             "x-sylvia-gm-fact": {
               "fact": "mounted"
@@ -21389,7 +21390,6 @@
           "use_graze_on_miss",
           "attack_mode",
           "attack_ability",
-          "mounted",
           "circumstantial_modifier",
           "advantage",
           "disadvantage",
@@ -43241,14 +43241,18 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
           "actor_state": {
             "type": "string",
-            "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "choice"
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
           },
           "lasting_state": {
             "type": "string",
@@ -43272,11 +43276,6 @@
         {
           "equals": "turn_active",
           "key": "combat.phase",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": "character",
-          "key": "combat.active_actor_kind",
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
@@ -43876,14 +43875,18 @@
             "x-sylvia-gm-role": "choice"
           },
           "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
           "actor_state": {
             "type": "string",
-            "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "choice"
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
           },
           "advantage": {
             "type": "boolean",
@@ -43924,11 +43927,6 @@
         {
           "equals": "turn_active",
           "key": "combat.phase",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": "character",
-          "key": "combat.active_actor_kind",
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
@@ -44110,6 +44108,26 @@
           "equals": false,
           "key": "combat.attack_available",
           "namespace": "sylvia.srd-lite.bg3"
+        },
+        {
+          "equals": 0,
+          "key": "combat.dashes_taken",
+          "namespace": "sylvia.srd-lite.bg3"
+        },
+        {
+          "equals": null,
+          "key": "combat.disengaged_actor",
+          "namespace": "sylvia.srd-lite.bg3"
+        },
+        {
+          "equals": [],
+          "key": "combat.active_actor_available_bonus_actions",
+          "namespace": "sylvia.srd-lite.bg3"
+        },
+        {
+          "equals": 0,
+          "key": "combat.movement_remaining",
+          "namespace": "sylvia.srd-lite.bg3"
         }
       ],
       "turn_statuses": [
@@ -44125,14 +44143,18 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
           "actor_state": {
             "type": "string",
-            "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "choice"
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
           },
           "ally_state": {
             "type": "string",
@@ -44236,11 +44258,6 @@
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
-          "equals": "character",
-          "key": "combat.active_actor_kind",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
           "equals": true,
           "key": "combat.active_actor_can_act",
           "namespace": "sylvia.srd-lite.bg3"
@@ -44264,14 +44281,18 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
           "actor_state": {
             "type": "string",
-            "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "choice"
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
           },
           "ally_state": {
             "type": "string",
@@ -44326,11 +44347,6 @@
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
-          "equals": "character",
-          "key": "combat.active_actor_kind",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
           "equals": true,
           "key": "combat.active_actor_can_act",
           "namespace": "sylvia.srd-lite.bg3"
@@ -44354,8 +44370,9 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
           "actor_state": {
@@ -44444,11 +44461,6 @@
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
-          "equals": "character",
-          "key": "combat.active_actor_kind",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
           "equals": true,
           "key": "combat.active_actor_can_act",
           "namespace": "sylvia.srd-lite.bg3"
@@ -44472,8 +44484,9 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
           "actor_state": {
@@ -44505,23 +44518,6 @@
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
           },
-          "proficiency_factor": {
-            "enum": [
-              "none",
-              "half",
-              "normal",
-              "double"
-            ],
-            "type": "string",
-            "x-sylvia-gm-derived": {
-              "absent": "none",
-              "field": "skill_proficiencies",
-              "kind": "participant_membership",
-              "participant": "actor",
-              "present": "normal",
-              "source": "skill"
-            }
-          },
           "skill": {
             "enum": [
               "animal_handling",
@@ -44549,7 +44545,6 @@
           "actor_state",
           "skill",
           "target_number",
-          "proficiency_factor",
           "circumstantial_modifier",
           "advantage",
           "disadvantage"
@@ -44561,11 +44556,6 @@
         {
           "equals": "turn_active",
           "key": "combat.phase",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": "character",
-          "key": "combat.active_actor_kind",
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
@@ -45882,6 +45872,17 @@
             "maximum": 40,
             "minimum": 1,
             "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "bonus_actions": {
+            "description": "The Bonus Actions the stat block lists, one short name each, spent with spend_srd_bonus_action. Give dash, disengage or hide for one that lets the creature take that action as a Bonus Action (Nimble Escape gives disengage and hide). Omit when it lists none.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array",
+            "uniqueItems": true,
             "x-sylvia-gm-role": "choice"
           },
           "cantrip_scaling_level": {
@@ -49939,6 +49940,7 @@
             "x-sylvia-gm-role": "choice"
           },
           "mounted": {
+            "description": "Whether the attacker is mounted. Sylvia measures a rider of a summoned steed; leave it out for anyone not mounted, and give true from the fiction for any other mount.",
             "type": "boolean",
             "x-sylvia-gm-fact": {
               "fact": "mounted"
@@ -50082,7 +50084,6 @@
           "use_graze_on_miss",
           "attack_mode",
           "attack_ability",
-          "mounted",
           "circumstantial_modifier",
           "advantage",
           "disadvantage",
@@ -50215,6 +50216,7 @@
             "x-sylvia-gm-role": "choice"
           },
           "mounted": {
+            "description": "Whether the attacker is mounted. Sylvia measures a rider of a summoned steed; leave it out for anyone not mounted, and give true from the fiction for any other mount.",
             "type": "boolean",
             "x-sylvia-gm-fact": {
               "fact": "mounted"
@@ -50358,7 +50360,6 @@
           "use_graze_on_miss",
           "attack_mode",
           "attack_ability",
-          "mounted",
           "circumstantial_modifier",
           "advantage",
           "disadvantage",
@@ -51843,8 +51844,9 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
           "actor_state": {
@@ -51882,23 +51884,6 @@
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
           },
-          "proficiency_factor": {
-            "enum": [
-              "none",
-              "half",
-              "normal",
-              "double"
-            ],
-            "type": "string",
-            "x-sylvia-gm-derived": {
-              "absent": "none",
-              "field": "skill_proficiencies",
-              "kind": "participant_membership",
-              "participant": "actor",
-              "present": "normal",
-              "source": "skill"
-            }
-          },
           "skill": {
             "enum": [
               "insight",
@@ -51930,7 +51915,6 @@
           "actor_state",
           "skill",
           "target_number",
-          "proficiency_factor",
           "circumstantial_modifier",
           "advantage",
           "disadvantage"
@@ -51942,11 +51926,6 @@
         {
           "equals": "turn_active",
           "key": "combat.phase",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": "character",
-          "key": "combat.active_actor_kind",
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
@@ -52329,18 +52308,72 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
-            "type": "string",
-            "x-sylvia-gm-reference": "participant",
-            "x-sylvia-gm-role": "choice"
-          },
-          "actor_state": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
             "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "advantage": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
           "bonus_action": {
             "type": "string",
             "x-sylvia-gm-role": "choice"
+          },
+          "circumstantial_modifier": {
+            "type": "integer",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "cover": {
+            "description": "For a Bonus Action that grants Hide, the creature's cover.",
+            "enum": [
+              "none",
+              "three_quarters",
+              "total"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "disadvantage": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "enemy_states": {
+            "items": {
+              "type": "string",
+              "x-sylvia-gm-reference": "entity"
+            },
+            "maxItems": 64,
+            "type": "array",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "enemy_within_5_feet": {
+            "description": "For a Bonus Action that grants Hide, whether an enemy is within 5 feet of it.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "heavily_obscured": {
+            "description": "For a Bonus Action that grants Hide, whether the creature is Heavily Obscured.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "known_spell_effect": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "outside_enemy_line_of_sight": {
+            "description": "For a Bonus Action that grants Hide, whether the creature is outside every enemy's line of sight.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
           },
           "time_stop_state": {
             "type": "string",
@@ -52360,11 +52393,6 @@
         {
           "equals": "turn_active",
           "key": "combat.phase",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": "character",
-          "key": "combat.active_actor_kind",
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
@@ -53524,8 +53552,9 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
           "actor_state": {
@@ -53557,23 +53586,6 @@
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
           },
-          "proficiency_factor": {
-            "enum": [
-              "none",
-              "half",
-              "normal",
-              "double"
-            ],
-            "type": "string",
-            "x-sylvia-gm-derived": {
-              "absent": "none",
-              "field": "skill_proficiencies",
-              "kind": "participant_membership",
-              "participant": "actor",
-              "present": "normal",
-              "source": "skill"
-            }
-          },
           "skill": {
             "enum": [
               "arcana",
@@ -53601,7 +53613,6 @@
           "actor_state",
           "skill",
           "target_number",
-          "proficiency_factor",
           "circumstantial_modifier",
           "advantage",
           "disadvantage"
@@ -53613,11 +53624,6 @@
         {
           "equals": "turn_active",
           "key": "combat.phase",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": "character",
-          "key": "combat.active_actor_kind",
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
@@ -53644,14 +53650,18 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
           "actor_state": {
             "type": "string",
-            "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "choice"
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
           },
           "known_spell_effect": {
             "type": "boolean",
@@ -53682,11 +53692,6 @@
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
-          "equals": "character",
-          "key": "combat.active_actor_kind",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
           "equals": true,
           "key": "combat.active_actor_can_act",
           "namespace": "sylvia.srd-lite.bg3"
@@ -53710,14 +53715,18 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
           "actor_state": {
             "type": "string",
-            "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "choice"
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
           },
           "known_spell_effect": {
             "type": "boolean",
@@ -53745,11 +53754,6 @@
         {
           "equals": "turn_active",
           "key": "combat.phase",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": "character",
-          "key": "combat.active_actor_kind",
           "namespace": "sylvia.srd-lite.bg3"
         },
         {

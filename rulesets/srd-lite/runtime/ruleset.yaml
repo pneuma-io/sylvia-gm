@@ -34418,58 +34418,78 @@ tools:
             or _space_mover.metadata.plane == 'material'))) and _space_body.metadata.creature_type !=
             'spell_force'
           on_true:
-          - call: query_srd_creature_space_pair
+          - call: read_srd_space_body_alive
             params:
-              actor_state: '{_actor_state_id}'
-              other_state: '{_space_body.metadata.participant_ref}'
-              destination: '{destination}'
-              moving_entity: '{_space_mover.id}'
-              moving_position: '{_space_mover.position}'
-              moving_radius: '{_space_route_radius}'
-              start: '{start}'
+              subject: '{_space_body.metadata.participant_ref}'
             export_context:
-              _space_overlap: _space_overlap
-              _space_allowed: _space_allowed
-              _space_difficult: _space_difficult
-              _space_other_rank: _space_other_rank
-              _space_fixed_radius: _space_fixed_radius
-          - condition: _form_share_creature_space != true
+              _space_body_alive: _space_body_alive
+          - condition: _space_body_alive == true
             on_true:
-            - set:
-                field: _space_route_blocked
-                value: true
-              condition: _space_overlap.hit == true and _space_allowed != true and _space_overlap.starts_inside
-                != true
-            - list_push:
-                list: _space_route_circles
-                value:
-                  entity_id: _space_body.id
-                  radius: _space_fixed_radius
-                  blocking: _space_allowed != true
-            - require:
-                condition: endpoint != true or _space_overlap.ends_inside != true
-                error: A willing move cannot end in another creature's occupied space.
-            - require:
-                condition: passage != true or _space_overlap.hit != true or _space_allowed == true or
-                  _space_overlap.starts_inside == true
-                error: This creature does not permit passage through its occupied space.
-          - condition: _space_overlap.hit == true and _space_difficult == true
-            on_true:
-            - list_push:
-                list: _space_intervals
-                value:
-                  entry: _space_overlap.entry
-                  exit: _space_overlap.exit
-          - condition: _space_overlap.ends_inside == true and actor_state.size_rank != 0 and actor_state.size_rank
-              <= _space_other_rank and _form_share_creature_space != true
-            on_true:
-            - set:
-                field: _space_turn_prone
-                value: true
+            - call: query_srd_creature_space_pair
+              params:
+                actor_state: '{_actor_state_id}'
+                other_state: '{_space_body.metadata.participant_ref}'
+                destination: '{destination}'
+                moving_entity: '{_space_mover.id}'
+                moving_position: '{_space_mover.position}'
+                moving_radius: '{_space_route_radius}'
+                start: '{start}'
+              export_context:
+                _space_overlap: _space_overlap
+                _space_allowed: _space_allowed
+                _space_difficult: _space_difficult
+                _space_other_rank: _space_other_rank
+                _space_fixed_radius: _space_fixed_radius
+            - condition: _form_share_creature_space != true
+              on_true:
+              - set:
+                  field: _space_route_blocked
+                  value: true
+                condition: _space_overlap.hit == true and _space_allowed != true and _space_overlap.starts_inside
+                  != true
+              - list_push:
+                  list: _space_route_circles
+                  value:
+                    entity_id: _space_body.id
+                    radius: _space_fixed_radius
+                    blocking: _space_allowed != true
+              - require:
+                  condition: endpoint != true or _space_overlap.ends_inside != true
+                  error: A willing move cannot end in another creature's occupied space. Check input 'destination'.
+              - require:
+                  condition: passage != true or _space_overlap.hit != true or _space_allowed == true or
+                    _space_overlap.starts_inside == true
+                  error: This creature does not permit passage through its occupied space.
+            - condition: _space_overlap.hit == true and _space_difficult == true
+              on_true:
+              - list_push:
+                  list: _space_intervals
+                  value:
+                    entry: _space_overlap.entry
+                    exit: _space_overlap.exit
+            - condition: _space_overlap.ends_inside == true and actor_state.size_rank != 0 and actor_state.size_rank
+                <= _space_other_rank and _form_share_creature_space != true
+              on_true:
+              - set:
+                  field: _space_turn_prone
+                  value: true
     metadata:
       category: internal
       visible_to_player: false
       costs_action: false
+  read_srd_space_body_alive:
+    description: Whether a scene body's creature is alive. A dead creature is an object and takes up
+      no space for movement; a dying or stable creature at 0 Hit Points is alive. Exports _space_body_alive.
+    effects:
+    - set:
+        field: _space_body_alive
+        value: subject.is_alive != false
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject
+      resolve: entity
   query_srd_creature_space_pair:
     description: Query one actual creature pair; attitude alone does not establish an ally.
     parameters:
@@ -34658,7 +34678,7 @@ tools:
       on_false:
       - require:
           condition: xp > 0
-          error: XP awards require a positive per-character allocation.
+          error: XP awards require a positive per-character allocation. Check input 'xp'.
       - set:
           field: _xp
           value: 0
@@ -37574,7 +37594,7 @@ tools:
       change; restoring the full total restores every class pool. '
     pre_conditions:
     - condition: amount >= 1
-      error: A resource change must be at least 1.
+      error: A resource change must be at least 1. Check input 'amount'.
     - condition: target.resources != null and resource in target.resources and target.resource_maxima
         != null and resource in target.resource_maxima
       error: The target needs the recorded resource and sufficient capacity.
@@ -37753,7 +37773,7 @@ tools:
       instead: it also grants the action.'
     pre_conditions:
     - condition: amount >= 1
-      error: A resource change must be at least 1.
+      error: A resource change must be at least 1. Check input 'amount'.
     - condition: resource != 'action_surge'
       error: Use use_srd_action_surge to spend its charge and grant the extra action atomically.
     - condition: target.resources[resource] >= amount
@@ -37946,7 +37966,7 @@ tools:
         error: Melded or cloud equipment cannot be donned or removed.
     - require:
         condition: len(item) <= 1
-        error: Change one equipment slot at a time.
+        error: Change one equipment slot at a time. Check input 'item'.
     - condition: slot == 'shield' and actor_state.weapon_sets != null and len(item) == 1
       on_true:
       - set:
@@ -38008,7 +38028,7 @@ tools:
     - require:
         condition: (slot == 'shield' and _equipment_record.category == 'shield') or (slot == 'armor' and
           _equipment_record.category != 'shield')
-        error: Armor and shields must use their matching equipment slot.
+        error: Armor and shields must use their matching equipment slot. Check input 'slot'.
     - set:
         field: _equipment_rounds
         value: _equipment_record.doff_minutes * 10
@@ -40444,7 +40464,7 @@ tools:
     - require:
         condition: (skill_proficiencies == null and saving_throw_proficiencies == null) or proficiency_bonus
           != null
-        error: Explicit NPC proficiency facts require the source's actual Proficiency Bonus.
+        error: Explicit NPC proficiency facts require the source's actual Proficiency Bonus. Check input 'proficiency_bonus'.
     - require:
         condition: strength_score != null and dexterity_score != null and constitution_score != null and
           intelligence_score != null and wisdom_score != null and charisma_score != null
@@ -40529,6 +40549,10 @@ tools:
         field: creature_id.challenge_rating_eighths
         value: challenge_rating_eighths
       condition: challenge_rating_eighths != null
+    - set:
+        field: creature_id.available_bonus_actions
+        value: bonus_actions
+      condition: bonus_actions != null
     - call: record_srd_creature_skill_checks
       params:
         target_state: '{creature_id}'
@@ -41233,6 +41257,17 @@ tools:
       minimum: 0
       maximum: 1000
       description: Copy actual native Flying Speed from the source; zero if none.
+    - name: bonus_actions
+      type: array
+      required: false
+      items:
+        type: string
+        minLength: 1
+      unique_items: true
+      max_items: 12
+      description: 'The Bonus Actions the stat block lists, one short name each, spent with spend_srd_bonus_action.
+        Give dash, disengage or hide for one that lets the creature take that action as a Bonus Action (Nimble
+        Escape gives disengage and hide). Omit when it lists none.'
     - name: skill_proficiencies
       type: array
       required: false
@@ -41615,7 +41650,7 @@ tools:
     - condition: actor == null or actor_state != null
       error: A character-driven D20 Test requires its authoritative mutable entity state.
     - condition: actor == null or ability != null
-      error: A character-driven D20 Test requires one of the six abilities.
+      error: A character-driven D20 Test requires one of the six abilities. Check input 'ability'.
     - condition: actor == null or actor.kind == 'player_character'
       error: This character-driven D20 Test requires a Player Character artifact.
     - condition: actor == null or actor.validation_status == 'validated'
@@ -44089,7 +44124,7 @@ tools:
     description: Advance the official 1d4-hour recovery clock for a Stable creature at 0 Hit Points.
     pre_conditions:
     - condition: elapsed_hours >= 1
-      error: Stable recovery must advance by at least 1 hour.
+      error: Stable recovery must advance by at least 1 hour. Check input 'elapsed_hours'.
     - condition: target.is_alive == true
       error: A dead creature cannot recover through stabilization.
     - condition: target.hp == 0
@@ -47762,7 +47797,7 @@ tools:
     - condition: combat.active_actor == _actor_id
       error: Only the active creature can spend movement.
     - condition: distance >= 0
-      error: Movement distance cannot be negative.
+      error: Movement distance cannot be negative. Check input 'distance'.
     - condition: (actor_state.timed_control_speed_zero != true or actor_state.spell_freedom_of_movement
         == true) and not ('grappled' in actor_state.conditions or 'paralyzed' in actor_state.conditions
         or 'petrified' in actor_state.conditions or 'restrained' in actor_state.conditions or 'stunned'
@@ -47970,17 +48005,263 @@ tools:
       type: boolean
       required: false
       default: false
+  read_srd_character_sheet:
+    description: A Player Character's sheet, for a tool whose actor is the character's creature state.
+      Exports _character_sheet.
+    effects:
+    - set:
+        field: _character_sheet
+        value: sheet
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: sheet
+      resolve: participant
+  measure_srd_creature_check:
+    description: A creature's check modifier from its recorded statistics. Its recorded modifier for the
+      skill wins; otherwise its ability modifier, adding its recorded Proficiency Bonus when it is proficient
+      in the skill. Exports _creature_check_modifier (null when neither is recorded) and _creature_check_proficient.
+    effects:
+    - set:
+        field: _creature_skill_abilities
+        value:
+          acrobatics: '''dexterity'''
+          animal_handling: '''wisdom'''
+          arcana: '''intelligence'''
+          athletics: '''strength'''
+          deception: '''charisma'''
+          history: '''intelligence'''
+          insight: '''wisdom'''
+          intimidation: '''charisma'''
+          investigation: '''intelligence'''
+          medicine: '''wisdom'''
+          nature: '''intelligence'''
+          perception: '''wisdom'''
+          performance: '''charisma'''
+          persuasion: '''charisma'''
+          religion: '''intelligence'''
+          sleight_of_hand: '''dexterity'''
+          stealth: '''dexterity'''
+          survival: '''wisdom'''
+    - set:
+        field: _creature_check_ability
+        value: ability
+    - set:
+        field: _creature_check_ability
+        value: _creature_skill_abilities[skill]
+      condition: ability == null and skill != null and skill in _creature_skill_abilities
+    - set:
+        field: _creature_check_plain
+        value: null
+    - set:
+        field: _creature_check_plain
+        value: (subject_state.ability_scores[_creature_check_ability] - 10) // 2
+      condition: _creature_check_ability != null and subject_state.ability_scores != null and subject_state.ability_scores[_creature_check_ability]
+        != null
+    - set:
+        field: _creature_check_proficient
+        value: skill != null and subject_state.skill_proficiencies != null and skill in subject_state.skill_proficiencies
+    - set:
+        field: _creature_check_modifier
+        value: _creature_check_plain
+    - set:
+        field: _creature_check_modifier
+        value: _creature_check_plain + subject_state.proficiency_bonus
+      condition: _creature_check_proficient == true and _creature_check_plain != null and subject_state.proficiency_bonus
+        != null
+    - condition: skill != null and subject_state.skill_check_modifiers != null and skill in subject_state.skill_check_modifiers
+        and subject_state.skill_check_modifiers[skill] != null
+      on_true:
+      - set:
+          field: _creature_check_proficient
+          value: true
+        condition: _creature_check_plain != null and subject_state.skill_check_modifiers[skill] > _creature_check_plain
+      - set:
+          field: _creature_check_modifier
+          value: subject_state.skill_check_modifiers[skill]
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject_state
+      resolve: entity
+    - name: skill
+      required: false
+    - name: ability
+      required: false
+  apply_srd_disengage:
+    description: The Disengage effect, for the Disengage action and for a Bonus Action that grants Disengage.
+    effects:
+    - set:
+        field: combat.disengaged_actor
+        value: _actor_state_id
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  resolve_srd_hide:
+    description: The Hide check (DC 15 Dexterity (Stealth)) and its result, for the Hide action and for
+      a Bonus Action that grants Hide. Spends the action when spend_action is true.
+    pre_conditions:
+    - condition: heavily_obscured == true or cover == 'three_quarters' or cover == 'total'
+      error: Hide requires Heavy Obscurement, Three-Quarters Cover, or Total Cover.
+    effects:
+    - set:
+        field: _creature_check_modifier
+        value: null
+    - set:
+        field: _creature_check_proficient
+        value: false
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor_state.name
+    - condition: actor_state.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_state_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_state_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+    - call: validate_srd_hide_divination_enemies
+      params:
+        actor_state: '{_actor_state_id}'
+        enemy_states: '{enemy_states}'
+        outside_enemy_line_of_sight: '{outside_enemy_line_of_sight}'
+        enemy_within_5_feet: '{enemy_within_5_feet}'
+    - set:
+        field: _hide_proficiency
+        value: '''none'''
+    - set:
+        field: _hide_proficiency
+        value: '''normal'''
+      condition: _actor_sheet_id != null and _actor_sheet.data.skill_proficiencies != null and 'stealth'
+        in _actor_sheet.data.skill_proficiencies
+    - condition: spend_action == true
+      on_true:
+      - call: spend_srd_action
+        params:
+          magic_action: false
+          control_action_kind: hide
+      - set:
+          field: combat.action_taken
+          value: '''hide'''
+    - set:
+        field: _action_ability
+        value: '''dexterity'''
+    - set:
+        field: _action_skill
+        value: '''stealth'''
+    - condition: _actor_sheet_id == null
+      on_true:
+      - call: measure_srd_creature_check
+        params:
+          subject_state: '{_actor_state_id}'
+          skill: stealth
+          ability: dexterity
+        export_context:
+          _creature_check_modifier: _creature_check_modifier
+          _creature_check_proficient: _creature_check_proficient
+      - require:
+          condition: _creature_check_modifier != null
+          error: Record this creature's ability scores, or its modifier for this skill with record_srd_creature_skill_checks,
+            before this check.
+    - call: d20_test
+      params:
+        actor: '{_actor_sheet_id}'
+        ability_modifier: '{_creature_check_modifier}'
+        proficiency_bonus: 0
+        actor_state: '{_actor_state_id}'
+        ability: dexterity
+        skill: stealth
+        kind: ability_check
+        proficiency_factor: '{_hide_proficiency}'
+        circumstantial_modifier: '{circumstantial_modifier}'
+        target_number: 15
+        advantage: '{advantage}'
+        disadvantage: '{disadvantage}'
+        forego_save: false
+      export_context:
+        _d20_total: _adjusted_total
+        _d20_outcome: _outcome
+        _outcome: _outcome
+        _d20_test: _d20_test
+        _adjusted_total: _adjusted_total
+        _combined_modifier: _combined_modifier
+        _card_title: _card_title
+        _save_foregone: _save_foregone
+        _automatic_failure_reason: _automatic_failure_reason
+        _ability_modifier: _ability_modifier
+        _proficiency_modifier: _proficiency_modifier
+        _exhaustion_penalty: _exhaustion_penalty
+        _guidance_bonus: _guidance_bonus
+        _lasting_d20_modifier: _lasting_d20_modifier
+        _test_kind: _test_kind
+        _check_ability: _check_ability
+        _check_tool: _check_tool
+        _target_number: _target_number
+    - set:
+        field: _success
+        value: _d20_outcome == 'success'
+    - call: apply_srd_condition
+      params:
+        target: '{_actor_state_id}'
+        condition: invisible
+        known_spell_effect: '{known_spell_effect}'
+      condition: _success == true
+    - set:
+        field: actor_state.hidden
+        value: true
+      condition: _success == true
+    - set:
+        field: actor_state.hidden_check_total
+        value: _d20_total
+      condition: _success == true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: spend_action
+      type: boolean
+    - name: heavily_obscured
+      type: boolean
+    - name: cover
+      type: enum
+      enum_values:
+      - none
+      - three_quarters
+      - total
+    - param_outside_enemy_line_of_sight_acabc0b9623c488b
+    - param_enemy_within_5_feet_d4ad3b486715dc21
+    - param_circumstantial_modifier_cace8f21d2bc2c8b
+    - param_advantage_1bc980e86d23955c
+    - param_disadvantage_55ed3fc7c0f2b749
+    - name: enemy_states
+      type: entity_id_list
+      required: false
+      resolve: entity_list
+      max_items: 64
+    - param_known_spell_effect_c456f907323fe8b9
   dash_combat_action:
     description: Spend the turn's action to gain extra ordinary movement equal to effective Speed.
     pre_conditions:
-    - condition: actor.validation_status == 'validated'
-      error: A quarantined Player Character cannot Dash.
     - condition: combat.turn_active == true
       error: Dash requires an active combat turn.
-    - condition: actor.participant_id == combat.active_actor
-      error: Only the active combatant can Dash.
-    - condition: combat.encounter_active != true or actor.participant_id == combat.current_actor
-      error: Only the scheduled encounter combatant can Dash.
+    - condition: _actor_id == combat.active_actor
+      error: Only the active combatant can Dash. Check input 'actor'.
+    - condition: combat.encounter_active != true or _actor_id == combat.current_actor
+      error: Only the scheduled encounter combatant can Dash. Check input 'actor'.
     - condition: combat.action_available == true
       error: The combat action for this turn has already been spent.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -47992,6 +48273,28 @@ tools:
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
     effects:
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+      - require:
+          condition: _actor_sheet.validation_status == 'validated'
+          error: A quarantined Player Character cannot Dash.
     - call: apply_srd_dash
       params:
         actor_state: '{_actor_state_id}'
@@ -48040,29 +48343,40 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Movement remaining (feet)
           value:
             path: context._movement_remaining_after
         details: []
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - param_time_stop_state_ffde41c75687f2dd
     - param_lasting_state_7bff8d20c3cf7d0f
   spend_srd_bonus_action:
     description: Spend the active creature's one Bonus Action on an option granted by its canonical artifact
       state.
     pre_conditions:
-    - condition: actor.validation_status == 'validated'
-      error: A quarantined Player Character cannot take a Bonus Action.
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: A Bonus Action can be spent only by the active creature on its turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: A Bonus Action can be spent only by the active creature on its turn. Check input 'actor'.
     - condition: actor_state.bonus_action_available == true
       error: The creature has already spent its Bonus Action this turn.
     - condition: bonus_action in actor_state.available_bonus_actions
-      error: The creature's canonical artifact does not grant that Bonus Action.
+      error: The creature's canonical artifact does not grant that Bonus Action. Check input 'bonus_action'.
+    - condition: bonus_action != 'hide' or heavily_obscured != null
+      error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'heavily_obscured'.
+    - condition: bonus_action != 'hide' or cover != null
+      error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'cover'.
+    - condition: bonus_action != 'hide' or outside_enemy_line_of_sight != null
+      error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'outside_enemy_line_of_sight'.
+    - condition: bonus_action != 'hide' or enemy_within_5_feet != null
+      error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'enemy_within_5_feet'.
+    - condition: bonus_action != 'hide' or heavily_obscured == true or cover == 'three_quarters' or cover
+        == 'total'
+      error: Hide requires Heavy Obscurement, Three-Quarters Cover, or Total Cover.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
         or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
         in actor_state.conditions)
@@ -48074,10 +48388,55 @@ tools:
     - condition: actor_state.magic_jar_role == null or actor_state.magic_jar_role == 'possessed'
       error: This actual soul or catatonic body cannot move, react or take a Bonus Action.
     effects:
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+      - require:
+          condition: _actor_sheet.validation_status == 'validated'
+          error: A quarantined Player Character cannot take a Bonus Action.
     - call: consume_srd_bonus_action
       params:
         actor_state: '{_actor_state_id}'
         bonus_action: '{bonus_action}'
+    - call: apply_srd_dash
+      params:
+        actor_state: '{_actor_state_id}'
+      condition: bonus_action == 'dash'
+    - call: apply_srd_disengage
+      params:
+        actor_state: '{_actor_state_id}'
+      condition: bonus_action == 'disengage'
+    - call: resolve_srd_hide
+      params:
+        actor_state: '{_actor_state_id}'
+        spend_action: false
+        heavily_obscured: '{heavily_obscured}'
+        cover: '{cover}'
+        enemy_states: '{enemy_states}'
+        outside_enemy_line_of_sight: '{outside_enemy_line_of_sight}'
+        enemy_within_5_feet: '{enemy_within_5_feet}'
+        circumstantial_modifier: '{circumstantial_modifier}'
+        advantage: '{advantage}'
+        disadvantage: '{disadvantage}'
+        known_spell_effect: '{known_spell_effect}'
+      export_context: '*'
+      condition: bonus_action == 'hide'
     - set:
         field: time_stop_state.time_stop_source.spell_action_active
         value: false
@@ -48097,15 +48456,61 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Effect
           value: Bonus Action spent; ability effects resolved separately
+        - label: Hide
+          value:
+            path: context._d20_outcome
+            labels:
+              success: Hidden
+              failure: Not hidden
+          optional: true
         details: []
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - name: bonus_action
+    - name: heavily_obscured
+      type: boolean
+      required: false
+      description: For a Bonus Action that grants Hide, whether the creature is Heavily Obscured.
+    - name: cover
+      type: enum
+      required: false
+      enum_values:
+      - none
+      - three_quarters
+      - total
+      description: For a Bonus Action that grants Hide, the creature's cover.
+    - name: outside_enemy_line_of_sight
+      type: boolean
+      required: false
+      description: For a Bonus Action that grants Hide, whether the creature is outside every enemy's line
+        of sight.
+    - name: enemy_within_5_feet
+      type: boolean
+      required: false
+      description: For a Bonus Action that grants Hide, whether an enemy is within 5 feet of it.
+    - name: enemy_states
+      type: entity_id_list
+      required: false
+      resolve: entity_list
+      max_items: 64
+    - name: circumstantial_modifier
+      type: integer
+      required: false
+      default: 0
+    - name: advantage
+      type: boolean
+      required: false
+      default: false
+    - name: disadvantage
+      type: boolean
+      required: false
+      default: false
+    - param_known_spell_effect_c456f907323fe8b9
     - param_time_stop_state_ffde41c75687f2dd
   consume_srd_reaction:
     pre_conditions:
@@ -48177,7 +48582,7 @@ tools:
       error: A quarantined Player Character cannot take a Reaction.
     - condition: (reaction == 'opportunity_attack' and actor_state.creature_kind == 'character') or (actor_state.available_reactions
         != null and reaction in actor_state.available_reactions)
-      error: The creature's canonical artifact does not grant that Reaction.
+      error: The creature's canonical artifact does not grant that Reaction. Check input 'reaction'.
     - condition: reaction != 'opportunity_attack' or actor_state.opportunity_attacks_blocked != true
       error: The creature cannot make Opportunity Attacks until its next turn.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -48429,7 +48834,7 @@ tools:
       error: Disengage prevents this movement from provoking an Opportunity Attack.
     - condition: attack_distance >= 0 and (reactor_state.creature_kind == 'character' or attack_distance
         <= reactor_state.melee_reach)
-      error: The provoking creature must be within the reactor's melee reach before leaving it.
+      error: The provoking creature must be within the reactor's melee reach before leaving it. Check input 'attack_distance'.
     - condition: not ('incapacitated' in reactor_state.conditions or 'paralyzed' in reactor_state.conditions
         or 'petrified' in reactor_state.conditions or 'stunned' in reactor_state.conditions or 'unconscious'
         in reactor_state.conditions)
@@ -48497,7 +48902,7 @@ tools:
       on_true:
       - require:
           condition: weapon != '' or reactor_state.weapon_sets.active_set != null
-          error: Select an owned melee weapon for a character Opportunity Attack.
+          error: Select an owned melee weapon for a character Opportunity Attack. Check input 'weapon'.
       - call: derive_srd_reaction_weapon
         params:
           actor: '{_reactor_state_id}'
@@ -48524,7 +48929,7 @@ tools:
         on_true:
         - require:
             condition: attack_distance <= 5
-            error: An Unarmed Opportunity Attack requires a target within 5 feet.
+            error: An Unarmed Opportunity Attack requires a target within 5 feet. Check input 'attack_distance'.
         - set:
             field: _reaction_reach
             value: 5
@@ -48694,7 +49099,7 @@ tools:
           NPC/opportunity numbers cannot identify that weapon.
     - require:
         condition: actor_state.spell_divine_favor != true or attack_uses_weapon != null
-        error: Identify whether the actual attack uses a weapon while Divine Favor is active.
+        error: Identify whether the actual attack uses a weapon while Divine Favor is active. Check input 'attack_uses_weapon'.
     - set:
         field: _attack_target_fire_shield_mode
         value: target_state.spell_fire_shield
@@ -50514,7 +50919,7 @@ tools:
         <= 5)))
       error: Unarmed Strike requires bounded canonical creature sizes.
     - condition: distance <= 5
-      error: The Unarmed Strike target must be within 5 feet.
+      error: The Unarmed Strike target must be within 5 feet. Check input 'distance'.
     - condition: _actor_state_id != _target_state_id
       error: A creature cannot target itself with this Unarmed Strike.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -50522,7 +50927,7 @@ tools:
         in actor_state.conditions)
       error: An incapacitated creature cannot make an Unarmed Strike.
     - condition: effect == 'damage' or target_save_ability != null
-      error: Grapple and Shove require the target's chosen Strength or Dexterity saving throw.
+      error: Grapple and Shove require the target's chosen Strength or Dexterity saving throw. Check input 'target_save_ability'.
     - condition: effect != 'grapple' or hand_free == true
       error: Grapple requires a free hand.
     - condition: (actor_state.actor_size_projected == true and (effect == 'damage' or target_state.size_rank
@@ -50848,7 +51253,7 @@ tools:
         in actor_state.conditions)
       error: An incapacitated creature cannot make an Unarmed Strike.
     - condition: effect == 'damage' or target_save_ability != null
-      error: Grapple and Shove require the target's chosen Strength or Dexterity saving throw.
+      error: Grapple and Shove require the target's chosen Strength or Dexterity saving throw. Check input 'target_save_ability'.
     - condition: effect != 'grapple' or hand_free == true
       error: Grapple requires a free hand.
     - condition: (actor_state.actor_size_projected == true and (effect == 'damage' or target_state.size_rank
@@ -51256,7 +51661,7 @@ tools:
     - condition: combat.turn_active == true
       error: An active combat turn is required.
     - condition: combat.active_actor == _actor_state_id
-      error: Only the active creature can attempt to escape a Grapple.
+      error: Only the active creature can attempt to escape a Grapple. Check input 'actor'.
     - condition: combat.action_available == true
       error: The active creature has already spent its Action.
     - condition: actor_state.is_alive == true
@@ -51268,6 +51673,31 @@ tools:
     - condition: actor_state.grapple_escape_dc >= 1
       error: The Grapple has no authoritative escape DC.
     effects:
+    - set:
+        field: _creature_check_modifier
+        value: null
+    - set:
+        field: _creature_check_proficient
+        value: false
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
     - set:
         field: _hand_escape_id
         value: hand_force_id
@@ -51315,10 +51745,26 @@ tools:
     - set:
         field: _escape_proficiency
         value: normal
-      condition: _escape_skill in actor.data.skill_proficiencies
+      condition: _actor_sheet_id != null and _escape_skill in _actor_sheet.data.skill_proficiencies
+    - condition: _actor_sheet_id == null
+      on_true:
+      - call: measure_srd_creature_check
+        params:
+          subject_state: '{_actor_state_id}'
+          skill: '{_escape_skill}'
+          ability: '{ability}'
+        export_context:
+          _creature_check_modifier: _creature_check_modifier
+          _creature_check_proficient: _creature_check_proficient
+      - require:
+          condition: _creature_check_modifier != null
+          error: Record this creature's ability scores, or its modifier for this skill with record_srd_creature_skill_checks,
+            before this check.
     - call: d20_test
       params:
-        actor: '{_actor_id}'
+        actor: '{_actor_sheet_id}'
+        ability_modifier: '{_creature_check_modifier}'
+        proficiency_bonus: 0
         actor_state: '{_actor_state_id}'
         ability: '{ability}'
         skill: '{_escape_skill}'
@@ -51401,7 +51847,7 @@ tools:
           emphasis: true
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
         - label: DC
           value:
             path: context._escape_dc
@@ -51437,8 +51883,8 @@ tools:
             path: context._lasting_d20_modifier
           omit_zero: true
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - name: ability
       type: enum
       enum_values:
@@ -51456,10 +51902,10 @@ tools:
     description: Spend the turn's action to impose attack Disadvantage and gain Dexterity-save Advantage
       until the start of the creature's next turn.
     pre_conditions:
-    - condition: actor.validation_status == 'validated'
-      error: A quarantined Player Character cannot Dodge.
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Only the active creature can take the Dodge action.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Only the active creature can take the Dodge action. Check input 'actor'.
     - condition: combat.action_available == true
       error: The combat action for this turn has already been spent.
     - condition: actor_state.speed - actor_state.exhaustion_level * 5 > 0 and (actor_state.spell_speed_reduction
@@ -51470,6 +51916,28 @@ tools:
         in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious' in actor_state.conditions)
       error: The creature cannot benefit from Dodge while incapacitated or while its Speed is 0.
     effects:
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+      - require:
+          condition: _actor_sheet.validation_status == 'validated'
+          error: A quarantined Player Character cannot Dodge.
     - set:
         field: actor_state.dodging
         value: true
@@ -51509,7 +51977,7 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Effect
           value: Dodging until the start of the next turn
@@ -51519,8 +51987,8 @@ tools:
         - label: Ends early
           value: Incapacitation or Speed reduced to 0 removes the benefit
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - param_time_stop_state_ffde41c75687f2dd
     - param_lasting_state_f791c68f01bb49c8
     - param_known_spell_effect_c456f907323fe8b9
@@ -51528,10 +51996,10 @@ tools:
     description: Spend the turn's action so the creature's movement does not provoke Opportunity Attacks
       for the rest of this turn.
     pre_conditions:
-    - condition: actor.validation_status == 'validated'
-      error: A quarantined Player Character cannot Disengage.
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Only the active creature can take the Disengage action.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Only the active creature can take the Disengage action. Check input 'actor'.
     - condition: combat.action_available == true
       error: The combat action for this turn has already been spent.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -51540,8 +52008,30 @@ tools:
       error: The creature cannot take the Disengage action while incapacitated.
     effects:
     - set:
-        field: combat.disengaged_actor
-        value: actor.participant_id
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+      - require:
+          condition: _actor_sheet.validation_status == 'validated'
+          error: A quarantined Player Character cannot Disengage.
+    - call: apply_srd_disengage
+      params:
+        actor_state: '{_actor_state_id}'
     - call: spend_srd_action
       params:
         magic_action: false
@@ -51577,14 +52067,14 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Effect
           value: Movement does not provoke Opportunity Attacks this turn
         details: []
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - param_time_stop_state_ffde41c75687f2dd
     - param_lasting_state_f791c68f01bb49c8
     - param_known_spell_effect_c456f907323fe8b9
@@ -51620,22 +52110,62 @@ tools:
     description: Spend the creature's Action to Help an ally's next check with one of the helper's skill
       or tool proficiencies.
     pre_conditions:
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Help requires this creature's active combat turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Help requires this creature's active combat turn. Check input 'actor'.
     - condition: combat.action_available == true
       error: Help requires the creature's available Action.
     - condition: _actor_state_id != _ally_state_id
       error: A creature cannot Help itself.
     - condition: (skill != null and tool == null) or (skill == null and tool != null)
       error: Help requires exactly one chosen skill or tool proficiency.
-    - condition: (skill != null and skill in actor.data.skill_proficiencies) or (tool != null and tool
-        in actor.data.tool_proficiencies)
-      error: The helper must have the chosen skill or tool proficiency.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
         or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
         in actor_state.conditions)
       error: An incapacitated creature cannot take the Help action.
     effects:
+    - set:
+        field: _creature_check_modifier
+        value: null
+    - set:
+        field: _creature_check_proficient
+        value: false
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+    - require:
+        condition: _actor_sheet_id == null or (skill != null and skill in _actor_sheet.data.skill_proficiencies)
+          or (tool != null and tool in _actor_sheet.data.tool_proficiencies)
+        error: The helper must have the chosen skill or tool proficiency.
+    - call: measure_srd_creature_check
+      params:
+        subject_state: '{_actor_state_id}'
+        skill: '{skill}'
+        ability: null
+      export_context:
+        _creature_check_modifier: _creature_check_modifier
+        _creature_check_proficient: _creature_check_proficient
+      condition: _actor_sheet_id == null and skill != null
+    - require:
+        condition: _actor_sheet_id != null or _creature_check_proficient == true
+        error: The helper must have the chosen skill or tool proficiency.
     - call: clear_srd_help
       params:
         helper_state: '{ally_state.help_source}'
@@ -51703,7 +52233,7 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Ally
           value:
@@ -51783,8 +52313,8 @@ tools:
         - label: Expires
           value: At the start of the helper’s next turn
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - param_ally_state_7b09b09f619ccaab
     - param_skill_757fef846fec8dae
     - param_tool_5c683db9b4c6b21a
@@ -51794,8 +52324,10 @@ tools:
   help_srd_attack_action:
     description: Spend the creature's Action to Help an ally's next attack against a nearby target.
     pre_conditions:
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Help requires this creature's active combat turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Help requires this creature's active combat turn. Check input 'actor'.
     - condition: combat.action_available == true
       error: Help requires the creature's available Action.
     - condition: _actor_state_id != _ally_state_id
@@ -51803,12 +52335,31 @@ tools:
     - condition: _ally_state_id != _target_state_id
       error: Help must identify a different attack target.
     - condition: target_distance <= 5
-      error: The Help attack target must be within 5 feet of the helper.
+      error: The Help attack target must be within 5 feet of the helper. Check input 'target_distance'.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
         or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
         in actor_state.conditions)
       error: An incapacitated creature cannot take the Help action.
     effects:
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
     - call: clear_srd_help
       params:
         helper_state: '{ally_state.help_source}'
@@ -51869,7 +52420,7 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Ally
           value:
@@ -51885,8 +52436,8 @@ tools:
         - label: Expires
           value: At the start of the helper’s next turn
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - param_ally_state_7b09b09f619ccaab
     - param_target_state_cb03a83d0b3e524f
     - name: target_distance
@@ -51972,8 +52523,10 @@ tools:
   hide_srd_action:
     description: Spend the creature's Action to attempt the official DC 15 Dexterity (Stealth) Hide check.
     pre_conditions:
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Hide requires this creature's active combat turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Hide requires this creature's active combat turn. Check input 'actor'.
     - condition: combat.action_available == true
       error: Hide requires the creature's available Action.
     - condition: heavily_obscured == true or cover == 'three_quarters' or cover == 'total'
@@ -51983,81 +52536,20 @@ tools:
         in actor_state.conditions)
       error: An incapacitated creature cannot take the Hide action.
     effects:
-    - call: validate_srd_hide_divination_enemies
+    - call: resolve_srd_hide
       params:
         actor_state: '{_actor_state_id}'
+        spend_action: true
+        heavily_obscured: '{heavily_obscured}'
+        cover: '{cover}'
         enemy_states: '{enemy_states}'
         outside_enemy_line_of_sight: '{outside_enemy_line_of_sight}'
         enemy_within_5_feet: '{enemy_within_5_feet}'
-    - set:
-        field: _hide_proficiency
-        value: '''none'''
-    - set:
-        field: _hide_proficiency
-        value: '''normal'''
-      condition: actor.data.skill_proficiencies != null and 'stealth' in actor.data.skill_proficiencies
-    - call: spend_srd_action
-      params:
-        magic_action: false
-        control_action_kind: hide
-    - set:
-        field: combat.action_taken
-        value: '''hide'''
-    - set:
-        field: _action_ability
-        value: '''dexterity'''
-    - set:
-        field: _action_skill
-        value: '''stealth'''
-    - call: d20_test
-      params:
-        actor: '{_actor_id}'
-        actor_state: '{_actor_state_id}'
-        ability: dexterity
-        skill: stealth
-        kind: ability_check
-        proficiency_factor: '{_hide_proficiency}'
         circumstantial_modifier: '{circumstantial_modifier}'
-        target_number: 15
         advantage: '{advantage}'
         disadvantage: '{disadvantage}'
-        forego_save: false
-      export_context:
-        _d20_total: _adjusted_total
-        _d20_outcome: _outcome
-        _outcome: _outcome
-        _d20_test: _d20_test
-        _adjusted_total: _adjusted_total
-        _combined_modifier: _combined_modifier
-        _card_title: _card_title
-        _save_foregone: _save_foregone
-        _automatic_failure_reason: _automatic_failure_reason
-        _ability_modifier: _ability_modifier
-        _proficiency_modifier: _proficiency_modifier
-        _exhaustion_penalty: _exhaustion_penalty
-        _guidance_bonus: _guidance_bonus
-        _lasting_d20_modifier: _lasting_d20_modifier
-        _test_kind: _test_kind
-        _check_ability: _check_ability
-        _check_tool: _check_tool
-        _target_number: _target_number
-    - set:
-        field: _success
-        value: _d20_outcome == 'success'
-    - call: apply_srd_condition
-      params:
-        target: '{_actor_state_id}'
-        condition: invisible
         known_spell_effect: '{known_spell_effect}'
-      condition: _success == true
-    - set:
-        field: actor_state.hidden
-        value: true
-      condition: _success == true
-    - set:
-        field: actor_state.hidden_check_total
-        value: _d20_total
-      condition: _success == true
+      export_context: '*'
     - set:
         field: time_stop_state.time_stop_source.spell_action_active
         value: false
@@ -52179,7 +52671,7 @@ tools:
             path: context._target_number
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Ability
           value:
@@ -52300,7 +52792,7 @@ tools:
       costs_action: true
       mutates: true
     parameters:
-    - param_actor_626cffaede114fb6
+    - param_actor_b9101c0b733d24e3
     - param_actor_state_2caa955d2fa500f3
     - name: heavily_obscured
       type: boolean
@@ -52327,8 +52819,10 @@ tools:
     description: Spend the creature's Action to make the appropriate Wisdom or Charisma check using an
       official Influence skill.
     pre_conditions:
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Influence requires this creature's active combat turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Influence requires this creature's active combat turn. Check input 'actor'.
     - condition: combat.action_available == true
       error: Influence requires the creature's available Action.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -52336,6 +52830,39 @@ tools:
         in actor_state.conditions)
       error: An incapacitated creature cannot take the Influence action.
     effects:
+    - set:
+        field: _creature_check_modifier
+        value: null
+    - set:
+        field: _creature_check_proficient
+        value: false
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+    - set:
+        field: _action_proficiency
+        value: '''none'''
+    - set:
+        field: _action_proficiency
+        value: '''normal'''
+      condition: _actor_sheet_id != null and _actor_sheet.data.skill_proficiencies != null and skill in
+        _actor_sheet.data.skill_proficiencies
     - call: spend_srd_action
       params:
         magic_action: false
@@ -52352,14 +52879,30 @@ tools:
     - set:
         field: _action_skill
         value: skill
+    - condition: _actor_sheet_id == null
+      on_true:
+      - call: measure_srd_creature_check
+        params:
+          subject_state: '{_actor_state_id}'
+          skill: '{skill}'
+          ability: '{_action_ability}'
+        export_context:
+          _creature_check_modifier: _creature_check_modifier
+          _creature_check_proficient: _creature_check_proficient
+      - require:
+          condition: _creature_check_modifier != null
+          error: Record this creature's ability scores, or its modifier for this skill with record_srd_creature_skill_checks,
+            before this check.
     - call: d20_test
       params:
-        actor: '{_actor_id}'
+        actor: '{_actor_sheet_id}'
+        ability_modifier: '{_creature_check_modifier}'
+        proficiency_bonus: 0
         actor_state: '{_actor_state_id}'
         ability: '{_action_ability}'
         skill: '{skill}'
         kind: ability_check
-        proficiency_factor: '{proficiency_factor}'
+        proficiency_factor: '{_action_proficiency}'
         circumstantial_modifier: '{circumstantial_modifier}'
         target_number: '{target_number}'
         advantage: '{advantage}'
@@ -52509,7 +53052,7 @@ tools:
             path: context._target_number
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Ability
           value:
@@ -52630,7 +53173,7 @@ tools:
       costs_action: true
       mutates: true
     parameters:
-    - param_actor_626cffaede114fb6
+    - param_actor_b9101c0b733d24e3
     - param_actor_state_2caa955d2fa500f3
     - name: skill
       type: enum
@@ -52641,7 +53184,6 @@ tools:
       - persuasion
       - performance
     - param_target_number_2de61081399c3134
-    - param_proficiency_factor_3fe922854dee0a0f
     - param_circumstantial_modifier_cace8f21d2bc2c8b
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
@@ -52651,8 +53193,10 @@ tools:
   search_srd_action:
     description: Spend the creature's Action to make a Wisdom check using an official Search skill.
     pre_conditions:
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Search requires this creature's active combat turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Search requires this creature's active combat turn. Check input 'actor'.
     - condition: combat.action_available == true
       error: Search requires the creature's available Action.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -52668,6 +53212,39 @@ tools:
       error: Search's Hidden target and finding target must be the same creature.
     effects:
     - set:
+        field: _creature_check_modifier
+        value: null
+    - set:
+        field: _creature_check_proficient
+        value: false
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+    - set:
+        field: _action_proficiency
+        value: '''none'''
+    - set:
+        field: _action_proficiency
+        value: '''normal'''
+      condition: _actor_sheet_id != null and _actor_sheet.data.skill_proficiencies != null and skill in
+        _actor_sheet.data.skill_proficiencies
+    - set:
         field: _search_divination_dc
         value: target_number
     - condition: target_state != null
@@ -52677,7 +53254,7 @@ tools:
           value: _target_state_id
       - require:
           condition: skill == 'perception'
-          error: Searching for a Hidden creature uses Perception.
+          error: Searching for a Hidden creature uses Perception. Check input 'skill'.
       - require:
           condition: target_state.hidden_check_total != null
           error: The Hidden target needs its actual Hide check.
@@ -52707,14 +53284,30 @@ tools:
         field: _rider_native_finding_id
         value: _target_state_id
       condition: target_state != null
+    - condition: _actor_sheet_id == null
+      on_true:
+      - call: measure_srd_creature_check
+        params:
+          subject_state: '{_actor_state_id}'
+          skill: '{skill}'
+          ability: wisdom
+        export_context:
+          _creature_check_modifier: _creature_check_modifier
+          _creature_check_proficient: _creature_check_proficient
+      - require:
+          condition: _creature_check_modifier != null
+          error: Record this creature's ability scores, or its modifier for this skill with record_srd_creature_skill_checks,
+            before this check.
     - call: d20_test
       params:
-        actor: '{_actor_id}'
+        actor: '{_actor_sheet_id}'
+        ability_modifier: '{_creature_check_modifier}'
+        proficiency_bonus: 0
         actor_state: '{_actor_state_id}'
         ability: wisdom
         skill: '{skill}'
         kind: ability_check
-        proficiency_factor: '{proficiency_factor}'
+        proficiency_factor: '{_action_proficiency}'
         circumstantial_modifier: '{circumstantial_modifier}'
         target_number: '{_search_divination_dc}'
         advantage: '{advantage}'
@@ -52873,7 +53466,7 @@ tools:
             path: context._target_number
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Ability
           value:
@@ -52994,7 +53587,7 @@ tools:
       costs_action: true
       mutates: true
     parameters:
-    - param_actor_626cffaede114fb6
+    - param_actor_b9101c0b733d24e3
     - param_actor_state_2caa955d2fa500f3
     - name: skill
       type: enum
@@ -53004,7 +53597,6 @@ tools:
       - perception
       - survival
     - param_target_number_2de61081399c3134
-    - param_proficiency_factor_3fe922854dee0a0f
     - param_circumstantial_modifier_cace8f21d2bc2c8b
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
@@ -53018,8 +53610,10 @@ tools:
   study_srd_action:
     description: Spend the creature's Action to make an Intelligence check using an official Study skill.
     pre_conditions:
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Study requires this creature's active combat turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Study requires this creature's active combat turn. Check input 'actor'.
     - condition: combat.action_available == true
       error: Study requires the creature's available Action.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -53027,6 +53621,39 @@ tools:
         in actor_state.conditions)
       error: An incapacitated creature cannot take the Study action.
     effects:
+    - set:
+        field: _creature_check_modifier
+        value: null
+    - set:
+        field: _creature_check_proficient
+        value: false
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+    - set:
+        field: _action_proficiency
+        value: '''none'''
+    - set:
+        field: _action_proficiency
+        value: '''normal'''
+      condition: _actor_sheet_id != null and _actor_sheet.data.skill_proficiencies != null and skill in
+        _actor_sheet.data.skill_proficiencies
     - call: spend_srd_action
       params:
         magic_action: false
@@ -53039,14 +53666,30 @@ tools:
     - set:
         field: _action_skill
         value: skill
+    - condition: _actor_sheet_id == null
+      on_true:
+      - call: measure_srd_creature_check
+        params:
+          subject_state: '{_actor_state_id}'
+          skill: '{skill}'
+          ability: intelligence
+        export_context:
+          _creature_check_modifier: _creature_check_modifier
+          _creature_check_proficient: _creature_check_proficient
+      - require:
+          condition: _creature_check_modifier != null
+          error: Record this creature's ability scores, or its modifier for this skill with record_srd_creature_skill_checks,
+            before this check.
     - call: d20_test
       params:
-        actor: '{_actor_id}'
+        actor: '{_actor_sheet_id}'
+        ability_modifier: '{_creature_check_modifier}'
+        proficiency_bonus: 0
         actor_state: '{_actor_state_id}'
         ability: intelligence
         skill: '{skill}'
         kind: ability_check
-        proficiency_factor: '{proficiency_factor}'
+        proficiency_factor: '{_action_proficiency}'
         circumstantial_modifier: '{circumstantial_modifier}'
         target_number: '{target_number}'
         advantage: '{advantage}'
@@ -53196,7 +53839,7 @@ tools:
             path: context._target_number
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Ability
           value:
@@ -53317,7 +53960,7 @@ tools:
       costs_action: true
       mutates: true
     parameters:
-    - param_actor_626cffaede114fb6
+    - param_actor_b9101c0b733d24e3
     - param_actor_state_2caa955d2fa500f3
     - name: skill
       type: enum
@@ -53328,7 +53971,6 @@ tools:
       - nature
       - religion
     - param_target_number_2de61081399c3134
-    - param_proficiency_factor_3fe922854dee0a0f
     - param_circumstantial_modifier_cace8f21d2bc2c8b
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
@@ -54110,18 +54752,18 @@ tools:
         error: The target must be alive.
     - require:
         condition: attack_distance >= 0
-        error: Attack distance cannot be negative.
+        error: Attack distance cannot be negative. Check input 'attack_distance'.
     - require:
         condition: (_equipped_weapon_info.kind == 'melee' and attack_mode == 'melee') or (_equipped_weapon_info.kind
           == 'ranged' and attack_mode == 'ranged') or ('thrown' in _equipped_weapon_info.properties and
           attack_mode == 'thrown')
-        error: The selected attack mode is not available for this weapon.
+        error: The selected attack mode is not available for this weapon. Check input 'attack_mode'.
     - require:
         condition: attack_distance <= _equipped_weapon_info.long_range
-        error: The target is beyond the weapon's long range.
+        error: The target is beyond the weapon's long range. Check input 'attack_distance'.
     - require:
         condition: attack_mode != 'melee' or attack_distance <= _equipped_weapon_info.normal_range
-        error: The target is beyond this melee weapon's reach.
+        error: The target is beyond this melee weapon's reach. Check input 'attack_distance'.
     - require:
         condition: not ('two_handed' in _equipped_weapon_info.properties) or _equipped_two_handed == true
         error: This weapon requires two hands.
@@ -54319,7 +54961,7 @@ tools:
           in _equipped_weapon_info.properties)) or (attack_ability == 'dexterity' and (_equipped_weapon_info.kind
           == 'ranged' or 'finesse' in _equipped_weapon_info.properties))) or (attack_ability == 'dexterity'
           and _martial_arts_available == true)
-        error: The selected ability is not permitted for this weapon attack.
+        error: The selected ability is not permitted for this weapon attack. Check input 'attack_ability'.
     - call: validate_srd_fighting_styles
       params:
         actor: '{_actor_id}'
@@ -55508,7 +56150,7 @@ tools:
     - condition: not (actor.created_spell_id == 'create_undead' and actor.created_form_id == 'wight' and
         actor.form_attack_in_progress != true) or attack_name == 'Necrotic Sword' or attack_name == 'Necrotic
         Bow'
-      error: Select a printed native Wight weapon attack.
+      error: Select a printed native Wight weapon attack. Check input 'attack_name'.
     - condition: not (actor.created_spell_id == 'create_undead' and actor.created_form_id == 'wight' and
         actor.form_attack_in_progress != true) or attack_name != 'Necrotic Sword' or (attack_modifier
         == 4 and damage_expression == 'd8' and damage_modifier == 2 and damage_type == 'slashing' and
@@ -55579,7 +56221,7 @@ tools:
           _steed_save_dc: _steed_save_dc
       - require:
           condition: attack_modifier == _steed_attack_bonus
-          error: Otherworldly Slam needs the summoner's current spell attack bonus.
+          error: Otherworldly Slam needs the summoner's current spell attack bonus. Check input 'attack_modifier'.
     - call: validate_revised_srd_attack_plane
       params:
         actor_state: '{_actor_id}'
@@ -55617,7 +56259,7 @@ tools:
           actor_state: '{_actor_id}'
       - require:
           condition: attack_uses_weapon == true
-          error: Skeleton's printed weapons are real weapon attacks.
+          error: Skeleton's printed weapons are real weapon attacks. Check input 'attack_uses_weapon'.
       - require:
           condition: attack_name in actor.inventory
           error: This Skeleton no longer carries that printed weapon.
@@ -55700,10 +56342,10 @@ tools:
       - require:
           condition: attack_name == 'Poison Jab' or (attack_name == 'Web Bolt' and actor.created_insect_form
             == 'spider')
-          error: Use only this source insect form's printed attack.
+          error: Use only this source insect form's printed attack. Check input 'attack_name'.
       - require:
           condition: attack_uses_weapon != true
-          error: The printed insect attack has no admitted held weapon.
+          error: The printed insect attack has no admitted held weapon. Check input 'attack_uses_weapon'.
       - call: qualify_srd_created_actor_attack_geometry
         params:
           actor_state: '{_actor_id}'
@@ -55736,7 +56378,7 @@ tools:
         condition: actor.created_form_id == 'ghast'
       - require:
           condition: use_multiattack != true
-          error: Ghast has no printed Multiattack.
+          error: Ghast has no printed Multiattack. Check input 'use_multiattack'.
         condition: actor.created_form_id == 'ghast'
       - call: qualify_srd_created_actor_attack_geometry
         params:
@@ -55753,7 +56395,7 @@ tools:
       on_true:
       - require:
           condition: use_multiattack != true
-          error: Claw is a separate printed Action.
+          error: Claw is a separate printed Action. Check input 'use_multiattack'.
       - call: qualify_srd_ghast_claw_target
         params:
           target_state: '{_target_id}'
@@ -55762,7 +56404,7 @@ tools:
       on_true:
       - require:
           condition: use_multiattack != true
-          error: Claw is a separate printed Action.
+          error: Claw is a separate printed Action. Check input 'use_multiattack'.
       - call: qualify_srd_ghoul_claw_target
         params:
           target_state: '{_target_id}'
@@ -55845,7 +56487,7 @@ tools:
           NPC/opportunity numbers cannot identify that weapon.
     - require:
         condition: actor.spell_divine_favor != true or attack_uses_weapon != null
-        error: Identify whether the actual attack uses a weapon while Divine Favor is active.
+        error: Identify whether the actual attack uses a weapon while Divine Favor is active. Check input 'attack_uses_weapon'.
     - set:
         field: _attack_target_fire_shield_mode
         value: target.spell_fire_shield
@@ -57997,8 +58639,8 @@ tools:
     - param_celestial_light_choices_c1d11cfaa85d0c5a
     - param_known_spell_effect_c456f907323fe8b9
   finish_srd_monster_turn:
-    description: Automatically finish a monster turn after its action and attacks are exhausted. The engine
-      supplies the active actor; no model choice is required.
+    description: Automatically finish a monster turn once its action, attacks and movement are spent and
+      nothing else is open. The engine supplies the active actor; no model choice is required.
     pre_conditions:
     - condition: combat.turn_active == true
       error: No package combat turn is active.
@@ -58007,6 +58649,13 @@ tools:
     - condition: combat.active_actor_kind == 'monster' and combat.action_available == false and combat.attack_available
         == false
       error: Automatic turn completion requires a monster with no remaining action or attacks.
+    - condition: (combat.dashes_taken == null or combat.dashes_taken == 0) and combat.disengaged_actor == null
+      error: A monster that Dashed or Disengaged this turn may still move; end its turn with end_combat_turn.
+    - condition: combat.active_actor_available_bonus_actions == null or len(combat.active_actor_available_bonus_actions)
+        == 0
+      error: This monster can still take a Bonus Action; end its turn with end_combat_turn.
+    - condition: combat.movement_remaining == null or combat.movement_remaining <= 0
+      error: This monster can still move; end its turn with end_combat_turn.
     effects:
     - call: end_combat_turn
       params:
@@ -58237,7 +58886,7 @@ tools:
     - condition: ally_state.is_alive == true and ally_state.hp >= 1
       error: The creature receiving Bardic Inspiration must be conscious.
     - condition: ally_distance <= 60
-      error: The creature must be within 60 feet of the bard.
+      error: The creature must be within 60 feet of the bard. Check input 'ally_distance'.
     - condition: ally_can_see_or_hear_bard == true
       error: The creature must be able to see or hear the bard.
     effects:
@@ -67162,10 +67811,10 @@ tools:
       not establish recipients, illumination, damage or safe movement.'
     pre_conditions:
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     - condition: caster == null or (caster.validation_status == 'validated')
       error: A quarantined Player Character cannot cast an authoritative spell.
     - condition: caster == null or (caster.kind == 'player_character')
@@ -67179,10 +67828,10 @@ tools:
       error: NPC casting requires a prepared creature with saved spellcasting statistics.
     - condition: (caster != null or slot_resource == null) or (caster_state.simulacrum_character_data
         != null)
-      error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot.
+      error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot. Check input 'slot_resource'.
     - condition: (caster == null and not (caster_state.simulacrum_character_data != null)) or slot_resource
         != null
-      error: A character must select the spell slot or cantrip resource.
+      error: A character must select the spell slot or cantrip resource. Check input 'slot_resource'.
     - condition: (spell in caster_state.prepared_spells or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in caster_state.prepared_spells)) or (casting_mode == 'ritual'
         and caster != null and caster.data.wizard_spellbook != null and (spell in caster.data.wizard_spellbook
@@ -67221,7 +67870,7 @@ tools:
         == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
-      error: Choose a warm or chill Fire Shield.
+      error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
     effects:
@@ -67466,7 +68115,7 @@ tools:
       on_true:
       - require:
           condition: environment_origin != null and len(environment_origin) == 3
-          error: Choose Flame Strike's actual three-dimensional Cylinder origin in combat.
+          error: Choose Flame Strike's actual three-dimensional Cylinder origin in combat. Check input 'environment_origin'.
       - call: qualify_srd_lite_flame_strike_combat_cylinder
         params:
           caster_state: '{_caster_state_id}'
@@ -68194,7 +68843,7 @@ tools:
       on_true:
       - require:
           condition: object_target_id == ''
-          error: This existing creature attack family does not resolve object or environmental effects.
+          error: This existing creature attack family does not resolve object or environmental effects. Check input 'object_target_id'.
       - require:
           condition: _instant_cast_targets == null or len(_instant_cast_targets) == 0
           error: Choose one creature target for this cantrip.
@@ -68254,7 +68903,7 @@ tools:
       - require:
           condition: object_target_id == '' and _instant_cast_target == null and (_instant_cast_targets
             == null or len(_instant_cast_targets) == 0)
-          error: Eldritch Blast uses creature beam allocations only.
+          error: Eldritch Blast uses creature beam allocations only. Check input 'object_target_id'.
       - require:
           condition: attack_targets != null and len(attack_targets) > 0
           error: Allocate every Eldritch Blast beam before casting.
@@ -68376,7 +69025,7 @@ tools:
       on_true:
       - require:
           condition: information_sense == 'seeing'
-          error: Arcane Eye supplies visual information only.
+          error: Arcane Eye supplies visual information only. Check input 'information_sense'.
       - call: validate_revised_srd_arcane_eye_origin
         params:
           caster_state: '{_caster_state_id}'
@@ -68477,12 +69126,11 @@ tools:
       on_true:
       - require:
           condition: environment_origin != null and len(environment_origin) == 3
-          error: Ice Storm requires its actual admitted Cylinder point.
+          error: Ice Storm requires its actual admitted Cylinder point. Check input 'environment_origin'.
       - require:
           condition: len(ice_storm_ground_zone_ids) == 0 and len(_fire_dispatch_area_object_targets) ==
             0
-          error: Ice Storm derives clipped ground and creature recipients; whole-zone and object lists
-            contradict this source.
+          error: Ice Storm derives clipped ground and creature recipients; whole-zone and object lists contradict this source. Check input 'ice_storm_ground_zone_ids'.
       - call: qualify_srd_retained_ice_storm_geometry
         params:
           caster_state: '{_caster_state_id}'
@@ -69496,11 +70144,11 @@ tools:
             error: Start and continue this longer casting before resolving its spell.
         - require:
             condition: caster_state.extended_casting.contingency_choices.contingent_trigger == contingent_trigger
-            error: Keep the original Contingency trigger.
+            error: Keep the original Contingency trigger. Check input 'contingent_trigger'.
           condition: _ms == 'contingency'
         - require:
             condition: caster_state.extended_casting.contingency_choices.contingent_fact_tag == contingent_fact_tag
-            error: Keep the original Contingency narrative tag.
+            error: Keep the original Contingency narrative tag. Check input 'contingent_fact_tag'.
           condition: _ms == 'contingency'
         - require:
             condition: caster_state.is_alive == true and not ('incapacitated' in caster_state.conditions
@@ -70209,7 +70857,7 @@ tools:
             _created_actor_has_scene_proxy: _created_actor_has_scene_proxy
         - require:
             condition: selected_damage_type != null and selected_damage_type in _spell_definition.selectable_damage_types
-            error: Choose one of the creature's available damage Resistances.
+            error: Choose one of the creature's available damage Resistances. Check input 'selected_damage_type'.
         - require:
             condition: _casting_profile.proficiency_bonus != null
             error: The summoner needs an authoritative Proficiency Bonus for this creature.
@@ -74369,10 +75017,10 @@ tools:
       error: Missing input 'target_distance'. Supply the current distance to the target in feet from established
         scene facts.
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     - condition: caster == null or (caster.validation_status == 'validated')
       error: A quarantined Player Character cannot cast an authoritative spell.
     - condition: caster == null or (caster.kind == 'player_character')
@@ -74386,10 +75034,10 @@ tools:
       error: NPC casting requires a prepared creature with saved spellcasting statistics.
     - condition: (caster != null or slot_resource == null) or (caster_state.simulacrum_character_data
         != null)
-      error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot.
+      error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot. Check input 'slot_resource'.
     - condition: (caster == null and not (caster_state.simulacrum_character_data != null)) or slot_resource
         != null
-      error: A character must select the spell slot or cantrip resource.
+      error: A character must select the spell slot or cantrip resource. Check input 'slot_resource'.
     - condition: (spell in caster_state.prepared_spells or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in caster_state.prepared_spells)) or (casting_mode == 'ritual'
         and caster != null and caster.data.wizard_spellbook != null and (spell in caster.data.wizard_spellbook
@@ -74428,7 +75076,7 @@ tools:
         == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
-      error: Choose a warm or chill Fire Shield.
+      error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
     effects:
     - set:
         field: _instant_cast_targets
@@ -85668,7 +86316,7 @@ tools:
         >= 0 and target_state.size_rank <= 5)
       error: Unarmed Strike requires bounded canonical creature sizes.
     - condition: distance <= 5
-      error: The Unarmed Strike target must be within 5 feet.
+      error: The Unarmed Strike target must be within 5 feet. Check input 'distance'.
     - condition: _actor_state_id != _target_state_id
       error: A creature cannot target itself with this Unarmed Strike.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -85676,7 +86324,7 @@ tools:
         in actor_state.conditions)
       error: An incapacitated creature cannot make an Unarmed Strike.
     - condition: effect == 'damage' or target_save_ability != null
-      error: Grapple and Shove require the target's chosen Strength or Dexterity saving throw.
+      error: Grapple and Shove require the target's chosen Strength or Dexterity saving throw. Check input 'target_save_ability'.
     - condition: effect != 'grapple' or hand_free == true
       error: Grapple requires a free hand.
     - condition: effect == 'damage' or target_state.size_rank <= actor.data.size_rank + 1
@@ -86144,6 +86792,9 @@ tools:
     - set:
         field: combat.bonus_action_used_this_turn
         value: true
+    - set:
+        field: combat.active_actor_available_bonus_actions
+        value: []
     metadata:
       category: internal
       visible_to_player: false
@@ -86246,9 +86897,9 @@ tools:
       params:
         actor_state: '{_actor_state_id}'
         bonus_action: '{feature}'
-    - set:
-        field: combat.disengaged_actor
-        value: _actor_id
+    - call: apply_srd_disengage
+      params:
+        actor_state: '{_actor_state_id}'
       condition: feature == 'patient_defense' or spend_focus == true
     - condition: feature == 'patient_defense'
       on_true:
@@ -88478,10 +89129,10 @@ tools:
       error: Missing input 'target'. Select the actual recipient. Self-touch is automatic; touching another
         creature requires caster_can_touch_target=true.
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     - condition: caster_state.resurrection_tax != true
       error: Finish the Resurrection caster's Long Rest before starting a spell.
     - condition: caster_state.befuddled != true
@@ -90395,13 +91046,13 @@ tools:
             path: context._sense_dismiss_count
     pre_conditions:
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This follow-up action requires a selected SRD Lite spell.
+      error: This follow-up action requires a selected SRD Lite spell. Check input 'spell'.
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_spell_9eaf3c9176dc7d28
@@ -92099,7 +92750,7 @@ tools:
     pre_conditions:
     - condition: combat.turn_active == true and combat.active_actor == _actor_state_id and combat.active_actor_can_act
         == true and _actor_state_id != _target_state_id and target_distance <= 5
-      error: An acting creature within 5 feet must spend an action to shake the target.
+      error: An acting creature within 5 feet must spend an action to shake the target. Check input 'target_distance'.
     effects:
     - condition: target_state.symbol_affliction_managed == true
       on_true:
@@ -94266,18 +94917,18 @@ tools:
         error: The target must be alive.
     - require:
         condition: attack_distance >= 0
-        error: Attack distance cannot be negative.
+        error: Attack distance cannot be negative. Check input 'attack_distance'.
     - require:
         condition: (_equipped_weapon_info.kind == 'melee' and attack_mode == 'melee') or (_equipped_weapon_info.kind
           == 'ranged' and attack_mode == 'ranged') or ('thrown' in _equipped_weapon_info.properties and
           attack_mode == 'thrown')
-        error: The selected attack mode is not available for this weapon.
+        error: The selected attack mode is not available for this weapon. Check input 'attack_mode'.
     - require:
         condition: attack_distance <= _equipped_weapon_info.long_range
-        error: The target is beyond the weapon's long range.
+        error: The target is beyond the weapon's long range. Check input 'attack_distance'.
     - require:
         condition: attack_mode != 'melee' or attack_distance <= _equipped_weapon_info.normal_range
-        error: The target is beyond this melee weapon's reach.
+        error: The target is beyond this melee weapon's reach. Check input 'attack_distance'.
     - require:
         condition: not ('two_handed' in _equipped_weapon_info.properties) or _equipped_two_handed == true
         error: This weapon requires two hands.
@@ -94456,7 +95107,7 @@ tools:
           in _equipped_weapon_info.properties)) or (attack_ability == 'dexterity' and (_equipped_weapon_info.kind
           == 'ranged' or 'finesse' in _equipped_weapon_info.properties))) or (attack_ability == 'dexterity'
           and _martial_arts_available == true)
-        error: The selected ability is not permitted for this weapon attack.
+        error: The selected ability is not permitted for this weapon attack. Check input 'attack_ability'.
     - call: validate_srd_fighting_styles
       params:
         actor: '{_actor_id}'
@@ -95764,7 +96415,7 @@ tools:
     - condition: not (actor.created_spell_id == 'create_undead' and actor.created_form_id == 'wight' and
         actor.form_attack_in_progress != true) or attack_name == 'Necrotic Sword' or attack_name == 'Necrotic
         Bow'
-      error: Select a printed native Wight weapon attack.
+      error: Select a printed native Wight weapon attack. Check input 'attack_name'.
     - condition: not (actor.created_spell_id == 'create_undead' and actor.created_form_id == 'wight' and
         actor.form_attack_in_progress != true) or attack_name != 'Necrotic Sword' or (attack_modifier
         == 4 and damage_expression == 'd8' and damage_modifier == 2 and damage_type == 'slashing' and
@@ -95796,7 +96447,7 @@ tools:
           _steed_save_dc: _steed_save_dc
       - require:
           condition: attack_modifier == _steed_attack_bonus
-          error: Otherworldly Slam needs the summoner's current spell attack bonus.
+          error: Otherworldly Slam needs the summoner's current spell attack bonus. Check input 'attack_modifier'.
     - call: validate_revised_srd_attack_plane
       params:
         actor_state: '{_actor_id}'
@@ -95832,7 +96483,7 @@ tools:
           _created_attack_cover_bonus: _created_attack_cover_bonus
       - require:
           condition: attack_distance == _created_attack_distance
-          error: Use the actual native body attack distance.
+          error: Use the actual native body attack distance. Check input 'attack_distance'.
     - condition: actor.created_spell_id == 'animate_dead' and actor.created_form_id == 'skeleton' and
         actor.form_attack_in_progress != true
       on_true:
@@ -95841,7 +96492,7 @@ tools:
           actor_state: '{_actor_id}'
       - require:
           condition: attack_uses_weapon == true
-          error: Skeleton's printed weapons are real weapon attacks.
+          error: Skeleton's printed weapons are real weapon attacks. Check input 'attack_uses_weapon'.
       - require:
           condition: attack_name in actor.inventory
           error: This Skeleton no longer carries that printed weapon.
@@ -95854,7 +96505,7 @@ tools:
           _created_attack_cover_bonus: _created_attack_cover_bonus
       - require:
           condition: attack_distance == _created_attack_distance
-          error: Use the actual Skeleton and target distance.
+          error: Use the actual Skeleton and target distance. Check input 'attack_distance'.
     - condition: actor.created_origin_kind == 'wight_life_drain' and actor.form_attack_in_progress !=
         true
       on_true:
@@ -95878,7 +96529,7 @@ tools:
           _created_attack_cover_bonus: _created_attack_cover_bonus
       - require:
           condition: attack_distance == _created_attack_distance
-          error: Use this real native body attack distance.
+          error: Use this real native body attack distance. Check input 'attack_distance'.
     - condition: actor.created_spell_id == 'create_undead' and actor.created_form_id == 'wight' and actor.form_attack_in_progress
         != true
       on_true:
@@ -95896,7 +96547,7 @@ tools:
           _scene_can_see: _scene_can_see
       - require:
           condition: actor_can_see_target == _scene_can_see
-          error: Use the native actor's actual admitted sight relation.
+          error: Use the native actor's actual admitted sight relation. Check input 'actor_can_see_target'.
     - condition: actor.created_spell_id == 'create_undead' and actor.created_form_id == 'mummy' and actor.form_attack_in_progress
         != true
       on_true:
@@ -95911,7 +96562,7 @@ tools:
           _scene_can_see: _scene_can_see
       - require:
           condition: actor_can_see_target == _scene_can_see
-          error: Use the native actor's actual admitted sight relation.
+          error: Use the native actor's actual admitted sight relation. Check input 'actor_can_see_target'.
     - condition: actor.created_spell_id == 'giant_insect' and actor.form_attack_in_progress != true
       on_true:
       - call: qualify_srd_source_insect
@@ -95924,10 +96575,10 @@ tools:
       - require:
           condition: attack_name == 'Poison Jab' or (attack_name == 'Web Bolt' and actor.created_insect_form
             == 'spider')
-          error: Use only this source insect form's printed attack.
+          error: Use only this source insect form's printed attack. Check input 'attack_name'.
       - require:
           condition: attack_uses_weapon != true
-          error: The printed insect attack has no admitted held weapon.
+          error: The printed insect attack has no admitted held weapon. Check input 'attack_uses_weapon'.
       - call: qualify_srd_created_actor_attack_geometry
         params:
           actor_state: '{_actor_id}'
@@ -95937,7 +96588,7 @@ tools:
           _created_attack_cover_bonus: _created_attack_cover_bonus
       - require:
           condition: attack_distance == _created_attack_distance
-          error: Use the actual insect and target body distance.
+          error: Use the actual insect and target body distance. Check input 'attack_distance'.
       - require:
           condition: actor.created_spell_id == 'giant_insect' and actor.created_insect_form == 'spider'
             and actor.form_attack_in_progress != true and attack_name == 'Web Bolt' and attack_modifier
@@ -95960,7 +96611,7 @@ tools:
         condition: actor.created_form_id == 'ghast'
       - require:
           condition: use_multiattack != true
-          error: Ghast has no printed Multiattack.
+          error: Ghast has no printed Multiattack. Check input 'use_multiattack'.
         condition: actor.created_form_id == 'ghast'
       - call: qualify_srd_created_actor_attack_geometry
         params:
@@ -95971,13 +96622,13 @@ tools:
           _created_attack_cover_bonus: _created_attack_cover_bonus
       - require:
           condition: attack_distance == _created_attack_distance
-          error: Use the actual created Undead and target body distance.
+          error: Use the actual created Undead and target body distance. Check input 'attack_distance'.
     - condition: actor.created_spell_id == 'create_undead' and actor.form_attack_in_progress != true and
         actor.created_form_id == 'ghast' and attack_name == 'Claw'
       on_true:
       - require:
           condition: use_multiattack != true
-          error: Claw is a separate printed Action.
+          error: Claw is a separate printed Action. Check input 'use_multiattack'.
       - call: qualify_srd_ghast_claw_target
         params:
           target_state: '{_target_id}'
@@ -95986,7 +96637,7 @@ tools:
       on_true:
       - require:
           condition: use_multiattack != true
-          error: Claw is a separate printed Action.
+          error: Claw is a separate printed Action. Check input 'use_multiattack'.
       - call: qualify_srd_ghoul_claw_target
         params:
           target_state: '{_target_id}'
@@ -96005,7 +96656,7 @@ tools:
           _created_attack_cover_bonus: _created_attack_cover_bonus
       - require:
           condition: attack_distance == _created_attack_distance
-          error: Use the actual Zombie and target body distance.
+          error: Use the actual Zombie and target body distance. Check input 'attack_distance'.
     - call: qualify_srd_awakened_plant_attack
       params:
         actor_state: '{_actor_id}'
@@ -96032,7 +96683,7 @@ tools:
           _created_attack_cover_bonus: _created_attack_cover_bonus
       - require:
           condition: attack_distance == _created_attack_distance
-          error: Use the actual source body distance.
+          error: Use the actual source body distance. Check input 'attack_distance'.
     - set:
         field: _hit_holy_source_ids
         value: []
@@ -96069,7 +96720,7 @@ tools:
           NPC/opportunity numbers cannot identify that weapon.
     - require:
         condition: actor.spell_divine_favor != true or attack_uses_weapon != null
-        error: Identify whether the actual attack uses a weapon while Divine Favor is active.
+        error: Identify whether the actual attack uses a weapon while Divine Favor is active. Check input 'attack_uses_weapon'.
     - set:
         field: _attack_target_fire_shield_mode
         value: target.spell_fire_shield
@@ -97208,7 +97859,7 @@ tools:
       export_context: '*'
     - require:
         condition: lasting_state.pending_srd_actions != null and pending_action_id in lasting_state.pending_srd_actions
-        error: This pending action does not exist.
+        error: This pending action does not exist. Check input 'pending_action_id'.
     - set:
         field: _pending_action
         value: lasting_state.pending_srd_actions[pending_action_id]
@@ -99707,10 +100358,10 @@ tools:
       error: Missing input 'target_distance'. Supply the current distance to the target in feet from established
         scene facts.
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     - condition: caster == null or (caster.validation_status == 'validated')
       error: A quarantined Player Character cannot cast an authoritative spell.
     - condition: caster == null or (caster.kind == 'player_character')
@@ -99724,10 +100375,10 @@ tools:
       error: NPC casting requires a prepared creature with saved spellcasting statistics.
     - condition: (caster != null or slot_resource == null) or (caster_state.simulacrum_character_data
         != null)
-      error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot.
+      error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot. Check input 'slot_resource'.
     - condition: (caster == null and not (caster_state.simulacrum_character_data != null)) or slot_resource
         != null
-      error: A character must select the spell slot or cantrip resource.
+      error: A character must select the spell slot or cantrip resource. Check input 'slot_resource'.
     - condition: (spell in caster_state.prepared_spells or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in caster_state.prepared_spells)) or (casting_mode == 'ritual'
         and caster != null and caster.data.wizard_spellbook != null and (spell in caster.data.wizard_spellbook
@@ -99766,7 +100417,7 @@ tools:
         == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
-      error: Choose a warm or chill Fire Shield.
+      error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
     - condition: spell != 'ice_knife' or combat.encounter_active != true or targets == null or len(targets)
         == 0 or target_distance != null
       error: Missing input 'target_distance'. Supply the current distance in feet to Ice Knife's attack
@@ -100051,7 +100702,7 @@ tools:
       on_true:
       - require:
           condition: environment_origin != null and len(environment_origin) == 3
-          error: Choose Flame Strike's actual three-dimensional Cylinder origin in combat.
+          error: Choose Flame Strike's actual three-dimensional Cylinder origin in combat. Check input 'environment_origin'.
       - call: qualify_srd_lite_flame_strike_combat_cylinder
         params:
           caster_state: '{_caster_state_id}'
@@ -100809,7 +101460,7 @@ tools:
       on_true:
       - require:
           condition: object_target_id == ''
-          error: This existing creature attack family does not resolve object or environmental effects.
+          error: This existing creature attack family does not resolve object or environmental effects. Check input 'object_target_id'.
       - require:
           condition: _instant_cast_targets == null or len(_instant_cast_targets) == 0
           error: Choose one creature target for this cantrip.
@@ -100869,7 +101520,7 @@ tools:
       - require:
           condition: object_target_id == '' and _instant_cast_target == null and (_instant_cast_targets
             == null or len(_instant_cast_targets) == 0)
-          error: Eldritch Blast uses creature beam allocations only.
+          error: Eldritch Blast uses creature beam allocations only. Check input 'object_target_id'.
       - require:
           condition: attack_targets != null and len(attack_targets) > 0
           error: Allocate every Eldritch Blast beam before casting.
@@ -100967,7 +101618,7 @@ tools:
       on_true:
       - require:
           condition: information_sense == 'seeing'
-          error: Arcane Eye supplies visual information only.
+          error: Arcane Eye supplies visual information only. Check input 'information_sense'.
       - call: validate_revised_srd_arcane_eye_origin
         params:
           caster_state: '{_caster_state_id}'
@@ -101071,12 +101722,11 @@ tools:
       on_true:
       - require:
           condition: environment_origin != null and len(environment_origin) == 3
-          error: Ice Storm requires its actual admitted Cylinder point.
+          error: Ice Storm requires its actual admitted Cylinder point. Check input 'environment_origin'.
       - require:
           condition: len(ice_storm_ground_zone_ids) == 0 and len(_fire_dispatch_area_object_targets) ==
             0
-          error: Ice Storm derives clipped ground and creature recipients; whole-zone and object lists
-            contradict this source.
+          error: Ice Storm derives clipped ground and creature recipients; whole-zone and object lists contradict this source. Check input 'ice_storm_ground_zone_ids'.
       - call: qualify_srd_retained_ice_storm_geometry
         params:
           caster_state: '{_caster_state_id}'
@@ -102033,7 +102683,7 @@ tools:
     - require:
         condition: casting_mode == 'ordinary' and (_spell_definition.casting_time == 'action' or _spell_definition.casting_time
           == 'bonus_action' or _spell_definition.casting_time == 'reaction')
-        error: This window begins an Action, Bonus Action or Reaction spell.
+        error: This window begins an Action, Bonus Action or Reaction spell. Check input 'casting_mode'.
     - call: validate_srd_reaction_spell_trigger
       params:
         caster_state: '{_caster_state_id}'
@@ -105374,6 +106024,14 @@ tools:
           field: _mf_value
           value: subject_state.skill_check_modifiers.medicine
         condition: subject_state.skill_check_modifiers != null
+      - call: measure_srd_character_medicine
+        params:
+          subject: '{_subject_state_id}'
+          subject_state: '{_subject_state_id}'
+        export_context:
+          _mf_value: _mf_value
+          _mf_reason: _mf_reason
+        condition: _mf_value == null and subject_state.creature_kind == 'character'
     - set:
         field: _mf_reason
         value: null
@@ -105390,6 +106048,64 @@ tools:
       type: string
       required: false
       default: ''
+  measure_srd_character_medicine:
+    description: A character's Wisdom (Medicine) modifier, derived as an ordinary ability check derives
+      it from the saved character. Exports _mf_value, or null with _mf_reason while a form's statistics
+      replace the character's own, or when a class level can give Expertise, which the character doesn't
+      record.
+    effects:
+    - set:
+        field: _mf_value
+        value: null
+    - set:
+        field: _mf_expertise_class
+        value: false
+    - for_each:
+        collection: subject.data.classes
+        as: _mf_class
+        do:
+        - set:
+            field: _mf_expertise_class
+            value: true
+          condition: (_mf_class.id == 'rogue' and _mf_class.level >= 1) or (_mf_class.id == 'bard' and _mf_class.level
+            >= 2) or (_mf_class.id == 'ranger' and _mf_class.level >= 2) or (_mf_class.id == 'wizard' and _mf_class.level
+            >= 2)
+    - set:
+        field: _mf_reason
+        value: '''A class level of this character can give Expertise, which Sylvia does not record; give
+          its Medicine modifier from the character.'''
+    - set:
+        field: _mf_reason
+        value: '''This character is in a form whose statistics replace its own; give its Medicine modifier
+          from that form.'''
+      condition: subject_state.form_statistics_replaced == true
+    - condition: subject_state.form_statistics_replaced != true and _mf_expertise_class != true
+      on_true:
+      - set:
+          field: _mf_wisdom
+          value: subject.data.abilities.wisdom
+      - set:
+          field: _mf_wisdom
+          value: subject_state.ability_scores.wisdom
+        condition: subject_state.has_recovery_ability_reductions == true
+      - set:
+          field: _mf_value
+          value: (_mf_wisdom - 10) // 2
+      - set:
+          field: _mf_value
+          value: _mf_value + 2 + ((subject.data.level - 1) // 4)
+        condition: subject.data.skill_proficiencies != null and 'medicine' in subject.data.skill_proficiencies
+      - set:
+          field: _mf_reason
+          value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject
+      resolve: participant
+    - name: subject_state
+      resolve: entity
   measure_srd_action_fact_pair:
     description: One fact between two creatures on the map, measured as the package's own checks measure
       it. Exports _mf_value, or null with _mf_reason.
@@ -106899,10 +107615,10 @@ tools:
       error: Missing input 'target_distance'. Supply the current distance to the target in feet from established
         scene facts.
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     parameters:
     - param_spell_grant_426b5e3b0c8bf436
     - param_material_component_available_e94fe26971d8f8d6
@@ -107623,7 +108339,7 @@ tools:
         error: This escape requires active Freedom of Movement.
     - require:
         condition: restraint in actor_state.conditions
-        error: The selected restraint is absent.
+        error: The selected restraint is absent. Check input 'restraint'.
     - require:
         condition: actor_state.is_alive == true and 'incapacitated' not in actor_state.conditions
         error: The creature must be able to act.
@@ -110821,7 +111537,7 @@ tools:
         error: Use the spell's casting, language or plants consumer.
     - require:
         condition: mode != 'aura' or _ms == 'detect_magic'
-        error: Only Detect Magic has an aura Magic action.
+        error: Only Detect Magic has an aura Magic action. Check input 'mode'.
     - condition: mode == 'aura' and combat.encounter_active == true
       on_true:
       - require:
@@ -110886,10 +111602,10 @@ tools:
             path: context._info_perception
     pre_conditions:
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_spell_9eaf3c9176dc7d28
@@ -111424,13 +112140,13 @@ tools:
             path: context._info_dismissed
     pre_conditions:
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This follow-up action requires a selected SRD Lite spell.
+      error: This follow-up action requires a selected SRD Lite spell. Check input 'spell'.
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_spell_9eaf3c9176dc7d28
@@ -111857,10 +112573,10 @@ tools:
             path: context._operated_modality
     pre_conditions:
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_spell_9eaf3c9176dc7d28
@@ -112495,7 +113211,7 @@ tools:
     effects:
     - require:
         condition: channel == 'speech' and speaker_state.creature_type == 'beast'
-        error: This SRD Lite communication action requires actual Beast speech.
+        error: This SRD Lite communication action requires actual Beast speech. Check input 'channel'.
     - call: require_srd_pending_window_closed
     - call: resolve_srd_spell_language
       params:
@@ -115121,10 +115837,10 @@ tools:
     effects:
     - require:
         condition: lasting_state.timed_condition_sources != null and source_id in lasting_state.timed_condition_sources
-        error: This retained control action requires an existing spell source.
+        error: This retained control action requires an existing spell source. Check input 'source_id'.
     - require:
         condition: lasting_state.timed_condition_sources[source_id].spell_id == 'command'
-        error: This control source is excluded from the selected SRD Lite follow-up action.
+        error: This control source is excluded from the selected SRD Lite follow-up action. Check input 'source_id'.
     - call: require_srd_pending_window_closed
     - call: resolve_srd_control_order_internal
       params:
@@ -115183,10 +115899,10 @@ tools:
     effects:
     - require:
         condition: lasting_state.timed_condition_sources != null and source_id in lasting_state.timed_condition_sources
-        error: This retained control action requires an existing spell source.
+        error: This retained control action requires an existing spell source. Check input 'source_id'.
     - require:
         condition: lasting_state.timed_condition_sources[source_id].spell_id == 'suggestion'
-        error: This control source is excluded from the selected SRD Lite follow-up action.
+        error: This control source is excluded from the selected SRD Lite follow-up action. Check input 'source_id'.
     - call: require_srd_pending_window_closed
     - call: resolve_srd_control_activity_internal
       params:
@@ -117563,13 +118279,11 @@ tools:
             value: _scene_distance
       - require:
           condition: combat.movement_remaining == 0 or route_ended == true
-          error: The retreating creature must move its full Speed away from the caster, and it has movement
-            left. If the safest route away ends sooner, pass route_ended true.
+          error: The retreating creature must move its full Speed away from the caster, and it has movement left. If the safest route away ends sooner, pass route_ended true. Check input 'route_ended'.
       - require:
           condition: _retreat_distance == null or _retreat_distance > _retreat.start_distance or (_retreat_moved
             == 0 and route_ended == true)
-          error: The retreating creature must end farther from the caster than it started. If no route leads
-            away, leave it in place and pass route_ended true.
+          error: The retreating creature must end farther from the caster than it started. If no route leads away, leave it in place and pass route_ended true. Check input 'route_ended'.
     - call: restore_srd_otherworldly_turn_budget
       params:
         actor_state: '{_retreat.owner}'
@@ -119592,13 +120306,13 @@ tools:
       error: Missing input 'target'. Select the actual recipient. Self-touch is automatic; touching another
         creature requires caster_can_touch_target=true.
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This follow-up action requires a selected SRD Lite spell.
+      error: This follow-up action requires a selected SRD Lite spell. Check input 'spell'.
     - condition: caster_state.resurrection_tax != true
       error: Finish the Resurrection caster's Long Rest before starting a spell.
     - condition: caster_state.befuddled != true
@@ -119790,7 +120504,7 @@ tools:
         error: Complete the pending reaction window before this casting action.
     - require:
         condition: elapsed_rounds == 1
-        error: Open a reaction for one actual casting round at a time.
+        error: Open a reaction for one actual casting round at a time. Check input 'elapsed_rounds'.
     - call: require_srd_pending_window_closed
     - set:
         field: _sim_proximity_failed
@@ -120107,10 +120821,10 @@ tools:
             path: context._divination_questions_remaining
     pre_conditions:
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_spell_9eaf3c9176dc7d28
@@ -121466,13 +122180,13 @@ tools:
             path: context._divination_dismissed
     pre_conditions:
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This follow-up action requires a selected SRD Lite spell.
+      error: This follow-up action requires a selected SRD Lite spell. Check input 'spell'.
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_spell_9eaf3c9176dc7d28
@@ -127679,7 +128393,7 @@ tools:
         _attacking_beast: _transformation_form
     - require:
         condition: attack_name in _attacking_beast.attacks
-        error: This attack is absent from the admitted form's stat block.
+        error: This attack is absent from the admitted form's stat block. Check input 'attack_name'.
     - set:
         field: _form_attack
         value: _attacking_beast.attacks[attack_name]
@@ -139890,13 +140604,13 @@ tools:
             path: context._dismiss_light_count
     pre_conditions:
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This follow-up action requires a selected SRD Lite spell.
+      error: This follow-up action requires a selected SRD Lite spell. Check input 'spell'.
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_spell_9eaf3c9176dc7d28
@@ -141742,7 +142456,7 @@ tools:
     - call: require_srd_pending_window_closed
     - require:
         condition: depicts_target == true
-        error: Record the statuette's actual depicted creature.
+        error: Record the statuette's actual depicted creature. Check input 'depicts_target'.
     - call: resolve_srd_imprisonment_statuette_lot
       params:
         caster_state: '{_caster_state_id}'
@@ -154153,7 +154867,7 @@ tools:
       spell, or tick.
     pre_conditions:
     - condition: cast_id != ''
-      error: Select an actual nonblank cast reference; legacy effects cannot be grouped.
+      error: Select an actual nonblank cast reference; legacy effects cannot be grouped. Check input 'cast_id'.
     - condition: caster_state.is_alive == true
       error: A dead caster cannot dismiss a spell.
     - condition: '''incapacitated'' not in caster_state.conditions and ''unconscious'' not in caster_state.conditions
@@ -177792,7 +178506,7 @@ tools:
     - require:
         condition: _info_scene_entity.id == object_id and _info_scene_entity.metadata.participant_ref
           == null
-        error: An object target must be an actual non-creature scene ID.
+        error: An object target must be an actual non-creature scene ID. Check input 'object_id'.
     - set:
         field: _object_scene
         value: _info_scene_entity
@@ -180207,7 +180921,7 @@ tools:
     effects:
     - require:
         condition: len(fact_tag) > 0 and len(fact_tag) <= 128
-        error: Record a bounded factual occurrence tag.
+        error: Record a bounded factual occurrence tag. Check input 'fact_tag'.
     - call: observe_srd_contingency_world_fact
       params:
         target_state: '{_caster_state_id}'
@@ -180336,7 +181050,7 @@ tools:
           error: Admit named-place facts outside combat.
       - require:
           condition: len(location_name) > 0
-          error: Name this actual location.
+          error: Name this actual location. Check input 'location_name'.
       - call: srd_information_scene_entity
         params:
           subject: '{location_subject}'
@@ -180790,7 +181504,7 @@ tools:
           value: _info_scene_entity
       - require:
           condition: _path_fact_actor.metadata.plane == current_plane
-          error: Route facts must match the actor's actual plane.
+          error: Route facts must match the actor's actual plane. Check input 'current_plane'.
       - set:
           field: _path_fact_body
           value: _path_fact_actor.id
@@ -208702,7 +209416,7 @@ tools:
     - require:
         condition: _info_scene_entity.id == object_id and _info_scene_entity.metadata.participant_ref
           == null
-        error: Use an actual non-creature scene object as this vehicle.
+        error: Use an actual non-creature scene object as this vehicle. Check input 'object_id'.
     - set:
         field: _water_vehicle_initial_capsized
         value: false
@@ -222080,7 +222794,7 @@ tools:
         error: An actual event needs its admitted true description.
     - require:
         condition: target_state.is_alive == true or (target_state.death_tick != null and end_tick <= target_state.death_tick)
-        error: A corpse cannot acquire knowledge after its actual death.
+        error: A corpse cannot acquire knowledge after its actual death. Check input 'end_tick'.
     - set:
         field: target_state.life_events
         value: {}
@@ -223713,7 +224427,7 @@ tools:
     - require:
         condition: _info_scene_entity.id == object_id and _info_scene_entity.metadata.participant_ref
           == null
-        error: An object target must be an actual non-creature scene ID.
+        error: An object target must be an actual non-creature scene ID. Check input 'object_id'.
     - set:
         field: _object_scene
         value: _info_scene_entity
@@ -223725,22 +224439,22 @@ tools:
         error: Use an admitted bounded physical vessel.
     - require:
         condition: interior_feet[0] > 0
-        error: Vessel interior dimensions must be positive.
+        error: Vessel interior dimensions must be positive. Check input 'interior_feet'.
     - require:
         condition: interior_feet[1] > 0
-        error: Vessel interior dimensions must be positive.
+        error: Vessel interior dimensions must be positive. Check input 'interior_feet'.
     - require:
         condition: interior_feet[2] > 0
-        error: Vessel interior dimensions must be positive.
+        error: Vessel interior dimensions must be positive. Check input 'interior_feet'.
     - require:
         condition: interior_feet[0] <= _object_scene.footprint.half_extents[0] * 2
-        error: Interior cannot exceed actual exterior bounds.
+        error: Interior cannot exceed actual exterior bounds. Check input 'interior_feet'.
     - require:
         condition: interior_feet[1] <= _object_scene.footprint.half_extents[1] * 2
-        error: Interior cannot exceed actual exterior bounds.
+        error: Interior cannot exceed actual exterior bounds. Check input 'interior_feet'.
     - require:
         condition: interior_feet[2] <= _object_scene.height
-        error: Interior cannot exceed actual vessel height.
+        error: Interior cannot exceed actual vessel height. Check input 'interior_feet'.
     - set:
         field: _body_material
         value: null
@@ -224588,7 +225302,7 @@ tools:
     - require:
         condition: _info_scene_entity.id == object_id and _info_scene_entity.metadata.participant_ref
           == null
-        error: An object target must be an actual non-creature scene ID.
+        error: An object target must be an actual non-creature scene ID. Check input 'object_id'.
     - set:
         field: _object_scene
         value: _info_scene_entity
@@ -227842,7 +228556,7 @@ tools:
       on_false:
       - require:
           condition: destination != null
-          error: Combat hand movement needs an actual destination.
+          error: Combat hand movement needs an actual destination. Check input 'destination'.
       - call: require_srd_pending_window_closed
       - call: initialize_srd_lite_constants_dc191b8a9362
         export_context: '*'
@@ -227882,7 +228596,7 @@ tools:
           condition: _utility_record.source_sha256 == '20b07bfd30f423de8013c7b04911548623949efdb18428834711f23dcf6ce81c'
             and _utility_record.caster == _caster_state_id and caster_state.mage_hand_source_id == source_id
             and _object_now < _utility_record.expires_tick
-          error: Use this caster's actual current Mage Hand source.
+          error: Use this caster's actual current Mage Hand source. Check input 'source_id'.
       - call: srd_information_scene_entity
         params:
           subject: '{_utility_record.force_id}'
@@ -242767,7 +243481,7 @@ tools:
     - require:
         condition: _info_scene_entity.id == object_id and _info_scene_entity.metadata.participant_ref
           == null
-        error: An object target must be an actual non-creature scene ID.
+        error: An object target must be an actual non-creature scene ID. Check input 'object_id'.
     - set:
         field: _object_scene
         value: _info_scene_entity
@@ -281881,7 +282595,7 @@ tools:
         error: Admit language only for this actual pending original death.
     - require:
         condition: len(other_language) >= 1 and len(other_language) <= 80 and other_language != 'common'
-        error: Admit the printed one other understood language in 1 to 80 characters.
+        error: Admit the printed one other understood language in 1 to 80 characters. Check input 'other_language'.
     - set:
         field: lasting_state.native_wight_rise_records.{_native_rise_id}.other_language
         value: other_language
@@ -287601,10 +288315,10 @@ tools:
             path: context.spell
     pre_conditions:
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_spell_9eaf3c9176dc7d28
@@ -296680,10 +297394,10 @@ tools:
       error: Missing input 'target_distance'. Supply the current distance to the target in feet from established
         scene facts.
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
-      error: This spell is excluded from the SRD Lite normal-player catalogue.
+      error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in definitions.srd_lite_implemented)
-      error: This SRD Lite profile is pending; it cannot be selected or cast yet.
+      error: This SRD Lite profile is pending; it cannot be selected or cast yet. Check input 'spell'.
     - condition: caster == null or (caster.validation_status == 'validated')
       error: A quarantined Player Character cannot cast an authoritative spell.
     - condition: caster == null or (caster.kind == 'player_character')
@@ -296697,10 +297411,10 @@ tools:
       error: NPC casting requires a prepared creature with saved spellcasting statistics.
     - condition: (caster != null or slot_resource == null) or (caster_state.simulacrum_character_data
         != null)
-      error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot.
+      error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot. Check input 'slot_resource'.
     - condition: (caster == null and not (caster_state.simulacrum_character_data != null)) or slot_resource
         != null
-      error: A character must select the spell slot or cantrip resource.
+      error: A character must select the spell slot or cantrip resource. Check input 'slot_resource'.
     - condition: (spell in caster_state.prepared_spells or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in caster_state.prepared_spells)) or (casting_mode == 'ritual'
         and caster != null and caster.data.wizard_spellbook != null and (spell in caster.data.wizard_spellbook
@@ -296762,7 +297476,7 @@ tools:
         condition: lasting_state.pending_srd_action_stack != null and len(lasting_state.pending_srd_action_stack)
           > 0 and lasting_state.pending_srd_action_stack[-1] == rider_pending_action_id and lasting_state.pending_srd_actions[rider_pending_action_id].rider_marks_captured
           == true
-        error: Use the innermost accepted hit with its already-earned rider dice captured.
+        error: Use the innermost accepted hit with its already-earned rider dice captured. Check input 'rider_pending_action_id'.
     - require:
         condition: lasting_state.pending_srd_actions[rider_pending_action_id].smite_pending_cast_id ==
           null
@@ -297493,7 +298207,7 @@ tools:
     - require:
         condition: casting_mode == 'ordinary' and (_spell_definition.casting_time == 'action' or _spell_definition.casting_time
           == 'bonus_action' or _spell_definition.casting_time == 'reaction')
-        error: This window begins an Action, Bonus Action or Reaction spell.
+        error: This window begins an Action, Bonus Action or Reaction spell. Check input 'casting_mode'.
     - call: validate_srd_reaction_spell_trigger
       params:
         caster_state: '{_caster_state_id}'
@@ -305619,7 +306333,7 @@ tools:
     - require:
         condition: lasting_state.pending_srd_action_stack != null and len(lasting_state.pending_srd_action_stack)
           > 0 and lasting_state.pending_srd_action_stack[-1] == pending_action_id
-        error: Choose only the top original pending Orb action.
+        error: Choose only the top original pending Orb action. Check input 'pending_action_id'.
     - set:
         field: _orb_event
         value: lasting_state.pending_srd_actions[pending_action_id]
@@ -316549,7 +317263,7 @@ tools:
       on_true:
       - require:
           condition: len(destination) == 3
-          error: Combat Fey Step needs its actual coordinate destination.
+          error: Combat Fey Step needs its actual coordinate destination. Check input 'destination'.
       - call: srd_information_scene_entity
         params:
           subject: '{_steed_state_id}'
@@ -316665,7 +317379,7 @@ tools:
             rider.
       - require:
           condition: '''__undeclared__'' not in established_environment_source_ids'
-          error: Explicitly list relevant current environmental source IDs; supply [] only when none apply.
+          error: Explicitly list relevant current environmental source IDs; supply [] only when none apply. Check input 'established_environment_source_ids'.
       - set:
           field: _step_environment_ids
           value: established_environment_source_ids
@@ -316734,7 +317448,7 @@ tools:
           condition: (steed_state.travel_location == null or steed_state.travel_location.plane == null
             or steed_state.travel_location.plane == established_plane) and (steed_state.find_path_current_plane
             == null or steed_state.find_path_current_plane == established_plane)
-          error: The current declared plane must match this exact actor's saved native plane facts.
+          error: The current declared plane must match this exact actor's saved native plane facts. Check input 'established_plane'.
       - condition: _steed_state_id in lasting_state.exploration_steed_placements
         on_true:
         - set:
@@ -316745,7 +317459,7 @@ tools:
           - require:
               condition: (steed_state.travel_location != null and steed_state.travel_location.plane ==
                 established_plane) or steed_state.find_path_current_plane == established_plane
-              error: A pending placement changes plane only after this exact actor's genuine native arrival.
+              error: A pending placement changes plane only after this exact actor's genuine native arrival. Check input 'established_plane'.
       - set:
           field: _step_ids
           value: lasting_state.exploration_steed_placement_ids
@@ -317040,34 +317754,33 @@ tools:
             - require:
                 condition: steed_state.travel_location.plane == mount_current_plane or steed_state.find_path_current_plane
                   == mount_current_plane
-                error: Only the exact Steed's genuine current native arrival can supersede its unresolved
-                  pending plane.
+                error: Only the exact Steed's genuine current native arrival can supersede its unresolved pending plane. Check input 'mount_current_plane'.
             - condition: lasting_state.exploration_steed_placements[_steed_state_id].rider == _rider_state_id
               on_true:
               - require:
                   condition: rider_state.travel_location.plane == mount_current_plane or rider_state.find_path_current_plane
                     == mount_current_plane
-                  error: Preserve this exact pending rider's current native plane arrival too.
+                  error: Preserve this exact pending rider's current native plane arrival too. Check input 'mount_current_plane'.
       - condition: steed_state.travel_location.plane != null
         on_true:
         - require:
             condition: steed_state.travel_location.plane == mount_current_plane
-            error: Preserve the actual rider and Steed's saved current planes.
+            error: Preserve the actual rider and Steed's saved current planes. Check input 'mount_current_plane'.
       - condition: steed_state.find_path_current_plane != null
         on_true:
         - require:
             condition: steed_state.find_path_current_plane == mount_current_plane
-            error: Preserve the actual rider and Steed's saved current planes.
+            error: Preserve the actual rider and Steed's saved current planes. Check input 'mount_current_plane'.
       - condition: rider_state.travel_location.plane != null
         on_true:
         - require:
             condition: rider_state.travel_location.plane == mount_current_plane
-            error: Preserve the actual rider and Steed's saved current planes.
+            error: Preserve the actual rider and Steed's saved current planes. Check input 'mount_current_plane'.
       - condition: rider_state.find_path_current_plane != null
         on_true:
         - require:
             condition: rider_state.find_path_current_plane == mount_current_plane
-            error: Preserve the actual rider and Steed's saved current planes.
+            error: Preserve the actual rider and Steed's saved current planes. Check input 'mount_current_plane'.
       - call: read_srd_lite_exploration_mount_cost
         params:
           actor_state: '{_rider_state_id}'
@@ -317415,34 +318128,33 @@ tools:
             - require:
                 condition: steed_state.travel_location.plane == mount_current_plane or steed_state.find_path_current_plane
                   == mount_current_plane
-                error: Only the exact Steed's genuine current native arrival can supersede its unresolved
-                  pending plane.
+                error: Only the exact Steed's genuine current native arrival can supersede its unresolved pending plane. Check input 'mount_current_plane'.
             - condition: lasting_state.exploration_steed_placements[_steed_state_id].rider == _rider_state_id
               on_true:
               - require:
                   condition: rider_state.travel_location.plane == mount_current_plane or rider_state.find_path_current_plane
                     == mount_current_plane
-                  error: Preserve this exact pending rider's current native plane arrival too.
+                  error: Preserve this exact pending rider's current native plane arrival too. Check input 'mount_current_plane'.
       - condition: steed_state.travel_location.plane != null
         on_true:
         - require:
             condition: steed_state.travel_location.plane == mount_current_plane
-            error: Preserve the actual rider and Steed's saved current planes.
+            error: Preserve the actual rider and Steed's saved current planes. Check input 'mount_current_plane'.
       - condition: steed_state.find_path_current_plane != null
         on_true:
         - require:
             condition: steed_state.find_path_current_plane == mount_current_plane
-            error: Preserve the actual rider and Steed's saved current planes.
+            error: Preserve the actual rider and Steed's saved current planes. Check input 'mount_current_plane'.
       - condition: rider_state.travel_location.plane != null
         on_true:
         - require:
             condition: rider_state.travel_location.plane == mount_current_plane
-            error: Preserve the actual rider and Steed's saved current planes.
+            error: Preserve the actual rider and Steed's saved current planes. Check input 'mount_current_plane'.
       - condition: rider_state.find_path_current_plane != null
         on_true:
         - require:
             condition: rider_state.find_path_current_plane == mount_current_plane
-            error: Preserve the actual rider and Steed's saved current planes.
+            error: Preserve the actual rider and Steed's saved current planes. Check input 'mount_current_plane'.
       - require:
           condition: len(dismount_placement) > 0 and len(dismount_placement) <= 240 and dismount_ground_supported
             == true
@@ -317517,7 +318229,7 @@ tools:
       on_false:
       - require:
           condition: destination != null
-          error: Combat dismounting needs its actual destination.
+          error: Combat dismounting needs its actual destination. Check input 'destination'.
       - require:
           condition: lasting_state.spatial_scene != null
           error: This operation needs the admitted spatial scene.
@@ -317736,8 +318448,7 @@ tools:
                         value: _fall_support.id
       - require:
           condition: _fall_ground_height != null and abs(destination[2] - _fall_ground_height) <= 0.000001
-          error: This dismount needs actual same-plane supporting ground; airborne dismounts are not supported
-            by this operation.
+          error: This dismount needs actual same-plane supporting ground; airborne dismounts are not supported by this operation. Check input 'destination'.
       - call: spend_srd_otherworldly_mount_movement
         params:
           actor_state: '{_rider_state_id}'
@@ -346589,7 +347300,7 @@ tools:
         condition: _mount_balance_event.kind == 'otherworldly_mount_balance' and _mount_balance_event.status
           == 'open' and _mount_balance_event.stage == 'balance' and lasting_state.pending_srd_action_stack[-1]
           == pending_action_id
-        error: Use the actual innermost unresolved mounted balance choice.
+        error: Use the actual innermost unresolved mounted balance choice. Check input 'pending_action_id'.
     - require:
         condition: _mount_balance_event.parameters.rider == _rider_state_id and _mount_balance_event.parameters.steed
           == _steed_state_id
@@ -346698,13 +347409,13 @@ tools:
               _steed_rider_body.footprint.half_extents[0] + _steed_mount_body.footprint.half_extents[0]
               or abs(destination[1] - _mount_balance_event.parameters.forced_destination[1]) >= _steed_rider_body.footprint.half_extents[1]
               + _steed_mount_body.footprint.half_extents[1]
-            error: Keep the failed-save falling column clear of the actual moved mount.
+            error: Keep the failed-save falling column clear of the actual moved mount. Check input 'destination'.
       - set:
           field: _steed_mount_destination
           value: destination
       - require:
           condition: abs(destination[2] - _steed_rider_body.position[2]) <= 0.000001
-          error: Preserve the real fall height until the existing fall owner resolves the descent.
+          error: Preserve the real fall height until the existing fall owner resolves the descent. Check input 'destination'.
       - set:
           field: _mount_balance_destination_body
           value:
@@ -346794,7 +347505,7 @@ tools:
           condition: abs(destination[0] - _steed_mount_body.position[0]) >= _steed_rider_body.footprint.half_extents[0]
             + _steed_mount_body.footprint.half_extents[0] or abs(destination[1] - _steed_mount_body.position[1])
             >= _steed_rider_body.footprint.half_extents[1] + _steed_mount_body.footprint.half_extents[1]
-          error: Choose an actual space off the mount, with a clear falling column.
+          error: Choose an actual space off the mount, with a clear falling column. Check input 'destination'.
       - set:
           field: _mount_balance_rider_name
           value: rider_state.name
@@ -347044,7 +347755,7 @@ tools:
     - require:
         condition: destination[0] != _steed_mount_body.position[0] or destination[1] != _steed_mount_body.position[1]
           or destination[2] != _steed_mount_body.position[2]
-        error: Declare an actual involuntary movement endpoint.
+        error: Declare an actual involuntary movement endpoint. Check input 'destination'.
     - call: qualify_srd_otherworldly_rider_segment
       params:
         steed_state: '{_steed_state_id}'
@@ -347641,13 +348352,13 @@ tools:
         error: Preserve the existing object; its facts cannot be replaced.
     - require:
         condition: extent[0] > 0 and extent[0] <= 100000
-        error: Actual object dimensions must be positive and bounded.
+        error: Actual object dimensions must be positive and bounded. Check input 'extent'.
     - require:
         condition: extent[1] > 0 and extent[1] <= 100000
-        error: Actual object dimensions must be positive and bounded.
+        error: Actual object dimensions must be positive and bounded. Check input 'extent'.
     - require:
         condition: extent[2] > 0 and extent[2] <= 100000
-        error: Actual object dimensions must be positive and bounded.
+        error: Actual object dimensions must be positive and bounded. Check input 'extent'.
     - require:
         condition: carried_by == '' or worn_by == ''
         error: Use one actual object holder.
@@ -353898,7 +354609,7 @@ tools:
         condition: (steed_state.travel_location == null or steed_state.travel_location.plane == null or
           steed_state.travel_location.plane == established_plane) and (steed_state.find_path_current_plane
           == null or steed_state.find_path_current_plane == established_plane)
-        error: The current declared plane must match this exact actor's saved native plane facts.
+        error: The current declared plane must match this exact actor's saved native plane facts. Check input 'established_plane'.
     - condition: lasting_state.exploration_steed_placements != null and _steed_state_id in lasting_state.exploration_steed_placements
       on_true:
       - set:
@@ -353909,7 +354620,7 @@ tools:
         - require:
             condition: (steed_state.travel_location != null and steed_state.travel_location.plane == established_plane)
               or steed_state.find_path_current_plane == established_plane
-            error: A pending placement changes plane only after this exact actor's genuine native arrival.
+            error: A pending placement changes plane only after this exact actor's genuine native arrival. Check input 'established_plane'.
     - set:
         field: _loss_rider_id
         value: ''''''
@@ -354049,7 +354760,7 @@ tools:
       on_true:
       - require:
           condition: len(established_cargo_drop) > 0 and len(established_cargo_drop) <= 240
-          error: Name the actual current cargo drop; do not assume its location.
+          error: Name the actual current cargo drop; do not assume its location. Check input 'established_cargo_drop'.
     - require:
         condition: lasting_state.exploration_steed_placement_ids == null or _steed_state_id in lasting_state.exploration_steed_placement_ids
           or len(lasting_state.exploration_steed_placement_ids) < 128
@@ -366692,6 +367403,7 @@ tools:
               fixed_entity_id: '{_coordinate_reactor_body.id}'
               destination: '{destination}'
               radius: '{reactor_state.melee_reach}'
+              points: true
           store_as: _coordinate_reach
         - condition: _coordinate_reach.hit == true and _coordinate_reach.exit < 1
           on_true:
@@ -366709,6 +367421,7 @@ tools:
                 value:
                   actor: _reactor_state_id
                   exit: _coordinate_reach.exit
+                  exit_point: _coordinate_reach.exit_point
                   reach: reactor_state.melee_reach
     metadata:
       category: internal
@@ -366736,6 +367449,9 @@ tools:
     - set:
         field: _coordinate_first_exit
         value: 1
+    - set:
+        field: _coordinate_first_point
+        value: null
     - set:
         field: _coordinate_ignored
         value: []
@@ -366782,6 +367498,9 @@ tools:
                   field: _coordinate_first_exit
                   value: _coordinate_reactor.exit
               - set:
+                  field: _coordinate_first_point
+                  value: _coordinate_reactor.exit_point
+              - set:
                   field: _coordinate_candidates
                   value: []
             - condition: abs(_coordinate_reactor.exit - _coordinate_first_exit) <= 0.000001
@@ -366813,6 +367532,10 @@ tools:
         - _coordinate_move_origin[0] + (destination[0] - _coordinate_move_origin[0]) * _coordinate_first_exit
         - _coordinate_move_origin[1] + (destination[1] - _coordinate_move_origin[1]) * _coordinate_first_exit
         - _coordinate_move_origin[2] + (destination[2] - _coordinate_move_origin[2]) * _coordinate_first_exit
+    - set:
+        field: _coordinate_move_destination
+        value: _coordinate_first_point
+      condition: _coordinate_first_point != null
     metadata:
       category: internal
       visible_to_player: false
@@ -368758,7 +369481,7 @@ tools:
     effects:
     - require:
         condition: lasting_state.pending_srd_actions != null and pending_action_id in lasting_state.pending_srd_actions
-        error: This pending action does not exist.
+        error: This pending action does not exist. Check input 'pending_action_id'.
     - set:
         field: _release_action
         value: lasting_state.pending_srd_actions[pending_action_id]
@@ -368767,7 +369490,7 @@ tools:
         value: lasting_state.pending_srd_action_stack
     - require:
         condition: len(_release_stack) > 0 and _release_stack[len(_release_stack) - 1] == pending_action_id
-        error: Release the innermost pending action first.
+        error: Release the innermost pending action first. Check input 'pending_action_id'.
     - require:
         condition: _release_action.kind == 'spell_cast' and _release_action.status == 'open' and _release_action.owner_kind
           != 'extended_casting'
@@ -378857,6 +379580,11 @@ parameter_declarations:
   param_actor_851b9e15e6de61bc:
     name: actor
     resolve: entity
+  param_actor_b9101c0b733d24e3:
+    name: actor
+    resolve: entity
+    description: Exact authoritative entity ID of the creature taking this on its own turn, a character
+      or any other creature; do not use its display name.
   param_actor_626cffaede114fb6:
     name: actor
     resolve: participant
@@ -379395,6 +380123,10 @@ parameter_declarations:
   param_mounted_33a78d7f7574e0f9:
     name: mounted
     type: boolean
+    required: false
+    default: false
+    description: Whether the attacker is mounted. Sylvia measures a rider of a summoned steed; leave
+      it out for anyone not mounted, and give true from the fiction for any other mount.
   param_moving_subject_0f0ceb83dc16cfe3:
     name: moving_subject
   param_name_03b541ca8efb6e80:

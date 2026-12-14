@@ -381,6 +381,8 @@ fn rebind(root: &Path, check: bool) -> Result<()> {
 pub(crate) fn check(root: &Path) -> Result<()> {
     no_dot_less_writes(root)?;
     println!("SRD Lite's runtime writes no field without a '.' outside a '_' variable");
+    refusal_inputs(root)?;
+    println!("SRD Lite refusals name only inputs their tools declare");
     record_files(root, true)?;
     rebind(root, true)?;
     let unexpected: Vec<String> =
@@ -427,6 +429,55 @@ fn dot_less_writes(runtime: &[u8]) -> Vec<String> {
         .into_iter()
         .map(|diagnostic| format!("{}: {}", diagnostic.path.unwrap_or_default(), diagnostic.message))
         .collect()
+}
+
+/// Every input a public tool's own refusal texts name ("input 'x'", which the refusal turns into
+/// `validation.field_paths`) is an input of that tool, so a misspelt or renamed input fails here
+/// instead of pointing the Game Master at a field the tool doesn't have.
+fn refusal_inputs(root: &Path) -> Result<()> {
+    let record = read_json(&root.join(PRIMARY_RECORD))?;
+    let unknown = unknown_refusal_inputs(&runtime_tools(root)?, &record);
+    if !unknown.is_empty() {
+        fail!("SRD Lite refusals name inputs their tools don't have:\n  {}", unknown.join("\n  "));
+    }
+    Ok(())
+}
+
+/// Each "tool: input 'x'" a public tool's refusal names that isn't in its input schema.
+fn unknown_refusal_inputs(tools: &Map<String, Value>, record: &Value) -> Vec<String> {
+    let mut unknown = Vec::new();
+    for tool in record["tools"].as_array().into_iter().flatten() {
+        let name = tool["name"].as_str().unwrap_or_default();
+        let Some(runtime) = tools.get(name) else { continue };
+        let properties = tool["input_schema"]["properties"].as_object();
+        let mut texts = Vec::new();
+        refusal_texts(runtime.get("pre_conditions"), &mut texts);
+        refusal_texts(runtime.get("effects"), &mut texts);
+        for text in texts {
+            for input in sylvia_domain::error::named_inputs(&text) {
+                if !properties.is_some_and(|properties| properties.contains_key(&input)) {
+                    unknown.push(format!("{name}: input '{input}' in \"{text}\""));
+                }
+            }
+        }
+    }
+    unknown
+}
+
+/// The refusal texts (`error`) anywhere under `node`.
+fn refusal_texts(node: Option<&Value>, texts: &mut Vec<String>) {
+    match node {
+        Some(Value::Object(map)) => {
+            for (key, value) in map {
+                match (key.as_str(), value) {
+                    ("error", Value::String(text)) => texts.push(text.clone()),
+                    _ => refusal_texts(Some(value), texts),
+                }
+            }
+        }
+        Some(Value::Array(items)) => items.iter().for_each(|item| refusal_texts(Some(item), texts)),
+        _ => {}
+    }
 }
 
 /// SRD Lite's runtime declares `action_guarantees` (docs/design/engine-actions.md, section 8).
@@ -554,6 +605,28 @@ mod tests {
         assert_eq!(found.len(), 2, "{found:?}");
         assert!(found[0].starts_with("$.tools.t.effects[0].set.field: "), "{found:?}");
         assert!(found[1].starts_with("$.tools.t.effects[2].on_true[0].increment.field: "), "{found:?}");
+    }
+
+    /// A refusal naming an input its tool lacks is found; the shipped package's refusals name
+    /// only inputs their tools have.
+    #[test]
+    fn refusals_name_only_their_tools_inputs() {
+        let root = crate::util::root();
+        let record = super::read_json(&root.join(super::PRIMARY_RECORD)).unwrap();
+        assert_eq!(
+            super::unknown_refusal_inputs(&super::runtime_tools(&root).unwrap(), &record),
+            Vec::<String>::new()
+        );
+        let tools = serde_json::json!({"t": {
+            "pre_conditions": [{"condition": "x", "error": "Too far. Check input 'distance'."}],
+            "effects": [{"condition": "y", "on_true": [
+                {"require": {"condition": "z", "error": "Missing input 'distnace'."}}]}]}});
+        let record = serde_json::json!({"tools": [
+            {"name": "t", "input_schema": {"properties": {"distance": {"type": "number"}}}}]});
+        assert_eq!(
+            super::unknown_refusal_inputs(tools.as_object().unwrap(), &record),
+            vec!["t: input 'distnace' in \"Missing input 'distnace'.\"".to_owned()]
+        );
     }
 
     /// Only the known drifts differ from their runtime parameters.
