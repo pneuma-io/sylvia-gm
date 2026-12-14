@@ -1115,6 +1115,14 @@ fn answer_row(rows: &[Json], call_id: &str) -> Option<usize> {
     })
 }
 
+/// How many model requests the CLI records after an answered call before the step's records
+/// are complete, given the ToolSearch rounds the step made. A search written beside the step's
+/// call is in the same message as the call, so it adds no request of its own; counting it would
+/// wait for a request the CLI never makes, and the answer would be lost to the next fresh start.
+pub fn answer_requests(searches: usize, search_beside_call: bool) -> Option<usize> {
+    (searches > 0).then(|| searches - usize::from(search_beside_call) + 1)
+}
+
 /// The tool-result message a kept process stored when its waiting call was answered, and the
 /// records the CLI wrote after it. Never fails: `unknown` when it is missing.
 pub fn collect_answer(

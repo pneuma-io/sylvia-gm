@@ -1686,12 +1686,10 @@ impl ClaudeProvider {
         let Some(call_id) = call_id.filter(|id| !id.is_empty()) else { return };
         let (config, session_id, call_id) =
             (session.config.to_owned(), session.session_id.to_owned(), call_id.to_owned());
-        let (final_id, requests) = if step.searches.is_empty() {
-            (None, None)
-        } else {
-            // The ToolSearch rounds after the answer are replayed with it.
-            (step.final_message_id.clone(), Some(step.searches.len() + 1))
-        };
+        // The ToolSearch rounds after the answer are replayed with it.
+        let beside = step.not_kept == Some("search_beside_call");
+        let requests = transcript::answer_requests(step.searches.len(), beside);
+        let final_id = requests.and(step.final_message_id.clone());
         let result = tokio::task::spawn_blocking(move || {
             collect_answer(&config, &session_id, &call_id, 2.0, final_id.as_deref(), requests)
         })

@@ -354,6 +354,70 @@ fn native_signed_rounds() {
     assert!(!format!("{:?}", found.records).contains("Readable reasoning"));
 }
 
+/// A kept process answered in place and then wrote a ToolSearch beside its next call, so it was
+/// closed (the live fight's shape). The session file holds the answer and one model request; the
+/// call's own message may or may not have been written. The answer must still be collected, so
+/// the next fresh start lays it out as the live request did and the prompt cache holds.
+fn answer_before_search_beside_call() {
+    assert_eq!(transcript::answer_requests(0, false), None);
+    assert_eq!(transcript::answer_requests(1, false), Some(2));
+    assert_eq!(transcript::answer_requests(1, true), Some(1));
+    assert_eq!(transcript::answer_requests(2, true), Some(2));
+    let vectors = vectors();
+    let session = vectors["session_id"].as_str().unwrap();
+    let answer = json!({"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": [
+        {"type": "text", "text": "{\"result\":\"end of turn\"}"},
+        {"type": "text", "text": "host records"},
+    ]}]});
+    let call_message = json!({"type": "assistant", "message": {"id": "msg_call", "role": "assistant", "content": [
+        {"type": "tool_use", "id": "ts", "name": "ToolSearch", "input": {"query": "select:move"}},
+    ]}});
+    for written in [false, true] {
+        let root = folder(&format!("answer-beside-{written}"));
+        let config = root.join("claude-runtime").join("profile");
+        let project = config.join("projects").join("-workspace");
+        std::fs::create_dir_all(&project).unwrap();
+        let mut rows = vec![json!({"type": "user", "message": answer}), json!({"type": "api-request"})];
+        if written {
+            rows.push(call_message.clone());
+        }
+        let text: String = rows.iter().map(|row| format!("{row}\n")).collect();
+        std::fs::write(project.join(format!("{session}.jsonl")), text).unwrap();
+        let requests = transcript::answer_requests(1, true);
+        let found = transcript::collect_answer(&config, session, "toolu_1", 0.1, Some("msg_call"), requests);
+        assert_eq!(found.status, "collected", "written {written}");
+        assert_eq!(found.answer, Some(answer.clone()), "written {written}");
+        assert!(found.records.is_empty(), "the call's own message is not a round: written {written}");
+        // Counting the beside search as a round waits for a request that never comes.
+        let counted = transcript::answer_requests(1, false);
+        let lost = transcript::collect_answer(&config, session, "toolu_1", 0.1, Some("msg_call"), counted);
+        assert_eq!(lost.reason, Some("answer_record_missing"), "written {written}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// The loader tools carry the result-size declaration like any other listed tool, and keep
+/// their own metadata beside it.
+fn loader_tools_declare_result_size() {
+    let tools = [
+        json!({"name": "call_mechanic", "description": "Run a mechanic.", "inputSchema": {"type": "object"}}),
+        json!({"name": "read_tool_arguments", "inputSchema": {"type": "object"},
+               "_meta": {"anthropic/alwaysLoad": true}}),
+    ];
+    let listed = transcript::listed_tools(&tools);
+    assert_eq!(listed.len(), 2);
+    for tool in &listed {
+        assert_eq!(
+            tool["_meta"][transcript::MAX_RESULT_SIZE],
+            json!(transcript::MAX_RESULT_SIZE_CHARS),
+            "{}",
+            tool["name"]
+        );
+    }
+    assert_eq!(listed[1]["_meta"]["anthropic/alwaysLoad"], json!(true));
+    assert_eq!(listed[0]["description"], tools[0]["description"]);
+}
+
 fn files_under(root: &Path) -> Vec<String> {
     let mut out = Vec::new();
     let mut pending = vec![root.to_owned()];
@@ -558,6 +622,8 @@ fn main() {
         ("expiry", expiry),
         ("native", native),
         ("native_signed_rounds", native_signed_rounds),
+        ("answer_before_search_beside_call", answer_before_search_beside_call),
+        ("loader_tools_declare_result_size", loader_tools_declare_result_size),
         ("cleanup", cleanup),
         ("settings", settings),
     ];
