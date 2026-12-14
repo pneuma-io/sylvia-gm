@@ -16,6 +16,7 @@ use sylvia_base::text;
 use sylvia_base::yaml::{self, Keys, Loaded, Object, ObjectId, Options, Value};
 use sylvia_base::Json;
 use sylvia_domain::content::{validate_content_shape, RULESET_TESTS_PATH};
+use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_PATH};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::{
@@ -739,6 +740,55 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
     features
 }
 
+/// Every literal `recipe` of a `play_effect` step under `value`; a templated name (`'{_ms}'`) is
+/// checked by the Ruleset's tests, and an unknown one at run time marks the effects unavailable.
+fn literal_effect_recipes(value: &Py, recipes: &mut BTreeSet<String>) {
+    if let Some(recipe) = value.get("play_effect").and_then(|step| step.get("recipe")) {
+        if let Some(name) = recipe.as_str().filter(|name| !name.contains('{')) {
+            recipes.insert(name.to_owned());
+        }
+    }
+    if matches!(value, Py::Dict(_) | Py::List(_)) {
+        for nested in value.values() {
+            literal_effect_recipes(&nested, recipes);
+        }
+    }
+}
+
+/// The `effects` section is a valid `ui/effects.json`, and it has every recipe a `play_effect`
+/// step of the runtime names.
+fn check_effect_recipes(effects: Option<&[u8]>, runtime: &Py, package: &str) -> DomainResult<()> {
+    let mut used = BTreeSet::new();
+    literal_effect_recipes(runtime, &mut used);
+    let guidance = "Give the Ruleset an effects section with a recipe for every play_effect step \
+                    (docs/design/effects-system.md, section 8).";
+    let recipes = match effects {
+        Some(bytes) => {
+            let file = parse_effects_file(bytes).map_err(|error| {
+                diagnostic(
+                    error.message(),
+                    "ruleset_source_effects_invalid",
+                    "$.effects",
+                    Some(package),
+                    Some(guidance),
+                )
+            })?;
+            file.recipes.into_keys().collect()
+        }
+        None => BTreeSet::new(),
+    };
+    match used.difference(&recipes).next() {
+        Some(name) => Err(diagnostic(
+            &format!("play_effect recipe '{name}' is not in the Ruleset's effects."),
+            "ruleset_source_effect_recipe_unknown",
+            "$.effects.recipes",
+            Some(package),
+            Some(guidance),
+        )),
+        None => Ok(()),
+    }
+}
+
 /// The state collected across operations.
 #[derive(Default)]
 struct Operations {
@@ -912,8 +962,15 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     let source = mapping(&loaded, "$", None)?;
     let package_id = source.get("id").and_then(|id| id.as_str().map(str::to_owned));
     let package = package_id.as_deref();
-    let optional =
-        ["ui_surfaces", "panel_layout", "tests", "state_schemas", "model_decision_boundary", "procedures"];
+    let optional = [
+        "ui_surfaces",
+        "panel_layout",
+        "effects",
+        "tests",
+        "state_schemas",
+        "model_decision_boundary",
+        "procedures",
+    ];
     require_fields(&source, &SOURCE_KEYS, &optional, "$", package)?;
     if !matches!(source.get("format"), Some(Py::Int(1))) {
         return Err(diagnostic(
@@ -1061,6 +1118,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     if source.contains("panel_layout") {
         required.insert(ENGINE_FEATURE_PANEL_WORKSPACES.into());
     }
+    if source.contains("effects") {
+        required.insert(ENGINE_FEATURE_EFFECTS.into());
+    }
     if let Some(schemas) = source.get("state_schemas") {
         required.insert(STARTING_STATE_FEATURE.into());
         if any_member(&schemas, |item| item.get("required").is_some_and(|value| value.is_true()))? {
@@ -1104,6 +1164,11 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     }
     if let Some(tests) = source.get("tests") {
         payloads.push((RULESET_TESTS_PATH.into(), json_bytes(&tests)));
+    }
+    let effects = source.get("effects").map(|effects| json_bytes(&effects));
+    check_effect_recipes(effects.as_deref(), &runtime, package)?;
+    if let Some(effects) = effects {
+        payloads.push((EFFECTS_PATH.into(), effects));
     }
     let mut prompt_fragments = Vec::new();
     let guide = source.item("operating_guide");
