@@ -147,8 +147,9 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "f8b328a2a609cd0fd2fcdb705572f35680bb20bfbb65b1b832c6177eda9343ed",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607); VD13: the play_effect step (#917)",
+            "ce9cda95b69340c6d1b4109da15389e57c3183ecb809b992f96b2c79ca6a2882",
+            "VD12: a coordinate map binds the spell and slot a player picks (#607); VD13: the play_effect step (#917); \
+             VD14: the effects section (#917)",
         ),
     ];
     for (name, expected) in hashes {

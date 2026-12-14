@@ -200,6 +200,10 @@
    "panel_layout": {
     "$ref": "urn:sylvia-gm:content:panel-layout:1"
    },
+   "effects": {
+    "type": "object",
+    "description": "The Ruleset's ui/effects.json: palettes, sounds, recipes and lasting looks (docs/design/effects-system.md, section 8). Checked in full when the source is compiled."
+   },
    "tests": {
     "$ref": "urn:sylvia-gm:content:ruleset-tests:1"
    }
