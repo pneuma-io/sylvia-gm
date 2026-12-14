@@ -99,7 +99,7 @@ impl Order {
     /// Scenes, grouped by category, opening on any of them.
     fn scenes(groups: Vec<usize>, seed: u64) -> Self {
         let opening = groups.len();
-        Self { groups, opening, state: (seed ^ 0x5ce4_e5) | 1, shown: Vec::new() }
+        Self { groups, opening, state: (seed ^ 0x005c_e4e5) | 1, shown: Vec::new() }
     }
 
     fn next_random(&mut self) -> u64 {
@@ -174,7 +174,9 @@ enum Category {
 }
 
 struct Cast {
-    /// `<category>-<cast>`: the pictures' file names start with it, and the page's list uses it.
+    /// `<category>-<cast>`: the pictures' file names start with it, and the page's list uses it
+    /// (a test checks the two lists match).
+    #[cfg(test)]
     name: &'static str,
     category: Category,
     /// Four heroes, then the boss.
@@ -199,6 +201,7 @@ macro_rules! figures {
 macro_rules! cast {
     ($name:literal, $category:ident, $surface:ident, $first:ident, $second:ident) => {
         Cast {
+            #[cfg(test)]
             name: $name,
             category: Category::$category,
             figures: figures!($name),
@@ -357,7 +360,7 @@ fn paint_tile(c: &mut Canvas, surface: Surface, i: usize, j: usize, squash: f32)
     c.fill_solid(&diamond, l.join);
     let inset = if surface == Surface::Felt { 0.495 } else { 0.47 };
     let inner = [corner(-inset, -inset), corner(inset, -inset), corner(inset, inset), corner(-inset, inset)];
-    let fill = if (i + j) % 2 == 0 { l.tile_a } else { l.tile_b };
+    let fill = if (i + j).is_multiple_of(2) { l.tile_a } else { l.tile_b };
     let depth = |y: f32| 1.0 + 0.10 * (1.0 - ((y - MAP_TOP) / (4.0 * TILE_H)).clamp(0.0, 1.0));
     c.fill(&inner, |_, y| fill.scale(depth(y)));
     let seed = (i * 4 + j) as u32 * 17 + surface as u32 * 101;

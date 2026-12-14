@@ -95,9 +95,9 @@ impl Painter {
         if let Ok(mut data) = surface.data() {
             // Rgb24 keeps each pixel as a native-endian 0x00RRGGBB word, as the scene does.
             for (y, row) in pixels.chunks_exact(width).enumerate() {
-                let line = &mut data[y * stride..y * stride + width * 4];
-                for (out, pixel) in line.chunks_exact_mut(4).zip(row) {
-                    out.copy_from_slice(&pixel.to_ne_bytes());
+                let (line, _) = data[y * stride..y * stride + width * 4].as_chunks_mut::<4>();
+                for (out, pixel) in line.iter_mut().zip(row) {
+                    *out = pixel.to_ne_bytes();
                 }
             }
         }

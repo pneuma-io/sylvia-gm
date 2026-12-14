@@ -953,11 +953,7 @@ impl Throw {
 
     /// Where each body is `u` seconds after the throw, for sorting and drawing: ground point.
     pub(crate) fn grounds(&self, u: f32) -> Vec<(usize, Point)> {
-        self.bodies
-            .iter()
-            .enumerate()
-            .filter_map(|(k, b)| (u >= b.delay).then(|| (k, pose(b, u).0)))
-            .collect()
+        self.bodies.iter().enumerate().filter(|(_, b)| u >= b.delay).map(|(k, b)| (k, pose(b, u).0)).collect()
     }
 
     /// Draws one body `u` seconds after the throw, shrunk by `size` while leaving.
