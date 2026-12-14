@@ -717,7 +717,7 @@ fn the_retreat_cannot_stop_short() {
         json!([
             {"subject": "receipt", "path": ["status"], "equals": "committed"},
             {"subject": "tool_results", "path": [6, "result", "reason"],
-             "equals": "The retreating creature must move its full Speed away from the caster, and it has movement left. If the safest route away ends sooner, pass route_ended true."},
+             "equals": "The retreating creature must move its full Speed away from the caster, and it has movement left. If the safest route away ends sooner, pass route_ended true. Check input 'route_ended'."},
             {"subject": "tool_results", "path": [8, "result", "status"], "equals": "action_committed"},
             {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null}
         ]),
@@ -931,7 +931,7 @@ fn bardic_inspiration_refusals_name_the_rule() {
             ],
             "expect": [
                 {"subject": "tool_results", "path": [0, "result", "reason"],
-                 "equals": "The creature must be within 60 feet of the bard."},
+                 "equals": "The creature must be within 60 feet of the bard. Check input 'ally_distance'."},
                 {"subject": "tool_results", "path": [2, "result", "reason"],
                  "equals": "That creature already holds a Bardic Inspiration die."},
                 {"subject": "state", "path": [ENTITIES, "neri", "resources", "bardic_inspiration"], "equals": 2}
