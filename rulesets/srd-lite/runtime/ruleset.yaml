@@ -105422,8 +105422,8 @@ tools:
             >= 2)
     - set:
         field: _mf_reason
-        value: '''This character's class can give Expertise, which Sylvia does not record; give its Medicine
-          modifier from its character.'''
+        value: '''A class level of this character can give Expertise, which Sylvia does not record; give
+          its Medicine modifier from the character.'''
     - set:
         field: _mf_reason
         value: '''This character is in a form whose statistics replace its own; give its Medicine modifier
