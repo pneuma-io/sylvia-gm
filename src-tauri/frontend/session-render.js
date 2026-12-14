@@ -953,6 +953,8 @@
    * @type {{ campaignId: string, sessionId: string, after: number | null, value: JsonRecord[] } | null}
    */
   let readProjection = null;
+  /** The number of the newest projection read started: only its page is kept. */
+  let projectionReadsStarted = 0;
   /**
    * Returns true once it has shown what it read, false when a read failed.
    * @param {string} campaignId
@@ -990,10 +992,13 @@
       )
         return kept.value;
       const value = readDMProjection(campaignId, context, opening?.id);
+      // A read that started before a newer one never replaces the newer one's page, whichever
+      // resolves last: the poll has already recorded the counters the newer read answered.
+      const started = ++projectionReadsStarted;
       if (state.bridge.player_projection_page)
         Promise.resolve(value).then(
           (items) => {
-            readProjection = { campaignId, sessionId, after, value: items };
+            if (started === projectionReadsStarted) readProjection = { campaignId, sessionId, after, value: items };
           },
           () => {},
         );

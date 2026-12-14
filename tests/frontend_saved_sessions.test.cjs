@@ -3304,6 +3304,73 @@ test('a GM message sent while queued actions save is sent when they finish (G23)
   await h.flush();
 });
 
+// The read gate keeps only the newest projection read: a read that started earlier and resolves
+// after a newer one never replaces the newer page, so the idle polls after it redraw the newer one.
+test('an older projection read resolving last does not replace the newer page', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  // The projection page titles the card, so the story shows which page it was drawn from.
+  const card = (/** @type {string} */ title) => ({ status: 'committed',
+    result: { status: 'committed', result_card: { version: 1, title, summary: [], details: [], actions: [] } } });
+  /** @type {{ promise: Promise<void>, resolve: Function } | null} */
+  let historyHold = null;
+  h.state.bridge.session_history_page = async () => {
+    const wait = historyHold;
+    historyHold = null;
+    if (wait) await wait.promise;
+    return { latest_sequence: 1, messages: [
+      { sequence: 1, message_id: 'card-1', kind: 'canonical_reference', canonical_sequence: 1,
+        content: { event_type: 'tool_result', safe_payload: card('first page marker') } },
+    ] };
+  };
+  // Each projection read takes the next planned page, and waits if that plan says so.
+  /** @type {{ page: string, wait?: Promise<void> }[]} */
+  let plans = [];
+  h.state.bridge.player_projection_page = async () => {
+    const plan = plans.shift() || { page: 'first page marker' };
+    if (plan.wait) await plan.wait;
+    return [{ kind: 'tool_card', sequence: 1, safe_payload: card(plan.page) }];
+  };
+  h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('Open the gate.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+  };
+  await poll();
+  // A render outside the poll and the poll after a change share one history read, then each
+  // starts a projection read: the render's first, which resolves last with the older page.
+  const history = deferred();
+  historyHold = history;
+  const late = deferred();
+  plans = [{ page: 'older page marker', wait: late.promise }, { page: 'newer page marker' }];
+  const outside = h.renderDMSession('campaign', 'gm');
+  await h.flush();
+  changes.campaign++;
+  h.timers.get(activity.projectionTimer).fn();
+  await h.flush();
+  history.resolve();
+  for (let n = 0; n < 20 && activity.projectionPollBusy; n++) await h.flush();
+  assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+  assert.deepEqual(plans, [], 'both reads started');
+  late.resolve();
+  await outside;
+  // Nothing moves now, so an idle poll redraws from the kept page: the newer one.
+  await poll();
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /newer page marker/);
+  assert.doesNotMatch(html, /older page marker/);
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
 // The read gate: while a GM response runs, each 500 ms poll asks the owner whether anything
 // the page shows can have changed, and reads again only what a change reaches.
 test('the GM poll reads again only what a change reaches, and nothing while idle', async () => {
