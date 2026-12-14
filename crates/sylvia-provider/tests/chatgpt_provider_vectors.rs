@@ -486,9 +486,10 @@ async fn large_results(now: &str) {
                 prose_turn(turn, "The die lands.", 0),
             ]
         };
+        let steps = [fresh_turn("tu1"), fresh_turn("tu2")].concat();
         let case = json!({
             "name": name, "thread": "fresh",
-            "steps": [fresh_turn("tu1"), fresh_turn("tu2")].concat(),
+            "steps": steps,
             "requests": [
                 {"marked": null, "timeout": 20, "options": {}, "messages": answered},
                 {"marked": null, "timeout": 20, "options": {}, "messages": next},
