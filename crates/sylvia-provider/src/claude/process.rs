@@ -295,13 +295,83 @@ pub fn parse_runtime_version(run: Result<Captured, RunError>) -> Result<String, 
     Ok(format!("{major}.{minor}.{patch}"))
 }
 
+/// How long one `claude --version` may run before Sylvia stops waiting for its answer.
+pub const VERSION_CHECK_LIMIT: Duration = Duration::from_secs(10);
+
+/// What the version check before a step found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StepVersion {
+    /// The executable reports a supported version: now, or earlier for the same unchanged file.
+    Supported(String),
+    /// `claude --version` gave no answer within its limit. On a busy machine starting a process
+    /// can take that long; it says nothing about the provider, so the step goes ahead and Claude
+    /// Code's own start decides.
+    Unanswered,
+}
+
+/// The file an answer belongs to. A replaced or updated executable has a new size or
+/// modification time (an update installs a new version folder, so a new path), and is checked
+/// again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct CheckedFile {
+    path: PathBuf,
+    len: u64,
+    modified: Option<SystemTime>,
+}
+
+impl CheckedFile {
+    fn of(executable: &Path) -> Option<Self> {
+        let metadata = std::fs::metadata(executable).ok()?;
+        Some(Self { path: executable.to_owned(), len: metadata.len(), modified: metadata.modified().ok() })
+    }
+}
+
+/// The supported versions checked so far in this owner, one per executable path.
+static CHECKED_VERSIONS: Mutex<Vec<(CheckedFile, String)>> = Mutex::new(Vec::new());
+
+/// The version check before a step: `claude --version` once per unchanged executable file, not
+/// before every step. A check that gives no answer within `limit` is
+/// [`StepVersion::Unanswered`], not a failure; an executable that cannot be started, is damaged
+/// or is too old fails as a local runtime problem, in words that say so.
+pub fn step_version(executable: &Path, home: &Path, limit: Duration) -> Result<StepVersion, ProviderError> {
+    let file = CheckedFile::of(executable);
+    if let Some(file) = &file {
+        let checked = CHECKED_VERSIONS.lock().expect("version check lock");
+        if let Some((_, version)) = checked.iter().find(|(known, _)| known == file) {
+            return Ok(StepVersion::Supported(version.clone()));
+        }
+    }
+    let run = match runtime_process::run_captured(
+        &executable.as_os_str().to_owned(),
+        &["--version".into()],
+        &native_environment(home),
+        limit,
+    ) {
+        Err(RunError::Timeout) => return Ok(StepVersion::Unanswered),
+        Err(RunError::Start(_)) => return Err(cannot_start()),
+        Ok(run) => run,
+    };
+    let version = parse_runtime_version(Ok(run)).map_err(ProviderError::at_local_runtime)?;
+    if let Some(file) = file {
+        let mut checked = CHECKED_VERSIONS.lock().expect("version check lock");
+        checked.retain(|(known, _)| known.path != file.path);
+        checked.push((file, version.clone()));
+    }
+    Ok(StepVersion::Supported(version))
+}
+
+/// Claude Code could not be started on this machine: a local runtime failure.
+pub(super) fn cannot_start() -> ProviderError {
+    connection("The Claude runtime could not start.").at_local_runtime()
+}
+
 /// The native protocol prerequisite, without sign-in or a model request.
 pub fn runtime_version(executable: &Path, home: &Path) -> Result<String, ProviderError> {
     parse_runtime_version(runtime_process::run_captured(
         &executable.as_os_str().to_owned(),
         &["--version".into()],
         &native_environment(home),
-        Duration::from_secs(10),
+        VERSION_CHECK_LIMIT,
     ))
 }
 
@@ -469,7 +539,7 @@ impl ClaudeConnection {
             environment: &inner.environment,
             dies_with_owner: true,
         })
-        .map_err(|_| connection("The Claude runtime could not start."))?;
+        .map_err(|_| cannot_start())?;
         let stdout = child.stdout.take().expect("a piped stdout");
         *inner.stdin.lock().expect("stdin lock") = child.stdin.take();
         *inner.child.lock().expect("child lock") = Some(child);

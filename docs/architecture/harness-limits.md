@@ -49,6 +49,8 @@ first") is also on this list. Claude Code and Codex queue the message instead (#
 
 | Limit | Where | Value | Why |
 | --- | --- | --- | --- |
+| `VERSION_CHECK_LIMIT` | `sylvia-provider` `claude/process.rs` | 10 s | How long Sylvia waits for `claude --version`: in Settings and install, and once per installed copy before a step. Before a step, no answer within it lets the step go ahead and Claude Code's own start decides; it refuses nothing there (#967) |
+| `MAX_RESULT_SIZE_CHARS` | `sylvia-provider` `claude/transcript.rs` | 500,000 characters | Not Sylvia's: Claude Code's documented ceiling for `anthropic/maxResultSizeChars`, which every tool Sylvia lists declares so its results reach the model as text. A result over it is still sent and recorded (Audit and runtime log); Sylvia refuses nothing (#970) |
 | `MAX_CONSECUTIVE_CONNECTION_ERRORS` | `sylvia-provider` `anthropic.rs`, `openai_compat.rs` | 3 | Recycles the connection pool after repeated connection failures; refuses nothing |
 | `KEPT_THREAD_LIMIT`, `ABANDONED_REPORT_LIMIT` | `sylvia-provider` `chatgpt/thread.rs` | 4, 64 | Kept ChatGPT threads and remembered abandoned ones |
 | `KEPT_PROCESS_LIMIT` | `sylvia-provider` `claude/process.rs` | 4 | Kept Claude Code processes |

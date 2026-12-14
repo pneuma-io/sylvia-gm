@@ -225,6 +225,48 @@ fn normalise(value: &Value, home: &str) -> Value {
     }
 }
 
+/// Every `tools/list` Sylvia answers declares Claude Code's `anthropic/maxResultSizeChars` at its
+/// maximum; the recorded vectors predate the key. Checks the key on each tool listed in `log`
+/// (the stand-in's stdin), removes it so the rest compares with the record, and returns how many
+/// lists there were.
+fn listed_result_size(log: &mut Value) -> usize {
+    let mut lists = 0;
+    for entry in log.as_array_mut().unwrap() {
+        let Some(tools) = entry
+            .pointer_mut("/stdin/response/response/mcp_response/result/tools")
+            .and_then(Value::as_array_mut)
+        else {
+            continue;
+        };
+        lists += 1;
+        for tool in tools {
+            let emptied = {
+                let meta =
+                    tool.get_mut("_meta").and_then(Value::as_object_mut).expect("a listed tool has _meta");
+                assert_eq!(
+                    meta.remove(transcript::MAX_RESULT_SIZE),
+                    Some(json!(transcript::MAX_RESULT_SIZE_CHARS)),
+                    "a listed tool declares its result size"
+                );
+                meta.is_empty()
+            };
+            if emptied {
+                tool.as_object_mut().unwrap().remove("_meta");
+            }
+        }
+    }
+    lists
+}
+
+/// How many `tools/list` answers a recorded stdin log holds.
+fn tool_lists(log: &Value) -> usize {
+    log.as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry.pointer("/stdin/response/response/mcp_response/result/tools").is_some())
+        .count()
+}
+
 fn dumps(value: &Value) -> String {
     json::dumps(value, Dump::DEFAULT)
 }
@@ -343,7 +385,7 @@ async fn run_case(case: &Value, now: &str) -> Vec<String> {
     let log_text = std::fs::read_to_string(home.join("standin-log.jsonl")).unwrap_or_default();
     let log: Vec<Value> = log_text.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
     let home_text = home.to_string_lossy().into_owned();
-    let ours = normalise(
+    let mut ours = normalise(
         &json!({"results": results, "audits": *recorder.events.lock().unwrap(), "log": log}),
         &home_text,
     );
@@ -359,6 +401,8 @@ async fn run_case(case: &Value, now: &str) -> Vec<String> {
             }
         }
     }
+    let listed = listed_result_size(&mut ours["log"]);
+    assert_eq!(listed, tool_lists(&theirs["log"]), "{name}: tools/list answers");
     let (ours_results, theirs_results) =
         (ours["results"].as_array().unwrap(), theirs["results"].as_array().unwrap());
     if ours_results.len() != theirs_results.len() {
