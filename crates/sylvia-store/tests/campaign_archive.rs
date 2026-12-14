@@ -106,9 +106,7 @@ fn provenance_with_the_repair_extension_is_valid_only_for_the_current_schema() {
     };
     for name in ["valid", "with_purge"] {
         let value = with_repair(name);
-        assert!(campaign_archive::provenance_has_repair_extension(
-            &json!({"migration_provenance": value}).as_object().unwrap().clone()
-        ));
+        assert!(campaign_archive::provenance_has_repair_extension(&value));
         campaign_archive::validate_migration_provenance(&value, true, &json!(12))
             .unwrap_or_else(|error| panic!("{name}: {error:?}"));
     }

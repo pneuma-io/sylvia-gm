@@ -791,7 +791,8 @@ impl AuthorityStore {
         recovery.plan(connection)?;
         self.ensure_campaign_schema(connection)?;
         // An archive from a profile that applied a Builder repair may hold repair operations.
-        if crate::campaign_archive::provenance_has_repair_extension(&recovery.staged.manifest) {
+        let provenance = recovery.staged.manifest.get("migration_provenance");
+        if provenance.is_some_and(crate::campaign_archive::provenance_has_repair_extension) {
             schema::ensure_repair_extension(connection)?;
         }
         if !schema::is_current_identity(&schema::schema_identity_of(connection)?) {
@@ -901,8 +902,8 @@ fn swap_uncertain() -> StoreError {
 impl CampaignSwap<'_> {
     /// The receipt's semantic payload: what was swapped in, over which revision, keeping which
     /// backup. Its SHA-256 is the swap's idempotency identity.
-    fn payload(&self) -> StoreResult<(JsonMap, String)> {
-        let payload = object([
+    fn payload(&self) -> (Json, String) {
+        let payload: Json = object([
             ("operation_id", self.repair_id.into()),
             ("operation_kind", REPAIR_OPERATION_KIND.into()),
             ("campaign_id", self.staged.campaign_id.as_str().into()),
@@ -912,10 +913,7 @@ impl CampaignSwap<'_> {
             ("archive_byte_count", self.staged.byte_count.into()),
         ]);
         let sha256 = sha256_hex(canonical_json_bytes(&payload));
-        match payload {
-            Json::Object(map) => Ok((map, sha256)),
-            _ => Err(StoreError::Other("a swap payload is an object".into())),
-        }
+        (payload, sha256)
     }
 }
 
@@ -987,7 +985,7 @@ impl AuthorityStore {
     pub fn swap_campaign(&self, swap: &CampaignSwap<'_>) -> StoreResult<CampaignLifecycleResult> {
         self.ensure_session_schema()?;
         let recovery = Recovery::new(swap.repair_id, swap.staged)?;
-        let (payload, payload_sha256) = swap.payload()?;
+        let (payload, payload_sha256) = swap.payload();
         let connection = self.connect()?;
         let mut commit_started = false;
         let outcome = self.swap_transaction(
@@ -1019,7 +1017,7 @@ impl AuthorityStore {
         connection: &Connection,
         recovery: &Recovery<'_>,
         swap: &CampaignSwap<'_>,
-        (payload, payload_sha256): (&JsonMap, &str),
+        (payload, payload_sha256): (&Json, &str),
         commit_started: &mut bool,
     ) -> StoreResult<CampaignLifecycleResult> {
         let campaign_id = swap.staged.campaign_id.as_str();
@@ -1084,21 +1082,24 @@ impl AuthorityStore {
             (Some(turn), Some(lock)) => (Some(turn), Some(lock)),
             _ => (None, None),
         };
-        let mut result = JsonMap::new();
-        result.insert("campaign_id".into(), campaign_id.into());
-        result.insert("lifecycle".into(), to_lifecycle.as_str().into());
-        result.insert("writer".into(), to_writer.as_str().into());
-        result.insert("resulting_revision".into(), resulting_revision.into());
-        result.insert("session_id".into(), Json::Null);
+        let result: Json = object([
+            ("campaign_id", campaign_id.into()),
+            ("lifecycle", to_lifecycle.as_str().into()),
+            ("writer", to_writer.as_str().into()),
+            ("resulting_revision", resulting_revision.into()),
+            ("session_id", Json::Null),
+        ]);
+        let as_map = |value: &Json| value.as_object().cloned().unwrap_or_default();
+        let (payload_map, result_map) = (as_map(payload), as_map(&result));
         insert_campaign_operation(
             connection,
             &NewOperation {
                 operation_id: swap.repair_id,
                 operation_kind: REPAIR_OPERATION_KIND,
                 campaign_id,
-                semantic_payload: payload,
+                semantic_payload: &payload_map,
                 payload_sha256,
-                result: &result,
+                result: &result_map,
                 basis_turn_id: basis_turn_id.as_deref(),
                 basis_lock_id: basis_lock_id.as_deref(),
                 basis_revision: swap.expected_revision,

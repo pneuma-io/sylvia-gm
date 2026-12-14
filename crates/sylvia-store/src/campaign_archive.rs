@@ -599,18 +599,13 @@ pub const REPAIR_SCHEMA_EXTENSION_PROVENANCE: (&str, &str, &str, &str) = (
     "d871df794682ae39c1d10cecf3378e471c02108ae9784782d4ac3c4693d77b61",
 );
 
-/// Whether an archive's provenance lists the repair extension.
-pub fn provenance_has_repair_extension(manifest: &JsonMap) -> bool {
-    manifest
-        .get("migration_provenance")
-        .and_then(|provenance| provenance.get("schema_extensions"))
-        .and_then(Json::as_array)
-        .is_some_and(|extensions| {
-            extensions.iter().any(|item| {
-                item.get("extension_name").and_then(Json::as_str)
-                    == Some(REPAIR_SCHEMA_EXTENSION_PROVENANCE.0)
-            })
+/// Whether an archive's migration provenance lists the repair extension.
+pub fn provenance_has_repair_extension(provenance: &Json) -> bool {
+    provenance.get("schema_extensions").and_then(Json::as_array).is_some_and(|extensions| {
+        extensions.iter().any(|item| {
+            item.get("extension_name").and_then(Json::as_str) == Some(REPAIR_SCHEMA_EXTENSION_PROVENANCE.0)
         })
+    })
 }
 
 /// The migration lineage an archive from `source_schema_version` records.

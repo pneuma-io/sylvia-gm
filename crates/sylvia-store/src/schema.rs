@@ -3,13 +3,13 @@
 //! Each step runs the statements 0.4.1 ran, in the same order, so SQLite stores the same
 //! `sqlite_master` text and existing profiles keep their exact schema identity.
 //!
-//! Since 0.4.1 (each with its row in `docs/rust-port/ledger/port-differences.md`):
+//! Added after 0.4.1, each recorded in `docs/rust-port/ledger/port-differences.md`:
 //!
-//! - **`f5_campaign_repair_v1`** (0.5, #669, row 101): installed by a profile's first Builder
-//!   repair, or by recovering an archive whose provenance lists it, never at startup. It rebuilds
-//!   `campaign_operations` and `campaign_lifecycle_transitions` to admit the lifecycle kind
-//!   `repair_campaign` (`sql/ext_repair_v1.sql`), giving the state [`Known::RepairEffort`]. The
-//!   0.4.1 vectors don't cover it; `tests/schema_vectors.rs` pins its digest and identity.
+//! - **`f5_campaign_repair_v1`**: installed by a profile's first Builder repair, or by recovering
+//!   an archive whose provenance lists it, never at startup. It rebuilds `campaign_operations` and
+//!   `campaign_lifecycle_transitions` to admit the lifecycle kind `repair_campaign`
+//!   (`sql/ext_repair_v1.sql`), giving the state [`Known::RepairEffort`]. The 0.4.1 vectors don't
+//!   cover it; `tests/schema_vectors.rs` pins its digest and identity.
 
 use crate::error::StoreResult;
 use crate::rows::stored_text;

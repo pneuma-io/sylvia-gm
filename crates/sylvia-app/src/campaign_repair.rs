@@ -795,12 +795,31 @@ pub fn drop_private_records(
     Ok(dropped)
 }
 
-/// Admission, then the desktop snapshot, the player view and the tool catalog.
+/// Admission, then the campaign library's read, then (for a campaign with a Ruleset) the desktop
+/// snapshot, the player view and the tool catalog.
 async fn open_checks(store: &StoreHandle, archive: &Path, packed: &PackedCopy) -> Result<(), RepairProblem> {
     let recovered = crate::authority::portable::recover_campaign(store, "campaign-repair-check", archive)
         .await
         .map_err(|error| problem(CheckStage::Admission, coded(error), packed))?;
     let campaign_id = recovered.campaign_id;
+    // A draft Builder is still making has no Ruleset, so no package lock: the app lists it and
+    // opens it in Builder's interview, never in the play view, so its check ends with the listing.
+    let has_ruleset = {
+        let campaign_id = campaign_id.clone();
+        store
+            .call(move |store| {
+                Ok(store
+                    .campaign_index()?
+                    .into_iter()
+                    .find(|record| record.campaign.campaign_id == campaign_id)
+                    .map(|record| record.package_lock.is_some()))
+            })
+            .await
+            .map_err(|error| problem(CheckStage::Open, coded(error), packed))?
+    };
+    if has_ruleset == Some(false) {
+        return Ok(());
+    }
     crate::authority::snapshots::desktop_snapshot(store, &campaign_id, false)
         .await
         .map_err(|error| problem(CheckStage::Open, coded(error), packed))?;

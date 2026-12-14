@@ -156,7 +156,9 @@ The check does what the app would do with the copy:
 4. **Open** it there as the app opens a campaign: the desktop snapshot, the player view, the tool
    catalog, every participant's character state against its Ruleset state schema, and the GM's
    session context. When the entry point was a rules update, the check also runs that update's
-   preview against the named snapshot.
+   preview against the named snapshot. A draft Builder is still making has no Ruleset yet, so the
+   app only lists it and opens it in Builder's interview: its check runs admission and the
+   library's read, and stops there.
 
 Each problem comes back as a typed diagnostic: file, line, field path, code, message and guidance.
 For example: `authority/campaign_state.jsonl` line 14, `$.row.value_json.hit_points`, "expected an
