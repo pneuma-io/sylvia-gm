@@ -49,8 +49,8 @@ pub struct NarrationAttempt {
     pub cancelled: bool,
     pub interruption_id: Option<String>,
     pub retry_basis_id: Option<String>,
-    /// The point the player's screen has reached, while the attempt is live; the attempt's start
-    /// until its first beat is presented.
+    /// The point the player's screen has reached, from the attempt's first presentation while it is
+    /// live. `None` for an attempt that is shown as it is played (a Retry, the Builder).
     pub presented: Option<Presentation>,
     /// The campaign work the attempt holds until it ends (its guard finishes the work when it
     /// drops).

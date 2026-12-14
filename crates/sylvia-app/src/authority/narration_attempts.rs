@@ -126,9 +126,6 @@ pub(crate) async fn start_attempt(
             return Err(rejected("Stored action result belongs to another TURN"));
         }
     }
-    let start_revision = snapshot.state.revision;
-    let start_sequence = snapshot.events.last().map_or(0, |event| event.sequence);
-    let presented = capture(store, &start.campaign_id, start_sequence, start_revision).await;
     let key = key(&start.campaign_id, &start.attempt_id);
     let _region = narration.region().await;
     narration.with(|inner| {
@@ -164,7 +161,6 @@ pub(crate) async fn start_attempt(
         attempt.ordinal = ordinal;
         attempt.interruption_id = failure_interruption_id;
         attempt.retry_basis_id = start.interruption_id.clone();
-        attempt.presented = Some(presented);
         attempt.work = work;
         // A replaced key keeps its place.
         match previous {
@@ -194,6 +190,10 @@ async fn capture(store: &StoreHandle, campaign_id: &str, sequence: i64, start_re
 /// canonical event and capture the panels there. Returns the canonical events the move presents,
 /// in sequence order and projected as `canonical_replay` projects them, for the session's
 /// references.
+///
+/// An attempt has no point until its first call, which sets it where the campaign is and presents
+/// nothing: from then on the player sees the response only as it is presented. An attempt that is
+/// never presented (a Retry, the Builder) is shown as it is played, as before.
 pub async fn present_narration(
     store: &StoreHandle,
     campaign_id: &str,
@@ -216,12 +216,15 @@ pub async fn present_narration(
     let snapshot = store
         .call(move |store| super::player_reads::project_private_tool_inputs(store, store.snapshot(&id)?))
         .await?;
-    let shown = previous.as_ref().map_or(0, |point| point.sequence);
-    let start_revision = previous.as_ref().map_or(snapshot.state.revision, |point| point.start_revision);
-    let sequence = snapshot.events.last().map_or(shown, |event| event.sequence);
-    let point = capture(store, campaign_id, sequence, start_revision).await;
+    let latest = snapshot.events.last().map_or(0, |event| event.sequence);
+    let Some(previous) = previous else {
+        let point = capture(store, campaign_id, latest, snapshot.state.revision).await;
+        attempt(narration, &key, |attempt| attempt.presented = Some(point))?;
+        return Ok(Vec::new());
+    };
+    let point = capture(store, campaign_id, latest.max(previous.sequence), previous.start_revision).await;
     attempt(narration, &key, |attempt| attempt.presented = Some(point))?;
-    Ok(snapshot.events.into_iter().filter(|event| event.sequence > shown).collect())
+    Ok(snapshot.events.into_iter().filter(|event| event.sequence > previous.sequence).collect())
 }
 
 /// Commit the attempt's prose as its next segment.

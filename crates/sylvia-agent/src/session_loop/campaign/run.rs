@@ -156,6 +156,9 @@ impl DmEvents<'_> {
                 let (words, results): (Vec<_>, Vec<_>) =
                     presented.into_iter().partition(|event| event.event_type == CanonicalEventType::Talk);
                 let ordered: Vec<CanonicalEvent> = words.into_iter().chain(results).collect();
+                if ordered.is_empty() {
+                    return Ok(());
+                }
                 owner
                     .append_session_canonical_references(&request.session_id, &ordered)
                     .await

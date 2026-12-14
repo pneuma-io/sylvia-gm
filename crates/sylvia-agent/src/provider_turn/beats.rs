@@ -57,9 +57,9 @@ pub async fn begin(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
     input: &SessionProviderInput,
-    shows_beats: bool,
+    events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
-    if !shows_beats {
+    if !events.shows_beats() {
         return Ok(());
     }
     let campaign_id = state.locals.campaign_id.clone();
@@ -69,6 +69,8 @@ pub async fn begin(
         let content = format!("{}{}", gm_text("unsettled_beats_control"), unsettled.join("\n\n"));
         state.locals.current_application_controls.push(object(vec![("role", json!("system")), ("content", json!(content))]));
     }
+    // The owner starts holding the response back here: its first presentation shows nothing new.
+    events.emit(ProviderEvent::Present).await?;
     // A fight already under way has had its lead-in, so its active actor is kept.
     state.locals.presented = Some(point_of(&snapshot));
     Ok(())

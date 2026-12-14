@@ -690,7 +690,7 @@ async fn provider_events(
         }
     }
     state.progress.sequence_execution_stopped = stopped;
-    beats::begin(adapter, state, input, events.shows_beats()).await?;
+    beats::begin(adapter, state, input, events).await?;
     loop {
         prepare_round_catalog(adapter, state, input, turn_id).await?;
         if required_transition_can_run(state) {
