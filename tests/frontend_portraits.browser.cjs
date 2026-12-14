@@ -268,15 +268,15 @@ test('without art every place keeps its initials, without an error', { timeout: 
   }),
 );
 
-// GM Turn Flow's speech box markup (#956): an empty .speaker-portrait slot with the shown label and, for a known
+// GM Turn Flow's speech box markup (#956): an empty .speaker-portrait slot with the shown name and, for a known
 // entity, its id. Placeholder markup until the speech-box PR renders it through renderResponseBlocks.
 const speech = (id, label) =>
   `<section class="response-block npc-dialogue" aria-label="NPC dialogue">` +
-  `<span class="speaker-portrait" data-speaker-label="${label}"${id ? ` data-speaker-id="${id}"` : ''} aria-hidden="true"></span>` +
+  `<span class="speaker-portrait" data-speaker-name="${label}"${id ? ` data-speaker-id="${id}"` : ''} aria-hidden="true"></span>` +
   `<div class="response-label">${label}</div><div class="story-text">Words.</div></section>`;
 
 test(
-  'speech boxes show the speaker portrait by id, then by label, and stay empty without art',
+  'speech boxes show the speaker portrait by id, then by name, and stay empty without art',
   { timeout: TEST_TIMEOUT_MS },
   () =>
     withBrowser(async (browser) => {
@@ -308,7 +308,7 @@ test(
           const img = slot.querySelector(':scope > .actor-portrait > img.actor-portrait-img');
           const own = slot.getBoundingClientRect();
           return {
-            label: slot.dataset.speakerLabel,
+            label: slot.dataset.speakerName,
             drawn: Boolean(img && img.complete && img.naturalWidth > 0),
             art: slot.querySelector(':scope > .actor-portrait')?.dataset.art || null,
             width: Math.round(own.width),

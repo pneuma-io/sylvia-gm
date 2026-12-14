@@ -6,8 +6,8 @@
    the Party panel's tokens and medals, the inspected character's plate, and the map's tokens.
    Markup that can show one carries data-portrait-actor="<actor id>"; the initials stay in it as
    the fallback and come back whenever there is no image. Speech boxes carry an empty
-   .speaker-portrait slot with the speaker's id (when known) and shown label; it is filled by id
-   first, then by label, and stays empty without art.
+   .speaker-portrait slot with the speaker's id (when known) and shown name; it is filled by id
+   first, then by name, and stays empty without art.
 
    The owner's campaign_portraits answers who in the campaign has art (art ids and frames, never
    images) and is asked again only when the cast changes. Each image is asked for once by its art id
@@ -127,7 +127,7 @@
   /** The art a slot should show: an actor token's, or a speech box's speaker's. */
   function slotArt(/** @type {HTMLElement} */ slot) {
     if (slot.dataset.portraitActor !== undefined) return artFor(slot.dataset.portraitActor);
-    return artForSpeaker(slot.dataset.speakerId || '', slot.dataset.speakerLabel || '');
+    return artForSpeaker(slot.dataset.speakerId || '', slot.dataset.speakerName || '');
   }
 
   /** Ask for an image once; show it wherever it is wanted when it comes. */
