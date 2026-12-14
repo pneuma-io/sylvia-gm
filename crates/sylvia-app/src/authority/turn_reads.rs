@@ -243,7 +243,7 @@ pub(super) fn character_update_options(store: &AuthorityStore, campaign_id: &str
     schema.insert("required".into(), Json::Array(required));
     let mut options = JsonMap::new();
     options.insert("character_update_schema".into(), Json::Object(schema));
-    options.insert("campaign_revision".into(), store.snapshot(campaign_id)?.state.revision.into());
+    options.insert("campaign_revision".into(), store.campaign_head(campaign_id)?.state.revision.into());
     Ok(options)
 }
 
