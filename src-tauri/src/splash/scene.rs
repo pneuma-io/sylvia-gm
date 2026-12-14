@@ -1518,36 +1518,67 @@ mod tests {
         scene.scene.as_ref().map(|s| s.scenes.shown.clone()).unwrap_or_default()
     }
 
-    #[test]
-    fn every_cast_renders_through_a_whole_pass_at_every_scaling() {
-        for (n, &display) in SCALINGS.iter().enumerate() {
-            let mut text = Stub { kind: 0, scale: display * ZOOM };
-            let mut scene = window_scene(display, n % 2 == 0, 101 + 7 * n as u64, &mut text);
-            // The first round of passes shows every cast once.
-            for pass in 0..CASTS.len() {
-                let start = pass as f64 * PASS_SECONDS;
-                if display == 1.0 {
-                    for k in 0..40 {
-                        frame(&mut scene, start + f64::from(k) * 0.25, true, &mut text);
-                    }
-                } else {
-                    for moment in MOMENTS {
-                        frame(&mut scene, start + moment, true, &mut text);
-                    }
-                }
-            }
-            let mut shown = shown_casts(&scene);
-            shown.sort_unstable();
-            shown.dedup();
-            assert_eq!(shown.len(), CASTS.len(), "not every cast came up at {display}");
-            // Reduced motion: nothing moves, but the party and the message still change.
-            let mut still = window_scene(display, n % 2 == 1, 202 + n as u64, &mut text);
-            for pass in 0..CASTS.len() {
-                for moment in [0.0, 4.0, 9.9] {
-                    frame(&mut still, pass as f64 * PASS_SECONDS + moment, false, &mut text);
-                }
+    /// Every cast through a whole pass at one display scaling, at the window's size for it,
+    /// moving and with reduced motion (nothing moves, but the party and the message still
+    /// change). Most of the time goes on making each cast's figures and table, so the
+    /// reduced-motion frames share the pass with the moving ones and the cast is made once; each
+    /// scaling is its own test so they run side by side.
+    fn every_cast_renders_through_a_whole_pass_at(n: usize) {
+        let display = SCALINGS[n];
+        let mut text = Stub { kind: 0, scale: display * ZOOM };
+        let mut scene = window_scene(display, n % 2 == 0, 101 + 7 * n as u64, &mut text);
+        let moving: Vec<f64> =
+            if display == 1.0 { (0..40).map(|k| f64::from(k) * 0.25).collect() } else { MOMENTS.to_vec() };
+        let mut moments: Vec<(f64, bool)> = moving.into_iter().map(|moment| (moment, true)).collect();
+        moments.extend([0.0, 4.0, 9.9].map(|moment| (moment, false)));
+        moments.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // The first round of passes shows every cast once.
+        for pass in 0..CASTS.len() {
+            for &(moment, motion) in &moments {
+                frame(&mut scene, pass as f64 * PASS_SECONDS + moment, motion, &mut text);
             }
         }
+        let mut shown = shown_casts(&scene);
+        shown.sort_unstable();
+        shown.dedup();
+        assert_eq!(shown.len(), CASTS.len(), "not every cast came up at {display}");
+    }
+
+    #[test]
+    fn every_cast_renders_at_100_percent_scaling() {
+        // One test below for each of SCALINGS.
+        assert_eq!(SCALINGS.len(), 7, "add a test for the new scaling");
+        every_cast_renders_through_a_whole_pass_at(0);
+    }
+
+    #[test]
+    fn every_cast_renders_at_125_percent_scaling() {
+        every_cast_renders_through_a_whole_pass_at(1);
+    }
+
+    #[test]
+    fn every_cast_renders_at_150_percent_scaling() {
+        every_cast_renders_through_a_whole_pass_at(2);
+    }
+
+    #[test]
+    fn every_cast_renders_at_175_percent_scaling() {
+        every_cast_renders_through_a_whole_pass_at(3);
+    }
+
+    #[test]
+    fn every_cast_renders_at_200_percent_scaling() {
+        every_cast_renders_through_a_whole_pass_at(4);
+    }
+
+    #[test]
+    fn every_cast_renders_at_250_percent_scaling() {
+        every_cast_renders_through_a_whole_pass_at(5);
+    }
+
+    #[test]
+    fn every_cast_renders_at_300_percent_scaling() {
+        every_cast_renders_through_a_whole_pass_at(6);
     }
 
     #[test]
