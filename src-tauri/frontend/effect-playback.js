@@ -22,6 +22,8 @@
   const VISUALS = ['motion', 'static', 'off'];
   /** The most elements one frame draws; particles go first when effects overlap. */
   const FRAME_BUDGET = 600;
+  /** The pause between one action's effects and the next when several arrive together. */
+  const RECORD_GAP_MS = 250;
 
   /** @param {unknown} value @param {number} minimum @param {number} maximum */
   function finite(value, minimum, maximum) {
@@ -267,6 +269,9 @@
       const received = now();
       const audioAnchor = !audio && unlocked && context ? context.currentTime : null;
       const ordered = records.slice().sort((a, b) => Number(a && a.revision) - Number(b && b.revision));
+      // Actions that arrive together (one beat of a GM response) play in order: each starts once
+      // the previous one's drawings have all arrived, without waiting for them to fade.
+      let offset = 0;
       for (const record of ordered) {
         if (
           !record ||
@@ -280,19 +285,16 @@
         actions.add(record.action_id);
         revision = record.revision;
         if (!Array.isArray(record.effects)) continue;
+        let arrived = -1;
         for (const raw of record.effects) {
           const effect = components.instance(raw);
           if (effect) {
-            addEffect(
-              `${record.action_id}:${effect.id}`,
-              effect,
-              received + effect.start_ms,
-              true,
-              audioAnchor,
-              effect.start_ms,
-            );
+            const start = offset + effect.start_ms;
+            addEffect(`${record.action_id}:${effect.id}`, effect, received + start, true, audioAnchor, start);
+            arrived = Math.max(arrived, start + components.lifetime(effect) - effect.duration_ms);
           }
         }
+        if (arrived >= 0) offset = arrived + RECORD_GAP_MS;
       }
       revision = Math.max(revision, recordRevision);
       return true;

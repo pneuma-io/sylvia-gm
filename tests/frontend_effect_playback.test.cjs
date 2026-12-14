@@ -68,6 +68,23 @@ test('uses every backend cue delay in a burst and never invents spacing', async 
   assert.deepEqual(muzzles.map((item) => item.start_ms), [1000, 1075, 1150]);
 });
 
+test('actions that arrive together play in order, each after the last one has arrived', async () => {
+  const h = harness();
+  h.player.enter('session:g1', 0);
+  await h.player.unlockAudio();
+  // One beat releases a move and then an attack; they arrive in either order.
+  h.player.ingest('session:g1', 2, [record('attack', 2, [shot(0)]), record('move', 1, [shot(0)])]);
+  const muzzles = h.player.snapshot().active.filter((item) => item.effect.style === 'muzzle');
+  // The first tracer arrives after its 100 ms travel; the next action starts 250 ms later.
+  assert.deepEqual(muzzles.map((item) => [item.id, item.start_ms]), [['move:s0.0', 1000], ['attack:s0.0', 1350]]);
+  h.timer.advance(400);
+  assert.deepEqual(h.played.filter((item) => waveform(item) === 'noise').map((item) => item.at), [1000, 1350]);
+  // An action that arrives on its own later starts when it arrives.
+  h.player.ingest('session:g1', 3, [record('later', 3, [shot(0)])]);
+  const later = h.player.snapshot().active.find((item) => item.id === 'later:s0.0');
+  assert.equal(later.start_ms, 1400);
+});
+
 test('deduplicates action refreshes without restarting visuals or sounds', async () => {
   const h = harness();
   h.player.enter('session:g1', 0);
