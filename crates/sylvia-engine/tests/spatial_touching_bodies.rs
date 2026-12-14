@@ -91,3 +91,67 @@ fn a_move_cut_short_at_a_reach_boundary_stops_within_a_touch_of_it() {
         assert_eq!(result["ends_inside"], json!(false), "ending at x {x}: {result}");
     }
 }
+
+#[test]
+fn a_reach_query_that_asks_for_points_gets_the_exit_point_on_the_boundary() {
+    let (start, destination, reactor) = ([13.0, 54.0, 0.0], [90.0, 54.0, 0.0], [10.0, 50.0, 0.0]);
+    let scene = scene(&[("mover", start), ("reactor", reactor)]);
+    let query = json!({"kind": "body_proximity", "map_id": "field", "moving_entity_id": "mover",
+                       "fixed_entity_id": "reactor", "destination": destination, "radius": 5});
+    let plain = resolve(&scene, query.clone());
+    let mut asked = query.clone();
+    asked["points"] = json!(true);
+    let with_points = resolve(&scene, asked);
+    // The same answer, with the points beside it.
+    for key in ["hit", "entry", "exit", "minimum_distance"] {
+        assert_eq!(plain[key], with_points[key], "{key}");
+    }
+    assert!(plain.get("exit_point").is_none(), "{plain}");
+    assert_eq!(with_points["entry_point"], json!(start), "{with_points}");
+    let exit = with_points["exit_point"].as_array().expect("an exit point");
+    let exit: Vec<f64> = exit.iter().map(|value| value.as_f64().unwrap()).collect();
+    let off = ((exit[0] - reactor[0]).hypot(exit[1] - reactor[1]) - 10.0).abs();
+    assert!(off <= 1e-12, "the exit point is {off:e} ft off the boundary");
+    assert_eq!(exit[1..], [54.0, 0.0]);
+    sylvia_engine::spatial::admit_spatial_result(&scene, &with_points).expect("the result admits");
+
+    // `points: false` is the plain query; a miss carries null points.
+    let mut unasked = query.clone();
+    unasked["points"] = json!(false);
+    assert_eq!(resolve(&scene, unasked), plain);
+    let far = self::scene(&[("mover", [13.0, 90.0, 0.0]), ("reactor", reactor)]);
+    let mut missed = query;
+    missed["destination"] = json!([90.0, 90.0, 0.0]);
+    missed["points"] = json!(true);
+    let missed = resolve(&far, missed);
+    assert_eq!((&missed["hit"], &missed["exit_point"]), (&json!(false), &Json::Null), "{missed}");
+    sylvia_engine::spatial::admit_spatial_result(&far, &missed).expect("the miss admits");
+}
+
+/// The Ruleset check of a `body_proximity` query whose `points` is `value` (YAML).
+fn proximity_findings(points: Option<&str>) -> Vec<String> {
+    let points = points.map(|value| format!("\n      points: {value}")).unwrap_or_default();
+    let text = format!(
+        "- spatial_query:\n    scene: state.spatial_scene\n    operation: body_proximity\n    query:\n      \
+         map_id: '{{map}}'\n      moving_entity_id: '{{mover}}'\n      fixed_entity_id: '{{reactor}}'\n      \
+         destination: '{{destination}}'\n      radius: 5{points}\n  store_as: _reach\n"
+    );
+    let effects = sylvia_base::yaml::load(&text, sylvia_base::yaml::Options::default())
+        .expect("YAML")
+        .to_data()
+        .expect("not recursive")
+        .expect("a list");
+    let sylvia_base::yaml::Data::List(effects) = effects else { panic!("a list") };
+    sylvia_engine::ruleset::validate_effects("reach", &effects).expect("checked").into_iter().collect()
+}
+
+#[test]
+fn a_ruleset_may_ask_a_reach_query_for_points() {
+    assert_eq!(proximity_findings(None), Vec::<String>::new());
+    assert_eq!(proximity_findings(Some("true")), Vec::<String>::new());
+    assert_eq!(proximity_findings(Some("false")), Vec::<String>::new());
+    assert_eq!(
+        proximity_findings(Some("'yes'")),
+        ["Tool 'reach': effect 0 spatial_query points must be true or false"]
+    );
+}

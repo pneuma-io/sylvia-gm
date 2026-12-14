@@ -83,7 +83,9 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "fixed_radius",
             "origin",
         ],
-        "body_proximity" => &["map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius"],
+        "body_proximity" => {
+            &["map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius", "points"]
+        }
         "sweep" => &[
             "map_id",
             "moving_entity_id",
@@ -220,6 +222,9 @@ pub(super) fn validate_spatial_query_effect(
     if operation == "circle_overlap" && !contains(query_pairs, "origin") {
         drop(&mut expected, "origin");
     }
+    if operation == "body_proximity" && !contains(query_pairs, "points") {
+        drop(&mut expected, "points");
+    }
     if operation == "circle_route" && !contains(query_pairs, "edge_costs") {
         drop(&mut expected, "edge_costs");
     }
@@ -336,6 +341,9 @@ pub(super) fn validate_spatial_query_effect(
                 if !text_nonempty(q(name)) {
                     errors.push(format!("{label} {name} must be text or a template"));
                 }
+            }
+            if contains(query_pairs, "points") && !matches!(q("points"), Some(Data::Bool(_))) {
+                errors.push(format!("{label} points must be true or false"));
             }
             let names: &[&str] =
                 if operation == "body_proximity" { &["radius"] } else { &["moving_radius", "fixed_radius"] };

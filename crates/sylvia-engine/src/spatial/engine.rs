@@ -1364,6 +1364,10 @@ fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         json!({"hit": hit, "entry": null, "exit": null, "minimum_distance": clean(minimum)}),
     );
     if !hit {
+        if query.get("points") == Some(&Json::Bool(true)) {
+            result.insert("entry_point".into(), Json::Null);
+            result.insert("exit_point".into(), Json::Null);
+        }
         return result;
     }
     let boundary = |mut outside: f64| {
@@ -1376,7 +1380,7 @@ fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
                 outside = midpoint;
             }
         }
-        clean(inside)
+        inside
     };
     let edge = |t: f64, at: f64| {
         if distance_squared(t).sqrt() <= radius + EPSILON {
@@ -1384,11 +1388,19 @@ fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         } else if minimum <= radius {
             boundary(t)
         } else {
-            clean(closest)
+            closest
         }
     };
-    result.insert("entry".into(), json!(edge(0.0, 0.0)));
-    result.insert("exit".into(), json!(edge(1.0, 1.0)));
+    let (entry, exit) = (edge(0.0, 0.0), edge(1.0, 1.0));
+    result.insert("entry".into(), json!(clean(entry)));
+    result.insert("exit".into(), json!(clean(exit)));
+    if query.get("points") == Some(&Json::Bool(true)) {
+        // The points themselves, from the unrounded fractions: start + move x the rounded fraction
+        // can land about 1e-12 of the move's length off the boundary (#987).
+        let point = |t: f64| clean_point(&[0, 1, 2].map(|i| origin[i] + delta[i] * t));
+        result.insert("entry_point".into(), point(entry));
+        result.insert("exit_point".into(), point(exit));
+    }
     result
 }
 
