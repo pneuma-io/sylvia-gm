@@ -1,4 +1,4 @@
-// Ready-made portraits on the page (#974): the Party panel's tokens, the inspected character's plate and the map's
+// Ready-made portraits on the page: the Party panel's tokens, the inspected character's plate and the map's
 // tokens show a character's portrait when the owner names one, framed as the catalogue says, and keep their
 // initials otherwise: no art, no portraits command, an image the owner can't give, or one the browser can't draw.
 // Who has art is asked once per cast and each image once per art id. The SRD Lite combat projection in the

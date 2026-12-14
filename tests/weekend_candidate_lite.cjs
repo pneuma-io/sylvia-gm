@@ -26,7 +26,8 @@ test('actual Lite panels, Settings, separate drafts and reopen at desktop and ph
         if (!privateMode) return route.continue();
         const response = await route.fetch({ url: backend + url.pathname + url.search,
           headers: { ...await request.allHeaders(), host: url.host }, maxRetries: 0, maxRedirects: 0 });
-        await route.fulfill({ response });
+        // A request the page has given up on (a reload, or the page closing) can no longer be answered.
+        await route.fulfill({ response }).catch(error => { if (!/already handled/i.test(error.message)) throw error; });
       });
       try {
         await page.goto(origin + '/app.html');

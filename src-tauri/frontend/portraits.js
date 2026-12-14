@@ -23,6 +23,9 @@
   /** @type {Known} */
   let known = { key: null, campaignId: null, actors: {}, speakers: {}, art: {} };
   let requestNumber = 0;
+  /** Answers already read, by campaign and cast: going back to a view asks nothing again. @type {Map<string, Known>} */
+  const answers = new Map();
+  const ANSWERS_KEPT = 16;
   /** @type {() => any} */
   let bridgeOf = () => null;
   /** Each art id's image: a data URL, or null when there is none to show. @type {Map<string, string | null>} */
@@ -64,6 +67,12 @@
       return;
     }
     const request = ++requestNumber;
+    const kept = key ? answers.get(key) : undefined;
+    if (kept) {
+      known = kept;
+      fill(document);
+      return;
+    }
     // Another campaign's portraits never show while this one's are read.
     known =
       campaignId === known.campaignId ? { ...known, key } : { key, campaignId, actors: {}, speakers: {}, art: {} };
@@ -83,13 +92,19 @@
     if (request !== requestNumber) return;
     const record = (/** @type {unknown} */ value) =>
       value && typeof value === 'object' && !Array.isArray(value) ? /** @type {Record<string, any>} */ (value) : {};
+    const answered = answer?.campaign_id === campaignId;
     known = {
       key,
       campaignId,
-      actors: answer?.campaign_id === campaignId ? record(answer.actors) : {},
-      speakers: answer?.campaign_id === campaignId ? record(answer.speakers) : {},
-      art: answer?.campaign_id === campaignId ? record(answer.art) : {},
+      actors: answered ? record(answer?.actors) : {},
+      speakers: answered ? record(answer?.speakers) : {},
+      art: answered ? record(answer?.art) : {},
     };
+    // A failed read is asked again next time; an answer is kept.
+    if (answered && key) {
+      answers.set(key, known);
+      if (answers.size > ANSWERS_KEPT) answers.delete(answers.keys().next().value ?? '');
+    }
     fill(document);
   }
 
