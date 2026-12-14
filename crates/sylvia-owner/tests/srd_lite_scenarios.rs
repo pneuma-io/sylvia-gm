@@ -277,7 +277,7 @@ fn a_ready_party_fight_starts_and_the_bard_dodges() {
                     "second_surprised": false, "tie_winner": "first",
                     "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                                  body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
-                tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+                tool("take_dodge_action", json!({"actor": "neri"})),
                 {"kind": "narration", "text": "Neri keeps her guard up."}
             ],
             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]
@@ -501,7 +501,7 @@ fn walls_without_occupies_cells_or_metadata_start_the_fight() {
                 walled_fight(vec![yard_wall("yard-facade-west", [0.0, 14.0, 0.0], [10.0, 15.0, 12.0]),
                                   yard_wall("yard-facade-east", [40.0, 14.0, 0.0], [50.0, 15.0, 12.0])],
                              vec![zone]),
-                tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+                tool("take_dodge_action", json!({"actor": "neri"})),
                 {"kind": "narration", "text": "Neri keeps her guard up between the walls."}
             ],
             "expect": [
@@ -1085,7 +1085,7 @@ fn fissure_fight(after: Vec<J>, expect: J, id: &str) -> JsonMap {
             json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
                    "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
         ),
-        tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+        tool("take_dodge_action", json!({"actor": "neri"})),
     ];
     replies.extend(after);
     replies.push(json!({"kind": "narration", "text": "The ground gives way under the wolf."}));
@@ -1161,7 +1161,7 @@ fn wolf_turn_at(id: &str, at: [f64; 3], after: Vec<J>, rolls: Vec<J>, expect: J)
             "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                          body("wolf-1", at, "beast")])]}),
         ),
-        tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+        tool("take_dodge_action", json!({"actor": "neri"})),
         tool("end_combat_turn", json!({})),
     ];
     replies.extend(after);
@@ -1443,7 +1443,7 @@ fn witnesses_are_every_other_creature_that_sees_the_target() {
                 "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                              body("bram", [0.0, 10.0, 0.0], "humanoid"),
                                              body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
-            tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+            tool("take_dodge_action", json!({"actor": "neri"})),
             tool("end_combat_turn", json!({})),
             wolf_bites(json!({})),
             tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
@@ -1872,7 +1872,7 @@ fn a_combat_map_attack_uses_the_measured_distance_and_sight() {
                     "second_surprised": false, "tie_winner": "first",
                     "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                                  body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
-                tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+                tool("take_dodge_action", json!({"actor": "neri"})),
                 tool("end_combat_turn", json!({})),
                 tool("end_combat_turn", json!({})),
                 {"kind": "narration", "text": "The wolf circles, wary. Your move, Neri."}
@@ -1947,7 +1947,7 @@ fn a_queued_combat_map_attack_measures_when_it_runs() {
                     "second_surprised": false, "tie_winner": "first",
                     "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                                  body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
-                tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+                tool("take_dodge_action", json!({"actor": "neri"})),
                 tool("end_combat_turn", json!({})),
                 tool("end_combat_turn", json!({})),
                 {"kind": "narration", "text": "The wolf circles, wary. Your move, Neri."}
@@ -1990,7 +1990,7 @@ fn a_confirmed_combat_map_attack_commits() {
                     "second_surprised": false, "tie_winner": "first",
                     "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                                  body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
-                tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+                tool("take_dodge_action", json!({"actor": "neri"})),
                 tool("end_combat_turn", json!({})),
                 tool("end_combat_turn", json!({})),
                 {"kind": "narration", "text": "The wolf circles, wary. Your move, Neri."}
@@ -2294,7 +2294,7 @@ fn cleric_fight(id: &str, rolls: Vec<J>, after: Vec<J>) -> JsonMap {
             "second_surprised": false, "tie_winner": "first",
             "combat_scenes": [field(vec![body("oren", [0.0, 0.0, 0.0], "humanoid"),
                                          body("wolf-1", [25.0, 0.0, 0.0], "beast")])]})),
-            tool("take_dodge_action", json!({"actor": "oren", "actor_state": "oren"})),
+            tool("take_dodge_action", json!({"actor": "oren"})),
             tool("end_combat_turn", json!({})),
             tool("end_combat_turn", json!({})),
             {"kind": "narration", "text": "The wolf circles; Oren raises his holy symbol."}
@@ -2792,5 +2792,304 @@ fn follow_up_spell_tools_take_a_spells_alias() {
         "rolls": [],
         "steps": steps
     }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A standard action for the wolf, named by its entity ID.
+fn wolf_takes(action: &str, extra: J) -> J {
+    let mut arguments = json!({"actor": "wolf-1"});
+    for (key, value) in extra.as_object().unwrap() {
+        arguments[key] = value.clone();
+    }
+    tool(action, arguments)
+}
+
+/// The GM ends the active creature's turn.
+fn ends_the_turn() -> J {
+    tool("end_combat_turn", json!({}))
+}
+
+/// `reply`, checking first which operations the GM is offered at that point.
+fn offered(mut reply: J, available: &[&str], withheld: &[&str]) -> J {
+    reply["expect_request"] = json!({"available_tools": available, "unavailable_tools": withheld});
+    reply
+}
+
+/// [`wolf_turn_at`] with the wolf prepared by `prepare` instead of the plain wolf.
+fn prepared_wolf_turn(id: &str, prepare: J, wolf_x: f64, after: Vec<J>, rolls: Vec<J>, expect: J) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut replies = vec![
+        prepare,
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [wolf_x, 0.0, 0.0], "beast")])]}),
+        ),
+        tool("take_dodge_action", json!({"actor": "neri"})),
+        tool("end_combat_turn", json!({})),
+    ];
+    replies.extend(after);
+    replies.push(json!({"kind": "narration", "text": "The wolf acts."}));
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id, "description": "The wolf takes a standard action on its own turn.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": all_rolls,
+        "steps": [{"kind": "gm_turn", "message": "I wait for the wolf.", "replies": replies, "expect": expect}]
+    }))
+}
+
+/// The wolf beside the bard Disengages and moves away: its turn stays open for the move, her
+/// Opportunity Attack is never offered, so the move completes with nothing pending and her
+/// Reaction unspent; then the GM ends its turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monster_disengages_and_moves_away_unopposed() {
+    let result = prepared_wolf_turn(
+        "monster-disengages",
+        wolf(),
+        5.0,
+        vec![
+            hostile("neri", "wolf-1"),
+            wolf_takes("take_disengage_action", json!({})),
+            wolf_moves_to(30.0),
+            ends_the_turn(),
+        ],
+        vec![],
+        json!([
+            {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [6, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [7, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+             "equals": [30.0, 0.0, 0.0]},
+            {"subject": "state", "path": [ENTITIES, "neri", "reaction_available"], "equals": true}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf Dashes and runs 55 ft, past its 40 ft Speed; then the GM ends its turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monster_dashes() {
+    let result = prepared_wolf_turn(
+        "monster-dashes",
+        wolf(),
+        30.0,
+        vec![
+            wolf_takes("dash_combat_action", json!({})),
+            tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [30, -55, 0]})),
+            ends_the_turn(),
+        ],
+        vec![],
+        json!([
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+             "equals": [30.0, -55.0, 0.0]}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf's Bite spends its action, so Disengage, Dash and Hide are no longer offered. Its
+/// stat block grants Hide as a Bonus Action, so its turn stays open and that is still offered.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monster_that_has_attacked_cannot_disengage() {
+    let mut sly = wolf();
+    sly["arguments"]["bonus_actions"] = json!(["hide"]);
+    let result = prepared_wolf_turn(
+        "monster-attacked-disengage",
+        sly,
+        5.0,
+        vec![
+            wolf_bites(json!({})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            offered(
+                ends_the_turn(),
+                &["spend_srd_bonus_action", "end_combat_turn"],
+                &["take_disengage_action", "dash_combat_action", "hide_srd_action"],
+            ),
+        ],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 20, "value": 14}),
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [6, "result", "status"], "equals": "action_committed"}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Whose turn it is decides who may Dash: the wolf can't Dash on the companion bard's turn, and
+/// the bard can't Dash on the wolf's. Each refusal names `actor`.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn only_the_creature_whose_turn_it_is_can_dash() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let refused = |index: usize| {
+        json!([
+            {"subject": "tool_results", "path": [index, "result", "reason"],
+             "equals": "Only the active combatant can Dash. Check input 'actor'."},
+            {"subject": "tool_results", "path": [index, "result", "validation", "field_paths"],
+             "equals": ["actor"]}
+        ])
+    };
+    let on_the_bards_turn = play(json!({
+        "id": "monster-dash-wrong-turn", "description": "The GM has the wolf Dash on the bard's turn.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [{"kind": "gm_turn", "message": "The wolf bolts.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+            wolf_takes("dash_combat_action", json!({})),
+            ends_the_fight(),
+            {"kind": "narration", "text": "The wolf waits its turn."}
+        ], "expect": refused(2)}]
+    }));
+    assert!(passed(&on_the_bards_turn), "{}", serde_json::to_string_pretty(&on_the_bards_turn).unwrap());
+    let on_the_wolfs_turn = prepared_wolf_turn(
+        "character-dash-wrong-turn",
+        wolf(),
+        30.0,
+        vec![tool("dash_combat_action", json!({"actor": "neri"})), ends_the_turn()],
+        vec![],
+        refused(4),
+    );
+    assert!(passed(&on_the_wolfs_turn), "{}", serde_json::to_string_pretty(&on_the_wolfs_turn).unwrap());
+}
+
+/// A creature the campaign holds no state for is refused naming `actor`.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_unknown_actor_is_refused_naming_its_field() {
+    let result = prepared_wolf_turn(
+        "monster-dash-unknown",
+        wolf(),
+        30.0,
+        vec![tool("dash_combat_action", json!({"actor": "wolf-9"})), ends_the_turn()],
+        vec![],
+        json!([
+            {"subject": "tool_results", "path": [4, "result", "reason"],
+             "equals": "This campaign has no saved game statistics for 'wolf-9'. This action only works on creatures and objects in the campaign's game state. Choose one that is listed there, add the missing one first if a tool for that is offered, or narrate the outcome without this action. Check input 'actor'."},
+            {"subject": "tool_results", "path": [4, "result", "validation", "field_paths"], "equals": ["actor"]}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf Hides with its recorded Stealth +4 (its Dexterity alone gives +2): 11 + 4 meets
+/// DC 15, and the check total is kept for a later Search.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monster_hides_with_its_recorded_stealth() {
+    let mut stealthy = wolf();
+    stealthy["arguments"]["skill_checks"] =
+        json!([{"skill": "perception", "modifier": 5}, {"skill": "stealth", "modifier": 4}]);
+    let result = prepared_wolf_turn(
+        "monster-hides",
+        stealthy,
+        30.0,
+        vec![wolf_takes(
+            "hide_srd_action",
+            json!({"heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
+                   "enemy_within_5_feet": false, "circumstantial_modifier": 0,
+                   "advantage": false, "disadvantage": false}),
+        )],
+        vec![json!({"sides": 20, "value": 11})],
+        json!([
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "hidden_check_total"], "equals": 15}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A wolf whose stat block grants Disengage as a Bonus Action (as Nimble Escape does) spends its
+/// Bonus Action on Disengage, still Bites with its action, then moves away from the bard with no
+/// Opportunity Attack.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bonus_action_disengage_leaves_the_action_for_an_attack() {
+    let mut nimble = wolf();
+    nimble["arguments"]["bonus_actions"] = json!(["disengage", "hide"]);
+    let result = prepared_wolf_turn(
+        "monster-bonus-disengage",
+        nimble,
+        5.0,
+        vec![
+            hostile("neri", "wolf-1"),
+            wolf_takes("spend_srd_bonus_action", json!({"bonus_action": "disengage"})),
+            wolf_bites(json!({})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            wolf_moves_to(30.0),
+            ends_the_turn(),
+        ],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 20, "value": 14}),
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [7, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [8, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 2},
+            {"subject": "state", "path": [ENTITIES, "neri", "reaction_available"], "equals": true},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+             "equals": [30.0, 0.0, 0.0]}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A wolf whose Bonus Actions include Hide spends its Bonus Action on Hide: the same Stealth check
+/// as the Hide action. Its action is still offered and its Bonus Action no longer is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bonus_action_hide_keeps_the_action() {
+    let mut nimble = wolf();
+    nimble["arguments"]["bonus_actions"] = json!(["disengage", "hide"]);
+    nimble["arguments"]["skill_checks"] =
+        json!([{"skill": "perception", "modifier": 5}, {"skill": "stealth", "modifier": 4}]);
+    let result = prepared_wolf_turn(
+        "monster-bonus-hide",
+        nimble,
+        30.0,
+        vec![
+            wolf_takes(
+                "spend_srd_bonus_action",
+                json!({"bonus_action": "hide", "heavily_obscured": true, "cover": "none",
+                       "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false}),
+            ),
+            offered(
+                ends_the_turn(),
+                &["take_dodge_action", "dash_combat_action"],
+                &["spend_srd_bonus_action"],
+            ),
+        ],
+        vec![json!({"sides": 20, "value": 11})],
+        json!([
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "hidden_check_total"], "equals": 15},
+            {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"}
+        ]),
+    );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

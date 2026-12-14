@@ -40529,6 +40529,10 @@ tools:
         field: creature_id.challenge_rating_eighths
         value: challenge_rating_eighths
       condition: challenge_rating_eighths != null
+    - set:
+        field: creature_id.available_bonus_actions
+        value: bonus_actions
+      condition: bonus_actions != null
     - call: record_srd_creature_skill_checks
       params:
         target_state: '{creature_id}'
@@ -41233,6 +41237,17 @@ tools:
       minimum: 0
       maximum: 1000
       description: Copy actual native Flying Speed from the source; zero if none.
+    - name: bonus_actions
+      type: array
+      required: false
+      items:
+        type: string
+        minLength: 1
+      unique_items: true
+      max_items: 12
+      description: 'The Bonus Actions the stat block lists, one short name each, spent with spend_srd_bonus_action.
+        Give dash, disengage or hide for one that lets the creature take that action as a Bonus Action (Nimble
+        Escape gives disengage and hide). Omit when it lists none.'
     - name: skill_proficiencies
       type: array
       required: false
@@ -47970,17 +47985,263 @@ tools:
       type: boolean
       required: false
       default: false
+  read_srd_character_sheet:
+    description: A Player Character's sheet, for a tool whose actor is the character's creature state.
+      Exports _character_sheet.
+    effects:
+    - set:
+        field: _character_sheet
+        value: sheet
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: sheet
+      resolve: participant
+  measure_srd_creature_check:
+    description: A creature's check modifier from its recorded statistics. Its recorded modifier for the
+      skill wins; otherwise its ability modifier, adding its recorded Proficiency Bonus when it is proficient
+      in the skill. Exports _creature_check_modifier (null when neither is recorded) and _creature_check_proficient.
+    effects:
+    - set:
+        field: _creature_skill_abilities
+        value:
+          acrobatics: '''dexterity'''
+          animal_handling: '''wisdom'''
+          arcana: '''intelligence'''
+          athletics: '''strength'''
+          deception: '''charisma'''
+          history: '''intelligence'''
+          insight: '''wisdom'''
+          intimidation: '''charisma'''
+          investigation: '''intelligence'''
+          medicine: '''wisdom'''
+          nature: '''intelligence'''
+          perception: '''wisdom'''
+          performance: '''charisma'''
+          persuasion: '''charisma'''
+          religion: '''intelligence'''
+          sleight_of_hand: '''dexterity'''
+          stealth: '''dexterity'''
+          survival: '''wisdom'''
+    - set:
+        field: _creature_check_ability
+        value: ability
+    - set:
+        field: _creature_check_ability
+        value: _creature_skill_abilities[skill]
+      condition: ability == null and skill != null and skill in _creature_skill_abilities
+    - set:
+        field: _creature_check_plain
+        value: null
+    - set:
+        field: _creature_check_plain
+        value: (subject_state.ability_scores[_creature_check_ability] - 10) // 2
+      condition: _creature_check_ability != null and subject_state.ability_scores != null and subject_state.ability_scores[_creature_check_ability]
+        != null
+    - set:
+        field: _creature_check_proficient
+        value: skill != null and subject_state.skill_proficiencies != null and skill in subject_state.skill_proficiencies
+    - set:
+        field: _creature_check_modifier
+        value: _creature_check_plain
+    - set:
+        field: _creature_check_modifier
+        value: _creature_check_plain + subject_state.proficiency_bonus
+      condition: _creature_check_proficient == true and _creature_check_plain != null and subject_state.proficiency_bonus
+        != null
+    - condition: skill != null and subject_state.skill_check_modifiers != null and skill in subject_state.skill_check_modifiers
+        and subject_state.skill_check_modifiers[skill] != null
+      on_true:
+      - set:
+          field: _creature_check_proficient
+          value: true
+        condition: _creature_check_plain != null and subject_state.skill_check_modifiers[skill] > _creature_check_plain
+      - set:
+          field: _creature_check_modifier
+          value: subject_state.skill_check_modifiers[skill]
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject_state
+      resolve: entity
+    - name: skill
+      required: false
+    - name: ability
+      required: false
+  apply_srd_disengage:
+    description: The Disengage effect, for the Disengage action and for a Bonus Action that grants Disengage.
+    effects:
+    - set:
+        field: combat.disengaged_actor
+        value: _actor_state_id
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  resolve_srd_hide:
+    description: The Hide check (DC 15 Dexterity (Stealth)) and its result, for the Hide action and for
+      a Bonus Action that grants Hide. Spends the action when spend_action is true.
+    pre_conditions:
+    - condition: heavily_obscured == true or cover == 'three_quarters' or cover == 'total'
+      error: Hide requires Heavy Obscurement, Three-Quarters Cover, or Total Cover.
+    effects:
+    - set:
+        field: _creature_check_modifier
+        value: null
+    - set:
+        field: _creature_check_proficient
+        value: false
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor_state.name
+    - condition: actor_state.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_state_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_state_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+    - call: validate_srd_hide_divination_enemies
+      params:
+        actor_state: '{_actor_state_id}'
+        enemy_states: '{enemy_states}'
+        outside_enemy_line_of_sight: '{outside_enemy_line_of_sight}'
+        enemy_within_5_feet: '{enemy_within_5_feet}'
+    - set:
+        field: _hide_proficiency
+        value: '''none'''
+    - set:
+        field: _hide_proficiency
+        value: '''normal'''
+      condition: _actor_sheet_id != null and _actor_sheet.data.skill_proficiencies != null and 'stealth'
+        in _actor_sheet.data.skill_proficiencies
+    - condition: spend_action == true
+      on_true:
+      - call: spend_srd_action
+        params:
+          magic_action: false
+          control_action_kind: hide
+      - set:
+          field: combat.action_taken
+          value: '''hide'''
+    - set:
+        field: _action_ability
+        value: '''dexterity'''
+    - set:
+        field: _action_skill
+        value: '''stealth'''
+    - condition: _actor_sheet_id == null
+      on_true:
+      - call: measure_srd_creature_check
+        params:
+          subject_state: '{_actor_state_id}'
+          skill: stealth
+          ability: dexterity
+        export_context:
+          _creature_check_modifier: _creature_check_modifier
+          _creature_check_proficient: _creature_check_proficient
+      - require:
+          condition: _creature_check_modifier != null
+          error: Record this creature's ability scores, or its modifier for this skill with record_srd_creature_skill_checks,
+            before this check.
+    - call: d20_test
+      params:
+        actor: '{_actor_sheet_id}'
+        ability_modifier: '{_creature_check_modifier}'
+        proficiency_bonus: 0
+        actor_state: '{_actor_state_id}'
+        ability: dexterity
+        skill: stealth
+        kind: ability_check
+        proficiency_factor: '{_hide_proficiency}'
+        circumstantial_modifier: '{circumstantial_modifier}'
+        target_number: 15
+        advantage: '{advantage}'
+        disadvantage: '{disadvantage}'
+        forego_save: false
+      export_context:
+        _d20_total: _adjusted_total
+        _d20_outcome: _outcome
+        _outcome: _outcome
+        _d20_test: _d20_test
+        _adjusted_total: _adjusted_total
+        _combined_modifier: _combined_modifier
+        _card_title: _card_title
+        _save_foregone: _save_foregone
+        _automatic_failure_reason: _automatic_failure_reason
+        _ability_modifier: _ability_modifier
+        _proficiency_modifier: _proficiency_modifier
+        _exhaustion_penalty: _exhaustion_penalty
+        _guidance_bonus: _guidance_bonus
+        _lasting_d20_modifier: _lasting_d20_modifier
+        _test_kind: _test_kind
+        _check_ability: _check_ability
+        _check_tool: _check_tool
+        _target_number: _target_number
+    - set:
+        field: _success
+        value: _d20_outcome == 'success'
+    - call: apply_srd_condition
+      params:
+        target: '{_actor_state_id}'
+        condition: invisible
+        known_spell_effect: '{known_spell_effect}'
+      condition: _success == true
+    - set:
+        field: actor_state.hidden
+        value: true
+      condition: _success == true
+    - set:
+        field: actor_state.hidden_check_total
+        value: _d20_total
+      condition: _success == true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: spend_action
+      type: boolean
+    - name: heavily_obscured
+      type: boolean
+    - name: cover
+      type: enum
+      enum_values:
+      - none
+      - three_quarters
+      - total
+    - param_outside_enemy_line_of_sight_acabc0b9623c488b
+    - param_enemy_within_5_feet_d4ad3b486715dc21
+    - param_circumstantial_modifier_cace8f21d2bc2c8b
+    - param_advantage_1bc980e86d23955c
+    - param_disadvantage_55ed3fc7c0f2b749
+    - name: enemy_states
+      type: entity_id_list
+      required: false
+      resolve: entity_list
+      max_items: 64
+    - param_known_spell_effect_c456f907323fe8b9
   dash_combat_action:
     description: Spend the turn's action to gain extra ordinary movement equal to effective Speed.
     pre_conditions:
-    - condition: actor.validation_status == 'validated'
-      error: A quarantined Player Character cannot Dash.
     - condition: combat.turn_active == true
       error: Dash requires an active combat turn.
-    - condition: actor.participant_id == combat.active_actor
-      error: Only the active combatant can Dash.
-    - condition: combat.encounter_active != true or actor.participant_id == combat.current_actor
-      error: Only the scheduled encounter combatant can Dash.
+    - condition: _actor_id == combat.active_actor
+      error: Only the active combatant can Dash. Check input 'actor'.
+    - condition: combat.encounter_active != true or _actor_id == combat.current_actor
+      error: Only the scheduled encounter combatant can Dash. Check input 'actor'.
     - condition: combat.action_available == true
       error: The combat action for this turn has already been spent.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -47992,6 +48253,28 @@ tools:
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
     effects:
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+      - require:
+          condition: _actor_sheet.validation_status == 'validated'
+          error: A quarantined Player Character cannot Dash.
     - call: apply_srd_dash
       params:
         actor_state: '{_actor_state_id}'
@@ -48040,29 +48323,40 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Movement remaining (feet)
           value:
             path: context._movement_remaining_after
         details: []
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - param_time_stop_state_ffde41c75687f2dd
     - param_lasting_state_7bff8d20c3cf7d0f
   spend_srd_bonus_action:
     description: Spend the active creature's one Bonus Action on an option granted by its canonical artifact
       state.
     pre_conditions:
-    - condition: actor.validation_status == 'validated'
-      error: A quarantined Player Character cannot take a Bonus Action.
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: A Bonus Action can be spent only by the active creature on its turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: A Bonus Action can be spent only by the active creature on its turn. Check input 'actor'.
     - condition: actor_state.bonus_action_available == true
       error: The creature has already spent its Bonus Action this turn.
     - condition: bonus_action in actor_state.available_bonus_actions
       error: The creature's canonical artifact does not grant that Bonus Action. Check input 'bonus_action'.
+    - condition: bonus_action != 'hide' or heavily_obscured != null
+      error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'heavily_obscured'.
+    - condition: bonus_action != 'hide' or cover != null
+      error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'cover'.
+    - condition: bonus_action != 'hide' or outside_enemy_line_of_sight != null
+      error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'outside_enemy_line_of_sight'.
+    - condition: bonus_action != 'hide' or enemy_within_5_feet != null
+      error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'enemy_within_5_feet'.
+    - condition: bonus_action != 'hide' or heavily_obscured == true or cover == 'three_quarters' or cover
+        == 'total'
+      error: Hide requires Heavy Obscurement, Three-Quarters Cover, or Total Cover.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
         or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
         in actor_state.conditions)
@@ -48074,10 +48368,55 @@ tools:
     - condition: actor_state.magic_jar_role == null or actor_state.magic_jar_role == 'possessed'
       error: This actual soul or catatonic body cannot move, react or take a Bonus Action.
     effects:
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+      - require:
+          condition: _actor_sheet.validation_status == 'validated'
+          error: A quarantined Player Character cannot take a Bonus Action.
     - call: consume_srd_bonus_action
       params:
         actor_state: '{_actor_state_id}'
         bonus_action: '{bonus_action}'
+    - call: apply_srd_dash
+      params:
+        actor_state: '{_actor_state_id}'
+      condition: bonus_action == 'dash'
+    - call: apply_srd_disengage
+      params:
+        actor_state: '{_actor_state_id}'
+      condition: bonus_action == 'disengage'
+    - call: resolve_srd_hide
+      params:
+        actor_state: '{_actor_state_id}'
+        spend_action: false
+        heavily_obscured: '{heavily_obscured}'
+        cover: '{cover}'
+        enemy_states: '{enemy_states}'
+        outside_enemy_line_of_sight: '{outside_enemy_line_of_sight}'
+        enemy_within_5_feet: '{enemy_within_5_feet}'
+        circumstantial_modifier: '{circumstantial_modifier}'
+        advantage: '{advantage}'
+        disadvantage: '{disadvantage}'
+        known_spell_effect: '{known_spell_effect}'
+      export_context: '*'
+      condition: bonus_action == 'hide'
     - set:
         field: time_stop_state.time_stop_source.spell_action_active
         value: false
@@ -48097,15 +48436,61 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Effect
           value: Bonus Action spent; ability effects resolved separately
+        - label: Hide
+          value:
+            path: context._d20_outcome
+            labels:
+              success: Hidden
+              failure: Not hidden
+          optional: true
         details: []
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - name: bonus_action
+    - name: heavily_obscured
+      type: boolean
+      required: false
+      description: For a Bonus Action that grants Hide, whether the creature is Heavily Obscured.
+    - name: cover
+      type: enum
+      required: false
+      enum_values:
+      - none
+      - three_quarters
+      - total
+      description: For a Bonus Action that grants Hide, the creature's cover.
+    - name: outside_enemy_line_of_sight
+      type: boolean
+      required: false
+      description: For a Bonus Action that grants Hide, whether the creature is outside every enemy's line
+        of sight.
+    - name: enemy_within_5_feet
+      type: boolean
+      required: false
+      description: For a Bonus Action that grants Hide, whether an enemy is within 5 feet of it.
+    - name: enemy_states
+      type: entity_id_list
+      required: false
+      resolve: entity_list
+      max_items: 64
+    - name: circumstantial_modifier
+      type: integer
+      required: false
+      default: 0
+    - name: advantage
+      type: boolean
+      required: false
+      default: false
+    - name: disadvantage
+      type: boolean
+      required: false
+      default: false
+    - param_known_spell_effect_c456f907323fe8b9
     - param_time_stop_state_ffde41c75687f2dd
   consume_srd_reaction:
     pre_conditions:
@@ -51256,7 +51641,7 @@ tools:
     - condition: combat.turn_active == true
       error: An active combat turn is required.
     - condition: combat.active_actor == _actor_state_id
-      error: Only the active creature can attempt to escape a Grapple.
+      error: Only the active creature can attempt to escape a Grapple. Check input 'actor'.
     - condition: combat.action_available == true
       error: The active creature has already spent its Action.
     - condition: actor_state.is_alive == true
@@ -51268,6 +51653,31 @@ tools:
     - condition: actor_state.grapple_escape_dc >= 1
       error: The Grapple has no authoritative escape DC.
     effects:
+    - set:
+        field: _creature_check_modifier
+        value: null
+    - set:
+        field: _creature_check_proficient
+        value: false
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
     - set:
         field: _hand_escape_id
         value: hand_force_id
@@ -51315,10 +51725,26 @@ tools:
     - set:
         field: _escape_proficiency
         value: normal
-      condition: _escape_skill in actor.data.skill_proficiencies
+      condition: _actor_sheet_id != null and _escape_skill in _actor_sheet.data.skill_proficiencies
+    - condition: _actor_sheet_id == null
+      on_true:
+      - call: measure_srd_creature_check
+        params:
+          subject_state: '{_actor_state_id}'
+          skill: '{_escape_skill}'
+          ability: '{ability}'
+        export_context:
+          _creature_check_modifier: _creature_check_modifier
+          _creature_check_proficient: _creature_check_proficient
+      - require:
+          condition: _creature_check_modifier != null
+          error: Record this creature's ability scores, or its modifier for this skill with record_srd_creature_skill_checks,
+            before this check.
     - call: d20_test
       params:
-        actor: '{_actor_id}'
+        actor: '{_actor_sheet_id}'
+        ability_modifier: '{_creature_check_modifier}'
+        proficiency_bonus: 0
         actor_state: '{_actor_state_id}'
         ability: '{ability}'
         skill: '{_escape_skill}'
@@ -51401,7 +51827,7 @@ tools:
           emphasis: true
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
         - label: DC
           value:
             path: context._escape_dc
@@ -51437,8 +51863,8 @@ tools:
             path: context._lasting_d20_modifier
           omit_zero: true
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - name: ability
       type: enum
       enum_values:
@@ -51456,10 +51882,10 @@ tools:
     description: Spend the turn's action to impose attack Disadvantage and gain Dexterity-save Advantage
       until the start of the creature's next turn.
     pre_conditions:
-    - condition: actor.validation_status == 'validated'
-      error: A quarantined Player Character cannot Dodge.
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Only the active creature can take the Dodge action.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Only the active creature can take the Dodge action. Check input 'actor'.
     - condition: combat.action_available == true
       error: The combat action for this turn has already been spent.
     - condition: actor_state.speed - actor_state.exhaustion_level * 5 > 0 and (actor_state.spell_speed_reduction
@@ -51470,6 +51896,28 @@ tools:
         in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious' in actor_state.conditions)
       error: The creature cannot benefit from Dodge while incapacitated or while its Speed is 0.
     effects:
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+      - require:
+          condition: _actor_sheet.validation_status == 'validated'
+          error: A quarantined Player Character cannot Dodge.
     - set:
         field: actor_state.dodging
         value: true
@@ -51509,7 +51957,7 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Effect
           value: Dodging until the start of the next turn
@@ -51519,8 +51967,8 @@ tools:
         - label: Ends early
           value: Incapacitation or Speed reduced to 0 removes the benefit
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - param_time_stop_state_ffde41c75687f2dd
     - param_lasting_state_f791c68f01bb49c8
     - param_known_spell_effect_c456f907323fe8b9
@@ -51528,10 +51976,10 @@ tools:
     description: Spend the turn's action so the creature's movement does not provoke Opportunity Attacks
       for the rest of this turn.
     pre_conditions:
-    - condition: actor.validation_status == 'validated'
-      error: A quarantined Player Character cannot Disengage.
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Only the active creature can take the Disengage action.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Only the active creature can take the Disengage action. Check input 'actor'.
     - condition: combat.action_available == true
       error: The combat action for this turn has already been spent.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -51540,8 +51988,30 @@ tools:
       error: The creature cannot take the Disengage action while incapacitated.
     effects:
     - set:
-        field: combat.disengaged_actor
-        value: actor.participant_id
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+      - require:
+          condition: _actor_sheet.validation_status == 'validated'
+          error: A quarantined Player Character cannot Disengage.
+    - call: apply_srd_disengage
+      params:
+        actor_state: '{_actor_state_id}'
     - call: spend_srd_action
       params:
         magic_action: false
@@ -51577,14 +52047,14 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Effect
           value: Movement does not provoke Opportunity Attacks this turn
         details: []
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - param_time_stop_state_ffde41c75687f2dd
     - param_lasting_state_f791c68f01bb49c8
     - param_known_spell_effect_c456f907323fe8b9
@@ -51620,22 +52090,62 @@ tools:
     description: Spend the creature's Action to Help an ally's next check with one of the helper's skill
       or tool proficiencies.
     pre_conditions:
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Help requires this creature's active combat turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Help requires this creature's active combat turn. Check input 'actor'.
     - condition: combat.action_available == true
       error: Help requires the creature's available Action.
     - condition: _actor_state_id != _ally_state_id
       error: A creature cannot Help itself.
     - condition: (skill != null and tool == null) or (skill == null and tool != null)
       error: Help requires exactly one chosen skill or tool proficiency.
-    - condition: (skill != null and skill in actor.data.skill_proficiencies) or (tool != null and tool
-        in actor.data.tool_proficiencies)
-      error: The helper must have the chosen skill or tool proficiency.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
         or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
         in actor_state.conditions)
       error: An incapacitated creature cannot take the Help action.
     effects:
+    - set:
+        field: _creature_check_modifier
+        value: null
+    - set:
+        field: _creature_check_proficient
+        value: false
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+    - require:
+        condition: _actor_sheet_id == null or (skill != null and skill in _actor_sheet.data.skill_proficiencies)
+          or (tool != null and tool in _actor_sheet.data.tool_proficiencies)
+        error: The helper must have the chosen skill or tool proficiency.
+    - call: measure_srd_creature_check
+      params:
+        subject_state: '{_actor_state_id}'
+        skill: '{skill}'
+        ability: null
+      export_context:
+        _creature_check_modifier: _creature_check_modifier
+        _creature_check_proficient: _creature_check_proficient
+      condition: _actor_sheet_id == null and skill != null
+    - require:
+        condition: _actor_sheet_id != null or _creature_check_proficient == true
+        error: The helper must have the chosen skill or tool proficiency.
     - call: clear_srd_help
       params:
         helper_state: '{ally_state.help_source}'
@@ -51703,7 +52213,7 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Ally
           value:
@@ -51783,8 +52293,8 @@ tools:
         - label: Expires
           value: At the start of the helper’s next turn
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - param_ally_state_7b09b09f619ccaab
     - param_skill_757fef846fec8dae
     - param_tool_5c683db9b4c6b21a
@@ -51794,8 +52304,10 @@ tools:
   help_srd_attack_action:
     description: Spend the creature's Action to Help an ally's next attack against a nearby target.
     pre_conditions:
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Help requires this creature's active combat turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Help requires this creature's active combat turn. Check input 'actor'.
     - condition: combat.action_available == true
       error: Help requires the creature's available Action.
     - condition: _actor_state_id != _ally_state_id
@@ -51809,6 +52321,25 @@ tools:
         in actor_state.conditions)
       error: An incapacitated creature cannot take the Help action.
     effects:
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
     - call: clear_srd_help
       params:
         helper_state: '{ally_state.help_source}'
@@ -51869,7 +52400,7 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Ally
           value:
@@ -51885,8 +52416,8 @@ tools:
         - label: Expires
           value: At the start of the helper’s next turn
     parameters:
-    - param_actor_626cffaede114fb6
-    - param_actor_state_d3c054b169a46c77
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
     - param_ally_state_7b09b09f619ccaab
     - param_target_state_cb03a83d0b3e524f
     - name: target_distance
@@ -51972,8 +52503,10 @@ tools:
   hide_srd_action:
     description: Spend the creature's Action to attempt the official DC 15 Dexterity (Stealth) Hide check.
     pre_conditions:
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Hide requires this creature's active combat turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Hide requires this creature's active combat turn. Check input 'actor'.
     - condition: combat.action_available == true
       error: Hide requires the creature's available Action.
     - condition: heavily_obscured == true or cover == 'three_quarters' or cover == 'total'
@@ -51983,81 +52516,20 @@ tools:
         in actor_state.conditions)
       error: An incapacitated creature cannot take the Hide action.
     effects:
-    - call: validate_srd_hide_divination_enemies
+    - call: resolve_srd_hide
       params:
         actor_state: '{_actor_state_id}'
+        spend_action: true
+        heavily_obscured: '{heavily_obscured}'
+        cover: '{cover}'
         enemy_states: '{enemy_states}'
         outside_enemy_line_of_sight: '{outside_enemy_line_of_sight}'
         enemy_within_5_feet: '{enemy_within_5_feet}'
-    - set:
-        field: _hide_proficiency
-        value: '''none'''
-    - set:
-        field: _hide_proficiency
-        value: '''normal'''
-      condition: actor.data.skill_proficiencies != null and 'stealth' in actor.data.skill_proficiencies
-    - call: spend_srd_action
-      params:
-        magic_action: false
-        control_action_kind: hide
-    - set:
-        field: combat.action_taken
-        value: '''hide'''
-    - set:
-        field: _action_ability
-        value: '''dexterity'''
-    - set:
-        field: _action_skill
-        value: '''stealth'''
-    - call: d20_test
-      params:
-        actor: '{_actor_id}'
-        actor_state: '{_actor_state_id}'
-        ability: dexterity
-        skill: stealth
-        kind: ability_check
-        proficiency_factor: '{_hide_proficiency}'
         circumstantial_modifier: '{circumstantial_modifier}'
-        target_number: 15
         advantage: '{advantage}'
         disadvantage: '{disadvantage}'
-        forego_save: false
-      export_context:
-        _d20_total: _adjusted_total
-        _d20_outcome: _outcome
-        _outcome: _outcome
-        _d20_test: _d20_test
-        _adjusted_total: _adjusted_total
-        _combined_modifier: _combined_modifier
-        _card_title: _card_title
-        _save_foregone: _save_foregone
-        _automatic_failure_reason: _automatic_failure_reason
-        _ability_modifier: _ability_modifier
-        _proficiency_modifier: _proficiency_modifier
-        _exhaustion_penalty: _exhaustion_penalty
-        _guidance_bonus: _guidance_bonus
-        _lasting_d20_modifier: _lasting_d20_modifier
-        _test_kind: _test_kind
-        _check_ability: _check_ability
-        _check_tool: _check_tool
-        _target_number: _target_number
-    - set:
-        field: _success
-        value: _d20_outcome == 'success'
-    - call: apply_srd_condition
-      params:
-        target: '{_actor_state_id}'
-        condition: invisible
         known_spell_effect: '{known_spell_effect}'
-      condition: _success == true
-    - set:
-        field: actor_state.hidden
-        value: true
-      condition: _success == true
-    - set:
-        field: actor_state.hidden_check_total
-        value: _d20_total
-      condition: _success == true
+      export_context: '*'
     - set:
         field: time_stop_state.time_stop_source.spell_action_active
         value: false
@@ -52179,7 +52651,7 @@ tools:
             path: context._target_number
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Ability
           value:
@@ -52300,7 +52772,7 @@ tools:
       costs_action: true
       mutates: true
     parameters:
-    - param_actor_626cffaede114fb6
+    - param_actor_b9101c0b733d24e3
     - param_actor_state_2caa955d2fa500f3
     - name: heavily_obscured
       type: boolean
@@ -52327,8 +52799,10 @@ tools:
     description: Spend the creature's Action to make the appropriate Wisdom or Charisma check using an
       official Influence skill.
     pre_conditions:
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Influence requires this creature's active combat turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Influence requires this creature's active combat turn. Check input 'actor'.
     - condition: combat.action_available == true
       error: Influence requires the creature's available Action.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -52336,6 +52810,39 @@ tools:
         in actor_state.conditions)
       error: An incapacitated creature cannot take the Influence action.
     effects:
+    - set:
+        field: _creature_check_modifier
+        value: null
+    - set:
+        field: _creature_check_proficient
+        value: false
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+    - set:
+        field: _action_proficiency
+        value: '''none'''
+    - set:
+        field: _action_proficiency
+        value: '''normal'''
+      condition: _actor_sheet_id != null and _actor_sheet.data.skill_proficiencies != null and skill in
+        _actor_sheet.data.skill_proficiencies
     - call: spend_srd_action
       params:
         magic_action: false
@@ -52352,14 +52859,30 @@ tools:
     - set:
         field: _action_skill
         value: skill
+    - condition: _actor_sheet_id == null
+      on_true:
+      - call: measure_srd_creature_check
+        params:
+          subject_state: '{_actor_state_id}'
+          skill: '{skill}'
+          ability: '{_action_ability}'
+        export_context:
+          _creature_check_modifier: _creature_check_modifier
+          _creature_check_proficient: _creature_check_proficient
+      - require:
+          condition: _creature_check_modifier != null
+          error: Record this creature's ability scores, or its modifier for this skill with record_srd_creature_skill_checks,
+            before this check.
     - call: d20_test
       params:
-        actor: '{_actor_id}'
+        actor: '{_actor_sheet_id}'
+        ability_modifier: '{_creature_check_modifier}'
+        proficiency_bonus: 0
         actor_state: '{_actor_state_id}'
         ability: '{_action_ability}'
         skill: '{skill}'
         kind: ability_check
-        proficiency_factor: '{proficiency_factor}'
+        proficiency_factor: '{_action_proficiency}'
         circumstantial_modifier: '{circumstantial_modifier}'
         target_number: '{target_number}'
         advantage: '{advantage}'
@@ -52509,7 +53032,7 @@ tools:
             path: context._target_number
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Ability
           value:
@@ -52630,7 +53153,7 @@ tools:
       costs_action: true
       mutates: true
     parameters:
-    - param_actor_626cffaede114fb6
+    - param_actor_b9101c0b733d24e3
     - param_actor_state_2caa955d2fa500f3
     - name: skill
       type: enum
@@ -52641,7 +53164,6 @@ tools:
       - persuasion
       - performance
     - param_target_number_2de61081399c3134
-    - param_proficiency_factor_3fe922854dee0a0f
     - param_circumstantial_modifier_cace8f21d2bc2c8b
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
@@ -52651,8 +53173,10 @@ tools:
   search_srd_action:
     description: Spend the creature's Action to make a Wisdom check using an official Search skill.
     pre_conditions:
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Search requires this creature's active combat turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Search requires this creature's active combat turn. Check input 'actor'.
     - condition: combat.action_available == true
       error: Search requires the creature's available Action.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -52667,6 +53191,39 @@ tools:
     - condition: target_state == null or finding_target == null or _target_state_id == _finding_target_id
       error: Search's Hidden target and finding target must be the same creature.
     effects:
+    - set:
+        field: _creature_check_modifier
+        value: null
+    - set:
+        field: _creature_check_proficient
+        value: false
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+    - set:
+        field: _action_proficiency
+        value: '''none'''
+    - set:
+        field: _action_proficiency
+        value: '''normal'''
+      condition: _actor_sheet_id != null and _actor_sheet.data.skill_proficiencies != null and skill in
+        _actor_sheet.data.skill_proficiencies
     - set:
         field: _search_divination_dc
         value: target_number
@@ -52707,14 +53264,30 @@ tools:
         field: _rider_native_finding_id
         value: _target_state_id
       condition: target_state != null
+    - condition: _actor_sheet_id == null
+      on_true:
+      - call: measure_srd_creature_check
+        params:
+          subject_state: '{_actor_state_id}'
+          skill: '{skill}'
+          ability: wisdom
+        export_context:
+          _creature_check_modifier: _creature_check_modifier
+          _creature_check_proficient: _creature_check_proficient
+      - require:
+          condition: _creature_check_modifier != null
+          error: Record this creature's ability scores, or its modifier for this skill with record_srd_creature_skill_checks,
+            before this check.
     - call: d20_test
       params:
-        actor: '{_actor_id}'
+        actor: '{_actor_sheet_id}'
+        ability_modifier: '{_creature_check_modifier}'
+        proficiency_bonus: 0
         actor_state: '{_actor_state_id}'
         ability: wisdom
         skill: '{skill}'
         kind: ability_check
-        proficiency_factor: '{proficiency_factor}'
+        proficiency_factor: '{_action_proficiency}'
         circumstantial_modifier: '{circumstantial_modifier}'
         target_number: '{_search_divination_dc}'
         advantage: '{advantage}'
@@ -52873,7 +53446,7 @@ tools:
             path: context._target_number
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Ability
           value:
@@ -52994,7 +53567,7 @@ tools:
       costs_action: true
       mutates: true
     parameters:
-    - param_actor_626cffaede114fb6
+    - param_actor_b9101c0b733d24e3
     - param_actor_state_2caa955d2fa500f3
     - name: skill
       type: enum
@@ -53004,7 +53577,6 @@ tools:
       - perception
       - survival
     - param_target_number_2de61081399c3134
-    - param_proficiency_factor_3fe922854dee0a0f
     - param_circumstantial_modifier_cace8f21d2bc2c8b
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
@@ -53018,8 +53590,10 @@ tools:
   study_srd_action:
     description: Spend the creature's Action to make an Intelligence check using an official Study skill.
     pre_conditions:
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+    - condition: combat.turn_active == true
       error: Study requires this creature's active combat turn.
+    - condition: combat.turn_active != true or combat.active_actor == _actor_id
+      error: Study requires this creature's active combat turn. Check input 'actor'.
     - condition: combat.action_available == true
       error: Study requires the creature's available Action.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -53027,6 +53601,39 @@ tools:
         in actor_state.conditions)
       error: An incapacitated creature cannot take the Study action.
     effects:
+    - set:
+        field: _creature_check_modifier
+        value: null
+    - set:
+        field: _creature_check_proficient
+        value: false
+    - set:
+        field: _actor_sheet_id
+        value: null
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_sheet_id
+          value: _actor_id
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+    - set:
+        field: _action_proficiency
+        value: '''none'''
+    - set:
+        field: _action_proficiency
+        value: '''normal'''
+      condition: _actor_sheet_id != null and _actor_sheet.data.skill_proficiencies != null and skill in
+        _actor_sheet.data.skill_proficiencies
     - call: spend_srd_action
       params:
         magic_action: false
@@ -53039,14 +53646,30 @@ tools:
     - set:
         field: _action_skill
         value: skill
+    - condition: _actor_sheet_id == null
+      on_true:
+      - call: measure_srd_creature_check
+        params:
+          subject_state: '{_actor_state_id}'
+          skill: '{skill}'
+          ability: intelligence
+        export_context:
+          _creature_check_modifier: _creature_check_modifier
+          _creature_check_proficient: _creature_check_proficient
+      - require:
+          condition: _creature_check_modifier != null
+          error: Record this creature's ability scores, or its modifier for this skill with record_srd_creature_skill_checks,
+            before this check.
     - call: d20_test
       params:
-        actor: '{_actor_id}'
+        actor: '{_actor_sheet_id}'
+        ability_modifier: '{_creature_check_modifier}'
+        proficiency_bonus: 0
         actor_state: '{_actor_state_id}'
         ability: intelligence
         skill: '{skill}'
         kind: ability_check
-        proficiency_factor: '{proficiency_factor}'
+        proficiency_factor: '{_action_proficiency}'
         circumstantial_modifier: '{circumstantial_modifier}'
         target_number: '{target_number}'
         advantage: '{advantage}'
@@ -53196,7 +53819,7 @@ tools:
             path: context._target_number
         - label: Actor
           value:
-            path: context.actor.data.name
+            path: context._actor_card_name
           optional: true
         - label: Ability
           value:
@@ -53317,7 +53940,7 @@ tools:
       costs_action: true
       mutates: true
     parameters:
-    - param_actor_626cffaede114fb6
+    - param_actor_b9101c0b733d24e3
     - param_actor_state_2caa955d2fa500f3
     - name: skill
       type: enum
@@ -53328,7 +53951,6 @@ tools:
       - nature
       - religion
     - param_target_number_2de61081399c3134
-    - param_proficiency_factor_3fe922854dee0a0f
     - param_circumstantial_modifier_cace8f21d2bc2c8b
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
@@ -58007,6 +58629,11 @@ tools:
     - condition: combat.active_actor_kind == 'monster' and combat.action_available == false and combat.attack_available
         == false
       error: Automatic turn completion requires a monster with no remaining action or attacks.
+    - condition: (combat.dashes_taken == null or combat.dashes_taken == 0) and combat.disengaged_actor == null
+      error: A monster that Dashed or Disengaged this turn may still move; end its turn with end_combat_turn.
+    - condition: combat.active_actor_available_bonus_actions == null or len(combat.active_actor_available_bonus_actions)
+        == 0
+      error: This monster can still take a Bonus Action; end its turn with end_combat_turn.
     effects:
     - call: end_combat_turn
       params:
@@ -86143,6 +86770,9 @@ tools:
     - set:
         field: combat.bonus_action_used_this_turn
         value: true
+    - set:
+        field: combat.active_actor_available_bonus_actions
+        value: []
     metadata:
       category: internal
       visible_to_player: false
@@ -86245,9 +86875,9 @@ tools:
       params:
         actor_state: '{_actor_state_id}'
         bonus_action: '{feature}'
-    - set:
-        field: combat.disengaged_actor
-        value: _actor_id
+    - call: apply_srd_disengage
+      params:
+        actor_state: '{_actor_state_id}'
       condition: feature == 'patient_defense' or spend_focus == true
     - condition: feature == 'patient_defense'
       on_true:
@@ -378916,6 +379546,11 @@ parameter_declarations:
   param_actor_851b9e15e6de61bc:
     name: actor
     resolve: entity
+  param_actor_b9101c0b733d24e3:
+    name: actor
+    resolve: entity
+    description: Exact authoritative entity ID of the creature taking this on its own turn, a character
+      or any other creature; do not use its display name.
   param_actor_626cffaede114fb6:
     name: actor
     resolve: participant
