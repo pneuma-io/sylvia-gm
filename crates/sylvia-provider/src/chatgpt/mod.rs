@@ -274,14 +274,19 @@ impl ChatGPTProvider {
         self.hooks.fire_on_request(&context).await;
     }
 
-    /// Each answer to the model's latest calls that Codex would still cut, recorded in the Audit
-    /// and the runtime log. It is sent whole.
+    /// Each answer this request adds that Codex would still cut, recorded in the Audit and the
+    /// runtime log. It is sent whole. The answers it adds follow the model's last item; those
+    /// before it went with an earlier request.
     async fn note_results_over_limit(&self, items: &[Json]) {
         let kind = |item: &Json| item.get("type").and_then(Json::as_str).map(str::to_owned);
+        let from_model = |item: &Json| {
+            matches!(kind(item).as_deref(), Some("function_call" | "reasoning"))
+                || item.get("role").and_then(Json::as_str) == Some("assistant")
+        };
         let answers = items
             .iter()
             .rev()
-            .take_while(|item| kind(item).as_deref() != Some("function_call"))
+            .take_while(|item| !from_model(item))
             .filter(|item| kind(item).as_deref() == Some("function_call_output"));
         for answer in answers {
             let bytes: usize =

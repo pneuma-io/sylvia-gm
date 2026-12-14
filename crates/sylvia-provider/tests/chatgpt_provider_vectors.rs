@@ -462,29 +462,42 @@ fn warnings() -> &'static Mutex<Vec<String>> {
 }
 
 /// A tool result Codex would still cut is sent whole, and the Audit and the runtime log record
-/// it; one Codex keeps is not recorded.
+/// it once, on the request that first sends it; one Codex keeps is not recorded.
 async fn large_results(now: &str) {
     for (bytes, recorded) in [(600_000_usize, false), (600_001, true)] {
         let name = format!("large-result-{bytes}");
         let before = warnings().lock().unwrap().len();
+        let answered = json!([
+            {"role": "system", "content": "You are the GM."},
+            {"role": "user", "content": "I roll."},
+            {"role": "assistant", "content": null, "tool_calls": [
+                {"id": "call_1", "type": "function", "function": {"name": "roll", "arguments": "{\"n\": 1}"}}]},
+            {"role": "tool", "tool_call_id": "call_1", "content": "x".repeat(bytes)},
+        ]);
+        // The player's next request carries the same result again, after the GM's narration.
+        let mut next = answered.as_array().unwrap().clone();
+        next.push(json!({"role": "assistant", "content": "The die lands."}));
+        next.push(json!({"role": "user", "content": "Again."}));
+        let fresh_turn = |turn: &str| {
+            vec![
+                json!({"method": "account/read", "result": {"account": {"type": "chatgpt", "planType": "plus"}}}),
+                json!({"method": "thread/start", "result": {"thread": {"id": "th1"}, "model": "gpt-6-sol"}}),
+                json!({"method": "thread/inject_items", "result": {}}),
+                prose_turn(turn, "The die lands.", 0),
+            ]
+        };
         let case = json!({
             "name": name, "thread": "fresh",
-            "steps": [
-                {"method": "account/read", "result": {"account": {"type": "chatgpt", "planType": "plus"}}},
-                {"method": "thread/start", "result": {"thread": {"id": "th1"}, "model": "gpt-6-sol"}},
-                {"method": "thread/inject_items", "result": {}},
-                prose_turn("tu1", "The die lands.", 0),
+            "steps": [fresh_turn("tu1"), fresh_turn("tu2")].concat(),
+            "requests": [
+                {"marked": null, "timeout": 20, "options": {}, "messages": answered},
+                {"marked": null, "timeout": 20, "options": {}, "messages": next},
             ],
-            "requests": [{"marked": null, "timeout": 20, "options": {}, "messages": [
-                {"role": "system", "content": "You are the GM."},
-                {"role": "user", "content": "I roll."},
-                {"role": "assistant", "content": null, "tool_calls": [
-                    {"id": "call_1", "type": "function", "function": {"name": "roll", "arguments": "{\"n\": 1}"}}]},
-                {"role": "tool", "tool_call_id": "call_1", "content": "x".repeat(bytes)},
-            ]}],
         });
         let played = play(&case, now).await;
-        assert_eq!(played.results[0]["error"], Value::Null, "{name}");
+        for result in &played.results {
+            assert_eq!(result["error"], Value::Null, "{name}");
+        }
         let sent: Vec<usize> = played
             .log
             .iter()
@@ -493,7 +506,7 @@ async fn large_results(now: &str) {
             .filter(|item| item["type"] == json!("function_call_output"))
             .map(|item| item["output"].as_str().map_or(0, str::len))
             .collect();
-        assert_eq!(sent, [bytes], "{name}: the result is sent whole");
+        assert_eq!(sent, [bytes, bytes], "{name}: the result is sent whole, with each request");
         let records: Vec<Value> = played
             .audits
             .as_array()
