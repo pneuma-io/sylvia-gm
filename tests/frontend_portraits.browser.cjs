@@ -315,6 +315,8 @@ test(
         Array.from(document.querySelectorAll('#portraits-speech .speaker-portrait'), (slot) => {
           const img = slot.querySelector(':scope > .actor-portrait > img.actor-portrait-img');
           const own = slot.getBoundingClientRect();
+          const label = slot.parentElement.querySelector(':scope > .response-label').getBoundingClientRect();
+          const words = slot.parentElement.querySelector(':scope > .story-text').getBoundingClientRect();
           return {
             label: slot.dataset.speakerName,
             drawn: Boolean(img && img.complete && img.naturalWidth > 0),
@@ -324,6 +326,13 @@ test(
             transform: img?.style.transform || null,
             outside: slot.parentElement.children.length,
             text: slot.parentElement.textContent,
+            // The header row: the name's middle against the portrait's, and where the words start.
+            labelOffset: Math.round(label.top + label.height / 2 - (own.top + own.height / 2)),
+            wordsBelow: Math.round(words.top - Math.max(own.bottom, label.bottom)),
+            wordsLeft: Math.round(
+              words.left - slot.parentElement.querySelector(':scope > .response-label').getBoundingClientRect().left,
+            ),
+            boxLeft: Math.round(words.left - own.left),
           };
         }),
       );
@@ -349,9 +358,17 @@ test(
           `a round portrait: ${JSON.stringify(box)}`,
         );
         assert.equal(box.transform, 'scale(1.5)');
+        // The portrait and the name share a header row, the name centred against the picture; the words start
+        // below that row, flush with the portrait's left edge.
+        assert.ok(Math.abs(box.labelOffset) <= 1, `name centred on the portrait: ${JSON.stringify(box)}`);
+        assert.ok(box.wordsBelow >= 0, `words below the header row: ${JSON.stringify(box)}`);
+        assert.equal(box.boxLeft, 0, `words flush left: ${JSON.stringify(box)}`);
       }
-      for (const box of boxes.slice(2))
+      for (const box of boxes.slice(2)) {
         assert.deepEqual([box.width, box.height], [0, 0], `${box.label}: no room taken`);
+        // Without a portrait the box keeps its layout: the name above the words, both flush left.
+        assert.ok(box.wordsBelow >= 0 && box.wordsLeft === 0, `${box.label}: layout unchanged ${JSON.stringify(box)}`);
+      }
       // The markup around the slot is unchanged: label and words still follow it.
       assert.ok(boxes.every((box) => box.outside === 3));
       // A portrait adds no text: the box reads exactly as before, so nothing about it can be copied out of it.
