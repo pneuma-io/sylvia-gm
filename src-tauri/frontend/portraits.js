@@ -116,11 +116,17 @@
     return typeof art === 'string' ? art : null;
   }
 
-  /** The art id for a speaker: by id first, then by the label the speech box shows. */
+  /** The label a speech box shows when it does not name its speaker. */
+  const UNKNOWN_SPEAKER = 'Unknown speaker';
+
+  /** The art id for a speaker: by id first, then by the label the speech box shows. A box that names
+   *  no one ("Unknown speaker", or no label) shows no portrait, whatever id it carries. */
   function artForSpeaker(/** @type {string} */ speakerId, /** @type {string} */ label) {
+    const name = (label || '').trim();
+    if (!name || name === UNKNOWN_SPEAKER) return null;
     const byId = speakerId ? artFor(speakerId) : null;
     if (byId) return byId;
-    const art = label ? known.speakers[label.trim()] : undefined;
+    const art = known.speakers[name];
     return typeof art === 'string' ? art : null;
   }
 

@@ -303,6 +303,9 @@ test(
           speech('', 'lite caster'),
           // A box with no label reads "Unknown speaker" and never carries an id.
           speech('', ''),
+          // Even if one did, a box that names no one shows no portrait.
+          speech('hero', 'Unknown speaker'),
+          speech('hero', ''),
         ],
       );
       await page.waitForFunction(
@@ -349,6 +352,8 @@ test(
           { label: 'Lite', drawn: false, art: null },
           { label: 'Lite caster the Wise', drawn: false, art: null },
           { label: 'lite caster', drawn: false, art: null },
+          { label: 'Unknown speaker', drawn: false, art: null },
+          { label: 'Unknown speaker', drawn: false, art: null },
           { label: 'Unknown speaker', drawn: false, art: null },
         ],
       );
