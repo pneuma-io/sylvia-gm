@@ -57,7 +57,7 @@ async fn narration_phases_match_python() {
     replay(include_str!("vectors/narration_vectors.json")).await;
 }
 
-/// #968: a committed mechanic result whose owner receipt carries `spatial_evidence` (replay
+/// A committed mechanic result whose owner receipt carries `spatial_evidence` (replay
 /// evidence) reaches Full Audit with it and the GM's history without it. The traced case is
 /// given the evidence on the owner's side only: the Full Audit call must now carry it, and the
 /// GM's tool message must stay exactly what was traced.

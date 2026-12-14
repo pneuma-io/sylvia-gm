@@ -828,14 +828,11 @@ fn canonical_text(value: &Json) -> String {
 /// A mechanic result as the GM is given it: without `spatial_evidence`, the canonical query and
 /// replay evidence (hashes, snapshot ids, query echoes). Positions and distances reach the GM in
 /// the result card and the campaign state; the evidence stays in Full Audit and the saved action.
-pub(crate) fn without_replay_evidence(result: Json) -> Json {
-    match result {
-        Json::Object(mut result) if crate::context_ledger::sends_once() => {
-            result.shift_remove("spatial_evidence");
-            Json::Object(result)
-        }
-        other => other,
+pub(crate) fn without_replay_evidence(mut result: Json) -> Json {
+    if let (true, Some(fields)) = (crate::context_ledger::sends_once(), result.as_object_mut()) {
+        fields.shift_remove("spatial_evidence");
     }
+    result
 }
 
 /// One `{"role": "tool", ...}` result message of the round.

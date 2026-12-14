@@ -95,12 +95,12 @@ pub fn schema_choices(current: &JsonMap, fixed: &Json, path: &str) -> DomainResu
 pub fn argument_choices_record(fixed: &[Json], offered: Option<&[Json]>) -> DomainResult<String> {
     let choices = argument_choices(fixed, offered)?;
     let preamble = loader_text("choices_preamble").as_str().expect("an exported text");
-    Ok(format!("{preamble}{}", json::dumps(&Json::Object(choices), Dump::CANONICAL)))
+    Ok(format!("{preamble}{}", json::dumps(&Json::from_iter(choices), Dump::CANONICAL)))
 }
 
 /// `argument_choices(fixed, offered)`: the exact current enum choices of each offered tool that
 /// has any, by tool name (what [`argument_choices_record`] writes).
-pub fn argument_choices(fixed: &[Json], offered: Option<&[Json]>) -> DomainResult<JsonMap> {
+pub fn argument_choices(fixed: &[Json], offered: Option<&[Json]>) -> DomainResult<BTreeMap<String, Json>> {
     // `{tool["function"]["name"]: tool["function"]["parameters"] for tool in fixed}`: a
     // repeated name keeps its last parameters.
     let mut by_name: Vec<(Json, Json)> = Vec::new();
@@ -132,7 +132,7 @@ pub fn argument_choices(fixed: &[Json], offered: Option<&[Json]>) -> DomainResul
             choices.insert(owned_text(name)?, Json::Object(fields));
         }
     }
-    Ok(choices)
+    Ok(choices.into_iter().collect())
 }
 
 /// `unavailable_values(arguments, current, fixed)`: the current enums the fixed projection

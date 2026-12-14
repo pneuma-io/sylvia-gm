@@ -428,7 +428,7 @@ mod tests {
         assert_eq!(said(&[&withdraw, &add, &full]).get("attack"), Some(&false), "added, then withdrawn");
         let kept = said(&[&other, &add, &full]);
         assert_eq!((kept.get("attack"), kept.get("hide")), (Some(&true), Some(&false)));
-        // A full record ends the chain: changes before it no longer apply.
+        // A full record ends the chain: changes before it stop applying.
         assert!(said(&[&full, &add]).is_empty());
     }
 }

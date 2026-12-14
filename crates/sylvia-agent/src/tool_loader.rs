@@ -499,14 +499,14 @@ pub fn callable_record(
 /// The listed tool names and the names callable now as [`callable_record`] gives them (each
 /// mechanic by the short name the model uses, each listed tool by its name), both sorted.
 pub fn callable_names(
-    declared: &[JsonMap],
-    offered: Option<&[JsonMap]>,
+    declared: &[String],
+    offered: Option<&[String]>,
     names: &MechanicNames,
     reading: bool,
 ) -> (Vec<String>, Vec<String>) {
-    let mut listed: BTreeSet<String> = declared.iter().map(tool_name).collect();
+    let mut listed: BTreeSet<String> = declared.iter().cloned().collect();
     listed.remove(MECHANIC_TOOL_NAME);
-    let mut allowed: BTreeSet<String> = offered.unwrap_or_default().iter().map(tool_name).collect();
+    let mut allowed: BTreeSet<String> = offered.unwrap_or_default().iter().cloned().collect();
     if reading && listed.contains(READER_NAME) {
         allowed.insert(READER_NAME.to_owned());
     }

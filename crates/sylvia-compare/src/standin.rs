@@ -731,7 +731,7 @@ const UNREAD_CODE: &str = "mechanic_arguments_unread";
 /// The latest callable-tools record's opening, and its list of mechanics usable now.
 const CALLABLE_LABEL: &str = "SYLVIA_GM_CALLABLE_TOOLS";
 const MECHANICS_NOW: &str = "mechanics you can use now with call_mechanic: ";
-/// A callable-tools record that changes the record before it (#968), and its lists.
+/// A callable-tools record that changes the record before it, and its lists.
 const CALLABLE_CHANGE: &str = "a change to the previous record with this label";
 const CALLABLE_ADDED: &str = "now also callable: ";
 const CALLABLE_REMOVED: &str = "No longer callable: ";
@@ -1578,7 +1578,7 @@ mod tests {
         assert_eq!(call_reply(&blocked, player).map(|reply| reply.2), Some("standin-call-1".into()));
         let open = json!({"tools": tools, "messages": [{"role": "user", "content": record.replace("dodge", "attack")}, {"role": "user", "content": player}]});
         assert_eq!(call_reply(&open, player).map(|reply| reply.0), Some("call_mechanic".into()));
-        // A change record (#968) applies on top of the record before it.
+        // A change record applies on top of the record before it.
         let added = "SYLVIA_GM_CALLABLE_TOOLS (application control, not player speech; a change to the previous record with this label, which otherwise still applies): now also callable: attack.";
         let changed = json!({"tools": tools, "messages": [{"role": "user", "content": record}, {"role": "user", "content": added}, {"role": "user", "content": player}]});
         assert_eq!(call_reply(&changed, player).map(|reply| reply.0), Some("call_mechanic".into()));

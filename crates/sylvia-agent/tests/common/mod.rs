@@ -372,8 +372,8 @@ pub fn use_041_gm_texts() {
     use_041_request_shape();
 }
 
-/// Departure D52: the request keeps 0.4.1's shape (each part sent whole every time, #968), for a
-/// replay of a Python-traced vector that runs on the current GM texts.
+/// Departure D52: the request keeps 0.4.1's shape (each part sent whole every time), for a
+/// replay of a traced 0.4.1 vector that runs on the current GM texts.
 pub fn use_041_request_shape() {
     sylvia_agent::context_ledger::use_041_request_shape();
 }

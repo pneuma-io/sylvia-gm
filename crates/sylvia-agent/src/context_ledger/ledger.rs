@@ -12,9 +12,9 @@ use super::state::{
     slim_narration_facts, slim_transition_result, split_narration_facts, state_update, update_record_content,
 };
 use super::tools::{
-    addition_block, callable_change_record, callable_names, callable_record, callable_view, canonical_tool,
+    addition_block, callable_change_record, callable_names, callable_record, canonical_tool,
     deferred_definitions, merged_tool_list, names_only_the_callable, prefix_fingerprint,
-    surfaced as surfaced_names, tools_fingerprint, toolset_fingerprint, MergedTools,
+    surfaced as surfaced_names, tools_fingerprint, toolset_fingerprint, CallableView, MergedTools,
 };
 use super::wire::{
     canonical_json, conversation_keys, is_data_record, is_host_record, label, sha, wire_message,
@@ -605,6 +605,10 @@ impl ContextLedger {
             }
         }
         let visible_nonempty = !visible.is_empty();
+        // The names sent and offered, for the callable-tools record's view.
+        let sent_names: Vec<String> = visible.iter().map(tool_name).collect();
+        let offered_names: Option<Vec<String>> =
+            offered_tools.as_ref().map(|tools| tools.iter().map(tool_name).collect());
         if let (Some(names), true) = (planner.ledger.mechanic_names.clone(), visible_nonempty) {
             // Loader: what the engine accepts now, and the current argument choices, each in
             // its own latest-wins record appended only when it changed.
@@ -620,8 +624,8 @@ impl ContextLedger {
             }
             let content = loader_callable_record(&visible, offered_tools.as_deref(), &names, reading);
             let (listed, callable) =
-                loader_callable_names(&visible, offered_tools.as_deref(), &names, reading);
-            planner.push_callable("user", &content, callable_view(&listed, &callable, None, false));
+                loader_callable_names(&sent_names, offered_names.as_deref(), &names, reading);
+            planner.push_callable("user", &content, CallableView::new(&listed, &callable, None, false));
             let fixed = planner.ledger.fixed_tools.clone().unwrap_or_default();
             let content = loader_choices_record(&fixed, offered_tools.as_deref(), &names)?;
             let previous = planner.last_hash(CHOICES_LABEL);
@@ -635,7 +639,7 @@ impl ContextLedger {
         } else if visible_nonempty {
             // Tell the model which listed tools can be called now, only when that changed.
             let mut content = callable_record(&visible, offered_tools.as_deref());
-            let mut choices: Option<JsonMap> = None;
+            let mut choices = None;
             if let Some(fixed) = &planner.ledger.fixed_tools {
                 let fixed: Vec<Json> = fixed.iter().cloned().map(Json::Object).collect();
                 let offered: Option<Vec<Json>> =
@@ -644,9 +648,9 @@ impl ContextLedger {
                 choices = Some(argument_choices(&fixed, offered.as_deref())?);
             }
             let role = if planner.ledger.fixed_tools.is_some() { "user" } else { "system" };
-            let (listed, callable) = callable_names(&visible, offered_tools.as_deref());
+            let (listed, callable) = callable_names(&sent_names, offered_names.as_deref());
             let only = names_only_the_callable(&listed, &callable);
-            planner.push_callable(role, &content, callable_view(&listed, &callable, choices.as_ref(), only));
+            planner.push_callable(role, &content, CallableView::new(&listed, &callable, choices, only));
         }
         if let Some(message) = state_messages.last() {
             let active = message.tag_of(ACTIVE_RECORDS_KEY).and_then(Json::as_object).cloned();
@@ -933,43 +937,34 @@ impl Planner<'_> {
     /// The callable-tools record, appended only when what it says changed. After the first full
     /// record of this journal generation it is sent as a change to the previous record (what became
     /// callable or stopped being callable, and changed argument choices), unless the full record
-    /// is no longer than the change. Every entry keeps the full record's hash, so "unchanged" is
+    /// is not longer than the change. Every entry keeps the full record's hash, so "unchanged" is
     /// judged as before, and the view the next change is measured against. A new epoch or
     /// generation (compaction, a rebase, a lost native context) starts with no entries, and a
     /// journal saved before this has no view: both send the full record.
-    fn push_callable(&mut self, role: &str, full: &str, view: Json) {
+    fn push_callable(&mut self, role: &str, full: &str, mut view: CallableView) {
         if self.last_hash(CALLABLE_LABEL).as_deref() == Some(sha(full).as_str()) {
             return;
         }
-        if !super::sends_once() {
-            let message = self.ledger.host_message(&object(vec![("role", json!(role))]), full);
-            self.push_latest(message, CALLABLE_LABEL, full);
-            return;
-        }
-        let base = self
-            .newest_first()
-            .find(|entry| entry_text(entry, "l") == Some(CALLABLE_LABEL))
-            .and_then(|entry| entry.get("v"));
-        let change = callable_change_record(base, &view, full);
-        let mut view = view;
-        if let (true, Json::Object(view)) = (change.is_some(), &mut view) {
+        let sends_once = super::sends_once();
+        let base = CallableView::of_entry(
+            self.newest_first()
+                .find(|entry| entry_text(entry, "l") == Some(CALLABLE_LABEL))
+                .and_then(|entry| entry.get("v")),
+        )
+        .filter(|_| sends_once);
+        let change = callable_change_record(base.as_ref(), &view, full);
+        if let (true, Some(base)) = (change.is_some(), &base) {
             // A change keeps the form of the full record it builds on: whether a longer list
             // still reads the same is that record's question.
-            view.shift_remove("only");
-            if base.and_then(|base| base.get("only")) == Some(&Json::Bool(true)) {
-                view.insert("only".into(), Json::Bool(true));
-            }
+            view.only = base.only;
         }
         let sent = change.as_deref().unwrap_or(full);
         let message = self.ledger.host_message(&object(vec![("role", json!(role))]), sent);
-        self.appended.push(object(vec![
-            ("m", Json::Object(message)),
-            ("c", json!("latest")),
-            ("l", json!(CALLABLE_LABEL)),
-            ("h", json!(sha(full))),
-            ("v", view),
-            ("d", json!(change.is_some())),
-        ]));
+        self.push_latest(message, CALLABLE_LABEL, full);
+        if let (true, Some(entry)) = (sends_once, self.appended.last_mut()) {
+            entry.insert("v".into(), view.to_json());
+            entry.insert("d".into(), json!(change.is_some()));
+        }
     }
 
     /// The host records since the last conversational entry.

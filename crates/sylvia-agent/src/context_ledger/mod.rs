@@ -35,7 +35,7 @@ pub fn use_041_request_shape() {
     SHAPE_041.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Whether the request sends each part once (#968): always, outside the comparison tests that
+/// Whether the request sends each part once: always, outside the comparison tests that
 /// ask for 0.4.1's shape.
 pub(crate) fn sends_once() -> bool {
     #[cfg(feature = "replay-041")]

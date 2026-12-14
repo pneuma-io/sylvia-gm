@@ -1,4 +1,4 @@
-//! #968: the GM's request sends each thing once. These tests check the request Sylvia builds:
+//! The GM's request sends each thing once. These tests check the request Sylvia builds:
 //! a repeated part is left out (or sent as a change), and every reset that drops the earlier
 //! copy from the request brings back the full form.
 
@@ -397,7 +397,7 @@ fn every_reset_brings_back_the_full_list() {
         "a new generation sends the full list: {records:?}"
     );
 
-    // A fresh Claude Code process whose rebuilt request no longer holds the base list: the
+    // A fresh Claude Code process whose rebuilt request has lost the base list: the
     // kept process's records are lost, so a new generation starts with the full list.
     let mut route = Route::new("claude_code", Some(catalog()), Some(Deferral::Provider));
     route.request("context-1", 1, &catalog());
@@ -425,7 +425,7 @@ fn every_reset_brings_back_the_full_list() {
     assert_eq!(records.len(), 2, "the reloaded request holds the full list and the change: {records:?}");
     assert!(!is_change(&records[0]) && is_change(&records[1]), "{records:?}");
 
-    // A journal saved before #968 has no view on its entries: the full list again.
+    // A journal saved before views were kept has no view on its entries: the full list again.
     let mut route = Route::new("openai_responses", None, None);
     let first = route.request("context-1", 1, &half(&[]));
     let mut state = first.state.clone();
