@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "0aec5e699748d636ae572f0b95c49b5160cc92e429df7883251ad9d18a35ef43",
+  "content_sha256": "1f7677c37b83dc42fa6b49dd463fb469f778f9ca6b96c28745921a2bea74b7cf",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -192,9 +192,9 @@
       "sha256": "8e37fe6849cba840973210f9aecb65a2fd537fdcc37674d7c15df2eb6cc6d8bc"
     },
     {
-      "bytes": 25954,
+      "bytes": 26299,
       "path": "prompts/gm-operating-guide.md",
-      "sha256": "4881b152238549f74f48888dbf826c9bd111772031c6c6157ef7c5c96bef3995"
+      "sha256": "92417a53700d1858d9f74319db95a7b2069b317d9ada6956e12e1cc63436bb1a"
     },
     {
       "bytes": 753326,
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14703192,
+      "bytes": 14734506,
       "path": "runtime/ruleset.yaml",
-      "sha256": "d348042875eddf08d84afde1cb7097101bed8101fe557a90f3ffa8f5f4703724"
+      "sha256": "0bdaed43c1503294c8525534aaf46a145111ac149d516a48ffe065bd527bf402"
     },
     {
       "bytes": 59661,
@@ -32494,7 +32494,760 @@
           "spell",
           "caster_state"
         ],
-        "type": "object"
+        "type": "object",
+        "x-sylvia-gm-argument-contracts": {
+          "by_value": {
+            "acid_arrow": [
+              "material_component_available",
+              "minor_elementals_damage_type",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "acid_splash": [
+              "environment_origin",
+              "known_area",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "aid": [
+              "material_component_available"
+            ],
+            "alter_self": [
+              "all_targets_willing",
+              "target_willing",
+              "transformation_accept_temporary_hp",
+              "transformation_appearance",
+              "transformation_equipment",
+              "transformation_form",
+              "transformation_forms",
+              "transformation_option",
+              "transformation_same_basic_shape",
+              "transformation_same_size",
+              "transformation_seen_before"
+            ],
+            "arcane_eye": [
+              "information_kind",
+              "information_lighting",
+              "information_position",
+              "information_sense",
+              "information_subject",
+              "material_component_available"
+            ],
+            "aura_of_life": [],
+            "bane": [
+              "material_component_available"
+            ],
+            "beacon_of_hope": [
+              "actor_spell_weapon",
+              "all_targets_in_area",
+              "all_targets_willing",
+              "calm_allies",
+              "calm_indifference_targets",
+              "calm_indifferent_toward",
+              "target_willing"
+            ],
+            "befuddlement": [
+              "material_component_available",
+              "witness_state_ids"
+            ],
+            "bless": [
+              "material_component_available"
+            ],
+            "blight": [
+              "witness_state_ids"
+            ],
+            "blindness_deafness": [],
+            "blur": [
+              "all_targets_willing",
+              "target_willing"
+            ],
+            "burning_hands": [
+              "environment_origin",
+              "instant_area_apex",
+              "instant_area_direction",
+              "instant_area_include_origin",
+              "known_area",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "chain_lightning": [
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "charm_monster": [
+              "caster_allies",
+              "fighting_caster_targets"
+            ],
+            "chill_touch": [
+              "minor_elementals_damage_type",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "chromatic_orb": [
+              "material_component_available",
+              "minor_elementals_damage_type",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "circle_of_death": [
+              "environment_origin",
+              "known_area",
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "cloud_of_daggers": [
+              "environment_origin",
+              "known_area"
+            ],
+            "command": [
+              "activity_words",
+              "caster_allies",
+              "command",
+              "geas_command"
+            ],
+            "commune": [
+              "all_targets_willing",
+              "material_component_available",
+              "message_words"
+            ],
+            "cone_of_cold": [
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "contact_other_plane": [
+              "all_targets_willing",
+              "divination_contact_target",
+              "message_words",
+              "spellbook_readable"
+            ],
+            "counterspell": [
+              "reaction_trigger_id"
+            ],
+            "cure_wounds": [],
+            "darkvision": [
+              "all_targets_willing",
+              "material_component_available",
+              "target_willing"
+            ],
+            "daylight": [
+              "illumination_color",
+              "illumination_object",
+              "illumination_position"
+            ],
+            "death_ward": [],
+            "disintegrate": [
+              "disintegrate_source_id",
+              "disintegrate_source_kind",
+              "material_component_available",
+              "witness_state_ids"
+            ],
+            "dispel_magic": [
+              "recovery_choice",
+              "recovery_effect",
+              "recovery_item",
+              "recovery_position",
+              "recovery_source_id",
+              "recovery_surface"
+            ],
+            "dissonant_whispers": [
+              "witness_state_ids"
+            ],
+            "divine_smite": [
+              "rider_pending_action_id"
+            ],
+            "dragons_breath": [
+              "material_component_available",
+              "selected_damage_type",
+              "target_willing"
+            ],
+            "eldritch_blast": [
+              "attack_targets",
+              "minor_elementals_damage_type",
+              "object_target_id",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "enhance_ability": [
+              "all_targets_willing",
+              "material_component_available"
+            ],
+            "etherealness": [
+              "all_targets_willing"
+            ],
+            "false_life": [
+              "material_component_available"
+            ],
+            "fear": [
+              "environment_origin",
+              "fighting_caster_targets",
+              "instant_area_apex",
+              "instant_area_direction",
+              "instant_area_include_origin",
+              "known_area",
+              "material_component_available",
+              "sleepless_targets"
+            ],
+            "find_steed": [
+              "created_actor_height",
+              "created_actor_lighting",
+              "created_actor_position",
+              "created_creature_type",
+              "created_individual_id",
+              "return_created_individual"
+            ],
+            "finger_of_death": [
+              "witness_state_ids"
+            ],
+            "fire_bolt": [
+              "attack_targets",
+              "fire_bolt_object_facts",
+              "minor_elementals_damage_type",
+              "object_target_id",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "fire_shield": [
+              "actor_spell_choice",
+              "actor_spell_weapon",
+              "actor_spell_weapon_hand",
+              "all_targets_in_area",
+              "calm_allies",
+              "calm_indifference_targets",
+              "calm_indifferent_toward",
+              "material_component_available"
+            ],
+            "fire_storm": [
+              "fire_storm_cubes",
+              "known_area",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "fireball": [
+              "environment_origin",
+              "known_area",
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "flame_strike": [
+              "environment_origin",
+              "ice_storm_ground_zone_ids",
+              "known_area",
+              "material_component_available",
+              "witness_state_ids"
+            ],
+            "fly": [
+              "all_targets_willing",
+              "material_component_available",
+              "target_willing"
+            ],
+            "fog_cloud": [
+              "environment_origin",
+              "known_area"
+            ],
+            "foresight": [
+              "actor_spell_weapon",
+              "all_targets_in_area",
+              "all_targets_willing",
+              "calm_allies",
+              "calm_indifference_targets",
+              "calm_indifferent_toward",
+              "material_component_available",
+              "target_willing"
+            ],
+            "freedom_of_movement": [
+              "actor_spell_weapon",
+              "all_targets_in_area",
+              "all_targets_willing",
+              "calm_allies",
+              "calm_indifference_targets",
+              "calm_indifferent_toward",
+              "material_component_available",
+              "target_willing"
+            ],
+            "freezing_sphere": [
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "geas": [
+              "activity_words",
+              "caster_allies",
+              "command",
+              "geas_command",
+              "geas_suicidal"
+            ],
+            "greater_restoration": [
+              "material_component_available",
+              "recovery_choice",
+              "recovery_effect",
+              "recovery_item",
+              "recovery_position",
+              "recovery_source_id",
+              "recovery_surface"
+            ],
+            "guardian_of_faith": [
+              "created_actor_height",
+              "created_actor_lighting",
+              "created_actor_position",
+              "force_id"
+            ],
+            "guidance": [
+              "selected_skill",
+              "target_willing"
+            ],
+            "guiding_bolt": [
+              "minor_elementals_damage_type",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "harm": [
+              "witness_state_ids"
+            ],
+            "heal": [
+              "selected_restoration_condition",
+              "use_prone_reaction_to_stand"
+            ],
+            "healing_word": [],
+            "hex": [
+              "material_component_available",
+              "rider_ability"
+            ],
+            "hold_monster": [
+              "material_component_available"
+            ],
+            "hold_person": [
+              "material_component_available"
+            ],
+            "hunter_s_mark": [
+              "rider_ability"
+            ],
+            "hunters_mark": [
+              "rider_ability"
+            ],
+            "ice_knife": [
+              "material_component_available",
+              "target_can_see_caster"
+            ],
+            "ice_storm": [
+              "environment_origin",
+              "ice_storm_ground_zone_ids",
+              "known_area",
+              "material_component_available",
+              "witness_state_ids"
+            ],
+            "inflict_wounds": [
+              "witness_state_ids"
+            ],
+            "insect_plague": [
+              "environment_origin",
+              "known_area",
+              "material_component_available"
+            ],
+            "legend_lore": [
+              "all_targets_willing",
+              "divination_gm_answer",
+              "divination_subject",
+              "divination_subject_famous",
+              "material_component_available",
+              "message_words"
+            ],
+            "lesser_restoration": [
+              "selected_restoration_condition",
+              "use_prone_reaction_to_stand"
+            ],
+            "light": [
+              "illumination_color",
+              "illumination_combined",
+              "illumination_object",
+              "illumination_points",
+              "illumination_position",
+              "object_break_id"
+            ],
+            "lightning_bolt": [
+              "environment_origin",
+              "instant_area_apex",
+              "instant_area_direction",
+              "instant_area_height",
+              "instant_area_include_origin",
+              "instant_area_up",
+              "known_area",
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "longstrider": [
+              "material_component_available"
+            ],
+            "mage_armor": [
+              "all_targets_willing",
+              "material_component_available",
+              "target_willing"
+            ],
+            "mage_armour": [
+              "all_targets_willing",
+              "material_component_available",
+              "target_willing"
+            ],
+            "mage_hand": [
+              "utility_form_id",
+              "utility_object_id",
+              "utility_operation",
+              "utility_output_id",
+              "utility_point"
+            ],
+            "magic_missile": [
+              "attack_targets",
+              "projectile_targets"
+            ],
+            "mass_cure_wounds": [
+              "caster_can_see_origin",
+              "environment_origin",
+              "known_area"
+            ],
+            "mass_healing_word": [
+              "caster_can_see_origin"
+            ],
+            "mending": [
+              "object_break_id",
+              "object_cells",
+              "object_extent",
+              "object_form",
+              "object_materials",
+              "object_mode",
+              "object_point"
+            ],
+            "meteor_swarm": [
+              "ice_storm_ground_zone_ids",
+              "witness_state_ids"
+            ],
+            "misty_step": [
+              "all_targets_willing",
+              "travel_companion_destination",
+              "travel_destination",
+              "travel_exploration_destinations"
+            ],
+            "poison_spray": [
+              "attack_targets",
+              "minor_elementals_damage_type",
+              "object_target_id",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "polymorph": [
+              "all_targets_willing",
+              "material_component_available",
+              "target_willing",
+              "transformation_accept_temporary_hp",
+              "transformation_appearance",
+              "transformation_equipment",
+              "transformation_form",
+              "transformation_forms",
+              "transformation_seen_before"
+            ],
+            "power_word_heal": [
+              "selected_restoration_condition"
+            ],
+            "power_word_kill": [
+              "witness_state_ids"
+            ],
+            "power_word_stun": [],
+            "protection_from_energy": [
+              "selected_damage_type",
+              "target_willing"
+            ],
+            "protection_from_evil_and_good": [
+              "all_targets_willing",
+              "material_component_available",
+              "target_willing"
+            ],
+            "ray_of_frost": [
+              "attack_targets",
+              "minor_elementals_damage_type",
+              "object_target_id",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "ray_of_sickness": [
+              "minor_elementals_damage_type",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "revivify": [
+              "material_component_available",
+              "recovery_choice",
+              "recovery_effect",
+              "recovery_item",
+              "recovery_position",
+              "recovery_source_id",
+              "recovery_surface"
+            ],
+            "sacred_flame": [
+              "attack_targets",
+              "object_target_id",
+              "witness_state_ids"
+            ],
+            "scorching_ray": [
+              "attack_targets",
+              "minor_elementals_damage_type",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "shatter": [
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "shield": [
+              "reaction_trigger_id"
+            ],
+            "shield_of_faith": [
+              "material_component_available"
+            ],
+            "shillelagh": [
+              "actor_spell_weapon",
+              "actor_spell_weapon_hand",
+              "all_targets_in_area",
+              "calm_allies",
+              "calm_indifference_targets",
+              "calm_indifferent_toward",
+              "material_component_available"
+            ],
+            "shocking_grasp": [
+              "attack_targets",
+              "minor_elementals_damage_type",
+              "object_target_id",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "sleep": [
+              "environment_origin",
+              "fighting_caster_targets",
+              "instant_area_apex",
+              "instant_area_direction",
+              "instant_area_include_origin",
+              "known_area",
+              "material_component_available",
+              "sleepless_targets"
+            ],
+            "sleet_storm": [
+              "environment_cylinder_face",
+              "environment_origin",
+              "known_area",
+              "material_component_available"
+            ],
+            "spare_the_dying": [],
+            "speak_with_animals": [
+              "information_kind",
+              "information_sense",
+              "information_subject"
+            ],
+            "starry_wisp": [
+              "minor_elementals_damage_type",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "stinking_cloud": [
+              "environment_origin",
+              "known_area",
+              "material_component_available"
+            ],
+            "stoneskin": [
+              "material_component_available",
+              "selected_damage_type",
+              "target_willing"
+            ],
+            "suggestion": [
+              "activity_achievable",
+              "activity_harmful",
+              "activity_words",
+              "caster_allies",
+              "command",
+              "geas_command",
+              "material_component_available"
+            ],
+            "summon_dragon": [
+              "created_actor_height",
+              "created_actor_lighting",
+              "created_actor_position",
+              "material_component_available",
+              "selected_damage_type",
+              "summon_id"
+            ],
+            "sunburst": [
+              "caster_can_see_origin",
+              "material_component_available",
+              "sunburst_origin",
+              "sunburst_plane",
+              "witness_state_ids"
+            ],
+            "thaumaturgy": [
+              "minor_color",
+              "minor_cube_face",
+              "minor_description",
+              "minor_earth_material",
+              "minor_earth_mode",
+              "minor_form_id",
+              "minor_mode",
+              "minor_object_id",
+              "minor_operation",
+              "minor_output_id",
+              "minor_point",
+              "minor_retire_source_id",
+              "minor_same_plane",
+              "minor_scent",
+              "minor_water_mode"
+            ],
+            "thunderwave": [
+              "witness_state_ids"
+            ],
+            "tree_stride": [
+              "all_targets_willing"
+            ],
+            "true_strike": [
+              "material_component_available",
+              "minor_elementals_damage_type",
+              "true_strike_attack_mode",
+              "true_strike_damage_choice",
+              "true_strike_two_handed",
+              "true_strike_weapon"
+            ],
+            "vicious_mockery": [
+              "attack_targets",
+              "object_target_id",
+              "witness_state_ids"
+            ],
+            "vitriolic_sphere": [
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "wall_of_fire": [
+              "environment_fire_ring_diameter",
+              "environment_fire_wall_length",
+              "environment_fire_wall_shape",
+              "environment_fire_wall_side",
+              "environment_origin",
+              "environment_wall_axis",
+              "material_component_available"
+            ],
+            "wall_of_stone": [
+              "material_component_available",
+              "solid_wall_axis",
+              "solid_wall_origin"
+            ],
+            "web": [
+              "environment_origin",
+              "environment_web_anchor_ids",
+              "environment_web_layer",
+              "known_area",
+              "material_component_available"
+            ],
+            "zone_of_truth": [
+              "dialogue_position",
+              "known_area"
+            ]
+          },
+          "common": [
+            "advantage",
+            "all_attack_targets_have_clear_path",
+            "all_targets_have_clear_path",
+            "area_object_targets",
+            "attack_targets_unable_to_see_caster",
+            "attack_targets_within_5_feet",
+            "blinded_targets",
+            "caster",
+            "caster_can_hear_target",
+            "caster_can_see_all_targets",
+            "caster_can_see_target",
+            "caster_can_touch_all_targets",
+            "caster_can_touch_target",
+            "caster_state",
+            "caster_unseen_attack_targets",
+            "casting_mode",
+            "charisma_targets",
+            "close_enemy_can_see_caster",
+            "close_enemy_incapacitated",
+            "cover",
+            "created_actor_clear_path",
+            "created_actor_distance",
+            "created_actor_placement",
+            "created_actor_space_unoccupied",
+            "created_actor_space_visible",
+            "deafened_targets",
+            "dexterity_targets",
+            "disadvantage",
+            "dream_messenger",
+            "enemy_within_5_feet",
+            "force_target",
+            "forego_save_targets",
+            "half_cover_targets",
+            "intelligence_targets",
+            "known_spell_effect",
+            "lasting_state",
+            "mage_hand_caster_distance",
+            "mage_hand_clear_path",
+            "mage_hand_move_distance",
+            "mage_hand_object_contact",
+            "mage_hand_placement",
+            "material_item_ids",
+            "object_component_ids",
+            "origin_distance",
+            "origin_has_clear_path",
+            "shatter_object_targets",
+            "slot_resource",
+            "somatic_component_available",
+            "spell_grant",
+            "strength_targets",
+            "target",
+            "target_character",
+            "target_distance",
+            "targets",
+            "targets_max_distance",
+            "three_quarters_cover_targets",
+            "time_stop_state",
+            "verbal_component_available",
+            "wisdom_targets",
+            "wish_target"
+          ],
+          "derived_from_sha256": "a547e4384d1ef0f409f647de7c793888d73cc981f8c74918f6d670ebe2807413",
+          "field": "spell_arguments",
+          "selector": "spell",
+          "version": 1
+        }
       },
       "name": "cast_spell",
       "state_predicates": [
@@ -42037,7 +42790,715 @@
           "spell",
           "caster_state"
         ],
-        "type": "object"
+        "type": "object",
+        "x-sylvia-gm-argument-contracts": {
+          "by_value": {
+            "acid_arrow": [
+              "material_component_available",
+              "minor_elementals_damage_type",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "acid_splash": [
+              "environment_origin",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "aid": [
+              "material_component_available"
+            ],
+            "alter_self": [
+              "all_targets_willing",
+              "target_willing",
+              "transformation_accept_temporary_hp",
+              "transformation_appearance",
+              "transformation_equipment",
+              "transformation_form",
+              "transformation_forms",
+              "transformation_option",
+              "transformation_same_basic_shape",
+              "transformation_same_size",
+              "transformation_seen_before"
+            ],
+            "arcane_eye": [
+              "information_kind",
+              "information_lighting",
+              "information_position",
+              "information_sense",
+              "information_subject",
+              "material_component_available"
+            ],
+            "aura_of_life": [],
+            "bane": [
+              "material_component_available"
+            ],
+            "beacon_of_hope": [
+              "actor_spell_weapon",
+              "all_targets_in_area",
+              "all_targets_willing",
+              "calm_allies",
+              "calm_indifference_targets",
+              "calm_indifferent_toward",
+              "target_willing"
+            ],
+            "befuddlement": [
+              "material_component_available",
+              "witness_state_ids"
+            ],
+            "bless": [
+              "material_component_available"
+            ],
+            "blight": [
+              "witness_state_ids"
+            ],
+            "blindness_deafness": [],
+            "blur": [
+              "all_targets_willing",
+              "target_willing"
+            ],
+            "burning_hands": [
+              "environment_origin",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "chain_lightning": [
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "charm_monster": [
+              "caster_allies",
+              "fighting_caster_targets"
+            ],
+            "chill_touch": [
+              "minor_elementals_damage_type",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "chromatic_orb": [
+              "material_component_available",
+              "minor_elementals_damage_type",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "circle_of_death": [
+              "environment_origin",
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "cloud_of_daggers": [
+              "environment_origin"
+            ],
+            "command": [
+              "activity_words",
+              "caster_allies",
+              "command",
+              "geas_command"
+            ],
+            "commune": [
+              "all_targets_willing",
+              "material_component_available",
+              "message_words"
+            ],
+            "cone_of_cold": [
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "contact_other_plane": [
+              "all_targets_willing",
+              "message_words",
+              "spellbook_readable"
+            ],
+            "counterspell": [
+              "reaction_trigger_id"
+            ],
+            "cure_wounds": [],
+            "darkvision": [
+              "all_targets_willing",
+              "material_component_available",
+              "target_willing"
+            ],
+            "daylight": [
+              "illumination_color",
+              "illumination_object",
+              "illumination_position"
+            ],
+            "death_ward": [],
+            "disintegrate": [
+              "disintegrate_source_id",
+              "disintegrate_source_kind",
+              "material_component_available",
+              "witness_state_ids"
+            ],
+            "dispel_magic": [
+              "recovery_choice",
+              "recovery_effect",
+              "recovery_item",
+              "recovery_position",
+              "recovery_source_id",
+              "recovery_surface"
+            ],
+            "dissonant_whispers": [
+              "witness_state_ids"
+            ],
+            "divine_smite": [
+              "rider_pending_action_id"
+            ],
+            "dragons_breath": [
+              "material_component_available",
+              "selected_damage_type",
+              "target_willing"
+            ],
+            "eldritch_blast": [
+              "attack_targets",
+              "minor_elementals_damage_type",
+              "object_target_id",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "enhance_ability": [
+              "all_targets_willing",
+              "material_component_available"
+            ],
+            "etherealness": [
+              "all_targets_willing"
+            ],
+            "false_life": [
+              "material_component_available"
+            ],
+            "fear": [
+              "environment_origin",
+              "fighting_caster_targets",
+              "material_component_available",
+              "sleepless_targets"
+            ],
+            "find_steed": [
+              "created_actor_height",
+              "created_actor_lighting",
+              "created_actor_position",
+              "created_creature_type",
+              "created_individual_id",
+              "return_created_individual"
+            ],
+            "finger_of_death": [
+              "witness_state_ids"
+            ],
+            "fire_bolt": [
+              "attack_targets",
+              "fire_bolt_object_facts",
+              "minor_elementals_damage_type",
+              "object_target_id",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "fire_shield": [
+              "actor_spell_choice",
+              "actor_spell_weapon",
+              "actor_spell_weapon_hand",
+              "all_targets_in_area",
+              "calm_allies",
+              "calm_indifference_targets",
+              "calm_indifferent_toward",
+              "material_component_available"
+            ],
+            "fire_storm": [
+              "fire_storm_cubes",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "fireball": [
+              "environment_origin",
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "flame_strike": [
+              "environment_origin",
+              "ice_storm_ground_zone_ids",
+              "material_component_available",
+              "witness_state_ids"
+            ],
+            "fly": [
+              "all_targets_willing",
+              "material_component_available",
+              "target_willing"
+            ],
+            "fog_cloud": [
+              "environment_origin"
+            ],
+            "foresight": [
+              "actor_spell_weapon",
+              "all_targets_in_area",
+              "all_targets_willing",
+              "calm_allies",
+              "calm_indifference_targets",
+              "calm_indifferent_toward",
+              "material_component_available",
+              "target_willing"
+            ],
+            "freedom_of_movement": [
+              "actor_spell_weapon",
+              "all_targets_in_area",
+              "all_targets_willing",
+              "calm_allies",
+              "calm_indifference_targets",
+              "calm_indifferent_toward",
+              "material_component_available",
+              "target_willing"
+            ],
+            "freezing_sphere": [
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "geas": [
+              "activity_words",
+              "caster_allies",
+              "command",
+              "geas_command",
+              "geas_suicidal"
+            ],
+            "greater_restoration": [
+              "material_component_available",
+              "recovery_choice",
+              "recovery_effect",
+              "recovery_item",
+              "recovery_position",
+              "recovery_source_id",
+              "recovery_surface"
+            ],
+            "guardian_of_faith": [
+              "created_actor_height",
+              "created_actor_lighting",
+              "created_actor_position",
+              "force_id"
+            ],
+            "guidance": [
+              "selected_skill",
+              "target_willing"
+            ],
+            "guiding_bolt": [
+              "minor_elementals_damage_type",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "harm": [
+              "witness_state_ids"
+            ],
+            "heal": [
+              "selected_restoration_condition",
+              "use_prone_reaction_to_stand"
+            ],
+            "healing_word": [],
+            "hex": [
+              "material_component_available",
+              "rider_ability"
+            ],
+            "hold_monster": [
+              "material_component_available"
+            ],
+            "hold_person": [
+              "material_component_available"
+            ],
+            "hunter_s_mark": [
+              "rider_ability"
+            ],
+            "hunters_mark": [
+              "rider_ability"
+            ],
+            "ice_knife": [
+              "material_component_available",
+              "target_can_see_caster"
+            ],
+            "ice_storm": [
+              "environment_origin",
+              "ice_storm_ground_zone_ids",
+              "material_component_available",
+              "witness_state_ids"
+            ],
+            "inflict_wounds": [
+              "witness_state_ids"
+            ],
+            "insect_plague": [
+              "environment_origin",
+              "material_component_available"
+            ],
+            "legend_lore": [
+              "all_targets_willing",
+              "divination_gm_answer",
+              "divination_subject",
+              "divination_subject_famous",
+              "material_component_available",
+              "message_words"
+            ],
+            "lesser_restoration": [
+              "selected_restoration_condition",
+              "use_prone_reaction_to_stand"
+            ],
+            "light": [
+              "illumination_color",
+              "illumination_combined",
+              "illumination_object",
+              "illumination_points",
+              "illumination_position",
+              "object_break_id"
+            ],
+            "lightning_bolt": [
+              "environment_origin",
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "longstrider": [
+              "material_component_available"
+            ],
+            "mage_armor": [
+              "all_targets_willing",
+              "material_component_available",
+              "target_willing"
+            ],
+            "mage_armour": [
+              "all_targets_willing",
+              "material_component_available",
+              "target_willing"
+            ],
+            "mage_hand": [
+              "utility_form_id",
+              "utility_object_id",
+              "utility_operation",
+              "utility_output_id",
+              "utility_point"
+            ],
+            "magic_missile": [
+              "attack_targets",
+              "projectile_targets"
+            ],
+            "mass_cure_wounds": [
+              "caster_can_see_origin",
+              "environment_origin"
+            ],
+            "mass_healing_word": [
+              "caster_can_see_origin"
+            ],
+            "mending": [
+              "object_break_id",
+              "object_cells",
+              "object_extent",
+              "object_form",
+              "object_materials",
+              "object_mode",
+              "object_point"
+            ],
+            "meteor_swarm": [
+              "ice_storm_ground_zone_ids",
+              "witness_state_ids"
+            ],
+            "misty_step": [
+              "all_targets_willing",
+              "travel_companion_destination",
+              "travel_destination",
+              "travel_exploration_destinations"
+            ],
+            "poison_spray": [
+              "attack_targets",
+              "minor_elementals_damage_type",
+              "object_target_id",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "polymorph": [
+              "all_targets_willing",
+              "material_component_available",
+              "target_willing",
+              "transformation_accept_temporary_hp",
+              "transformation_appearance",
+              "transformation_equipment",
+              "transformation_form",
+              "transformation_forms",
+              "transformation_seen_before"
+            ],
+            "power_word_heal": [
+              "selected_restoration_condition"
+            ],
+            "power_word_kill": [
+              "witness_state_ids"
+            ],
+            "power_word_stun": [],
+            "protection_from_energy": [
+              "selected_damage_type",
+              "target_willing"
+            ],
+            "protection_from_evil_and_good": [
+              "all_targets_willing",
+              "material_component_available",
+              "target_willing"
+            ],
+            "ray_of_frost": [
+              "attack_targets",
+              "minor_elementals_damage_type",
+              "object_target_id",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "ray_of_sickness": [
+              "minor_elementals_damage_type",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "revivify": [
+              "material_component_available",
+              "recovery_choice",
+              "recovery_effect",
+              "recovery_item",
+              "recovery_position",
+              "recovery_source_id",
+              "recovery_surface"
+            ],
+            "sacred_flame": [
+              "attack_targets",
+              "object_target_id",
+              "witness_state_ids"
+            ],
+            "scorching_ray": [
+              "attack_targets",
+              "minor_elementals_damage_type",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "shatter": [
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "shield": [
+              "reaction_trigger_id"
+            ],
+            "shield_of_faith": [
+              "material_component_available"
+            ],
+            "shillelagh": [
+              "actor_spell_weapon",
+              "actor_spell_weapon_hand",
+              "all_targets_in_area",
+              "calm_allies",
+              "calm_indifference_targets",
+              "calm_indifferent_toward",
+              "material_component_available"
+            ],
+            "shocking_grasp": [
+              "attack_targets",
+              "minor_elementals_damage_type",
+              "object_target_id",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "sleep": [
+              "environment_origin",
+              "fighting_caster_targets",
+              "material_component_available",
+              "sleepless_targets"
+            ],
+            "sleet_storm": [
+              "environment_cylinder_face",
+              "environment_origin",
+              "material_component_available"
+            ],
+            "spare_the_dying": [],
+            "speak_with_animals": [
+              "information_kind",
+              "information_sense",
+              "information_subject"
+            ],
+            "starry_wisp": [
+              "minor_elementals_damage_type",
+              "selected_damage_type",
+              "sorcerous_burst_extra_dice",
+              "sorcerous_burst_extra_dice_limit",
+              "target_can_see_caster",
+              "witness_state_ids"
+            ],
+            "stinking_cloud": [
+              "environment_origin",
+              "material_component_available"
+            ],
+            "stoneskin": [
+              "material_component_available",
+              "selected_damage_type",
+              "target_willing"
+            ],
+            "suggestion": [
+              "activity_achievable",
+              "activity_harmful",
+              "activity_words",
+              "caster_allies",
+              "command",
+              "geas_command",
+              "material_component_available"
+            ],
+            "summon_dragon": [
+              "created_actor_height",
+              "created_actor_lighting",
+              "created_actor_position",
+              "material_component_available",
+              "selected_damage_type",
+              "summon_id"
+            ],
+            "sunburst": [
+              "caster_can_see_origin",
+              "material_component_available",
+              "sunburst_origin",
+              "sunburst_plane",
+              "witness_state_ids"
+            ],
+            "thaumaturgy": [
+              "minor_color",
+              "minor_cube_face",
+              "minor_description",
+              "minor_earth_material",
+              "minor_earth_mode",
+              "minor_form_id",
+              "minor_mode",
+              "minor_object_id",
+              "minor_operation",
+              "minor_output_id",
+              "minor_point",
+              "minor_retire_source_id",
+              "minor_same_plane",
+              "minor_scent",
+              "minor_water_mode"
+            ],
+            "thunderwave": [
+              "witness_state_ids"
+            ],
+            "tree_stride": [
+              "all_targets_willing"
+            ],
+            "true_strike": [
+              "material_component_available",
+              "minor_elementals_damage_type",
+              "true_strike_attack_mode",
+              "true_strike_damage_choice",
+              "true_strike_two_handed",
+              "true_strike_weapon"
+            ],
+            "vicious_mockery": [
+              "attack_targets",
+              "object_target_id",
+              "witness_state_ids"
+            ],
+            "vitriolic_sphere": [
+              "material_component_available",
+              "thunderwave_unsecured_objects",
+              "witness_state_ids"
+            ],
+            "wall_of_fire": [
+              "environment_fire_ring_diameter",
+              "environment_fire_wall_length",
+              "environment_fire_wall_shape",
+              "environment_fire_wall_side",
+              "environment_origin",
+              "environment_wall_axis",
+              "material_component_available"
+            ],
+            "wall_of_stone": [
+              "material_component_available",
+              "solid_wall_axis",
+              "solid_wall_origin"
+            ],
+            "web": [
+              "environment_origin",
+              "material_component_available"
+            ],
+            "zone_of_truth": [
+              "dialogue_position"
+            ]
+          },
+          "common": [
+            "advantage",
+            "all_attack_targets_have_clear_path",
+            "all_targets_have_clear_path",
+            "area_object_targets",
+            "attack_targets_unable_to_see_caster",
+            "attack_targets_within_5_feet",
+            "blinded_targets",
+            "caster",
+            "caster_can_hear_target",
+            "caster_can_see_all_targets",
+            "caster_can_see_target",
+            "caster_can_touch_all_targets",
+            "caster_can_touch_target",
+            "caster_state",
+            "caster_unseen_attack_targets",
+            "casting_mode",
+            "charisma_targets",
+            "close_enemy_can_see_caster",
+            "close_enemy_incapacitated",
+            "cover",
+            "deafened_targets",
+            "dexterity_targets",
+            "disadvantage",
+            "dream_messenger",
+            "enemy_within_5_feet",
+            "force_target",
+            "forego_save_targets",
+            "half_cover_targets",
+            "intelligence_targets",
+            "known_spell_effect",
+            "lasting_state",
+            "material_item_ids",
+            "object_component_ids",
+            "origin_distance",
+            "origin_has_clear_path",
+            "shatter_object_targets",
+            "slot_resource",
+            "somatic_component_available",
+            "spell_grant",
+            "strength_targets",
+            "target",
+            "target_character",
+            "target_distance",
+            "targets",
+            "targets_max_distance",
+            "three_quarters_cover_targets",
+            "time_stop_state",
+            "verbal_component_available",
+            "wisdom_targets",
+            "wish_target"
+          ],
+          "derived_from_sha256": "a547e4384d1ef0f409f647de7c793888d73cc981f8c74918f6d670ebe2807413",
+          "field": "spell_arguments",
+          "selector": "spell",
+          "version": 1
+        }
       },
       "name": "cast_srd_reaction_spell",
       "state_predicates": [],

@@ -27,10 +27,10 @@ Inputs the host fills are counted, not listed.
 
 | After | Inputs |
 |---|---|
-| theatre of the mind only | 206 |
+| theatre of the mind only | 292 |
 | derived when saved | 16 |
-| always (caller) | 2758 |
-| always (GM rules) | 769 |
+| always (caller) | 2420 |
+| always (GM rules) | 940 |
 
 ## Tools
 
@@ -984,545 +984,66 @@ Inputs the host fills are counted, not listed.
 
 | Input | Today | After | Why |
 |---|---|---|---|
-| `activity_achievable` | optional | always (GM rules) | A3 |
-| `activity_harmful` | optional | always (GM rules) | A3 |
-| `activity_words` | optional | always (caller) | C1 |
-| `actor_spell_choice` | optional | always (caller) | C1 |
-| `actor_spell_weapon` | optional | always (GM rules) | A3 |
-| `actor_spell_weapon_hand` | optional | always (GM rules) | A3 |
 | `advantage` | optional | always (GM rules) | A3 |
-| `affinity_kind` | optional | always (caller) | C1 |
-| `affinity_mode` | optional | always (caller) | C1 |
-| `alarm_mode` | optional | always (caller) | C1 |
 | `all_attack_targets_have_clear_path` | optional | theatre of the mind only | S4 |
 | `all_targets_have_clear_path` | optional | theatre of the mind only | S4 |
-| `all_targets_in_area` | optional | always (GM rules) | A3 |
-| `all_targets_willing` | optional | always (caller) | C1 |
-| `animated_actor_ids` | optional | always (caller) | C1 |
-| `animated_bodies` | optional | always (caller) | C1 |
-| `animated_bones` | optional | always (caller) | C1 |
-| `animated_mode` | optional | always (caller) | C1 |
-| `animated_object_ids` | optional | always (caller) | C1 |
-| `appearance_cube_min` | optional | always (caller) | C1 |
-| `appearance_description` | optional | always (caller) | C1 |
-| `appearance_position` | optional | always (caller) | C1 |
-| `appearance_smell` | optional | always (caller) | C1 |
-| `appearance_sound` | optional | always (caller) | C1 |
-| `appearance_specs` | optional | always (caller) | C1 |
-| `appearance_tactile_kind` | optional | always (caller) | C1 |
-| `appearance_terrain_kind` | optional | always (caller) | C1 |
 | `area_object_targets` | optional | always (caller) | C1 |
-| `astral_anchor` | optional | always (caller) | C1 |
-| `astral_companions` | optional | always (caller) | C1 |
-| `attack_targets` | optional | always (caller) | C1 |
 | `attack_targets_unable_to_see_caster` | optional | theatre of the mind only | S1 |
 | `attack_targets_within_5_feet` | optional | theatre of the mind only | S5 |
-| `awaken_language` | optional | always (caller) | C1 |
-| `awaken_plant_form` | optional | always (caller) | C1 |
-| `awaken_subject` | optional | always (caller) | C1 |
-| `barrier_exterior_color` | optional | always (caller) | C1 |
-| `barrier_interior_light` | optional | always (caller) | C1 |
-| `barrier_subject` | optional | always (caller) | C1 |
 | `blinded_targets` | optional | always (caller) | C1 |
-| `body_vessel_id` | optional | always (caller) | C1 |
-| `calm_allies` | optional | always (GM rules) | A3 |
-| `calm_indifference_targets` | optional | always (caller) | C1 |
-| `calm_indifferent_toward` | optional | always (GM rules) | A3 |
 | `caster` | optional | always (caller) | C2 |
-| `caster_allies` | optional | always (GM rules) | A3 |
 | `caster_can_hear_target` | optional | theatre of the mind only | S1 |
 | `caster_can_see_all_targets` | optional | theatre of the mind only | S1 |
-| `caster_can_see_origin` | optional | always (GM rules) | A3 |
-| `caster_can_see_summon_space` | optional | always (GM rules) | A3 |
 | `caster_can_see_target` | optional | theatre of the mind only | S1 |
 | `caster_can_touch_all_targets` | optional | theatre of the mind only | S5 |
 | `caster_can_touch_target` | optional | theatre of the mind only | S5 |
 | `caster_state` | required | always (caller) | C2 |
 | `caster_unseen_attack_targets` | optional | theatre of the mind only | S1 |
 | `casting_mode` | optional | always (caller) | C1 |
-| `celestial_healing_targets` | optional | always (caller) | C1 |
-| `celestial_origin_face` | optional | always (caller) | C1 |
-| `celestial_searing_targets` | optional | always (caller) | C1 |
 | `charisma_targets` | optional | always (caller) | C1 |
-| `chosen_ability` | optional | always (caller) | C1 |
-| `circle_depiction_depth` | optional | always (caller) | C1 |
-| `clone_age` | optional | always (caller) | C1 |
 | `close_enemy_can_see_caster` | optional | always (GM rules) | A3 |
 | `close_enemy_incapacitated` | optional | always (GM rules) | A3 |
-| `command` | optional | always (caller) | C1 |
-| `conjured_point` | optional | always (caller) | C1 |
-| `conjured_source_id` | optional | always (caller) | C1 |
-| `contingent_effect_choice` | optional | always (caller) | C1 |
-| `contingent_fact_tag` | optional | always (caller) | C1 |
-| `contingent_hp_threshold` | optional | always (caller) | C1 |
-| `contingent_material_item_ids` | optional | always (caller) | C1 |
-| `contingent_recovery_item` | optional | always (caller) | C1 |
-| `contingent_recovery_source_id` | optional | always (caller) | C1 |
-| `contingent_slot_resource` | optional | always (caller) | C1 |
-| `contingent_spell` | optional | always (caller) | C1 |
-| `contingent_spell_grant` | optional | always (caller) | C1 |
-| `contingent_trigger` | optional | always (caller) | C1 |
 | `cover` | optional | theatre of the mind only | S9 |
 | `created_actor_clear_path` | optional | always (GM rules) | A3 |
 | `created_actor_distance` | optional | always (GM rules) | A3 |
-| `created_actor_height` | optional | always (caller) | C1 |
-| `created_actor_lighting` | optional | always (GM rules) | A3 |
 | `created_actor_placement` | optional | always (caller) | C1 |
-| `created_actor_position` | optional | always (caller) | C1 |
 | `created_actor_space_unoccupied` | optional | always (GM rules) | A3 |
 | `created_actor_space_visible` | optional | always (GM rules) | A3 |
-| `created_creature_type` | optional | always (caller) | C1 |
-| `created_individual_id` | optional | always (caller) | C1 |
-| `created_undead_actor_ids` | optional | always (caller) | C1 |
-| `created_undead_bodies` | optional | always (caller) | C1 |
-| `created_undead_form` | optional | always (caller) | C1 |
-| `created_undead_mode` | optional | always (caller) | C1 |
-| `curse_ability` | optional | always (caller) | C1 |
-| `curse_mode` | optional | always (caller) | C1 |
 | `deafened_targets` | optional | always (caller) | C1 |
-| `delayed_blast_origin` | optional | always (caller) | C1 |
-| `demiplane_door_depth` | optional | always (caller) | C1 |
-| `demiplane_door_height` | optional | always (caller) | C1 |
-| `demiplane_door_width` | optional | always (caller) | C1 |
-| `demiplane_face` | optional | always (caller) | C1 |
-| `demiplane_material` | optional | always (caller) | C1 |
-| `demiplane_room` | optional | always (caller) | C1 |
-| `demiplane_surface_id` | optional | always (caller) | C1 |
-| `demiplane_wall_thickness` | optional | always (caller) | C1 |
 | `dexterity_targets` | optional | always (caller) | C1 |
-| `dialogue_position` | optional | always (caller) | C1 |
 | `disadvantage` | optional | always (GM rules) | A3 |
-| `disintegrate_source_id` | optional | always (caller) | C1 |
-| `disintegrate_source_kind` | optional | always (caller) | C1 |
-| `divination_connection_item_id` | optional | always (caller) | C1 |
-| `divination_contact_target` | optional | always (caller) | C1 |
-| `divination_described_by_acquaintance` | optional | always (caller) | C1 |
-| `divination_destination` | optional | always (caller) | C1 |
-| `divination_event_tick` | optional | always (caller) | C1 |
-| `divination_existing_knowledge` | optional | always (caller) | C1 |
-| `divination_gm_answer` | optional | always (caller) | C1 |
-| `divination_known_beyond_barrier` | optional | always (caller) | C1 |
-| `divination_nature_facts` | optional | always (caller) | C1 |
-| `divination_nature_setting` | optional | always (caller) | C1 |
-| `divination_omen` | optional | always (caller) | C1 |
-| `divination_recipient_description` | optional | always (caller) | C1 |
-| `divination_scry_connection` | optional | always (caller) | C1 |
-| `divination_scry_kind` | optional | always (caller) | C1 |
-| `divination_scry_knowledge` | optional | always (caller) | C1 |
-| `divination_subject` | optional | always (caller) | C1 |
-| `divination_subject_familiar` | optional | always (caller) | C1 |
-| `divination_subject_famous` | optional | always (caller) | C1 |
-| `divination_subject_met` | optional | always (caller) | C1 |
-| `divination_target_knows_caster` | optional | always (caller) | C1 |
-| `divination_thought_mode` | optional | always (caller) | C1 |
-| `divination_touch_uninterrupted` | optional | always (caller) | C1 |
-| `divination_visited_location` | optional | always (caller) | C1 |
-| `dream_environment` | optional | always (caller) | C1 |
-| `dream_message_words` | optional | always (caller) | C1 |
 | `dream_messenger` | optional | always (caller) | C2 |
-| `dream_messenger_willing` | optional | always (caller) | C1 |
-| `dream_terrifying` | optional | always (caller) | C1 |
-| `earth_elevation_change` | optional | always (caller) | C1 |
-| `earth_geometry_id` | optional | always (caller) | C1 |
-| `earthquake_fissure_axis` | optional | always (caller) | C1 |
-| `earthquake_fissure_edges` | optional | always (caller) | C1 |
-| `earthquake_fissure_offsets` | optional | always (caller) | C1 |
-| `earthquake_fissures` | optional | always (caller) | C1 |
-| `earthquake_point` | optional | always (caller) | C1 |
-| `earthquake_structures` | optional | always (caller) | C1 |
 | `enemy_within_5_feet` | optional | always (GM rules) | A3 |
-| `environment_cylinder_face` | optional | always (caller) | C1 |
-| `environment_element` | optional | always (caller) | C1 |
-| `environment_fire_ring_diameter` | optional | always (caller) | C1 |
-| `environment_fire_wall_length` | optional | always (caller) | C1 |
-| `environment_fire_wall_shape` | optional | always (caller) | C1 |
-| `environment_fire_wall_side` | optional | always (caller) | C1 |
-| `environment_flood_rise` | optional | always (caller) | C1 |
-| `environment_force_targets` | optional | always (caller) | C1 |
-| `environment_ice_push_side` | optional | always (caller) | C1 |
-| `environment_include_origin` | optional | always (caller) | C1 |
-| `environment_lightning_point` | optional | always (caller) | C1 |
-| `environment_origin` | optional | always (caller) | C1 |
-| `environment_pack_height` | optional | always (caller) | C1 |
-| `environment_pack_id` | optional | always (caller) | C1 |
-| `environment_redirect_direction` | optional | always (caller) | C1 |
-| `environment_spirit_appearance` | optional | always (caller) | C1 |
-| `environment_thorn_wall_length` | optional | always (caller) | C1 |
-| `environment_thorn_wall_shape` | optional | always (caller) | C1 |
-| `environment_trench_axis` | optional | always (caller) | C1 |
-| `environment_trench_width` | optional | always (caller) | C1 |
-| `environment_unaffected_targets` | optional | always (caller) | C1 |
-| `environment_wall_axis` | optional | always (caller) | C1 |
-| `environment_wall_length` | optional | always (caller) | C1 |
-| `environment_water_effect` | optional | always (caller) | C1 |
-| `environment_water_geometry_id` | optional | always (caller) | C1 |
-| `environment_water_side` | optional | always (caller) | C1 |
-| `environment_wave_direction` | optional | always (caller) | C1 |
-| `environment_weather_direction` | optional | always (caller) | C1 |
-| `environment_weather_precipitation_change` | optional | always (caller) | C1 |
-| `environment_weather_temperature_change` | optional | always (caller) | C1 |
-| `environment_weather_wind_change` | optional | always (caller) | C1 |
-| `environment_web_anchor_ids` | optional | always (caller) | C1 |
-| `environment_web_layer` | optional | always (caller) | C1 |
-| `environment_whirlpool_top_diameter` | optional | always (caller) | C1 |
-| `environment_wind_wall_height` | optional | always (caller) | C1 |
-| `environment_wind_wall_length` | optional | always (caller) | C1 |
-| `environment_wind_wall_thickness` | optional | always (caller) | C1 |
-| `eyebite_mode` | optional | always (caller) | C1 |
-| `familiar_form_id` | optional | always (caller) | C1 |
-| `fey_appearance` | optional | always (caller) | C1 |
-| `fey_attack_target` | optional | always (caller) | C1 |
-| `fey_height` | optional | always (caller) | C1 |
-| `fighting_caster_targets` | optional | always (GM rules) | A3 |
-| `fire_bolt_object_facts` | optional | always (GM rules) | A3 |
-| `fire_storm_cubes` | optional | always (caller) | C1 |
-| `flame_blade_hand` | optional | always (caller) | C1 |
-| `force_id` | optional | always (caller) | C1 |
-| `force_on_ground` | optional | always (caller) | C1 |
-| `force_position` | optional | always (caller) | C1 |
 | `force_target` | optional | always (caller) | C2 |
 | `forego_save_targets` | optional | always (caller) | C1 |
-| `freezing_globe_point` | optional | always (caller) | C1 |
-| `freezing_sphere_hold` | optional | always (caller) | C1 |
-| `freezing_surface_swimmers` | optional | always (caller) | C1 |
-| `freezing_water` | optional | always (caller) | C1 |
-| `gate_depiction_depth` | optional | always (caller) | C1 |
-| `gate_destination_subject` | optional | always (caller) | C1 |
-| `gate_diameter` | optional | always (caller) | C1 |
-| `gate_front` | optional | always (caller) | C1 |
-| `gate_id` | optional | always (caller) | C1 |
-| `geas_command` | optional | always (caller) | C1 |
-| `geas_suicidal` | optional | always (GM rules) | A3 |
-| `glyph_damage_type` | optional | always (caller) | C1 |
-| `glyph_diameter` | optional | always (caller) | C1 |
-| `gravity_grab_actors` | optional | always (caller) | C1 |
-| `gravity_grab_objects` | optional | always (caller) | C1 |
-| `gravity_origin` | optional | always (caller) | C1 |
-| `guards_wards_corridors` | optional | always (caller) | C1 |
-| `guards_wards_designations` | optional | always (caller) | C1 |
-| `guards_wards_height` | optional | always (caller) | C1 |
-| `guards_wards_lamps` | optional | always (caller) | C1 |
-| `guards_wards_mouths` | optional | always (caller) | C1 |
-| `guards_wards_origin` | optional | always (caller) | C1 |
-| `guards_wards_other_effect` | optional | always (caller) | C1 |
-| `guards_wards_password` | optional | always (caller) | C1 |
-| `guards_wards_stairs` | optional | always (caller) | C1 |
-| `gust_direction` | optional | always (caller) | C1 |
-| `gust_height` | optional | always (caller) | C1 |
-| `gust_include_origin` | optional | always (caller) | C1 |
 | `half_cover_targets` | optional | theatre of the mind only | S9 |
-| `hallow_effect_types` | optional | always (caller) | C1 |
-| `hallow_extra` | optional | always (caller) | C1 |
-| `hallow_origin` | optional | always (caller) | C1 |
-| `hallow_radius` | optional | always (caller) | C1 |
-| `hallow_ward_types` | optional | always (caller) | C1 |
-| `hand_crush` | optional | always (caller) | C1 |
-| `hand_destination` | optional | always (caller) | C1 |
-| `hand_height` | optional | always (caller) | C1 |
-| `hand_id` | optional | always (caller) | C1 |
-| `hand_option` | optional | always (caller) | C1 |
-| `hand_position` | optional | always (caller) | C1 |
-| `hand_push_feet` | optional | always (caller) | C1 |
-| `hand_target` | optional | always (caller) | C2 |
-| `healing_allocations` | optional | always (caller) | C1 |
-| `heated_object_id` | optional | always (caller) | C1 |
-| `hound_lighting` | optional | always (GM rules) | A3 |
-| `hound_password` | optional | always (caller) | C1 |
-| `ice_storm_ground_zone_ids` | optional | always (caller) | C1 |
-| `illumination_color` | optional | always (caller) | C1 |
-| `illumination_combined` | optional | always (caller) | C1 |
-| `illumination_object` | optional | always (caller) | C1 |
-| `illumination_points` | optional | always (caller) | C1 |
-| `illumination_position` | optional | always (caller) | C1 |
-| `illusion_description` | optional | always (caller) | C1 |
-| `illusion_lighting` | optional | always (GM rules) | A3 |
-| `illusion_minor_mode` | optional | always (caller) | C1 |
-| `illusion_opaque` | optional | always (caller) | C1 |
-| `illusion_performance_seconds` | optional | always (caller) | C1 |
-| `illusion_position` | optional | always (caller) | C1 |
-| `illusion_size` | optional | always (caller) | C1 |
-| `illusion_smell` | optional | always (caller) | C1 |
-| `illusion_sound` | optional | always (caller) | C1 |
-| `illusion_sound_volume` | optional | always (caller) | C1 |
-| `illusion_subject_kind` | optional | always (caller) | C1 |
-| `illusion_temperature` | optional | always (caller) | C1 |
-| `illusion_trigger` | optional | always (caller) | C1 |
-| `illusion_trigger_modality` | optional | always (caller) | C1 |
-| `imprisonment_component_id` | optional | always (caller) | C1 |
-| `imprisonment_demiplane` | optional | always (caller) | C1 |
-| `imprisonment_mode` | optional | always (caller) | C1 |
-| `imprisonment_trigger` | optional | always (caller) | C1 |
-| `imprisonment_trigger_likely_decade` | optional | always (caller) | C1 |
-| `imprisonment_trigger_observable` | optional | always (caller) | C1 |
-| `information_familiar` | optional | always (caller) | C1 |
-| `information_kind` | optional | always (caller) | C1 |
-| `information_lighting` | optional | always (GM rules) | A3 |
-| `information_obvious_place` | optional | always (caller) | C1 |
-| `information_position` | optional | always (caller) | C1 |
-| `information_seen_close` | optional | always (caller) | C1 |
-| `information_sense` | optional | always (caller) | C1 |
-| `information_subject` | optional | always (caller) | C1 |
-| `insect_form` | optional | always (caller) | C1 |
-| `instant_area_apex` | optional | always (caller) | C1 |
-| `instant_area_direction` | optional | always (caller) | C1 |
-| `instant_area_height` | optional | always (caller) | C1 |
-| `instant_area_include_origin` | optional | always (caller) | C1 |
-| `instant_area_up` | optional | always (caller) | C1 |
 | `intelligence_targets` | optional | always (caller) | C1 |
-| `known_area` | optional | always (caller) | C1 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
-| `levitate_rise` | optional | always (caller) | C1 |
-| `levitate_subject` | optional | always (caller) | C1 |
 | `mage_hand_caster_distance` | optional | always (GM rules) | A3 |
 | `mage_hand_clear_path` | optional | always (GM rules) | A3 |
 | `mage_hand_move_distance` | optional | always (GM rules) | A3 |
 | `mage_hand_object_contact` | optional | always (GM rules) | A3 |
 | `mage_hand_placement` | optional | always (caller) | C1 |
-| `magic_jar_container` | optional | always (GM rules) | A3 |
-| `magic_zone_origin` | optional | always (caller) | C1 |
-| `magic_zone_shape` | optional | always (caller) | C1 |
-| `magic_zone_side` | optional | always (caller) | C1 |
-| `mansion_banquet` | optional | always (caller) | C1 |
-| `mansion_designated` | optional | always (caller) | C1 |
-| `mansion_door_depth` | optional | always (caller) | C1 |
-| `mansion_floor_cells` | optional | always (caller) | C1 |
-| `mansion_furnishings` | optional | always (caller) | C1 |
-| `mansion_id` | optional | always (caller) | C1 |
-| `mansion_lighting` | optional | always (GM rules) | A3 |
-| `mansion_servants` | optional | always (caller) | C1 |
-| `mansion_wall_thickness` | optional | always (caller) | C1 |
-| `mask_chosen_creatures` | optional | always (caller) | C1 |
-| `mask_creature_type` | optional | always (caller) | C1 |
-| `mask_end_after_rounds` | optional | always (caller) | C1 |
-| `mask_end_description` | optional | always (caller) | C1 |
-| `mask_object_aura` | optional | always (caller) | C1 |
-| `mask_school` | optional | always (caller) | C1 |
-| `mask_subject` | optional | always (caller) | C1 |
-| `mask_willing` | optional | always (caller) | C1 |
-| `material_component_available` | optional | always (GM rules) | A3 |
 | `material_item_ids` | optional | always (caller) | C1 |
-| `meld_stone_subject` | optional | always (caller) | C1 |
-| `memory_event_id` | optional | always (caller) | C1 |
-| `memory_mode` | optional | always (caller) | C1 |
-| `message_words` | optional | always (caller) | C1 |
-| `minor_color` | optional | always (caller) | C1 |
-| `minor_cube_face` | optional | always (caller) | C1 |
-| `minor_description` | optional | always (caller) | C1 |
-| `minor_earth_material` | optional | always (caller) | C1 |
-| `minor_earth_mode` | optional | always (caller) | C1 |
-| `minor_elementals_damage_type` | optional | always (caller) | C1 |
-| `minor_form_id` | optional | always (caller) | C1 |
-| `minor_mode` | optional | always (caller) | C1 |
-| `minor_object_id` | optional | always (caller) | C1 |
-| `minor_operation` | optional | always (caller) | C1 |
-| `minor_output_id` | optional | always (caller) | C1 |
-| `minor_point` | optional | always (caller) | C1 |
-| `minor_retire_source_id` | optional | always (caller) | C1 |
-| `minor_same_plane` | optional | always (GM rules) | A3 |
-| `minor_scent` | optional | always (caller) | C1 |
-| `minor_water_mode` | optional | always (caller) | C1 |
-| `mirage_corner` | optional | always (caller) | C1 |
-| `mirage_description` | optional | always (caller) | C1 |
-| `mirage_ground_mode` | optional | always (caller) | C1 |
-| `mirage_side_feet` | optional | always (caller) | C1 |
-| `mirage_smell` | optional | always (caller) | C1 |
-| `mirage_sound` | optional | always (caller) | C1 |
-| `mirage_structures` | optional | always (caller) | C1 |
-| `mirage_tactile_kind` | optional | always (caller) | C1 |
-| `mirage_terrain_changes` | optional | always (caller) | C1 |
-| `mirage_terrain_kind` | optional | always (caller) | C1 |
-| `mouth_delivery_seconds` | optional | always (caller) | C1 |
-| `mouth_repeat` | optional | always (GM rules) | A3 |
-| `mouth_words` | optional | always (caller) | C1 |
-| `object_break_id` | optional | always (caller) | C1 |
-| `object_cells` | optional | always (caller) | C1 |
 | `object_component_ids` | optional | always (caller) | C1 |
-| `object_container_ids` | optional | always (caller) | C1 |
-| `object_craft` | optional | always (caller) | C1 |
-| `object_cube_face` | optional | always (caller) | C1 |
-| `object_designated_creatures` | optional | always (caller) | C1 |
-| `object_extent` | optional | always (caller) | C1 |
-| `object_fabricate_layout` | optional | always (caller) | C1 |
-| `object_form` | optional | always (caller) | C1 |
-| `object_hinges` | optional | always (caller) | C1 |
-| `object_latches` | optional | always (caller) | C1 |
-| `object_materials` | optional | always (caller) | C1 |
-| `object_mode` | optional | always (caller) | C1 |
-| `object_output_id` | optional | always (caller) | C1 |
-| `object_password` | optional | always (caller) | C1 |
-| `object_point` | optional | always (caller) | C1 |
-| `object_quantity` | optional | always (caller) | C1 |
-| `object_shape` | optional | always (caller) | C1 |
-| `object_target_id` | optional | always (caller) | C1 |
 | `origin_distance` | optional | always (GM rules) | A3 |
 | `origin_has_clear_path` | optional | always (GM rules) | A3 |
-| `passwall_depth` | optional | always (caller) | C1 |
-| `passwall_face` | optional | always (caller) | C1 |
-| `passwall_height` | optional | always (caller) | C1 |
-| `passwall_surface_id` | optional | always (caller) | C1 |
-| `passwall_width` | optional | always (caller) | C1 |
-| `path_location` | optional | always (caller) | C1 |
-| `phantasm_damage_appearance` | optional | always (caller) | C1 |
-| `phantasm_dangerous` | optional | always (caller) | C1 |
-| `phantom_equipment_extents` | optional | always (caller) | C1 |
-| `phantom_rider` | optional | always (caller) | C1 |
-| `phantom_saddle_height` | optional | always (caller) | C1 |
-| `phantom_steed_appearance` | optional | always (caller) | C1 |
-| `phantom_steed_height` | optional | always (caller) | C1 |
-| `phantom_steed_id` | optional | always (caller) | C1 |
-| `phantom_steed_lighting` | optional | always (GM rules) | A3 |
-| `phantom_steed_position` | optional | always (caller) | C1 |
-| `planar_ally` | optional | always (caller) | C1 |
-| `planar_ally_position` | optional | always (caller) | C1 |
-| `planar_patron` | optional | always (caller) | C1 |
-| `plant_growth_exclusions` | optional | always (caller) | C1 |
-| `plant_growth_mode` | optional | always (caller) | C1 |
-| `plant_growth_point` | optional | always (caller) | C1 |
-| `prismatic_apex` | optional | always (caller) | C1 |
-| `prismatic_direction` | optional | always (caller) | C1 |
-| `prismatic_include_origin` | optional | always (caller) | C1 |
-| `prismatic_wall_axis` | optional | always (caller) | C1 |
-| `prismatic_wall_designations` | optional | always (caller) | C1 |
-| `prismatic_wall_height` | optional | always (caller) | C1 |
-| `prismatic_wall_length` | optional | always (caller) | C1 |
-| `prismatic_wall_origin` | optional | always (caller) | C1 |
-| `project_image_location` | optional | always (caller) | C1 |
-| `projectile_targets` | optional | always (caller) | C1 |
-| `reaction_trigger_id` | optional | always (caller) | C1 |
-| `recovery_choice` | optional | always (caller) | C1 |
-| `recovery_effect` | optional | always (caller) | C1 |
-| `recovery_item` | optional | always (caller) | C1 |
-| `recovery_position` | optional | always (caller) | C1 |
-| `recovery_source_id` | optional | always (caller) | C1 |
-| `recovery_spoken_name` | optional | always (caller) | C1 |
-| `recovery_surface` | optional | always (caller) | C1 |
-| `requested_ally_name` | optional | always (caller) | C1 |
-| `return_created_individual` | optional | always (GM rules) | A3 |
-| `rider_ability` | optional | always (GM rules) | A3 |
-| `rider_pending_action_id` | optional | always (caller) | C1 |
-| `rope_trick_door_depth` | optional | always (caller) | C1 |
-| `rope_trick_floor_cells` | optional | always (caller) | C1 |
-| `rope_trick_id` | optional | always (caller) | C1 |
-| `rope_trick_lighting` | optional | always (GM rules) | A3 |
-| `rope_trick_rope` | optional | always (caller) | C1 |
-| `rope_trick_wall_thickness` | optional | always (caller) | C1 |
-| `script_apparent` | optional | always (caller) | C1 |
-| `script_handwriting` | optional | always (caller) | C1 |
-| `script_language` | optional | always (caller) | C1 |
-| `script_original` | optional | always (caller) | C1 |
-| `script_readers` | optional | always (caller) | C1 |
-| `script_surface` | optional | always (caller) | C1 |
-| `secret_chest_ethereal_anchor` | optional | always (caller) | C1 |
-| `secret_chest_id` | optional | always (caller) | C1 |
-| `secret_chest_replica` | optional | always (caller) | C1 |
-| `secure_area_floor_length` | optional | always (caller) | C1 |
-| `secure_area_floor_width` | optional | always (caller) | C1 |
-| `secure_area_origin` | optional | always (caller) | C1 |
-| `secure_area_password` | optional | always (caller) | C1 |
-| `secure_area_reverse` | optional | always (caller) | C1 |
-| `secure_area_security` | optional | always (caller) | C1 |
-| `secure_area_side` | optional | always (caller) | C1 |
-| `secure_area_types` | optional | always (caller) | C1 |
-| `selected_damage_type` | optional | always (caller) | C1 |
-| `selected_restoration_condition` | optional | always (caller) | C1 |
-| `selected_skill` | optional | always (caller) | C1 |
 | `shatter_object_targets` | optional | always (caller) | C1 |
-| `simulacrum_friends` | optional | always (caller) | C1 |
-| `simulacrum_pile` | optional | always (caller) | C1 |
-| `sleepless_targets` | optional | always (GM rules) | A3 |
 | `slot_resource` | optional | always (caller) | C1 |
-| `solid_wall_axis` | optional | always (caller) | C1 |
-| `solid_wall_origin` | optional | always (caller) | C1 |
 | `somatic_component_available` | optional | always (GM rules) | A3 |
-| `sorcerous_burst_extra_dice` | optional | always (caller) | C1 |
-| `sorcerous_burst_extra_dice_limit` | optional | always (caller) | C1 |
-| `spell` | required | always (caller) | C1 |
 | `spell_grant` | optional | always (caller) | C1 |
-| `spellbook_readable` | optional | always (GM rules) | A3 |
-| `storm_cloud_point` | optional | always (caller) | C1 |
 | `strength_targets` | optional | always (caller) | C1 |
-| `summon_distance` | optional | always (GM rules) | A3 |
-| `summon_id` | optional | always (caller) | C1 |
-| `summon_space_unoccupied` | optional | always (GM rules) | A3 |
-| `sunbeam_apex` | optional | always (caller) | C1 |
-| `sunbeam_direction` | optional | always (caller) | C1 |
-| `sunbeam_height` | optional | always (caller) | C1 |
-| `sunbeam_mote_position` | optional | always (caller) | C1 |
-| `sunburst_origin` | optional | always (caller) | C1 |
-| `sunburst_plane` | optional | always (caller) | C1 |
-| `supply_hand_form_id` | optional | always (caller) | C1 |
-| `supply_output_id` | optional | always (caller) | C1 |
-| `supply_point` | optional | always (caller) | C1 |
-| `symbol_effect` | optional | always (caller) | C1 |
 | `target` | optional | always (caller) | C2 |
-| `target_can_see_caster` | optional | theatre of the mind only | S1 |
 | `target_character` | optional | always (caller) | C2 |
 | `target_distance` | optional | theatre of the mind only | S2 |
-| `target_willing` | optional | always (caller) | C1 |
 | `targets` | optional | always (caller) | C1 |
 | `targets_max_distance` | optional | theatre of the mind only | S2 |
-| `telekinesis_destination` | optional | always (caller) | C1 |
-| `telekinesis_operation` | optional | always (caller) | C1 |
-| `telekinesis_subject` | optional | always (caller) | C1 |
-| `teleport_holder_willing` | optional | always (caller) | C1 |
-| `teleport_object_subject` | optional | always (caller) | C1 |
 | `three_quarters_cover_targets` | optional | theatre of the mind only | S9 |
-| `thunderwave_unsecured_objects` | optional | always (caller) | C1 |
-| `transformation_accept_temporary_hp` | optional | always (GM rules) | A3 |
-| `transformation_appearance` | optional | always (caller) | C1 |
-| `transformation_equipment` | optional | always (GM rules) | A3 |
-| `transformation_form` | optional | always (caller) | C1 |
-| `transformation_forms` | optional | always (caller) | C1 |
-| `transformation_option` | optional | always (caller) | C1 |
-| `transformation_same_basic_shape` | optional | always (caller) | C1 |
-| `transformation_same_size` | optional | always (GM rules) | A3 |
-| `transformation_seen_before` | optional | always (GM rules) | A3 |
-| `travel_companion_destination` | optional | always (caller) | C1 |
-| `travel_destination` | optional | always (caller) | C1 |
-| `travel_destination_subject` | optional | always (caller) | C1 |
-| `travel_exploration_destinations` | optional | always (caller) | C1 |
-| `travel_origin_subject` | optional | always (caller) | C1 |
-| `travel_prepare_sanctuary` | optional | always (caller) | C1 |
-| `trigger_anchor` | optional | always (caller) | C1 |
-| `trigger_anchor_kind` | optional | always (caller) | C1 |
-| `trigger_approach_feet` | optional | always (caller) | C1 |
-| `trigger_creature_types` | optional | always (caller) | C1 |
-| `trigger_description` | optional | always (caller) | C1 |
-| `trigger_events` | optional | always (caller) | C1 |
-| `trigger_exempt_creatures` | optional | always (caller) | C1 |
-| `trigger_extent` | optional | always (caller) | C1 |
-| `trigger_password` | optional | always (caller) | C1 |
-| `trigger_position` | optional | always (caller) | C1 |
-| `true_polymorph_body` | optional | always (caller) | C1 |
-| `true_polymorph_description` | optional | always (caller) | C1 |
-| `true_polymorph_durability` | optional | always (caller) | C1 |
-| `true_polymorph_material` | optional | always (caller) | C1 |
-| `true_polymorph_mode` | optional | always (caller) | C1 |
-| `true_polymorph_object` | optional | always (caller) | C2 |
-| `true_polymorph_size` | optional | always (caller) | C1 |
-| `true_strike_attack_mode` | optional | always (caller) | C1 |
-| `true_strike_damage_choice` | optional | always (caller) | C1 |
-| `true_strike_two_handed` | optional | always (caller) | C1 |
-| `true_strike_weapon` | optional | always (caller) | C1 |
-| `tsunami_axis` | optional | always (caller) | C1 |
-| `tsunami_height` | optional | always (caller) | C1 |
-| `tsunami_length` | optional | always (caller) | C1 |
-| `tsunami_origin` | optional | always (caller) | C1 |
-| `tsunami_thickness` | optional | always (caller) | C1 |
-| `utility_form_id` | optional | always (caller) | C1 |
-| `utility_object_id` | optional | always (caller) | C1 |
-| `utility_operation` | optional | always (caller) | C1 |
-| `utility_output_id` | optional | always (caller) | C1 |
-| `utility_point` | optional | always (caller) | C1 |
-| `utility_sapphire_id` | optional | always (caller) | C1 |
 | `verbal_component_available` | optional | always (GM rules) | A3 |
-| `ward_chosen` | optional | always (caller) | C1 |
 | `wisdom_targets` | optional | always (caller) | C1 |
-| `wish_spell` | optional | always (caller) | C1 |
 | `wish_target` | optional | always (caller) | C2 |
-| `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-3 more filled by the host and never shown to the model.
+2 more filled by the host and never shown to the model.
 
 ### `cast_spell_outside_combat`
 
@@ -1593,526 +1114,56 @@ Inputs the host fills are counted, not listed.
 
 | Input | Today | After | Why |
 |---|---|---|---|
-| `activity_achievable` | optional | always (GM rules) | A3 |
-| `activity_harmful` | optional | always (GM rules) | A3 |
-| `activity_words` | optional | always (caller) | C1 |
-| `actor_spell_choice` | optional | always (caller) | C1 |
-| `actor_spell_weapon` | optional | always (GM rules) | A3 |
-| `actor_spell_weapon_hand` | optional | always (GM rules) | A3 |
 | `advantage` | optional | always (GM rules) | A3 |
-| `affinity_kind` | optional | always (caller) | C1 |
-| `affinity_mode` | optional | always (caller) | C1 |
-| `alarm_mode` | optional | always (caller) | C1 |
 | `all_attack_targets_have_clear_path` | optional | always (GM rules) | A3 |
 | `all_targets_have_clear_path` | optional | always (GM rules) | A3 |
-| `all_targets_in_area` | optional | always (GM rules) | A3 |
-| `all_targets_willing` | optional | always (caller) | C1 |
-| `animated_actor_ids` | optional | always (caller) | C1 |
-| `animated_bodies` | optional | always (caller) | C1 |
-| `animated_bones` | optional | always (caller) | C1 |
-| `animated_mode` | optional | always (caller) | C1 |
-| `animated_object_ids` | optional | always (caller) | C1 |
-| `appearance_cube_min` | optional | always (caller) | C1 |
-| `appearance_description` | optional | always (caller) | C1 |
-| `appearance_position` | optional | always (caller) | C1 |
-| `appearance_smell` | optional | always (caller) | C1 |
-| `appearance_sound` | optional | always (caller) | C1 |
-| `appearance_specs` | optional | always (caller) | C1 |
-| `appearance_tactile_kind` | optional | always (caller) | C1 |
-| `appearance_terrain_kind` | optional | always (caller) | C1 |
 | `area_object_targets` | optional | always (caller) | C1 |
-| `astral_anchor` | optional | always (caller) | C1 |
-| `astral_companions` | optional | always (caller) | C1 |
-| `attack_targets` | optional | always (caller) | C1 |
 | `attack_targets_unable_to_see_caster` | optional | always (GM rules) | A3 |
 | `attack_targets_within_5_feet` | optional | always (GM rules) | A3 |
-| `awaken_language` | optional | always (caller) | C1 |
-| `awaken_plant_form` | optional | always (caller) | C1 |
-| `awaken_subject` | optional | always (caller) | C1 |
-| `barrier_exterior_color` | optional | always (caller) | C1 |
-| `barrier_interior_light` | optional | always (caller) | C1 |
-| `barrier_subject` | optional | always (caller) | C1 |
 | `blinded_targets` | optional | always (caller) | C1 |
-| `body_vessel_id` | optional | always (caller) | C1 |
-| `calm_allies` | optional | always (GM rules) | A3 |
-| `calm_indifference_targets` | optional | always (caller) | C1 |
-| `calm_indifferent_toward` | optional | always (GM rules) | A3 |
 | `caster` | optional | always (caller) | C2 |
-| `caster_allies` | optional | always (GM rules) | A3 |
 | `caster_can_hear_target` | optional | always (GM rules) | A3 |
 | `caster_can_see_all_targets` | optional | always (GM rules) | A3 |
-| `caster_can_see_origin` | optional | always (GM rules) | A3 |
-| `caster_can_see_summon_space` | optional | always (GM rules) | A3 |
 | `caster_can_see_target` | optional | always (GM rules) | A3 |
 | `caster_can_touch_all_targets` | optional | always (GM rules) | A3 |
 | `caster_can_touch_target` | optional | always (GM rules) | A3 |
 | `caster_state` | required | always (caller) | C2 |
 | `caster_unseen_attack_targets` | optional | always (GM rules) | A3 |
 | `casting_mode` | optional | always (caller) | C1 |
-| `celestial_healing_targets` | optional | always (caller) | C1 |
-| `celestial_origin_face` | optional | always (caller) | C1 |
-| `celestial_searing_targets` | optional | always (caller) | C1 |
 | `charisma_targets` | optional | always (caller) | C1 |
-| `chosen_ability` | optional | always (caller) | C1 |
-| `circle_depiction_depth` | optional | always (caller) | C1 |
-| `clone_age` | optional | always (caller) | C1 |
 | `close_enemy_can_see_caster` | optional | always (GM rules) | A3 |
 | `close_enemy_incapacitated` | optional | always (GM rules) | A3 |
-| `command` | optional | always (caller) | C1 |
-| `conjured_point` | optional | always (caller) | C1 |
-| `conjured_source_id` | optional | always (caller) | C1 |
-| `contingent_effect_choice` | optional | always (caller) | C1 |
-| `contingent_fact_tag` | optional | always (caller) | C1 |
-| `contingent_hp_threshold` | optional | always (caller) | C1 |
-| `contingent_material_item_ids` | optional | always (caller) | C1 |
-| `contingent_recovery_item` | optional | always (caller) | C1 |
-| `contingent_recovery_source_id` | optional | always (caller) | C1 |
-| `contingent_slot_resource` | optional | always (caller) | C1 |
-| `contingent_spell` | optional | always (caller) | C1 |
-| `contingent_spell_grant` | optional | always (caller) | C1 |
-| `contingent_trigger` | optional | always (caller) | C1 |
 | `cover` | optional | always (GM rules) | A3 |
-| `created_actor_height` | optional | always (caller) | C1 |
-| `created_actor_lighting` | optional | always (GM rules) | A3 |
-| `created_actor_position` | optional | always (caller) | C1 |
-| `created_creature_type` | optional | always (caller) | C1 |
-| `created_individual_id` | optional | always (caller) | C1 |
-| `created_undead_actor_ids` | optional | always (caller) | C1 |
-| `created_undead_bodies` | optional | always (caller) | C1 |
-| `created_undead_form` | optional | always (caller) | C1 |
-| `created_undead_mode` | optional | always (caller) | C1 |
-| `curse_ability` | optional | always (caller) | C1 |
-| `curse_mode` | optional | always (caller) | C1 |
 | `deafened_targets` | optional | always (caller) | C1 |
-| `delayed_blast_origin` | optional | always (caller) | C1 |
-| `demiplane_door_depth` | optional | always (caller) | C1 |
-| `demiplane_door_height` | optional | always (caller) | C1 |
-| `demiplane_door_width` | optional | always (caller) | C1 |
-| `demiplane_face` | optional | always (caller) | C1 |
-| `demiplane_material` | optional | always (caller) | C1 |
-| `demiplane_room` | optional | always (caller) | C1 |
-| `demiplane_surface_id` | optional | always (caller) | C1 |
-| `demiplane_wall_thickness` | optional | always (caller) | C1 |
 | `dexterity_targets` | optional | always (caller) | C1 |
-| `dialogue_position` | optional | always (caller) | C1 |
 | `disadvantage` | optional | always (GM rules) | A3 |
-| `disintegrate_source_id` | optional | always (caller) | C1 |
-| `disintegrate_source_kind` | optional | always (caller) | C1 |
-| `divination_connection_item_id` | optional | always (caller) | C1 |
-| `divination_described_by_acquaintance` | optional | always (caller) | C1 |
-| `divination_destination` | optional | always (caller) | C1 |
-| `divination_event_tick` | optional | always (caller) | C1 |
-| `divination_existing_knowledge` | optional | always (caller) | C1 |
-| `divination_gm_answer` | optional | always (caller) | C1 |
-| `divination_known_beyond_barrier` | optional | always (caller) | C1 |
-| `divination_nature_facts` | optional | always (caller) | C1 |
-| `divination_nature_setting` | optional | always (caller) | C1 |
-| `divination_omen` | optional | always (caller) | C1 |
-| `divination_recipient_description` | optional | always (caller) | C1 |
-| `divination_scry_connection` | optional | always (caller) | C1 |
-| `divination_scry_kind` | optional | always (caller) | C1 |
-| `divination_scry_knowledge` | optional | always (caller) | C1 |
-| `divination_subject` | optional | always (caller) | C1 |
-| `divination_subject_familiar` | optional | always (caller) | C1 |
-| `divination_subject_famous` | optional | always (caller) | C1 |
-| `divination_subject_met` | optional | always (caller) | C1 |
-| `divination_target_knows_caster` | optional | always (caller) | C1 |
-| `divination_thought_mode` | optional | always (caller) | C1 |
-| `divination_touch_uninterrupted` | optional | always (caller) | C1 |
-| `divination_visited_location` | optional | always (caller) | C1 |
-| `dream_environment` | optional | always (caller) | C1 |
-| `dream_message_words` | optional | always (caller) | C1 |
 | `dream_messenger` | optional | always (caller) | C2 |
-| `dream_messenger_willing` | optional | always (caller) | C1 |
-| `dream_terrifying` | optional | always (caller) | C1 |
-| `earth_elevation_change` | optional | always (caller) | C1 |
-| `earth_geometry_id` | optional | always (caller) | C1 |
-| `earthquake_fissure_axis` | optional | always (caller) | C1 |
-| `earthquake_fissure_edges` | optional | always (caller) | C1 |
-| `earthquake_fissure_offsets` | optional | always (caller) | C1 |
-| `earthquake_fissures` | optional | always (caller) | C1 |
-| `earthquake_point` | optional | always (caller) | C1 |
-| `earthquake_structures` | optional | always (caller) | C1 |
 | `enemy_within_5_feet` | optional | always (GM rules) | A3 |
-| `environment_cylinder_face` | optional | always (caller) | C1 |
-| `environment_element` | optional | always (caller) | C1 |
-| `environment_fire_ring_diameter` | optional | always (caller) | C1 |
-| `environment_fire_wall_length` | optional | always (caller) | C1 |
-| `environment_fire_wall_shape` | optional | always (caller) | C1 |
-| `environment_fire_wall_side` | optional | always (caller) | C1 |
-| `environment_flood_rise` | optional | always (caller) | C1 |
-| `environment_force_targets` | optional | always (caller) | C1 |
-| `environment_ice_push_side` | optional | always (caller) | C1 |
-| `environment_include_origin` | optional | always (caller) | C1 |
-| `environment_lightning_point` | optional | always (caller) | C1 |
-| `environment_origin` | optional | always (caller) | C1 |
-| `environment_pack_height` | optional | always (caller) | C1 |
-| `environment_pack_id` | optional | always (caller) | C1 |
-| `environment_redirect_direction` | optional | always (caller) | C1 |
-| `environment_spirit_appearance` | optional | always (caller) | C1 |
-| `environment_thorn_wall_length` | optional | always (caller) | C1 |
-| `environment_thorn_wall_shape` | optional | always (caller) | C1 |
-| `environment_trench_axis` | optional | always (caller) | C1 |
-| `environment_trench_width` | optional | always (caller) | C1 |
-| `environment_unaffected_targets` | optional | always (caller) | C1 |
-| `environment_wall_axis` | optional | always (caller) | C1 |
-| `environment_wall_length` | optional | always (caller) | C1 |
-| `environment_water_effect` | optional | always (caller) | C1 |
-| `environment_water_geometry_id` | optional | always (caller) | C1 |
-| `environment_water_side` | optional | always (caller) | C1 |
-| `environment_wave_direction` | optional | always (caller) | C1 |
-| `environment_weather_direction` | optional | always (caller) | C1 |
-| `environment_weather_precipitation_change` | optional | always (caller) | C1 |
-| `environment_weather_temperature_change` | optional | always (caller) | C1 |
-| `environment_weather_wind_change` | optional | always (caller) | C1 |
-| `environment_whirlpool_top_diameter` | optional | always (caller) | C1 |
-| `environment_wind_wall_height` | optional | always (caller) | C1 |
-| `environment_wind_wall_length` | optional | always (caller) | C1 |
-| `environment_wind_wall_thickness` | optional | always (caller) | C1 |
-| `eyebite_mode` | optional | always (caller) | C1 |
-| `familiar_form_id` | optional | always (caller) | C1 |
-| `fey_appearance` | optional | always (caller) | C1 |
-| `fey_attack_target` | optional | always (caller) | C1 |
-| `fey_height` | optional | always (caller) | C1 |
-| `fighting_caster_targets` | optional | always (GM rules) | A3 |
-| `fire_bolt_object_facts` | optional | always (GM rules) | A3 |
-| `fire_storm_cubes` | optional | always (caller) | C1 |
-| `flame_blade_hand` | optional | always (caller) | C1 |
-| `force_id` | optional | always (caller) | C1 |
-| `force_on_ground` | optional | always (caller) | C1 |
-| `force_position` | optional | always (caller) | C1 |
 | `force_target` | optional | always (caller) | C2 |
 | `forego_save_targets` | optional | always (caller) | C1 |
-| `freezing_globe_point` | optional | always (caller) | C1 |
-| `freezing_sphere_hold` | optional | always (caller) | C1 |
-| `freezing_surface_swimmers` | optional | always (caller) | C1 |
-| `freezing_water` | optional | always (caller) | C1 |
-| `gate_depiction_depth` | optional | always (caller) | C1 |
-| `gate_destination_subject` | optional | always (caller) | C1 |
-| `gate_diameter` | optional | always (caller) | C1 |
-| `gate_front` | optional | always (caller) | C1 |
-| `gate_id` | optional | always (caller) | C1 |
-| `geas_command` | optional | always (caller) | C1 |
-| `geas_suicidal` | optional | always (GM rules) | A3 |
-| `glyph_damage_type` | optional | always (caller) | C1 |
-| `glyph_diameter` | optional | always (caller) | C1 |
-| `gravity_grab_actors` | optional | always (caller) | C1 |
-| `gravity_grab_objects` | optional | always (caller) | C1 |
-| `gravity_origin` | optional | always (caller) | C1 |
-| `guards_wards_corridors` | optional | always (caller) | C1 |
-| `guards_wards_designations` | optional | always (caller) | C1 |
-| `guards_wards_height` | optional | always (caller) | C1 |
-| `guards_wards_lamps` | optional | always (caller) | C1 |
-| `guards_wards_mouths` | optional | always (caller) | C1 |
-| `guards_wards_origin` | optional | always (caller) | C1 |
-| `guards_wards_other_effect` | optional | always (caller) | C1 |
-| `guards_wards_password` | optional | always (caller) | C1 |
-| `guards_wards_stairs` | optional | always (caller) | C1 |
-| `gust_direction` | optional | always (caller) | C1 |
-| `gust_height` | optional | always (caller) | C1 |
-| `gust_include_origin` | optional | always (caller) | C1 |
 | `half_cover_targets` | optional | always (GM rules) | A3 |
-| `hallow_effect_types` | optional | always (caller) | C1 |
-| `hallow_extra` | optional | always (caller) | C1 |
-| `hallow_origin` | optional | always (caller) | C1 |
-| `hallow_radius` | optional | always (caller) | C1 |
-| `hallow_ward_types` | optional | always (caller) | C1 |
-| `hand_crush` | optional | always (caller) | C1 |
-| `hand_destination` | optional | always (caller) | C1 |
-| `hand_height` | optional | always (caller) | C1 |
-| `hand_id` | optional | always (caller) | C1 |
-| `hand_option` | optional | always (caller) | C1 |
-| `hand_position` | optional | always (caller) | C1 |
-| `hand_push_feet` | optional | always (caller) | C1 |
-| `hand_target` | optional | always (caller) | C2 |
-| `healing_allocations` | optional | always (caller) | C1 |
-| `heated_object_id` | optional | always (caller) | C1 |
-| `hound_lighting` | optional | always (GM rules) | A3 |
-| `hound_password` | optional | always (caller) | C1 |
-| `ice_storm_ground_zone_ids` | optional | always (caller) | C1 |
-| `illumination_color` | optional | always (caller) | C1 |
-| `illumination_combined` | optional | always (caller) | C1 |
-| `illumination_object` | optional | always (caller) | C1 |
-| `illumination_points` | optional | always (caller) | C1 |
-| `illumination_position` | optional | always (caller) | C1 |
-| `illusion_description` | optional | always (caller) | C1 |
-| `illusion_lighting` | optional | always (GM rules) | A3 |
-| `illusion_minor_mode` | optional | always (caller) | C1 |
-| `illusion_opaque` | optional | always (caller) | C1 |
-| `illusion_performance_seconds` | optional | always (caller) | C1 |
-| `illusion_position` | optional | always (caller) | C1 |
-| `illusion_size` | optional | always (caller) | C1 |
-| `illusion_smell` | optional | always (caller) | C1 |
-| `illusion_sound` | optional | always (caller) | C1 |
-| `illusion_sound_volume` | optional | always (caller) | C1 |
-| `illusion_subject_kind` | optional | always (caller) | C1 |
-| `illusion_temperature` | optional | always (caller) | C1 |
-| `illusion_trigger` | optional | always (caller) | C1 |
-| `illusion_trigger_modality` | optional | always (caller) | C1 |
-| `imprisonment_component_id` | optional | always (caller) | C1 |
-| `imprisonment_demiplane` | optional | always (caller) | C1 |
-| `imprisonment_mode` | optional | always (caller) | C1 |
-| `imprisonment_trigger` | optional | always (caller) | C1 |
-| `imprisonment_trigger_likely_decade` | optional | always (caller) | C1 |
-| `imprisonment_trigger_observable` | optional | always (caller) | C1 |
-| `information_familiar` | optional | always (caller) | C1 |
-| `information_kind` | optional | always (caller) | C1 |
-| `information_lighting` | optional | always (GM rules) | A3 |
-| `information_obvious_place` | optional | always (caller) | C1 |
-| `information_position` | optional | always (caller) | C1 |
-| `information_seen_close` | optional | always (caller) | C1 |
-| `information_sense` | optional | always (caller) | C1 |
-| `information_subject` | optional | always (caller) | C1 |
-| `insect_form` | optional | always (caller) | C1 |
 | `intelligence_targets` | optional | always (caller) | C1 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
-| `levitate_rise` | optional | always (caller) | C1 |
-| `levitate_subject` | optional | always (caller) | C1 |
-| `magic_jar_container` | optional | always (GM rules) | A3 |
-| `magic_zone_origin` | optional | always (caller) | C1 |
-| `magic_zone_shape` | optional | always (caller) | C1 |
-| `magic_zone_side` | optional | always (caller) | C1 |
-| `mansion_banquet` | optional | always (caller) | C1 |
-| `mansion_designated` | optional | always (caller) | C1 |
-| `mansion_door_depth` | optional | always (caller) | C1 |
-| `mansion_floor_cells` | optional | always (caller) | C1 |
-| `mansion_furnishings` | optional | always (caller) | C1 |
-| `mansion_id` | optional | always (caller) | C1 |
-| `mansion_lighting` | optional | always (GM rules) | A3 |
-| `mansion_servants` | optional | always (caller) | C1 |
-| `mansion_wall_thickness` | optional | always (caller) | C1 |
-| `mask_chosen_creatures` | optional | always (caller) | C1 |
-| `mask_creature_type` | optional | always (caller) | C1 |
-| `mask_end_after_rounds` | optional | always (caller) | C1 |
-| `mask_end_description` | optional | always (caller) | C1 |
-| `mask_object_aura` | optional | always (caller) | C1 |
-| `mask_school` | optional | always (caller) | C1 |
-| `mask_subject` | optional | always (caller) | C1 |
-| `mask_willing` | optional | always (caller) | C1 |
-| `material_component_available` | optional | always (GM rules) | A3 |
 | `material_item_ids` | optional | always (caller) | C1 |
-| `meld_stone_subject` | optional | always (caller) | C1 |
-| `memory_event_id` | optional | always (caller) | C1 |
-| `memory_mode` | optional | always (caller) | C1 |
-| `message_words` | optional | always (caller) | C1 |
-| `minor_color` | optional | always (caller) | C1 |
-| `minor_cube_face` | optional | always (caller) | C1 |
-| `minor_description` | optional | always (caller) | C1 |
-| `minor_earth_material` | optional | always (caller) | C1 |
-| `minor_earth_mode` | optional | always (caller) | C1 |
-| `minor_elementals_damage_type` | optional | always (caller) | C1 |
-| `minor_form_id` | optional | always (caller) | C1 |
-| `minor_mode` | optional | always (caller) | C1 |
-| `minor_object_id` | optional | always (caller) | C1 |
-| `minor_operation` | optional | always (caller) | C1 |
-| `minor_output_id` | optional | always (caller) | C1 |
-| `minor_point` | optional | always (caller) | C1 |
-| `minor_retire_source_id` | optional | always (caller) | C1 |
-| `minor_same_plane` | optional | always (GM rules) | A3 |
-| `minor_scent` | optional | always (caller) | C1 |
-| `minor_water_mode` | optional | always (caller) | C1 |
-| `mirage_corner` | optional | always (caller) | C1 |
-| `mirage_description` | optional | always (caller) | C1 |
-| `mirage_ground_mode` | optional | always (caller) | C1 |
-| `mirage_side_feet` | optional | always (caller) | C1 |
-| `mirage_smell` | optional | always (caller) | C1 |
-| `mirage_sound` | optional | always (caller) | C1 |
-| `mirage_structures` | optional | always (caller) | C1 |
-| `mirage_tactile_kind` | optional | always (caller) | C1 |
-| `mirage_terrain_changes` | optional | always (caller) | C1 |
-| `mirage_terrain_kind` | optional | always (caller) | C1 |
-| `mouth_delivery_seconds` | optional | always (caller) | C1 |
-| `mouth_repeat` | optional | always (GM rules) | A3 |
-| `mouth_words` | optional | always (caller) | C1 |
-| `object_break_id` | optional | always (caller) | C1 |
-| `object_cells` | optional | always (caller) | C1 |
 | `object_component_ids` | optional | always (caller) | C1 |
-| `object_container_ids` | optional | always (caller) | C1 |
-| `object_craft` | optional | always (caller) | C1 |
-| `object_cube_face` | optional | always (caller) | C1 |
-| `object_designated_creatures` | optional | always (caller) | C1 |
-| `object_extent` | optional | always (caller) | C1 |
-| `object_fabricate_layout` | optional | always (caller) | C1 |
-| `object_form` | optional | always (caller) | C1 |
-| `object_hinges` | optional | always (caller) | C1 |
-| `object_latches` | optional | always (caller) | C1 |
-| `object_materials` | optional | always (caller) | C1 |
-| `object_mode` | optional | always (caller) | C1 |
-| `object_output_id` | optional | always (caller) | C1 |
-| `object_password` | optional | always (caller) | C1 |
-| `object_point` | optional | always (caller) | C1 |
-| `object_quantity` | optional | always (caller) | C1 |
-| `object_shape` | optional | always (caller) | C1 |
-| `object_target_id` | optional | always (caller) | C1 |
 | `origin_distance` | optional | always (GM rules) | A3 |
 | `origin_has_clear_path` | optional | always (GM rules) | A3 |
-| `passwall_depth` | optional | always (caller) | C1 |
-| `passwall_face` | optional | always (caller) | C1 |
-| `passwall_height` | optional | always (caller) | C1 |
-| `passwall_surface_id` | optional | always (caller) | C1 |
-| `passwall_width` | optional | always (caller) | C1 |
-| `path_location` | optional | always (caller) | C1 |
-| `phantasm_damage_appearance` | optional | always (caller) | C1 |
-| `phantasm_dangerous` | optional | always (caller) | C1 |
-| `phantom_equipment_extents` | optional | always (caller) | C1 |
-| `phantom_rider` | optional | always (caller) | C1 |
-| `phantom_saddle_height` | optional | always (caller) | C1 |
-| `phantom_steed_appearance` | optional | always (caller) | C1 |
-| `phantom_steed_height` | optional | always (caller) | C1 |
-| `phantom_steed_id` | optional | always (caller) | C1 |
-| `phantom_steed_lighting` | optional | always (GM rules) | A3 |
-| `phantom_steed_position` | optional | always (caller) | C1 |
-| `planar_ally` | optional | always (caller) | C1 |
-| `planar_ally_position` | optional | always (caller) | C1 |
-| `planar_patron` | optional | always (caller) | C1 |
-| `plant_growth_exclusions` | optional | always (caller) | C1 |
-| `plant_growth_mode` | optional | always (caller) | C1 |
-| `plant_growth_point` | optional | always (caller) | C1 |
-| `prismatic_apex` | optional | always (caller) | C1 |
-| `prismatic_direction` | optional | always (caller) | C1 |
-| `prismatic_include_origin` | optional | always (caller) | C1 |
-| `prismatic_wall_axis` | optional | always (caller) | C1 |
-| `prismatic_wall_designations` | optional | always (caller) | C1 |
-| `prismatic_wall_height` | optional | always (caller) | C1 |
-| `prismatic_wall_length` | optional | always (caller) | C1 |
-| `prismatic_wall_origin` | optional | always (caller) | C1 |
-| `project_image_location` | optional | always (caller) | C1 |
-| `projectile_targets` | optional | always (caller) | C1 |
-| `reaction_trigger_id` | optional | always (caller) | C1 |
-| `recovery_choice` | optional | always (caller) | C1 |
-| `recovery_effect` | optional | always (caller) | C1 |
-| `recovery_item` | optional | always (caller) | C1 |
-| `recovery_position` | optional | always (caller) | C1 |
-| `recovery_source_id` | optional | always (caller) | C1 |
-| `recovery_spoken_name` | optional | always (caller) | C1 |
-| `recovery_surface` | optional | always (caller) | C1 |
-| `requested_ally_name` | optional | always (caller) | C1 |
-| `return_created_individual` | optional | always (GM rules) | A3 |
-| `rider_ability` | optional | always (GM rules) | A3 |
-| `rider_pending_action_id` | optional | always (caller) | C1 |
-| `rope_trick_door_depth` | optional | always (caller) | C1 |
-| `rope_trick_floor_cells` | optional | always (caller) | C1 |
-| `rope_trick_id` | optional | always (caller) | C1 |
-| `rope_trick_lighting` | optional | always (GM rules) | A3 |
-| `rope_trick_rope` | optional | always (caller) | C1 |
-| `rope_trick_wall_thickness` | optional | always (caller) | C1 |
-| `script_apparent` | optional | always (caller) | C1 |
-| `script_handwriting` | optional | always (caller) | C1 |
-| `script_language` | optional | always (caller) | C1 |
-| `script_original` | optional | always (caller) | C1 |
-| `script_readers` | optional | always (caller) | C1 |
-| `script_surface` | optional | always (caller) | C1 |
-| `secret_chest_ethereal_anchor` | optional | always (caller) | C1 |
-| `secret_chest_id` | optional | always (caller) | C1 |
-| `secret_chest_replica` | optional | always (caller) | C1 |
-| `secure_area_floor_length` | optional | always (caller) | C1 |
-| `secure_area_floor_width` | optional | always (caller) | C1 |
-| `secure_area_origin` | optional | always (caller) | C1 |
-| `secure_area_password` | optional | always (caller) | C1 |
-| `secure_area_reverse` | optional | always (caller) | C1 |
-| `secure_area_security` | optional | always (caller) | C1 |
-| `secure_area_side` | optional | always (caller) | C1 |
-| `secure_area_types` | optional | always (caller) | C1 |
-| `selected_damage_type` | optional | always (caller) | C1 |
-| `selected_restoration_condition` | optional | always (caller) | C1 |
-| `selected_skill` | optional | always (caller) | C1 |
 | `shatter_object_targets` | optional | always (caller) | C1 |
-| `simulacrum_friends` | optional | always (caller) | C1 |
-| `simulacrum_pile` | optional | always (caller) | C1 |
-| `sleepless_targets` | optional | always (GM rules) | A3 |
 | `slot_resource` | optional | always (caller) | C1 |
-| `solid_wall_axis` | optional | always (caller) | C1 |
-| `solid_wall_origin` | optional | always (caller) | C1 |
 | `somatic_component_available` | optional | always (GM rules) | A3 |
-| `sorcerous_burst_extra_dice` | optional | always (caller) | C1 |
-| `sorcerous_burst_extra_dice_limit` | optional | always (caller) | C1 |
-| `spell` | required | always (caller) | C1 |
 | `spell_grant` | optional | always (caller) | C1 |
-| `spellbook_readable` | optional | always (GM rules) | A3 |
-| `storm_cloud_point` | optional | always (caller) | C1 |
 | `strength_targets` | optional | always (caller) | C1 |
-| `summon_distance` | optional | always (GM rules) | A3 |
-| `summon_id` | optional | always (caller) | C1 |
-| `summon_space_unoccupied` | optional | always (GM rules) | A3 |
-| `sunbeam_apex` | optional | always (caller) | C1 |
-| `sunbeam_direction` | optional | always (caller) | C1 |
-| `sunbeam_height` | optional | always (caller) | C1 |
-| `sunbeam_mote_position` | optional | always (caller) | C1 |
-| `sunburst_origin` | optional | always (caller) | C1 |
-| `sunburst_plane` | optional | always (caller) | C1 |
-| `supply_hand_form_id` | optional | always (caller) | C1 |
-| `supply_output_id` | optional | always (caller) | C1 |
-| `supply_point` | optional | always (caller) | C1 |
-| `symbol_effect` | optional | always (caller) | C1 |
 | `target` | optional | always (caller) | C2 |
-| `target_can_see_caster` | optional | always (GM rules) | A3 |
 | `target_character` | optional | always (caller) | C2 |
 | `target_distance` | optional | always (GM rules) | A3 |
-| `target_willing` | optional | always (caller) | C1 |
 | `targets` | optional | always (caller) | C1 |
 | `targets_max_distance` | optional | always (GM rules) | A3 |
-| `telekinesis_destination` | optional | always (caller) | C1 |
-| `telekinesis_operation` | optional | always (caller) | C1 |
-| `telekinesis_subject` | optional | always (caller) | C1 |
-| `teleport_holder_willing` | optional | always (caller) | C1 |
-| `teleport_object_subject` | optional | always (caller) | C1 |
 | `three_quarters_cover_targets` | optional | always (GM rules) | A3 |
-| `thunderwave_unsecured_objects` | optional | always (caller) | C1 |
-| `transformation_accept_temporary_hp` | optional | always (GM rules) | A3 |
-| `transformation_appearance` | optional | always (caller) | C1 |
-| `transformation_equipment` | optional | always (GM rules) | A3 |
-| `transformation_form` | optional | always (caller) | C1 |
-| `transformation_forms` | optional | always (caller) | C1 |
-| `transformation_option` | optional | always (caller) | C1 |
-| `transformation_same_basic_shape` | optional | always (caller) | C1 |
-| `transformation_same_size` | optional | always (GM rules) | A3 |
-| `transformation_seen_before` | optional | always (GM rules) | A3 |
-| `travel_companion_destination` | optional | always (caller) | C1 |
-| `travel_destination` | optional | always (caller) | C1 |
-| `travel_destination_subject` | optional | always (caller) | C1 |
-| `travel_exploration_destinations` | optional | always (caller) | C1 |
-| `travel_origin_subject` | optional | always (caller) | C1 |
-| `travel_prepare_sanctuary` | optional | always (caller) | C1 |
-| `trigger_anchor` | optional | always (caller) | C1 |
-| `trigger_anchor_kind` | optional | always (caller) | C1 |
-| `trigger_approach_feet` | optional | always (caller) | C1 |
-| `trigger_creature_types` | optional | always (caller) | C1 |
-| `trigger_description` | optional | always (caller) | C1 |
-| `trigger_events` | optional | always (caller) | C1 |
-| `trigger_exempt_creatures` | optional | always (caller) | C1 |
-| `trigger_extent` | optional | always (caller) | C1 |
-| `trigger_password` | optional | always (caller) | C1 |
-| `trigger_position` | optional | always (caller) | C1 |
-| `true_polymorph_body` | optional | always (caller) | C1 |
-| `true_polymorph_description` | optional | always (caller) | C1 |
-| `true_polymorph_durability` | optional | always (caller) | C1 |
-| `true_polymorph_material` | optional | always (caller) | C1 |
-| `true_polymorph_mode` | optional | always (caller) | C1 |
-| `true_polymorph_object` | optional | always (caller) | C2 |
-| `true_polymorph_size` | optional | always (caller) | C1 |
-| `true_strike_attack_mode` | optional | always (caller) | C1 |
-| `true_strike_damage_choice` | optional | always (caller) | C1 |
-| `true_strike_two_handed` | optional | always (caller) | C1 |
-| `true_strike_weapon` | optional | always (caller) | C1 |
-| `tsunami_axis` | optional | always (caller) | C1 |
-| `tsunami_height` | optional | always (caller) | C1 |
-| `tsunami_length` | optional | always (caller) | C1 |
-| `tsunami_origin` | optional | always (caller) | C1 |
-| `tsunami_thickness` | optional | always (caller) | C1 |
-| `utility_form_id` | optional | always (caller) | C1 |
-| `utility_object_id` | optional | always (caller) | C1 |
-| `utility_operation` | optional | always (caller) | C1 |
-| `utility_output_id` | optional | always (caller) | C1 |
-| `utility_point` | optional | always (caller) | C1 |
-| `utility_sapphire_id` | optional | always (caller) | C1 |
 | `verbal_component_available` | optional | always (GM rules) | A3 |
-| `ward_chosen` | optional | always (caller) | C1 |
 | `wisdom_targets` | optional | always (caller) | C1 |
-| `wish_spell` | optional | always (caller) | C1 |
 | `wish_target` | optional | always (caller) | C2 |
-| `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-3 more filled by the host and never shown to the model.
+2 more filled by the host and never shown to the model.
 
 ### `change_srd_character_shield`
 
@@ -2325,10 +1376,9 @@ Inputs the host fills are counted, not listed.
 | Input | Today | After | Why |
 |---|---|---|---|
 | `actor` | required | always (caller) | C2 |
-| `actor_state` | required | always (caller) | C2 |
 | `lasting_state` | optional | always (caller) | C2 |
 
-1 more filled by the host and never shown to the model.
+2 more filled by the host and never shown to the model.
 
 ### `death_saving_throw`
 
@@ -2472,13 +1522,12 @@ Inputs the host fills are counted, not listed.
 |---|---|---|---|
 | `ability` | required | always (caller) | C1 |
 | `actor` | required | always (caller) | C2 |
-| `actor_state` | required | always (caller) | C2 |
 | `advantage` | optional | always (GM rules) | A3 |
 | `disadvantage` | optional | always (GM rules) | A3 |
 | `hand_force_id` | optional | always (caller) | C1 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `escape_srd_nonmagical_restraint`
 
@@ -2533,26 +1582,24 @@ Inputs the host fills are counted, not listed.
 | Input | Today | After | Why |
 |---|---|---|---|
 | `actor` | required | always (caller) | C2 |
-| `actor_state` | required | always (caller) | C2 |
 | `ally_state` | required | always (caller) | C2 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `skill` | optional | always (caller) | C1 |
 | `tool` | optional | always (caller) | C1 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `help_srd_attack_action`
 
 | Input | Today | After | Why |
 |---|---|---|---|
 | `actor` | required | always (caller) | C2 |
-| `actor_state` | required | always (caller) | C2 |
 | `ally_state` | required | always (caller) | C2 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `target_distance` | required | theatre of the mind only | S2 |
 | `target_state` | required | always (caller) | C2 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `hide_srd_action`
 
@@ -2583,7 +1630,7 @@ Inputs the host fills are counted, not listed.
 | `skill` | required | always (caller) | C1 |
 | `target_number` | required | always (GM rules) | A3 |
 
-4 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `inspect_srd_minor_world_effects`
 
@@ -2691,6 +1738,7 @@ Inputs the host fills are counted, not listed.
 | Input | Today | After | Why |
 |---|---|---|---|
 | `armor_class` | required | always (caller) | C1 |
+| `bonus_actions` | optional | always (caller) | C1 |
 | `cantrip_scaling_level` | optional | always (caller) | C1 |
 | `challenge_rating_eighths` | optional | always (caller) | C1 |
 | `charisma_save` | optional | always (caller) | C1 |
@@ -3707,7 +2755,7 @@ Inputs the host fills are counted, not listed.
 | `target_number` | required | always (GM rules) | A3 |
 | `target_state` | optional | always (caller) | C2 |
 
-4 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `set_srd_illumination_cover`
 
@@ -3782,10 +2830,18 @@ Inputs the host fills are counted, not listed.
 | Input | Today | After | Why |
 |---|---|---|---|
 | `actor` | required | always (caller) | C2 |
-| `actor_state` | required | always (caller) | C2 |
+| `advantage` | optional | always (GM rules) | A3 |
 | `bonus_action` | required | always (caller) | C1 |
+| `circumstantial_modifier` | optional | always (GM rules) | A3 |
+| `cover` | optional | always (GM rules) | A3 |
+| `disadvantage` | optional | always (GM rules) | A3 |
+| `enemy_states` | optional | always (GM rules) | A3 |
+| `enemy_within_5_feet` | optional | always (GM rules) | A3 |
+| `heavily_obscured` | optional | always (GM rules) | A3 |
+| `known_spell_effect` | optional | always (GM rules) | A3 |
+| `outside_enemy_line_of_sight` | optional | always (GM rules) | A3 |
 
-1 more filled by the host and never shown to the model.
+2 more filled by the host and never shown to the model.
 
 ### `spend_srd_reaction`
 
@@ -3866,27 +2922,25 @@ Inputs the host fills are counted, not listed.
 | `skill` | required | always (caller) | C1 |
 | `target_number` | required | always (GM rules) | A3 |
 
-4 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `take_disengage_action`
 
 | Input | Today | After | Why |
 |---|---|---|---|
 | `actor` | required | always (caller) | C2 |
-| `actor_state` | required | always (caller) | C2 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `take_dodge_action`
 
 | Input | Today | After | Why |
 |---|---|---|---|
 | `actor` | required | always (caller) | C2 |
-| `actor_state` | required | always (caller) | C2 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `take_srd_otherworldly_steed_action`
 
@@ -4230,6 +3284,130 @@ Inputs the host fills are counted, not listed.
 | web | – | – | `environment_origin` (C1), `environment_web_anchor_ids` (C1), `environment_web_layer` (C1), `known_area` (C1) | `material_component_available` (A3) |
 | zone_of_truth | – | – | `dialogue_position` (C1), `known_area` (C1) | – |
 
+### `cast_spell`: each spell's own inputs
+
+| Spell | theatre of the mind only | derived when saved | always (caller) | always (GM rules) |
+|---|---|---|---|---|
+| acid_arrow | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `material_component_available` (A3) |
+| acid_splash | `witness_state_ids` (S3) | – | `environment_origin` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | – |
+| aid | – | – | – | `material_component_available` (A3) |
+| alter_self | – | – | `all_targets_willing` (C1), `target_willing` (C1), `transformation_appearance` (C1), `transformation_form` (C1), `transformation_forms` (C1), `transformation_option` (C1), `transformation_same_basic_shape` (C1) | `transformation_accept_temporary_hp` (A3), `transformation_equipment` (A3), `transformation_same_size` (A3), `transformation_seen_before` (A3) |
+| arcane_eye | – | – | `information_kind` (C1), `information_position` (C1), `information_sense` (C1), `information_subject` (C1) | `information_lighting` (A3), `material_component_available` (A3) |
+| aura_of_life | – | – | – | – |
+| bane | – | – | – | `material_component_available` (A3) |
+| beacon_of_hope | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3) |
+| befuddlement | `witness_state_ids` (S3) | – | – | `material_component_available` (A3) |
+| bless | – | – | – | `material_component_available` (A3) |
+| blight | `witness_state_ids` (S3) | – | – | – |
+| blindness_deafness | – | – | – | – |
+| blur | – | – | `all_targets_willing` (C1), `target_willing` (C1) | – |
+| burning_hands | `witness_state_ids` (S3) | – | `environment_origin` (C1), `instant_area_apex` (C1), `instant_area_direction` (C1), `instant_area_include_origin` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | – |
+| chain_lightning | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| charm_monster | – | – | – | `caster_allies` (A3), `fighting_caster_targets` (A3) |
+| chill_touch | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
+| chromatic_orb | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `material_component_available` (A3) |
+| circle_of_death | `witness_state_ids` (S3) | – | `environment_origin` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| cloud_of_daggers | – | – | `environment_origin` (C1), `known_area` (C1) | – |
+| command | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `caster_allies` (A3) |
+| commune | – | – | `all_targets_willing` (C1), `message_words` (C1) | `material_component_available` (A3) |
+| cone_of_cold | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| contact_other_plane | – | – | `all_targets_willing` (C1), `divination_contact_target` (C1), `message_words` (C1) | `spellbook_readable` (A3) |
+| counterspell | – | – | `reaction_trigger_id` (C1) | – |
+| cure_wounds | – | – | – | – |
+| darkvision | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| daylight | – | – | `illumination_color` (C1), `illumination_object` (C1), `illumination_position` (C1) | – |
+| death_ward | – | – | – | – |
+| disintegrate | `witness_state_ids` (S3) | – | `disintegrate_source_id` (C1), `disintegrate_source_kind` (C1) | `material_component_available` (A3) |
+| dispel_magic | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | – |
+| dissonant_whispers | `witness_state_ids` (S3) | – | – | – |
+| divine_smite | – | – | `rider_pending_action_id` (C1) | – |
+| dragons_breath | – | – | `selected_damage_type` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| eldritch_blast | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1) | – |
+| enhance_ability | – | – | `all_targets_willing` (C1) | `material_component_available` (A3) |
+| etherealness | – | – | `all_targets_willing` (C1) | – |
+| false_life | – | – | – | `material_component_available` (A3) |
+| fear | – | – | `environment_origin` (C1), `instant_area_apex` (C1), `instant_area_direction` (C1), `instant_area_include_origin` (C1), `known_area` (C1) | `fighting_caster_targets` (A3), `material_component_available` (A3), `sleepless_targets` (A3) |
+| find_steed | – | – | `created_actor_height` (C1), `created_actor_position` (C1), `created_creature_type` (C1), `created_individual_id` (C1) | `created_actor_lighting` (A3), `return_created_individual` (A3) |
+| finger_of_death | `witness_state_ids` (S3) | – | – | – |
+| fire_bolt | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `fire_bolt_object_facts` (A3) |
+| fire_shield | – | – | `actor_spell_choice` (C1), `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| fire_storm | `witness_state_ids` (S3) | – | `fire_storm_cubes` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | – |
+| fireball | `witness_state_ids` (S3) | – | `environment_origin` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| flame_strike | `witness_state_ids` (S3) | – | `environment_origin` (C1), `ice_storm_ground_zone_ids` (C1), `known_area` (C1) | `material_component_available` (A3) |
+| fly | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| fog_cloud | – | – | `environment_origin` (C1), `known_area` (C1) | – |
+| foresight | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| freedom_of_movement | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| freezing_sphere | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| geas | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `caster_allies` (A3), `geas_suicidal` (A3) |
+| greater_restoration | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | `material_component_available` (A3) |
+| guardian_of_faith | – | – | `created_actor_height` (C1), `created_actor_position` (C1), `force_id` (C1) | `created_actor_lighting` (A3) |
+| guidance | – | – | `selected_skill` (C1), `target_willing` (C1) | – |
+| guiding_bolt | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
+| harm | `witness_state_ids` (S3) | – | – | – |
+| heal | – | – | `selected_restoration_condition` (C1) | – |
+| healing_word | – | – | – | – |
+| hex | – | – | – | `material_component_available` (A3), `rider_ability` (A3) |
+| hold_monster | – | – | – | `material_component_available` (A3) |
+| hold_person | – | – | – | `material_component_available` (A3) |
+| hunter_s_mark | – | – | – | `rider_ability` (A3) |
+| hunters_mark | – | – | – | `rider_ability` (A3) |
+| ice_knife | `target_can_see_caster` (S1) | – | – | `material_component_available` (A3) |
+| ice_storm | `witness_state_ids` (S3) | – | `environment_origin` (C1), `ice_storm_ground_zone_ids` (C1), `known_area` (C1) | `material_component_available` (A3) |
+| inflict_wounds | `witness_state_ids` (S3) | – | – | – |
+| insect_plague | – | – | `environment_origin` (C1), `known_area` (C1) | `material_component_available` (A3) |
+| legend_lore | – | – | `all_targets_willing` (C1), `divination_gm_answer` (C1), `divination_subject` (C1), `divination_subject_famous` (C1), `message_words` (C1) | `material_component_available` (A3) |
+| lesser_restoration | – | – | `selected_restoration_condition` (C1) | – |
+| light | – | – | `illumination_color` (C1), `illumination_combined` (C1), `illumination_object` (C1), `illumination_points` (C1), `illumination_position` (C1), `object_break_id` (C1) | – |
+| lightning_bolt | `witness_state_ids` (S3) | – | `environment_origin` (C1), `instant_area_apex` (C1), `instant_area_direction` (C1), `instant_area_height` (C1), `instant_area_include_origin` (C1), `instant_area_up` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| longstrider | – | – | – | `material_component_available` (A3) |
+| mage_armor | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| mage_armour | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| mage_hand | – | – | `utility_form_id` (C1), `utility_object_id` (C1), `utility_operation` (C1), `utility_output_id` (C1), `utility_point` (C1) | – |
+| magic_missile | – | – | `attack_targets` (C1), `projectile_targets` (C1) | – |
+| mass_cure_wounds | – | – | `environment_origin` (C1), `known_area` (C1) | `caster_can_see_origin` (A3) |
+| mass_healing_word | – | – | – | `caster_can_see_origin` (A3) |
+| mending | – | – | `object_break_id` (C1), `object_cells` (C1), `object_extent` (C1), `object_form` (C1), `object_materials` (C1), `object_mode` (C1), `object_point` (C1) | – |
+| meteor_swarm | `witness_state_ids` (S3) | – | `ice_storm_ground_zone_ids` (C1) | – |
+| misty_step | – | – | `all_targets_willing` (C1), `travel_companion_destination` (C1), `travel_destination` (C1), `travel_exploration_destinations` (C1) | – |
+| poison_spray | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
+| polymorph | – | – | `all_targets_willing` (C1), `target_willing` (C1), `transformation_appearance` (C1), `transformation_form` (C1), `transformation_forms` (C1) | `material_component_available` (A3), `transformation_accept_temporary_hp` (A3), `transformation_equipment` (A3), `transformation_seen_before` (A3) |
+| power_word_heal | – | – | `selected_restoration_condition` (C1) | – |
+| power_word_kill | `witness_state_ids` (S3) | – | – | – |
+| power_word_stun | – | – | – | – |
+| protection_from_energy | – | – | `selected_damage_type` (C1), `target_willing` (C1) | – |
+| protection_from_evil_and_good | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| ray_of_frost | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
+| ray_of_sickness | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
+| revivify | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | `material_component_available` (A3) |
+| sacred_flame | `witness_state_ids` (S3) | – | `attack_targets` (C1), `object_target_id` (C1) | – |
+| scorching_ray | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1) | – |
+| shatter | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| shield | – | – | `reaction_trigger_id` (C1) | – |
+| shield_of_faith | – | – | – | `material_component_available` (A3) |
+| shillelagh | – | – | `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| shocking_grasp | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
+| sleep | – | – | `environment_origin` (C1), `instant_area_apex` (C1), `instant_area_direction` (C1), `instant_area_include_origin` (C1), `known_area` (C1) | `fighting_caster_targets` (A3), `material_component_available` (A3), `sleepless_targets` (A3) |
+| sleet_storm | – | – | `environment_cylinder_face` (C1), `environment_origin` (C1), `known_area` (C1) | `material_component_available` (A3) |
+| spare_the_dying | – | – | – | – |
+| speak_with_animals | – | – | `information_kind` (C1), `information_sense` (C1), `information_subject` (C1) | – |
+| starry_wisp | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
+| stinking_cloud | – | – | `environment_origin` (C1), `known_area` (C1) | `material_component_available` (A3) |
+| stoneskin | – | – | `selected_damage_type` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| suggestion | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `activity_achievable` (A3), `activity_harmful` (A3), `caster_allies` (A3), `material_component_available` (A3) |
+| summon_dragon | – | – | `created_actor_height` (C1), `created_actor_position` (C1), `selected_damage_type` (C1), `summon_id` (C1) | `created_actor_lighting` (A3), `material_component_available` (A3) |
+| sunburst | `witness_state_ids` (S3) | – | `sunburst_origin` (C1), `sunburst_plane` (C1) | `caster_can_see_origin` (A3), `material_component_available` (A3) |
+| thaumaturgy | – | – | `minor_color` (C1), `minor_cube_face` (C1), `minor_description` (C1), `minor_earth_material` (C1), `minor_earth_mode` (C1), `minor_form_id` (C1), `minor_mode` (C1), `minor_object_id` (C1), `minor_operation` (C1), `minor_output_id` (C1), `minor_point` (C1), `minor_retire_source_id` (C1), `minor_scent` (C1), `minor_water_mode` (C1) | `minor_same_plane` (A3) |
+| thunderwave | `witness_state_ids` (S3) | – | – | – |
+| tree_stride | – | – | `all_targets_willing` (C1) | – |
+| true_strike | – | – | `minor_elementals_damage_type` (C1), `true_strike_attack_mode` (C1), `true_strike_damage_choice` (C1), `true_strike_two_handed` (C1), `true_strike_weapon` (C1) | `material_component_available` (A3) |
+| vicious_mockery | `witness_state_ids` (S3) | – | `attack_targets` (C1), `object_target_id` (C1) | – |
+| vitriolic_sphere | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| wall_of_fire | – | – | `environment_fire_ring_diameter` (C1), `environment_fire_wall_length` (C1), `environment_fire_wall_shape` (C1), `environment_fire_wall_side` (C1), `environment_origin` (C1), `environment_wall_axis` (C1) | `material_component_available` (A3) |
+| wall_of_stone | – | – | `solid_wall_axis` (C1), `solid_wall_origin` (C1) | `material_component_available` (A3) |
+| web | – | – | `environment_origin` (C1), `environment_web_anchor_ids` (C1), `environment_web_layer` (C1), `known_area` (C1) | `material_component_available` (A3) |
+| zone_of_truth | – | – | `dialogue_position` (C1), `known_area` (C1) | – |
+
 ### `cast_spell_outside_combat`: each spell's own inputs
 
 | Spell | theatre of the mind only | derived when saved | always (caller) | always (GM rules) |
@@ -4353,6 +3531,130 @@ Inputs the host fills are counted, not listed.
 | wall_of_stone | – | – | `solid_wall_axis` (C1), `solid_wall_origin` (C1) | `material_component_available` (A3) |
 | web | – | – | `environment_origin` (C1), `environment_web_anchor_ids` (C1), `environment_web_layer` (C1), `known_area` (C1) | `material_component_available` (A3) |
 | zone_of_truth | – | – | `dialogue_position` (C1), `known_area` (C1) | – |
+
+### `cast_srd_reaction_spell`: each spell's own inputs
+
+| Spell | theatre of the mind only | derived when saved | always (caller) | always (GM rules) |
+|---|---|---|---|---|
+| acid_arrow | `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `material_component_available` (A3), `target_can_see_caster` (A3) |
+| acid_splash | `witness_state_ids` (S3) | – | `environment_origin` (C1), `thunderwave_unsecured_objects` (C1) | – |
+| aid | – | – | – | `material_component_available` (A3) |
+| alter_self | – | – | `all_targets_willing` (C1), `target_willing` (C1), `transformation_appearance` (C1), `transformation_form` (C1), `transformation_forms` (C1), `transformation_option` (C1), `transformation_same_basic_shape` (C1) | `transformation_accept_temporary_hp` (A3), `transformation_equipment` (A3), `transformation_same_size` (A3), `transformation_seen_before` (A3) |
+| arcane_eye | – | – | `information_kind` (C1), `information_position` (C1), `information_sense` (C1), `information_subject` (C1) | `information_lighting` (A3), `material_component_available` (A3) |
+| aura_of_life | – | – | – | – |
+| bane | – | – | – | `material_component_available` (A3) |
+| beacon_of_hope | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3) |
+| befuddlement | `witness_state_ids` (S3) | – | – | `material_component_available` (A3) |
+| bless | – | – | – | `material_component_available` (A3) |
+| blight | `witness_state_ids` (S3) | – | – | – |
+| blindness_deafness | – | – | – | – |
+| blur | – | – | `all_targets_willing` (C1), `target_willing` (C1) | – |
+| burning_hands | `witness_state_ids` (S3) | – | `environment_origin` (C1), `thunderwave_unsecured_objects` (C1) | – |
+| chain_lightning | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| charm_monster | – | – | – | `caster_allies` (A3), `fighting_caster_targets` (A3) |
+| chill_touch | `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `target_can_see_caster` (A3) |
+| chromatic_orb | `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `material_component_available` (A3), `target_can_see_caster` (A3) |
+| circle_of_death | `witness_state_ids` (S3) | – | `environment_origin` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| cloud_of_daggers | – | – | `environment_origin` (C1) | – |
+| command | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `caster_allies` (A3) |
+| commune | – | – | `all_targets_willing` (C1), `message_words` (C1) | `material_component_available` (A3) |
+| cone_of_cold | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| contact_other_plane | – | – | `all_targets_willing` (C1), `message_words` (C1) | `spellbook_readable` (A3) |
+| counterspell | – | – | `reaction_trigger_id` (C1) | – |
+| cure_wounds | – | – | – | – |
+| darkvision | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| daylight | – | – | `illumination_color` (C1), `illumination_object` (C1), `illumination_position` (C1) | – |
+| death_ward | – | – | – | – |
+| disintegrate | `witness_state_ids` (S3) | – | `disintegrate_source_id` (C1), `disintegrate_source_kind` (C1) | `material_component_available` (A3) |
+| dispel_magic | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | – |
+| dissonant_whispers | `witness_state_ids` (S3) | – | – | – |
+| divine_smite | – | – | `rider_pending_action_id` (C1) | – |
+| dragons_breath | – | – | `selected_damage_type` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| eldritch_blast | `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1) | `target_can_see_caster` (A3) |
+| enhance_ability | – | – | `all_targets_willing` (C1) | `material_component_available` (A3) |
+| etherealness | – | – | `all_targets_willing` (C1) | – |
+| false_life | – | – | – | `material_component_available` (A3) |
+| fear | – | – | `environment_origin` (C1) | `fighting_caster_targets` (A3), `material_component_available` (A3), `sleepless_targets` (A3) |
+| find_steed | – | – | `created_actor_height` (C1), `created_actor_position` (C1), `created_creature_type` (C1), `created_individual_id` (C1) | `created_actor_lighting` (A3), `return_created_individual` (A3) |
+| finger_of_death | `witness_state_ids` (S3) | – | – | – |
+| fire_bolt | `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `fire_bolt_object_facts` (A3), `target_can_see_caster` (A3) |
+| fire_shield | – | – | `actor_spell_choice` (C1), `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| fire_storm | `witness_state_ids` (S3) | – | `fire_storm_cubes` (C1), `thunderwave_unsecured_objects` (C1) | – |
+| fireball | `witness_state_ids` (S3) | – | `environment_origin` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| flame_strike | `witness_state_ids` (S3) | – | `environment_origin` (C1), `ice_storm_ground_zone_ids` (C1) | `material_component_available` (A3) |
+| fly | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| fog_cloud | – | – | `environment_origin` (C1) | – |
+| foresight | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| freedom_of_movement | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| freezing_sphere | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| geas | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `caster_allies` (A3), `geas_suicidal` (A3) |
+| greater_restoration | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | `material_component_available` (A3) |
+| guardian_of_faith | – | – | `created_actor_height` (C1), `created_actor_position` (C1), `force_id` (C1) | `created_actor_lighting` (A3) |
+| guidance | – | – | `selected_skill` (C1), `target_willing` (C1) | – |
+| guiding_bolt | `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `target_can_see_caster` (A3) |
+| harm | `witness_state_ids` (S3) | – | – | – |
+| heal | – | – | `selected_restoration_condition` (C1) | – |
+| healing_word | – | – | – | – |
+| hex | – | – | – | `material_component_available` (A3), `rider_ability` (A3) |
+| hold_monster | – | – | – | `material_component_available` (A3) |
+| hold_person | – | – | – | `material_component_available` (A3) |
+| hunter_s_mark | – | – | – | `rider_ability` (A3) |
+| hunters_mark | – | – | – | `rider_ability` (A3) |
+| ice_knife | – | – | – | `material_component_available` (A3), `target_can_see_caster` (A3) |
+| ice_storm | `witness_state_ids` (S3) | – | `environment_origin` (C1), `ice_storm_ground_zone_ids` (C1) | `material_component_available` (A3) |
+| inflict_wounds | `witness_state_ids` (S3) | – | – | – |
+| insect_plague | – | – | `environment_origin` (C1) | `material_component_available` (A3) |
+| legend_lore | – | – | `all_targets_willing` (C1), `divination_gm_answer` (C1), `divination_subject` (C1), `divination_subject_famous` (C1), `message_words` (C1) | `material_component_available` (A3) |
+| lesser_restoration | – | – | `selected_restoration_condition` (C1) | – |
+| light | – | – | `illumination_color` (C1), `illumination_combined` (C1), `illumination_object` (C1), `illumination_points` (C1), `illumination_position` (C1), `object_break_id` (C1) | – |
+| lightning_bolt | `witness_state_ids` (S3) | – | `environment_origin` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| longstrider | – | – | – | `material_component_available` (A3) |
+| mage_armor | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| mage_armour | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| mage_hand | – | – | `utility_form_id` (C1), `utility_object_id` (C1), `utility_operation` (C1), `utility_output_id` (C1), `utility_point` (C1) | – |
+| magic_missile | – | – | `attack_targets` (C1), `projectile_targets` (C1) | – |
+| mass_cure_wounds | – | – | `environment_origin` (C1) | `caster_can_see_origin` (A3) |
+| mass_healing_word | – | – | – | `caster_can_see_origin` (A3) |
+| mending | – | – | `object_break_id` (C1), `object_cells` (C1), `object_extent` (C1), `object_form` (C1), `object_materials` (C1), `object_mode` (C1), `object_point` (C1) | – |
+| meteor_swarm | `witness_state_ids` (S3) | – | `ice_storm_ground_zone_ids` (C1) | – |
+| misty_step | – | – | `all_targets_willing` (C1), `travel_companion_destination` (C1), `travel_destination` (C1), `travel_exploration_destinations` (C1) | – |
+| poison_spray | `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `target_can_see_caster` (A3) |
+| polymorph | – | – | `all_targets_willing` (C1), `target_willing` (C1), `transformation_appearance` (C1), `transformation_form` (C1), `transformation_forms` (C1) | `material_component_available` (A3), `transformation_accept_temporary_hp` (A3), `transformation_equipment` (A3), `transformation_seen_before` (A3) |
+| power_word_heal | – | – | `selected_restoration_condition` (C1) | – |
+| power_word_kill | `witness_state_ids` (S3) | – | – | – |
+| power_word_stun | – | – | – | – |
+| protection_from_energy | – | – | `selected_damage_type` (C1), `target_willing` (C1) | – |
+| protection_from_evil_and_good | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| ray_of_frost | `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `target_can_see_caster` (A3) |
+| ray_of_sickness | `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `target_can_see_caster` (A3) |
+| revivify | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | `material_component_available` (A3) |
+| sacred_flame | `witness_state_ids` (S3) | – | `attack_targets` (C1), `object_target_id` (C1) | – |
+| scorching_ray | `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1) | `target_can_see_caster` (A3) |
+| shatter | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| shield | – | – | `reaction_trigger_id` (C1) | – |
+| shield_of_faith | – | – | – | `material_component_available` (A3) |
+| shillelagh | – | – | `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| shocking_grasp | `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `target_can_see_caster` (A3) |
+| sleep | – | – | `environment_origin` (C1) | `fighting_caster_targets` (A3), `material_component_available` (A3), `sleepless_targets` (A3) |
+| sleet_storm | – | – | `environment_cylinder_face` (C1), `environment_origin` (C1) | `material_component_available` (A3) |
+| spare_the_dying | – | – | – | – |
+| speak_with_animals | – | – | `information_kind` (C1), `information_sense` (C1), `information_subject` (C1) | – |
+| starry_wisp | `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `target_can_see_caster` (A3) |
+| stinking_cloud | – | – | `environment_origin` (C1) | `material_component_available` (A3) |
+| stoneskin | – | – | `selected_damage_type` (C1), `target_willing` (C1) | `material_component_available` (A3) |
+| suggestion | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `activity_achievable` (A3), `activity_harmful` (A3), `caster_allies` (A3), `material_component_available` (A3) |
+| summon_dragon | – | – | `created_actor_height` (C1), `created_actor_position` (C1), `selected_damage_type` (C1), `summon_id` (C1) | `created_actor_lighting` (A3), `material_component_available` (A3) |
+| sunburst | `witness_state_ids` (S3) | – | `sunburst_origin` (C1), `sunburst_plane` (C1) | `caster_can_see_origin` (A3), `material_component_available` (A3) |
+| thaumaturgy | – | – | `minor_color` (C1), `minor_cube_face` (C1), `minor_description` (C1), `minor_earth_material` (C1), `minor_earth_mode` (C1), `minor_form_id` (C1), `minor_mode` (C1), `minor_object_id` (C1), `minor_operation` (C1), `minor_output_id` (C1), `minor_point` (C1), `minor_retire_source_id` (C1), `minor_scent` (C1), `minor_water_mode` (C1) | `minor_same_plane` (A3) |
+| thunderwave | `witness_state_ids` (S3) | – | – | – |
+| tree_stride | – | – | `all_targets_willing` (C1) | – |
+| true_strike | – | – | `minor_elementals_damage_type` (C1), `true_strike_attack_mode` (C1), `true_strike_damage_choice` (C1), `true_strike_two_handed` (C1), `true_strike_weapon` (C1) | `material_component_available` (A3) |
+| vicious_mockery | `witness_state_ids` (S3) | – | `attack_targets` (C1), `object_target_id` (C1) | – |
+| vitriolic_sphere | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| wall_of_fire | – | – | `environment_fire_ring_diameter` (C1), `environment_fire_wall_length` (C1), `environment_fire_wall_shape` (C1), `environment_fire_wall_side` (C1), `environment_origin` (C1), `environment_wall_axis` (C1) | `material_component_available` (A3) |
+| wall_of_stone | – | – | `solid_wall_axis` (C1), `solid_wall_origin` (C1) | `material_component_available` (A3) |
+| web | – | – | `environment_origin` (C1) | `material_component_available` (A3) |
+| zone_of_truth | – | – | `dialogue_position` (C1) | – |
 
 ## Reasons
 
