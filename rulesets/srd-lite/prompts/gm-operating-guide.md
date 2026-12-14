@@ -275,6 +275,10 @@ operation, Sylvia automatically advances non-choice lifecycle steps until someon
 - On an NPC, enemy, monster, or GM-controlled companion boundary, Sylvia sends a trusted decision
   request naming the actor and its current state. Choose that actor's behavior. Call a currently
   exposed operation when the choice needs mechanical resolution; otherwise narrate the behavior.
+  A monster may move before and after it acts. When it has done all it will this turn, call
+  `end_combat_turn`, even with movement or a Bonus Action unused. The engine ends a monster's
+  turn by itself only once its action, attacks and movement are all spent and nothing else is
+  open.
 
 Spell support includes `end_concentration` for voluntary dismissal and, outside combat,
 `advance_srd_lasting_time` for actual elapsed rounds (six seconds each). Advance time when it
@@ -295,7 +299,7 @@ Compact examples:
    Do not start combat solely because “attacked” or a weapon appears in the sentence.
 3. Sylvia says it is a GM-controlled wolf's turn and supplies its legal operations. Choose what the
    wolf does; if it attacks, call the appropriate exposed attack operation and narrate only the
-   committed result.
+   committed result. If it won't move or act further, call `end_combat_turn`.
 4. Sylvia says it is the Player Character's turn. Stop and wait for the player. Do not select an
    action for them.
 5. A Player Character and Companion face one hostile together. Start group combat with all three

@@ -3005,12 +3005,15 @@ fn a_monster_hides_with_its_recorded_stealth() {
         "monster-hides",
         stealthy,
         30.0,
-        vec![wolf_takes(
-            "hide_srd_action",
-            json!({"heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
+        vec![
+            wolf_takes(
+                "hide_srd_action",
+                json!({"heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
                    "enemy_within_5_feet": false, "circumstantial_modifier": 0,
                    "advantage": false, "disadvantage": false}),
-        )],
+            ),
+            ends_the_turn(),
+        ],
         vec![json!({"sides": 20, "value": 11})],
         json!([
             {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
@@ -3518,4 +3521,58 @@ fn an_opportunity_move_stops_on_the_reach_boundary() {
     assert!((gap - 5.0).abs() <= 1e-12, "the bard stopped {gap} ft from the wolf, at {x}, {y}, {z}");
     // On the move's own line, short of its end.
     assert!((x * destination[1] - y * destination[0]).abs() <= 1e-9 && z == 0.0 && x > destination[0]);
+}
+
+const COMBAT: &str = "sylvia.srd-lite.bg3.combat";
+
+/// The wolf closes 15 ft on the Dodging bard, Bites (and misses), then moves 20 ft away. With
+/// movement left its turn stays open after the Bite, so it can still move; the GM ends it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monster_moves_attacks_and_moves_again() {
+    let result = wolf_turn(
+        "monster-moves-attacks-moves",
+        20.0,
+        vec![
+            wolf_moves_to(5.0),
+            wolf_bites(json!({})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            offered(wolf_moves_to(25.0), &["move_srd_scene_creature", "end_combat_turn"], &[]),
+            offered(ends_the_turn(), &["end_combat_turn"], &[]),
+        ],
+        vec![json!({"sides": 20, "value": 1}), json!({"sides": 20, "value": 1})],
+        json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "tool_results", "path": [7, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+             "equals": [25.0, 0.0, 0.0]},
+            {"subject": "state", "path": [COMBAT, "active_actor"], "equals": "neri"}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf uses all 40 ft of its Speed to reach the bard, then Bites (and misses). With its
+/// action, attacks and movement spent and nothing else open, its turn ends by itself and the
+/// bard's begins.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monster_that_has_spent_all_its_movement_ends_its_turn_after_attacking() {
+    let result = wolf_turn(
+        "monster-spent-turn-ends",
+        45.0,
+        vec![
+            wolf_moves_to(5.0),
+            wolf_bites(json!({})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+        ],
+        vec![json!({"sides": 20, "value": 1}), json!({"sides": 20, "value": 1})],
+        json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+             "equals": [5.0, 0.0, 0.0]},
+            {"subject": "state", "path": [COMBAT, "active_actor"], "equals": "neri"}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

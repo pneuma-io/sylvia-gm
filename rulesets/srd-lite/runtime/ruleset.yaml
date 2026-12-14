@@ -58639,8 +58639,8 @@ tools:
     - param_celestial_light_choices_c1d11cfaa85d0c5a
     - param_known_spell_effect_c456f907323fe8b9
   finish_srd_monster_turn:
-    description: Automatically finish a monster turn after its action and attacks are exhausted. The engine
-      supplies the active actor; no model choice is required.
+    description: Automatically finish a monster turn once its action, attacks and movement are spent and
+      nothing else is open. The engine supplies the active actor; no model choice is required.
     pre_conditions:
     - condition: combat.turn_active == true
       error: No package combat turn is active.
@@ -58654,6 +58654,8 @@ tools:
     - condition: combat.active_actor_available_bonus_actions == null or len(combat.active_actor_available_bonus_actions)
         == 0
       error: This monster can still take a Bonus Action; end its turn with end_combat_turn.
+    - condition: combat.movement_remaining == null or combat.movement_remaining <= 0
+      error: This monster can still move; end its turn with end_combat_turn.
     effects:
     - call: end_combat_turn
       params:

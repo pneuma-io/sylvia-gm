@@ -44123,6 +44123,11 @@
           "equals": [],
           "key": "combat.active_actor_available_bonus_actions",
           "namespace": "sylvia.srd-lite.bg3"
+        },
+        {
+          "equals": 0,
+          "key": "combat.movement_remaining",
+          "namespace": "sylvia.srd-lite.bg3"
         }
       ],
       "turn_statuses": [
