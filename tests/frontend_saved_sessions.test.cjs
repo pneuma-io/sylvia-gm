@@ -3599,3 +3599,66 @@ test('the close of a GM turn shows its story no later than its panels change', a
   h.pending.get(activity.attemptId).resolve({ status: 'completed' });
   await running;
 });
+
+// A poll that reads both the story and the panels reads the panels first and draws them after the
+// story: when the owner presents between the two reads, the story is the newer one, so the map
+// still never shows without the narration that introduces it (#1010, #1013).
+test('a presentation between the reads of one poll never puts the panels ahead of the story', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  let presented = false;
+  // When set, the owner presents (references, then the moved point) just after the poll's next read.
+  let presentAfterNextRead = false;
+  const narration = 'Steel rings as the wolves close in.';
+  /** @template T @param {T} value @returns {T} */
+  const answered = (value) => {
+    if (presentAfterNextRead) {
+      presentAfterNextRead = false;
+      presented = true;
+      changes.messages++;
+      changes.gated++;
+    }
+    return value;
+  };
+  h.state.bridge.session_history_page = async () => answered({
+    latest_sequence: presented ? 2 : 1,
+    messages: [
+      { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We attack them.' } },
+      ...(presented ? [{ sequence: 2, message_id: 'reply-1', kind: 'canonical_reference',
+        canonical_sequence: 1, content: { event_type: 'talk', safe_payload: { text: narration } } }] : []),
+    ],
+  });
+  h.state.bridge.player_projection_page = async () => answered([]);
+  h.state.bridge.campaign_panels = async () => answered(presented
+    ? { campaign_id: 'campaign', revision: 2, surfaces: [{ id: 'fight-map', kind: 'map', title: 'Fight', actions: [] }] }
+    : { campaign_id: 'campaign', revision: 1, surfaces: [] });
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('We attack them.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+    const now = {
+      map: Boolean(h.state.panelProjection?.surfaces?.some((surface) => surface.id === 'fight-map')),
+      narration: String(h.node('chronology').dataset.chronologyHtml || '').includes(narration),
+    };
+    assert.ok(!now.map || now.narration, 'the map shows before the narration that introduces it');
+    return now;
+  };
+  assert.deepEqual(await poll(), { map: false, narration: false });
+  // Another campaign change sends the next poll to both reads, and the owner presents between them.
+  changes.campaign++;
+  presentAfterNextRead = true;
+  const caught = await poll();
+  assert.equal(presentAfterNextRead, false, 'the owner presented during the poll');
+  assert.equal(caught.map, false, 'the panels were read before the presentation');
+  // The next poll draws the moved panels.
+  assert.deepEqual(await poll(), { map: true, narration: true });
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
