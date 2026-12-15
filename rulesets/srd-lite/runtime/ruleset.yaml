@@ -32,6 +32,7 @@ model_decision_boundary:
     options: read_srd_advancement_options
     intent: level_up_srd_character
     actor_parameter: character
+    actor_state_parameter: character_state
 procedures: {}
 definition_row_schemas:
   definitions.beast_forms:
@@ -39158,17 +39159,16 @@ tools:
       class-level, feat and spell tables level_up_srd_character applies. It changes nothing. Exports _advancement_options;
       its blocked is empty when the level can be chosen, combat while a fight runs, and otherwise not_earned,
       queued, maximum or policy, when the card has nothing to offer.
+    pre_conditions:
+    - condition: _character_id == _character_state_id
+      error: Character profile and mechanical state must identify the same character.
     effects:
     - set:
         field: _ao_character
         value: character.data
     - set:
         field: _ao_state
-        value: null
-    - set:
-        field: _ao_state
-        value: entities[_character_id]
-      condition: entities != null and _character_id in entities
+        value: character_state
     - set:
         field: _ao_next_level
         value: _ao_character.level + 1
@@ -39391,8 +39391,11 @@ tools:
           - condition: _ao_reason == ''
             on_true:
             - set:
+                field: _ao_rows
+                value: definitions.srd_advancement_class_levels[_ao_class]
+            - set:
                 field: _ao_row
-                value: definitions.srd_advancement_class_levels[_ao_class][_ao_level - 1]
+                value: _ao_rows[_ao_level - 1]
             - set:
                 field: _ao_die
                 value: definitions.srd_advancement_hit_dice[_ao_class]
@@ -39871,9 +39874,7 @@ tools:
       visible_to_player: false
     parameters:
     - param_character_46d8a27d7576c33c
-    - name: entities
-      type: object
-      from_state: state.entities
+    - param_character_state_809d60742dbb9d5c
     - param_policy_ba7ffd01a64e74dc
   level_up_srd_character:
     description: 'Apply one earned or queued starting SRD level. Read the retained class level, subclass,
@@ -40026,8 +40027,11 @@ tools:
         on_false: []
       on_false: []
     - set:
+        field: _level_rows
+        value: definitions.srd_advancement_class_levels[class_id]
+    - set:
         field: _level_row
-        value: definitions.srd_advancement_class_levels[class_id][_class_level - 1]
+        value: _level_rows[_class_level - 1]
     - set:
         field: _ability_budget
         value: _level_row.ability_budget

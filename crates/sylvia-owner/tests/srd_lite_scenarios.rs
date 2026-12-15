@@ -3745,6 +3745,15 @@ fn the_road_refuge_award() -> J {
     let class = |index: usize, key: &str, equals: J| {
         json!({"subject": "level_up_offers", "path": [0, "classes", index, key], "equals": equals})
     };
+    let expertise: Vec<J> = ["insight", "religion", "persuasion", "deception", "performance", "perception",
+                             "acrobatics", "investigation", "stealth"]
+        .iter()
+        .map(|id| {
+            let mut name = (*id).to_owned();
+            name[..1].make_ascii_uppercase();
+            json!({"id": id, "name": name, "min_level": 0, "note": ""})
+        })
+        .collect();
     let mut expect = vec![
         json!({"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"}),
         json!({"subject": "state", "path": [ENTITIES, "neri", "advancement_target"], "equals": 2}),
@@ -3755,14 +3764,9 @@ fn the_road_refuge_award() -> J {
         class(1, "class_level", json!(2)),
         class(1, "multiclass", json!(false)),
         class(1, "hp_fixed", json!(5)),
-        class(1, "choices", json!([{
-            "id": "expertise", "label": "Expertise", "kind": "expertise", "choose": 2,
-            "option_set": null, "within": null,
-            "options": [{"id": "acrobatics", "name": "Acrobatics"}, {"id": "deception", "name": "Deception"},
-                        {"id": "insight", "name": "Insight"}, {"id": "investigation", "name": "Investigation"},
-                        {"id": "perception", "name": "Perception"}, {"id": "performance", "name": "Performance"},
-                        {"id": "persuasion", "name": "Persuasion"}, {"id": "religion", "name": "Religion"},
-                        {"id": "stealth", "name": "Stealth"}]}])),
+        // Expertise in two of her proficient skills, in the order she gained them.
+        class(1, "choices", json!([{"id": "expertise", "label": "Expertise", "kind": "expertise", "choose": 2,
+                                     "options": expertise}])),
         json!({"subject": "level_up_offers", "path": [0, "classes", 1, "spells", 0, "source"], "equals": "bard"}),
         json!({"subject": "level_up_offers", "path": [0, "classes", 1, "spells", 0, "cantrips"], "equals": 0}),
         json!({"subject": "level_up_offers", "path": [0, "classes", 1, "spells", 0, "spells"], "equals": 1}),
@@ -3799,7 +3803,8 @@ fn the_road_refuge_award() -> J {
     ], "expect": expect})
 }
 
-/// Sylvia proposes Neri's bard level 2 (`bard` spells): the engine asks the player to confirm.
+/// Sylvia proposes Neri's bard level 2: the engine asks the player to confirm, and the turn waits
+/// for the answer.
 fn the_level_is_proposed(step: J) -> J {
     let mut step = step;
     step["expect"] = json!([
@@ -3872,8 +3877,7 @@ fn a_level_chosen_on_the_card_applies_after_the_players_confirmation() {
         levelling("level-up-card", "The level-up card's choices reach Sylvia and apply.", vec![
             the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
                 "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
-                "replies": [neri_bard_2(&bard),
-                            {"kind": "narration", "text": "Neri tunes her lute to the new verses."}]})),
+                "replies": [neri_bard_2(&bard)]})),
             the_level_applies(&bard),
         ]),
         |directory| {
@@ -3902,8 +3906,7 @@ fn a_level_chosen_in_chat_applies_after_the_players_confirmation() {
         levelling("level-up-chat", "Level-up choices given in chat apply the same way.", vec![
             the_level_is_proposed(json!({"kind": "gm_turn",
                 "message": "(OOC: I'll stay a bard. Expertise in Performance and Persuasion, and I'll learn Bane.)",
-                "replies": [neri_bard_2(&bard),
-                            {"kind": "narration", "text": "Neri tunes her lute to the new verses."}]})),
+                "replies": [neri_bard_2(&bard)]})),
             the_level_applies(&bard),
         ]),
         |directory| {
@@ -3970,8 +3973,7 @@ fn a_level_up_card_replaces_a_spell_and_learns_one() {
             the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
                 "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"],
                                                      "replace": [{"from": "sleep", "to": "command"}]}])),
-                "replies": [neri_bard_2(&bard),
-                            {"kind": "narration", "text": "Neri trades a lullaby for a word of command."}]})),
+                "replies": [neri_bard_2(&bard)]})),
             the_level_applies(&bard),
         ]),
         |directory| {

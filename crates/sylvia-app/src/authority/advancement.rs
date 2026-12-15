@@ -2,7 +2,8 @@
 //!
 //! A Ruleset offers the card by declaring `model_decision_boundary.advancement`: the internal
 //! tool that reads a character's next-level choices (`options`), and the tool that applies a
-//! level (`intent`) with the character in its `actor_parameter`. [`level_up_offers`] runs the
+//! level (`intent`), with the character in their `actor_parameter` and its mechanical state in
+//! their `actor_state_parameter`. [`level_up_offers`] runs the
 //! options tool for each player character as an isolated dry run on the campaign as it stands,
 //! so the classes, locked classes and their reasons, hit points, subclass, Fighting Style, feats,
 //! feature choices and spells all come from the Ruleset. A character whose next level is not
@@ -43,8 +44,8 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
     };
     let Some(Json::Object(advancement)) = declared.get("advancement") else { return Ok(Vec::new()) };
     let text = |key: &str| advancement.get(key).and_then(Json::as_str).map(str::to_owned);
-    let (Some(options), Some(intent), Some(actor_parameter)) =
-        (text("options"), text("intent"), text("actor_parameter"))
+    let (Some(options), Some(intent), Some(actor_parameter), Some(actor_state_parameter)) =
+        (text("options"), text("intent"), text("actor_parameter"), text("actor_state_parameter"))
     else {
         return Ok(Vec::new());
     };
@@ -65,6 +66,7 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
         }
         let mut parameters = JsonMap::new();
         parameters.insert(actor_parameter.clone(), Json::from(id));
+        parameters.insert(actor_state_parameter.clone(), Json::from(id));
         let context = MechanicContext {
             campaign_id: campaign_id.to_owned(),
             turn_id: String::new(),

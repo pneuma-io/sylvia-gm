@@ -168,7 +168,7 @@ fn validate_campaign_preparation(value: Option<&Data>) -> Errors {
 /// names the character. Absent when the Ruleset offers no card.
 fn validate_campaign_advancement(value: Option<&Data>) -> Errors {
     let Some(value) = value.filter(|v| !matches!(v, Data::None)) else { return Vec::new() };
-    let fields = ["options", "intent", "actor_parameter"];
+    let fields = ["options", "intent", "actor_parameter", "actor_state_parameter"];
     let valid = match value {
         Data::Dict(pairs) => {
             keys_equal(pairs, &fields)

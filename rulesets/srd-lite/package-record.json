@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "a14fe0896bfafcbbcbca1d83d0d89d9f8f8803d5f52f6db2ebb94b7b2c2def11",
+  "content_sha256": "25b6980cee4994bacc771001eac6b2f70d881e16be21ccc655cd8374ea674842",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14861268,
+      "bytes": 14861463,
       "path": "runtime/ruleset.yaml",
-      "sha256": "898951bf51aed722e0a4640c298d4e5086e72776b4c8fa9dd17ee1f819483b58"
+      "sha256": "8e97cceec60e2d6d896dbdd05f79047b9f8199866111db043a5326255b5f8b58"
     },
     {
       "bytes": 59661,

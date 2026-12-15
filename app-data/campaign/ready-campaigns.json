@@ -14,16 +14,16 @@
   "campaigns": [
     {
       "id": "a-debt-in-iron",
-      "plan_content_sha256": "2d285c44414c33087b73ff2a67211f838e92a1908c7ec25dcc5e1dd0a9829477",
+      "plan_content_sha256": "a2be006f4a86bde9b8e0cf070f122bf22713591e0c63a078acf61298c77e4a08",
       "bindings": {
         "campaign_setting": {
-          "content_sha256": "098f1909dfc16792b22b2cbaae462ac94f8067b7737bb51f840c7ef65c194fff",
+          "content_sha256": "4a89b422cae2982da5fffd052d58817d6f9bb7f55afb423746c9086607bb956e",
           "id": "pneuma.severed-lands",
           "version": "1.0.0-alpha.2.naming.1"
         },
-        "package_closure_sha256": "906a75582dd09b2875fadab34fbf8f5b3031d92dc3c02843c8f0a73a163635e0",
+        "package_closure_sha256": "4dc65f773826a5a7e4da6dddddf83e53f348b018320d48cf8acbfb43357996ff",
         "ruleset": {
-          "content_sha256": "a14fe0896bfafcbbcbca1d83d0d89d9f8f8803d5f52f6db2ebb94b7b2c2def11",
+          "content_sha256": "25b6980cee4994bacc771001eac6b2f70d881e16be21ccc655cd8374ea674842",
           "id": "sylvia.srd-lite.bg3",
           "version": "0.3.33"
         }
@@ -258,16 +258,16 @@
     },
     {
       "id": "last-cart-through",
-      "plan_content_sha256": "20355a596f65864b26c4a1eb8a03464dc7ef95ed3481af05fbc6751830b8c2f5",
+      "plan_content_sha256": "b0a573eb382ccb127b3fadccc63466a8973f6600da734f5a4658513517fb0735",
       "bindings": {
         "campaign_setting": {
-          "content_sha256": "7d9d2345465d8190f142576acefc215382845937f5af1ee8e7394ad2c1f3f825",
+          "content_sha256": "7d1561c3a06c1a9f2993a0b2ece0a8d2aee174b2fce30d8d2e4410846899d8f8",
           "id": "pneuma.severed-lands",
           "version": "1.0.0-alpha.2.naming.1"
         },
-        "package_closure_sha256": "20e082942dfb1861f0113f14a1422df73a8f19c86b882b96a168c78196ac2261",
+        "package_closure_sha256": "09eca74a57d28e2b75a0965999c0e27bcff6d51d08f9181a3474ce682668407e",
         "ruleset": {
-          "content_sha256": "a14fe0896bfafcbbcbca1d83d0d89d9f8f8803d5f52f6db2ebb94b7b2c2def11",
+          "content_sha256": "25b6980cee4994bacc771001eac6b2f70d881e16be21ccc655cd8374ea674842",
           "id": "sylvia.srd-lite.bg3",
           "version": "0.3.33"
         }
@@ -723,16 +723,16 @@
     },
     {
       "id": "the-cartographers-wake",
-      "plan_content_sha256": "34ead331eb036ffe6abaaac3bb5a2b66c7c9a2888cd5ebb74c8b0fc73fff1653",
+      "plan_content_sha256": "e4571d10812ad6582d88014e569bd2b9f2766d177a48918a639c504089b1bc83",
       "bindings": {
         "campaign_setting": {
-          "content_sha256": "7d9d2345465d8190f142576acefc215382845937f5af1ee8e7394ad2c1f3f825",
+          "content_sha256": "7d1561c3a06c1a9f2993a0b2ece0a8d2aee174b2fce30d8d2e4410846899d8f8",
           "id": "pneuma.severed-lands",
           "version": "1.0.0-alpha.2.naming.1"
         },
-        "package_closure_sha256": "20e082942dfb1861f0113f14a1422df73a8f19c86b882b96a168c78196ac2261",
+        "package_closure_sha256": "09eca74a57d28e2b75a0965999c0e27bcff6d51d08f9181a3474ce682668407e",
         "ruleset": {
-          "content_sha256": "a14fe0896bfafcbbcbca1d83d0d89d9f8f8803d5f52f6db2ebb94b7b2c2def11",
+          "content_sha256": "25b6980cee4994bacc771001eac6b2f70d881e16be21ccc655cd8374ea674842",
           "id": "sylvia.srd-lite.bg3",
           "version": "0.3.33"
         }
@@ -1380,16 +1380,16 @@
     },
     {
       "id": "rift-awakening",
-      "plan_content_sha256": "f2d436078dd72df8439753b8f61e90b0b347af6c163ba46bbecbb71323f57185",
+      "plan_content_sha256": "bc1340bbc64f16adbd6efdd04683f498ffe0158a1a11daa37d8488c49054cf62",
       "bindings": {
         "campaign_setting": {
-          "content_sha256": "00e9642d74f6a4f2178b20aa63f5bede11bf4d2f71edb73cd0456bb1e691455a",
+          "content_sha256": "cf51911759f6e3ad8ee0f58945066f8f98aa94a5ebaad3facffbc580530c75bd",
           "id": "pneuma.severed-lands",
           "version": "1.0.0-alpha.2.naming.1"
         },
-        "package_closure_sha256": "f6c85bbde2a6356a0bb2d6dda4816117dbfd802f9ba86bb8cc106d77d98a8497",
+        "package_closure_sha256": "10555188693b445ba574d58689762e24b52211cac1f115281152d1ffcb8691ab",
         "ruleset": {
-          "content_sha256": "a14fe0896bfafcbbcbca1d83d0d89d9f8f8803d5f52f6db2ebb94b7b2c2def11",
+          "content_sha256": "25b6980cee4994bacc771001eac6b2f70d881e16be21ccc655cd8374ea674842",
           "id": "sylvia.srd-lite.bg3",
           "version": "0.3.33"
         }

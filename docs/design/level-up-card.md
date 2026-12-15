@@ -128,12 +128,13 @@ The options come from the Ruleset. None are written into the page.
     options: read_srd_advancement_options
     intent: level_up_srd_character
     actor_parameter: character
+    actor_state_parameter: character_state
   ```
 
-  so the app holds no SRD tool names. The engine's schema check accepts exactly these three fields.
+  so the app holds no SRD tool names. The engine's schema check accepts exactly these four fields.
   The app runs the tool for each player character as an isolated dry run on a copy of the campaign
   state (`PackageMechanic::run`, the path the action guarantees use for their dry runs), with the
-  character and the campaign's entity states, and reads its result. It isn't a
+  character in both parameters (its profile and its mechanical state), and reads its result. It isn't a
   participant-artifact program, because adding a section there would change the participant schema
   hash that characters are bound to. For one character it returns, per class:
   - eligible, or the reason it isn't;
@@ -199,7 +200,7 @@ unresolved choices…". Asking is right before the adventure begins.
 | --- | --- |
 | Ruleset (`rulesets/srd-lite`) | The internal `read_srd_advancement_options` tool and its `advancement` entry in the decision boundary; the `srd_advancement_*` tables; `level_up_srd_character` reads the shared table (no behaviour change, guarded by the existing level-up scenarios); the guide paragraph; the award card text; then `cargo xtask srd-lite record`, `inventory`, `rebind` and `check`. |
 | Domain (`sylvia-domain`) | None expected. |
-| Engine (`sylvia-engine`) | The decision boundary's schema check accepts `advancement` (`options`, `intent`, `actor_parameter`). |
+| Engine (`sylvia-engine`) | The decision boundary's schema check accepts `advancement` (`options`, `intent`, `actor_parameter`, `actor_state_parameter`). |
 | App (`sylvia-app`) | `authority::advancement`: run the boundary's options tool as an isolated dry run per player character and return `level_up_offers`; check a sent card against them and write its OOC text; skip campaigns whose rules don't declare it. |
 | Owner (`sylvia-owner`) | `level_up_offers` in the session history read. `submit_session_input` takes `level_up_choice` (a DM session, idle, with no other input), as it takes `campaign_ending_choice`. |
 | Agent (`sylvia-agent`) | The session loop asks the owner for the card's text and sends it as the turn's OOC part, and saves the choice on the player's message. The Builder scenario runner gains `level_up_choice`, `refused` and `resolve_choice` steps and the `level_up_offers` subject. `gm_texts.json` is unchanged. |
