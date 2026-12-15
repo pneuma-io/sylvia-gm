@@ -18,11 +18,10 @@ use sylvia_base::Json;
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 use sylvia_store::{AuthorityStore, StoreResult};
 
-const DATABASES: [&str; 10] = [
+const DATABASES: [&str; 9] = [
     "sequence_owner/final",
     "player_reads/mismatch",
     "player_reads/responses",
-    "narration_attempt/final",
     "recovery/fresh",
     "lifecycle/seed",
     "creation_subflow/characters/final",
