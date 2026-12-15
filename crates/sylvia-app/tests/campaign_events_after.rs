@@ -11,10 +11,11 @@ use std::path::{Path, PathBuf};
 use sylvia_domain::authority::{CampaignHead, CanonicalEvent};
 use sylvia_store::AuthorityStore;
 
-const DATABASES: [&str; 6] = [
+const DATABASES: [&str; 7] = [
     "card_action/final",
     "sequence_owner/final",
-    "narration_attempt/final",
+    "recovery/fresh",
+    "guided/ruleset_runs",
     "narration_retry/final",
     "player_reads/mismatch",
     "session_operation/final",
