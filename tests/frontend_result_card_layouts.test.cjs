@@ -36,6 +36,22 @@ test('an attack shows who struck whom, the outcome, the roll against AC and the 
   assert.equal(tone(show(attack('Awaiting Reaction choice'))), 'neutral');
 });
 
+test('an attack completed later shows its row roll against AC as the card roll', () => {
+  const roll = { die_sides: 20, roll: 11, modifier: 4, total: 15 };
+  const card = (extra) => ({ footprint: 'compact', title: 'Attack', summary: [row('Outcome', 'Hit', true),
+    row('Damage', 7, true), { ...row('Attack roll', 15), equation: roll }, ...extra],
+    details: [{ ...row('Attack roll', 15), equation: roll }] });
+  const html = show(card([row('Target AC', 13)]));
+  assert.equal(layout(html), 'roll');
+  assert.match(html, /<div class="result-card-numbers"><div class="result-equation">[\s\S]*vs AC <span class="result-card-value">13</);
+  assert.equal((html.match(/class="result-die"/g) || []).length, 1, 'the roll shows once, not again in details');
+  assert.doesNotMatch(html, /result-card-roll-row|Target AC/);
+  // Without what it was rolled against, the roll stays on its row.
+  const plain = show(card([]));
+  assert.equal(layout(plain), 'record');
+  assert.match(plain, /result-card-roll-row/);
+});
+
 test('a check rolled against a DC reads "vs DC"', () => {
   const html = show({ footprint: 'compact', title: 'Investigation', equation: { die_sides: 20, roll: 10, modifier: 0,
     total: 10 }, summary: [row('Outcome', 'Success', true), row('DC', 12), row('Actor', 'Tavin Bell')] });

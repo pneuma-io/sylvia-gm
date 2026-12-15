@@ -858,9 +858,21 @@
     const subject = take((row) => named(row, /^(actor|character|creature)$/i) && typeof row.value === 'string');
     const target = take((row) => named(row, /^target$/i) && typeof row.value === 'string');
     const outcome = take((row) => row.emphasis && named(row, /^(outcome|result)$/i));
-    const versus = card.equation
-      ? take((row) => named(row, /^((target )?ac|armou?r class|dc)$/i) && typeof row.value === 'number')
-      : null;
+    const versusRow = (/** @type {JsonRecord} */ row) =>
+      named(row, /^((target )?ac|armou?r class|dc)$/i) && typeof row.value === 'number';
+    // A card whose one d20 sits on a summary row, beside what it was rolled against, shows that
+    // roll as its own: a begun attack completed later (#1015).
+    const rolledRows = rows.filter((row) => row.equation);
+    const rowRoll =
+      !card.equation &&
+      card.footprint !== 'inline' &&
+      rolledRows.length === 1 &&
+      rolledRows[0].equation.die_sides === 20 &&
+      rows.some(versusRow)
+        ? rows.splice(rows.indexOf(rolledRows[0]), 1)[0]
+        : null;
+    const mainEquation = card.equation || (rowRoll && rowRoll.equation);
+    const versus = mainEquation ? take(versusRow) : null;
     const stats = rows.filter((row) => row.emphasis && !row.equation && typeof row.value === 'number');
     const facts = rows.filter((row) => !stats.includes(row));
     const outcomeText = outcome ? valueText(outcome.value).toLowerCase() : '';
@@ -957,12 +969,12 @@
       )
       .join('');
     const numbers =
-      card.equation || stats.length
-        ? `<div class="result-card-numbers">${resultEquationMarkup(card.equation, versusMarkup)}${statsMarkup}</div>`
+      mainEquation || stats.length
+        ? `<div class="result-card-numbers">${resultEquationMarkup(mainEquation, versusMarkup)}${statsMarkup}</div>`
         : '';
     const factsMarkup = facts.length ? `<div class="result-card-facts">${rowsMarkup(facts)}</div>` : '';
     return root(
-      card.equation ? 'roll' : 'record',
+      mainEquation ? 'roll' : 'record',
       `<div class="result-card-top"><div class="result-card-titles">${titleMarkup}</div>${outcomeMarkup}</div>` +
         `${subjectMarkup}${numbers}${factsMarkup}${rowsMarkup(card.equations || [])}${tail}`,
     );
