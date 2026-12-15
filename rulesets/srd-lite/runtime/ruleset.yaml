@@ -54517,6 +54517,10 @@ tools:
           value:
             path: context.target_state.name
           optional: true
+        - label: Target AC
+          value:
+            path: context._effective_target_armor_class
+          optional: true
         - label: Damage
           value:
             path: context._damage_applied
@@ -56125,6 +56129,10 @@ tools:
           value:
             path: context.target_state.name
           optional: true
+        - label: Target AC
+          value:
+            path: context._unarmed_target_armor_class
+          optional: true
         - label: Rolled by
           value:
             path: context._unarmed_roller
@@ -56456,6 +56464,10 @@ tools:
         - label: Target
           value:
             path: context.target_state.name
+          optional: true
+        - label: Target AC
+          value:
+            path: context._unarmed_target_armor_class
           optional: true
         - label: Rolled by
           value:
@@ -59462,6 +59474,10 @@ tools:
           value:
             path: context.target.name
           optional: true
+        - label: Target AC
+          value:
+            path: context._effective_target_armor_class
+          optional: true
         - label: Weapon
           value:
             path: parameters.weapon
@@ -60884,6 +60900,10 @@ tools:
         - label: Target
           value:
             path: context.target.name
+          optional: true
+        - label: Target AC
+          value:
+            path: context._effective_target_armor_class
           optional: true
         - label: Weapon
           value:
@@ -63248,7 +63268,7 @@ tools:
         - label: Target AC
           optional: true
           value:
-            path: context._steed_slam_target_ac
+            path: context._effective_target_armor_class
         details_label: Calculation
         details:
         - label: D20 results
@@ -85346,6 +85366,12 @@ tools:
               value: _spell_target_detail
           - condition: _card_d20_roll != null
             on_true:
+            - list_push:
+                list: _spell_summary_rows
+                value:
+                  label: '''Target AC'''
+                  value: _spell_target_armor_class
+              condition: _spell_target_armor_class != null
             - call: format_srd_information_projection
               params:
                 message: Attack roll · AC {_spell_target_armor_class} · {_card_attack_label}
@@ -91581,6 +91607,10 @@ tools:
         - label: Target
           value:
             path: context.target_state.name
+          optional: true
+        - label: Target AC
+          value:
+            path: context._unarmed_target_armor_class
           optional: true
         - label: Rolled by
           value:
@@ -101029,6 +101059,9 @@ tools:
         - key: '''_effective_disadvantage'''
           missing: _effective_disadvantage == null
           value: _effective_disadvantage
+        - key: '''_effective_target_armor_class'''
+          missing: _effective_target_armor_class == null
+          value: _effective_target_armor_class
         - key: '''_exhaustion_penalty'''
           missing: _exhaustion_penalty == null
           value: _exhaustion_penalty
@@ -101147,6 +101180,10 @@ tools:
         - label: Target
           value:
             path: context.target.name
+          optional: true
+        - label: Target AC
+          value:
+            path: context._effective_target_armor_class
           optional: true
         - label: Weapon
           value:
@@ -102367,6 +102404,9 @@ tools:
         - key: '''_effective_disadvantage'''
           missing: _effective_disadvantage == null
           value: _effective_disadvantage
+        - key: '''_effective_target_armor_class'''
+          missing: _effective_target_armor_class == null
+          value: _effective_target_armor_class
         - key: '''_exhaustion_penalty'''
           missing: _exhaustion_penalty == null
           value: _exhaustion_penalty
@@ -102545,7 +102585,7 @@ tools:
         - label: Target AC
           optional: true
           value:
-            path: context._steed_slam_target_ac
+            path: context._effective_target_armor_class
         details_label: Calculation
         details:
         - label: D20 results
@@ -102968,6 +103008,7 @@ tools:
           pending_action_id: '{pending_action_id}'
           request_after_hit_smite: '{_pending_action.parameters.request_after_hit_smite}'
         export_context:
+          _effective_target_armor_class: _effective_target_armor_class
           _attack_roll: _attack_roll
           _attack_adjusted_total: _attack_adjusted_total
           _attack_outcome: _attack_outcome
@@ -103062,6 +103103,7 @@ tools:
           pending_action_id: '{pending_action_id}'
           request_after_hit_smite: '{_pending_action.parameters.request_after_hit_smite}'
         export_context:
+          _effective_target_armor_class: _effective_target_armor_class
           _attack_roll: _attack_roll
           _attack_adjusted_total: _attack_adjusted_total
           _attack_outcome: _attack_outcome
@@ -104571,6 +104613,7 @@ tools:
           pending_action_id: '{pending_action_id}'
           request_after_hit_smite: '{_pending_action.parameters.request_after_hit_smite}'
         export_context:
+          _effective_target_armor_class: _effective_target_armor_class
           _attack_roll: _attack_roll
           _attack_adjusted_total: _attack_adjusted_total
           _attack_outcome: _attack_outcome
@@ -104662,6 +104705,7 @@ tools:
           pending_action_id: '{pending_action_id}'
           request_after_hit_smite: '{_pending_action.parameters.request_after_hit_smite}'
         export_context:
+          _effective_target_armor_class: _effective_target_armor_class
           _attack_roll: _attack_roll
           _attack_adjusted_total: _attack_adjusted_total
           _attack_outcome: _attack_outcome
@@ -104980,6 +105024,12 @@ tools:
             value: _unarmed_result
           - label: '''Damage'''
             value: _unarmed_damage
+      - list_push:
+          list: _pending_card_summary
+          value:
+            label: '''Target AC'''
+            value: _unarmed_target_armor_class
+        condition: _unarmed_target_armor_class != null
       - set:
           field: _pending_card_details
           value:
@@ -105117,6 +105167,12 @@ tools:
               roll: _attack_roll.total
               modifier: _attack_card_modifier
               total: _attack_adjusted_total
+      - list_push:
+          list: _pending_card_summary
+          value:
+            label: '''Target AC'''
+            value: _effective_target_armor_class
+        condition: _effective_target_armor_class != null
     - condition: _steed_slam_original_roll != null and _pending_card_summary != null
       on_true:
       - list_push:
@@ -105139,11 +105195,6 @@ tools:
             value:
               label: '''Cover · AC bonus'''
               value: _created_attack_cover_bonus
-      - list_push:
-          list: _pending_card_summary
-          value:
-            label: '''Target AC'''
-            value: _steed_slam_target_ac
     - condition: _concentration_save_roll != null
       on_true:
       - list_push:
@@ -133504,6 +133555,7 @@ tools:
         minor_elementals_damage_type: '{minor_elementals_damage_type}'
         known_spell_effect: '{known_spell_effect}'
       export_context:
+        _effective_target_armor_class: _effective_target_armor_class
         _attack_roll: _attack_roll
         _attack_total: _attack_adjusted_total
         _attack_outcome: _attack_outcome
@@ -133579,6 +133631,10 @@ tools:
         - label: Target
           value:
             path: context._target_state_id
+        - label: Target AC
+          value:
+            path: context._effective_target_armor_class
+          optional: true
         - label: Outcome
           value:
             path: context._attack_outcome
@@ -146634,6 +146690,7 @@ tools:
         minor_elementals_damage_type: '{minor_elementals_damage_type}'
         known_spell_effect: '{known_spell_effect}'
       export_context:
+        _effective_target_armor_class: _effective_target_armor_class
         _attack_roll: _attack_roll
         _attack_total: _attack_adjusted_total
         _attack_outcome: _attack_outcome
@@ -146693,6 +146750,10 @@ tools:
         - label: Target
           value:
             path: context._target_state_id
+        - label: Target AC
+          value:
+            path: context._effective_target_armor_class
+          optional: true
         - label: Outcome
           value:
             path: context._attack_outcome
@@ -299355,6 +299416,10 @@ tools:
           value:
             path: context.target.name
           optional: true
+        - label: Target AC
+          value:
+            path: context._effective_target_armor_class
+          optional: true
         - label: Weapon
           value:
             path: parameters.weapon
@@ -302109,7 +302174,7 @@ tools:
         - label: Target AC
           optional: true
           value:
-            path: context._steed_slam_target_ac
+            path: context._effective_target_armor_class
         details_label: Calculation
         details:
         - label: D20 results

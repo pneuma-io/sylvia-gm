@@ -1,7 +1,7 @@
 # Level-up card (#1016)
 
-Status: card version. Daniel chose a card in the story over a panel. The authority split is accepted.
-The card's look is waiting for sign-off. It targets the 0.4.2 release build, not the playtest build.
+Status: built. Daniel chose a card in the story over a panel, accepted the authority split and
+approved the mockup. It targets the 0.4.2 release build, not the playtest build.
 
 ## The problem
 
@@ -108,9 +108,10 @@ state until they're sent.
 
 ### Look
 
-The card should look like one family with the other story cards. Story Display (#1015) is
-redesigning the informational cards: scene movement, disengage, combat ending and attack. The mockup
-uses today's story styles. I'll match #1015's design once it's posted on that issue or its branch.
+The card is one family with the other story cards. It uses today's story tokens (`--bg-card`, a
+1px border with a 3px left edge in `--intent`, the 8px radius, `--font-number` for numbers), which
+are also #1015's tokens. Its whole look is one block in `app.css`, "The level-up card", whose custom
+properties at the top restyle it, so it can follow #1015 once that lands.
 
 ## Where the options come from
 
@@ -204,7 +205,26 @@ unresolved choices…". Asking is right before the adventure begins.
 | App (`sylvia-app`) | `authority::advancement`: run the boundary's options tool as an isolated dry run per player character and return `level_up_offers`; check a sent card against them and write its OOC text; skip campaigns whose rules don't declare it. |
 | Owner (`sylvia-owner`) | `level_up_offers` in the session history read. `submit_session_input` takes `level_up_choice` (a DM session, idle, with no other input), as it takes `campaign_ending_choice`. |
 | Agent (`sylvia-agent`) | The session loop asks the owner for the card's text and sends it as the turn's OOC part, and saves the choice on the player's message. The Builder scenario runner gains `level_up_choice`, `refused` and `resolve_choice` steps and the `level_up_offers` subject. `gm_texts.json` is unchanged. |
-| Web UI (`src-tauri/frontend`) | The card, the markers and the jump pill in `session-render.js`; its draft state and wiring; `level_up_choice` on the session input in `play-loop.js`; styles in `app.css`; and the same card on the mobile web UI. |
+| Web UI (`src-tauri/frontend`) | The card, the markers and the jump pill in `session-render.js`; its draft state (`levelUpDrafts`) and wiring; `level_up_choice` on the session input in `play-loop.js` and `host-commands.js`; styles in `app.css`; the same card on the mobile web UI (one column under 560px). |
+| Desktop host (`src-tauri/src`) | `submit_session_input` passes `level_up_choice` through to the owner. |
+
+## Attack cards show the target's Armor Class
+
+Shipping in the same SRD Lite edit, so it shares one recording refresh: every attack `result_card`
+gets a summary row labelled `Target AC` with the target's AC as a bare number (`optional`, not
+emphasised), which Story Display's renderer shows as "vs AC n" beside the roll.
+
+- **Weapon:** `resolve_combat_attack`, `resolve_combat_attack_followup`, `complete_srd_character_attack`
+  and `resume_srd_character_attack_hit` (the AC is saved with a paused hit, so a resumed hit shows it).
+- **Monster:** `resolve_adjudicated_creature_attack`, `complete_srd_creature_attack` and
+  `resume_srd_creature_attack_hit`. Find Steed's slam already had a `Target AC` row; it now points at
+  the same effective AC, so there's one row.
+- **Opportunity, unarmed and Monk strikes, beast forms:** `resolve_opportunity_attack`, the unarmed
+  strikes (only when the d20 is an attack roll, not a grapple or shove save), `attack_srd_transformed_form`
+  and `attack_srd_altered_natural_weapon`.
+- **Pending attacks:** `complete_srd_pending_action` adds the row after its `Attack roll` row.
+- **Spells:** single-target spell attacks add the row. Multi-beam spells keep "Attack roll · AC n" in
+  each beam's dice row; a summary row per beam could pass the card's 16-row summary limit.
 
 ## Package version and rebind
 

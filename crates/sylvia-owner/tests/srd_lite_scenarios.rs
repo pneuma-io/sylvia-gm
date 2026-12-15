@@ -4055,3 +4055,147 @@ fn older_rules_offer_no_level_up_card_until_the_update() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// The `summary` rows of the card the `index`th tool result shows (the scenario's `tool_results`).
+fn card_summary(index: usize, rows: J) -> J {
+    json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", "summary"], "equals": rows})
+}
+
+/// A weapon attack's card names the target's Armor Class beside its roll: the wolf's AC 12.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_weapon_attack_card_shows_the_target_ac() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play(json!({
+        "id": "target-ac-weapon", "description": "The bard stabs the wolf; the card shows its AC.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
+                  {"sides": 4, "value": 3}],
+        "steps": [{"kind": "gm_turn", "message": "I go for the wolf with my dagger.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            tool("resolve_combat_attack", json!({
+                "actor": "neri", "target": "wolf-1", "attack_sequence": "primary", "use_graze_on_miss": false,
+                "attack_mode": "melee", "attack_ability": "dexterity", "mounted": false,
+                "circumstantial_modifier": 0, "advantage": false, "disadvantage": false,
+                "target_is_charmer": false, "fear_source_in_sight": false})),
+            ends_the_fight(),
+            {"kind": "narration", "text": "The dagger flashes."}
+        ], "expect": [card_summary(2, json!([
+            {"label": "Outcome", "value": "Hit", "emphasis": true},
+            {"label": "Actor", "value": "Neri Vale", "emphasis": false},
+            {"label": "Target", "value": "Wolf", "emphasis": false},
+            {"label": "Target AC", "value": 12, "emphasis": false},
+            {"label": "Damage", "value": 5, "emphasis": true}]))]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A monster's attack card names its target's Armor Class: the wolf's Bite against the bard.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monster_attack_card_shows_the_target_ac() {
+    let result = wolf_turn(
+        "target-ac-bite",
+        5.0,
+        vec![
+            wolf_bites(json!({})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ends_the_fight(),
+        ],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 20, "value": 14}),
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+        ],
+        json!([card_summary(5, json!([
+            {"label": "Outcome", "value": "Hit", "emphasis": false},
+            {"label": "Damage", "value": "Damage 7.", "emphasis": false},
+            {"label": "Attack roll", "value": "hit", "emphasis": false,
+             "equation": {"die_sides": 20, "roll": 14, "modifier": 4, "total": 18}},
+            {"label": "Target AC", "value": 13, "emphasis": false}]))]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// An Opportunity Attack's card names its target's Armor Class, on a miss too.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_opportunity_attack_card_shows_the_target_ac() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let result = play(json!({
+        "id": "target-ac-opportunity",
+        "description": "The companion bard steps away from a wolf, which takes its Opportunity Attack.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 1}],
+        "steps": [{"kind": "gm_turn", "message": "I step back from the wolf.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            hostile("wolf-1", "neri"),
+            tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-7.0, -27.5, 0.0]})),
+            tool("prepare_srd_coordinate_opportunity", json!({
+                "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
+                "take_reaction": true, "attack_ability": "strength", "attack_modifier": 4,
+                "damage_dice_count": 2, "damage_die_size": "4", "damage_modifier": 2,
+                "damage_type": "piercing"})),
+            tool("resolve_opportunity_attack", json!({
+                "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                "disadvantage": false})),
+            tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
+            ends_the_fight(),
+            {"kind": "narration", "text": "The wolf snaps at empty air."}
+        ], "expect": [card_summary(5, json!([
+            {"label": "Outcome", "value": "Miss", "emphasis": true},
+            {"label": "Actor", "value": "Wolf", "emphasis": false},
+            {"label": "Target", "value": "Neri Vale", "emphasis": false},
+            {"label": "Target AC", "value": 13, "emphasis": false},
+            {"label": "Damage", "value": 0, "emphasis": true}]))]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A spell attack's card names its target's Armor Class: the cleric's Guiding Bolt at the wolf.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_attack_card_shows_the_target_ac() {
+    let (oren, oren_state) = ready_member("last-cart-through", 1, "oren", Some("player_character"));
+    let result = play(json!({
+        "id": "target-ac-spell", "description": "The cleric casts Guiding Bolt at the wolf.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"oren": oren_state}}],
+        "participants": [oren],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
+                  {"sides": 6, "value": 3}, {"sides": 6, "value": 3}, {"sides": 6, "value": 3},
+                  {"sides": 6, "value": 3}],
+        "steps": [{"kind": "gm_turn", "message": "I call down a bolt of light on the wolf.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "oren", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("oren", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [25.0, 0.0, 0.0], "beast")])]})),
+            tool("cast_spell", json!({
+                "spell": "guiding_bolt", "caster": "oren", "caster_state": "oren", "target": "wolf-1",
+                "slot_resource": "spell_slot_1", "verbal_component_available": true,
+                "somatic_component_available": true})),
+            ends_the_fight(),
+            {"kind": "narration", "text": "Light strikes the wolf."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 6],
+             "equals": {"label": "Wolf", "value": "Hit; damage 11", "emphasis": false}},
+            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 7],
+             "equals": {"label": "Target AC", "value": 12, "emphasis": false}}]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
