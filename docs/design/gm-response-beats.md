@@ -102,7 +102,8 @@ recordings of those paths are unchanged.
   segment, as `flush_narration` does, appends the session's canonical references to what it
   presents, then moves the point to the latest committed event and revision and captures the panel
   projection (below). The references come first, so a read between the two steps sees the story
-  ahead of the panels, never the panels moved with the story not yet given what they show (#1010).
+  ahead of the panels, never the panels moved with the story not yet given what they show: no fight
+  map before its narration (#1010), and no map gone before the card that ends the fight (#1013).
   (Before beats these were appended only when the run ended, which is why the story column stayed
   empty for 3 min 20 s.)
 - **Story column:** shows the session's canonical references, so it shows exactly what has been
