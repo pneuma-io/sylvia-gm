@@ -61,7 +61,7 @@
       "effective_context_source": "user_configured",
       "declared_context_observed_at": null,
       "runtime_context_observed_at": null,
-      "configured_context_observed_at": "2026-12-15T02:38:06.128191+00:00",
+      "configured_context_observed_at": "2026-12-15T21:31:14.367664+00:00",
       "context_observed_at": null,
       "configured_runtime_mismatch": false,
       "configured_declared_mismatch": false,
@@ -2887,7 +2887,7 @@
         "tool_name": "publish_participant_artifact",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
-        "provider_response_id": "provider-response-d768e84af35e4bde80f9ee2eceac8db9",
+        "provider_response_id": "provider-response-42a8feff6e7b456ab4077053845bc1c3",
         "result": {
          "success": true,
          "status": "published",
@@ -2931,7 +2931,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-5c9e576f5dfe4bc8ac38f5516025759e"
+        "provider_response_id": "provider-response-20b1d74370b74e3596ceafe717e9f016"
        },
        "canonical_sequence": null
       }
@@ -2993,7 +2993,7 @@
         "tool_name": "publish_participant_artifact",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Companion\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Companion\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
-        "provider_response_id": "provider-response-5d9e5a93ac9a473e8892b2e5878ed38c",
+        "provider_response_id": "provider-response-0c2d6c29ad074f1dbe8440f67e1518cb",
         "result": {
          "success": true,
          "status": "published",
@@ -3037,7 +3037,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-5f948a015ba4454698d7199a55ac4d8e"
+        "provider_response_id": "provider-response-697601ca474d4abf98b5dce853650ce7"
        },
        "canonical_sequence": null
       }
@@ -50585,11 +50585,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 37979,
+         "elapsed_ms": 34934,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 77,
+         "quiet_ms": 63,
          "revision": 98
         },
         "attempt_id": "party-practice",
@@ -51505,7 +51505,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -54188,7 +54188,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -56890,7 +56890,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -59573,7 +59573,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -62275,7 +62275,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -63215,7 +63215,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -64175,7 +64175,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -65163,7 +65163,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -66171,7 +66171,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -66191,7 +66191,7 @@
     ],
     [
      "content-length",
-     "176596"
+     "176800"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -66331,7 +66331,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -67223,7 +67223,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -67243,7 +67243,7 @@
     ],
     [
      "content-length",
-     "177976"
+     "178180"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -67383,7 +67383,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -68295,7 +68295,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -68315,7 +68315,7 @@
     ],
     [
      "content-length",
-     "179393"
+     "179597"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -68455,7 +68455,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -69391,7 +69391,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -69411,7 +69411,7 @@
     ],
     [
      "content-length",
-     "184228"
+     "184432"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -69551,7 +69551,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -70507,7 +70507,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -70527,7 +70527,7 @@
     ],
     [
      "content-length",
-     "200284"
+     "200488"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -70667,7 +70667,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -71659,7 +71659,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -71679,7 +71679,7 @@
     ],
     [
      "content-length",
-     "201969"
+     "202173"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -71819,7 +71819,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -72831,7 +72831,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -72851,7 +72851,7 @@
     ],
     [
      "content-length",
-     "203347"
+     "203551"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -72991,7 +72991,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -74027,7 +74027,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -74047,7 +74047,7 @@
     ],
     [
      "content-length",
-     "205589"
+     "205793"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -74187,7 +74187,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -75247,7 +75247,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -75267,7 +75267,7 @@
     ],
     [
      "content-length",
-     "207529"
+     "207733"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -75407,7 +75407,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -76487,7 +76487,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -76507,7 +76507,7 @@
     ],
     [
      "content-length",
-     "220097"
+     "220595"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -76647,7 +76647,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -76883,7 +76883,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -77779,7 +77779,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -77799,7 +77799,7 @@
     ],
     [
      "content-length",
-     "223310"
+     "223808"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -77939,7 +77939,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -78175,7 +78175,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -79091,7 +79091,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -79111,7 +79111,7 @@
     ],
     [
      "content-length",
-     "230389"
+     "231181"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -79251,7 +79251,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -79487,7 +79487,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -79551,7 +79551,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -80439,7 +80439,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -80459,7 +80459,7 @@
     ],
     [
      "content-length",
-     "236465"
+     "237551"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -80599,7 +80599,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -80835,7 +80835,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -80899,7 +80899,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -80935,7 +80935,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -81819,7 +81819,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -81839,7 +81839,7 @@
     ],
     [
      "content-length",
-     "238718"
+     "239804"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -81979,7 +81979,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -82215,7 +82215,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -82279,7 +82279,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -82315,7 +82315,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -83223,7 +83223,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -83243,7 +83243,7 @@
     ],
     [
      "content-length",
-     "250541"
+     "251921"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -83383,7 +83383,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -83619,7 +83619,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -83683,7 +83683,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -83719,7 +83719,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -83783,7 +83783,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -84671,7 +84671,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -84691,7 +84691,7 @@
     ],
     [
      "content-length",
-     "251962"
+     "253342"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -84831,7 +84831,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -85067,7 +85067,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -85131,7 +85131,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -85167,7 +85167,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -85231,7 +85231,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -86143,7 +86143,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -86163,7 +86163,7 @@
     ],
     [
      "content-length",
-     "254217"
+     "255597"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -86303,7 +86303,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -86539,7 +86539,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -86603,7 +86603,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -86639,7 +86639,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -86703,7 +86703,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -87639,7 +87639,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -87659,7 +87659,7 @@
     ],
     [
      "content-length",
-     "255696"
+     "257076"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -87799,7 +87799,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -88035,7 +88035,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -88099,7 +88099,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -88135,7 +88135,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -88199,7 +88199,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -89155,7 +89155,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -89175,7 +89175,7 @@
     ],
     [
      "content-length",
-     "262435"
+     "263815"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -89315,7 +89315,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -89551,7 +89551,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -89615,7 +89615,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -89651,7 +89651,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -89715,7 +89715,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -90707,7 +90707,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:34203"
+     "127.0.0.1:34229"
     ],
     [
      "authorization",
@@ -90727,7 +90727,7 @@
     ],
     [
      "content-length",
-     "265196"
+     "266576"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -90867,7 +90867,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -91103,7 +91103,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -91167,7 +91167,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -91203,7 +91203,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -91267,7 +91267,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -104736,10 +104736,10 @@
          },
          {
           "c": "event",
-          "h": "1ad2d96a685afd4097a3ae02d1a9a7733f56ae74fc61798d2a0e698d0e8d2e7c",
+          "h": "b327f3117e4fe4b4057a3a4984f9e310857ffd18152ad177033543309a1b8a3d",
           "l": "SYLVIA_GM_EXACT_NARRATION_FACTS",
           "m": {
-           "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
+           "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"start_group_combat_encounter\"},{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
            "role": "user"
           }
          },
@@ -104833,7 +104833,7 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "e43c31d593c4f3de58b86feb32968748b57183fddf974d4bbdf87920220bc351",
+        "head": "62250c9180d7d294b72689fb2021c253156256d910e23025a4c2754569da21c0",
         "journal_record_id": "8939c06f9c7e40a28247b8908caf5e5d",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
@@ -104978,13 +104978,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "cc572005b9911bc24ecb4c60cf29f70b98d6d6af86f54b559b30069f15cb1509",
+        "head": "9dcfa0d7c466c5d461288be30d5e4ca4c57125aa2b89f696030f0b5c4fad4917",
         "journal_record_id": "6f3ca85ea3a54400a4ebb0908235110c",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "e43c31d593c4f3de58b86feb32968748b57183fddf974d4bbdf87920220bc351",
+        "previous_head": "62250c9180d7d294b72689fb2021c253156256d910e23025a4c2754569da21c0",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -105157,13 +105157,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "16077fe679fc0685f17f7a8b30b03cddf82682ef369b4e3c2703d95ba48caa04",
+        "head": "231e8d7052fcdb797627d3fc40724c3ac9a085f1b571fdcb77127b9598b139d6",
         "journal_record_id": "e0afedf6e6e84a03937bfdb1275ccf87",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "cc572005b9911bc24ecb4c60cf29f70b98d6d6af86f54b559b30069f15cb1509",
+        "previous_head": "9dcfa0d7c466c5d461288be30d5e4ca4c57125aa2b89f696030f0b5c4fad4917",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -105302,13 +105302,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "005b13bb8d3f436d0fdd2fe0eb00bdbe7d8993fb74135a873e45c4145c45bada",
+        "head": "94c79f6b581d461a4ea114b087ebcfb088640dc46883ee7a6c28c8acfc2eaab4",
         "journal_record_id": "87d1c84d37154eddb69bd0e0928fb5d1",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "16077fe679fc0685f17f7a8b30b03cddf82682ef369b4e3c2703d95ba48caa04",
+        "previous_head": "231e8d7052fcdb797627d3fc40724c3ac9a085f1b571fdcb77127b9598b139d6",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -105622,13 +105622,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "d1761a7e9184de11636c6ed3adb1b07654dff2421e00ca8872ccf2f946fef318",
+        "head": "3dd9865c2651bacea9b5a12d38df64c9be0e2715a706e11d1982b3434a9e6dd1",
         "journal_record_id": "4b26ef8cc77f436890b527dec52f046d",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "005b13bb8d3f436d0fdd2fe0eb00bdbe7d8993fb74135a873e45c4145c45bada",
+        "previous_head": "94c79f6b581d461a4ea114b087ebcfb088640dc46883ee7a6c28c8acfc2eaab4",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -105767,13 +105767,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "71ed265ffdd079446c36d8257153c297613930f5d3857b6da742f606195bb3ac",
+        "head": "110727d3d88b7c3aa74d71484e09006363bfae3202b41ffe435d28d350928c32",
         "journal_record_id": "b3d15aff692047d5a4da7dc81c35b3b0",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "d1761a7e9184de11636c6ed3adb1b07654dff2421e00ca8872ccf2f946fef318",
+        "previous_head": "3dd9865c2651bacea9b5a12d38df64c9be0e2715a706e11d1982b3434a9e6dd1",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -105946,13 +105946,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "06d2ea9c0e0789f061a3ff0f8ac4f19db687888a801d8c231f053a602e74f591",
+        "head": "e4f3fd33dd91fe93e7b640d6da5c0ac8e75f3c8b06db90b708db906cc84c181e",
         "journal_record_id": "ee8b4a00ffef4877af43cacdcbd69130",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "71ed265ffdd079446c36d8257153c297613930f5d3857b6da742f606195bb3ac",
+        "previous_head": "110727d3d88b7c3aa74d71484e09006363bfae3202b41ffe435d28d350928c32",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -106125,13 +106125,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "6825fc0d25c66d680d34a904e020a4f0eb351593f50d4f3b10522f5fc8f39c29",
+        "head": "311aab01b06ac0334be75226ccffeba8d66bd14134f11cb2beae5c54e52cf51a",
         "journal_record_id": "19761c70100e4005837f00e7a75b2101",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "06d2ea9c0e0789f061a3ff0f8ac4f19db687888a801d8c231f053a602e74f591",
+        "previous_head": "e4f3fd33dd91fe93e7b640d6da5c0ac8e75f3c8b06db90b708db906cc84c181e",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -106270,13 +106270,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "baac684f5f50d82f109e9d27acf0c0ea1e048f1426eb285f6766882e54e5a6ad",
+        "head": "03f3701df441482edb723cb8f992b8dfe9a9eb75d0cb38a8df1edcff410bf2f6",
         "journal_record_id": "b5e51f174f244957956beaa6c25ab6ec",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "6825fc0d25c66d680d34a904e020a4f0eb351593f50d4f3b10522f5fc8f39c29",
+        "previous_head": "311aab01b06ac0334be75226ccffeba8d66bd14134f11cb2beae5c54e52cf51a",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -108745,10 +108745,10 @@
          },
          {
           "c": "event",
-          "h": "1aec8b7cddb93b5f654249c608b85fcb84e820c331a70ac9619114f4665a829b",
+          "h": "ef873d0c7b0887efb42686dc33033b7af801a6fd9e6312b9375b347fad7bd7a8",
           "l": "SYLVIA_GM_EXACT_NARRATION_FACTS",
           "m": {
-           "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
+           "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-402af17de59d5623137c086b\",\"current_actor_name\":\"Journey Hero\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
            "role": "user"
           }
          },
@@ -108907,13 +108907,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "1b5c5e3c4ac420d8a592e929cf64ed8c192fa8c935a7acfd53de63b05d7010ac",
+        "head": "8dbb20f40477cbf51568c24093e276e0eeae819a5f7d46dee838c90503eb41b5",
         "journal_record_id": "4f91cfaab8d74ecf8ada2cc7ad29a571",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "baac684f5f50d82f109e9d27acf0c0ea1e048f1426eb285f6766882e54e5a6ad",
+        "previous_head": "03f3701df441482edb723cb8f992b8dfe9a9eb75d0cb38a8df1edcff410bf2f6",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -109052,13 +109052,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "63c8784d22f5e15dc0a9f4bdd03b91b090383e2922ee37860a478dc872e78a9d",
+        "head": "7f6ea09edbccf18b1f434bf7fcef38ba8f1b8a1d500aa6cb2a1100a15d65a011",
         "journal_record_id": "a336083315604fbf898f293a2a066940",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "1b5c5e3c4ac420d8a592e929cf64ed8c192fa8c935a7acfd53de63b05d7010ac",
+        "previous_head": "8dbb20f40477cbf51568c24093e276e0eeae819a5f7d46dee838c90503eb41b5",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -110357,10 +110357,10 @@
          },
          {
           "c": "event",
-          "h": "3e280efac60f3b7095e4b33cfa775acf292a99f20a0819c13a5a50152bb37c6f",
+          "h": "5fe2bab038699fa3f01699fddc6af12c01d7fbd6bd013f654f5e889be9770883",
           "l": "SYLVIA_GM_EXACT_NARRATION_FACTS",
           "m": {
-           "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
+           "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"attack_adjusted_total\":11,\"attack_outcome\":\"miss\",\"attack_roll\":{\"count\":1,\"modifier\":3,\"results\":[8],\"sides\":20,\"total\":8},\"critical_hit\":false,\"current_actor_id\":\"training-guard\",\"damage_expression\":\"d6\",\"damage_modifier\":1,\"damage_roll\":null,\"effective_advantage\":false,\"effective_disadvantage\":false,\"effective_target_armor_class\":17,\"exhaustion_penalty\":0,\"hit_point_change\":0,\"status\":\"committed\",\"target_hit_points_after\":20,\"target_hit_points_before\":20,\"target_id\":\"participant-c94e86d6b77e1852dde7be07\",\"target_name\":\"Journey Companion\",\"tool\":\"resolve_adjudicated_creature_attack\",\"weapon\":\"Practice spear\",\"weapon_damage_type\":\"piercing\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
            "role": "user"
           }
          },
@@ -110484,13 +110484,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "4d8e0b9ca6c1a1d3f3937b72b51fed85e91cc052a71b04fd6a9d4d4e576edefe",
+        "head": "1afd108cac49c224bd50b1185b73ad9e82acd13fb1d8eecd3e30c400ae89dbae",
         "journal_record_id": "f63d37c000954ee08d6e988916c1f626",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "63c8784d22f5e15dc0a9f4bdd03b91b090383e2922ee37860a478dc872e78a9d",
+        "previous_head": "7f6ea09edbccf18b1f434bf7fcef38ba8f1b8a1d500aa6cb2a1100a15d65a011",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -112099,10 +112099,10 @@
          },
          {
           "c": "event",
-          "h": "bd278f9af3639fd45431ef31f5a6a25c5d1ba789fd7856d8d4efda441d3201e9",
+          "h": "43cfb07686ab30ac7eabc7e6afa12e1f938d9abb6f7cf4580a57af6d065d7b98",
           "l": "SYLVIA_GM_EXACT_NARRATION_FACTS",
           "m": {
-           "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
+           "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"current_actor_name\":\"Training Guard\",\"status\":\"committed\",\"tool\":\"move_srd_scene_creature\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
            "role": "user"
           }
          },
@@ -112127,13 +112127,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "dafc503e870349195ee7da0a25a930cc2106fb14dda320cc6af86397c0fa7611",
+        "head": "6ec4a96d99c1356956bc975f7949f6c7fc3d5ddc2aa4797bd04b23b814ca7da6",
         "journal_record_id": "7ea1259e315540428ce611b365282568",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "4d8e0b9ca6c1a1d3f3937b72b51fed85e91cc052a71b04fd6a9d4d4e576edefe",
+        "previous_head": "1afd108cac49c224bd50b1185b73ad9e82acd13fb1d8eecd3e30c400ae89dbae",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -112306,13 +112306,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "deedf5f2eb5a718e355cec413bdca2ca6a9eddd9ca119c2b02b903e0adf59b85",
+        "head": "4ffa2b7ecbfd70477537aefa33b00c22a54ce48b797d068f4fd2ccfd7c052054",
         "journal_record_id": "50487f3439b542d6ad0c3fdf45b760af",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "dafc503e870349195ee7da0a25a930cc2106fb14dda320cc6af86397c0fa7611",
+        "previous_head": "6ec4a96d99c1356956bc975f7949f6c7fc3d5ddc2aa4797bd04b23b814ca7da6",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -114798,10 +114798,10 @@
          },
          {
           "c": "event",
-          "h": "96c4252faee85f4d56153e5f9461cfd7d18b61b36bdf05e43939a2233f1f6d90",
+          "h": "063e0a70d54e27b2326dd7ad4ec92ef42adcf63f9deee7cf192ff0bfb6f1075a",
           "l": "SYLVIA_GM_EXACT_NARRATION_FACTS",
           "m": {
-           "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
+           "content": "[host-seal 3fc55b497174] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"training-guard\",\"status\":\"committed\",\"tool\":\"end_combat_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"advance_group_combat_encounter_turn\"},{\"current_actor_id\":\"participant-c94e86d6b77e1852dde7be07\",\"current_actor_name\":\"Journey Companion\",\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. A GM-controlled actor acts now: describe what it does in a narrate call beside its calls. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
            "role": "user"
           }
          },
@@ -114937,13 +114937,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "d1c6b9c6d639ae8e82cf84ba1f04060c713127fdbb09a00124c62692b2f63f19",
+        "head": "cad1987941efd556858cacdffd48016cec931e4f1f11660855db186d72acd095",
         "journal_record_id": "c93b8e79e7c447ccaeffe9ebc5d8c0fc",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "deedf5f2eb5a718e355cec413bdca2ca6a9eddd9ca119c2b02b903e0adf59b85",
+        "previous_head": "4ffa2b7ecbfd70477537aefa33b00c22a54ce48b797d068f4fd2ccfd7c052054",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -115116,13 +115116,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "b9750357eb0c54440193062e8bf57685a780306d7194d7573f4dfdd99121190f",
+        "head": "8d63dffdb4d73dbcae2cab8309e41bc38b112d040277823d4970447b31771518",
         "journal_record_id": "e00a80274eb2469499c3dddbd98a7615",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "d1c6b9c6d639ae8e82cf84ba1f04060c713127fdbb09a00124c62692b2f63f19",
+        "previous_head": "cad1987941efd556858cacdffd48016cec931e4f1f11660855db186d72acd095",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -115295,13 +115295,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "433ce8f6ceda2b5bdb3cc8b99fb6be5204778c88c2f757a9b0a0543fa5577bec",
+        "head": "19d5eab6aebe1eda47b2617200cc1764fd7d31f4a82b31b26a85a897b1430494",
         "journal_record_id": "4078047c29c849f0874ecfa491e0c1c4",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "b9750357eb0c54440193062e8bf57685a780306d7194d7573f4dfdd99121190f",
+        "previous_head": "8d63dffdb4d73dbcae2cab8309e41bc38b112d040277823d4970447b31771518",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -115440,13 +115440,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "2a535a128b60617cc0b3dab561ed8450dafde917a872474f97ca444bebfc84b9",
+        "head": "8dcec825c8c3306e113dfb4e69d193d5d469798b1f7ccb9f6af4c9587dcd0bab",
         "journal_record_id": "d2427724e2ca4d248ee1180574f4da5e",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "433ce8f6ceda2b5bdb3cc8b99fb6be5204778c88c2f757a9b0a0543fa5577bec",
+        "previous_head": "19d5eab6aebe1eda47b2617200cc1764fd7d31f4a82b31b26a85a897b1430494",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -116368,13 +116368,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "0c30afb60f9700df70ee9377af7ae8867a7caf5c005da313a63384c46239437d",
+        "head": "9943877cba52091ad2436ef4527cde16aed48eedc05fd479647d9dfdb9e4a4fc",
         "journal_record_id": "fa3cf2a427b64af18001728b0779c242",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "2a535a128b60617cc0b3dab561ed8450dafde917a872474f97ca444bebfc84b9",
+        "previous_head": "8dcec825c8c3306e113dfb4e69d193d5d469798b1f7ccb9f6af4c9587dcd0bab",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -117263,13 +117263,13 @@
         ],
         "epoch": "f95b9ab294efa60b808a1658",
         "generation": 0,
-        "head": "ccf4becf03c46b151a0ca5a77cd922ef490695d21e17bd834ce95becc2c1cc61",
+        "head": "2863eadf44cf607a36df7db7f51dd21bdce18cedd3e7c670e6eaf86052e279af",
         "journal_record_id": "1aeb7faf0f904b668b9f350ff651e727",
         "keyframe_bytes": 6051,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "e08ec9d427fcac6e7109436e27e4de7baa3c773c873a1d64b1cc3cfb3c819e0a",
-        "previous_head": "0c30afb60f9700df70ee9377af7ae8867a7caf5c005da313a63384c46239437d",
+        "previous_head": "9943877cba52091ad2436ef4527cde16aed48eedc05fd479647d9dfdb9e4a4fc",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -117362,11 +117362,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 37979,
+         "elapsed_ms": 34934,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 77,
+         "quiet_ms": 63,
          "revision": 98
         },
         "attempt_id": "party-practice",
@@ -148584,7 +148584,7 @@
         },
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-d768e84af35e4bde80f9ee2eceac8db9",
+        "provider_response_id": "provider-response-42a8feff6e7b456ab4077053845bc1c3",
         "result": {
          "campaign_ready": true,
          "campaign_setting": {
@@ -148627,7 +148627,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-5c9e576f5dfe4bc8ac38f5516025759e",
+        "provider_response_id": "provider-response-20b1d74370b74e3596ceafe717e9f016",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -148642,11 +148642,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 249,
+         "elapsed_ms": 270,
          "last_operation": "save",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 22,
+         "quiet_ms": 21,
          "revision": 63
         },
         "attempt_id": "party-build",
@@ -149079,7 +149079,7 @@
         },
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Companion\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Companion\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-5d9e5a93ac9a473e8892b2e5878ed38c",
+        "provider_response_id": "provider-response-0c2d6c29ad074f1dbe8440f67e1518cb",
         "result": {
          "campaign_ready": true,
          "campaign_setting": {
@@ -149122,7 +149122,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-5f948a015ba4454698d7199a55ac4d8e",
+        "provider_response_id": "provider-response-697601ca474d4abf98b5dce853650ce7",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -149137,11 +149137,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 233,
+         "elapsed_ms": 496,
          "last_operation": "save",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 19,
+         "quiet_ms": 24,
          "revision": 63
         },
         "attempt_id": "party-build-companion",
@@ -149422,7 +149422,7 @@
   {
    "path": "config.yaml",
    "bytes": 1350,
-   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-15T02:38:06.128191+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
+   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-15T21:31:14.367664+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -149442,10 +149442,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "b803e91dac6f4e9f8e6880d080657864",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302283.5206397,
-     "last_seen": 1797302283.5206397,
+     "id": "daaf913b3dbe4045ba07194b74c41629",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370271.1898036,
+     "last_seen": 1797370271.1898036,
      "count": 1
     },
     {
@@ -149462,11 +149462,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 233.9,
-     "id": "75c71a4ac7cb4a82b275ac625ff77b30",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302283.5207765,
-     "last_seen": 1797302283.5207765,
+     "duration_ms": 265.7,
+     "id": "e50471f0b1bb41e9a31beb630d7df619",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370271.1899574,
+     "last_seen": 1797370271.1899574,
      "count": 1
     },
     {
@@ -149483,11 +149483,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 46.2,
-     "id": "ad064fac3c284c7a985ac888027f2737",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302283.5671358,
-     "last_seen": 1797302283.5671358,
+     "duration_ms": 47.2,
+     "id": "c3b93cf35a0045228b4a4644a38693bb",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370271.2372205,
+     "last_seen": 1797370271.2372205,
      "count": 1
     },
     {
@@ -149504,11 +149504,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2409.6,
-     "id": "f83ae96c186e4f15a4a25ea828128044",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302285.9767728,
-     "last_seen": 1797302285.9767728,
+     "duration_ms": 2940.7,
+     "id": "6c3f10ae1f154ad1a7c66b8b7c3a9d99",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370274.1779914,
+     "last_seen": 1797370274.1779914,
      "count": 1
     },
     {
@@ -149525,11 +149525,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 12.4,
-     "id": "4ebc0965688442bea48709686f053291",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302285.9768507,
-     "last_seen": 1797302285.9768507,
+     "duration_ms": 15.7,
+     "id": "8db5bbe173204a6eb68b3102f6cc2fe6",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370274.178198,
+     "last_seen": 1797370274.178198,
      "count": 1
     },
     {
@@ -149546,11 +149546,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 148.4,
-     "id": "65337f4dc45c457cb938b9b328ea1702",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302286.1252592,
-     "last_seen": 1797302286.1252592,
+     "duration_ms": 185.8,
+     "id": "08a6a60e4afe4201b352f6f872d06950",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370274.3640666,
+     "last_seen": 1797370274.3640666,
      "count": 1
     },
     {
@@ -149567,11 +149567,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.1,
-     "id": "453a7150b5304cfb8673c02b203baddf",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302286.1263795,
-     "last_seen": 1797302286.1263795,
+     "duration_ms": 1.3,
+     "id": "07a6750305c3416bb058af7e91a81b74",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370274.365444,
+     "last_seen": 1797370274.365444,
      "count": 1
     },
     {
@@ -149588,11 +149588,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.1,
-     "id": "95ac235478844ad48fad49f541656cab",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302286.1275454,
-     "last_seen": 1797302286.1275454,
+     "duration_ms": 1.3,
+     "id": "f1d73ec273e34cd48645c99dce59d0c7",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370274.3668463,
+     "last_seen": 1797370274.3668463,
      "count": 1
     },
     {
@@ -149609,11 +149609,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2841.8,
-     "id": "1d96e82d272947c5accfaa61a0dacd71",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302286.1275694,
-     "last_seen": 1797302286.1275694,
+     "duration_ms": 3443.6,
+     "id": "15d01ec4ea634671901a3f464bc5cd99",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370274.3668761,
+     "last_seen": 1797370274.3668761,
      "count": 1
     },
     {
@@ -149630,11 +149630,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.4,
-     "id": "f9bc15cfc54d4945afa32da83e1e0541",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302286.1353526,
-     "last_seen": 1797302286.1353526,
+     "duration_ms": 10.2,
+     "id": "7acf5d51170548468ef6a38c7f667219",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370274.3776765,
+     "last_seen": 1797370274.3776765,
      "count": 1
     },
     {
@@ -149652,10 +149652,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.2,
-     "id": "446ff3fe250c43d0902c928f88e48d0c",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302286.1357985,
-     "last_seen": 1797302286.1357985,
+     "id": "1572b352ef744e7eb16ad5331ebb26af",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370274.378162,
+     "last_seen": 1797370274.378162,
      "count": 1
     },
     {
@@ -149672,11 +149672,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 651.7,
-     "id": "cdce82ae28a241b7baad081b6e5447a6",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302286.787769,
-     "last_seen": 1797302286.787769,
+     "duration_ms": 786.9,
+     "id": "37a4db6d72ce4fedb7ff0c21e954f00d",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370275.165288,
+     "last_seen": 1797370275.165288,
      "count": 1
     },
     {
@@ -149693,11 +149693,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 8283.7,
-     "id": "ee26d8649d09405a9fafec5900a65097",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302286.8111641,
-     "last_seen": 1797302301.6719446,
+     "duration_ms": 11195.8,
+     "id": "192942fd7c6f4b8fba49438bd480a24c",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370275.1930618,
+     "last_seen": 1797370293.8803918,
      "count": 7
     },
     {
@@ -149714,11 +149714,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3068.2,
-     "id": "33bf9ccb9d0e4cb98d0ef9a954c764f9",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302298.2221177,
-     "last_seen": 1797302301.5622907,
+     "duration_ms": 3190.0,
+     "id": "8b53993cde5148ddb836e1d980db4f0f",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370289.652845,
+     "last_seen": 1797370293.739652,
      "count": 2
     },
     {
@@ -149735,11 +149735,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1231.9,
-     "id": "cf461abbdf6a4edab82ae1a156226f4b",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302299.2935882,
-     "last_seen": 1797302300.9522312,
+     "duration_ms": 1396.9,
+     "id": "8b0d7641d33040e2b41b1c31b27b78ea",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370290.8153615,
+     "last_seen": 1797370292.6586394,
      "count": 2
     },
     {
@@ -149756,11 +149756,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 425.8,
-     "id": "3a61db6995f14813a920c050081c1a06",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302299.7198129,
-     "last_seen": 1797302301.3452644,
+     "duration_ms": 801.9,
+     "id": "ad1a76f1b8174ef3b4efa76797b13d17",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370291.261274,
+     "last_seen": 1797370293.4611197,
      "count": 2
     },
     {
@@ -149777,11 +149777,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1745.8,
-     "id": "f0e70f77183c4deea9a8cf1cf919375e",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302303.418047,
-     "last_seen": 1797302303.418047,
+     "duration_ms": 2214.6,
+     "id": "5cca92e67d634a618571dff89cf5dda1",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370296.0955107,
+     "last_seen": 1797370296.0955107,
      "count": 1
     },
     {
@@ -149798,11 +149798,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1325.3,
-     "id": "c3675386a5d441db80a99245d80f858e",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302304.7436104,
-     "last_seen": 1797302304.7436104,
+     "duration_ms": 1680.8,
+     "id": "0f7e3dbff6524cc5811dd630f66f53ff",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370297.776584,
+     "last_seen": 1797370297.776584,
      "count": 1
     },
     {
@@ -149819,11 +149819,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 13.4,
-     "id": "a368589af0494e7f975ceb836fb4331e",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302304.7578084,
-     "last_seen": 1797302304.7578084,
+     "duration_ms": 22.7,
+     "id": "559ad871c5af43058cfb69c4c72de610",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370297.800478,
+     "last_seen": 1797370297.800478,
      "count": 1
     },
     {
@@ -149840,12 +149840,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 132.3,
-     "id": "54cedfc855c544ffb6df1874a3a5564f",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302304.7612126,
-     "last_seen": 1797302338.7617733,
-     "count": 18
+     "duration_ms": 7.6,
+     "id": "d1eaad870c54424a82a90ef38078934f",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370297.8056874,
+     "last_seen": 1797370319.804078,
+     "count": 12
     },
     {
      "format": 1,
@@ -149861,12 +149861,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.2,
-     "id": "5d2f4559eb7c49b7a249acb5ebedcc1b",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302340.7618666,
-     "last_seen": 1797302342.7619786,
-     "count": 2
+     "duration_ms": 0.3,
+     "id": "edc5b63539aa48efafcd45e9f40b3ad8",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370321.8041837,
+     "last_seen": 1797370331.8051908,
+     "count": 6
     },
     {
      "format": 1,
@@ -149882,11 +149882,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 38206.9,
-     "id": "ea615ab9b9a14a57b981ba6758fd3698",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302342.9654224,
-     "last_seen": 1797302342.9654224,
+     "duration_ms": 35084.3,
+     "id": "8baa00cf622f466a9200c8a4d6a9f672",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370332.8858306,
+     "last_seen": 1797370332.8858306,
      "count": 1
     },
     {
@@ -149903,11 +149903,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 43.1,
-     "id": "81fad1c2ca294ac68b0212d7bd41e6f1",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302343.0155761,
-     "last_seen": 1797302343.0155761,
+     "duration_ms": 48.6,
+     "id": "91be88f983784f9dbcb27c06cdec9dc7",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370332.943049,
+     "last_seen": 1797370332.943049,
      "count": 1
     },
     {
@@ -149924,11 +149924,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 19.2,
-     "id": "81bcea111c46405587540093bcabb3e7",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302343.0468168,
-     "last_seen": 1797302343.0468168,
+     "duration_ms": 23.1,
+     "id": "b2f2b6dcc2814892a40b139d09a4d593",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370332.9792604,
+     "last_seen": 1797370332.9792604,
      "count": 1
     },
     {
@@ -149945,11 +149945,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 14.3,
-     "id": "d60bb78410754bad9d5098b74d149d7d",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302343.0623028,
-     "last_seen": 1797302343.0623028,
+     "duration_ms": 18.6,
+     "id": "7ad09486e1f245c997e91cb5c64fddf4",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370332.999191,
+     "last_seen": 1797370332.999191,
      "count": 1
     },
     {
@@ -149967,10 +149967,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "38bcf96d957444c5948f1f94aa16ac00",
-     "session": "2735a40d21d94be0b708ea126a3d43aa",
-     "first_seen": 1797302343.0762289,
-     "last_seen": 1797302343.0762289,
+     "id": "2b86cde5595a468e959bc299a01acba4",
+     "session": "5fa439aca1364c35b1125781bc632735",
+     "first_seen": 1797370333.018961,
+     "last_seen": 1797370333.018961,
      "count": 1
     }
    ]

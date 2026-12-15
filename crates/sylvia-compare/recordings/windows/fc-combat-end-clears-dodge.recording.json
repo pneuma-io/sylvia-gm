@@ -61,7 +61,7 @@
       "effective_context_source": "user_configured",
       "declared_context_observed_at": null,
       "runtime_context_observed_at": null,
-      "configured_context_observed_at": "2026-12-15T01:27:56.201865+00:00",
+      "configured_context_observed_at": "2026-12-15T21:23:40.190808+00:00",
       "context_observed_at": null,
       "configured_runtime_mismatch": false,
       "configured_declared_mismatch": false,
@@ -2887,7 +2887,7 @@
         "tool_name": "publish_participant_artifact",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
-        "provider_response_id": "provider-response-fc6cccb284bc42bf8cc962805d850c89",
+        "provider_response_id": "provider-response-bd7ce7e5951b4627a65500b46cccae10",
         "result": {
          "success": true,
          "status": "published",
@@ -2931,7 +2931,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-f9fb72debab2422ca8e20aa583274ae7"
+        "provider_response_id": "provider-response-8580b4e5055647a89f45385f065cbd62"
        },
        "canonical_sequence": null
       }
@@ -22929,11 +22929,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 13321,
+         "elapsed_ms": 14669,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 40,
+         "quiet_ms": 45,
          "revision": 34
         },
         "attempt_id": "journey-combat",
@@ -23574,7 +23574,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63326"
+     "127.0.0.1:63341"
     ],
     [
      "authorization",
@@ -26257,7 +26257,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63326"
+     "127.0.0.1:63341"
     ],
     [
      "authorization",
@@ -28959,7 +28959,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63326"
+     "127.0.0.1:63341"
     ],
     [
      "authorization",
@@ -29899,7 +29899,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63326"
+     "127.0.0.1:63341"
     ],
     [
      "authorization",
@@ -30859,7 +30859,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63326"
+     "127.0.0.1:63341"
     ],
     [
      "authorization",
@@ -31847,7 +31847,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63326"
+     "127.0.0.1:63341"
     ],
     [
      "authorization",
@@ -32855,7 +32855,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63326"
+     "127.0.0.1:63341"
     ],
     [
      "authorization",
@@ -32875,7 +32875,7 @@
     ],
     [
      "content-length",
-     "167529"
+     "167733"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -33015,7 +33015,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"current_entities\":{\"participant-b2df66b6201dd02be56f036a\":{\"advancement_target\":2,\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":2,\"hit_die_size\":10,\"hp\":20,\"initial_advancement_queue\":[],\"initial_advancement_target\":2,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":20,\"melee_reach\":5,\"name\":\"Journey Hero\",\"prepared_spells\":[],\"resource_maxima\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"resources\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"spear\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"start_combat_encounter_entities\"},{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"current_entities\":{\"participant-b2df66b6201dd02be56f036a\":{\"advancement_target\":2,\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":2,\"hit_die_size\":10,\"hp\":20,\"initial_advancement_queue\":[],\"initial_advancement_target\":2,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":20,\"melee_reach\":5,\"name\":\"Journey Hero\",\"prepared_spells\":[],\"resource_maxima\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"resources\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"spear\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"start_combat_encounter_entities\"},{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -33907,7 +33907,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63326"
+     "127.0.0.1:63341"
     ],
     [
      "authorization",
@@ -33927,7 +33927,7 @@
     ],
     [
      "content-length",
-     "179352"
+     "179760"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -34067,7 +34067,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"current_entities\":{\"participant-b2df66b6201dd02be56f036a\":{\"advancement_target\":2,\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":2,\"hit_die_size\":10,\"hp\":20,\"initial_advancement_queue\":[],\"initial_advancement_target\":2,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":20,\"melee_reach\":5,\"name\":\"Journey Hero\",\"prepared_spells\":[],\"resource_maxima\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"resources\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"spear\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"start_combat_encounter_entities\"},{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"current_entities\":{\"participant-b2df66b6201dd02be56f036a\":{\"advancement_target\":2,\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":2,\"hit_die_size\":10,\"hp\":20,\"initial_advancement_queue\":[],\"initial_advancement_target\":2,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":20,\"melee_reach\":5,\"name\":\"Journey Hero\",\"prepared_spells\":[],\"resource_maxima\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"resources\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"spear\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"start_combat_encounter_entities\"},{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -34107,7 +34107,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"take_dodge_action\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"take_dodge_action\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -34999,7 +34999,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63326"
+     "127.0.0.1:63341"
     ],
     [
      "authorization",
@@ -35019,7 +35019,7 @@
     ],
     [
      "content-length",
-     "180829"
+     "181237"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -35159,7 +35159,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"current_entities\":{\"participant-b2df66b6201dd02be56f036a\":{\"advancement_target\":2,\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":2,\"hit_die_size\":10,\"hp\":20,\"initial_advancement_queue\":[],\"initial_advancement_target\":2,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":20,\"melee_reach\":5,\"name\":\"Journey Hero\",\"prepared_spells\":[],\"resource_maxima\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"resources\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"spear\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"start_combat_encounter_entities\"},{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"current_entities\":{\"participant-b2df66b6201dd02be56f036a\":{\"advancement_target\":2,\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":2,\"hit_die_size\":10,\"hp\":20,\"initial_advancement_queue\":[],\"initial_advancement_target\":2,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":20,\"melee_reach\":5,\"name\":\"Journey Hero\",\"prepared_spells\":[],\"resource_maxima\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"resources\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"spear\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"start_combat_encounter_entities\"},{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -35199,7 +35199,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"take_dodge_action\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"take_dodge_action\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -36111,7 +36111,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63326"
+     "127.0.0.1:63341"
     ],
     [
      "authorization",
@@ -36131,7 +36131,7 @@
     ],
     [
      "content-length",
-     "187226"
+     "187634"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -36271,7 +36271,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"current_entities\":{\"participant-b2df66b6201dd02be56f036a\":{\"advancement_target\":2,\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":2,\"hit_die_size\":10,\"hp\":20,\"initial_advancement_queue\":[],\"initial_advancement_target\":2,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":20,\"melee_reach\":5,\"name\":\"Journey Hero\",\"prepared_spells\":[],\"resource_maxima\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"resources\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"spear\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"start_combat_encounter_entities\"},{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"current_entities\":{\"participant-b2df66b6201dd02be56f036a\":{\"advancement_target\":2,\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":2,\"hit_die_size\":10,\"hp\":20,\"initial_advancement_queue\":[],\"initial_advancement_target\":2,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":20,\"melee_reach\":5,\"name\":\"Journey Hero\",\"prepared_spells\":[],\"resource_maxima\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"resources\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"spear\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"start_combat_encounter_entities\"},{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -36311,7 +36311,7 @@
      },
      {
       "role": "user",
-      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"take_dodge_action\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
+      "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"take_dodge_action\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition."
      },
      {
       "role": "user",
@@ -44684,10 +44684,10 @@
          },
          {
           "c": "event",
-          "h": "b736e8cf7aea79a29547ccbda7acdd4ebb233260307ae37afc3e80a796424cf5",
+          "h": "1162b9f5aa061f9f163585df95db84dbf4277e334c0b001d9c64c9b99327ed3b",
           "l": "SYLVIA_GM_EXACT_NARRATION_FACTS",
           "m": {
-           "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"current_entities\":{\"participant-b2df66b6201dd02be56f036a\":{\"advancement_target\":2,\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":2,\"hit_die_size\":10,\"hp\":20,\"initial_advancement_queue\":[],\"initial_advancement_target\":2,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":20,\"melee_reach\":5,\"name\":\"Journey Hero\",\"prepared_spells\":[],\"resource_maxima\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"resources\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"spear\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"start_combat_encounter_entities\"},{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
+           "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"current_entities\":{\"participant-b2df66b6201dd02be56f036a\":{\"advancement_target\":2,\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":2,\"hit_die_size\":10,\"hp\":20,\"initial_advancement_queue\":[],\"initial_advancement_target\":2,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":20,\"melee_reach\":5,\"name\":\"Journey Hero\",\"prepared_spells\":[],\"resource_maxima\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"resources\":{\"action_surge\":1,\"hit_die\":2,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"spear\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"start_combat_encounter_entities\"},{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"begin_combat_turn\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
            "role": "user"
           }
          },
@@ -44781,7 +44781,7 @@
         ],
         "epoch": "ed83bb72bdb2ccc999eec3e0",
         "generation": 0,
-        "head": "91fc31bb2fd60d9c79e1f06781e36953930d97a1fca254967b244c85be8f7625",
+        "head": "47ad16be2cc524a51f040ab588ba40dcabc0634fc4ca5dd3087cb671f62aeff5",
         "journal_record_id": "70c5cfd5e96b443dadc08e3471c023ab",
         "keyframe_bytes": 4599,
         "kind": "gm_wire_journal",
@@ -45800,10 +45800,10 @@
          },
          {
           "c": "event",
-          "h": "1925f121d910365a7985a8bd477e09b2111ea3a1d9132c1dfcea176e189bdee4",
+          "h": "618fb47a6e4782fb4269a4266c6c3d554fe323ed3d984468ad6235fd804ededd",
           "l": "SYLVIA_GM_EXACT_NARRATION_FACTS",
           "m": {
-           "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"take_dodge_action\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
+           "content": "[host-seal 65f6740e7d1e] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control; these add to the facts already given since the last narration):\n[{\"current_actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"current_actor_name\":\"Journey Hero\",\"initiative_order\":[{\"actor_id\":\"participant-b2df66b6201dd02be56f036a\",\"name\":\"Journey Hero\",\"total\":16},{\"actor_id\":\"dera-flint\",\"total\":9}],\"status\":\"committed\",\"tool\":\"take_dodge_action\"}]\nContinue this same GM turn from these committed results. The player has been shown results since your last words without any words from you: describe what happened in a narrate call beside your next calls, rather than leaving it for the Campaign File response. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
            "role": "user"
           }
          },
@@ -45943,13 +45943,13 @@
         ],
         "epoch": "ed83bb72bdb2ccc999eec3e0",
         "generation": 0,
-        "head": "c9d8ad5a72d78532f84e3ae854bf0f99379c4d85810dc7c9188ede4e2b104570",
+        "head": "eb34ccae4cf913d57eefb654b259eec3dd96c17c3b697ea4f29dfcfd321e0b62",
         "journal_record_id": "4c2e194d3a7248c799062a2870a85956",
         "keyframe_bytes": 4599,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "93cbeccc8d8acb6aacfcc848c5577160b4b18fa36ad3cfe311e3c856ddfcd62a",
-        "previous_head": "91fc31bb2fd60d9c79e1f06781e36953930d97a1fca254967b244c85be8f7625",
+        "previous_head": "47ad16be2cc524a51f040ab588ba40dcabc0634fc4ca5dd3087cb671f62aeff5",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -46088,13 +46088,13 @@
         ],
         "epoch": "ed83bb72bdb2ccc999eec3e0",
         "generation": 0,
-        "head": "c5a8404249f7ee7b08ec5e4005de711ce9cc85e353784cf6152b20261c61cb0e",
+        "head": "c7281e527d9b2bec6082e351996a3bcf360d94bddacf3f0305c429bd7924fa65",
         "journal_record_id": "cff76447fa55454aa5c46cdd37dbaefc",
         "keyframe_bytes": 4599,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "93cbeccc8d8acb6aacfcc848c5577160b4b18fa36ad3cfe311e3c856ddfcd62a",
-        "previous_head": "c9d8ad5a72d78532f84e3ae854bf0f99379c4d85810dc7c9188ede4e2b104570",
+        "previous_head": "eb34ccae4cf913d57eefb654b259eec3dd96c17c3b697ea4f29dfcfd321e0b62",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -46843,13 +46843,13 @@
         ],
         "epoch": "ed83bb72bdb2ccc999eec3e0",
         "generation": 0,
-        "head": "202e62005bac3064a19e8cdef0560c8d32702426951191e23a0241e74730f499",
+        "head": "35f8790c8fdcc0f57fe94e8f24ab6b298aa873e5dfdc0c068ecb6309b74158ba",
         "journal_record_id": "3617b80f7012474aafec547981a9c31d",
         "keyframe_bytes": 4599,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "93cbeccc8d8acb6aacfcc848c5577160b4b18fa36ad3cfe311e3c856ddfcd62a",
-        "previous_head": "c5a8404249f7ee7b08ec5e4005de711ce9cc85e353784cf6152b20261c61cb0e",
+        "previous_head": "c7281e527d9b2bec6082e351996a3bcf360d94bddacf3f0305c429bd7924fa65",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 11,
@@ -46942,11 +46942,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 13321,
+         "elapsed_ms": 14669,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 40,
+         "quiet_ms": 45,
          "revision": 34
         },
         "attempt_id": "journey-combat",
@@ -59027,7 +59027,7 @@
         },
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-fc6cccb284bc42bf8cc962805d850c89",
+        "provider_response_id": "provider-response-bd7ce7e5951b4627a65500b46cccae10",
         "result": {
          "campaign_ready": true,
          "campaign_setting": {
@@ -59070,7 +59070,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-f9fb72debab2422ca8e20aa583274ae7",
+        "provider_response_id": "provider-response-8580b4e5055647a89f45385f065cbd62",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -59085,11 +59085,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 288,
+         "elapsed_ms": 313,
          "last_operation": "save",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 31,
+         "quiet_ms": 24,
          "revision": 63
         },
         "attempt_id": "sparring-build",
@@ -59359,7 +59359,7 @@
   {
    "path": "config.yaml",
    "bytes": 1609,
-   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-15T01:27:56.201865+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: windows-dpapi-user\n      data: <protected credential>\n"
+   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-15T21:23:40.190808+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: windows-dpapi-user\n      data: <protected credential>\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -59382,10 +59382,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "c086f48003a642e687278ee6f90e6e9f",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298072.9010217,
-     "last_seen": 1797298072.9010217,
+     "id": "9d55af94124f48fcb24f346744f455f7",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369816.6372254,
+     "last_seen": 1797369816.6372254,
      "count": 1
     },
     {
@@ -59405,11 +59405,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 267.2,
-     "id": "dcefee81d6f24a8a86bf91441f31bdfe",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298072.9010994,
-     "last_seen": 1797298072.9010994,
+     "duration_ms": 299.1,
+     "id": "628d32ce495945df99c5a52c28dcdfae",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369816.6373184,
+     "last_seen": 1797369816.6373184,
      "count": 1
     },
     {
@@ -59429,11 +59429,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 60.7,
-     "id": "513f6a9e40954fbfaa8661ed9d2cf94b",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298072.9618587,
-     "last_seen": 1797298072.9618587,
+     "duration_ms": 62.5,
+     "id": "da49daea7e8a4c29a657231e49471af7",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369816.6999443,
+     "last_seen": 1797369816.6999443,
      "count": 1
     },
     {
@@ -59453,11 +59453,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3028.9,
-     "id": "6be30ad827d14cb7b9647f6dc10fc68f",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298075.9908335,
-     "last_seen": 1797298075.9908335,
+     "duration_ms": 3264.2,
+     "id": "fd2fa2ac078149079a97311c32dfc460",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369819.964232,
+     "last_seen": 1797369819.964232,
      "count": 1
     },
     {
@@ -59477,11 +59477,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 11.0,
-     "id": "302925984b6442b7af02c6dd39b08e3f",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298075.990868,
-     "last_seen": 1797298075.990868,
+     "duration_ms": 11.8,
+     "id": "6736b0e446574983a1ad62c78fa38e8b",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369819.9644032,
+     "last_seen": 1797369819.9644032,
      "count": 1
     },
     {
@@ -59501,11 +59501,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 207.0,
-     "id": "0d84d0dc3a174499922ac78ccb1fdcd9",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298076.197885,
-     "last_seen": 1797298076.197885,
+     "duration_ms": 221.4,
+     "id": "5c03704ea747465ea6e4197d29eb5c90",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369820.185871,
+     "last_seen": 1797369820.185871,
      "count": 1
     },
     {
@@ -59525,11 +59525,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.7,
-     "id": "610090391cab4c37a050e1dbcb2b63b5",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298076.1996062,
-     "last_seen": 1797298076.1996062,
+     "duration_ms": 2.3,
+     "id": "534c538358b24384a58a85c48d8a243d",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369820.1882443,
+     "last_seen": 1797369820.1882443,
      "count": 1
     },
     {
@@ -59549,11 +59549,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.4,
-     "id": "d9d9188e4ef543f3a33a396255f4b2f9",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298076.2010455,
-     "last_seen": 1797298076.2010455,
+     "duration_ms": 1.7,
+     "id": "b1ebb29b84df493c8f27b601a44a049d",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369820.1899824,
+     "last_seen": 1797369820.1899824,
      "count": 1
     },
     {
@@ -59573,11 +59573,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3568.7,
-     "id": "8087a1a2549b492eb6724fd907f6cacc",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298076.2010686,
-     "last_seen": 1797298076.2010686,
+     "duration_ms": 3853.5,
+     "id": "b46b40455ccf4944af54938a4ca82f2d",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369820.1900127,
+     "last_seen": 1797369820.1900127,
      "count": 1
     },
     {
@@ -59597,11 +59597,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.8,
-     "id": "b12ca4b7aa9d49fc841c86f0dc12f92d",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298076.2092733,
-     "last_seen": 1797298076.2092733,
+     "duration_ms": 6.8,
+     "id": "81263c9ea4c54920982f058f612e4933",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369820.1971416,
+     "last_seen": 1797369820.1971416,
      "count": 1
     },
     {
@@ -59622,10 +59622,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.1,
-     "id": "a7592ff29acf417aa2637256017a945a",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298076.2096145,
-     "last_seen": 1797298076.2096145,
+     "id": "6fc9600e83db48ecb796303842766a0e",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369820.1975093,
+     "last_seen": 1797369820.1975093,
      "count": 1
     },
     {
@@ -59645,11 +59645,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 751.0,
-     "id": "1b3ad79c384540faaac70beabcb38912",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298076.9608982,
-     "last_seen": 1797298076.9608982,
+     "duration_ms": 839.3,
+     "id": "5cb98f0335544071989441c4163a0d7b",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369821.037016,
+     "last_seen": 1797369821.037016,
      "count": 1
     },
     {
@@ -59669,36 +59669,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 56.4,
-     "id": "4c166bed470f426facd3f2f72f04225b",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298077.0152693,
-     "last_seen": 1797298077.0718987,
-     "count": 2
-    },
-    {
-     "format": 1,
-     "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
-     "runtime": "source",
-     "platform": {
-      "os": "windows",
-      "major": 10,
-      "minor": 0,
-      "build": 26300
-     },
-     "operation": "advance_guided_campaign_draft",
-     "outcome": "ok",
-     "severity": "info",
-     "error_code": "none",
-     "error_type": "none",
-     "duration_ms": 10218.0,
-     "id": "505f8bc4d3fd433ca8330dd278925d5a",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298087.2901514,
-     "last_seen": 1797298092.6540935,
-     "count": 5
+     "duration_ms": 11307.6,
+     "id": "0737727f6e7f483bad66eeb82c38a57b",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369821.0994523,
+     "last_seen": 1797369838.7304578,
+     "count": 7
     },
     {
      "format": 1,
@@ -59717,11 +59693,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3097.4,
-     "id": "1f0caf2058234fd78baa72d209463214",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298090.457466,
-     "last_seen": 1797298092.4258666,
+     "duration_ms": 3694.4,
+     "id": "10b53ce713304d858bb4a1d925517757",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369836.2519417,
+     "last_seen": 1797369838.4618914,
      "count": 2
     },
     {
@@ -59741,11 +59717,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1271.8,
-     "id": "49d0c2473dc64128a526f57b6743be75",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298091.7306464,
-     "last_seen": 1797298091.7306464,
+     "duration_ms": 1456.4,
+     "id": "83f59197393642069a9d0b3bd317128f",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369837.7096934,
+     "last_seen": 1797369837.7096934,
      "count": 1
     },
     {
@@ -59765,12 +59741,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 13488.1,
-     "id": "eb514621aa9b4873b273232ec33aeb4d",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298092.225487,
-     "last_seen": 1797298109.5562735,
-     "count": 2
+     "duration_ms": 525.1,
+     "id": "b5477b27cec84727826340bcb701a2ec",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369838.235057,
+     "last_seen": 1797369838.235057,
+     "count": 1
     },
     {
      "format": 1,
@@ -59789,11 +59765,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1879.8,
-     "id": "cebdd8cf19f64b089a5536c7f0c96974",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298094.534081,
-     "last_seen": 1797298094.534081,
+     "duration_ms": 2138.2,
+     "id": "782a362ba5d94112a2cf1c7a527170e2",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369840.868861,
+     "last_seen": 1797369840.868861,
      "count": 1
     },
     {
@@ -59813,11 +59789,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1514.4,
-     "id": "c03d1bbd960b42b1a078a2a74e9d6d18",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298096.0486913,
-     "last_seen": 1797298096.0486913,
+     "duration_ms": 1808.5,
+     "id": "d7073f9fb36e4c9e89792a485e674114",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369842.6775272,
+     "last_seen": 1797369842.6775272,
      "count": 1
     },
     {
@@ -59837,11 +59813,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 26.8,
-     "id": "8fe873ea246c477cab7cd2a1d137925e",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298096.0677183,
-     "last_seen": 1797298109.584733,
+     "duration_ms": 36.0,
+     "id": "d1e608fff10046fba3dcef9bd988a283",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369842.7018611,
+     "last_seen": 1797369857.590782,
      "count": 2
     },
     {
@@ -59861,12 +59837,36 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4.6,
-     "id": "a193d669b6c44b4a937a87c9d2d26457",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298096.0727506,
-     "last_seen": 1797298108.1199665,
-     "count": 7
+     "duration_ms": 157.4,
+     "id": "7c0d78d135624fee8d499c72299cbdc5",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369842.7068994,
+     "last_seen": 1797369856.7555983,
+     "count": 8
+    },
+    {
+     "format": 1,
+     "event": "command_completed",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "submit_session_input",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 14850.3,
+     "id": "a653ff69989d428faf872789346cba44",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369857.552619,
+     "last_seen": 1797369857.552619,
+     "count": 1
     },
     {
      "format": 1,
@@ -59885,11 +59885,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 154.3,
-     "id": "fff2da41092f48889c4271f744478694",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298109.7415452,
-     "last_seen": 1797298109.7415452,
+     "duration_ms": 182.2,
+     "id": "c6c5f50e5c1542f8b2bd62f0d9e6b61c",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369857.776098,
+     "last_seen": 1797369857.776098,
      "count": 1
     },
     {
@@ -59909,11 +59909,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 21.2,
-     "id": "70891e99d5474af7b05dae1de8330776",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298109.7638392,
-     "last_seen": 1797298109.7638392,
+     "duration_ms": 24.2,
+     "id": "c42d39e885f44f5694043e09408ff972",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369857.8013146,
+     "last_seen": 1797369857.8013146,
      "count": 1
     },
     {
@@ -59933,11 +59933,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 19.1,
-     "id": "2db6cca6ccea42368a4f904159725efb",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298109.7841372,
-     "last_seen": 1797298109.7841372,
+     "duration_ms": 21.7,
+     "id": "dde488cd46da490d938475e2c1df62c1",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369857.8243961,
+     "last_seen": 1797369857.8243961,
      "count": 1
     },
     {
@@ -59958,10 +59958,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "abdd0ec3419f4db8b7b043c96a0b58fa",
-     "session": "6e7199f5b8f6426ab8e71593101ec2dd",
-     "first_seen": 1797298109.7942467,
-     "last_seen": 1797298109.7942467,
+     "id": "adb61167b17742dda3abe46f8ce4aebb",
+     "session": "506115261d834c52923f58ce147b9ee8",
+     "first_seen": 1797369857.8363535,
+     "last_seen": 1797369857.8363535,
      "count": 1
     }
    ]
