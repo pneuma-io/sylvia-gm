@@ -105,10 +105,13 @@ The options come from the Ruleset. None are written into the page.
 
 - **The earned level:** the character's `advancement_target`, or its `initial_advancement_queue`,
   against its level.
-- **The options:** a new read-only SRD Lite program, `advancement_options`, in the runtime next to
-  `initial_state_validation`. The app runs it with the same read-only executor as the character rules
-  (`set`, `list_push`, `require`, `condition`, `for_each` and `table_lookup`). For one character it
-  returns, per class:
+- **The options:** a new internal SRD Lite runtime tool, `read_srd_advancement_options`. It's like
+  the other internal helpers, such as `validate_srd_level_spell_changes`. It isn't in the package's
+  tool list, so the model never sees it and the tool listing doesn't change. It writes nothing. The
+  app runs it as an isolated dry run on a copy of the campaign state (`PackageMechanic::run`, the
+  path the action guarantees use for their dry runs) and reads its result. It isn't a
+  participant-artifact program, because adding a section there would change the participant schema
+  hash that characters are bound to. For one character it returns, per class:
   - eligible, or the reason it isn't;
   - the next class level;
   - the Hit Die and the fixed HP gain;
@@ -128,12 +131,13 @@ The options come from the Ruleset. None are written into the page.
     and maximum level per class level) and `definitions.spell_casting` (each spell's classes and
     level).
   - The multiclass gate comes from `srd_advancement_primary_abilities`.
-- **The app** runs the program only for player characters with an earned, unapplied level. It
+- **The app** runs the tool only for player characters with an earned, unapplied level. It
   returns the result with the story's display read, beside the campaign ending, as
   `level_up_offers`: the character, the anchor action, the options and availability. With no earned
   level the field is left out.
-- **Older campaigns** keep their pinned rules, so they have no `advancement_options` program and get
-  no card. The app skips the program when it's missing and returns nothing, with no error. Levelling
+- **Older campaigns** keep their pinned rules, so they have no `read_srd_advancement_options` tool
+  and get no card. The app skips it when the runtime doesn't have it and returns nothing, with no
+  error. Levelling
   in chat works there as it does now.
 
 ## GM guidance
@@ -166,10 +170,10 @@ unresolved choices…". Asking is right before the adventure begins.
 
 | Area | Change |
 | --- | --- |
-| Ruleset (`rulesets/srd-lite`) | The `advancement_options` program; the `srd_advancement_class_levels` and `srd_advancement_feature_choices` definitions; `level_up_srd_character` reads the shared table (no behaviour change, guarded by the existing level-up scenarios); the guide paragraph; the award card text; then `cargo xtask srd-lite record`, `inventory`, `rebind` and `check`. |
-| Domain (`sylvia-domain`) | Admit the optional `advancement_options` runtime section beside `initial_state_validation`. |
-| Engine (`sylvia-engine`) | None expected: the read-only executor is reused. |
-| App (`sylvia-app`) | Run the program (as `character_rules.rs` does) and return `level_up_offers` with the display read, anchored to the award action; carry availability (combat, open turn, writer); skip campaigns pinned to rules without the program. |
+| Ruleset (`rulesets/srd-lite`) | The internal `read_srd_advancement_options` tool; the `srd_advancement_class_levels` and `srd_advancement_feature_choices` definitions; `level_up_srd_character` reads the shared table (no behaviour change, guarded by the existing level-up scenarios); the guide paragraph; the award card text; then `cargo xtask srd-lite record`, `inventory`, `rebind` and `check`. |
+| Domain (`sylvia-domain`) | None expected. |
+| Engine (`sylvia-engine`) | None expected. |
+| App (`sylvia-app`) | Run the tool as an isolated dry run and return `level_up_offers` with the display read, anchored to the award action; carry availability (combat, open turn, writer); skip campaigns pinned to rules without the program. |
 | Owner (`sylvia-owner`) | Pass `level_up_offers` through the session display read, as it does `campaign_ending`. The request itself is an ordinary player turn through `submit_session_input`. |
 | Agent (`sylvia-agent`) | None: `gm_texts.json` is unchanged. |
 | Web UI (`src-tauri/frontend`) | The card, the markers and the jump pill in `session-render.js`; its draft state and wiring; a `submitInput` option for the app-written OOC text in `play-loop.js`; styles in `app.css`; and the same card on the mobile web UI. |
@@ -201,15 +205,15 @@ exact list, and I'll send it to the coordinator to schedule the refresh. I won't
 - Owner scenario, **card**: earned level 2 → the app-written request → the GM's scripted
   `level_up_srd_character` → the confirmation → Apply → level 2, with the HP gained.
 - Owner scenario, **chat**: the same from a chat message.
-- **An ineligible choice:** the program marks a multiclass ineligible with the Ruleset's reason, and
+- **An ineligible choice:** the tool marks a multiclass ineligible with the Ruleset's reason, and
   the engine refuses the same choice if the GM tries it.
 - **The multiclass gate:** Fighter (Strength or Dexterity 13) and an ordinary class (each primary
   ability 13, including the current class's).
-- **Spells:** counts, the eligible list by class and maximum level, and a swap. The program's lists
+- **Spells:** counts, the eligible list by class and maximum level, and a swap. The tool's lists
   match what `validate_srd_level_spell_changes` accepts.
-- **Agreement:** for each class at levels 1–20, the program's feat, subclass and Fighting Style gates
+- **Agreement:** for each class at levels 1–20, the tool's feat, subclass and Fighting Style gates
   match what `level_up_srd_character` accepts.
-- **Older rules:** a campaign pinned to rules without the program gets no card and no error.
+- **Older rules:** a campaign pinned to rules without the tool gets no card and no error.
 - **Browser:** the card placed after the award, the sections shown per level, a disabled ineligible
   class, Send → the OOC turn, the Sent, Confirming and Applied states, and the jump pill, with
   screenshots.
