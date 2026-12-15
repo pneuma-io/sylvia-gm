@@ -158,6 +158,7 @@
       'redirectInterruptionId?',
       'discardInterruption?',
       'campaignEndingChoice?',
+      'levelUpChoice?',
       'builderQuestionAnswers?',
     ],
     interrupt_stream: ['campaignId', 'attemptId'],
@@ -640,6 +641,7 @@
    * @property {string | null} [redirect_interruption_id]
    * @property {boolean | null} [discard_interruption]
    * @property {unknown} [campaign_ending_choice]
+   * @property {unknown} [level_up_choice]
    * @property {unknown} [builder_question_answers]
    */
 
@@ -1335,6 +1337,7 @@
           redirectInterruptionId: command.redirect_interruption_id || null,
           discardInterruption: Boolean(command.discard_interruption),
           campaignEndingChoice: command.campaign_ending_choice || null,
+          ...(command.level_up_choice ? { levelUpChoice: command.level_up_choice } : {}),
           ...(command.builder_question_answers ? { builderQuestionAnswers: command.builder_question_answers } : {}),
         }),
       /**

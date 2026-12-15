@@ -21,6 +21,7 @@
     archivingItems: new Set(),
     sessionDrafts: new Map(), // unsent compose text isolated by exact session identity
     builderQuestionDrafts: new Map(), // pending question fields isolated by Builder session
+    levelUpDrafts: new Map(), // unsent level-up card picks, by session, character and level
     desktopDrafts: null,
     sessionActivities: new Map(), // one stream/retry lifecycle record per exact session identity
     modelChoices: [], // safe owner-projected model metadata
