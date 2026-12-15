@@ -286,7 +286,7 @@ pub fn choice_text(offer: &JsonMap, choice: &JsonMap) -> Result<String, String> 
         let gate = text_of(source, "choice");
         let active = gate.is_empty()
             || (gate == "fighting_style" && alternative_chosen.as_deref() == Some(id.as_str()))
-            || class_answers.get(gate.as_str()).is_some_and(|picked| picked.iter().any(|item| *item == id));
+            || class_answers.get(gate.as_str()).is_some_and(|picked| picked.contains(&id));
         let answer = sent.iter().find(|item| item.get("source").and_then(Json::as_str) == Some(id.as_str()));
         if !active {
             if answer.is_some() {
