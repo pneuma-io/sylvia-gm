@@ -34,6 +34,30 @@ pub async fn player_projection_page(
     .await
 }
 
+/// The projection after a page's newest event, with its kept cards' buttons (#1012).
+#[tauri::command]
+pub async fn player_projection_update(
+    window: WebviewWindow,
+    campaign_id: String,
+    after_sequence: Option<u64>,
+    key: Option<String>,
+    kept_cards: Vec<String>,
+    load_id: Option<String>,
+) -> Result<Value, String> {
+    owner_call_async(
+        window,
+        "player_projection_update",
+        json!({
+            "campaign_id": campaign_id,
+            "after_sequence": after_sequence,
+            "key": key,
+            "kept_cards": kept_cards,
+            "load_id": load_id,
+        }),
+    )
+    .await
+}
+
 #[tauri::command]
 pub async fn player_projection(
     window: WebviewWindow,

@@ -67,6 +67,7 @@
     display_snapshot: ['campaignId', 'loadId?'],
     player_projection: ['campaignId', 'loadId?'],
     player_projection_page: ['campaignId', 'afterSequence?', 'loadId?'],
+    player_projection_update: ['campaignId', 'afterSequence?', 'key?', 'keptCards', 'loadId?'],
     cancel_display_load: ['loadId'],
     campaign_panels: ['campaignId', 'afterRevision?', 'loadId?'],
     campaign_portraits: ['campaignId', 'loadId?'],
@@ -908,6 +909,16 @@
        */
       player_projection_page: (campaignId, afterSequence, loadId = null) =>
         invoke('player_projection_page', { campaignId, afterSequence, loadId }),
+      /**
+       * The projection after a page's newest event and its kept cards' buttons (#1012).
+       * @param {string} campaignId
+       * @param {number | null} afterSequence
+       * @param {string | null} key
+       * @param {string[]} keptCards
+       * @param {string | null} [loadId]
+       */
+      player_projection_update: (campaignId, afterSequence, key, keptCards, loadId = null) =>
+        invoke('player_projection_update', { campaignId, afterSequence, key, keptCards, loadId }),
       /**
        * @param {string} campaignId
        * @param {number | null} [afterRevision]

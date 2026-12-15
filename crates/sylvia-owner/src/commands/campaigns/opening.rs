@@ -104,3 +104,62 @@ pub(crate) async fn handle_player_projection_page(
     let items = projections.iter().map(crate::owner_json::player_projection_value).collect();
     crate::owner_json::json_value(&Json::Array(items))
 }
+
+params! {
+    pub(crate) struct PlayerProjectionUpdate {
+        campaign_id: String, after_sequence: Option<i64>, key: Option<String>, kept_cards: Json,
+    }
+}
+
+/// A page's projection after a sequence (#1012): its items, the newest event they cover, the key
+/// to give back and the kept cards' buttons, or `{"stale": true}` when the page reads its window
+/// again.
+pub(crate) async fn handle_player_projection_update(
+    ctx: &DispatchContext,
+    p: PlayerProjectionUpdate,
+) -> CodedResult<Json> {
+    use sylvia_app::authority::player_projection::{player_projection_update, ProjectionUpdate};
+    let after_sequence = p.after_sequence.map(Json::from);
+    let kept_cards = match p.kept_cards {
+        Json::Null => Json::Array(Vec::new()),
+        cards => cards,
+    };
+    let update = player_projection_update(
+        &ctx.store,
+        &p.campaign_id,
+        after_sequence.as_ref(),
+        p.key.as_deref(),
+        &kept_cards,
+    )
+    .await
+    .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
+    let mut reply = JsonMap::new();
+    match update {
+        ProjectionUpdate::Stale => {
+            reply.insert("stale".into(), true.into());
+        }
+        ProjectionUpdate::Page { items, through, key, cards } => {
+            reply.insert(
+                "items".into(),
+                Json::Array(items.iter().map(crate::owner_json::player_projection_value).collect()),
+            );
+            reply.insert("through".into(), through.into());
+            reply.insert("key".into(), key.into());
+            let cards = cards.into_iter().map(|(action_id, controls)| {
+                let mut card = JsonMap::new();
+                card.insert("action_id".into(), action_id.into());
+                card.insert(
+                    "result_card_action_availability".into(),
+                    Json::Array(controls.iter().map(|(available, _)| Json::Bool(*available)).collect()),
+                );
+                card.insert(
+                    "result_card_action_reasons".into(),
+                    Json::Array(controls.into_iter().map(|(_, reason)| reason).collect()),
+                );
+                Json::Object(card)
+            });
+            reply.insert("cards".into(), Json::Array(cards.collect()));
+        }
+    }
+    crate::owner_json::json_value(&Json::Object(reply))
+}

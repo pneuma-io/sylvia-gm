@@ -67,7 +67,10 @@ fn targeted_session_reads_match_the_whole_session() {
         let mut session_ids = {
             let connection = Connection::open(&file).unwrap();
             let mut ids = rows(&connection, "SELECT session_id FROM agent_sessions ORDER BY session_id");
-            ids.extend(rows(&connection, "SELECT session_id FROM standalone_builder_chats ORDER BY session_id"));
+            ids.extend(rows(
+                &connection,
+                "SELECT session_id FROM standalone_builder_chats ORDER BY session_id",
+            ));
             ids
         };
         session_ids.push("session-never-recorded".to_owned());
@@ -93,12 +96,17 @@ fn targeted_session_reads_match_the_whole_session() {
                 );
                 continue;
             };
-            let evidence: Vec<&SessionMessage> =
-                whole.messages.iter().filter(|message| message.kind() == SessionMessageKind::Evidence).collect();
-            let mut kinds: BTreeSet<&str> = evidence.iter().filter_map(|message| content_kind(message)).collect();
+            let evidence: Vec<&SessionMessage> = whole
+                .messages
+                .iter()
+                .filter(|message| message.kind() == SessionMessageKind::Evidence)
+                .collect();
+            let mut kinds: BTreeSet<&str> =
+                evidence.iter().filter_map(|message| content_kind(message)).collect();
             kinds.extend(["action_sequence", "gm_wire_journal", "gm_native_records", "a_kind_nobody_wrote"]);
             for kind in &kinds {
-                let mut sequence_ids: Vec<Option<String>> = vec![None, Some("sequence-never-recorded".to_owned())];
+                let mut sequence_ids: Vec<Option<String>> =
+                    vec![None, Some("sequence-never-recorded".to_owned())];
                 sequence_ids.extend(
                     evidence
                         .iter()
@@ -127,9 +135,16 @@ fn targeted_session_reads_match_the_whole_session() {
                     assert_eq!(session, whole.session, "{name} {session_id} {kind}");
                     assert_eq!(message, wanted, "{name} {session_id} {kind} {sequence_id:?}");
                 }
-                let wanted: Vec<SessionMessage> =
-                    evidence.iter().filter(|message| content_kind(message) == Some(kind)).map(|m| (*m).clone()).collect();
-                assert_eq!(store.session_evidence_of_kinds(session_id, &[kind]).unwrap(), wanted, "{name} {kind}");
+                let wanted: Vec<SessionMessage> = evidence
+                    .iter()
+                    .filter(|message| content_kind(message) == Some(kind))
+                    .map(|m| (*m).clone())
+                    .collect();
+                assert_eq!(
+                    store.session_evidence_of_kinds(session_id, &[kind]).unwrap(),
+                    wanted,
+                    "{name} {kind}"
+                );
             }
             let all: Vec<&str> = kinds.iter().copied().collect();
             let wanted: Vec<SessionMessage> = evidence
@@ -137,7 +152,11 @@ fn targeted_session_reads_match_the_whole_session() {
                 .filter(|message| content_kind(message).is_some_and(|kind| all.contains(&kind)))
                 .map(|message| (*message).clone())
                 .collect();
-            assert_eq!(store.session_evidence_of_kinds(session_id, &all).unwrap(), wanted, "{name} {session_id}");
+            assert_eq!(
+                store.session_evidence_of_kinds(session_id, &all).unwrap(),
+                wanted,
+                "{name} {session_id}"
+            );
         }
     }
     // The databases must exercise what the reads replace: queues found by sequence id among them.

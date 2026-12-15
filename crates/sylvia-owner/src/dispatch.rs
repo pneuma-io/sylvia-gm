@@ -40,6 +40,9 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::PlayerProjectionPage => {
             campaigns::opening::handle_player_projection_page(context, parse(params)?).await
         }
+        M::PlayerProjectionUpdate => {
+            campaigns::opening::handle_player_projection_update(context, parse(params)?).await
+        }
         M::Catalog => campaigns::opening::handle_catalog(context, parse(params)?).await,
         M::ExecuteAction => actions::handle_execute_action(context, parse(params)?).await,
         M::ResolveMechanicsChoice => actions::handle_resolve_mechanics_choice(context, parse(params)?).await,

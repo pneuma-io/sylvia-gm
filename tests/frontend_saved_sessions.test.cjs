@@ -3662,3 +3662,92 @@ test('a presentation between the reads of one poll never puts the panels ahead o
   h.pending.get(activity.attemptId).resolve({ status: 'completed' });
   await running;
 });
+
+// #1012: in a long session the page keeps the projection it has read and asks the owner only for
+// what follows it. The kept cards' buttons are checked again with every read, so a button never
+// shows what the campaign no longer allows. When the owner says the kept page is stale (a speaker's
+// label or the Ruleset lock changed), the page reads its whole window again.
+test('the GM poll reads only the projection after the kept page and keeps its card buttons current', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  const card = (/** @type {boolean} */ available, /** @type {string | null} */ reason) => ({
+    tool_name: 'attack', action_id: 'strike',
+    result: { status: 'committed', result_card: { version: 1, title: 'Strike', summary: [], details: [],
+      actions: [{ label: 'Strike again', tool: 'attack', parameters: {} }] } },
+    result_card_action_availability: [available], result_card_action_reasons: [reason],
+  });
+  // The owner's campaign: the card (event 1), then a TALK line per later event.
+  let lines = 0;
+  let button = /** @type {[boolean, string | null]} */ ([true, null]);
+  let key = 'key-1';
+  const line = (/** @type {number} */ index) => `Line ${index} of the fight.`;
+  h.state.bridge.session_history_page = async () => ({ latest_sequence: 2 + lines, messages: [
+    { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We attack.' } },
+    { sequence: 2, message_id: 'card-1', kind: 'canonical_reference', canonical_sequence: 1,
+      content: { event_type: 'tool_result', safe_payload: card(true, null) } },
+    ...Array.from({ length: lines }, (_, index) => ({ sequence: 3 + index, message_id: `line-${index}`,
+      kind: 'canonical_reference', canonical_sequence: 2 + index,
+      content: { event_type: 'talk', safe_payload: { text: line(index) } } })),
+  ] });
+  const item = (/** @type {number} */ sequence) => sequence === 1
+    ? { kind: 'tool_card', sequence: 1, action_id: 'strike', safe_payload: card(...button) }
+    : { kind: 'talk', sequence, text: line(sequence - 2), safe_payload: { text: line(sequence - 2) } };
+  const calls = [];
+  h.state.bridge.player_projection_page = async () => { throw new Error('the page reads through the update'); };
+  h.state.bridge.player_projection_update = async (campaignId, after, given, kept) => {
+    calls.push({ after, key: given, kept });
+    if (given !== null && given !== key) return { stale: true };
+    const newest = 1 + lines;
+    const items = [];
+    for (let sequence = (after ?? 0) + 1; sequence <= newest; sequence++) items.push(item(sequence));
+    const cards = (given === null ? [] : kept).map((/** @type {string} */ id) => ({ action_id: id,
+      result_card_action_availability: [button[0]], result_card_action_reasons: [button[1]] }));
+    return { items, through: newest, key, cards };
+  };
+  h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  await h.openCampaign('campaign', 'gm');
+  // Opening the chat reads the whole window (after the history's first event).
+  assert.deepEqual(structuredClone(calls), [{ after: 0, key: null, kept: [] }]);
+  const running = h.submitInput('Strike the wolf.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async (/** @type {() => void} */ change) => {
+    change();
+    changes.campaign++;
+    calls.length = 0;
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+    return { calls: structuredClone(calls), html: h.node('chronology').dataset.chronologyHtml };
+  };
+  const disabled = /disabled title="The wolf is down"/;
+  let read = await poll(() => {});
+  assert.ok(read.calls.every((call) => call.key === 'key-1'), 'every read after the first follows the kept page');
+  // A new line and a button that changed under the page: only the line is read, and the kept
+  // card's button is checked again.
+  read = await poll(() => { lines++; button = [false, 'The wolf is down']; });
+  assert.deepEqual(read.calls, [{ after: 1, key: 'key-1', kept: ['strike'] }]);
+  assert.match(read.html, /Line 0 of the fight\./);
+  read = await poll(() => { lines++; button = [true, null]; });
+  assert.deepEqual(read.calls, [{ after: 2, key: 'key-1', kept: ['strike'] }]);
+  assert.match(read.html, /Line 1 of the fight\./);
+  // The owner finds the kept page stale: the page reads its whole window again, then carries on.
+  read = await poll(() => { lines++; key = 'key-2'; });
+  assert.deepEqual(read.calls, [{ after: 3, key: 'key-1', kept: ['strike'] }, { after: 0, key: null, kept: [] }]);
+  assert.match(read.html, /Line 2 of the fight\./);
+  read = await poll(() => { lines++; button = [false, 'The wolf is down']; });
+  assert.deepEqual(read.calls, [{ after: 4, key: 'key-2', kept: ['strike'] }]);
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+  // Once the response ends, the kept page is drawn again without a read: every line, and the card's
+  // button as the last update left it, not as the page first read it.
+  calls.length = 0;
+  await h.renderDMSession('campaign', 'gm', { reuseProjection: true });
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.deepEqual(structuredClone(calls), [], 'the kept page is drawn again without a read');
+  for (let index = 0; index < 4; index++) assert.match(html, new RegExp(line(index).replace('.', '\\.')));
+  assert.match(html, disabled, 'the kept button follows the campaign');
+});

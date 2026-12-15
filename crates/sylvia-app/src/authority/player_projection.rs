@@ -74,8 +74,8 @@ pub async fn player_projection(
                 snapshot.continuity.clone(),
             );
             shown(&mut events, live.presented);
-            let projected = project(store, &work, &state, &actions, &events, Some(snapshot), live);
-            Ok(projected.map(|mut items| {
+            let projected = project(store, &work, &state, &actions, &events, Some(snapshot), live, &[]);
+            Ok(projected.map(|(mut items, _)| {
                 items.iter_mut().for_each(|item| label_current_speakers(item, &continuity));
                 items
             }))
@@ -117,10 +117,116 @@ pub async fn player_projection_page(
                 &mut display.events,
             )?;
             let projected =
-                project(store, &work, &display.state, &display.actions, &display.events, None, live);
-            Ok(projected.map(|mut items| {
+                project(store, &work, &display.state, &display.actions, &display.events, None, live, &[]);
+            Ok(projected.map(|(mut items, _)| {
                 items.iter_mut().for_each(|item| label_current_speakers(item, &display.continuity));
                 items
+            }))
+        })
+        .await?
+}
+
+/// A projection page and what a page needs to ask for only what follows it (#1012).
+#[derive(Debug, Clone, PartialEq)]
+pub enum ProjectionUpdate {
+    /// The projection of the events after the asked sequence, as [`player_projection_page`] gives
+    /// it, with the kept cards' buttons as they are now.
+    Page {
+        items: Vec<PlayerProjection>,
+        /// The newest event the items cover (the asked sequence when there is none): the next
+        /// update asks for the events after it.
+        through: i64,
+        /// What the items hold that later events cannot change: the next update gives it back.
+        key: String,
+        cards: Vec<KeptCard>,
+    },
+    /// What a page kept may show differently now: it reads its whole window again.
+    Stale,
+}
+
+/// What kept projections hold that only these change: the Ruleset lock (which tool inputs are
+/// private) and each Campaign Entity's speaker label (kept TALK lines). A digest, so a hidden
+/// speaker's identity never reaches the page.
+fn kept_key(state: &CampaignState, continuity: &sylvia_domain::authority::CampaignContinuityView) -> String {
+    let speakers: BTreeSet<&str> = continuity
+        .records
+        .iter()
+        .filter(|record| record.kind == "entity")
+        .map(|record| record.record_id.as_str())
+        .collect();
+    let labels: Vec<(&str, Option<String>)> = speakers
+        .into_iter()
+        .map(|id| (id, sylvia_domain::authority::entity_speaker_label(continuity, id)))
+        .collect();
+    sylvia_base::hash::sha256_hex(format!("{:?}\n{labels:?}", state.package_lock))
+}
+
+/// The projection after `after_sequence` for a page that keeps what it read before (#1012).
+///
+/// With no `key` it is the page [`player_projection_page`] gives. With the `key` of the update
+/// that read up to `after_sequence`, it is the projection of the events since, and the current
+/// buttons of `kept_cards` (the actions of the kept tool cards that have buttons). The page then
+/// holds what a whole read of its window gives. When something the kept projections show may have
+/// changed (the Ruleset lock, a speaker's label, or a point behind what the page holds) it is
+/// [`ProjectionUpdate::Stale`].
+pub async fn player_projection_update(
+    store: &StoreHandle,
+    campaign_id: &str,
+    after_sequence: Option<&Json>,
+    key: Option<&str>,
+    kept_cards: &Json,
+) -> Result<ProjectionUpdate, ActionError> {
+    let after = match after_sequence {
+        None | Some(Json::Null) => None,
+        Some(Json::Number(number)) if number.as_i64().is_some_and(|value| value >= 0) => number.as_i64(),
+        Some(Json::Number(number)) if number.is_u64() => Some(i64::MAX),
+        Some(_) => return Err(DomainError::command_rejected("Player history sequence is invalid").into()),
+    };
+    let kept_cards: Vec<String> = match kept_cards {
+        Json::Array(items) if items.len() <= 4096 && items.iter().all(Json::is_string) => {
+            items.iter().filter_map(Json::as_str).map(str::to_owned).collect()
+        }
+        _ => return Err(DomainError::command_rejected("Kept tool cards are invalid").into()),
+    };
+    if key.is_some() && after.is_none() {
+        return Err(DomainError::command_rejected("A kept projection needs its sequence").into());
+    }
+    let key = key.map(str::to_owned);
+    let _operation = store.operation()?;
+    let live = live(store, campaign_id);
+    let (id, work) = (campaign_id.to_owned(), store.lanes().work.clone());
+    store
+        .call(move |store| {
+            let query = sylvia_store::snapshots::DisplayQuery {
+                event_after: after,
+                action_ids: if key.is_some() { kept_cards.clone() } else { Vec::new() },
+                include_continuity: true,
+                ..Default::default()
+            };
+            let mut display = store.display_snapshot(&id, &query)?;
+            let current = kept_key(&display.state, &display.continuity);
+            if let Some(kept) = &key {
+                // A point behind what the page holds would take back what it shows.
+                let behind = live.presented.zip(after).is_some_and(|(point, after)| point < after);
+                if *kept != current || behind {
+                    return Ok(Ok(ProjectionUpdate::Stale));
+                }
+            }
+            shown(&mut display.events, live.presented);
+            let through =
+                display.events.iter().map(|event| event.sequence).fold(after.unwrap_or(0), i64::max);
+            super::player_reads::project_private_records(
+                store,
+                &display.state.package_lock.clone(),
+                &mut display.actions,
+                &mut display.events,
+            )?;
+            let cards: &[String] = if key.is_some() { &kept_cards } else { &[] };
+            let projected =
+                project(store, &work, &display.state, &display.actions, &display.events, None, live, cards);
+            Ok(projected.map(|(mut items, cards)| {
+                items.iter_mut().for_each(|item| label_current_speakers(item, &display.continuity));
+                ProjectionUpdate::Page { items, through, key: current, cards }
             }))
         })
         .await?
@@ -303,9 +409,14 @@ fn interruption_saved_changes(
         .any(|action| action_ids.contains(&action.action_id) && action.status == ActionStatus::Committed))
 }
 
+/// A kept tool card's buttons as they are now: its action, then each button's availability and
+/// reason, as the card's projection gives them.
+pub type KeptCard = (String, Vec<(bool, Json)>);
+
 /// The player's projection of a snapshot, after its private tool inputs are projected. `full` is
 /// the snapshot itself when it is a complete one (a display snapshot reads one only for a
-/// Retry's saved changes).
+/// Retry's saved changes). `kept_cards` are the actions of tool cards a page already shows: their
+/// buttons are checked now as a card's are (their actions must be among `actions`).
 fn project(
     store: &AuthorityStore,
     work: &sylvia_store::work::CampaignWork,
@@ -314,7 +425,8 @@ fn project(
     events: &[CanonicalEvent],
     full: Option<CampaignSnapshot>,
     live: Live,
-) -> Result<Vec<PlayerProjection>, ActionError> {
+    kept_cards: &[String],
+) -> Result<(Vec<PlayerProjection>, Vec<KeptCard>), ActionError> {
     let campaign_id = state.campaign_id.as_str();
     let controls_available = live.controls_idle
         && state.writer == WriterRole::Dm
@@ -432,6 +544,14 @@ fn project(
             _ => {}
         }
     }
+    let mut cards = Vec::with_capacity(kept_cards.len());
+    for action_id in kept_cards {
+        let original = by_id.get(action_id.as_str()).copied();
+        cards.push((
+            action_id.clone(),
+            card_control_readiness(store, state, original, &tools, control_scope.as_ref())?,
+        ));
+    }
     if let Some(pending) = store.pending_mechanics_action(campaign_id)? {
         let mut payload = JsonMap::new();
         payload.insert("action_id".into(), pending.action_id.as_str().into());
@@ -516,5 +636,5 @@ fn project(
             attempt_id: Some(interruption.failed_attempt_id.clone()),
         });
     }
-    Ok(projected)
+    Ok((projected, cards))
 }
