@@ -3434,3 +3434,66 @@ test('the GM poll reads again only what a change reaches, and nothing while idle
   h.pending.get(activity.attemptId).resolve({ status: 'completed' });
   await running;
 });
+
+// #1010: at the close of a GM turn the owner presents what the turn committed (the fight map
+// becomes readable) and then, in a second call, gives the session its references to it and the
+// closing narration. A poll between the two must not show the map without the narration that
+// introduces it: the story leads, the panels follow.
+test('the close of a GM turn shows its narration no later than its fight map', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  // What the owner shows: before the close; the map presented but the session not yet given its
+  // references; then both. (Held mechanics read as nothing new to the panels.)
+  let stage = 'before';
+  const narration = 'Steel rings as the wolves close in.';
+  h.state.bridge.session_history_page = async () => ({
+    latest_sequence: stage === 'appended' ? 2 : 1,
+    messages: [
+      { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We attack them.' } },
+      ...(stage === 'appended' ? [{ sequence: 2, message_id: 'reply-1', kind: 'canonical_reference',
+        canonical_sequence: 1, content: { event_type: 'talk', safe_payload: { text: narration } } }] : []),
+    ],
+  });
+  h.state.bridge.player_projection_page = async () => [];
+  h.state.bridge.campaign_panels = async () => stage === 'before'
+    ? { campaign_id: 'campaign', revision: 1, surfaces: [] }
+    : { campaign_id: 'campaign', revision: 2, surfaces: [{ id: 'fight-map', kind: 'map', title: 'Fight', actions: [] }] };
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('We attack them.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+  };
+  // After each poll: the map is never on the page without the narration in the story.
+  const shown = () => ({
+    map: Boolean(h.state.panelProjection?.surfaces?.some((surface) => surface.id === 'fight-map')),
+    narration: String(h.node('chronology').dataset.chronologyHtml || '').includes(narration),
+  });
+  await poll();
+  assert.deepEqual(shown(), { map: false, narration: false });
+  // The fight starts behind the held presentation point: only the history is read again.
+  changes.gated++;
+  changes.held = true;
+  await poll();
+  assert.deepEqual(shown(), { map: false, narration: false });
+  // The close presents it (present_narration) before the references are appended.
+  stage = 'presented';
+  changes.gated++;
+  changes.held = false;
+  await poll();
+  const between = shown();
+  assert.ok(!between.map || between.narration, 'the map shows before the narration that introduces it');
+  // Then the session's references and the narration.
+  stage = 'appended';
+  changes.messages++;
+  await poll();
+  assert.deepEqual(shown(), { map: true, narration: true });
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
