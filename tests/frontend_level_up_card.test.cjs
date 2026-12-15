@@ -10,6 +10,46 @@ runFrontend(sandbox, {
 });
 const { state, levelUpChoice, levelUpDraft, levelUpCardMarkup, withLevelUpCards } = sandbox.window.levelUpTest;
 
+// The Ruleset's card wording, as SRD Lite gives it (srd_advancement_card_labels).
+const LABELS = {
+  class: 'Class',
+  multiclass: 'Multiclass',
+  locked_one: "1 class {name} can't take yet",
+  locked_many: "{count} classes {name} can't take yet",
+  hit_points: 'Hit Points',
+  hit_points_request: 'Hit points',
+  fixed: 'Fixed',
+  roll: 'Roll',
+  roll_note: 'When the level is applied',
+  bonus: 'Con',
+  fixed_request: 'the fixed {fixed} plus Constitution modifier',
+  roll_request: 'roll 1d{die} plus Constitution modifier',
+  subclass: 'Subclass',
+  fighting_style: 'Fighting Style',
+  style_alternative: 'Instead of a style',
+  style_alternative_request: '{option} instead of a style',
+  feat: 'Feat',
+  increase_split: '+{amount} to one ability, or +1 to two.',
+  increase_one: '+{amount} to one ability.',
+  increase_maximum: 'Up to {maximum}.',
+  spells: '{source} spells',
+  cantrips: 'New cantrips',
+  new_spells: 'New spells, up to level {max_level}',
+  spellbook: 'Add to the spellbook',
+  savant: 'Evocation Savant',
+  prepare: 'Newly prepared',
+  swap_cantrip: 'Optional: swap a cantrip',
+  swap_spell: 'Optional: swap a spell',
+  keep_all: 'Keep all',
+  choose: 'Choose',
+  cantrips_request: 'new cantrips',
+  new_spells_request: 'new spells',
+  spellbook_request: 'add to the spellbook',
+  savant_request: 'Evocation Savant spells',
+  prepare_request: 'newly prepared',
+  replace_request: 'replace {from} with {to}',
+};
+
 // A bard's second level as the options tool reads it, with a locked Wizard (the shape the app's
 // own tests use).
 function offer(extra = {}) {
@@ -52,6 +92,8 @@ function offer(extra = {}) {
     next_level: 2,
     blocked: '',
     campaign_revision: 7,
+    constitution_modifier: 1,
+    labels: LABELS,
     abilities: { strength: 8, dexterity: 14, constitution: 13, intelligence: 11, wisdom: 12, charisma: 17 },
     classes: [
       {
@@ -115,7 +157,7 @@ test('the open card shows the Ruleset’s classes, locked classes with their rea
   // The continuing class is chosen to start with; a multiclass option is offered beside it.
   assert.match(html, /class="lu-option selected"[^>]*data-lu-pick="class_id" data-lu-value="bard"/);
   assert.match(html, /data-lu-value="rogue"/);
-  assert.match(html, /1 class Neri Vale can't take yet/);
+  assert.match(html, /1 class Neri Vale can&#39;t take yet/);
   assert.match(html, /Wizard: <span>Needs Intelligence 13\.<\/span>/);
   assert.doesNotMatch(html, /data-lu-value="wizard"/);
   // Fixed is 5 + Con 1 (+6); a roll is 1d8 + 1 when the level is applied.

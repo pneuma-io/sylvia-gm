@@ -1844,8 +1844,19 @@
   // A player character's earned, unapplied level, chosen in the story. Every option comes from the
   // Ruleset (`level_up_offers` on the history page). The card sends only the player's picks as
   // `level_up_choice`; the app checks them and writes the turn, and the engine's own confirmation
-  // follows. Its look lives in app.css under "The level-up card", in one place.
-  const LEVEL_UP_ABILITIES = ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'];
+  // follows. The words the card shows are the Ruleset's too (the offer's `labels`). Its look lives in
+  // app.css under "The level-up card", in one place.
+
+  /**
+   * The Ruleset's wording for `key`, with its `{field}`s filled in; empty when it gives none.
+   * @param {JsonRecord} offer @param {string} key @param {Record<string, unknown>} [fields]
+   */
+  function levelUpWords(offer, key, fields = {}) {
+    const text = offer.labels && typeof offer.labels[key] === 'string' ? offer.labels[key] : '';
+    return text.replace(/\{(\w+)\}/g, (/** @type {string} */ whole, /** @type {string} */ name) =>
+      name in fields ? String(fields[name]) : whole,
+    );
+  }
 
   /** @param {unknown} value @returns {JsonRecord[]} */
   function levelUpList(value) {
@@ -1867,10 +1878,6 @@
   /** @param {number} value */
   function levelUpSigned(value) {
     return value < 0 ? `− ${-value}` : `+ ${value}`;
-  }
-  /** @param {JsonRecord} offer */
-  function levelUpConstitution(offer) {
-    return Math.floor((Number(offer.abilities?.constitution ?? 10) - 10) / 2);
   }
   /** @param {string} sessionId @param {JsonRecord} offer */
   function levelUpDraftKey(sessionId, offer) {
@@ -1986,7 +1993,7 @@
         : null;
       const increases = Object.fromEntries(
         Object.entries(draft.increases).filter(
-          ([ability, value]) => LEVEL_UP_ABILITIES.includes(ability) && Number(value) > 0,
+          ([ability, value]) => levelUpStrings(feat?.increase?.abilities).includes(ability) && Number(value) > 0,
         ),
       );
       if (Object.keys(increases).length) choice.increases = increases;
@@ -2024,6 +2031,8 @@
     const name = String(offer.name || 'This character');
     const classes = levelUpList(offer.classes);
     const level = levelUpClass(offer, draft);
+    const say = (/** @type {string} */ key, /** @type {Record<string, unknown>} */ fields = {}) =>
+      levelUpWords(offer, key, fields);
     /** @type {string[]} */
     const sections = [];
     let complete = true;
@@ -2098,14 +2107,14 @@
           String(item.id),
           item.id === draft.class_id,
           `${item.name} ${item.class_level}`,
-          item.multiclass ? 'Multiclass' : levelUpStrings(item.features).join(' · '),
+          item.multiclass ? say('multiclass') : levelUpStrings(item.features).join(' · '),
           item.hit_die ? `d${item.hit_die}` : '',
         ),
       )
       .join('');
     const lockedMarkup = locked.length
       ? `<details class="lu-locked" data-disclosure-key="${escapeHtml(`level-up-locked-${offer.character}`)}">` +
-        `<summary>${locked.length} ${locked.length === 1 ? 'class' : 'classes'} ${escapeHtml(name)} can't take yet</summary><ul>` +
+        `<summary>${escapeHtml(say(locked.length === 1 ? 'locked_one' : 'locked_many', { count: locked.length, name }))}</summary><ul>` +
         locked
           .map(
             (item) => `<li>${escapeHtml(item.name)}: <span>${escapeHtml(item.reason || 'Not available')}</span></li>`,
@@ -2113,30 +2122,30 @@
           .join('') +
         '</ul></details>'
       : '';
-    section('Class', Boolean(level), `<div class="lu-options">${classOptions}</div>${lockedMarkup}`);
+    section(say('class'), Boolean(level), `<div class="lu-options">${classOptions}</div>${lockedMarkup}`);
     if (!level) return { sections, complete: false };
 
-    // Hit Points: the fixed gain, or a roll the engine makes when the level is applied.
-    const constitution = levelUpConstitution(offer);
+    // The gain at this level: fixed, or a roll the engine makes when the level is applied.
+    const constitution = Number(offer.constitution_modifier || 0);
     const fixed = Number(level.hp_fixed || 0);
     section(
-      'Hit Points',
+      say('hit_points'),
       true,
       '<div class="lu-options">' +
         option(
           'hp_method',
           'fixed',
           draft.hp_method !== 'roll',
-          'Fixed',
-          `${fixed} ${levelUpSigned(constitution).replace(' ', ' Con ')}`,
+          say('fixed'),
+          `${fixed} ${levelUpSigned(constitution).replace(' ', ` ${say('bonus')} `)}`,
           `+${Math.max(1, fixed + constitution)}`,
         ) +
         option(
           'hp_method',
           'roll',
           draft.hp_method === 'roll',
-          'Roll',
-          'When the level is applied',
+          say('roll'),
+          say('roll_note'),
           `1d${level.hit_die} ${levelUpSigned(constitution)}`,
         ) +
         '</div>',
@@ -2145,7 +2154,7 @@
     const subclasses = levelUpList(level.subclasses);
     if (subclasses.length) {
       section(
-        'Subclass',
+        say('subclass'),
         subclasses.some((item) => item.id === draft.subclass),
         `<div class="lu-options">${subclasses
           .map((item) => option('subclass', String(item.id), item.id === draft.subclass, String(item.name), '', ''))
@@ -2172,7 +2181,7 @@
               alternative,
               draft.fighting_style === alternative,
               levelUpTitle(alternative),
-              'Instead of a style',
+              say('style_alternative'),
               '',
             )
           : '') +
@@ -2180,7 +2189,7 @@
       const done =
         styles.some((item) => item.id === draft.fighting_style) ||
         (Boolean(alternative) && draft.fighting_style === alternative);
-      section('Fighting Style', done, body);
+      section(say('fighting_style'), done, body);
     }
 
     const feats = levelUpList(level.feats);
@@ -2193,9 +2202,9 @@
         const allowed = levelUpStrings(rule.abilities);
         body +=
           `<p class="lu-note">${escapeHtml(
-            rule.split ? `+${amount} to one ability, or +1 to two.` : `+${amount} to one ability.`,
-          )} Up to ${escapeHtml(rule.maximum || 20)}.</p><div class="lu-chips">` +
-          LEVEL_UP_ABILITIES.filter((ability) => allowed.includes(ability))
+            `${say(rule.split ? 'increase_split' : 'increase_one', { amount })} ${say('increase_maximum', { maximum: rule.maximum })}`,
+          )}</p><div class="lu-chips">` +
+          allowed
             .map((ability) => {
               const raised = Number(draft.increases[ability] || 0);
               const score = Number(offer.abilities?.[ability] ?? 0);
@@ -2208,7 +2217,7 @@
             .join('') +
           '</div>';
       }
-      section('Feat', Boolean(feat) && levelUpIncreasesDone(offer, level, feat || {}, draft), body);
+      section(say('feat'), Boolean(feat) && levelUpIncreasesDone(offer, level, feat || {}, draft), body);
       if (feat) descriptorSections('feat_choices', levelUpList(feat.choices), draft.feat_choices);
     }
 
@@ -2217,7 +2226,7 @@
     for (const source of levelUpSources(level, draft)) {
       const id = String(source.source);
       const picks = draft.spells[id] || {};
-      const label = `${source.name || levelUpTitle(id)} spells`;
+      const label = say('spells', { source: source.name || levelUpTitle(id) });
       /** @type {string[]} */
       const parts = [];
       let wanted = 0;
@@ -2232,21 +2241,21 @@
           `<p class="lu-note">${escapeHtml(title)}: choose ${count}.</p>${chips(`spells:${id}:${key}`, options, picked, count)}`,
         );
       };
-      group('cantrips', 'New cantrips', levelUpList(source.cantrip_options), Number(source.cantrips || 0));
+      group('cantrips', say('cantrips'), levelUpList(source.cantrip_options), Number(source.cantrips || 0));
       if (source.book === true) {
         const options = levelUpList(source.spell_options);
-        group('spellbook', 'Add to the spellbook', options, Number(source.spellbook || 0));
+        group('spellbook', say('spellbook'), options, Number(source.spellbook || 0));
         group(
           'savant',
-          'Evocation Savant',
+          say('savant'),
           options.filter((item) => item.school === 'evocation'),
           Number(source.savant || 0),
         );
-        group('prepare', 'Newly prepared', levelUpPreparable(source, picks), Number(source.spells || 0));
+        group('prepare', say('prepare'), levelUpPreparable(source, picks), Number(source.spells || 0));
       } else {
         group(
           'spells',
-          `New spells, up to level ${source.max_level || 1}`,
+          say('new_spells', { max_level: source.max_level || 1 }),
           levelUpList(source.spell_options),
           Number(source.spells || 0),
         );
@@ -2264,7 +2273,7 @@
           /** @type {[string, string][]} */ items,
           /** @type {string} */ empty,
         ) =>
-          `<select class="lu-select" data-lu-swap="${escapeHtml(`${id}:${kind}:${end}`)}" aria-label="${escapeHtml(`Swap a ${kind}: ${end}`)}">` +
+          `<select class="lu-select" data-lu-swap="${escapeHtml(`${id}:${kind}:${end}`)}" aria-label="${escapeHtml(`${say(`swap_${kind}`)}: ${end}`)}">` +
           `<option value="">${escapeHtml(empty)}</option>` +
           items
             .map(
@@ -2274,17 +2283,17 @@
             .join('') +
           '</select>';
         parts.push(
-          `<div class="lu-swap"><span>Optional: swap a ${kind}</span>` +
+          `<div class="lu-swap"><span>${escapeHtml(say(`swap_${kind}`))}</span>` +
             select(
               'from',
               known.map((item) => [item, knownNames.get(item) || levelUpTitle(item)]),
-              'Keep all',
+              say('keep_all'),
             ) +
             '<span aria-hidden="true">→</span>' +
             select(
               'to',
               options.map((item) => [String(item.id), String(item.name || levelUpTitle(item.id))]),
-              'Choose',
+              say('choose'),
             ) +
             '</div>',
         );

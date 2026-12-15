@@ -8,6 +8,46 @@ const { chromium } = require('playwright');
 const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { section } = require('./frontend_sources.cjs');
 
+// The Ruleset's card wording, as SRD Lite gives it (srd_advancement_card_labels).
+const LABELS = {
+  class: 'Class',
+  multiclass: 'Multiclass',
+  locked_one: "1 class {name} can't take yet",
+  locked_many: "{count} classes {name} can't take yet",
+  hit_points: 'Hit Points',
+  hit_points_request: 'Hit points',
+  fixed: 'Fixed',
+  roll: 'Roll',
+  roll_note: 'When the level is applied',
+  bonus: 'Con',
+  fixed_request: 'the fixed {fixed} plus Constitution modifier',
+  roll_request: 'roll 1d{die} plus Constitution modifier',
+  subclass: 'Subclass',
+  fighting_style: 'Fighting Style',
+  style_alternative: 'Instead of a style',
+  style_alternative_request: '{option} instead of a style',
+  feat: 'Feat',
+  increase_split: '+{amount} to one ability, or +1 to two.',
+  increase_one: '+{amount} to one ability.',
+  increase_maximum: 'Up to {maximum}.',
+  spells: '{source} spells',
+  cantrips: 'New cantrips',
+  new_spells: 'New spells, up to level {max_level}',
+  spellbook: 'Add to the spellbook',
+  savant: 'Evocation Savant',
+  prepare: 'Newly prepared',
+  swap_cantrip: 'Optional: swap a cantrip',
+  swap_spell: 'Optional: swap a spell',
+  keep_all: 'Keep all',
+  choose: 'Choose',
+  cantrips_request: 'new cantrips',
+  new_spells_request: 'new spells',
+  spellbook_request: 'add to the spellbook',
+  savant_request: 'Evocation Savant spells',
+  prepare_request: 'newly prepared',
+  replace_request: 'replace {from} with {to}',
+};
+
 // The options tool's read of a bard's second level, with a multiclass open and two locked.
 const OFFER = {
   character: 'neri',
@@ -16,6 +56,8 @@ const OFFER = {
   next_level: 2,
   blocked: '',
   campaign_revision: 7,
+  constitution_modifier: 1,
+  labels: LABELS,
   abilities: { strength: 8, dexterity: 14, constitution: 13, intelligence: 11, wisdom: 12, charisma: 17 },
   classes: [
     {
@@ -238,7 +280,7 @@ test('the player chooses the level on the card and sends only the picks', { time
     // A card scrolled past offers a jump back to it.
     await desktop.evaluate(() => {
       const filler = Array.from(
-        { length: 14 },
+        { length: 40 },
         (_, index) =>
           `<div class="story-card talk"><div class="story-text"><p>The road goes on, scene ${index + 1}.</p></div></div>`,
       ).join('');

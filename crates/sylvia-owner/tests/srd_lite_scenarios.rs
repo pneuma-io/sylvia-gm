@@ -4114,12 +4114,15 @@ fn a_monster_attack_card_shows_the_target_ac() {
             json!({"sides": 4, "value": 3}),
             json!({"sides": 4, "value": 2}),
         ],
-        json!([card_summary(5, json!([
+        json!([card_summary(
+            5,
+            json!([
             {"label": "Outcome", "value": "Hit", "emphasis": false},
             {"label": "Damage", "value": "Damage 7.", "emphasis": false},
             {"label": "Attack roll", "value": "hit", "emphasis": false,
              "equation": {"die_sides": 20, "roll": 14, "modifier": 4, "total": 18}},
-            {"label": "Target AC", "value": 13, "emphasis": false}]))]),
+            {"label": "Target AC", "value": 13, "emphasis": false}])
+        )]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

@@ -178,14 +178,26 @@ pub fn choice_text(offer: &JsonMap, choice: &JsonMap) -> Result<String, String> 
         return Err(format!("{} isn't open to {name}: {}", text_of(class, "name"), text_of(class, "reason")));
     }
     let mut lines = vec![format!("Level-up choices for {name}, character level {next_level}:",)];
-    lines.push(format!("- Class: {} {}", text_of(class, "name"), number(class, "class_level")));
-    let die = number(class, "hit_die");
+    let say = |key: &str, default: &str, fields: &[(&str, String)]| wording(offer, key, default, fields);
+    lines.push(format!(
+        "- {}: {} {}",
+        say("class", "Class", &[]),
+        text_of(class, "name"),
+        number(class, "class_level")
+    ));
+    let die = number(class, "hit_die").to_string();
+    let fixed = number(class, "hp_fixed").to_string();
+    let hit_points = say("hit_points_request", "Hit points", &[]);
     lines.push(match choice.get("hp_method").and_then(Json::as_str) {
-        Some("fixed") => {
-            format!("- Hit points: the fixed {} plus Constitution modifier", number(class, "hp_fixed"))
-        }
-        Some("roll") => format!("- Hit points: roll 1d{die} plus Constitution modifier"),
-        _ => return Err("Choose fixed or rolled hit points".into()),
+        Some("fixed") => format!(
+            "- {hit_points}: {}",
+            say("fixed_request", "the fixed {fixed} plus Constitution modifier", &[("fixed", fixed)])
+        ),
+        Some("roll") => format!(
+            "- {hit_points}: {}",
+            say("roll_request", "roll 1d{die} plus Constitution modifier", &[("die", die)])
+        ),
+        _ => return Err(format!("Choose the {} gain", hit_points.to_lowercase())),
     });
 
     // Subclass.
@@ -200,7 +212,7 @@ pub fn choice_text(offer: &JsonMap, choice: &JsonMap) -> Result<String, String> 
             let Some(found) = subclasses.iter().find(|item| text_of(item, "id") == id) else {
                 return Err("Choose one of the card's subclasses".into());
             };
-            lines.push(format!("- Subclass: {}", text_of(found, "name")));
+            lines.push(format!("- {}: {}", say("subclass", "Subclass", &[]), text_of(found, "name")));
             chosen_subclass = Some(*found);
         }
     }
@@ -219,14 +231,26 @@ pub fn choice_text(offer: &JsonMap, choice: &JsonMap) -> Result<String, String> 
         (Some(style), Some(id)) => {
             let alternative = text_of(style, "alternative");
             if !alternative.is_empty() && id == alternative {
-                lines.push(format!("- Fighting Style: {} instead of a style", title(&alternative)));
+                lines.push(format!(
+                    "- {}: {}",
+                    say("fighting_style", "Fighting Style", &[]),
+                    say(
+                        "style_alternative_request",
+                        "{option} instead of a style",
+                        &[("option", title(&alternative))]
+                    )
+                ));
                 alternative_chosen = Some(alternative);
             } else {
                 let options = objects(style.get("options"));
                 let Some(found) = options.iter().find(|item| text_of(item, "id") == id) else {
                     return Err("Choose one of the card's Fighting Styles".into());
                 };
-                lines.push(format!("- Fighting Style: {}", text_of(found, "name")));
+                lines.push(format!(
+                    "- {}: {}",
+                    say("fighting_style", "Fighting Style", &[]),
+                    text_of(found, "name")
+                ));
             }
         }
     }
@@ -251,7 +275,7 @@ pub fn choice_text(offer: &JsonMap, choice: &JsonMap) -> Result<String, String> 
             };
             let budget = number(class, "ability_budget");
             let increase_text = increase_text(offer, found, increases, budget)?;
-            let mut line = format!("- Feat: {}", text_of(found, "name"));
+            let mut line = format!("- {}: {}", say("feat", "Feat", &[]), text_of(found, "name"));
             if !increase_text.is_empty() {
                 line.push_str(&format!(" ({increase_text})"));
             }
@@ -297,7 +321,7 @@ pub fn choice_text(offer: &JsonMap, choice: &JsonMap) -> Result<String, String> 
         answered.insert(id.clone());
         let empty = JsonMap::new();
         let answer = answer.copied().unwrap_or(&empty);
-        if let Some(line) = spell_line(source, answer)? {
+        if let Some(line) = spell_line(offer, source, answer)? {
             lines.push(line);
         }
     }
@@ -368,7 +392,7 @@ fn increase_text(
 
 /// A source's spell line, checking each pick against its options and counts; `None` when the
 /// source asks nothing.
-fn spell_line(source: &JsonMap, answer: &JsonMap) -> Result<Option<String>, String> {
+fn spell_line(offer: &JsonMap, source: &JsonMap, answer: &JsonMap) -> Result<Option<String>, String> {
     const KEYS: [&str; 7] = ["source", "cantrips", "spells", "spellbook", "savant", "prepare", "replace"];
     if let Some(key) = answer.keys().find(|key| !KEYS.contains(&key.as_str())) {
         return Err(format!("The level-up card sent an unknown spell field '{key}'"));
@@ -400,18 +424,24 @@ fn spell_line(source: &JsonMap, answer: &JsonMap) -> Result<Option<String>, Stri
     let mut parts = Vec::new();
     let cantrips = pick("cantrips", &cantrip_options, number(source, "cantrips"), "new cantrips")?;
     if !cantrips.is_empty() {
-        parts.push(format!("new cantrips {}", cantrips.join(", ")));
+        parts.push(format!(
+            "{} {}",
+            wording(offer, "cantrips_request", "new cantrips", &[]),
+            cantrips.join(", ")
+        ));
     }
     if book {
         let spellbook = pick("spellbook", &spell_options, number(source, "spellbook"), "spellbook spells")?;
         if !spellbook.is_empty() {
-            parts.push(format!("add to the spellbook {}", spellbook.join(", ")));
+            let words = wording(offer, "spellbook_request", "add to the spellbook", &[]);
+            parts.push(format!("{words} {}", spellbook.join(", ")));
         }
         let evocations: Vec<&JsonMap> =
             spell_options.iter().copied().filter(|item| text_of(item, "school") == "evocation").collect();
         let savant = pick("savant", &evocations, number(source, "savant"), "Evocation Savant spells")?;
         if !savant.is_empty() {
-            parts.push(format!("Evocation Savant spells {}", savant.join(", ")));
+            let words = wording(offer, "savant_request", "Evocation Savant spells", &[]);
+            parts.push(format!("{words} {}", savant.join(", ")));
         }
         if strings(answer.get("spellbook")).iter().any(|id| strings(answer.get("savant")).contains(id)) {
             return Err(format!("Choose different spellbook and Evocation Savant spells for {label}"));
@@ -425,12 +455,14 @@ fn spell_line(source: &JsonMap, answer: &JsonMap) -> Result<Option<String>, Stri
         }
         let prepared = pick("prepare", &preparable, number(source, "spells"), "spells to prepare")?;
         if !prepared.is_empty() {
-            parts.push(format!("newly prepared {}", prepared.join(", ")));
+            let words = wording(offer, "prepare_request", "newly prepared", &[]);
+            parts.push(format!("{words} {}", prepared.join(", ")));
         }
     } else {
         let spells = pick("spells", &spell_options, number(source, "spells"), "new spells")?;
         if !spells.is_empty() {
-            parts.push(format!("new spells {}", spells.join(", ")));
+            let words = wording(offer, "new_spells_request", "new spells", &[]);
+            parts.push(format!("{words} {}", spells.join(", ")));
         }
     }
     // Optional replacements, within the level's allowance.
@@ -464,7 +496,13 @@ fn spell_line(source: &JsonMap, answer: &JsonMap) -> Result<Option<String>, Stri
             .into_iter()
             .find(|item| text_of(item, "id") == from)
             .map_or_else(|| title(&from), |item| text_of(item, "name"));
-        parts.push(format!("replace {from_name} with {}", text_of(options, "name")));
+        let to_name = text_of(options, "name");
+        parts.push(wording(
+            offer,
+            "replace_request",
+            "replace {from} with {to}",
+            &[("from", from_name), ("to", to_name)],
+        ));
     }
     if cantrip_swaps > number(source, "cantrip_swaps") || spell_swaps > number(source, "spell_swaps") {
         return Err(format!("{label} can't replace that many spells at this level"));
@@ -472,7 +510,8 @@ fn spell_line(source: &JsonMap, answer: &JsonMap) -> Result<Option<String>, Stri
     if parts.is_empty() {
         return Ok(None);
     }
-    Ok(Some(format!("- {label} spells: {}", parts.join("; "))))
+    let heading = wording(offer, "spells", "{source} spells", &[("source", label)]);
+    Ok(Some(format!("- {heading}: {}", parts.join("; "))))
 }
 
 /// The answers to a set of choices: each choice ID with its picks (option IDs, or text).
@@ -545,6 +584,22 @@ fn descriptor_lines(
         }
     }
     Ok(lines)
+}
+
+/// The Ruleset's wording for `key` from the offer's `labels`, its `{field}`s filled in; `default`
+/// when the Ruleset gives none.
+fn wording(offer: &JsonMap, key: &str, default: &str, fields: &[(&str, String)]) -> String {
+    let labels = offer.get("labels").and_then(Json::as_object);
+    let mut text = labels
+        .and_then(|labels| labels.get(key))
+        .and_then(Json::as_str)
+        .filter(|text| !text.trim().is_empty())
+        .unwrap_or(default)
+        .to_owned();
+    for (field, value) in fields {
+        text = text.replace(&format!("{{{field}}}"), value);
+    }
+    text
 }
 
 fn objects(value: Option<&Json>) -> Vec<&JsonMap> {

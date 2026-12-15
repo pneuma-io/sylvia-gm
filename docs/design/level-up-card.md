@@ -113,6 +113,13 @@ The card is one family with the other story cards. It uses today's story tokens 
 are also #1015's tokens. Its whole look is one block in `app.css`, "The level-up card", whose custom
 properties at the top restyle it, so it can follow #1015 once that lands.
 
+### Wording
+
+The page holds no rules vocabulary (the frontend's product rule). Every word the card shows for a
+section, such as "Hit Points", "Fighting Style" or "New cantrips", comes from the offer's `labels`,
+which SRD Lite defines in `srd_advancement_card_labels`, with `{name}`-style fields the page fills
+in. The app writes the OOC request from the same labels.
+
 ## Where the options come from
 
 The options come from the Ruleset. None are written into the page.

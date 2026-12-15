@@ -12441,6 +12441,43 @@ definitions:
     - charisma
     wizard:
     - intelligence
+  srd_advancement_card_labels:
+    class: Class
+    multiclass: Multiclass
+    locked_one: 1 class {name} can't take yet
+    locked_many: '{count} classes {name} can''t take yet'
+    hit_points: Hit Points
+    hit_points_request: Hit points
+    fixed: Fixed
+    roll: Roll
+    roll_note: When the level is applied
+    bonus: Con
+    fixed_request: the fixed {fixed} plus Constitution modifier
+    roll_request: roll 1d{die} plus Constitution modifier
+    subclass: Subclass
+    fighting_style: Fighting Style
+    style_alternative: Instead of a style
+    style_alternative_request: '{option} instead of a style'
+    feat: Feat
+    increase_split: +{amount} to one ability, or +1 to two.
+    increase_one: +{amount} to one ability.
+    increase_maximum: Up to {maximum}.
+    spells: '{source} spells'
+    cantrips: New cantrips
+    new_spells: New spells, up to level {max_level}
+    spellbook: Add to the spellbook
+    savant: Evocation Savant
+    prepare: Newly prepared
+    swap_cantrip: 'Optional: swap a cantrip'
+    swap_spell: 'Optional: swap a spell'
+    keep_all: Keep all
+    choose: Choose
+    cantrips_request: new cantrips
+    new_spells_request: new spells
+    spellbook_request: add to the spellbook
+    savant_request: Evocation Savant spells
+    prepare_request: newly prepared
+    replace_request: replace {from} with {to}
   srd_advancement_classes:
   - barbarian
   - bard
@@ -39869,6 +39906,7 @@ tools:
           abilities: _ao_character.abilities
           constitution_modifier: _ao_constitution
           classes: _ao_classes
+          labels: definitions.srd_advancement_card_labels
     metadata:
       category: internal
       visible_to_player: false
