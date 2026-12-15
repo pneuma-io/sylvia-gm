@@ -989,13 +989,11 @@ pub async fn reconcile_tool_batch(
             continue;
         }
         let campaign_id = state.locals.campaign_id.clone();
-        let snapshot = adapter.turn_owner()?.snapshot(&campaign_id).await?;
-        state.locals.snapshot = Some(snapshot);
         let action_id = entry(&state.locals.mechanics_action_ids, &assembly.call_id)?.clone();
-        let snapshot = chosen(&state.locals.snapshot, "snapshot")?;
+        let (head, action_events) =
+            adapter.turn_owner()?.campaign_action_events(&campaign_id, &action_id).await?;
         let latest = |kinds: &[CanonicalEventType]| {
-            snapshot
-                .events
+            action_events
                 .iter()
                 .rev()
                 .find(|event| {
@@ -1014,8 +1012,8 @@ pub async fn reconcile_tool_batch(
             .with_error_type("CommandRejected")
             .into());
         };
-        let revision = snapshot.state.revision;
-        let snapshot_state = snapshot.state.state.clone();
+        let revision = head.state.revision;
+        let snapshot_state = head.state.state.clone();
         let committed = terminal_event.event_type == CanonicalEventType::ActionCommitted;
         if committed {
             round_has_any_commit = true;

@@ -7,7 +7,7 @@ use indexmap::{IndexMap, IndexSet};
 use sylvia_app::actor_decisions::ActorDecisionRequest;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
-    CampaignHead, CampaignSnapshot, ModelDecisionBoundary, ModelToolBehavior, Participant,
+    CampaignHead, ModelDecisionBoundary, ModelToolBehavior, Participant,
 };
 use sylvia_domain::session::SessionMessage;
 
@@ -164,7 +164,6 @@ pub struct TurnLocals {
     pub selected_raw_blocks: Option<Vec<JsonMap>>,
     pub sequence_narration_facts: Vec<JsonMap>,
     pub settled_narration: Option<String>,
-    pub snapshot: Option<CampaignSnapshot>,
     pub tools: Vec<JsonMap>,
     pub unsupported_speakers: bool,
     pub update: JsonMap,

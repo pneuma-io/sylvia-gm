@@ -20,7 +20,7 @@ use sylvia_domain::package_library::{
     canonical_json_bytes, parse_campaign_setting_knowledge_bytes, StatePredicate,
     CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
 };
-use sylvia_domain::session::{SessionContext, SessionStatus};
+use sylvia_domain::session::{SessionContext, SessionRecord, SessionStatus};
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
@@ -307,17 +307,43 @@ fn materialize_tool(
     Ok(Some(tool))
 }
 
-/// One active campaign-bound DM session.
-pub(super) fn active_dm_context(store: &AuthorityStore, session_id: &str) -> StoreResult<SessionContext> {
-    let context = store.session_context(session_id)?;
-    let session = &context.session;
+/// Refused unless the session is an active campaign-bound DM session.
+fn require_active_dm(session: &SessionRecord) -> StoreResult<()> {
     if session.role() != WriterRole::Dm
         || session.fields().status != SessionStatus::Active
         || session.campaign_id().is_none()
     {
         return Err(rejected("Campaign narrative state requires an active DM session"));
     }
+    Ok(())
+}
+
+/// One active campaign-bound DM session.
+pub(super) fn active_dm_context(store: &AuthorityStore, session_id: &str) -> StoreResult<SessionContext> {
+    let context = store.session_context(session_id)?;
+    require_active_dm(&context.session)?;
     Ok(context)
+}
+
+/// One active campaign-bound DM session, without its messages: [`active_dm_context`]'s session,
+/// for the readers that use only the session.
+pub(super) fn active_dm_session(store: &AuthorityStore, session_id: &str) -> StoreResult<SessionRecord> {
+    let session = store.session_record(session_id)?;
+    require_active_dm(&session)?;
+    Ok(session)
+}
+
+/// The campaign's accepted structured plan, empty when there is no accepted one.
+fn accepted_structured_plan(store: &AuthorityStore, session: &SessionRecord) -> StoreResult<JsonMap> {
+    let campaign_id = session.campaign_id().expect("an active DM session has a campaign");
+    let Some(accepted) = store.accepted_campaign_plan(campaign_id)? else {
+        return Ok(JsonMap::new());
+    };
+    match accepted.content().get("campaign_plan") {
+        None => Ok(JsonMap::new()),
+        Some(Json::Object(plan)) => Ok(plan.clone()),
+        Some(_) => Err(rejected("Campaign narrative state requires a structured plan")),
+    }
 }
 
 /// The DM context and its structured plan, empty when there is no accepted one.
@@ -326,15 +352,19 @@ pub(super) fn optional_dm_structured_plan(
     session_id: &str,
 ) -> StoreResult<(SessionContext, JsonMap)> {
     let context = active_dm_context(store, session_id)?;
-    let campaign_id = context.session.campaign_id().expect("an active DM session has a campaign").to_owned();
-    let Some(accepted) = store.accepted_campaign_plan(&campaign_id)? else {
-        return Ok((context, JsonMap::new()));
-    };
-    match accepted.content().get("campaign_plan") {
-        None => Ok((context, JsonMap::new())),
-        Some(Json::Object(plan)) => Ok((context, plan.clone())),
-        Some(_) => Err(rejected("Campaign narrative state requires a structured plan")),
-    }
+    let plan = accepted_structured_plan(store, &context.session)?;
+    Ok((context, plan))
+}
+
+/// [`optional_dm_structured_plan`] without the session's messages, for the readers that use only
+/// the session.
+pub(super) fn optional_dm_session_plan(
+    store: &AuthorityStore,
+    session_id: &str,
+) -> StoreResult<(SessionRecord, JsonMap)> {
+    let session = active_dm_session(store, session_id)?;
+    let plan = accepted_structured_plan(store, &session)?;
+    Ok((session, plan))
 }
 
 /// Membership in a set of JSON identities, compared by value.
@@ -582,9 +612,8 @@ pub async fn campaign_knowledge_catalog(store: &StoreHandle, session_id: &str) -
     let id = session_id.to_owned();
     store
         .call(move |store| {
-            let (context, plan) = optional_dm_structured_plan(store, &id)?;
-            let campaign_id =
-                context.session.campaign_id().expect("an active DM session has a campaign").to_owned();
+            let (session, plan) = optional_dm_session_plan(store, &id)?;
+            let campaign_id = session.campaign_id().expect("an active DM session has a campaign").to_owned();
             knowledge_catalog(store, &campaign_id, &plan)
         })
         .await

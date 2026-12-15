@@ -812,6 +812,95 @@ impl AuthorityStore {
         result
     }
 
+    /// The session without its messages: [`AuthorityStore::session_context`]'s `session`, refused
+    /// as that read refuses a missing session.
+    pub fn session_record(&self, session_id: &str) -> StoreResult<SessionRecord> {
+        self.ensure_session_schema()?;
+        let connection = self.connect()?;
+        read_session(&connection, session_id)
+    }
+
+    /// The session and its latest evidence message whose content `kind` is `content_kind` (and
+    /// whose `sequence_id` is the given one, when one is given), in one transaction: the message a
+    /// backwards scan of [`AuthorityStore::session_context`]'s messages finds first, read without
+    /// decoding the others.
+    pub fn latest_session_evidence(
+        &self,
+        session_id: &str,
+        content_kind: &str,
+        sequence_id: Option<&str>,
+    ) -> StoreResult<(SessionRecord, Option<SessionMessage>)> {
+        self.ensure_session_schema()?;
+        let connection = self.connect()?;
+        connection.execute_batch("BEGIN")?;
+        let result = (|| {
+            let session = read_session(&connection, session_id)?;
+            let table = message_table(&session);
+            let (columns, rows) = match sequence_id {
+                None => named_rows(
+                    &connection,
+                    &format!(
+                        "SELECT * FROM {table} WHERE session_id = ? AND kind = 'evidence' \
+                         AND json_type(content_json, '$.kind') = 'text' \
+                         AND json_extract(content_json, '$.kind') = ? ORDER BY sequence DESC LIMIT 1"
+                    ),
+                    &[&session_id, &content_kind],
+                )?,
+                Some(sequence_id) => named_rows(
+                    &connection,
+                    &format!(
+                        "SELECT * FROM {table} WHERE session_id = ? AND kind = 'evidence' \
+                         AND json_type(content_json, '$.kind') = 'text' \
+                         AND json_extract(content_json, '$.kind') = ? \
+                         AND json_type(content_json, '$.sequence_id') = 'text' \
+                         AND json_extract(content_json, '$.sequence_id') = ? ORDER BY sequence DESC LIMIT 1"
+                    ),
+                    &[&session_id, &content_kind, &sequence_id],
+                )?,
+            };
+            let message = rows
+                .into_iter()
+                .next()
+                .map(|values| message_from_row(&Named { columns: &columns, values }))
+                .transpose()?;
+            Ok((session, message))
+        })();
+        let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
+        result
+    }
+
+    /// The session's evidence messages whose content `kind` is one of `content_kinds`, in sequence
+    /// order: those of [`AuthorityStore::session_context`]'s messages, read without decoding the
+    /// others.
+    pub fn session_evidence_of_kinds(
+        &self,
+        session_id: &str,
+        content_kinds: &[&str],
+    ) -> StoreResult<Vec<SessionMessage>> {
+        self.ensure_session_schema()?;
+        let connection = self.connect()?;
+        connection.execute_batch("BEGIN")?;
+        let result = (|| -> StoreResult<Vec<SessionMessage>> {
+            let session = read_session(&connection, session_id)?;
+            let kinds = Json::Array(content_kinds.iter().map(|kind| Json::from(*kind)).collect());
+            let kinds = sylvia_base::json::dumps(&kinds, sylvia_base::json::Dump::DEFAULT);
+            let (columns, rows) = named_rows(
+                &connection,
+                &format!(
+                    "SELECT * FROM {} WHERE session_id = ? AND kind = 'evidence' \
+                     AND json_type(content_json, '$.kind') = 'text' \
+                     AND json_extract(content_json, '$.kind') IN (SELECT value FROM json_each(?)) \
+                     ORDER BY sequence",
+                    message_table(&session)
+                ),
+                &[&session_id, &kinds],
+            )?;
+            rows.into_iter().map(|values| message_from_row(&Named { columns: &columns, values })).collect()
+        })();
+        let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
+        result
+    }
+
     pub fn update_agent_session_status(
         &self,
         session_id: &str,
