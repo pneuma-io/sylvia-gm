@@ -35,10 +35,23 @@ the engine checks it and asks the player to confirm. Equipment is different: eve
 So we have two ways in, with one way through.
 
 1. **From the card.** The player makes the choices in the level-up card and presses **Send to
-   Sylvia**. That sends one player turn whose out-of-character part the app writes from the
-   selections, for example: "Level up Wren to level 2: Bard 2; fixed Hit Points; new spell: Healing
-   Word; Expertise: Performance and Persuasion." It's shown in the story as the player's own OOC
-   message. Sylvia applies exactly those choices with `level_up_srd_character`, the engine's
+   Sylvia**. The page sends the selections as `level_up_choice` with an otherwise empty player
+   turn. The app checks them against the same offers the card showed and writes the turn's
+   out-of-character part from them, for example:
+
+   ```text
+   Level-up choices for Neri Vale, character level 2:
+   - Class: Bard 2
+   - Hit points: the fixed 5 plus Constitution modifier
+   - Expertise: Performance, Persuasion
+   - Bard spells: new spells Bane
+   Apply exactly these choices for this level.
+   ```
+
+   The page never writes the text, so a changed page can't send Sylvia anything but checked
+   choices. A choice the offers don't allow (a locked class, a spell not on the card, a missing pick,
+   a card from before the level was applied) is refused before the turn starts, with the reason. The
+   text is shown in the story as the player's own OOC message. Sylvia applies exactly those choices with `level_up_srd_character`, the engine's
    confirmation card appears, and the player picks Apply.
 2. **From chat.** The player writes "put it in bard, take Healing Word". Sylvia applies those choices
    through the same operation, and the same confirmation card appears.
@@ -108,8 +121,19 @@ The options come from the Ruleset. None are written into the page.
 - **The options:** a new internal SRD Lite runtime tool, `read_srd_advancement_options`. It's like
   the other internal helpers, such as `validate_srd_level_spell_changes`. It isn't in the package's
   tool list, so the model never sees it and the tool listing doesn't change. It writes nothing. The
-  app runs it as an isolated dry run on a copy of the campaign state (`PackageMechanic::run`, the
-  path the action guarantees use for their dry runs) and reads its result. It isn't a
+  Ruleset names it in its decision boundary, beside `preparation`:
+
+  ```yaml
+  advancement:
+    options: read_srd_advancement_options
+    intent: level_up_srd_character
+    actor_parameter: character
+  ```
+
+  so the app holds no SRD tool names. The engine's schema check accepts exactly these three fields.
+  The app runs the tool for each player character as an isolated dry run on a copy of the campaign
+  state (`PackageMechanic::run`, the path the action guarantees use for their dry runs), with the
+  character and the campaign's entity states, and reads its result. It isn't a
   participant-artifact program, because adding a section there would change the participant schema
   hash that characters are bound to. For one character it returns, per class:
   - eligible, or the reason it isn't;
@@ -122,23 +146,26 @@ The options come from the Ruleset. None are written into the page.
   - the feature choices.
 - **The data behind it:**
   - `srd_advancement_class_levels` is a shared table with one row per class and class level, holding
-    the feat slot and its ability budget, the subclass level and the Fighting Style grant.
+    the features gained, the feat slot and its ability budget, the subclass level, the Fighting
+    Style grant and the level's feature choices (Expertise, Weapon Mastery, invocations and so on).
     `level_up_srd_character` reads it in place of the gates it writes inline today, so the program
     and the operation can't drift. It's shaped for #1017: that issue adds the features and resource
     maxima to the same rows rather than replacing the table.
-  - `srd_advancement_feature_choices` lists the choice-bearing features.
+  - `srd_advancement_subclasses`, `srd_advancement_feats` (with their prerequisites and ability
+    increases) and `srd_advancement_option_sets` (the weapon, invocation, Metamagic and skill lists
+    the choices draw from) hold the rest of the choices.
   - The spells come from the existing `definitions.spell_grants` (each source's counts, replacements
-    and maximum level per class level) and `definitions.spell_casting` (each spell's classes and
-    level).
+    and maximum level per class level), `srd_advancement_spell_sources` (which grant each class level
+    uses, including choice-dependent ones such as Thaumaturge and Blessed Warrior) and
+    `srd_advancement_spell_lists` (each class list by spell level, sorted by name).
   - The multiclass gate comes from `srd_advancement_primary_abilities`.
-- **The app** runs the tool only for player characters with an earned, unapplied level. It
-  returns the result with the story's display read, beside the campaign ending, as
-  `level_up_offers`: the character, the anchor action, the options and availability. With no earned
-  level the field is left out.
-- **Older campaigns** keep their pinned rules, so they have no `read_srd_advancement_options` tool
-  and get no card. The app skips it when the runtime doesn't have it and returns nothing, with no
-  error. Levelling
-  in chat works there as it does now.
+- **The app** runs the tool for player characters and keeps the ones with an earned, unapplied
+  level (or one in a fight, shown with Send disabled). It returns them with the story's history
+  read as `level_up_offers`: the character, the options, why the card is waiting, and the campaign
+  revision. With no earned level the list is empty.
+- **Older campaigns** keep their pinned rules, so their decision boundary has no `advancement` and
+  they get no card. The app returns nothing, with no error. Levelling in chat works there as it does
+  now. Once such a campaign takes a rules update that has it, the card appears.
 
 ## GM guidance
 
@@ -170,13 +197,13 @@ unresolved choices…". Asking is right before the adventure begins.
 
 | Area | Change |
 | --- | --- |
-| Ruleset (`rulesets/srd-lite`) | The internal `read_srd_advancement_options` tool; the `srd_advancement_class_levels` and `srd_advancement_feature_choices` definitions; `level_up_srd_character` reads the shared table (no behaviour change, guarded by the existing level-up scenarios); the guide paragraph; the award card text; then `cargo xtask srd-lite record`, `inventory`, `rebind` and `check`. |
+| Ruleset (`rulesets/srd-lite`) | The internal `read_srd_advancement_options` tool and its `advancement` entry in the decision boundary; the `srd_advancement_*` tables; `level_up_srd_character` reads the shared table (no behaviour change, guarded by the existing level-up scenarios); the guide paragraph; the award card text; then `cargo xtask srd-lite record`, `inventory`, `rebind` and `check`. |
 | Domain (`sylvia-domain`) | None expected. |
-| Engine (`sylvia-engine`) | None expected. |
-| App (`sylvia-app`) | Run the tool as an isolated dry run and return `level_up_offers` with the display read, anchored to the award action; carry availability (combat, open turn, writer); skip campaigns pinned to rules without the program. |
-| Owner (`sylvia-owner`) | Pass `level_up_offers` through the session display read, as it does `campaign_ending`. The request itself is an ordinary player turn through `submit_session_input`. |
-| Agent (`sylvia-agent`) | None: `gm_texts.json` is unchanged. |
-| Web UI (`src-tauri/frontend`) | The card, the markers and the jump pill in `session-render.js`; its draft state and wiring; a `submitInput` option for the app-written OOC text in `play-loop.js`; styles in `app.css`; and the same card on the mobile web UI. |
+| Engine (`sylvia-engine`) | The decision boundary's schema check accepts `advancement` (`options`, `intent`, `actor_parameter`). |
+| App (`sylvia-app`) | `authority::advancement`: run the boundary's options tool as an isolated dry run per player character and return `level_up_offers`; check a sent card against them and write its OOC text; skip campaigns whose rules don't declare it. |
+| Owner (`sylvia-owner`) | `level_up_offers` in the session history read. `submit_session_input` takes `level_up_choice` (a DM session, idle, with no other input), as it takes `campaign_ending_choice`. |
+| Agent (`sylvia-agent`) | The session loop asks the owner for the card's text and sends it as the turn's OOC part, and saves the choice on the player's message. The Builder scenario runner gains `level_up_choice`, `refused` and `resolve_choice` steps and the `level_up_offers` subject. `gm_texts.json` is unchanged. |
+| Web UI (`src-tauri/frontend`) | The card, the markers and the jump pill in `session-render.js`; its draft state and wiring; `level_up_choice` on the session input in `play-loop.js`; styles in `app.css`; and the same card on the mobile web UI. |
 
 ## Package version and rebind
 

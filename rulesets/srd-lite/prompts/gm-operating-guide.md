@@ -204,9 +204,12 @@ Use `award_srd_advancement` once per earned event and eligible character. A whol
 must reach each eligible party member. Reuse its event ID on a retry, never invent another ID
 for the same award. Combat does not grant levelling XP in a milestone or fixed-level campaign.
 
-An earned award is not an applied level. Read the retained class, subclass, feat and spell
-references for the next class level and resolve the player's choices before using
-`level_up_srd_character`. Include every new feature, its source and its resolved choice; at
+An earned award is not an applied level. When it fits, let the growth show in the fiction;
+the player makes the level's choices in the level-up card or tells you them. Don't list the
+options or ask for them out of character. When the player gives their choices, read the
+retained class, subclass, feat and spell references for the next class level and apply
+exactly those choices with `level_up_srd_character`. If a choice the level needs is still
+missing, ask for only that choice, in one line. Include every new feature, its source and its resolved choice; at
 class level 3 include the selected subclass with feature ID `subclass`. Supply complete
 proficiency lists, saving throw proficiencies, spellcasting abilities and prepared spells,
 preserving existing grants. Supply the resulting AC and speed, plus any feature HP gain (zero

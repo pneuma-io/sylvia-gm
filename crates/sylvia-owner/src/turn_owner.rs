@@ -451,6 +451,19 @@ impl TurnOwner for OwnerReads {
         })
     }
 
+    fn level_up_choice_text<'a>(
+        &'a self,
+        session_id: &'a str,
+        message_id: &'a str,
+        choice: &'a JsonMap,
+    ) -> BoxFuture<'a, Result<String, AuthorityFailure>> {
+        Box::pin(async move {
+            sylvia_app::authority::advancement::level_up_choice_text(self.store(), session_id, message_id, choice)
+                .await
+                .map_err(authority_failure)
+        })
+    }
+
     fn player_action_response_basis<'a>(
         &'a self,
         session_id: &'a str,

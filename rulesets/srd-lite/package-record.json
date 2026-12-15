@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "1f7677c37b83dc42fa6b49dd463fb469f778f9ca6b96c28745921a2bea74b7cf",
+  "content_sha256": "a14fe0896bfafcbbcbca1d83d0d89d9f8f8803d5f52f6db2ebb94b7b2c2def11",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -192,9 +192,9 @@
       "sha256": "8e37fe6849cba840973210f9aecb65a2fd537fdcc37674d7c15df2eb6cc6d8bc"
     },
     {
-      "bytes": 26299,
+      "bytes": 26596,
       "path": "prompts/gm-operating-guide.md",
-      "sha256": "92417a53700d1858d9f74319db95a7b2069b317d9ada6956e12e1cc63436bb1a"
+      "sha256": "6882b738c4e98dcbb8865f251f6407cd3fffef48f5b3e73385e44dab989932fa"
     },
     {
       "bytes": 753326,
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14734506,
+      "bytes": 14861268,
       "path": "runtime/ruleset.yaml",
-      "sha256": "0bdaed43c1503294c8525534aaf46a145111ac149d516a48ffe065bd527bf402"
+      "sha256": "898951bf51aed722e0a4640c298d4e5086e72776b4c8fa9dd17ee1f819483b58"
     },
     {
       "bytes": 59661,

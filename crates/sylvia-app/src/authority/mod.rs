@@ -2,6 +2,7 @@
 
 pub mod actions;
 pub mod activation;
+pub mod advancement;
 pub mod actor_decisions;
 pub mod campaign_creation;
 pub mod campaign_file;

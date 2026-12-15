@@ -255,6 +255,17 @@ impl CampaignSessionLoop {
                 .map_err(owner_failure)?;
             request.ooc_text = Some(text);
         }
+        if let Some(choice) = request.level_up_choice.clone() {
+            let redirecting = request.redirect_interruption_id.as_deref().is_some_and(|id| !id.is_empty());
+            if request.input_kind != SessionInputKind::User || redirecting || request.campaign_ending_choice.is_some() {
+                return Err(failure(rejected("Level-up choices require ordinary idle player input")));
+            }
+            let text = owner
+                .level_up_choice_text(&request.session_id, &request.message_id, &choice)
+                .await
+                .map_err(owner_failure)?;
+            request.ooc_text = Some(text);
+        }
         let terminal = context.messages.iter().any(|message| {
             content_is(message, "attempt_id", &request.attempt_id)
                 && ((content_is(message, "kind", "gm_turn_activity")
@@ -477,6 +488,9 @@ impl CampaignSessionLoop {
             }
             if let Some(choice) = &request.campaign_ending_choice {
                 content.insert("campaign_ending_choice".into(), Json::Object(choice.clone()));
+            }
+            if let Some(choice) = &request.level_up_choice {
+                content.insert("level_up_choice".into(), Json::Object(choice.clone()));
             }
         }
         for (key, value) in [

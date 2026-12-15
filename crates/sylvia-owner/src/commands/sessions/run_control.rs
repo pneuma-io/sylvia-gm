@@ -195,6 +195,25 @@ fn ending_choice(params: &JsonMap) -> CodedResult<Option<JsonMap>> {
     Ok(value.as_object().cloned())
 }
 
+/// The submit shell's level-up card choices: absent, or an object naming its character. The
+/// owner checks the rest against the character's offer.
+fn level_up_choice(params: &JsonMap) -> CodedResult<Option<JsonMap>> {
+    let Some(value) = params.get("level_up_choice").filter(|value| !value.is_null()) else {
+        return Ok(None);
+    };
+    let valid = match value {
+        Json::Object(choice) => {
+            matches!(choice.get("character"), Some(Json::String(id)) if !id.is_empty())
+                && sylvia_domain::package_library::canonical_json_bytes(value).len() <= 16 * 1024
+        }
+        _ => false,
+    };
+    if !valid {
+        return Err(protocol("Level-up choice is invalid"));
+    }
+    Ok(value.as_object().cloned())
+}
+
 /// One player input to a DM session or a Builder chat. Its parameters are read as its checks
 /// reach them, before the loop runs. A provider failure keeps the provider-error reply.
 pub(crate) async fn handle_submit_session_input(
@@ -204,6 +223,7 @@ pub(crate) async fn handle_submit_session_input(
     use crate::dispatch_types::Failure;
     use sylvia_domain::authority::WriterRole;
     let ending = ending_choice(params)?;
+    let level_up = level_up_choice(params)?;
     let builder_start: bool = field(params, "builder_start")?;
     let player_action_id: Option<String> = field(params, "player_action_id")?;
     let automatic_response: bool = field(params, "automatic_response")?;
@@ -226,7 +246,13 @@ pub(crate) async fn handle_submit_session_input(
         Some(_) => return Err(protocol("ooc_text must be text").into()),
     };
     let blank = sylvia_base::text::strip(&user_text).is_empty();
-    if blank && ooc_text.is_none() && !builder_start && player_action_id.is_none() && ending.is_none() {
+    if blank
+        && ooc_text.is_none()
+        && !builder_start
+        && player_action_id.is_none()
+        && ending.is_none()
+        && level_up.is_none()
+    {
         return Err(protocol("user_text or ooc_text must be nonempty").into());
     }
     if player_action_id.is_some() && (!user_text.is_empty() || ooc_text.is_some()) {
@@ -249,6 +275,7 @@ pub(crate) async fn handle_submit_session_input(
         if builder_start
             || player_action_id.is_some()
             || ending.is_some()
+            || level_up.is_some()
             || ooc_text.is_some()
             || redirect_given
         {
@@ -294,6 +321,17 @@ pub(crate) async fn handle_submit_session_input(
             || redirect_given)
     {
         return Err(protocol("Ending choices require an idle GM ending without other input").into());
+    }
+    if level_up.is_some()
+        && (role != WriterRole::Dm
+            || ending.is_some()
+            || builder_start
+            || player_action_id.is_some()
+            || !user_text.is_empty()
+            || ooc_text.is_some()
+            || redirect_given)
+    {
+        return Err(protocol("Level-up choices require an idle GM session without other input").into());
     }
     if builder_start && role != WriterRole::Builder {
         return Err(protocol("builder_start is available only to Builder sessions").into());
@@ -498,6 +536,7 @@ pub(crate) async fn handle_submit_session_input(
     );
     request.ooc_text = ooc_text.clone();
     request.campaign_ending_choice = ending.clone();
+    request.level_up_choice = level_up.clone();
     request.input_kind = if player_action_id.is_some() {
         sylvia_agent::session_loop::SessionInputKind::PlayerActionResponse
     } else {

@@ -163,6 +163,30 @@ fn validate_campaign_preparation(value: Option<&Data>) -> Errors {
     Vec::new()
 }
 
+/// The level-up card's declaration: the internal tool that reads a character's next-level
+/// choices (`options`) and the tool that applies a level (`intent`), whose `actor_parameter`
+/// names the character. Absent when the Ruleset offers no card.
+fn validate_campaign_advancement(value: Option<&Data>) -> Errors {
+    let Some(value) = value.filter(|v| !matches!(v, Data::None)) else { return Vec::new() };
+    let fields = ["options", "intent", "actor_parameter"];
+    let valid = match value {
+        Data::Dict(pairs) => {
+            keys_equal(pairs, &fields)
+                && fields.iter().all(|name| {
+                    text(value.get_str(name)).is_some_and(|t| {
+                        (1..=64).contains(&t.chars().count()) && data_ops::str_is_alnum(&t.replace('_', ""))
+                    })
+                })
+        }
+        _ => false,
+    };
+    if valid {
+        Vec::new()
+    } else {
+        vec!["Model decision advancement fields are invalid".into()]
+    }
+}
+
 fn is_state_reference(reference: &Data) -> Option<bool> {
     let Data::Dict(pairs) = reference else { return None };
     if !keys_equal(pairs, &["namespace", "key"]) {
@@ -187,6 +211,7 @@ pub(super) fn validate_model_decision_boundary(value: &Data) -> EngineResult<Err
                         "participant_control",
                         "default_owner",
                         "preparation",
+                        "advancement",
                         "isolated_participant",
                     ],
                 )
@@ -247,6 +272,7 @@ pub(super) fn validate_model_decision_boundary(value: &Data) -> EngineResult<Err
         errors.push("Model decision boundary default owner is invalid".into());
     }
     errors.extend(validate_campaign_preparation(value.get_str("preparation")));
+    errors.extend(validate_campaign_advancement(value.get_str("advancement")));
     let Data::Dict(pairs) = value else { unreachable!() };
     if contains(pairs, "isolated_participant") {
         let isolated = value.get_str("isolated_participant").expect("present");

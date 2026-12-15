@@ -28,6 +28,10 @@ model_decision_boundary:
     actor_parameter: character
     prompt: Resolve the queued starting levels before beginning the adventure. Ask for unresolved choices
       and obtain normal confirmation for each level. Original character cards remain unchanged.
+  advancement:
+    options: read_srd_advancement_options
+    intent: level_up_srd_character
+    actor_parameter: character
 procedures: {}
 definition_row_schemas:
   definitions.beast_forms:
@@ -12436,6 +12440,4305 @@ definitions:
     - charisma
     wizard:
     - intelligence
+  srd_advancement_classes:
+  - barbarian
+  - bard
+  - cleric
+  - druid
+  - fighter
+  - monk
+  - paladin
+  - ranger
+  - rogue
+  - sorcerer
+  - warlock
+  - wizard
+  srd_advancement_class_names:
+    barbarian: Barbarian
+    bard: Bard
+    cleric: Cleric
+    druid: Druid
+    fighter: Fighter
+    monk: Monk
+    paladin: Paladin
+    ranger: Ranger
+    rogue: Rogue
+    sorcerer: Sorcerer
+    warlock: Warlock
+    wizard: Wizard
+  srd_advancement_multiclass_requirements:
+    barbarian: Strength 13
+    bard: Charisma 13
+    cleric: Wisdom 13
+    druid: Wisdom 13
+    fighter: Strength or Dexterity 13
+    monk: Dexterity 13 and Wisdom 13
+    paladin: Strength 13 and Charisma 13
+    ranger: Dexterity 13 and Wisdom 13
+    rogue: Dexterity 13
+    sorcerer: Charisma 13
+    warlock: Charisma 13
+    wizard: Intelligence 13
+  srd_advancement_class_levels:
+    barbarian:
+    - level: 1
+      features:
+      - Rage
+      - Unarmored Defense
+      - Weapon Mastery
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: weapon_mastery
+        label: Weapon Mastery
+        kind: weapon_mastery
+        choose: 2
+        option_set: melee_weapons
+        options: []
+        within: []
+    - level: 2
+      features:
+      - Danger Sense
+      - Reckless Attack
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 3
+      features:
+      - Barbarian Subclass
+      - Primal Knowledge
+      ability_budget: 0
+      feat_slot: ''
+      subclass: true
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: primal_knowledge
+        label: Primal Knowledge
+        kind: skill
+        choose: 1
+        option_set: ''
+        options:
+        - id: animal_handling
+          name: Animal Handling
+          min_level: 0
+          note: ''
+        - id: athletics
+          name: Athletics
+          min_level: 0
+          note: ''
+        - id: intimidation
+          name: Intimidation
+          min_level: 0
+          note: ''
+        - id: nature
+          name: Nature
+          min_level: 0
+          note: ''
+        - id: perception
+          name: Perception
+          min_level: 0
+          note: ''
+        - id: survival
+          name: Survival
+          min_level: 0
+          note: ''
+        within: []
+    - level: 4
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: barbarian_feat_4
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: weapon_mastery
+        label: Weapon Mastery
+        kind: weapon_mastery
+        choose: 1
+        option_set: melee_weapons
+        options: []
+        within: []
+    - level: 5
+      features:
+      - Extra Attack
+      - Fast Movement
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 6
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 7
+      features:
+      - Feral Instinct
+      - Instinctive Pounce
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 8
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: barbarian_feat_8
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 9
+      features:
+      - Brutal Strike
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 10
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: weapon_mastery
+        label: Weapon Mastery
+        kind: weapon_mastery
+        choose: 1
+        option_set: melee_weapons
+        options: []
+        within: []
+    - level: 11
+      features:
+      - Relentless Rage
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 12
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: barbarian_feat_12
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 13
+      features:
+      - Improved Brutal Strike
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 14
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 15
+      features:
+      - Persistent Rage
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 16
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: barbarian_feat_16
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 17
+      features:
+      - Improved Brutal Strike
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 18
+      features:
+      - Indomitable Might
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 19
+      features:
+      - Epic Boon
+      ability_budget: 1
+      feat_slot: barbarian_feat_19
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 20
+      features:
+      - Primal Champion
+      ability_budget: 8
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    bard:
+    - level: 1
+      features:
+      - Bardic Inspiration
+      - Spellcasting
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 2
+      features:
+      - Expertise
+      - Jack of All Trades
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: expertise
+        label: Expertise
+        kind: expertise
+        choose: 2
+        option_set: ''
+        options: []
+        within: []
+    - level: 3
+      features:
+      - Bard Subclass
+      ability_budget: 0
+      feat_slot: ''
+      subclass: true
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 4
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: bard_feat_4
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 5
+      features:
+      - Font of Inspiration
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 6
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 7
+      features:
+      - Countercharm
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 8
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: bard_feat_8
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 9
+      features:
+      - Expertise
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: expertise
+        label: Expertise
+        kind: expertise
+        choose: 2
+        option_set: ''
+        options: []
+        within: []
+    - level: 10
+      features:
+      - Magical Secrets
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 11
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 12
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: bard_feat_12
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 13
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 14
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 15
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 16
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: bard_feat_16
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 17
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 18
+      features:
+      - Superior Inspiration
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 19
+      features:
+      - Epic Boon
+      ability_budget: 1
+      feat_slot: bard_feat_19
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 20
+      features:
+      - Words of Creation
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    cleric:
+    - level: 1
+      features:
+      - Spellcasting
+      - Divine Order
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: divine_order
+        label: Divine Order
+        kind: option
+        choose: 1
+        option_set: ''
+        options:
+        - id: protector
+          name: Protector
+          min_level: 0
+          note: ''
+        - id: thaumaturge
+          name: Thaumaturge
+          min_level: 0
+          note: ''
+        within: []
+    - level: 2
+      features:
+      - Channel Divinity
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 3
+      features:
+      - Cleric Subclass
+      ability_budget: 0
+      feat_slot: ''
+      subclass: true
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 4
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: cleric_feat_4
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 5
+      features:
+      - Sear Undead
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 6
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 7
+      features:
+      - Blessed Strikes
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 8
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: cleric_feat_8
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 9
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 10
+      features:
+      - Divine Intervention
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 11
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 12
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: cleric_feat_12
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 13
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 14
+      features:
+      - Improved Blessed Strikes
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 15
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 16
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: cleric_feat_16
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 17
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 18
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 19
+      features:
+      - Epic Boon
+      ability_budget: 1
+      feat_slot: cleric_feat_19
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 20
+      features:
+      - Greater Divine Intervention
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    druid:
+    - level: 1
+      features:
+      - Spellcasting
+      - Druidic
+      - Primal Order
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: primal_order
+        label: Primal Order
+        kind: option
+        choose: 1
+        option_set: ''
+        options:
+        - id: magician
+          name: Magician
+          min_level: 0
+          note: ''
+        - id: warden
+          name: Warden
+          min_level: 0
+          note: ''
+        within: []
+    - level: 2
+      features:
+      - Wild Shape
+      - Wild Companion
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 3
+      features:
+      - Druid Subclass
+      ability_budget: 0
+      feat_slot: ''
+      subclass: true
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 4
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: druid_feat_4
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 5
+      features:
+      - Wild Resurgence
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 6
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 7
+      features:
+      - Elemental Fury
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 8
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: druid_feat_8
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 9
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 10
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 11
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 12
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: druid_feat_12
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 13
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 14
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 15
+      features:
+      - Improved Elemental Fury
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 16
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: druid_feat_16
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 17
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 18
+      features:
+      - Beast Spells
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 19
+      features:
+      - Epic Boon
+      ability_budget: 1
+      feat_slot: druid_feat_19
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 20
+      features:
+      - Archdruid
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    fighter:
+    - level: 1
+      features:
+      - Fighting Style
+      - Second Wind
+      - Weapon Mastery
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: fighter
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: weapon_mastery
+        label: Weapon Mastery
+        kind: weapon_mastery
+        choose: 3
+        option_set: weapons
+        options: []
+        within: []
+    - level: 2
+      features:
+      - Action Surge (one use)
+      - Tactical Mind
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 3
+      features:
+      - Fighter Subclass
+      ability_budget: 0
+      feat_slot: ''
+      subclass: true
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 4
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: fighter_feat_4
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: weapon_mastery
+        label: Weapon Mastery
+        kind: weapon_mastery
+        choose: 1
+        option_set: weapons
+        options: []
+        within: []
+    - level: 5
+      features:
+      - Extra Attack
+      - Tactical Shift
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 6
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: fighter_feat_6
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 7
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: champion
+      fighting_style_subclass: champion
+      fighting_style_alternative: ''
+      choices: []
+    - level: 8
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: fighter_feat_8
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 9
+      features:
+      - Indomitable (one use)
+      - Tactical Master
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 10
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: weapon_mastery
+        label: Weapon Mastery
+        kind: weapon_mastery
+        choose: 1
+        option_set: weapons
+        options: []
+        within: []
+    - level: 11
+      features:
+      - Two Extra Attacks
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 12
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: fighter_feat_12
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 13
+      features:
+      - Indomitable (two uses)
+      - Studied Attacks
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 14
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: fighter_feat_14
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 15
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 16
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: fighter_feat_16
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: weapon_mastery
+        label: Weapon Mastery
+        kind: weapon_mastery
+        choose: 1
+        option_set: weapons
+        options: []
+        within: []
+    - level: 17
+      features:
+      - Action Surge (two uses)
+      - Indomitable (three uses)
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 18
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 19
+      features:
+      - Epic Boon
+      ability_budget: 1
+      feat_slot: fighter_feat_19
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 20
+      features:
+      - Three Extra Attacks
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    monk:
+    - level: 1
+      features:
+      - Martial Arts
+      - Unarmored Defense
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 2
+      features:
+      - Monk's Focus
+      - Unarmored Movement
+      - Uncanny Metabolism
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 3
+      features:
+      - Deflect Attacks
+      - Monk Subclass
+      ability_budget: 0
+      feat_slot: ''
+      subclass: true
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 4
+      features:
+      - Ability Score Improvement
+      - Slow Fall
+      ability_budget: 2
+      feat_slot: monk_feat_4
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 5
+      features:
+      - Extra Attack
+      - Stunning Strike
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 6
+      features:
+      - Empowered Strikes
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 7
+      features:
+      - Evasion
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 8
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: monk_feat_8
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 9
+      features:
+      - Acrobatic Movement
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 10
+      features:
+      - Heightened Focus
+      - Self-Restoration
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 11
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 12
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: monk_feat_12
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 13
+      features:
+      - Deflect Energy
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 14
+      features:
+      - Disciplined Survivor
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 15
+      features:
+      - Perfect Focus
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 16
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: monk_feat_16
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 17
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 18
+      features:
+      - Superior Defense
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 19
+      features:
+      - Epic Boon
+      ability_budget: 1
+      feat_slot: monk_feat_19
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 20
+      features:
+      - Body and Mind
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    paladin:
+    - level: 1
+      features:
+      - Lay On Hands
+      - Spellcasting
+      - Weapon Mastery
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: weapon_mastery
+        label: Weapon Mastery
+        kind: weapon_mastery
+        choose: 2
+        option_set: weapons
+        options: []
+        within: []
+    - level: 2
+      features:
+      - Fighting Style
+      - Paladin's Smite
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: paladin
+      fighting_style_subclass: ''
+      fighting_style_alternative: blessed_warrior
+      choices: []
+    - level: 3
+      features:
+      - Channel Divinity
+      - Paladin Subclass
+      ability_budget: 0
+      feat_slot: ''
+      subclass: true
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 4
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: paladin_feat_4
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 5
+      features:
+      - Extra Attack
+      - Faithful Steed
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 6
+      features:
+      - Aura of Protection
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 7
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 8
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: paladin_feat_8
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 9
+      features:
+      - Abjure Foes
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 10
+      features:
+      - Aura of Courage
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 11
+      features:
+      - Radiant Strikes
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 12
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: paladin_feat_12
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 13
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 14
+      features:
+      - Restoring Touch
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 15
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 16
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: paladin_feat_16
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 17
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 18
+      features:
+      - Aura Expansion
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 19
+      features:
+      - Epic Boon
+      ability_budget: 1
+      feat_slot: paladin_feat_19
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 20
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    ranger:
+    - level: 1
+      features:
+      - Spellcasting
+      - Favored Enemy
+      - Weapon Mastery
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: weapon_mastery
+        label: Weapon Mastery
+        kind: weapon_mastery
+        choose: 2
+        option_set: weapons
+        options: []
+        within: []
+    - level: 2
+      features:
+      - Deft Explorer
+      - Fighting Style
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ranger
+      fighting_style_subclass: ''
+      fighting_style_alternative: druidic_warrior
+      choices:
+      - id: expertise
+        label: Expertise
+        kind: expertise
+        choose: 1
+        option_set: ''
+        options: []
+        within: []
+      - id: languages
+        label: Deft Explorer languages
+        kind: language
+        choose: 2
+        option_set: ''
+        options: []
+        within: []
+    - level: 3
+      features:
+      - Ranger Subclass
+      ability_budget: 0
+      feat_slot: ''
+      subclass: true
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 4
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: ranger_feat_4
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 5
+      features:
+      - Extra Attack
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 6
+      features:
+      - Roving
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 7
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 8
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: ranger_feat_8
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 9
+      features:
+      - Expertise
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: expertise
+        label: Expertise
+        kind: expertise
+        choose: 2
+        option_set: ''
+        options: []
+        within: []
+    - level: 10
+      features:
+      - Tireless
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 11
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 12
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: ranger_feat_12
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 13
+      features:
+      - Relentless Hunter
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 14
+      features:
+      - Nature's Veil
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 15
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 16
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: ranger_feat_16
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 17
+      features:
+      - Precise Hunter
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 18
+      features:
+      - Feral Senses
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 19
+      features:
+      - Epic Boon
+      ability_budget: 1
+      feat_slot: ranger_feat_19
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 20
+      features:
+      - Foe Slayer
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    rogue:
+    - level: 1
+      features:
+      - Expertise
+      - Sneak Attack
+      - Thieves' Cant
+      - Weapon Mastery
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: expertise
+        label: Expertise
+        kind: expertise
+        choose: 2
+        option_set: ''
+        options: []
+        within: []
+      - id: languages
+        label: Thieves' Cant language
+        kind: language
+        choose: 1
+        option_set: ''
+        options: []
+        within: []
+      - id: weapon_mastery
+        label: Weapon Mastery
+        kind: weapon_mastery
+        choose: 2
+        option_set: rogue_weapons
+        options: []
+        within: []
+    - level: 2
+      features:
+      - Cunning Action
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 3
+      features:
+      - Rogue Subclass
+      - Steady Aim
+      ability_budget: 0
+      feat_slot: ''
+      subclass: true
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 4
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: rogue_feat_4
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 5
+      features:
+      - Cunning Strike
+      - Uncanny Dodge
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 6
+      features:
+      - Expertise
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: expertise
+        label: Expertise
+        kind: expertise
+        choose: 2
+        option_set: ''
+        options: []
+        within: []
+    - level: 7
+      features:
+      - Evasion
+      - Reliable Talent
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 8
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: rogue_feat_8
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 9
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 10
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: rogue_feat_10
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 11
+      features:
+      - Improved Cunning Strike
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 12
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: rogue_feat_12
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 13
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 14
+      features:
+      - Devious Strikes
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 15
+      features:
+      - Slippery Mind
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 16
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: rogue_feat_16
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 17
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 18
+      features:
+      - Elusive
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 19
+      features:
+      - Epic Boon
+      ability_budget: 1
+      feat_slot: rogue_feat_19
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 20
+      features:
+      - Stroke of Luck
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    sorcerer:
+    - level: 1
+      features:
+      - Spellcasting
+      - Innate Sorcery
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 2
+      features:
+      - Font of Magic
+      - Metamagic
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: metamagic
+        label: Metamagic
+        kind: option
+        choose: 2
+        option_set: metamagic
+        options: []
+        within: []
+    - level: 3
+      features:
+      - Sorcerer Subclass
+      ability_budget: 0
+      feat_slot: ''
+      subclass: true
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 4
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: sorcerer_feat_4
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 5
+      features:
+      - Sorcerous Restoration
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 6
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 7
+      features:
+      - Sorcery Incarnate
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 8
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: sorcerer_feat_8
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 9
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 10
+      features:
+      - Metamagic
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: metamagic
+        label: Metamagic
+        kind: option
+        choose: 2
+        option_set: metamagic
+        options: []
+        within: []
+    - level: 11
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 12
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: sorcerer_feat_12
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 13
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 14
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 15
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 16
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: sorcerer_feat_16
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 17
+      features:
+      - Metamagic
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: metamagic
+        label: Metamagic
+        kind: option
+        choose: 2
+        option_set: metamagic
+        options: []
+        within: []
+    - level: 18
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 19
+      features:
+      - Epic Boon
+      ability_budget: 1
+      feat_slot: sorcerer_feat_19
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 20
+      features:
+      - Arcane Apotheosis
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    warlock:
+    - level: 1
+      features:
+      - Eldritch Invocations
+      - Pact Magic
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: eldritch_invocations
+        label: Eldritch Invocations
+        kind: option
+        choose: 1
+        option_set: eldritch_invocations
+        options: []
+        within: []
+    - level: 2
+      features:
+      - Magical Cunning
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: eldritch_invocations
+        label: Eldritch Invocations
+        kind: option
+        choose: 2
+        option_set: eldritch_invocations
+        options: []
+        within: []
+    - level: 3
+      features:
+      - Warlock Subclass
+      ability_budget: 0
+      feat_slot: ''
+      subclass: true
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 4
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: warlock_feat_4
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 5
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: eldritch_invocations
+        label: Eldritch Invocations
+        kind: option
+        choose: 2
+        option_set: eldritch_invocations
+        options: []
+        within: []
+    - level: 6
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 7
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: eldritch_invocations
+        label: Eldritch Invocations
+        kind: option
+        choose: 1
+        option_set: eldritch_invocations
+        options: []
+        within: []
+    - level: 8
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: warlock_feat_8
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 9
+      features:
+      - Contact Patron
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: eldritch_invocations
+        label: Eldritch Invocations
+        kind: option
+        choose: 1
+        option_set: eldritch_invocations
+        options: []
+        within: []
+    - level: 10
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 11
+      features:
+      - Mystic Arcanum (level 6 spell)
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 12
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: warlock_feat_12
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: eldritch_invocations
+        label: Eldritch Invocations
+        kind: option
+        choose: 1
+        option_set: eldritch_invocations
+        options: []
+        within: []
+    - level: 13
+      features:
+      - Mystic Arcanum (level 7 spell)
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 14
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 15
+      features:
+      - Mystic Arcanum (level 8 spell)
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: eldritch_invocations
+        label: Eldritch Invocations
+        kind: option
+        choose: 1
+        option_set: eldritch_invocations
+        options: []
+        within: []
+    - level: 16
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: warlock_feat_16
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 17
+      features:
+      - Mystic Arcanum (level 9 spell)
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 18
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: eldritch_invocations
+        label: Eldritch Invocations
+        kind: option
+        choose: 1
+        option_set: eldritch_invocations
+        options: []
+        within: []
+    - level: 19
+      features:
+      - Epic Boon
+      ability_budget: 1
+      feat_slot: warlock_feat_19
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 20
+      features:
+      - Eldritch Master
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    wizard:
+    - level: 1
+      features:
+      - Spellcasting
+      - Ritual Adept
+      - Arcane Recovery
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 2
+      features:
+      - Scholar
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices:
+      - id: scholar
+        label: Scholar
+        kind: expertise
+        choose: 1
+        option_set: ''
+        options: []
+        within:
+        - arcana
+        - history
+        - investigation
+        - medicine
+        - nature
+        - religion
+    - level: 3
+      features:
+      - Wizard Subclass
+      ability_budget: 0
+      feat_slot: ''
+      subclass: true
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 4
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: wizard_feat_4
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 5
+      features:
+      - Memorize Spell
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 6
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 7
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 8
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: wizard_feat_8
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 9
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 10
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 11
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 12
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: wizard_feat_12
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 13
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 14
+      features:
+      - Subclass feature
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 15
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 16
+      features:
+      - Ability Score Improvement
+      ability_budget: 2
+      feat_slot: wizard_feat_16
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 17
+      features: []
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 18
+      features:
+      - Spell Mastery
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 19
+      features:
+      - Epic Boon
+      ability_budget: 1
+      feat_slot: wizard_feat_19
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+    - level: 20
+      features:
+      - Signature Spells
+      ability_budget: 0
+      feat_slot: ''
+      subclass: false
+      fighting_style: ''
+      fighting_style_subclass: ''
+      fighting_style_alternative: ''
+      choices: []
+  srd_advancement_multiclass_entry:
+    barbarian: []
+    bard:
+    - id: multiclass_skill
+      label: Bard skill
+      kind: skill
+      choose: 1
+      option_set: skills
+      options: []
+      within: []
+    - id: multiclass_instrument
+      label: Musical instrument
+      kind: tool
+      choose: 1
+      option_set: ''
+      options:
+      - id: musical_instrument_bagpipes
+        name: Bagpipes
+        min_level: 0
+        note: ''
+      - id: musical_instrument_drum
+        name: Drum
+        min_level: 0
+        note: ''
+      - id: musical_instrument_dulcimer
+        name: Dulcimer
+        min_level: 0
+        note: ''
+      - id: musical_instrument_flute
+        name: Flute
+        min_level: 0
+        note: ''
+      - id: musical_instrument_horn
+        name: Horn
+        min_level: 0
+        note: ''
+      - id: musical_instrument_lute
+        name: Lute
+        min_level: 0
+        note: ''
+      - id: musical_instrument_lyre
+        name: Lyre
+        min_level: 0
+        note: ''
+      - id: musical_instrument_pan_flute
+        name: Pan Flute
+        min_level: 0
+        note: ''
+      - id: musical_instrument_shawm
+        name: Shawm
+        min_level: 0
+        note: ''
+      - id: musical_instrument_viol
+        name: Viol
+        min_level: 0
+        note: ''
+      within: []
+    cleric: []
+    druid: []
+    fighter: []
+    monk: []
+    paladin: []
+    ranger:
+    - id: multiclass_skill
+      label: Ranger skill
+      kind: skill
+      choose: 1
+      option_set: ''
+      options:
+      - id: animal_handling
+        name: Animal Handling
+        min_level: 0
+        note: ''
+      - id: athletics
+        name: Athletics
+        min_level: 0
+        note: ''
+      - id: insight
+        name: Insight
+        min_level: 0
+        note: ''
+      - id: investigation
+        name: Investigation
+        min_level: 0
+        note: ''
+      - id: nature
+        name: Nature
+        min_level: 0
+        note: ''
+      - id: perception
+        name: Perception
+        min_level: 0
+        note: ''
+      - id: stealth
+        name: Stealth
+        min_level: 0
+        note: ''
+      - id: survival
+        name: Survival
+        min_level: 0
+        note: ''
+      within: []
+    rogue:
+    - id: multiclass_skill
+      label: Rogue skill
+      kind: skill
+      choose: 1
+      option_set: ''
+      options:
+      - id: acrobatics
+        name: Acrobatics
+        min_level: 0
+        note: ''
+      - id: athletics
+        name: Athletics
+        min_level: 0
+        note: ''
+      - id: deception
+        name: Deception
+        min_level: 0
+        note: ''
+      - id: insight
+        name: Insight
+        min_level: 0
+        note: ''
+      - id: intimidation
+        name: Intimidation
+        min_level: 0
+        note: ''
+      - id: investigation
+        name: Investigation
+        min_level: 0
+        note: ''
+      - id: perception
+        name: Perception
+        min_level: 0
+        note: ''
+      - id: persuasion
+        name: Persuasion
+        min_level: 0
+        note: ''
+      - id: sleight_of_hand
+        name: Sleight of Hand
+        min_level: 0
+        note: ''
+      - id: stealth
+        name: Stealth
+        min_level: 0
+        note: ''
+      within: []
+    sorcerer: []
+    warlock: []
+    wizard: []
+  srd_advancement_subclasses:
+    barbarian:
+    - id: berserker
+      name: Path of the Berserker
+      choices: []
+    bard:
+    - id: college_of_lore
+      name: College of Lore
+      choices: []
+    cleric:
+    - id: life_domain
+      name: Life Domain
+      choices: []
+    druid:
+    - id: circle_of_land
+      name: Circle of the Land
+      choices:
+      - id: land
+        label: Land
+        kind: option
+        choose: 1
+        option_set: ''
+        options:
+        - id: arid
+          name: Arid
+          min_level: 0
+          note: ''
+        - id: polar
+          name: Polar
+          min_level: 0
+          note: ''
+        - id: temperate
+          name: Temperate
+          min_level: 0
+          note: ''
+        - id: tropical
+          name: Tropical
+          min_level: 0
+          note: ''
+        within: []
+    fighter:
+    - id: champion
+      name: Champion
+      choices: []
+    monk:
+    - id: warrior_of_the_open_hand
+      name: Warrior of the Open Hand
+      choices: []
+    paladin:
+    - id: oath_of_devotion
+      name: Oath of Devotion
+      choices: []
+    ranger:
+    - id: hunter
+      name: Hunter
+      choices:
+      - id: hunters_prey
+        label: Hunter's Prey
+        kind: option
+        choose: 1
+        option_set: ''
+        options:
+        - id: colossus_slayer
+          name: Colossus Slayer
+          min_level: 0
+          note: ''
+        - id: horde_breaker
+          name: Horde Breaker
+          min_level: 0
+          note: ''
+        within: []
+    rogue:
+    - id: thief
+      name: Thief
+      choices: []
+    sorcerer:
+    - id: draconic_sorcery
+      name: Draconic Sorcery
+      choices: []
+    warlock:
+    - id: fiend_patron
+      name: Fiend Patron
+      choices: []
+    wizard:
+    - id: evoker
+      name: Evoker
+      choices: []
+  srd_advancement_fighting_style_feature:
+    fighter: 1
+    paladin: 2
+    ranger: 2
+  srd_advancement_style_names:
+    archery: Archery
+    defense: Defense
+    great_weapon_fighting: Great Weapon Fighting
+    two_weapon_fighting: Two Weapon Fighting
+  srd_advancement_skill_names:
+    acrobatics: Acrobatics
+    animal_handling: Animal Handling
+    arcana: Arcana
+    athletics: Athletics
+    deception: Deception
+    history: History
+    insight: Insight
+    intimidation: Intimidation
+    investigation: Investigation
+    medicine: Medicine
+    nature: Nature
+    perception: Perception
+    performance: Performance
+    persuasion: Persuasion
+    religion: Religion
+    sleight_of_hand: Sleight of Hand
+    stealth: Stealth
+    survival: Survival
+  srd_advancement_feats:
+  - id: ability_score_improvement
+    name: Ability Score Improvement
+    category: general
+    min_level: 4
+    repeatable: true
+    requires: ''
+    requires_any: []
+    style: ''
+    increase:
+      amount: 2
+      split: true
+      maximum: 20
+      abilities:
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
+    choices: []
+  - id: grappler
+    name: Grappler
+    category: general
+    min_level: 4
+    repeatable: false
+    requires: ''
+    requires_any:
+    - strength
+    - dexterity
+    style: ''
+    increase:
+      amount: 1
+      split: false
+      maximum: 20
+      abilities:
+      - strength
+      - dexterity
+    choices: []
+  - id: alert
+    name: Alert
+    category: origin
+    min_level: 1
+    repeatable: false
+    requires: ''
+    requires_any: []
+    style: ''
+    increase: &id001
+      amount: 0
+      split: false
+      maximum: 20
+      abilities: []
+    choices: []
+  - id: magic_initiate
+    name: Magic Initiate
+    category: origin
+    min_level: 1
+    repeatable: true
+    requires: ''
+    requires_any: []
+    style: ''
+    increase: *id001
+    choices:
+    - id: spell_list
+      label: Spell list
+      kind: option
+      choose: 1
+      option_set: ''
+      options:
+      - id: cleric
+        name: Cleric
+        min_level: 0
+        note: ''
+      - id: druid
+        name: Druid
+        min_level: 0
+        note: ''
+      - id: wizard
+        name: Wizard
+        min_level: 0
+        note: ''
+      within: []
+    - id: spells
+      label: Two cantrips and a level 1 spell
+      kind: language
+      choose: 1
+      option_set: ''
+      options: []
+      within: []
+  - id: savage_attacker
+    name: Savage Attacker
+    category: origin
+    min_level: 1
+    repeatable: false
+    requires: ''
+    requires_any: []
+    style: ''
+    increase: *id001
+    choices: []
+  - id: skilled
+    name: Skilled
+    category: origin
+    min_level: 1
+    repeatable: true
+    requires: ''
+    requires_any: []
+    style: ''
+    increase: *id001
+    choices:
+    - id: skilled
+      label: Skills
+      kind: skill
+      choose: 3
+      option_set: skills
+      options: []
+      within: []
+  - id: archery
+    name: Archery
+    category: fighting_style
+    min_level: 4
+    repeatable: false
+    requires: fighting_style
+    requires_any: []
+    style: archery
+    increase: *id001
+    choices: []
+  - id: defense
+    name: Defense
+    category: fighting_style
+    min_level: 4
+    repeatable: false
+    requires: fighting_style
+    requires_any: []
+    style: defense
+    increase: *id001
+    choices: []
+  - id: great_weapon_fighting
+    name: Great Weapon Fighting
+    category: fighting_style
+    min_level: 4
+    repeatable: false
+    requires: fighting_style
+    requires_any: []
+    style: great_weapon_fighting
+    increase: *id001
+    choices: []
+  - id: two_weapon_fighting
+    name: Two Weapon Fighting
+    category: fighting_style
+    min_level: 4
+    repeatable: false
+    requires: fighting_style
+    requires_any: []
+    style: two_weapon_fighting
+    increase: *id001
+    choices: []
+  - id: boon_of_combat_prowess
+    name: Boon of Combat Prowess
+    category: epic_boon
+    min_level: 19
+    repeatable: false
+    requires: ''
+    requires_any: []
+    style: ''
+    increase:
+      amount: 1
+      split: false
+      maximum: 30
+      abilities:
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
+    choices: []
+  - id: boon_of_dimensional_travel
+    name: Boon of Dimensional Travel
+    category: epic_boon
+    min_level: 19
+    repeatable: false
+    requires: ''
+    requires_any: []
+    style: ''
+    increase:
+      amount: 1
+      split: false
+      maximum: 30
+      abilities:
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
+    choices: []
+  - id: boon_of_fate
+    name: Boon of Fate
+    category: epic_boon
+    min_level: 19
+    repeatable: false
+    requires: ''
+    requires_any: []
+    style: ''
+    increase:
+      amount: 1
+      split: false
+      maximum: 30
+      abilities:
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
+    choices: []
+  - id: boon_of_irresistible_offense
+    name: Boon of Irresistible Offense
+    category: epic_boon
+    min_level: 19
+    repeatable: false
+    requires: ''
+    requires_any: []
+    style: ''
+    increase:
+      amount: 1
+      split: false
+      maximum: 30
+      abilities:
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
+    choices: []
+  - id: boon_of_spell_recall
+    name: Boon of Spell Recall
+    category: epic_boon
+    min_level: 19
+    repeatable: false
+    requires: spellcasting
+    requires_any: []
+    style: ''
+    increase:
+      amount: 1
+      split: false
+      maximum: 30
+      abilities:
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
+    choices: []
+  - id: boon_of_the_night_spirit
+    name: Boon of the Night Spirit
+    category: epic_boon
+    min_level: 19
+    repeatable: false
+    requires: ''
+    requires_any: []
+    style: ''
+    increase:
+      amount: 1
+      split: false
+      maximum: 30
+      abilities:
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
+    choices: []
+  - id: boon_of_truesight
+    name: Boon of Truesight
+    category: epic_boon
+    min_level: 19
+    repeatable: false
+    requires: ''
+    requires_any: []
+    style: ''
+    increase:
+      amount: 1
+      split: false
+      maximum: 30
+      abilities:
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
+    choices: []
+  srd_advancement_option_sets:
+    melee_weapons:
+    - id: battleaxe
+      name: Battleaxe
+      min_level: 0
+      note: ''
+    - id: club
+      name: Club
+      min_level: 0
+      note: ''
+    - id: dagger
+      name: Dagger
+      min_level: 0
+      note: ''
+    - id: flail
+      name: Flail
+      min_level: 0
+      note: ''
+    - id: glaive
+      name: Glaive
+      min_level: 0
+      note: ''
+    - id: greataxe
+      name: Greataxe
+      min_level: 0
+      note: ''
+    - id: greatclub
+      name: Greatclub
+      min_level: 0
+      note: ''
+    - id: greatsword
+      name: Greatsword
+      min_level: 0
+      note: ''
+    - id: halberd
+      name: Halberd
+      min_level: 0
+      note: ''
+    - id: handaxe
+      name: Handaxe
+      min_level: 0
+      note: ''
+    - id: javelin
+      name: Javelin
+      min_level: 0
+      note: ''
+    - id: lance
+      name: Lance
+      min_level: 0
+      note: ''
+    - id: light_hammer
+      name: Light Hammer
+      min_level: 0
+      note: ''
+    - id: longsword
+      name: Longsword
+      min_level: 0
+      note: ''
+    - id: mace
+      name: Mace
+      min_level: 0
+      note: ''
+    - id: maul
+      name: Maul
+      min_level: 0
+      note: ''
+    - id: morningstar
+      name: Morningstar
+      min_level: 0
+      note: ''
+    - id: pike
+      name: Pike
+      min_level: 0
+      note: ''
+    - id: quarterstaff
+      name: Quarterstaff
+      min_level: 0
+      note: ''
+    - id: rapier
+      name: Rapier
+      min_level: 0
+      note: ''
+    - id: scimitar
+      name: Scimitar
+      min_level: 0
+      note: ''
+    - id: shortsword
+      name: Shortsword
+      min_level: 0
+      note: ''
+    - id: sickle
+      name: Sickle
+      min_level: 0
+      note: ''
+    - id: spear
+      name: Spear
+      min_level: 0
+      note: ''
+    - id: trident
+      name: Trident
+      min_level: 0
+      note: ''
+    - id: war_pick
+      name: War Pick
+      min_level: 0
+      note: ''
+    - id: warhammer
+      name: Warhammer
+      min_level: 0
+      note: ''
+    - id: whip
+      name: Whip
+      min_level: 0
+      note: ''
+    weapons:
+    - id: battleaxe
+      name: Battleaxe
+      min_level: 0
+      note: ''
+    - id: blowgun
+      name: Blowgun
+      min_level: 0
+      note: ''
+    - id: club
+      name: Club
+      min_level: 0
+      note: ''
+    - id: dagger
+      name: Dagger
+      min_level: 0
+      note: ''
+    - id: dart
+      name: Dart
+      min_level: 0
+      note: ''
+    - id: flail
+      name: Flail
+      min_level: 0
+      note: ''
+    - id: glaive
+      name: Glaive
+      min_level: 0
+      note: ''
+    - id: greataxe
+      name: Greataxe
+      min_level: 0
+      note: ''
+    - id: greatclub
+      name: Greatclub
+      min_level: 0
+      note: ''
+    - id: greatsword
+      name: Greatsword
+      min_level: 0
+      note: ''
+    - id: halberd
+      name: Halberd
+      min_level: 0
+      note: ''
+    - id: hand_crossbow
+      name: Hand Crossbow
+      min_level: 0
+      note: ''
+    - id: handaxe
+      name: Handaxe
+      min_level: 0
+      note: ''
+    - id: heavy_crossbow
+      name: Heavy Crossbow
+      min_level: 0
+      note: ''
+    - id: javelin
+      name: Javelin
+      min_level: 0
+      note: ''
+    - id: lance
+      name: Lance
+      min_level: 0
+      note: ''
+    - id: light_crossbow
+      name: Light Crossbow
+      min_level: 0
+      note: ''
+    - id: light_hammer
+      name: Light Hammer
+      min_level: 0
+      note: ''
+    - id: longbow
+      name: Longbow
+      min_level: 0
+      note: ''
+    - id: longsword
+      name: Longsword
+      min_level: 0
+      note: ''
+    - id: mace
+      name: Mace
+      min_level: 0
+      note: ''
+    - id: maul
+      name: Maul
+      min_level: 0
+      note: ''
+    - id: morningstar
+      name: Morningstar
+      min_level: 0
+      note: ''
+    - id: musket
+      name: Musket
+      min_level: 0
+      note: ''
+    - id: pike
+      name: Pike
+      min_level: 0
+      note: ''
+    - id: pistol
+      name: Pistol
+      min_level: 0
+      note: ''
+    - id: quarterstaff
+      name: Quarterstaff
+      min_level: 0
+      note: ''
+    - id: rapier
+      name: Rapier
+      min_level: 0
+      note: ''
+    - id: scimitar
+      name: Scimitar
+      min_level: 0
+      note: ''
+    - id: shortbow
+      name: Shortbow
+      min_level: 0
+      note: ''
+    - id: shortsword
+      name: Shortsword
+      min_level: 0
+      note: ''
+    - id: sickle
+      name: Sickle
+      min_level: 0
+      note: ''
+    - id: sling
+      name: Sling
+      min_level: 0
+      note: ''
+    - id: spear
+      name: Spear
+      min_level: 0
+      note: ''
+    - id: trident
+      name: Trident
+      min_level: 0
+      note: ''
+    - id: war_pick
+      name: War Pick
+      min_level: 0
+      note: ''
+    - id: warhammer
+      name: Warhammer
+      min_level: 0
+      note: ''
+    - id: whip
+      name: Whip
+      min_level: 0
+      note: ''
+    rogue_weapons:
+    - id: club
+      name: Club
+      min_level: 0
+      note: ''
+    - id: dagger
+      name: Dagger
+      min_level: 0
+      note: ''
+    - id: dart
+      name: Dart
+      min_level: 0
+      note: ''
+    - id: greatclub
+      name: Greatclub
+      min_level: 0
+      note: ''
+    - id: hand_crossbow
+      name: Hand Crossbow
+      min_level: 0
+      note: ''
+    - id: handaxe
+      name: Handaxe
+      min_level: 0
+      note: ''
+    - id: javelin
+      name: Javelin
+      min_level: 0
+      note: ''
+    - id: light_crossbow
+      name: Light Crossbow
+      min_level: 0
+      note: ''
+    - id: light_hammer
+      name: Light Hammer
+      min_level: 0
+      note: ''
+    - id: mace
+      name: Mace
+      min_level: 0
+      note: ''
+    - id: quarterstaff
+      name: Quarterstaff
+      min_level: 0
+      note: ''
+    - id: rapier
+      name: Rapier
+      min_level: 0
+      note: ''
+    - id: scimitar
+      name: Scimitar
+      min_level: 0
+      note: ''
+    - id: shortbow
+      name: Shortbow
+      min_level: 0
+      note: ''
+    - id: shortsword
+      name: Shortsword
+      min_level: 0
+      note: ''
+    - id: sickle
+      name: Sickle
+      min_level: 0
+      note: ''
+    - id: sling
+      name: Sling
+      min_level: 0
+      note: ''
+    - id: spear
+      name: Spear
+      min_level: 0
+      note: ''
+    - id: whip
+      name: Whip
+      min_level: 0
+      note: ''
+    metamagic:
+    - id: careful_spell
+      name: Careful Spell
+      min_level: 0
+      note: ''
+    - id: distant_spell
+      name: Distant Spell
+      min_level: 0
+      note: ''
+    - id: empowered_spell
+      name: Empowered Spell
+      min_level: 0
+      note: ''
+    - id: extended_spell
+      name: Extended Spell
+      min_level: 0
+      note: ''
+    - id: heightened_spell
+      name: Heightened Spell
+      min_level: 0
+      note: ''
+    - id: quickened_spell
+      name: Quickened Spell
+      min_level: 0
+      note: ''
+    - id: seeking_spell
+      name: Seeking Spell
+      min_level: 0
+      note: ''
+    - id: subtle_spell
+      name: Subtle Spell
+      min_level: 0
+      note: ''
+    - id: transmuted_spell
+      name: Transmuted Spell
+      min_level: 0
+      note: ''
+    - id: twinned_spell
+      name: Twinned Spell
+      min_level: 0
+      note: ''
+    eldritch_invocations:
+    - id: agonizing_blast
+      name: Agonizing Blast
+      min_level: 2
+      note: Needs a Warlock damage cantrip
+    - id: armor_of_shadows
+      name: Armor of Shadows
+      min_level: 0
+      note: ''
+    - id: ascendant_step
+      name: Ascendant Step
+      min_level: 5
+      note: ''
+    - id: devils_sight
+      name: Devil's Sight
+      min_level: 2
+      note: ''
+    - id: devouring_blade
+      name: Devouring Blade
+      min_level: 12
+      note: Needs Thirsting Blade
+    - id: eldritch_mind
+      name: Eldritch Mind
+      min_level: 0
+      note: ''
+    - id: eldritch_smite
+      name: Eldritch Smite
+      min_level: 5
+      note: Needs Pact of the Blade
+    - id: eldritch_spear
+      name: Eldritch Spear
+      min_level: 2
+      note: Needs a Warlock damage cantrip
+    - id: fiendish_vigor
+      name: Fiendish Vigor
+      min_level: 2
+      note: ''
+    - id: gaze_of_two_minds
+      name: Gaze of Two Minds
+      min_level: 5
+      note: ''
+    - id: gift_of_the_depths
+      name: Gift of the Depths
+      min_level: 5
+      note: ''
+    - id: gift_of_the_protectors
+      name: Gift of the Protectors
+      min_level: 9
+      note: Needs Pact of the Tome
+    - id: investment_of_the_chain_master
+      name: Investment of the Chain Master
+      min_level: 5
+      note: Needs Pact of the Chain
+    - id: lessons_of_the_first_ones
+      name: Lessons of the First Ones
+      min_level: 2
+      note: ''
+    - id: lifedrinker
+      name: Lifedrinker
+      min_level: 9
+      note: Needs Pact of the Blade
+    - id: mask_of_many_faces
+      name: Mask of Many Faces
+      min_level: 2
+      note: ''
+    - id: master_of_myriad_forms
+      name: Master of Myriad Forms
+      min_level: 5
+      note: ''
+    - id: misty_visions
+      name: Misty Visions
+      min_level: 2
+      note: ''
+    - id: one_with_shadows
+      name: One with Shadows
+      min_level: 5
+      note: ''
+    - id: otherworldly_leap
+      name: Otherworldly Leap
+      min_level: 2
+      note: ''
+    - id: pact_of_the_blade
+      name: Pact of the Blade
+      min_level: 0
+      note: ''
+    - id: pact_of_the_chain
+      name: Pact of the Chain
+      min_level: 0
+      note: ''
+    - id: pact_of_the_tome
+      name: Pact of the Tome
+      min_level: 0
+      note: ''
+    - id: repelling_blast
+      name: Repelling Blast
+      min_level: 2
+      note: Needs a Warlock damage cantrip with an attack roll
+    - id: thirsting_blade
+      name: Thirsting Blade
+      min_level: 5
+      note: Needs Pact of the Blade
+    - id: visions_of_distant_realms
+      name: Visions of Distant Realms
+      min_level: 9
+      note: ''
+    - id: whispers_of_the_grave
+      name: Whispers of the Grave
+      min_level: 7
+      note: ''
+    - id: witch_sight
+      name: Witch Sight
+      min_level: 15
+      note: ''
+    skills:
+    - id: acrobatics
+      name: Acrobatics
+      min_level: 0
+      note: ''
+    - id: animal_handling
+      name: Animal Handling
+      min_level: 0
+      note: ''
+    - id: arcana
+      name: Arcana
+      min_level: 0
+      note: ''
+    - id: athletics
+      name: Athletics
+      min_level: 0
+      note: ''
+    - id: deception
+      name: Deception
+      min_level: 0
+      note: ''
+    - id: history
+      name: History
+      min_level: 0
+      note: ''
+    - id: insight
+      name: Insight
+      min_level: 0
+      note: ''
+    - id: intimidation
+      name: Intimidation
+      min_level: 0
+      note: ''
+    - id: investigation
+      name: Investigation
+      min_level: 0
+      note: ''
+    - id: medicine
+      name: Medicine
+      min_level: 0
+      note: ''
+    - id: nature
+      name: Nature
+      min_level: 0
+      note: ''
+    - id: perception
+      name: Perception
+      min_level: 0
+      note: ''
+    - id: performance
+      name: Performance
+      min_level: 0
+      note: ''
+    - id: persuasion
+      name: Persuasion
+      min_level: 0
+      note: ''
+    - id: religion
+      name: Religion
+      min_level: 0
+      note: ''
+    - id: sleight_of_hand
+      name: Sleight of Hand
+      min_level: 0
+      note: ''
+    - id: stealth
+      name: Stealth
+      min_level: 0
+      note: ''
+    - id: survival
+      name: Survival
+      min_level: 0
+      note: ''
+  srd_advancement_spell_sources:
+    barbarian: []
+    bard:
+    - source: bard
+      choice: ''
+      at_level: 0
+    - source: magical_discoveries
+      choice: ''
+      at_level: 0
+    cleric:
+    - source: cleric
+      choice: ''
+      at_level: 0
+    - source: thaumaturge
+      choice: divine_order
+      at_level: 1
+    druid:
+    - source: druid
+      choice: ''
+      at_level: 0
+    - source: magician
+      choice: primal_order
+      at_level: 1
+    fighter: []
+    monk: []
+    paladin:
+    - source: paladin
+      choice: ''
+      at_level: 0
+    - source: blessed_warrior
+      choice: fighting_style
+      at_level: 2
+    ranger:
+    - source: ranger
+      choice: ''
+      at_level: 0
+    - source: druidic_warrior
+      choice: fighting_style
+      at_level: 2
+    rogue: []
+    sorcerer:
+    - source: sorcerer
+      choice: ''
+      at_level: 0
+    warlock:
+    - source: warlock
+      choice: ''
+      at_level: 0
+    - source: mystic_arcanum_6
+      choice: ''
+      at_level: 0
+    - source: mystic_arcanum_7
+      choice: ''
+      at_level: 0
+    - source: mystic_arcanum_8
+      choice: ''
+      at_level: 0
+    - source: mystic_arcanum_9
+      choice: ''
+      at_level: 0
+    wizard:
+    - source: wizard
+      choice: ''
+      at_level: 0
+  srd_advancement_spell_lists:
+    bard:
+    - - light
+      - mage_hand
+      - mending
+      - starry_wisp
+      - true_strike
+      - vicious_mockery
+    - - bane
+      - command
+      - cure_wounds
+      - dissonant_whispers
+      - healing_word
+      - longstrider
+      - sleep
+      - speak_with_animals
+      - thunderwave
+    - - aid
+      - blindness_deafness
+      - cloud_of_daggers
+      - enhance_ability
+      - hold_person
+      - lesser_restoration
+      - shatter
+      - suggestion
+      - zone_of_truth
+    - - dispel_magic
+      - fear
+      - mass_healing_word
+      - stinking_cloud
+    - - charm_monster
+      - freedom_of_movement
+      - polymorph
+    - - geas
+      - greater_restoration
+      - hold_monster
+      - legend_lore
+      - mass_cure_wounds
+    - []
+    - - etherealness
+    - - befuddlement
+      - power_word_stun
+    - - foresight
+      - power_word_heal
+      - power_word_kill
+    cleric:
+    - - guidance
+      - light
+      - mending
+      - sacred_flame
+      - spare_the_dying
+      - thaumaturgy
+    - - bane
+      - bless
+      - command
+      - cure_wounds
+      - guiding_bolt
+      - healing_word
+      - inflict_wounds
+      - protection_from_evil_and_good
+      - shield_of_faith
+    - - aid
+      - blindness_deafness
+      - enhance_ability
+      - hold_person
+      - lesser_restoration
+      - zone_of_truth
+    - - beacon_of_hope
+      - daylight
+      - dispel_magic
+      - mass_healing_word
+      - protection_from_energy
+      - revivify
+    - - aura_of_life
+      - death_ward
+      - freedom_of_movement
+      - guardian_of_faith
+    - - commune
+      - flame_strike
+      - geas
+      - greater_restoration
+      - insect_plague
+      - legend_lore
+      - mass_cure_wounds
+    - - harm
+      - heal
+    - - etherealness
+      - fire_storm
+    - - sunburst
+    - - power_word_heal
+    druid:
+    - - guidance
+      - mending
+      - poison_spray
+      - shillelagh
+      - spare_the_dying
+      - starry_wisp
+    - - cure_wounds
+      - fog_cloud
+      - healing_word
+      - ice_knife
+      - longstrider
+      - protection_from_evil_and_good
+      - speak_with_animals
+      - thunderwave
+    - - aid
+      - darkvision
+      - enhance_ability
+      - hold_person
+      - lesser_restoration
+    - - daylight
+      - dispel_magic
+      - protection_from_energy
+      - revivify
+      - sleet_storm
+    - - blight
+      - charm_monster
+      - fire_shield
+      - freedom_of_movement
+      - ice_storm
+      - polymorph
+      - stoneskin
+      - wall_of_fire
+    - - cone_of_cold
+      - geas
+      - greater_restoration
+      - insect_plague
+      - mass_cure_wounds
+      - tree_stride
+      - wall_of_stone
+    - - heal
+    - - fire_storm
+    - - befuddlement
+      - sunburst
+    - - foresight
+    paladin:
+    - []
+    - - bless
+      - command
+      - cure_wounds
+      - divine_smite
+      - protection_from_evil_and_good
+      - shield_of_faith
+    - - aid
+      - find_steed
+      - lesser_restoration
+      - zone_of_truth
+    - - daylight
+      - dispel_magic
+      - revivify
+    - - aura_of_life
+      - death_ward
+    - - geas
+      - greater_restoration
+    - []
+    - []
+    - []
+    - []
+    ranger:
+    - []
+    - - cure_wounds
+      - fog_cloud
+      - hunters_mark
+      - longstrider
+      - speak_with_animals
+    - - aid
+      - darkvision
+      - enhance_ability
+      - lesser_restoration
+    - - daylight
+      - dispel_magic
+      - protection_from_energy
+      - revivify
+    - - freedom_of_movement
+      - stoneskin
+    - - greater_restoration
+      - tree_stride
+    - []
+    - []
+    - []
+    - []
+    sorcerer:
+    - - acid_splash
+      - chill_touch
+      - fire_bolt
+      - light
+      - mage_hand
+      - mending
+      - poison_spray
+      - ray_of_frost
+      - shocking_grasp
+      - true_strike
+    - - burning_hands
+      - chromatic_orb
+      - false_life
+      - fog_cloud
+      - ice_knife
+      - mage_armor
+      - magic_missile
+      - ray_of_sickness
+      - shield
+      - sleep
+      - thunderwave
+    - - alter_self
+      - blindness_deafness
+      - blur
+      - cloud_of_daggers
+      - darkvision
+      - dragons_breath
+      - enhance_ability
+      - hold_person
+      - misty_step
+      - scorching_ray
+      - shatter
+      - suggestion
+      - web
+    - - counterspell
+      - daylight
+      - dispel_magic
+      - fear
+      - fireball
+      - fly
+      - lightning_bolt
+      - protection_from_energy
+      - sleet_storm
+      - stinking_cloud
+    - - blight
+      - charm_monster
+      - fire_shield
+      - ice_storm
+      - polymorph
+      - stoneskin
+      - vitriolic_sphere
+      - wall_of_fire
+    - - cone_of_cold
+      - hold_monster
+      - insect_plague
+      - wall_of_stone
+    - - chain_lightning
+      - circle_of_death
+      - disintegrate
+      - freezing_sphere
+    - - etherealness
+      - finger_of_death
+      - fire_storm
+    - - power_word_stun
+      - sunburst
+    - - meteor_swarm
+      - power_word_kill
+    warlock:
+    - - chill_touch
+      - eldritch_blast
+      - mage_hand
+      - poison_spray
+      - true_strike
+    - - bane
+      - hex
+      - protection_from_evil_and_good
+      - speak_with_animals
+    - - cloud_of_daggers
+      - hold_person
+      - misty_step
+      - suggestion
+    - - counterspell
+      - dispel_magic
+      - fear
+      - fly
+    - - blight
+      - charm_monster
+    - - contact_other_plane
+      - hold_monster
+    - - circle_of_death
+    - - etherealness
+      - finger_of_death
+    - - befuddlement
+      - power_word_stun
+    - - foresight
+      - power_word_kill
+    wizard:
+    - - acid_splash
+      - chill_touch
+      - fire_bolt
+      - light
+      - mage_hand
+      - mending
+      - poison_spray
+      - ray_of_frost
+      - shocking_grasp
+      - true_strike
+    - - burning_hands
+      - chromatic_orb
+      - false_life
+      - fog_cloud
+      - ice_knife
+      - longstrider
+      - mage_armor
+      - magic_missile
+      - protection_from_evil_and_good
+      - ray_of_sickness
+      - shield
+      - sleep
+      - thunderwave
+    - - acid_arrow
+      - alter_self
+      - blindness_deafness
+      - blur
+      - cloud_of_daggers
+      - darkvision
+      - dragons_breath
+      - enhance_ability
+      - hold_person
+      - misty_step
+      - scorching_ray
+      - shatter
+      - suggestion
+      - web
+    - - counterspell
+      - dispel_magic
+      - fear
+      - fireball
+      - fly
+      - lightning_bolt
+      - protection_from_energy
+      - sleet_storm
+      - stinking_cloud
+    - - arcane_eye
+      - blight
+      - charm_monster
+      - fire_shield
+      - ice_storm
+      - polymorph
+      - stoneskin
+      - vitriolic_sphere
+      - wall_of_fire
+    - - cone_of_cold
+      - contact_other_plane
+      - geas
+      - hold_monster
+      - legend_lore
+      - summon_dragon
+      - wall_of_stone
+    - - chain_lightning
+      - circle_of_death
+      - disintegrate
+      - freezing_sphere
+    - - etherealness
+      - finger_of_death
+    - - befuddlement
+      - power_word_stun
+      - sunburst
+    - - foresight
+      - meteor_swarm
+      - power_word_kill
   srd_armor:
     padded_armor:
       name: Padded Armor
@@ -34837,7 +39140,7 @@ tools:
           value:
             path: parameters.evidence
         - label: Next step
-          value: Resolve and confirm any earned level-up choices
+          value: Choose the new level in the level-up card below
     parameters:
     - param_character_46d8a27d7576c33c
     - param_character_state_809d60742dbb9d5c
@@ -34850,6 +39153,728 @@ tools:
       description: Allocated XP for this character; 0 for milestones.
     - name: evidence
       description: Played event satisfying the policy, including allocation.
+  read_srd_advancement_options:
+    description: The choices of a Player Character's next earned level, for the level-up card, from the
+      class-level, feat and spell tables level_up_srd_character applies. It changes nothing. Exports _advancement_options;
+      its blocked is empty when the level can be chosen, combat while a fight runs, and otherwise not_earned,
+      queued, maximum or policy, when the card has nothing to offer.
+    effects:
+    - set:
+        field: _ao_character
+        value: character.data
+    - set:
+        field: _ao_state
+        value: null
+    - set:
+        field: _ao_state
+        value: entities[_character_id]
+      condition: entities != null and _character_id in entities
+    - set:
+        field: _ao_next_level
+        value: _ao_character.level + 1
+    - set:
+        field: _ao_blocked
+        value: ''''''
+    - set:
+        field: _ao_blocked
+        value: '''combat'''
+      condition: combat.encounter_active == true
+    - set:
+        field: _ao_blocked
+        value: '''not_earned'''
+      condition: _ao_state.advancement_target == null or _ao_state.advancement_target < _ao_next_level
+    - set:
+        field: _ao_blocked
+        value: '''queued'''
+      condition: _ao_state.initial_advancement_queue != null and len(_ao_state.initial_advancement_queue)
+        > 0
+    - set:
+        field: _ao_blocked
+        value: '''maximum'''
+      condition: _ao_next_level > 20 or (policy != null and policy.maximum_level != null and _ao_next_level >
+        policy.maximum_level)
+    - set:
+        field: _ao_blocked
+        value: '''policy'''
+      condition: policy == null or not (policy.method == 'milestone' or policy.method == 'xp')
+    - set:
+        field: _ao_classes
+        value: []
+    - set:
+        field: _ao_held
+        value: []
+    - set:
+        field: _ao_held_classes
+        value: _ao_character.classes
+    - for_each:
+        collection: _ao_held_classes
+        as: _ao_entry
+        do:
+        - list_push:
+            list: _ao_held
+            value: _ao_entry.id
+          store_as: _ao_held
+    - set:
+        field: _ao_skills
+        value: []
+    - set:
+        field: _ao_skills
+        value: _ao_character.skill_proficiencies
+      condition: _ao_character.skill_proficiencies != null
+    - set:
+        field: _ao_tools
+        value: []
+    - set:
+        field: _ao_tools
+        value: _ao_character.tool_proficiencies
+      condition: _ao_character.tool_proficiencies != null
+    - set:
+        field: _ao_masteries
+        value: []
+    - set:
+        field: _ao_masteries
+        value: _ao_character.weapon_masteries
+      condition: _ao_character.weapon_masteries != null
+    - set:
+        field: _ao_grants
+        value: []
+    - set:
+        field: _ao_grants
+        value: _ao_character.spellcasting_grants
+      condition: _ao_character.spellcasting_grants != null
+    - set:
+        field: _ao_book
+        value: []
+    - set:
+        field: _ao_book
+        value: _ao_character.wizard_spellbook
+      condition: _ao_character.wizard_spellbook != null
+    - set:
+        field: _ao_subclasses
+        value: {}
+    - set:
+        field: _ao_subclasses
+        value: _ao_character.subclasses
+      condition: _ao_character.subclasses != null
+    - set:
+        field: _ao_styles
+        value: []
+    - condition: _ao_character.fighting_styles != null
+      on_true:
+      - set:
+          field: _ao_style_records
+          value: _ao_character.fighting_styles
+      - for_each:
+          collection: _ao_style_records
+          as: _ao_style_record
+          do:
+          - list_push:
+              list: _ao_styles
+              value: _ao_style_record.style
+            store_as: _ao_styles
+      on_false: []
+    - set:
+        field: _ao_taken
+        value: []
+    - set:
+        field: _ao_taken
+        value: _ao_character.origin_feats
+      condition: _ao_character.origin_feats != null
+    - condition: _ao_character.advancements != null
+      on_true:
+      - set:
+          field: _ao_advancements
+          value: _ao_character.advancements
+      - for_each:
+          collection: _ao_advancements
+          as: _ao_advancement
+          do:
+          - set:
+              field: _ao_advancement_features
+              value: _ao_advancement.features
+          - for_each:
+              collection: _ao_advancement_features
+              as: _ao_advancement_feature
+              do:
+              - list_push:
+                  list: _ao_taken
+                  value: _ao_advancement_feature.id
+                store_as: _ao_taken
+      on_false: []
+    - set:
+        field: _ao_constitution
+        value: (_ao_character.abilities.constitution - 10) // 2
+    - condition: _ao_blocked == '' or _ao_blocked == 'combat'
+      on_true:
+      - set:
+          field: _ao_class_ids
+          value: definitions.srd_advancement_classes
+      - for_each:
+          collection: _ao_class_ids
+          as: _ao_class
+          do:
+          - set:
+              field: _ao_current
+              value: 0
+          - for_each:
+              collection: _ao_held_classes
+              as: _ao_entry
+              do:
+              - set:
+                  field: _ao_current
+                  value: _ao_entry.level
+                condition: _ao_entry.id == _ao_class
+          - set:
+              field: _ao_level
+              value: _ao_current + 1
+          - set:
+              field: _ao_new
+              value: _ao_current == 0 and len(_ao_held) > 0
+          - set:
+              field: _ao_reason
+              value: ''''''
+          - set:
+              field: _ao_reason
+              value: '''This class has reached level 20.'''
+            condition: _ao_level > 20
+          - condition: _ao_new == true
+            on_true:
+            - set:
+                field: _ao_gates
+                value: []
+            - list_push:
+                list: _ao_gates
+                value: _ao_class
+              store_as: _ao_gates
+            - for_each:
+                collection: _ao_held
+                as: _ao_gate
+                do:
+                - list_push:
+                    list: _ao_gates
+                    value: _ao_gate
+                  store_as: _ao_gates
+            - for_each:
+                collection: _ao_gates
+                as: _ao_gate
+                do:
+                - set:
+                    field: _ao_met
+                    value: true
+                - condition: _ao_gate == 'fighter'
+                  on_true:
+                  - set:
+                      field: _ao_met
+                      value: _ao_character.abilities.strength >= 13 or _ao_character.abilities.dexterity >= 13
+                  on_false:
+                  - set:
+                      field: _ao_primaries
+                      value: definitions.srd_advancement_primary_abilities[_ao_gate]
+                  - for_each:
+                      collection: _ao_primaries
+                      as: _ao_primary
+                      do:
+                      - set:
+                          field: _ao_met
+                          value: false
+                        condition: _ao_character.abilities[_ao_primary] < 13
+                - set:
+                    field: _ao_reason
+                    value: '''Needs '' + definitions.srd_advancement_multiclass_requirements[_ao_gate] + ''.'''
+                  condition: _ao_met == false and _ao_reason == '' and _ao_gate == _ao_class
+                - set:
+                    field: _ao_reason
+                    value: '''Your '' + definitions.srd_advancement_class_names[_ao_gate] + '' levels need '' + definitions.srd_advancement_multiclass_requirements[_ao_gate]
+                      + ''.'''
+                  condition: _ao_met == false and _ao_reason == '' and _ao_gate != _ao_class
+            on_false: []
+          - condition: _ao_reason == ''
+            on_true:
+            - set:
+                field: _ao_row
+                value: definitions.srd_advancement_class_levels[_ao_class][_ao_level - 1]
+            - set:
+                field: _ao_die
+                value: definitions.srd_advancement_hit_dice[_ao_class]
+            - set:
+                field: _ao_descriptors
+                value: _ao_row.choices
+            - set:
+                field: _ao_descriptors
+                value: joined(_ao_row.choices, definitions.srd_advancement_multiclass_entry[_ao_class])
+              condition: _ao_new == true
+            - set:
+                field: _ao_choices
+                value: []
+            - for_each:
+                collection: _ao_descriptors
+                as: _ao_choice
+                do:
+                - set:
+                    field: _ao_options
+                    value: []
+                - condition: _ao_choice.kind == 'expertise'
+                  on_true:
+                  - for_each:
+                      collection: _ao_skills
+                      as: _ao_skill
+                      do:
+                      - list_push:
+                          list: _ao_options
+                          value:
+                            id: _ao_skill
+                            name: definitions.srd_advancement_skill_names[_ao_skill]
+                            min_level: 0
+                            note: ''''''
+                        store_as: _ao_options
+                        condition: len(_ao_choice.within) == 0 or _ao_skill in _ao_choice.within
+                  on_false:
+                  - set:
+                      field: _ao_static
+                      value: _ao_choice.options
+                  - set:
+                      field: _ao_static
+                      value: definitions.srd_advancement_option_sets[_ao_choice.option_set]
+                    condition: _ao_choice.option_set != ''
+                  - for_each:
+                      collection: _ao_static
+                      as: _ao_option
+                      do:
+                      - list_push:
+                          list: _ao_options
+                          value: _ao_option
+                        store_as: _ao_options
+                        condition: _ao_option.min_level <= _ao_level and not (_ao_choice.kind == 'skill' and
+                          _ao_option.id in _ao_skills) and not (_ao_choice.kind == 'tool' and _ao_option.id in
+                          _ao_tools) and not (_ao_choice.kind == 'weapon_mastery' and _ao_option.id in _ao_masteries)
+                - list_push:
+                    list: _ao_choices
+                    value:
+                      id: _ao_choice.id
+                      label: _ao_choice.label
+                      kind: _ao_choice.kind
+                      choose: _ao_choice.choose
+                      options: _ao_options
+                  store_as: _ao_choices
+            - set:
+                field: _ao_subclass_options
+                value: []
+            - set:
+                field: _ao_subclass_options
+                value: definitions.srd_advancement_subclasses[_ao_class]
+              condition: _ao_row.subclass == true
+            - set:
+                field: _ao_style
+                value: null
+            - condition: _ao_row.fighting_style != '' and (_ao_row.fighting_style_subclass == '' or (_ao_class in
+                _ao_subclasses and _ao_subclasses[_ao_class] == _ao_row.fighting_style_subclass))
+              on_true:
+              - set:
+                  field: _ao_style_options
+                  value: []
+              - set:
+                  field: _ao_all_styles
+                  value: definitions.srd_fighting_styles
+              - for_each:
+                  collection: _ao_all_styles
+                  as: _ao_style_id
+                  do:
+                  - list_push:
+                      list: _ao_style_options
+                      value:
+                        id: _ao_style_id
+                        name: definitions.srd_advancement_style_names[_ao_style_id]
+                    store_as: _ao_style_options
+                    condition: not (_ao_style_id in _ao_styles)
+              - set:
+                  field: _ao_style
+                  value:
+                    source: _ao_row.fighting_style
+                    options: _ao_style_options
+                    alternative: _ao_row.fighting_style_alternative
+              on_false: []
+            - set:
+                field: _ao_feats
+                value: []
+            - condition: _ao_row.feat_slot != ''
+              on_true:
+              - set:
+                  field: _ao_style_feature
+                  value: _ao_class in definitions.srd_advancement_fighting_style_feature and _ao_level >= definitions.srd_advancement_fighting_style_feature[_ao_class]
+              - for_each:
+                  collection: _ao_held_classes
+                  as: _ao_entry
+                  do:
+                  - set:
+                      field: _ao_style_feature
+                      value: true
+                    condition: _ao_entry.id in definitions.srd_advancement_fighting_style_feature and _ao_entry.level
+                      >= definitions.srd_advancement_fighting_style_feature[_ao_entry.id]
+              - set:
+                  field: _ao_spellcaster
+                  value: len(_ao_grants) > 0 or len(definitions.srd_advancement_spell_sources[_ao_class]) > 0
+              - set:
+                  field: _ao_feat_rows
+                  value: definitions.srd_advancement_feats
+              - for_each:
+                  collection: _ao_feat_rows
+                  as: _ao_feat
+                  do:
+                  - set:
+                      field: _ao_feat_open
+                      value: _ao_feat.min_level <= _ao_next_level and (_ao_feat.repeatable == true or not (_ao_feat.id
+                        in _ao_taken))
+                  - set:
+                      field: _ao_feat_open
+                      value: false
+                    condition: (_ao_feat.requires == 'fighting_style' and _ao_style_feature == false) or (_ao_feat.requires
+                      == 'spellcasting' and _ao_spellcaster == false) or (_ao_feat.style != '' and _ao_feat.style
+                      in _ao_styles)
+                  - condition: len(_ao_feat.requires_any) > 0
+                    on_true:
+                    - set:
+                        field: _ao_feat_ability
+                        value: false
+                    - set:
+                        field: _ao_feat_requirements
+                        value: _ao_feat.requires_any
+                    - for_each:
+                        collection: _ao_feat_requirements
+                        as: _ao_feat_requirement
+                        do:
+                        - set:
+                            field: _ao_feat_ability
+                            value: true
+                          condition: _ao_character.abilities[_ao_feat_requirement] >= 13
+                    - set:
+                        field: _ao_feat_open
+                        value: false
+                      condition: _ao_feat_ability == false
+                    on_false: []
+                  - set:
+                      field: _ao_feat_choices
+                      value: []
+                  - set:
+                      field: _ao_feat_descriptors
+                      value: _ao_feat.choices
+                  - for_each:
+                      collection: _ao_feat_descriptors
+                      as: _ao_feat_choice
+                      do:
+                      - set:
+                          field: _ao_feat_options
+                          value: _ao_feat_choice.options
+                      - set:
+                          field: _ao_feat_options
+                          value: definitions.srd_advancement_option_sets[_ao_feat_choice.option_set]
+                        condition: _ao_feat_choice.option_set != ''
+                      - list_push:
+                          list: _ao_feat_choices
+                          value:
+                            id: _ao_feat_choice.id
+                            label: _ao_feat_choice.label
+                            kind: _ao_feat_choice.kind
+                            choose: _ao_feat_choice.choose
+                            options: _ao_feat_options
+                        store_as: _ao_feat_choices
+                    condition: _ao_feat_open == true
+                  - list_push:
+                      list: _ao_feats
+                      value:
+                        id: _ao_feat.id
+                        name: _ao_feat.name
+                        category: _ao_feat.category
+                        increase: _ao_feat.increase
+                        choices: _ao_feat_choices
+                    store_as: _ao_feats
+                    condition: _ao_feat_open == true
+              on_false: []
+            - set:
+                field: _ao_spells
+                value: []
+            - set:
+                field: _ao_sources
+                value: definitions.srd_advancement_spell_sources[_ao_class]
+            - for_each:
+                collection: _ao_sources
+                as: _ao_source
+                do:
+                - set:
+                    field: _ao_grant
+                    value: definitions.spell_grants[_ao_source.source]
+                - set:
+                    field: _ao_holds
+                    value: false
+                - set:
+                    field: _ao_known
+                    value: []
+                - for_each:
+                    collection: _ao_grants
+                    as: _ao_held_grant
+                    do:
+                    - condition: _ao_held_grant.source == _ao_source.source
+                      on_true:
+                      - set:
+                          field: _ao_holds
+                          value: true
+                      - set:
+                          field: _ao_known
+                          value: _ao_held_grant.spells
+                      on_false: []
+                - set:
+                    field: _ao_applies
+                    value: _ao_level >= _ao_grant.minimum and (_ao_grant.subclass == '' or (_ao_class in _ao_subclasses
+                      and _ao_subclasses[_ao_class] == _ao_grant.subclass)) and (_ao_source.at_level == 0 or (_ao_source.at_level
+                      == _ao_level and _ao_holds == false))
+                - condition: _ao_applies == true
+                  on_true:
+                  - set:
+                      field: _ao_cantrip_gain
+                      value: _ao_grant.complete_cantrips[_ao_level - 1]
+                  - set:
+                      field: _ao_spell_gain
+                      value: _ao_grant.complete_spells[_ao_level - 1]
+                  - set:
+                      field: _ao_cantrip_swaps
+                      value: 0
+                  - set:
+                      field: _ao_spell_swaps
+                      value: 0
+                  - condition: _ao_holds == true and _ao_level >= 2 and _ao_level - 1 >= _ao_grant.minimum
+                    on_true:
+                    - set:
+                        field: _ao_cantrip_gain
+                        value: _ao_cantrip_gain - _ao_grant.complete_cantrips[_ao_level - 2]
+                    - set:
+                        field: _ao_spell_gain
+                        value: _ao_spell_gain - _ao_grant.complete_spells[_ao_level - 2]
+                    - set:
+                        field: _ao_cantrip_swaps
+                        value: max(0, _ao_grant.level_cantrip_replacements)
+                    - set:
+                        field: _ao_spell_swaps
+                        value: max(0, _ao_grant.level_spell_replacements)
+                    on_false: []
+                  - set:
+                      field: _ao_book_gain
+                      value: 0
+                  - set:
+                      field: _ao_savant
+                      value: 0
+                  - condition: _ao_grant.book == true
+                    on_true:
+                    - set:
+                        field: _ao_book_gain
+                        value: 2
+                    - set:
+                        field: _ao_book_gain
+                        value: 6
+                      condition: _ao_current == 0
+                    - set:
+                        field: _ao_savant
+                        value: 2
+                      condition: _ao_level == 3
+                    - set:
+                        field: _ao_savant
+                        value: 1
+                      condition: _ao_level > 3 and _ao_class in _ao_subclasses and _ao_subclasses[_ao_class] == 'evoker'
+                        and _ao_grant.max_level[_ao_level - 1] > _ao_grant.max_level[_ao_level - 2]
+                    on_false: []
+                  - set:
+                      field: _ao_known_names
+                      value: []
+                  - for_each:
+                      collection: _ao_known
+                      as: _ao_spell
+                      do:
+                      - list_push:
+                          list: _ao_known_names
+                          value:
+                            id: _ao_spell
+                            name: definitions.srd_lite_spell_display_names[_ao_spell]
+                        store_as: _ao_known_names
+                        condition: _ao_spell in definitions.srd_lite_spell_display_names
+                    condition: _ao_spell_swaps > 0 or _ao_cantrip_swaps > 0
+                  - set:
+                      field: _ao_max
+                      value: _ao_grant.max_level[_ao_level - 1]
+                  - set:
+                      field: _ao_min
+                      value: max(1, _ao_grant.min_spell_level)
+                  - set:
+                      field: _ao_cantrip_ids
+                      value: []
+                  - set:
+                      field: _ao_cantrip_options
+                      value: []
+                  - set:
+                      field: _ao_spell_ids
+                      value: []
+                  - set:
+                      field: _ao_spell_options
+                      value: []
+                  - set:
+                      field: _ao_prepare_options
+                      value: []
+                  - condition: _ao_cantrip_gain > 0 or _ao_spell_gain > 0 or _ao_cantrip_swaps > 0 or _ao_spell_swaps
+                      > 0 or _ao_book_gain > 0
+                    on_true:
+                    - set:
+                        field: _ao_lists
+                        value: _ao_grant.lists
+                    - for_each:
+                        collection: _ao_lists
+                        as: _ao_list
+                        do:
+                        - set:
+                            field: _ao_by_level
+                            value: definitions.srd_advancement_spell_lists[_ao_list]
+                        - condition: _ao_cantrip_gain > 0 or _ao_cantrip_swaps > 0
+                          on_true:
+                          - set:
+                              field: _ao_level_spells
+                              value: _ao_by_level[0]
+                          - for_each:
+                              collection: _ao_level_spells
+                              as: _ao_spell
+                              do:
+                              - condition: not (_ao_spell in _ao_known) and not (_ao_spell in _ao_cantrip_ids)
+                                on_true:
+                                - list_push:
+                                    list: _ao_cantrip_ids
+                                    value: _ao_spell
+                                  store_as: _ao_cantrip_ids
+                                - list_push:
+                                    list: _ao_cantrip_options
+                                    value:
+                                      id: _ao_spell
+                                      name: definitions.srd_lite_spell_display_names[_ao_spell]
+                                      level: 0
+                                      school: definitions.spell_casting[_ao_spell].school
+                                  store_as: _ao_cantrip_options
+                                on_false: []
+                          on_false: []
+                        - condition: _ao_spell_gain > 0 or _ao_spell_swaps > 0 or _ao_book_gain > 0
+                          on_true:
+                          - set:
+                              field: _ao_spell_levels
+                              value: indices(_ao_max + 1)
+                          - for_each:
+                              collection: _ao_spell_levels
+                              as: _ao_spell_level
+                              do:
+                              - set:
+                                  field: _ao_level_spells
+                                  value: _ao_by_level[_ao_spell_level]
+                              - for_each:
+                                  collection: _ao_level_spells
+                                  as: _ao_spell
+                                  do:
+                                  - condition: _ao_spell_level >= _ao_min and not (_ao_spell in _ao_known) and not (_ao_spell
+                                      in _ao_book) and not (_ao_spell in _ao_spell_ids)
+                                    on_true:
+                                    - list_push:
+                                        list: _ao_spell_ids
+                                        value: _ao_spell
+                                      store_as: _ao_spell_ids
+                                    - list_push:
+                                        list: _ao_spell_options
+                                        value:
+                                          id: _ao_spell
+                                          name: definitions.srd_lite_spell_display_names[_ao_spell]
+                                          level: _ao_spell_level
+                                          school: definitions.spell_casting[_ao_spell].school
+                                      store_as: _ao_spell_options
+                                    on_false: []
+                          on_false: []
+                    - for_each:
+                        collection: _ao_book
+                        as: _ao_spell
+                        do:
+                        - list_push:
+                            list: _ao_prepare_options
+                            value:
+                              id: _ao_spell
+                              name: definitions.srd_lite_spell_display_names[_ao_spell]
+                              level: definitions.spell_casting[_ao_spell].level
+                              school: definitions.spell_casting[_ao_spell].school
+                          store_as: _ao_prepare_options
+                          condition: _ao_grant.book == true and not (_ao_spell in _ao_known) and definitions.spell_casting[_ao_spell].level
+                            >= 1 and definitions.spell_casting[_ao_spell].level <= _ao_max
+                    - list_push:
+                        list: _ao_spells
+                        value:
+                          source: _ao_source.source
+                          name: _ao_grant.free_label
+                          choice: _ao_source.choice
+                          book: _ao_grant.book
+                          cantrips: _ao_cantrip_gain
+                          spells: _ao_spell_gain
+                          cantrip_swaps: _ao_cantrip_swaps
+                          spell_swaps: _ao_spell_swaps
+                          spellbook: _ao_book_gain
+                          savant: _ao_savant
+                          max_level: _ao_max
+                          known: _ao_known
+                          known_names: _ao_known_names
+                          cantrip_options: _ao_cantrip_options
+                          spell_options: _ao_spell_options
+                          prepare_options: _ao_prepare_options
+                      store_as: _ao_spells
+                    on_false: []
+                  on_false: []
+            - list_push:
+                list: _ao_classes
+                value:
+                  id: _ao_class
+                  name: definitions.srd_advancement_class_names[_ao_class]
+                  class_level: _ao_level
+                  multiclass: _ao_new
+                  eligible: true
+                  reason: ''''''
+                  hit_die: _ao_die
+                  hp_fixed: _ao_die // 2 + 1
+                  features: _ao_row.features
+                  ability_budget: _ao_row.ability_budget
+                  feat_slot: _ao_row.feat_slot
+                  feats: _ao_feats
+                  subclasses: _ao_subclass_options
+                  fighting_style: _ao_style
+                  choices: _ao_choices
+                  spells: _ao_spells
+              store_as: _ao_classes
+            on_false:
+            - list_push:
+                list: _ao_classes
+                value:
+                  id: _ao_class
+                  name: definitions.srd_advancement_class_names[_ao_class]
+                  class_level: _ao_level
+                  multiclass: _ao_new
+                  eligible: false
+                  reason: _ao_reason
+              store_as: _ao_classes
+      on_false: []
+    - set:
+        field: _advancement_options
+        value:
+          character: _character_id
+          name: _ao_character.name
+          level: _ao_character.level
+          next_level: _ao_next_level
+          blocked: _ao_blocked
+          abilities: _ao_character.abilities
+          constitution_modifier: _ao_constitution
+          classes: _ao_classes
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_character_46d8a27d7576c33c
+    - name: entities
+      type: object
+      from_state: state.entities
+    - param_policy_ba7ffd01a64e74dc
   level_up_srd_character:
     description: 'Apply one earned or queued starting SRD level. Read the retained class level, subclass,
       feat and spell rules; resolve every player choice before proposing the build. Provide complete proficiency
@@ -35001,22 +40026,11 @@ tools:
         on_false: []
       on_false: []
     - set:
-        field: _ability_budget
-        value: 0
+        field: _level_row
+        value: definitions.srd_advancement_class_levels[class_id][_class_level - 1]
     - set:
         field: _ability_budget
-        value: 2
-      condition: _class_level == 4 or _class_level == 8 or _class_level == 12 or _class_level == 16 or
-        (class_id == 'fighter' and (_class_level == 6 or _class_level == 14)) or (class_id == 'rogue'
-        and _class_level == 10)
-    - set:
-        field: _ability_budget
-        value: 1
-      condition: _class_level == 19
-    - set:
-        field: _ability_budget
-        value: 8
-      condition: class_id == 'barbarian' and _class_level == 20
+        value: _level_row.ability_budget
     - set:
         field: _ability_total
         value: 0
@@ -35181,7 +40195,7 @@ tools:
             condition: _feature.id == 'subclass'
       on_false: []
     - require:
-        condition: _class_level != 3 or _subclass_recorded == true
+        condition: _level_row.subclass != true or _subclass_recorded == true
         error: At class level 3, include a feature with id subclass and the selected subclass.
     - set:
         field: _old_con

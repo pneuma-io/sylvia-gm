@@ -73,6 +73,8 @@ pub struct SessionRunRequest {
     /// The player chose to leave the interrupted turn behind this input instead of retrying it.
     pub discard_interruption: bool,
     pub campaign_ending_choice: Option<JsonMap>,
+    /// The level-up card's choices, which the owner writes as the player's OOC request.
+    pub level_up_choice: Option<JsonMap>,
     pub builder_question_answers: Option<Vec<JsonMap>>,
 }
 
@@ -98,6 +100,7 @@ impl SessionRunRequest {
             redirect_interruption_id: None,
             discard_interruption: false,
             campaign_ending_choice: None,
+            level_up_choice: None,
             builder_question_answers: None,
         }
     }
