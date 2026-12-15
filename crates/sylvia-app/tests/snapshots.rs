@@ -5,7 +5,8 @@
 //! `model_context_snapshot` hides that state and projects the boundary through `decision_scope`,
 //! as 0.4.1 does. Each `snapshot` read is also read as a `campaign_head`, which must equal the
 //! snapshot's head field for field (or refuse the same way), and each of its actions is read alone
-//! as a `campaign_action`, which must equal the snapshot's action.
+//! as a `campaign_action`, which must equal the snapshot's action, and with its events as
+//! `campaign_action_events`, which must be the snapshot's head and that action's events (#1012).
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -268,6 +269,7 @@ async fn snapshots_match_python() {
     let mut failures = Vec::new();
     let (mut heads_compared, mut heads_with_history, mut heads_differ) = (0, 0, Vec::new());
     let (mut actions_with_reads, mut actions_differ) = (0, Vec::new());
+    let (mut action_events_read, mut action_events_differ) = (0, Vec::new());
     let mut current: Option<(String, StoreHandle, sylvia_store::StoreThread)> = None;
     for (index, run) in runs.iter().enumerate() {
         let name = run["base"].as_str().unwrap();
@@ -335,6 +337,23 @@ async fn snapshots_match_python() {
                     if found != expected {
                         actions_differ.push(format!("#{index} {name} {campaign_id}"));
                     }
+                    // Each action's events with the head, read alone, must be the snapshot's.
+                    let mut asked: Vec<String> =
+                        full.actions.iter().map(|item| item.action_id.clone()).collect();
+                    asked.push("action-never-recorded".to_owned());
+                    for action_id in asked {
+                        let read = snapshots::campaign_action_events(handle, &campaign_id, &action_id).await;
+                        let events: Vec<CanonicalEvent> = full
+                            .events
+                            .iter()
+                            .filter(|event| event.action_id.as_deref() == Some(action_id.as_str()))
+                            .cloned()
+                            .collect();
+                        action_events_read += events.len();
+                        if read.ok() != Some((CampaignHead::from(full.clone()), events)) {
+                            action_events_differ.push(format!("#{index} {name} {campaign_id} {action_id}"));
+                        }
+                    }
                 }
                 outcome(full.map(|snapshot| {
                     snapshot_json(
@@ -400,6 +419,13 @@ async fn snapshots_match_python() {
         "{} campaigns read an action alone differently from their snapshot:\n{}",
         actions_differ.len(),
         actions_differ.join("\n")
+    );
+    assert!(action_events_read > 0, "no snapshot read had action events to read alone");
+    assert!(
+        action_events_differ.is_empty(),
+        "{} actions' events read alone differ from their snapshot:\n{}",
+        action_events_differ.len(),
+        action_events_differ.join("\n")
     );
 }
 

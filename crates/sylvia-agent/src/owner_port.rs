@@ -28,6 +28,27 @@ use sylvia_provider::BoxFuture;
 pub trait OpeningReads: Send + Sync {
     fn session_context<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionContext>>;
 
+    /// The session's evidence messages whose content `kind` is one of `content_kinds`, in order.
+    /// By default those of [`Self::session_context`]'s messages; an owner with a read of just
+    /// those messages overrides it.
+    fn session_evidence<'a>(
+        &'a self,
+        session_id: &'a str,
+        content_kinds: &'a [&'a str],
+    ) -> BoxFuture<'a, CodedResult<Vec<SessionMessage>>> {
+        Box::pin(async move {
+            let context = self.session_context(session_id).await?;
+            Ok(context
+                .messages
+                .into_iter()
+                .filter(|message| message.kind() == SessionMessageKind::Evidence)
+                .filter(|message| {
+                    message.content().get("kind").and_then(Json::as_str).is_some_and(|kind| content_kinds.contains(&kind))
+                })
+                .collect())
+        })
+    }
+
     /// The GM context owner a package declares, if any.
     fn model_context_owner<'a>(&'a self, campaign_id: &'a str)
         -> BoxFuture<'a, CodedResult<Option<JsonMap>>>;
@@ -81,6 +102,24 @@ pub trait OpeningReads: Send + Sync {
     /// an owner with a cheaper read of the same fields overrides it.
     fn campaign_head<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<CampaignHead>> {
         Box::pin(async move { self.snapshot(campaign_id).await.map(CampaignHead::from) })
+    }
+
+    /// The campaign head and one action's canonical events in sequence order, read together. By
+    /// default from [`Self::snapshot`]; an owner with a read of just those events overrides it.
+    fn campaign_action_events<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        action_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<(CampaignHead, Vec<CanonicalEvent>)>> {
+        Box::pin(async move {
+            let mut snapshot = self.snapshot(campaign_id).await?;
+            let events = std::mem::take(&mut snapshot.events);
+            let last_event_sequence = events.last().map_or(0, |event| event.sequence);
+            let mut head = CampaignHead::from(snapshot);
+            head.last_event_sequence = last_event_sequence;
+            let events = events.into_iter().filter(|event| event.action_id.as_deref() == Some(action_id)).collect();
+            Ok((head, events))
+        })
     }
 
     fn campaign_construction_basis<'a>(

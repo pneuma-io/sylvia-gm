@@ -67,7 +67,7 @@ pub async fn execute_required_transition(
     }
     let owner = adapter.turn_owner()?;
     let campaign_id = state.locals.campaign_id.clone();
-    let before = owner.snapshot(&campaign_id).await?;
+    let before = owner.campaign_head(&campaign_id).await?;
     let action_id = format!("action-{}", (adapter.ids)());
     let feedback = ProviderActionFeedback::new();
     let session_id = input.session.session_id().to_owned();
@@ -102,9 +102,9 @@ pub async fn execute_required_transition(
             .map_or_else(|| "engine_transition_rejected".to_owned(), sylvia_domain::json_read::python_text);
         return Err(rejected_with("Automatic engine transition was rejected", &code).into());
     }
-    let after = owner.snapshot(&campaign_id).await?;
+    let (after, action_events) = owner.campaign_action_events(&campaign_id, &action_id).await?;
     let latest = |kinds: &[CanonicalEventType]| {
-        after.events.iter().rev().find(|event| {
+        action_events.iter().rev().find(|event| {
             event.action_id.as_deref() == Some(action_id.as_str()) && kinds.contains(&event.event_type)
         })
     };
