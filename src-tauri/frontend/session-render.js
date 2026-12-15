@@ -17,7 +17,7 @@
     setInlineStatus,
   } = window.SylviaSessionActivity;
   const { refreshBuilderChats } = window.SylviaCampaignIndex;
-  const { renderRulesetPanelProjection, renderRulesetPanels } = window.SylviaGamePanels;
+  const { readRulesetPanels, renderRulesetPanelProjection, renderRulesetPanels } = window.SylviaGamePanels;
   const {
     builderQuestionCardMarkup,
     builderQuestionFallbackMarkup,
@@ -1094,11 +1094,15 @@
       renderDMHistory(activity, history.context, readProjection.value);
       shown = true;
     } else {
+      // The panels are read before the story and drawn after it, so a presentation point moving
+      // between the reads can only put the story ahead of the panels, never behind (#1010, #1013).
+      const panels = campaignMoved && state.bridge.campaign_panels ? readRulesetPanels(campaignId) : null;
+      if (panels) await panels.catch(() => {});
       // A history read already under way may have begun before these counters: read again.
       if (history) history.generation++;
       shown = (await renderDMSession(campaignId, sessionId, { reuseProjection: !campaignMoved })) === true;
       if (shown && campaignMoved && state.activeSessionId === sessionId && state.activeCampaignId === campaignId)
-        shown = (await renderRulesetPanels(campaignId)) !== false;
+        shown = (await renderRulesetPanels(campaignId, false, null, panels)) !== false;
     }
     polledChanges = shown ? { key, changes } : null;
   }
