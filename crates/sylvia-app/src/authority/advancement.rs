@@ -80,7 +80,8 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
         let Ok(outcome) = tool.execute.run(&options, &context, Some("level_up_offers"), true) else {
             continue;
         };
-        let Some(Json::Object(read)) = outcome.result.get("context").and_then(|context| context.get(OPTIONS_EXPORT))
+        let Some(Json::Object(read)) =
+            outcome.result.get("context").and_then(|context| context.get(OPTIONS_EXPORT))
         else {
             continue;
         };
@@ -136,7 +137,8 @@ pub async fn level_up_choice_text(
     };
     let offers = level_up_offers(store, &campaign_id).await?;
     let character = choice.get("character").and_then(Json::as_str).unwrap_or_default();
-    let Some(offer) = offers.iter().find(|offer| offer.get("character").and_then(Json::as_str) == Some(character))
+    let Some(offer) =
+        offers.iter().find(|offer| offer.get("character").and_then(Json::as_str) == Some(character))
     else {
         return Err(rejected("This level-up card is unavailable"));
     };
@@ -175,13 +177,13 @@ pub fn choice_text(offer: &JsonMap, choice: &JsonMap) -> Result<String, String> 
     if class.get("eligible") != Some(&Json::Bool(true)) {
         return Err(format!("{} isn't open to {name}: {}", text_of(class, "name"), text_of(class, "reason")));
     }
-    let mut lines = vec![format!(
-        "Level-up choices for {name}, character level {next_level}:",
-    )];
+    let mut lines = vec![format!("Level-up choices for {name}, character level {next_level}:",)];
     lines.push(format!("- Class: {} {}", text_of(class, "name"), number(class, "class_level")));
     let die = number(class, "hit_die");
     lines.push(match choice.get("hp_method").and_then(Json::as_str) {
-        Some("fixed") => format!("- Hit points: the fixed {} plus Constitution modifier", number(class, "hp_fixed")),
+        Some("fixed") => {
+            format!("- Hit points: the fixed {} plus Constitution modifier", number(class, "hp_fixed"))
+        }
         Some("roll") => format!("- Hit points: roll 1d{die} plus Constitution modifier"),
         _ => return Err("Choose fixed or rolled hit points".into()),
     });
@@ -348,7 +350,8 @@ fn increase_text(
         parts.push(format!("{} +{value}", title(ability)));
     }
     if let Some(unknown) = increases.keys().find(|key| {
-        !["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"].contains(&key.as_str())
+        !["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"]
+            .contains(&key.as_str())
     }) {
         return Err(format!("The level-up card sent an unknown ability '{unknown}'"));
     }
@@ -404,11 +407,8 @@ fn spell_line(source: &JsonMap, answer: &JsonMap) -> Result<Option<String>, Stri
         if !spellbook.is_empty() {
             parts.push(format!("add to the spellbook {}", spellbook.join(", ")));
         }
-        let evocations: Vec<&JsonMap> = spell_options
-            .iter()
-            .copied()
-            .filter(|item| text_of(item, "school") == "evocation")
-            .collect();
+        let evocations: Vec<&JsonMap> =
+            spell_options.iter().copied().filter(|item| text_of(item, "school") == "evocation").collect();
         let savant = pick("savant", &evocations, number(source, "savant"), "Evocation Savant spells")?;
         if !savant.is_empty() {
             parts.push(format!("Evocation Savant spells {}", savant.join(", ")));
@@ -436,7 +436,10 @@ fn spell_line(source: &JsonMap, answer: &JsonMap) -> Result<Option<String>, Stri
     // Optional replacements, within the level's allowance.
     let replacements = match answer.get("replace") {
         None | Some(Json::Null) => Vec::new(),
-        Some(Json::Array(items)) => items.iter().map(|item| item.as_object().ok_or(())).collect::<Result<Vec<_>, _>>()
+        Some(Json::Array(items)) => items
+            .iter()
+            .map(|item| item.as_object().ok_or(()))
+            .collect::<Result<Vec<_>, _>>()
             .map_err(|()| "The level-up card sent invalid spell replacements".to_owned())?,
         Some(_) => return Err("The level-up card sent invalid spell replacements".into()),
     };
@@ -448,13 +451,14 @@ fn spell_line(source: &JsonMap, answer: &JsonMap) -> Result<Option<String>, Stri
         if !known.contains(&from) {
             return Err(format!("Replace one of {label}'s current spells"));
         }
-        let (options, counter) = if let Some(found) = cantrip_options.iter().find(|item| text_of(item, "id") == to) {
-            (found, &mut cantrip_swaps)
-        } else if let Some(found) = spell_options.iter().find(|item| text_of(item, "id") == to) {
-            (found, &mut spell_swaps)
-        } else {
-            return Err(format!("Choose {label}'s replacement spell from the card"));
-        };
+        let (options, counter) =
+            if let Some(found) = cantrip_options.iter().find(|item| text_of(item, "id") == to) {
+                (found, &mut cantrip_swaps)
+            } else if let Some(found) = spell_options.iter().find(|item| text_of(item, "id") == to) {
+                (found, &mut spell_swaps)
+            } else {
+                return Err(format!("Choose {label}'s replacement spell from the card"));
+            };
         *counter += 1;
         let from_name = objects(source.get("known_names"))
             .into_iter()
@@ -472,13 +476,18 @@ fn spell_line(source: &JsonMap, answer: &JsonMap) -> Result<Option<String>, Stri
 }
 
 /// The answers to a set of choices: each choice ID with its picks (option IDs, or text).
-fn answers(value: Option<&Json>, what: &str) -> Result<std::collections::BTreeMap<String, Vec<String>>, String> {
+fn answers(
+    value: Option<&Json>,
+    what: &str,
+) -> Result<std::collections::BTreeMap<String, Vec<String>>, String> {
     let mut out = std::collections::BTreeMap::new();
     match value {
         None | Some(Json::Null) => {}
         Some(Json::Object(map)) => {
             for (key, picks) in map {
-                let Json::Array(items) = picks else { return Err(format!("The level-up card sent invalid {what}")) };
+                let Json::Array(items) = picks else {
+                    return Err(format!("The level-up card sent invalid {what}"));
+                };
                 let mut texts = Vec::new();
                 for item in items {
                     let Some(text) = item.as_str() else {
@@ -652,7 +661,10 @@ mod tests {
     fn a_locked_class_is_refused_with_its_reason() {
         let mut choice = bard_choice();
         choice["class_id"] = json!("wizard");
-        assert_eq!(send(&offer(), &choice).unwrap_err(), "Wizard isn't open to Neri Vale: Needs Intelligence 13.");
+        assert_eq!(
+            send(&offer(), &choice).unwrap_err(),
+            "Wizard isn't open to Neri Vale: Needs Intelligence 13."
+        );
     }
 
     #[test]
@@ -683,7 +695,10 @@ mod tests {
         assert_eq!(send(&offer(), &choice).unwrap_err(), "This level-up card is out of date");
         let mut fighting = offer();
         fighting["blocked"] = json!("combat");
-        assert_eq!(send(&fighting, &bard_choice()).unwrap_err(), "Finish the fight before choosing the new level");
+        assert_eq!(
+            send(&fighting, &bard_choice()).unwrap_err(),
+            "Finish the fight before choosing the new level"
+        );
     }
 
     #[test]

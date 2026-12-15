@@ -458,9 +458,14 @@ impl TurnOwner for OwnerReads {
         choice: &'a JsonMap,
     ) -> BoxFuture<'a, Result<String, AuthorityFailure>> {
         Box::pin(async move {
-            sylvia_app::authority::advancement::level_up_choice_text(self.store(), session_id, message_id, choice)
-                .await
-                .map_err(authority_failure)
+            sylvia_app::authority::advancement::level_up_choice_text(
+                self.store(),
+                session_id,
+                message_id,
+                choice,
+            )
+            .await
+            .map_err(authority_failure)
         })
     }
 

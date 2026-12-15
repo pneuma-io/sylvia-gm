@@ -16,8 +16,7 @@ use sylvia_base::yaml::safe_load;
 use sylvia_base::Json;
 
 fn definitions() -> Json {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../rulesets/srd-lite/runtime/ruleset.yaml");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../rulesets/srd-lite/runtime/ruleset.yaml");
     let text = std::fs::read_to_string(path).unwrap();
     safe_load(&text).unwrap().to_json().unwrap()["definitions"].clone()
 }

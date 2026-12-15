@@ -704,7 +704,9 @@ async fn play_turn(
                 receipt.insert("refused".into(), error.message.into());
             }
             Err(failure) => return Err(failure.into()),
-            Ok(_) => return Err(ScenarioError::Script("The turn ran; the script expected a refusal.".into())),
+            Ok(_) => {
+                return Err(ScenarioError::Script("The turn ran; the script expected a refusal.".into()))
+            }
         }
         played.tool_results = Vec::new();
         played.receipt = Some(receipt);
@@ -882,10 +884,13 @@ async fn play_choice(
         session_id: Some(SESSION_ID.into()),
         choice_sequence: i64::try_from(pending.prior_answers.len()).unwrap_or(i64::MAX),
     };
-    let execution = sylvia_app::authority::actions::resolve_mechanics_choice(store, OWNER_ID, &command).await?;
+    let execution =
+        sylvia_app::authority::actions::resolve_mechanics_choice(store, OWNER_ID, &command).await?;
     played.receipt = Some(match &execution {
         sylvia_app::authority::actions::ActionExecution::Receipt(receipt) => plain::action_receipt(receipt),
-        sylvia_app::authority::actions::ActionExecution::AwaitingChoice(receipt) => plain::awaiting_choice(receipt),
+        sylvia_app::authority::actions::ActionExecution::AwaitingChoice(receipt) => {
+            plain::awaiting_choice(receipt)
+        }
     });
     Ok(())
 }
@@ -1033,7 +1038,8 @@ async fn play_step(
     // step expects them.
     if expect.iter().any(|item| item.get("subject").and_then(Json::as_str) == Some("level_up_offers")) {
         let offers = sylvia_app::authority::advancement::level_up_offers(store, CAMPAIGN_ID).await?;
-        observations.insert("level_up_offers".into(), Json::Array(offers.into_iter().map(Json::Object).collect()));
+        observations
+            .insert("level_up_offers".into(), Json::Array(offers.into_iter().map(Json::Object).collect()));
     }
     let failures = assertions(expect, &observations)?;
     let mut coverage = checked_outcomes(expect, played.receipt.as_ref(), &played.tool_results);

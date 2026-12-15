@@ -3703,7 +3703,8 @@ fn a_refused_speaker_holds_back_only_the_words() {
 // and the player confirms on the engine's choice card. Chat uses the same path without the card.
 
 /// Neri's bard spells at level 1 (`bard`) and her Magic Initiate cleric spells.
-const NERI_BARD: [&str; 6] = ["vicious_mockery", "mage_hand", "cure_wounds", "dissonant_whispers", "sleep", "thunderwave"];
+const NERI_BARD: [&str; 6] =
+    ["vicious_mockery", "mage_hand", "cure_wounds", "dissonant_whispers", "sleep", "thunderwave"];
 const NERI_CLERIC: [&str; 3] = ["guidance", "light", "healing_word"];
 
 /// Neri's bard level 2 build as Sylvia proposes it: Expertise and Jack of All Trades, her bard
@@ -3742,18 +3743,25 @@ fn neri_bard_2(bard: &[&str]) -> J {
 /// The Road Refuge milestone award: Neri has earned level 2, and the story offers her a level-up
 /// card with what each class would give her (the multiclass gate shown with its reasons).
 fn the_road_refuge_award() -> J {
-    let class = |index: usize, key: &str, equals: J| {
-        json!({"subject": "level_up_offers", "path": [0, "classes", index, key], "equals": equals})
-    };
-    let expertise: Vec<J> = ["insight", "religion", "persuasion", "deception", "performance", "perception",
-                             "acrobatics", "investigation", "stealth"]
-        .iter()
-        .map(|id| {
-            let mut name = (*id).to_owned();
-            name[..1].make_ascii_uppercase();
-            json!({"id": id, "name": name, "min_level": 0, "note": ""})
-        })
-        .collect();
+    let class = |index: usize, key: &str, equals: J| json!({"subject": "level_up_offers", "path": [0, "classes", index, key], "equals": equals});
+    let expertise: Vec<J> = [
+        "insight",
+        "religion",
+        "persuasion",
+        "deception",
+        "performance",
+        "perception",
+        "acrobatics",
+        "investigation",
+        "stealth",
+    ]
+    .iter()
+    .map(|id| {
+        let mut name = (*id).to_owned();
+        name[..1].make_ascii_uppercase();
+        json!({"id": id, "name": name, "min_level": 0, "note": ""})
+    })
+    .collect();
     let mut expect = vec![
         json!({"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"}),
         json!({"subject": "state", "path": [ENTITIES, "neri", "advancement_target"], "equals": 2}),
@@ -3765,8 +3773,12 @@ fn the_road_refuge_award() -> J {
         class(1, "multiclass", json!(false)),
         class(1, "hp_fixed", json!(5)),
         // Expertise in two of her proficient skills, in the order she gained them.
-        class(1, "choices", json!([{"id": "expertise", "label": "Expertise", "kind": "expertise", "choose": 2,
-                                     "options": expertise}])),
+        class(
+            1,
+            "choices",
+            json!([{"id": "expertise", "label": "Expertise", "kind": "expertise", "choose": 2,
+                                     "options": expertise}]),
+        ),
         json!({"subject": "level_up_offers", "path": [0, "classes", 1, "spells", 0, "source"], "equals": "bard"}),
         json!({"subject": "level_up_offers", "path": [0, "classes", 1, "spells", 0, "cantrips"], "equals": 0}),
         json!({"subject": "level_up_offers", "path": [0, "classes", 1, "spells", 0, "spells"], "equals": 1}),
@@ -3792,9 +3804,12 @@ fn the_road_refuge_award() -> J {
         expect.push(class(index, "eligible", json!(true)));
     }
     // A new Sorcerer level would bring its own cantrips and spells.
-    expect.push(json!({"subject": "level_up_offers", "path": [0, "classes", 9, "multiclass"], "equals": true}));
+    expect
+        .push(json!({"subject": "level_up_offers", "path": [0, "classes", 9, "multiclass"], "equals": true}));
     expect.push(json!({"subject": "level_up_offers", "path": [0, "classes", 9, "spells", 0, "cantrips"], "equals": 4}));
-    expect.push(json!({"subject": "level_up_offers", "path": [0, "classes", 9, "spells", 0, "spells"], "equals": 2}));
+    expect.push(
+        json!({"subject": "level_up_offers", "path": [0, "classes", 9, "spells", 0, "spells"], "equals": 2}),
+    );
     json!({"kind": "gm_turn", "message": "We reach the Road Refuge and bar the door.", "replies": [
         tool("award_srd_advancement", json!({
             "character": "neri", "character_state": "neri", "award_id": "ra-01-road-refuge", "xp": 0,
@@ -3874,12 +3889,16 @@ fn a_level_chosen_on_the_card_applies_after_the_players_confirmation() {
     bard.push("bane");
     let mut ooc = String::new();
     let result = play_then(
-        levelling("level-up-card", "The level-up card's choices reach Sylvia and apply.", vec![
-            the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
+        levelling(
+            "level-up-card",
+            "The level-up card's choices reach Sylvia and apply.",
+            vec![
+                the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
                 "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
                 "replies": [neri_bard_2(&bard)]})),
-            the_level_applies(&bard),
-        ]),
+                the_level_applies(&bard),
+            ],
+        ),
         |directory| {
             passes_startup_check(directory);
             ooc = last_player_ooc(directory);
@@ -3903,12 +3922,16 @@ fn a_level_chosen_in_chat_applies_after_the_players_confirmation() {
     bard.push("bane");
     let mut ooc = String::from("unread");
     let result = play_then(
-        levelling("level-up-chat", "Level-up choices given in chat apply the same way.", vec![
-            the_level_is_proposed(json!({"kind": "gm_turn",
+        levelling(
+            "level-up-chat",
+            "Level-up choices given in chat apply the same way.",
+            vec![
+                the_level_is_proposed(json!({"kind": "gm_turn",
                 "message": "(OOC: I'll stay a bard. Expertise in Performance and Persuasion, and I'll learn Bane.)",
                 "replies": [neri_bard_2(&bard)]})),
-            the_level_applies(&bard),
-        ]),
+                the_level_applies(&bard),
+            ],
+        ),
         |directory| {
             passes_startup_check(directory);
             ooc = last_player_ooc(directory);
@@ -3933,11 +3956,18 @@ fn an_ineligible_level_up_card_is_refused_before_the_turn() {
     let mut wizard = neri_card(json!([]));
     wizard["class_id"] = json!("wizard");
     wizard["choices"] = json!({});
-    let result = play(levelling("level-up-refused", "Ineligible level-up cards are refused.", vec![
-        refused(wizard, "Wizard isn't open to Neri Vale: Needs Intelligence 13."),
-        refused(neri_card(json!([{"source": "bard", "spells": ["fireball"]}])), "Choose new spells for Bard from the card"),
-        refused(neri_card(json!([])), "Choose exactly 1 for Bard's new spells"),
-    ]));
+    let result = play(levelling(
+        "level-up-refused",
+        "Ineligible level-up cards are refused.",
+        vec![
+            refused(wizard, "Wizard isn't open to Neri Vale: Needs Intelligence 13."),
+            refused(
+                neri_card(json!([{"source": "bard", "spells": ["fireball"]}])),
+                "Choose new spells for Bard from the card",
+            ),
+            refused(neri_card(json!([])), "Choose exactly 1 for Bard's new spells"),
+        ],
+    ));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
@@ -3948,16 +3978,18 @@ fn an_ineligible_level_up_card_is_refused_before_the_turn() {
 fn the_multiclass_gate_refuses_a_class_the_character_cant_take() {
     let mut wizard = neri_bard_2(&NERI_BARD);
     wizard["arguments"]["class_id"] = json!("wizard");
-    let result = play(levelling("level-up-gate", "The multiclass gate refuses Wizard.", vec![
-        json!({"kind": "gm_turn", "message": "(OOC: Can Neri take a level of wizard?)", "replies": [
+    let result = play(levelling(
+        "level-up-gate",
+        "The multiclass gate refuses Wizard.",
+        vec![json!({"kind": "gm_turn", "message": "(OOC: Can Neri take a level of wizard?)", "replies": [
             wizard,
             {"kind": "narration", "text": "(OOC: Neri needs Intelligence 13 to take Wizard; her 11 isn't enough.)"}
         ], "expect": [
             {"subject": "tool_results", "path": [0, "result", "reason"],
              "equals": "Each class's primary abilities must be at least 13."},
             {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 9},
-            {"subject": "level_up_offers", "path": [0, "classes", 11, "reason"], "equals": "Needs Intelligence 13."}]})
-    ]));
+            {"subject": "level_up_offers", "path": [0, "classes", 11, "reason"], "equals": "Needs Intelligence 13."}]})],
+    ));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
@@ -3966,16 +3998,28 @@ fn the_multiclass_gate_refuses_a_class_the_character_cant_take() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_level_up_card_replaces_a_spell_and_learns_one() {
-    let bard = ["vicious_mockery", "mage_hand", "cure_wounds", "dissonant_whispers", "command", "thunderwave", "bane"];
+    let bard = [
+        "vicious_mockery",
+        "mage_hand",
+        "cure_wounds",
+        "dissonant_whispers",
+        "command",
+        "thunderwave",
+        "bane",
+    ];
     let mut ooc = String::new();
     let result = play_then(
-        levelling("level-up-spells", "A level-up card's spell replacement applies.", vec![
-            the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
+        levelling(
+            "level-up-spells",
+            "A level-up card's spell replacement applies.",
+            vec![
+                the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
                 "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"],
                                                      "replace": [{"from": "sleep", "to": "command"}]}])),
                 "replies": [neri_bard_2(&bard)]})),
-            the_level_applies(&bard),
-        ]),
+                the_level_applies(&bard),
+            ],
+        ),
         |directory| {
             passes_startup_check(directory);
             ooc = last_player_ooc(directory);

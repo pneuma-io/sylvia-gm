@@ -257,7 +257,10 @@ impl CampaignSessionLoop {
         }
         if let Some(choice) = request.level_up_choice.clone() {
             let redirecting = request.redirect_interruption_id.as_deref().is_some_and(|id| !id.is_empty());
-            if request.input_kind != SessionInputKind::User || redirecting || request.campaign_ending_choice.is_some() {
+            if request.input_kind != SessionInputKind::User
+                || redirecting
+                || request.campaign_ending_choice.is_some()
+            {
                 return Err(failure(rejected("Level-up choices require ordinary idle player input")));
             }
             let text = owner
