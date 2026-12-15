@@ -975,9 +975,7 @@
    * @returns {JsonRecord[]}
    */
   function mergeProjectionUpdate(kept, update) {
-    const cards = new Map(
-      (update.cards || []).map((/** @type {JsonRecord} */ card) => [card.action_id, card]),
-    );
+    const cards = new Map((update.cards || []).map((/** @type {JsonRecord} */ card) => [card.action_id, card]));
     const chronology = kept
       .filter((item) => Number.isInteger(item.sequence))
       .map((item) => {

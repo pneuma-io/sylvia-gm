@@ -74,7 +74,14 @@ pub async fn player_projection(
                 snapshot.continuity.clone(),
             );
             shown(&mut events, live.presented);
-            let projected = project(store, &work, &state, &actions, &events, Some(snapshot), live, &[]);
+            let projected = project(
+                store,
+                &work,
+                History { state: &state, actions: &actions, events: &events },
+                Some(snapshot),
+                live,
+                &[],
+            );
             Ok(projected.map(|(mut items, _)| {
                 items.iter_mut().for_each(|item| label_current_speakers(item, &continuity));
                 items
@@ -116,8 +123,14 @@ pub async fn player_projection_page(
                 &mut display.actions,
                 &mut display.events,
             )?;
-            let projected =
-                project(store, &work, &display.state, &display.actions, &display.events, None, live, &[]);
+            let projected = project(
+                store,
+                &work,
+                History { state: &display.state, actions: &display.actions, events: &display.events },
+                None,
+                live,
+                &[],
+            );
             Ok(projected.map(|(mut items, _)| {
                 items.iter_mut().for_each(|item| label_current_speakers(item, &display.continuity));
                 items
@@ -222,8 +235,14 @@ pub async fn player_projection_update(
                 &mut display.events,
             )?;
             let cards: &[String] = if key.is_some() { &kept_cards } else { &[] };
-            let projected =
-                project(store, &work, &display.state, &display.actions, &display.events, None, live, cards);
+            let projected = project(
+                store,
+                &work,
+                History { state: &display.state, actions: &display.actions, events: &display.events },
+                None,
+                live,
+                cards,
+            );
             Ok(projected.map(|(mut items, cards)| {
                 items.iter_mut().for_each(|item| label_current_speakers(item, &display.continuity));
                 ProjectionUpdate::Page { items, through, key: current, cards }
@@ -409,6 +428,14 @@ fn interruption_saved_changes(
         .any(|action| action_ids.contains(&action.action_id) && action.status == ActionStatus::Committed))
 }
 
+/// The campaign state and the history a projection projects (the events after the page's point,
+/// with the actions they need).
+struct History<'a> {
+    state: &'a CampaignState,
+    actions: &'a [ActionRecord],
+    events: &'a [CanonicalEvent],
+}
+
 /// A kept tool card's buttons as they are now: its action, then each button's availability and
 /// reason, as the card's projection gives them.
 pub type KeptCard = (String, Vec<(bool, Json)>);
@@ -420,13 +447,12 @@ pub type KeptCard = (String, Vec<(bool, Json)>);
 fn project(
     store: &AuthorityStore,
     work: &sylvia_store::work::CampaignWork,
-    state: &CampaignState,
-    actions: &[ActionRecord],
-    events: &[CanonicalEvent],
+    history: History<'_>,
     full: Option<CampaignSnapshot>,
     live: Live,
     kept_cards: &[String],
 ) -> Result<(Vec<PlayerProjection>, Vec<KeptCard>), ActionError> {
+    let History { state, actions, events } = history;
     let campaign_id = state.campaign_id.as_str();
     let controls_available = live.controls_idle
         && state.writer == WriterRole::Dm
