@@ -742,7 +742,13 @@
     )
       return null;
     const valueText = (/** @type {unknown} */ value) =>
-      value === null ? '—' : String(typeof value === 'number' ? presentNumber(value) : value);
+      value === null
+        ? '—'
+        : value === true
+          ? 'Yes'
+          : value === false
+            ? 'No'
+            : String(typeof value === 'number' ? presentNumber(value) : value);
     const equationRowKey = (/** @type {JsonRecord} */ row) =>
       JSON.stringify([
         row.label,

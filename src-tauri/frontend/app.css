@@ -2531,8 +2531,20 @@ html[data-host-platform='linux']
   font-variant-numeric: tabular-nums;
 }
 .result-card-inline > .result-card-row {
+  justify-content: flex-start;
   padding: 2px 0 0;
   color: var(--text-narration);
+}
+/* Longer text under the line, and the facts in a band, read as text alone; their labels stay for
+   screen readers. */
+.result-card-inline > .result-card-row > .result-card-label,
+.result-card-band .result-card-row > .result-card-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
 .result-card-inline .result-card-details {
   margin-top: 4px;
