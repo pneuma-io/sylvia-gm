@@ -245,6 +245,54 @@ async fn mechanics_behind_a_held_point_change_no_read() {
     assert!(moved(before, display_changes()).1 >= 1);
 }
 
+/// #1010: a Game Master session's presentation gives the session its references to what it
+/// presents before it moves the point. The story is never behind the panels: when the session
+/// cannot be given them, the point stays and the panels still show the earlier state.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_presentation_gives_the_story_its_references_before_the_panels_move() {
+    let _one = ONE_AT_A_TIME.lock().await;
+    let (store, _thread) = open("story-first");
+    store.call(|store| store.ensure_campaign_schema(&*store.connect()?)).await.unwrap();
+    start(&store, "story-first").await;
+    say(&store, "story-first", "Before. ").await;
+    narration::flush_narration(&store, CAMPAIGN, "story-first").await.unwrap();
+    let first = narration::present_narration_to_session(&store, CAMPAIGN, "story-first", SESSION).await;
+    assert!(first.unwrap().is_empty(), "the first presentation only sets the point");
+    let point = store.narration().presentation(CAMPAIGN).expect("the point is held").sequence;
+
+    // A mechanic and then words behind the point: what the next presentation shows.
+    move_operator(&store, "story-first-move", [4, 4]).await;
+    say(&store, "story-first", "The operator steps into the light.").await;
+    let shown = page_reads(&store).await;
+
+    // The story cannot be given the references: the point stays, and so do the panels.
+    let refused =
+        narration::present_narration_to_session(&store, CAMPAIGN, "story-first", "no-such-session").await;
+    assert!(refused.is_err(), "{refused:?}");
+    assert_eq!(store.narration().presentation(CAMPAIGN).unwrap().sequence, point, "the point stays");
+    assert_eq!(page_reads(&store).await[2], shown[2], "the panels stay with the story");
+
+    // Given them, the session has the words before the result card, and then the point moves.
+    let presented =
+        narration::present_narration_to_session(&store, CAMPAIGN, "story-first", SESSION).await.unwrap();
+    let kinds: Vec<&str> = presented.iter().map(|event| event.event_type.as_str()).collect();
+    assert_eq!(kinds.first(), Some(&"talk"), "the words lead: {kinds:?}");
+    assert!(kinds.len() >= 2, "the words and the mechanic: {kinds:?}");
+    let history = store.call(|store| store.session_history_page(SESSION, None, 50)).await.unwrap();
+    let referenced: Vec<i64> = history
+        .messages
+        .iter()
+        .filter(|message| message.kind() == SessionMessageKind::CanonicalReference)
+        .filter_map(|message| message.canonical_sequence())
+        .collect();
+    let expected: Vec<i64> = presented.iter().map(|event| event.sequence).collect();
+    assert!(referenced.ends_with(&expected), "the session's references, in story order: {referenced:?}");
+    let moved_to = store.narration().presentation(CAMPAIGN).unwrap().sequence;
+    assert_eq!(moved_to, presented.iter().map(|event| event.sequence).max().unwrap());
+    assert_ne!(page_reads(&store).await[2], shown[2], "the panels show the presented mechanic");
+    narration::complete_narration_attempt(&store, CAMPAIGN, "story-first").await.unwrap();
+}
+
 /// The code of the reads the page skips when only history-only messages arrived: the player
 /// projection, the campaign panels and the action sequence, and the store reads they make.
 const SKIPPED_READERS: [&str; 15] = [

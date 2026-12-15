@@ -147,20 +147,10 @@ impl DmEvents<'_> {
                 Ok(())
             }
             ProviderEvent::Present => {
-                let presented = owner
-                    .present_narration(&active.campaign_id, &active.attempt_id)
-                    .await
-                    .map_err(owner_failure)?;
-                // The story shows a beat's words before the result cards they describe; the
-                // canonical sequence itself is unchanged.
-                let (words, results): (Vec<_>, Vec<_>) =
-                    presented.into_iter().partition(|event| event.event_type == CanonicalEventType::Talk);
-                let ordered: Vec<CanonicalEvent> = words.into_iter().chain(results).collect();
-                if ordered.is_empty() {
-                    return Ok(());
-                }
+                // The owner gives the session its references, words first, before it moves the
+                // presentation point, so the story is never behind the panels (#1010).
                 owner
-                    .append_session_canonical_references(&request.session_id, &ordered)
+                    .present_narration(&active.campaign_id, &active.attempt_id, &request.session_id)
                     .await
                     .map_err(owner_failure)?;
                 Ok(())
