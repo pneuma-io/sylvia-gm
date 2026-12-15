@@ -1383,6 +1383,83 @@ test('DM control enrichment follows the loaded history boundary when scrolling b
   assert.match(h.node('chronology').dataset.chronologyHtml, /Narration 79/);
 });
 
+// #1014: a GM response presents its beats one at a time, and each beat redraws Story. A reader at
+// the bottom is kept there as beats arrive. A reader who has scrolled up is not moved: the page
+// does not write their position back. The browser scrolls off the page's thread, so a value the page
+// read a moment ago is already behind where the reader is; writing it back pulls them up and cuts
+// their scroll short.
+test('beats arriving while the GM works keep a reader at the bottom and never move one reading back', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  let beats = 0;
+  h.state.bridge.session_history_page = async () => ({
+    latest_sequence: 1 + beats,
+    messages: [
+      { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We search the ruins.' } },
+      ...Array.from({ length: beats }, (_, index) => ({ sequence: 2 + index, message_id: `beat-${index}`,
+        kind: 'canonical_reference', canonical_sequence: 1 + index,
+        content: { event_type: 'talk', safe_payload: { text: `Beat ${index} of the search.` } } })),
+    ],
+  });
+  h.state.bridge.player_projection_page = async () => [];
+  h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  // Story's box: 100px a card, 300px tall. `shown` is where the reader is; `scrollTop` is what the
+  // page reads, which trails a scroll under way. Every write the page makes moves the reader.
+  const story = h.node('chronology');
+  const writes = [];
+  let shown = 0;
+  let read = 0;
+  const height = () => (story.dataset.chronologyHtml?.match(/story-card talk/g) || []).length * 100;
+  const bottom = () => Math.max(0, height() - 300);
+  Object.defineProperty(story, 'clientHeight', { value: 300 });
+  Object.defineProperty(story, 'scrollHeight', { get: height });
+  Object.defineProperty(story, 'scrollTop', {
+    get: () => Math.min(read, bottom()),
+    set(value) { writes.push(value); shown = read = Math.max(0, Math.min(value, bottom())); },
+  });
+  const scrollTo = (value) => { shown = read = value; story.dispatchEvent({ type: 'scroll' }); };
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('We search the ruins.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+  };
+  const beat = async () => {
+    beats++;
+    changes.messages++;
+    await poll();
+    assert.match(story.dataset.chronologyHtml, new RegExp(`Beat ${beats - 1} of the search`));
+  };
+  await poll();
+
+  // At the bottom: each beat keeps the newest one in view.
+  for (let n = 0; n < 6; n++) await beat();
+  assert.equal(shown, bottom(), 'a reader at the bottom follows the beats');
+  scrollTo(bottom());
+
+  // Reading back: the reader scrolled up, and is still scrolling when the next beats arrive.
+  scrollTo(150);
+  shown = 190;
+  writes.length = 0;
+  await beat();
+  await beat();
+  assert.deepEqual(writes, [], 'the page writes no reading position back');
+  assert.equal(shown, 190, 'a reader reading back is not moved');
+
+  // Back at the bottom, following resumes.
+  scrollTo(bottom());
+  await beat();
+  assert.equal(shown, bottom(), 'following resumes at the bottom');
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
 test('a later Builder question group does not collect controls superseded by an earlier reply', async () => {
   const h = harness();
   h.state.bridge.session_context = async () => ({ messages: [

@@ -490,8 +490,15 @@
     });
     wireControls();
     wireThinkingInspection(container);
-    if (followLatest) container.scrollTop = container.scrollHeight;
-    else container.scrollTop = previousScrollTop;
+    // Move the reader only when they need moving. The browser scrolls off the page's thread, so a
+    // position read here trails a scroll under way, and any write cuts that scroll short: writing the
+    // old position back pulled a reader up while the GM's beats arrived (#1014). Without the
+    // browser's scroll anchoring the cards changing doesn't move the position, but a shorter Story
+    // can clamp it.
+    if (followLatest) {
+      if (container.scrollHeight - container.scrollTop - container.clientHeight > 0)
+        container.scrollTop = container.scrollHeight;
+    } else if (container.scrollTop !== previousScrollTop) container.scrollTop = previousScrollTop;
     if (container.clientHeight > 0) {
       follow.latest = followLatest;
       follow.top = container.scrollTop;

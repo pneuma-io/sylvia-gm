@@ -245,6 +245,41 @@ test('Story keeps following the newest reply through layout changes; a player re
   } finally { await browser.close(); }
 });
 
+// #1014: a GM response redraws Story at each beat. A reader scrolling through Story while beats
+// arrive finishes their scroll where they were going: a redraw never writes their position back.
+test('beats redrawing Story never cut short a reader who is scrolling (#1014)', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1600, height: 1000 });
+    await page.locator('[data-view-mode="story"]').click();
+    await showReplies(page, 30);
+    await settled(page);
+    const scrolled = await page.evaluate(async () => {
+      const story = document.getElementById('chronology');
+      const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+      const text = 'The bolt strikes the plating and the corridor lights flicker as the crew scatters for cover. ';
+      const cards = (count) => Array.from({ length: count }, (_, index) =>
+        `<div class="story-card talk" data-chronology-key="reply-${index + 1}"><div class="story-text">` +
+        `<p>Reply ${index + 1}. ${text.repeat(3)}</p></div></div>`).join('');
+      story.scrollTop = 200;
+      for (let n = 0; n < 3; n++) await frame();
+      story.scrollBy({ top: 600, behavior: 'smooth' });
+      // Beats arrive while the scroll is under way.
+      for (let n = 0; n < 40; n++) {
+        await frame();
+        if (n % 4 === 1) window.layoutTest.updateChronology(story, cards(31 + n), () => {});
+      }
+      return story.scrollTop;
+    });
+    await settled(page);
+    assert.equal(scrolled, 800, 'the reader reaches where they scrolled to');
+    assert.equal((await storyScroll(page)).top, 800, 'and stays there');
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
 test('a poll keeps unchanged chronology cards, expanded cards and open disclosures', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
