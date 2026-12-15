@@ -7,15 +7,16 @@
 //! - **Words with what they describe.** A reply whose tool batch was all carried out, and which
 //!   committed something, releases the words the model wrote beside its calls: `Talk` after the
 //!   batch, then `Present`, so the story shows the words, then the result cards, then the panels.
-//!   A batch with a refused call releases nothing; its committed calls wait for the next words.
+//!   A batch with a refused call releases none of its words; what it committed is shown without
+//!   them.
 //! - **Speech in a beat.** A reply's `narrate` blocks are its beat's words, in place of the words
 //!   beside its calls: shown as blocks (narration, speech boxes) before the batch's results, or at
 //!   once when the reply has no other call. A refused `narrate` beside calls that were all carried
 //!   out shows those calls' results without words.
-//! - **A turn ending shows what happened.** When the combat's active actor changes (a creature's
-//!   or companion's turn ends) and something is still unshown, it is presented, words or not.
-//!   The start of a fight stays strict: until words have been presented, an actor appearing is
-//!   not a boundary, so the map waits for the lead-in.
+//! - **What is carried out is shown.** Whatever the engine committed is presented as soon as its
+//!   batch, required transition or actor decision is carried out, words or not: a monster's
+//!   attack, a roll or a move reaches the player before the close, and the start of a fight shows
+//!   its map with the first beat, whether that beat is words or a result.
 //!
 //! Only a loop that shows beats (`TurnEvents::shows_beats`, the DM run) gets them; a Retry and the
 //! Builder release their response once. The close (the Campaign File disposition and the closing
@@ -87,7 +88,7 @@ pub async fn begin(
     }
     // The owner starts holding the response back here: its first presentation shows nothing new.
     events.emit(ProviderEvent::Present).await?;
-    // A fight already under way has had its lead-in, so its active actor is kept.
+    // A fight already under way has been shown, so the activity line can name its actor.
     state.locals.presented =
         Some(point_of(&snapshot.state, snapshot.events.last().map_or(0, |event| event.sequence)));
     Ok(())
@@ -174,7 +175,7 @@ async fn present(
 }
 
 /// After a tool batch that was all carried out: release the reply's words with what its calls
-/// committed. Otherwise, a turn boundary still presents what happened.
+/// committed, or show what they committed without words.
 pub async fn after_carried_out_batch(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -183,7 +184,7 @@ pub async fn after_carried_out_batch(
     let Some(presented) = state.locals.presented.clone() else { return Ok(()) };
     let blocks = std::mem::take(&mut state.locals.beat_blocks);
     if !blocks.is_empty() {
-        let listed = Json::Array(blocks.iter().cloned().map(Json::Object).collect());
+        let listed = Json::from(blocks.clone());
         let text = response_blocks_text(&listed).map_err(domain_error)?;
         events.emit(ProviderEvent::Talk { text, response_blocks: Some(blocks), response_id: None }).await?;
         return present(adapter, state, events).await;
@@ -191,51 +192,24 @@ pub async fn after_carried_out_batch(
     if !state.locals.round_has_non_narrative_call {
         return Ok(());
     }
-    let now = current(adapter, state).await?;
-    if now.sequence <= presented.sequence {
+    if current(adapter, state).await?.sequence <= presented.sequence {
         return Ok(());
     }
-    match releasable_words(state) {
-        Some(text) => {
-            events.emit(ProviderEvent::Talk { text, response_blocks: None, response_id: None }).await?;
-            present(adapter, state, events).await
-        }
-        None => at_turn_boundary(adapter, state, events).await,
+    if let Some(text) = releasable_words(state) {
+        events.emit(ProviderEvent::Talk { text, response_blocks: None, response_id: None }).await?;
     }
+    present(adapter, state, events).await
 }
 
-/// After a batch whose only refused calls were `narrate`: what the other calls committed stands
-/// and is shown, without words. The GM is asked for the words again.
-pub async fn after_refused_words(
+/// Present whatever the engine committed since the player was last shown it: after a required
+/// transition, an actor's decision, or a batch with a refused call (whose words stay a draft).
+pub async fn show_carried_out(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
     let Some(presented) = state.locals.presented.clone() else { return Ok(()) };
-    let failures = &state.locals.required_tool_failures;
-    if failures.is_empty()
-        || !failures.iter().all(|call_id| state.locals.refused_beat_words.contains(call_id))
-    {
-        return at_turn_boundary(adapter, state, events).await;
-    }
     if current(adapter, state).await?.sequence > presented.sequence {
-        present(adapter, state, events).await?;
-    }
-    Ok(())
-}
-
-/// Present what happened when the combat's turn has passed to another actor (or the fight ended)
-/// since the player was last shown it, and something committed is still unshown.
-pub async fn at_turn_boundary(
-    adapter: &ProviderSessionAdapter,
-    state: &mut ProviderTurnState,
-    events: &mut dyn TurnEvents,
-) -> TurnResult<()> {
-    let Some(presented) = state.locals.presented.clone() else { return Ok(()) };
-    let now = current(adapter, state).await?;
-    // Before any words, a fight's start is not a boundary: the map waits for the lead-in.
-    let boundary = presented.actor.is_some() && now.actor != presented.actor;
-    if boundary && now.sequence > presented.sequence {
         present(adapter, state, events).await?;
     }
     Ok(())

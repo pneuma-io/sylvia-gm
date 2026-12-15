@@ -83,28 +83,24 @@ pub(crate) enum SessionRead {
     HistoryPage(SessionHistoryPage),
 }
 
-/// The chat's display history (a page of it for a history page, read after the activity basis
-/// so a completed result includes its final prose), its private-thinking index, the loop's live
-/// projections, and its reasoning, speed and model state.
 /// The history's saved TALK lines without their speakers' identities. The history keeps a line as
 /// it was saved; the page takes a speaker's identity only from the player projection, which labels
 /// each line as its speaker is shown now and never carries a hidden speaker's identity.
 fn without_saved_speaker_identities(messages: &mut Json) {
     let Json::Array(messages) = messages else { return };
-    for message in messages.iter_mut().filter_map(Json::as_object_mut) {
-        if message.get("kind").and_then(Json::as_str) != Some("canonical_reference") {
+    for message in messages.iter_mut() {
+        if message["kind"] != "canonical_reference" || message["content"]["event_type"] != "talk" {
             continue;
         }
-        let Some(Json::Object(content)) = message.get_mut("content") else { continue };
-        if content.get("event_type").and_then(Json::as_str) != Some("talk") {
-            continue;
-        }
-        if let Some(Json::Object(payload)) = content.get_mut("safe_payload") {
+        if let Some(payload) = message.pointer_mut("/content/safe_payload") {
             sylvia_domain::authority::without_speaker_identities(payload);
         }
     }
 }
 
+/// The chat's display history (a page of it for a history page, read after the activity basis
+/// so a completed result includes its final prose), its private-thinking index, the loop's live
+/// projections, and its reasoning, speed and model state.
 pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionRead) -> CodedResult<Json> {
     use crate::owner_json::{json_value, session_messages_value};
     let (session_id, page) = match read {

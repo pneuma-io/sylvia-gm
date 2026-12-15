@@ -455,8 +455,6 @@ async fn run_campaign_file_tool(
 /// `narrate` shows nothing, and the calls beside it stand.
 async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnState) -> CodedResult<()> {
     let refuse = |state: &mut ProviderTurnState, code: &str, extra: Vec<(&str, Json)>| {
-        let call_id = state.locals.assembly.call_id.clone();
-        state.locals.refused_beat_words.insert(call_id);
         let mut result = object(vec![("status", json!("rejected")), ("code", json!(code))]);
         for (key, value) in extra {
             result.insert(key.to_owned(), value);
@@ -480,8 +478,12 @@ async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnS
     let campaign_id = state.locals.campaign_id.clone();
     let head = owner.campaign_head(&campaign_id).await?;
     // Nothing is recorded here, so a speaker is one the campaign knows now.
-    let unknown =
-        unsupported_response_speaker_ids(&raw, &head.state.participants, &head.continuity, &JsonMap::new());
+    let unknown = unsupported_response_speaker_ids(
+        &raw,
+        &head.state.participants,
+        &head.continuity,
+        &Default::default(),
+    );
     if !unknown.is_empty() {
         return refuse(state, "narrate_speaker_unknown", vec![("speaker_ids", json!(unknown))]);
     }

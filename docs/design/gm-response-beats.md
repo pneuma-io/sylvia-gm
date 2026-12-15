@@ -32,22 +32,25 @@ soon as it is ready, and never shows a game change before the words that explain
    runs the calls first (the engine takes milliseconds). If they were carried out, the words are
    shown, then the results of those calls (the map, a roll, hit points, a condition, an effect).
    If any call was refused, the words are not shown: the GM corrects itself and writes new ones.
-2. **Anything not yet narrated waits for the next words.** A mechanic the GM made without words, an
-   automatic engine step, and a companion's own decision are shown with the GM's next words.
-3. **A turn ending shows what happened, words or not.** When a GM-controlled actor's or a
-   companion's turn ends in a fight, whatever it did is shown then, even if the GM wrote no words
-   for it: the result cards say what happened. The start of a fight is the exception: the map never
-   appears before words, unless a turn has already ended.
+2. **What is carried out is shown, words or not.** A mechanic the GM made without words, an
+   automatic engine step and an actor's own decision are shown as soon as they are carried out:
+   the result cards say what happened. A batch with a refused call shows what it committed,
+   without its words. Lead-in words written with a fight's start come first and the map follows
+   them; a fight started without words shows its map with that first result instead of waiting
+   for the close (#952).
+3. **Words beside a call are the GM's speech.** The player reads them as narration, so the GM is
+   told to write only in-world words there, never plans or bookkeeping, and that `narrate` suits
+   speech before a roll or an attack. Sylvia does not try to detect planning in them.
 4. **The close is as today.** The last words and the Campaign File disposition end the response.
    When the response ends, in any way, everything saved is shown.
 5. **Shown means true.** A beat on screen is part of the story for good: a Stop, a failure, a Retry
    or a resume keeps it, and the GM carries on after it.
 
 **A GM that never writes words beside its calls** (some connections and many small local models
-do this) gives a response like this: *thinking…*; then, when the first goblin's turn ends, the map,
-initiative, and that goblin's attack card and hit points appear together; each later actor's
-cards appear when its turn ends; the close brings the words. Slower to read than a narrating GM,
-but nothing sits unexplained for minutes, and nothing is shown out of order.
+do this) gives a response like this: *thinking…*; then the map and initiative as the fight starts;
+then each goblin's move and attack card and hit points as they are carried out; the close brings
+the words. Less to read than a narrating GM, but nothing sits unexplained for minutes, and nothing
+is shown out of order.
 
 ## 3. While nothing is ready
 
@@ -64,13 +67,15 @@ happening, never what happens.
 | a reference read (Plan, Character File) | Running a tool | The GM is checking their notes… |
 
 The name comes from the game state the player has been shown (section 5), so it can't announce a
-fight before the words that start it: until the map is shown, the line says "The GM is deciding
+fight before the fight is shown: until the map is shown, the line says "The GM is deciding
 what happens next…". The line sits at the end of the story, after the last beat, so it reads as the
 GM pausing between beats rather than a hang.
 
 ## 4. Decided
 
-- **The map appears right after the lead-in words.** Decided (it is what Daniel asked for).
+- **The map appears right after the lead-in words.** Decided (it is what Daniel asked for). A
+  response with no lead-in words shows the map with its first beat, a result, instead of holding
+  the whole fight for the close (#952).
 - **One Campaign File save at the close**, and beats shown before it count as established story
   that the next response records (section 7). Decided by the coordinator.
 - **Speech boxes appear live, with the beat that says them.** Daniel asked for it. Words the GM
@@ -137,7 +142,7 @@ The agent drives the point with one new event:
 | --- | --- | --- |
 | `Talk { text }` | the reply's in-world words, after the existing checks | buffers them (unchanged) |
 | `Action` | each call, as now | commits it, held behind the point |
-| `Present` (new) | after the reply's tool batch, when every call was carried out and the reply had words (rule 1); and at a turn boundary with committed, unpresented work (rule 3) | `present_narration` |
+| `Present` (new) | after the reply's tool batch, when every call was carried out and something was committed, after its words if it had any (rule 1); and after a required transition, an actor's decision or a refused batch that committed something (rule 2) | `present_narration` |
 
 `Action` calls `flush_narration` before it runs today, which would commit the words as a segment
 before the calls. For a reply with words, the agent sends `Talk` after the batch instead, so the
@@ -152,7 +157,7 @@ A response's events, for the example in section 1:
 [model request]   Action advance_time, start_encounter, roll_initiative   Talk "You take the north road…"   Present
 [decision request]   Action attack   Talk "The nearer goblin rushes you…"   Present
 [model request]   Action end_turn   Talk "The blade bites…"   Present
-[isolated companion decision]   Action (held)   turn boundary: Present
+[isolated companion decision]   Action   Present
 [model request] …
 [close]   Campaign File   Talk (closing blocks)   complete_narration_attempt
 ```
@@ -160,11 +165,14 @@ A response's events, for the example in section 1:
 Words are checked before they are released, as today: an empty reply, a repeated response, tool
 syntax written as text and private planning are corrected and never shown. Prose with **no** call
 in a round that requires one keeps today's handling (discarded, or held while a GM decision or the
-player's declared action is open, and never shown).
+player's declared action is open, and never shown). A reply with no call while the response still
+owes its Campaign File disposition is held for the close, as today: the disposition can revise or
+replace it (`revised_narration`, or new words beside the call), and its speakers are projected and
+checked there.
 
-**A turn boundary** is the commit of an end-turn operation, or the active actor changing in the
-committed combat state. The agent sees both after each batch, each automatic transition and each
-isolated decision, from the snapshot it already reads (`current_combat_state`).
+The agent sees what was committed after each batch, each automatic transition and each isolated
+decision, from the snapshot it already reads: the latest canonical sequence against the presented
+one.
 
 ## 6. Failure, Stop, Retry and resume
 
@@ -173,7 +181,7 @@ a committed TALK segment, so it is canonical from the moment it is shown.
 
 | Case | What happens |
 | --- | --- |
-| A reply's batch has a refused call | Its words are not released; they stay a draft in the exchange, as today, and the correction asks for new ones. Calls in the batch that committed before the refusal stay held for the next words or turn boundary (rules 2 and 3). |
+| A reply's batch has a refused call | Its words are not released; they stay a draft in the exchange, as today, and the correction asks for new ones. Calls in the batch that committed before the refusal are shown without them (rule 2). |
 | Stop mid-response | Beats shown stay. The point is dropped, so held mechanics appear, with the usual notice ("Game changes were saved, but Sylvia couldn't finish the narration"). A redirected message continues the same turn after the shown beats. |
 | Provider failure | The same, with the Retry card. |
 | Retry | Continues the turn. The GM's context has the shown beats in order as its own words and the committed results after them as narration facts; its next words follow on and never repeat a beat. The narration-only Retry does the same from the saved result. |
@@ -266,7 +274,7 @@ The context ledger's append-only rule (architecture contract §13.1.1) holds.
   at a time: the Anthropic, Responses and Gemini transports, local models, Claude Code (one native
   reply per step of Sylvia's loop) and the ChatGPT sign-in (the Codex turn stops at the first
   Sylvia tool call). A connection that cannot stream still delivers its beats in order. A model
-  that writes no words with its calls still gets one beat per turn (rule 3). The live check reports
+  that writes no words with its calls still has each result shown as it is carried out (rule 2). The live check reports
   which connections wrote words with their calls and which didn't.
 - **No Ruleset campaigns** have no engine mechanics, so their response is one beat: the close.
   Words the GM writes with a reference read stay with the close, because the No Ruleset check
