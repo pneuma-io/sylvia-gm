@@ -621,10 +621,11 @@
       return null;
     return typeof label === 'string' && label.trim() && label.length <= 80 ? label : null;
   }
-  /** @param {JsonRecord | null | undefined} equation */
-  function resultEquationMarkup(equation) {
-    if (!equation) return '';
-    const { die_sides: sides, roll, modifier, total } = equation;
+  /**
+   * @param {number} sides
+   * @param {unknown} face
+   */
+  function resultDieMarkup(sides, face) {
     /** @type {Record<number, string>} */
     const shapes = {
       4: '<polygon points="24,3 45,43 3,43"/>',
@@ -636,16 +637,22 @@
         '<polygon points="24,2 44,12 44,35 24,46 4,35 4,12"/>' +
         '<path class="result-die-facets" d="M24 2L24 9L4 12L8 35L24 46L40 35L44 12L24 9L8 35L40 35L24 9M4 35L8 35M40 35L44 35"/>',
     };
-    const signed = modifier >= 0 ? `+${modifier}` : String(modifier);
-    const die = (/** @type {unknown} */ face) => {
-      const label = `D${sides} roll: ${face}`;
-      return (
-        `<svg class="result-die" viewBox="0 0 48 48" role="img" aria-label="${escapeHtml(label)}">` +
-        `<title>${escapeHtml(label)}</title><g class="result-die-shape">` +
-        `${shapes[sides] || '<circle cx="24" cy="24" r="21"/>'}</g>` +
-        `<text x="24" y="30">${escapeHtml(String(face))}</text></svg>`
-      );
-    };
+    const label = `D${sides} roll: ${face}`;
+    return (
+      `<svg class="result-die" viewBox="0 0 48 48" role="img" aria-label="${escapeHtml(label)}">` +
+      `<title>${escapeHtml(label)}</title><g class="result-die-shape">` +
+      `${shapes[sides] || '<circle cx="24" cy="24" r="21"/>'}</g>` +
+      `<text x="24" y="30">${escapeHtml(String(face))}</text></svg>`
+    );
+  }
+  /**
+   * @param {JsonRecord | null | undefined} equation
+   * @param {string} [versusMarkup]  what the total was rolled against, after it
+   */
+  function resultEquationMarkup(equation, versusMarkup = '') {
+    if (!equation) return '';
+    const { die_sides: sides, roll, modifier, total } = equation;
+    const die = (/** @type {unknown} */ face) => resultDieMarkup(sides, face);
     const pool = Array.isArray(equation.rolls);
     const dice = pool ? `<div class="result-dice-pool">${equation.rolls.map(die).join('')}</div>` : die(roll);
     const rollLabel = pool ? `${equation.rolls.length}d${sides} · Rolled ${roll}` : `D${sides} roll`;
@@ -653,9 +660,10 @@
       `<div class="result-equation"><div class="result-roll">` +
       `${dice}<div class="result-equation-label">${escapeHtml(rollLabel)}</div></div>` +
       `<div class="result-equation-math">` +
-      `<div class="result-modifier">${escapeHtml(signed)}<div class="result-equation-label">Modifiers</div></div>` +
+      `<div class="result-modifier">${escapeHtml(signedNumber(modifier))}<div class="result-equation-label">Modifiers</div></div>` +
       `<div class="result-equals" aria-hidden="true">=</div>` +
-      `<div class="result-total">${escapeHtml(String(total))}<div class="result-equation-label">Total</div></div></div></div>`
+      `<div class="result-total">${escapeHtml(String(total))}<div class="result-equation-label">Total</div></div>` +
+      `${versusMarkup}</div></div>`
     );
   }
   /**
@@ -759,8 +767,10 @@
     ) =>
       rows
         .map((row) => {
-          const value = Array.isArray(row.value) ? row.value.map(valueText).join(', ') : valueText(row.value);
-          const label = row.label === 'Actor' ? 'Character' : row.label;
+          const { label, unit } = cardLabelUnit(row.label === 'Actor' ? 'Character' : row.label);
+          const value =
+            (Array.isArray(row.value) ? row.value.map(valueText).join(', ') : valueText(row.value)) +
+            (unit && typeof row.value === 'number' ? ` ${unit}` : '');
           const valueIncludesLabel =
             label &&
             typeof row.value === 'string' &&
@@ -829,14 +839,144 @@
           .join('') +
         `</div>`
       : '';
-    return (
-      `<div class="story-card result-card result-card-${card.footprint || 'compact'}"${key}>` +
-      `<div class="result-card-top"><div>` +
+    // The card's look comes from its own structure, never its title, so every Ruleset's cards share
+    // it (#1015). Who acted and against whom, the outcome, what the roll was against and the
+    // emphasised numbers are drawn apart from the other facts.
+    const rows = [...card.summary];
+    const take = (/** @type {(row: JsonRecord) => boolean} */ test) => {
+      const index = rows.findIndex((row) => !row.equation && test(row));
+      return index < 0 ? null : rows.splice(index, 1)[0];
+    };
+    const named = (/** @type {JsonRecord} */ row, /** @type {RegExp} */ pattern) =>
+      typeof row.label === 'string' && pattern.test(row.label.trim());
+    const subject = take((row) => named(row, /^(actor|character|creature)$/i) && typeof row.value === 'string');
+    const target = take((row) => named(row, /^target$/i) && typeof row.value === 'string');
+    const outcome = take((row) => row.emphasis && named(row, /^(outcome|result)$/i));
+    const versus = card.equation
+      ? take((row) => named(row, /^((target )?ac|armou?r class|dc)$/i) && typeof row.value === 'number')
+      : null;
+    const stats = rows.filter((row) => row.emphasis && !row.equation && typeof row.value === 'number');
+    const facts = rows.filter((row) => !stats.includes(row));
+    const outcomeText = outcome ? valueText(outcome.value).toLowerCase() : '';
+    const tone = /critical/.test(outcomeText)
+      ? 'critical'
+      : /^(hit|success|succeeded|passed)/.test(outcomeText)
+        ? 'up'
+        : /^(miss|fail)/.test(outcomeText)
+          ? 'down'
+          : 'neutral';
+    const hidden = (/** @type {string} */ text) =>
+      `<span class="result-card-label visually-hidden">${escapeHtml(text)}</span>`;
+    const outcomeMarkup = outcome
+      ? `<span class="result-card-outcome">${hidden('Outcome')}` +
+        `<span class="result-card-value">${escapeHtml(valueText(outcome.value))}</span></span>`
+      : '';
+    const name = (/** @type {JsonRecord} */ row, /** @type {string} */ label) =>
+      `${hidden(label)}<span class="result-card-value result-card-name">${escapeHtml(valueText(row.value))}</span>`;
+    const subjectMarkup =
+      subject || target
+        ? `<div class="result-card-subject">` +
+          (subject ? name(subject, 'Character') : '') +
+          (subject && target ? '<span class="result-card-arrow" aria-hidden="true">→</span>' : '') +
+          (target ? name(target, 'Target') : '') +
+          `</div>`
+        : '';
+    const titleMarkup =
       (card.title ? `<div class="story-header">${escapeHtml(card.title)}</div>` : '') +
-      (card.subtitle ? `<div class="result-card-subtitle">${escapeHtml(card.subtitle)}</div>` : '') +
-      `</div>${resultEquationMarkup(card.equation)}</div>` +
-      `${rowsMarkup(card.summary)}${rowsMarkup(card.equations || [])}${details}${actions}${extraMarkup}</div>`
+      (card.subtitle ? `<div class="result-card-subtitle">${escapeHtml(card.subtitle)}</div>` : '');
+    const root = (/** @type {string} */ layout, /** @type {string} */ body, /** @type {string} */ extra = '') =>
+      `<div class="story-card result-card result-card-${card.footprint || 'compact'}" ` +
+      `data-card-layout="${layout}" data-card-tone="${tone}"${extra}${key}>${body}</div>`;
+    const tail = `${details}${actions}${extraMarkup}`;
+
+    // A ranking, one total for each named creature with its roll: a turn order.
+    const ranked =
+      !card.equation &&
+      card.summary.length >= 2 &&
+      card.summary.every(
+        (/** @type {JsonRecord} */ row) =>
+          typeof row.value === 'number' &&
+          typeof row.label === 'string' &&
+          (card.equations || []).some((/** @type {JsonRecord} */ item) => item.label === row.label),
+      );
+    if (ranked) {
+      const ranks = card.summary
+        .map((/** @type {JsonRecord} */ row, /** @type {number} */ index) => {
+          const equation = card.equations.find((/** @type {JsonRecord} */ item) => item.label === row.label).equation;
+          return (
+            `<li><span class="result-card-rank">${index + 1}</span>` +
+            `<span class="result-card-label">${escapeHtml(row.label)}</span>` +
+            `<span class="result-card-rank-roll">${resultDieMarkup(equation.die_sides, equation.roll)}` +
+            `${escapeHtml(signedNumber(equation.modifier))}</span>` +
+            `<span class="result-card-value">${escapeHtml(valueText(row.value))}</span></li>`
+          );
+        })
+        .join('');
+      return root(
+        'order',
+        `<div class="result-card-band"><span class="result-card-rule"></span><div>${titleMarkup}</div>` +
+          `<span class="result-card-rule"></span></div><ol class="result-card-ranks">${ranks}</ol>${tail}`,
+      );
+    }
+    // An inline card about no one: something that happened to the scene itself.
+    if (card.footprint === 'inline' && !subject && !target) {
+      return root(
+        'scene',
+        `<div class="result-card-band"><span class="result-card-rule"></span><div>${titleMarkup}` +
+          `${outcomeMarkup}${rowsMarkup([...stats, ...facts])}</div><span class="result-card-rule"></span></div>${tail}`,
+        ' role="note"',
+      );
+    }
+    // An inline card about a creature: one line, with longer text under it.
+    if (card.footprint === 'inline') {
+      const long = (/** @type {JsonRecord} */ row) => typeof row.value === 'string' && row.value.length > 34;
+      return root(
+        'event',
+        `<div class="result-card-line">${titleMarkup}${subjectMarkup}${outcomeMarkup}` +
+          `${rowsMarkup([...stats, ...facts].filter((row) => !long(row)))}</div>` +
+          `${rowsMarkup(facts.filter(long))}${rowsMarkup(card.equations || [])}${tail}`,
+      );
+    }
+    // A roll, or a record of what changed.
+    const versusMarkup = versus
+      ? `<div class="result-versus">vs ${escapeHtml(/^dc$/i.test(versus.label.trim()) ? 'DC' : 'AC')} ` +
+        `<span class="result-card-value">${escapeHtml(valueText(versus.value))}</span></div>`
+      : '';
+    const statsMarkup = stats
+      .map(
+        (row) =>
+          `<div class="result-card-stat${row.value === 0 ? ' result-card-stat-zero' : ''}">` +
+          `<span class="result-card-label">${escapeHtml(cardLabelUnit(row.label).label)}</span>` +
+          `<span class="result-card-value">${escapeHtml(valueText(row.value))}</span></div>`,
+      )
+      .join('');
+    const numbers =
+      card.equation || stats.length
+        ? `<div class="result-card-numbers">${resultEquationMarkup(card.equation, versusMarkup)}${statsMarkup}</div>`
+        : '';
+    const factsMarkup = facts.length ? `<div class="result-card-facts">${rowsMarkup(facts)}</div>` : '';
+    return root(
+      card.equation ? 'roll' : 'record',
+      `<div class="result-card-top"><div class="result-card-titles">${titleMarkup}</div>${outcomeMarkup}</div>` +
+        `${subjectMarkup}${numbers}${factsMarkup}${rowsMarkup(card.equations || [])}${tail}`,
     );
+  }
+  /**
+   * "Moved (feet)" reads as "Moved", with "ft" after its number.
+   * @param {any} label
+   * @returns {{ label: any, unit: string }}
+   */
+  function cardLabelUnit(label) {
+    if (typeof label !== 'string') return { label, unit: '' };
+    const match = /^(.*\S)\s*\((feet|foot|metres|meters|miles)\)$/i.exec(label);
+    if (!match) return { label, unit: '' };
+    /** @type {Record<string, string>} */
+    const units = { feet: 'ft', foot: 'ft', metres: 'm', meters: 'm', miles: 'mi' };
+    return { label: match[1], unit: units[match[2].toLowerCase()] };
+  }
+  /** @param {number} value */
+  function signedNumber(value) {
+    return value >= 0 ? `+${value}` : String(value);
   }
   // Execute saved card requests through current owner admission, never through DOM tool arguments.
   /** @param {any} container  the chronology, whose result cards this file rendered */
