@@ -239,6 +239,16 @@ response at the end. The beat comes from requests the turn already makes:
   `SYLVIA_GM_EXACT_NARRATION_FACTS` already continues the GM with the committed results. They now
   ask the GM to narrate what has happened since its last words with its next call, and to close
   the actor's turn with words alongside the end-turn call.
+- **In a fight, when it is true (#1011):** live, models made a fight's calls with no words beside
+  them and kept the narration for the close, so the player saw minutes of result cards before
+  any words. The continuation record now adds a line, only in a fight and only when `narrate` is
+  offered, when the player's last presentation showed results with no words since the GM's last
+  words: describe what happened in a narrate call beside the next calls. A second line, when a
+  GM-controlled actor acts, asks for its action in a narrate call beside its calls. Words shown
+  (beside the calls or in `narrate`) clear the first. A refused batch that commits nothing shows
+  nothing and changes neither, and nor does a required engine transition (a turn's start), which is
+  the engine's bookkeeping after the GM's call. Nothing is refused: it is information at the point
+  of decision.
 - **The close:** the Campaign File disposition, as now. Its response blocks are the part not shown
   yet.
 
@@ -263,6 +273,7 @@ assistant message; a request-shape test per transport checks it.
 | `campaign_file_disposition_prefix` | adds: record the lasting truth of the whole response, including parts already shown. |
 | `narration_texts.json` `ruleset_decision_active`, `player_intent_pending` | unchanged ("held and has not been shown" stays true for prose without a call). |
 | new control, sent only when it applies | the unsettled shown beats a response must also record (section 7). |
+| new `narration_facts_unworded`, `narration_facts_gm_actor`, sent only when they apply | in a fight: results shown with no words since the GM's last words; a GM-controlled actor acting (#1011, section 8). The contract version is unchanged. |
 
 Caching: the system contract changes once (one cache miss per campaign on its first request after
 the update, as for any contract version). Within a turn the requests stay append-only; the only

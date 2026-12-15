@@ -110,6 +110,9 @@ pub struct TurnLocals {
     pub entity_display_names: IndexMap<String, String>,
     /// The point the player has been shown, when the response is shown in beats.
     pub presented: Option<PresentedPoint>,
+    /// Whether the player's last presentation showed results with no words from the GM since its
+    /// last words shown (#1011).
+    pub shown_without_words: bool,
     pub facts: Option<JsonMap>,
     pub finish_reason: String,
     /// The campaign's head as a mechanic call is prepared: its parameters are derived and its
