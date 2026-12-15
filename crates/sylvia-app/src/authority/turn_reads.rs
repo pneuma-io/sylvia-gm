@@ -83,14 +83,14 @@ pub(super) fn preparation_boundary_on(
     store: &AuthorityStore,
     campaign_id: &str,
 ) -> StoreResult<Option<ModelDecisionBoundary>> {
-    let snapshot = store.snapshot(campaign_id)?;
-    let Some(declared) = super::content_reads::decision_scope_declaration(store, &snapshot.state)? else {
+    let head = store.campaign_head(campaign_id)?;
+    let Some(declared) = super::content_reads::decision_scope_declaration(store, &head.state)? else {
         return Ok(None);
     };
     if !declared.contains_key("preparation") {
         return Ok(None);
     }
-    crate::decision_scope::project_campaign_preparation_scope(&snapshot.state, &declared)
+    crate::decision_scope::project_campaign_preparation_scope(&head.state, &declared)
         .map_err(super::snapshots::projection_rejected)
 }
 
@@ -105,12 +105,11 @@ pub async fn model_decision_boundary(
     let campaign_id = campaign_id.to_owned();
     store
         .call(move |store| {
-            let snapshot = store.snapshot(&campaign_id)?;
-            let Some(declared) = super::content_reads::decision_scope_declaration(store, &snapshot.state)?
-            else {
+            let head = store.campaign_head(&campaign_id)?;
+            let Some(declared) = super::content_reads::decision_scope_declaration(store, &head.state)? else {
                 return Ok(None);
             };
-            crate::decision_scope::project_model_decision_scope(&snapshot.state, &declared)
+            crate::decision_scope::project_model_decision_scope(&head.state, &declared)
                 .map_err(super::snapshots::projection_rejected)
         })
         .await
@@ -154,7 +153,7 @@ fn narrative_basis(store: &AuthorityStore, session_id: &str) -> StoreResult<Narr
     })?;
     let preparation = retained_preparation(store, &campaign_id, &plan)?;
     let acts = sequence(preparation.get("structure"));
-    let snapshot = store.snapshot(&campaign_id)?;
+    let head = store.campaign_head(&campaign_id)?;
     let scene_act_ids = string_ids(acts);
     let objective_ids = string_ids(sequence(preparation.get("objectives")));
     // `list(dict.fromkeys(...))`: first occurrence kept.
@@ -170,7 +169,7 @@ fn narrative_basis(store: &AuthorityStore, session_id: &str) -> StoreResult<Narr
         }
     }
     let player = Json::from("player");
-    let revealed: Vec<&String> = snapshot
+    let revealed: Vec<&String> = head
         .continuity
         .reveals
         .iter()
@@ -187,7 +186,7 @@ fn narrative_basis(store: &AuthorityStore, session_id: &str) -> StoreResult<Narr
     }
     Ok(NarrativeBasis {
         campaign_id,
-        revision: snapshot.state.revision,
+        revision: head.state.revision,
         scene_act_ids,
         plan_item_ids,
         eligible_secret_ids,
@@ -244,7 +243,7 @@ pub(super) fn character_update_options(store: &AuthorityStore, campaign_id: &str
     schema.insert("required".into(), Json::Array(required));
     let mut options = JsonMap::new();
     options.insert("character_update_schema".into(), Json::Object(schema));
-    options.insert("campaign_revision".into(), store.snapshot(campaign_id)?.state.revision.into());
+    options.insert("campaign_revision".into(), store.campaign_head(campaign_id)?.state.revision.into());
     Ok(options)
 }
 
