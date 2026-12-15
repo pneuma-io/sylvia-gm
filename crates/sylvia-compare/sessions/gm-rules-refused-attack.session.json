@@ -3,7 +3,7 @@
   "description": "#822 (#789 B1): fc-combat-attack with Dera Flint 70 ft away. The player wins initiative and throws a spear (range 20/60 ft) at her, the call that resolves the player's declared intent, and the Ruleset refuses it ('beyond the weapon's long range'). The refusal releases the pending intent, and the Campaign File update, offered beside the resolvers while the intent is pending, narrates it and settles the turn, instead of the Campaign File being withheld and the turn failing.",
   "standin": true,
   "env": {
-    "SYLVIA_GM_FIXED_IDS": "fc-combat-1.15"
+    "SYLVIA_GM_FIXED_IDS": "fc-combat-1.27"
   },
   "summarise_tables": [
     "^package_",
