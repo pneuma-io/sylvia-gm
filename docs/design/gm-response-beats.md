@@ -98,11 +98,14 @@ An attempt that is never presented has no point and is shown as it is played, as
 narration-only Retry (which can call no tool, D44) and the Builder. So the 0.4.1 comparison
 recordings of those paths are unchanged.
 
-- `present_narration(campaign, attempt)` (new owner call) commits any buffered TALK as its segment,
-  as `flush_narration` does, moves the point to the latest committed event and revision, captures
-  the panel projection (below), and appends the session's canonical references up to the point
-  (today these are appended only when the run ends, which is why the story column stayed empty for
-  3 min 20 s).
+- `present_narration(campaign, attempt, session)` (new owner call) commits any buffered TALK as its
+  segment, as `flush_narration` does, appends the session's canonical references to what it
+  presents, then moves the point to the latest committed event and revision and captures the panel
+  projection (below). The references come first, so a read between the two steps sees the story
+  ahead of the panels, never the panels moved with the story not yet given what they show: no fight
+  map before its narration (#1010), and no map gone before the card that ends the fight (#1013).
+  (Before beats these were appended only when the run ended, which is why the story column stayed
+  empty for 3 min 20 s.)
 - **Story column:** shows the session's canonical references, so it shows exactly what has been
   presented. The end-of-run append adds only what is left. `player_projection` and
   `player_projection_page` leave out the live attempt's events after the point.

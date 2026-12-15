@@ -3511,3 +3511,91 @@ test('the GM poll reads again only what a change reaches, and nothing while idle
   h.pending.get(activity.attemptId).resolve({ status: 'completed' });
   await running;
 });
+
+// #1010, #1013: at the close of a GM turn the owner gives the session its references to what it
+// presents (the closing narration and the result cards) before it moves the presentation point
+// that lets the panels change. Polled at every step, the page never shows the fight map without
+// the narration that introduces it, nor takes the map away before the card that ends the fight:
+// the story leads, the panels follow.
+test('the close of a GM turn shows its story no later than its panels change', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  // What the owner holds: the story's references, then the moved point (the panels' map).
+  let referenced = false;
+  let presented = false;
+  // Then the fight's end: its card's reference, then the moved point (the panels lose the map).
+  let endReferenced = false;
+  let ended = false;
+  const narration = 'Steel rings as the wolves close in.';
+  const card = (/** @type {string} */ title) => ({ status: 'committed',
+    result: { status: 'committed', result_card: { version: 1, title, summary: [], details: [], actions: [] } } });
+  h.state.bridge.session_history_page = async () => ({
+    latest_sequence: endReferenced ? 3 : referenced ? 2 : 1,
+    messages: [
+      { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We attack them.' } },
+      ...(referenced ? [{ sequence: 2, message_id: 'reply-1', kind: 'canonical_reference',
+        canonical_sequence: 1, content: { event_type: 'talk', safe_payload: { text: narration } } }] : []),
+      ...(endReferenced ? [{ sequence: 3, message_id: 'end-card', kind: 'canonical_reference',
+        canonical_sequence: 2, content: { event_type: 'tool_result', safe_payload: card('Combat Ended') } }] : []),
+    ],
+  });
+  // The player's projection holds back what the point has not reached yet, as the owner's does.
+  h.state.bridge.player_projection_page = async () =>
+    ended ? [{ kind: 'tool_card', sequence: 2, safe_payload: card('Combat Ended') }] : [];
+  h.state.bridge.campaign_panels = async () => ended
+    ? { campaign_id: 'campaign', revision: 3, surfaces: [] }
+    : presented
+      ? { campaign_id: 'campaign', revision: 2, surfaces: [{ id: 'fight-map', kind: 'map', title: 'Fight', actions: [] }] }
+      : { campaign_id: 'campaign', revision: 1, surfaces: [] };
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('We attack them.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const shown = () => ({
+    map: Boolean(h.state.panelProjection?.surfaces?.some((surface) => surface.id === 'fight-map')),
+    narration: String(h.node('chronology').dataset.chronologyHtml || '').includes(narration),
+    ended: String(h.node('chronology').dataset.chronologyHtml || '').includes('Combat Ended'),
+  });
+  // Each poll, and after it the map is never on the page without the narration, and never gone
+  // once shown until the card that ends the fight is.
+  let mapShown = false;
+  const poll = async () => {
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+    const now = shown();
+    assert.ok(!now.map || now.narration, 'the map shows before the narration that introduces it');
+    assert.ok(now.map || !mapShown || now.ended, 'the map leaves before the card that ends the fight');
+    mapShown ||= now.map;
+    return { map: now.map, narration: now.narration, ended: now.ended };
+  };
+  assert.deepEqual(await poll(), { map: false, narration: false, ended: false });
+  // The fight starts behind the held presentation point: only the history is read again.
+  changes.gated++;
+  changes.held = true;
+  assert.deepEqual(await poll(), { map: false, narration: false, ended: false });
+  // The close: first the session's references, then the moved point.
+  referenced = true;
+  changes.messages++;
+  assert.deepEqual(await poll(), { map: false, narration: true, ended: false });
+  presented = true;
+  changes.gated++;
+  changes.held = false;
+  assert.deepEqual(await poll(), { map: true, narration: true, ended: false });
+  // The fight ends behind a held point, then the close of that turn: the card's reference first.
+  changes.gated++;
+  changes.held = true;
+  assert.deepEqual(await poll(), { map: true, narration: true, ended: false });
+  endReferenced = true;
+  changes.messages++;
+  assert.deepEqual(await poll(), { map: true, narration: true, ended: true });
+  ended = true;
+  changes.gated++;
+  changes.held = false;
+  assert.deepEqual(await poll(), { map: false, narration: true, ended: true });
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});

@@ -15,7 +15,8 @@ use crate::common::rejected;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     response_blocks_text, validate_authority_identity, validate_response_blocks, CanonicalEvent,
-    CanonicalReplay, ManualRetryResult, NarrationInterruption, ProseChannel, RetryNarrationInput, WriterRole,
+    CanonicalEventType, CanonicalReplay, ManualRetryResult, NarrationInterruption, ProseChannel,
+    RetryNarrationInput, WriterRole,
 };
 use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
@@ -191,8 +192,7 @@ async fn capture(store: &StoreHandle, campaign_id: &str, sequence: i64, start_re
 /// Show the player the live attempt's response so far: commit its buffered TALK as a
 /// segment, as [`flush_narration`] does, then move its presentation point to the campaign's latest
 /// canonical event and capture the panels there. Returns the canonical events the move presents,
-/// in sequence order and projected as `canonical_replay` projects them, for the session's
-/// references.
+/// in sequence order and projected as `canonical_replay` projects them.
 ///
 /// An attempt has no point until its first call, which sets it where the campaign is and presents
 /// nothing: from then on the player sees the response only as it is presented. An attempt that is
@@ -201,6 +201,29 @@ pub async fn present_narration(
     store: &StoreHandle,
     campaign_id: &str,
     attempt_id: &str,
+) -> Result<Vec<CanonicalEvent>, ActionError> {
+    present(store, campaign_id, attempt_id, None).await
+}
+
+/// [`present_narration`] for a Game Master session: the session is given its references to what
+/// the move presents, a beat's words before the result cards they describe, before the point
+/// moves. The story is then never behind the panels: a read between the two sees the references
+/// with the panels still where they were, never the panels moved with the story not yet given
+/// what they show (#1010, #1013). Returns the presented events in that story order.
+pub async fn present_narration_to_session(
+    store: &StoreHandle,
+    campaign_id: &str,
+    attempt_id: &str,
+    session_id: &str,
+) -> Result<Vec<CanonicalEvent>, ActionError> {
+    present(store, campaign_id, attempt_id, Some(session_id)).await
+}
+
+async fn present(
+    store: &StoreHandle,
+    campaign_id: &str,
+    attempt_id: &str,
+    session_id: Option<&str>,
 ) -> Result<Vec<CanonicalEvent>, ActionError> {
     let _operation = store.operation()?;
     let narration = store.narration();
@@ -225,9 +248,19 @@ pub async fn present_narration(
         attempt(narration, &key, |attempt| attempt.presented = Some(point))?;
         return Ok(Vec::new());
     };
+    let mut presented: Vec<CanonicalEvent> =
+        snapshot.events.into_iter().filter(|event| event.sequence > previous.sequence).collect();
+    if let Some(session_id) = session_id.filter(|_| !presented.is_empty()) {
+        // The canonical sequence itself is unchanged; the story shows the words first.
+        let (words, results): (Vec<_>, Vec<_>) =
+            presented.into_iter().partition(|event| event.event_type == CanonicalEventType::Talk);
+        presented = words.into_iter().chain(results).collect();
+        let (session, references) = (session_id.to_owned(), presented.clone());
+        store.call(move |store| store.append_canonical_references(&session, &references)).await?;
+    }
     let point = capture(store, campaign_id, latest.max(previous.sequence), previous.start_revision).await;
     attempt(narration, &key, |attempt| attempt.presented = Some(point))?;
-    Ok(snapshot.events.into_iter().filter(|event| event.sequence > previous.sequence).collect())
+    Ok(presented)
 }
 
 /// Commit the attempt's prose as its next segment.
