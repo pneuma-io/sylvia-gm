@@ -188,6 +188,19 @@ impl AuthorityStore {
         })
     }
 
+    /// One of the campaign's actions, built as a complete snapshot builds it; `None` when the
+    /// campaign has no such action.
+    pub fn campaign_action(&self, campaign_id: &str, action_id: &str) -> StoreResult<Option<ActionRecord>> {
+        let connection = self.connect()?;
+        let found = each(
+            &connection,
+            "SELECT * FROM actions WHERE campaign_id = ? AND action_id = ?",
+            &[&campaign_id, &action_id],
+            action,
+        )?;
+        Ok(found.into_iter().next())
+    }
+
     /// One snapshot read, in one transaction.
     fn read_snapshot(&self, campaign_id: &str, display: Option<&DisplayQuery>) -> StoreResult<Read> {
         let connection = self.connect()?;

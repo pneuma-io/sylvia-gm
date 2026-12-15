@@ -361,11 +361,8 @@ pub(super) async fn bind_in_region(
     let action_turn = store
         .call(move |store| {
             let receipt = store.action_receipt(&campaign, &action)?;
-            let snapshot = store.snapshot(&campaign)?;
-            snapshot
-                .actions
-                .into_iter()
-                .find(|item| item.action_id == receipt.action_id)
+            store
+                .campaign_action(&campaign, &receipt.action_id)?
                 .map(|item| item.turn_id)
                 .ok_or_else(|| sylvia_store::StoreError::Other("StopIteration".into()))
         })
