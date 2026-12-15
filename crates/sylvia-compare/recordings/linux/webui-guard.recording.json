@@ -43,7 +43,7 @@
      "content-length": "<frontend file + 128>",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/html; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "set-cookie": "sylvia_webui_<port>=<session>; HttpOnly; Path=/; SameSite=Strict",
@@ -103,7 +103,7 @@
      "content-length": "50",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -150,7 +150,7 @@
     "headers": {
      "content-length": "30",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "server": "SylviaGM/0.4.2"
     },
     "text": "Duplicate 'Host' header found."
@@ -186,7 +186,7 @@
     "headers": {
      "content-length": "33",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "server": "SylviaGM/0.4.2"
     },
     "text": "Missing 'Host' header in request."
@@ -220,7 +220,7 @@
      "content-length": "44",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -265,7 +265,7 @@
      "content-length": "<frontend file + 128>",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/html; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "set-cookie": "sylvia_webui_<port>=<session>; HttpOnly; Path=/; SameSite=Strict",
@@ -317,7 +317,7 @@
      "content-length": "44",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -354,7 +354,7 @@
      "content-length": "16",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -395,7 +395,7 @@
      "content-length": "16",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -444,7 +444,7 @@
      "content-length": "40",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -497,7 +497,7 @@
      "content-length": "16",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -546,7 +546,7 @@
      "content-length": "40",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -599,7 +599,7 @@
      "content-length": "40",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -652,7 +652,7 @@
      "content-length": "32",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -709,7 +709,7 @@
      "content-length": "32",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -765,7 +765,7 @@
      "content-length": "14",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -819,7 +819,7 @@
      "content-length": "14",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -873,7 +873,7 @@
      "content-length": "27",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -927,7 +927,7 @@
      "content-length": "90",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -991,7 +991,7 @@
      "content-length": "90",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1055,7 +1055,7 @@
      "content-length": "90",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1119,7 +1119,7 @@
      "content-length": "90",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1183,7 +1183,7 @@
      "content-length": "90",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1248,7 +1248,7 @@
      "content-length": "90",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1312,7 +1312,7 @@
      "content-length": "159",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1379,7 +1379,7 @@
      "content-length": "159",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1449,7 +1449,7 @@
      "content-length": "118",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1513,7 +1513,7 @@
      "content-length": "143",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1578,7 +1578,7 @@
      "content-length": "42",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1641,7 +1641,7 @@
      "content-length": "144",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1708,7 +1708,7 @@
      "content-length": "144",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1772,7 +1772,7 @@
      "content-length": "61",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1839,7 +1839,7 @@
      "content-length": "100",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1909,7 +1909,7 @@
      "content-length": "43",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -1975,7 +1975,7 @@
      "content-length": "109",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2042,7 +2042,7 @@
      "content-length": "109",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2110,7 +2110,7 @@
      "content-length": "77",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2120,7 +2120,7 @@
     "json": {
      "ok": true,
      "result": {
-      "diagnostic_id": "9c749b66d59e44758bb3d012c4d0f968"
+      "diagnostic_id": "b6f6991f5f8e477cade5f3fa2c757caf"
      }
     }
    }
@@ -2177,7 +2177,7 @@
      "content-length": "97",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2244,7 +2244,7 @@
      "content-length": "97",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:07 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2309,7 +2309,7 @@
      "content-length": "44",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2342,7 +2342,7 @@
      "content-length": "<frontend file>",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/javascript",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2376,7 +2376,7 @@
      "content-length": "<frontend file>",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/javascript",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2409,7 +2409,7 @@
      "content-length": "<frontend file>",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/javascript",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2442,7 +2442,7 @@
      "content-length": "<frontend file + 128>",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/html; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "set-cookie": "sylvia_webui_<port>=<session>; HttpOnly; Path=/; SameSite=Strict",
@@ -2490,7 +2490,7 @@
      "content-length": "14",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2523,7 +2523,7 @@
      "content-length": "14",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2556,7 +2556,7 @@
      "content-length": "14",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2589,7 +2589,7 @@
      "content-length": "14",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2622,7 +2622,7 @@
      "content-length": "14",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2655,7 +2655,7 @@
      "content-length": "<frontend file>",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/javascript",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2688,7 +2688,7 @@
      "content-length": "14",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2721,7 +2721,7 @@
      "content-length": "32",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2758,7 +2758,7 @@
      "content-length": "14",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2795,7 +2795,7 @@
      "content-length": "14",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2851,7 +2851,7 @@
      "content-length": "32",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2911,7 +2911,7 @@
      "content-length": "14",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -2965,7 +2965,7 @@
      "content-length": "86",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3031,7 +3031,7 @@
      "content-length": "86",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3097,7 +3097,7 @@
      "content-length": "102",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3163,7 +3163,7 @@
      "content-length": "92",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3233,7 +3233,7 @@
      "content-length": "98",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3305,7 +3305,7 @@
      "content-length": "108",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3371,7 +3371,7 @@
      "content-length": "109",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3437,7 +3437,7 @@
      "content-length": "91",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3504,7 +3504,7 @@
      "content-length": "92",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3571,7 +3571,7 @@
      "content-length": "92",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3638,7 +3638,7 @@
      "content-length": "198",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3705,7 +3705,7 @@
      "content-length": "92",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3777,7 +3777,7 @@
      "content-length": "90",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3847,7 +3847,7 @@
      "content-length": "41",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:07 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3911,7 +3911,7 @@
      "content-length": "44",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:08 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -3976,7 +3976,7 @@
      "content-length": "44",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:08 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -4031,7 +4031,7 @@
      "content-length": "23",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:08 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -4086,7 +4086,7 @@
      "content-length": "23",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:08 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -4141,7 +4141,7 @@
      "content-length": "23",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:08 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -4195,7 +4195,7 @@
      "content-length": "44",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Fri, 11 Dec 2026 01:42:08 GMT",
+     "date": "Tue, 15 Dec 2026 02:54:08 GMT",
      "referrer-policy": "no-referrer",
      "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
@@ -5501,7 +5501,7 @@
      "data"
     ],
     "row_count": 342,
-    "rows_sha256": "ae1fbcc323e4b2914835c8f03b995614442726c4c9925a37bc7f9c427f1ef123"
+    "rows_sha256": "0ad6ce3bcdb4606a1d2bba298f7d762df53d69730160afa4a66e9c13f5612a82"
    },
    "package_blobs": {
     "columns": [
@@ -5510,7 +5510,7 @@
      "chunk_count"
     ],
     "row_count": 58,
-    "rows_sha256": "15b12a071cd9428699d0296e4bbd10e72449dade6b53c0095fd4a4e075b22180"
+    "rows_sha256": "3feab52dd07783c0d408f8fed6d60575c8682e1d32b705724010a420e097b793"
    },
    "package_candidate_memberships": {
     "columns": [
@@ -5521,7 +5521,7 @@
      "content_sha256"
     ],
     "row_count": 4,
-    "rows_sha256": "013e0d10e57e9747617b5c221c557031f2393ce3b8456e1da870c150a36f137c"
+    "rows_sha256": "40f39292fb96f779fb15ebcf3bcad9a0fa15268229478b58ba18f1347b16d332"
    },
    "package_candidates": {
     "columns": [
@@ -5532,7 +5532,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "047e556c129e924863432f3e79390be342c669ce93826f8f28290821a36069e3"
+    "rows_sha256": "3ebea8a9558945178d1153d9a6313140bf3f373fd835effd3c5300d0fdbaed40"
    },
    "package_capabilities": {
     "columns": [
@@ -5543,7 +5543,7 @@
      "capability"
     ],
     "row_count": 16,
-    "rows_sha256": "8791f59bfc5c959812fc608ec77630b3c3f2d00bd93be7c7c346c7c9875451d4"
+    "rows_sha256": "9e09b861c1a45a8a20b81565231e96e9a5ded0e1495f6cdd70e3a1b6ac3ec1fc"
    },
    "package_dependencies": {
     "columns": [
@@ -5558,7 +5558,7 @@
      "dependency_namespace"
     ],
     "row_count": 2,
-    "rows_sha256": "55826393ad4830041de39240526359df034b5151b100a725a3d88321ef67180a"
+    "rows_sha256": "03f00c14c85f30cf25b3f817a56b36513e9b963de82006c213d43c61c87628d0"
    },
    "package_exact_dependencies": {
     "columns": [
@@ -5573,7 +5573,7 @@
      "dependency_content_sha256"
     ],
     "row_count": 2,
-    "rows_sha256": "27e0687fec1c2aa1e93687a52a79bc6cd90507bf8706710919eb290bd0d699fd"
+    "rows_sha256": "5a394b2b733ce60f542b23e10cb343655dfd2b4297d23841fc3b1397b422683f"
    },
    "package_manifest_files": {
     "columns": [
@@ -5586,7 +5586,7 @@
      "blob_sha256"
     ],
     "row_count": 64,
-    "rows_sha256": "17f4dd152bb74a5ebe183bf8c81e3a04267c3aff3216119351b63134d29cf917"
+    "rows_sha256": "f233173d1dd367302d067d416225132c58bee54cc449c09656832359438649ce"
    },
    "package_manifests": {
     "columns": [
@@ -5601,7 +5601,7 @@
      "status"
     ],
     "row_count": 4,
-    "rows_sha256": "6d6764fe268369bed1ee5750789d0084ddbbb7a2a6e33974fc489f1b2802e454"
+    "rows_sha256": "9ff5e1d59a9302fa2ac0b4109941f30c6cd7382376a84ee0131189051ba46fa3"
    },
    "package_participant_artifacts": {
     "columns": [
@@ -5615,7 +5615,7 @@
      "schema_json"
     ],
     "row_count": 2,
-    "rows_sha256": "96841c58750f5b94925ea8904447c3b5c862096d325968453ebd7469b098c56a"
+    "rows_sha256": "55b02b41e06225b5b0103a9b369cfe7a82db57ebd8ff28b651c2e36c645c72ae"
    },
    "package_prompt_fragments": {
     "columns": [
@@ -5627,7 +5627,7 @@
      "capability"
     ],
     "row_count": 2,
-    "rows_sha256": "ce5d43df95c25a9e592d3e8d285960e87fc6221f0d2f3585aa78fd6f9a60145e"
+    "rows_sha256": "44cf6066aff1b4ae4dae409403aff13dcee1b02ea5bdc4bfa677f2cd2eda756f"
    },
    "package_read_leases": {
     "columns": [
@@ -5653,7 +5653,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "a6d7967b0a2dc42965a90f3a7e2f93765466248f36dbc8c26f92a3812d728fcc"
+    "rows_sha256": "e6ac415d405732f21fd6020086d6d61de5258ff920b5d8bfc9cb707942659b66"
    },
    "package_staging_chunks": {
     "columns": [
@@ -5668,7 +5668,7 @@
      "data"
     ],
     "row_count": 348,
-    "rows_sha256": "8b997dbd86b383920310f8de56010338b0c29e7cf15759e59484ebbb9a33f5d1"
+    "rows_sha256": "4df3fa0c048e6e596875d564d762b19c096f2f9bea373c57de4ed55ef2d4565a"
    },
    "package_tools": {
     "columns": [
@@ -5684,7 +5684,7 @@
      "writers_json"
     ],
     "row_count": 190,
-    "rows_sha256": "3fbc339308f0e1b4c252e5d14c6306ff0776d581e101eb30ec6cb95494bae93c"
+    "rows_sha256": "bc0de8bc401dc35812336f3425bb4ae6724cda365db040c51a269fa6d79d2318"
    },
    "package_ui_surfaces": {
     "columns": [
@@ -5696,7 +5696,7 @@
      "capability"
     ],
     "row_count": 6,
-    "rows_sha256": "0b8a5ab64ac304542588c4e66861431ab5d4c354536d71c5341dbd937832f172"
+    "rows_sha256": "2fb3465e2615c40bb3d99379107b2c7f1ed4d21c0c7084a6584a17ef8ec53c93"
    },
    "packages": {
     "columns": [
@@ -5706,7 +5706,7 @@
      "capabilities_json"
     ],
     "row_count": 4,
-    "rows_sha256": "746d961fa4f9966efa2669743d83bf6e72fd86ac165fc1ea55dac91ef50c0f89"
+    "rows_sha256": "ef8aa5753847a88055d08f4fed12cfb7677958b3543f0634a4302ea54edbed39"
    },
    "participant_adaptations": {
     "columns": [
@@ -5954,10 +5954,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "ace8972fd69b45eeb6e29508717e0cba",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953326.2191198,
-     "last_seen": 1796953326.2191198,
+     "id": "ab42b0e2b2f843fea54e5ceb126cee82",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303245.000844,
+     "last_seen": 1797303245.000844,
      "count": 1
     },
     {
@@ -5974,11 +5974,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 140.1,
-     "id": "157af4ca69cb4c4b8cc9758d7b982cfe",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953326.2192202,
-     "last_seen": 1796953326.2192202,
+     "duration_ms": 261.4,
+     "id": "c8cfbc936eb84c149e4a545ab8801f15",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303245.0010672,
+     "last_seen": 1797303245.0010672,
      "count": 1
     },
     {
@@ -5995,11 +5995,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 24.6,
-     "id": "90b830d6f8424feea2f6a754037460ea",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953326.2439096,
-     "last_seen": 1796953326.2439096,
+     "duration_ms": 43.9,
+     "id": "4665f44e7975453bb03301a245e30501",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303245.0450335,
+     "last_seen": 1797303245.0450335,
      "count": 1
     },
     {
@@ -6016,11 +6016,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1343.3,
-     "id": "da9c14c7ea554ed8b7173264db286fc2",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953327.5872443,
-     "last_seen": 1796953327.5872443,
+     "duration_ms": 2430.6,
+     "id": "906db90a2c9b4ff683f08caa3cd85499",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303247.4757082,
+     "last_seen": 1797303247.4757082,
      "count": 1
     },
     {
@@ -6037,11 +6037,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.3,
-     "id": "e1696789cd09475d919d507a6559c3c2",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953327.5873806,
-     "last_seen": 1796953327.5873806,
+     "duration_ms": 13.1,
+     "id": "cf9db08aa1da42f0b2bfb12ac7664845",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303247.4757817,
+     "last_seen": 1797303247.4757817,
      "count": 1
     },
     {
@@ -6058,11 +6058,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 102.4,
-     "id": "bb8fcea1db914881ad326cb7638f2a62",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953327.6897438,
-     "last_seen": 1796953327.6897438,
+     "duration_ms": 145.2,
+     "id": "1e18079b97d842878cdb64d1174cc119",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303247.6209903,
+     "last_seen": 1797303247.6209903,
      "count": 1
     },
     {
@@ -6080,10 +6080,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 1.0,
-     "id": "3881114f3f074f1bb2dc67baa7eca6b2",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953327.6908426,
-     "last_seen": 1796953327.6908426,
+     "id": "74a9dee0908b4fa784e55718309321df",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303247.6220796,
+     "last_seen": 1797303247.6220796,
      "count": 1
     },
     {
@@ -6101,10 +6101,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 1.1,
-     "id": "0497e84708a5483e832b75471f029e97",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953327.6921055,
-     "last_seen": 1796953327.6921055,
+     "id": "839017a5e7b04f34afa878597e813de2",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303247.623273,
+     "last_seen": 1797303247.623273,
      "count": 1
     },
     {
@@ -6121,11 +6121,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1614.1,
-     "id": "99eb7910ad254aac8995b262f210f5c5",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953327.6921768,
-     "last_seen": 1796953327.6921768,
+     "duration_ms": 2884.9,
+     "id": "89053cf3ac814dd29b43c440cfb341fc",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303247.6232963,
+     "last_seen": 1797303247.6232963,
      "count": 1
     },
     {
@@ -6142,11 +6142,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.2,
-     "id": "6363b2a57e5d49d28d75206604341b90",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953327.7074156,
-     "last_seen": 1796953327.709514,
+     "duration_ms": 2.3,
+     "id": "0ae97c74aec448d49af1039551a40062",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303247.6431491,
+     "last_seen": 1797303247.646807,
      "count": 2
     },
     {
@@ -6164,10 +6164,10 @@
      "error_code": "command_rejected",
      "error_type": "OwnerProtocolError",
      "duration_ms": 0.0,
-     "id": "799293e63b67444b937efd4e745a0de2",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953327.7078629,
-     "last_seen": 1796953327.7078629,
+     "id": "01e21b373c6c4e21ae77aae1f3dbba7c",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303247.643785,
+     "last_seen": 1797303247.643785,
      "count": 1
     },
     {
@@ -6185,10 +6185,10 @@
      "error_code": "internal_error",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "9c749b66d59e44758bb3d012c4d0f968",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953327.7105172,
-     "last_seen": 1796953327.7105172,
+     "id": "b6f6991f5f8e477cade5f3fa2c757caf",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303247.6484387,
+     "last_seen": 1797303247.6484387,
      "count": 1
     },
     {
@@ -6206,10 +6206,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "b270ac49c9a048fb9aa2c00caee3bc6f",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953327.710534,
-     "last_seen": 1796953327.710534,
+     "id": "4bdca9437f7b4e64945dc213c0f37105",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303247.6484609,
+     "last_seen": 1797303247.6484609,
      "count": 1
     },
     {
@@ -6226,11 +6226,11 @@
      "severity": "error",
      "error_code": "command_rejected",
      "error_type": "CommandRejected",
-     "duration_ms": 0.2,
-     "id": "db9e54a06c144aefbff29feb55d0ed84",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953327.903063,
-     "last_seen": 1796953327.903063,
+     "duration_ms": 0.3,
+     "id": "ca4838a00ef546ac967bac0dfe409240",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303248.0678916,
+     "last_seen": 1797303248.0678916,
      "count": 1
     },
     {
@@ -6248,10 +6248,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "72bcff9a914e483f9ab428159a8ab48d",
-     "session": "6ab61fd8b550415ea2fafaa5ebdf3a52",
-     "first_seen": 1796953328.1567476,
-     "last_seen": 1796953328.1567476,
+     "id": "70e718c4512d40f5b7037d96d478d8e3",
+     "session": "5e9120f5c34d4f30a4fe9567ea1df69d",
+     "first_seen": 1797303248.7489326,
+     "last_seen": 1797303248.7489326,
      "count": 1
     }
    ]
