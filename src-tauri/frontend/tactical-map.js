@@ -17,6 +17,7 @@
     mapTokenDecorations,
     noActorReason,
     panelActionCheckKey,
+    panelGateReason,
     panelIdentifierLabel,
     panelPlayerReason,
     panelRenderScope,
@@ -472,6 +473,9 @@
     const guidance = tacticalSelectionGuidance(surface, selected.action);
     if (guidance) return `<div class="tactical-preview-guidance">${escapeHtml(guidance)}</div>`;
     if (!selected.check || selected.check.pending) {
+      // No check runs while Sylvia is busy; say so rather than look stuck.
+      const gate = selected.check ? '' : panelGateReason();
+      if (gate) return `<div class="tactical-preview-guidance">${escapeHtml(gate)}</div>`;
       return `Checking ${escapeHtml(selected.action.label || selected.action.id)} preview…`;
     }
     const preview = selected.check.map_preview;

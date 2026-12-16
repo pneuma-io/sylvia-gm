@@ -1580,7 +1580,8 @@
       actorId;
     return (
       `<div class="map-turn-strip" data-selected-actor="${escapeHtml(actorId)}">${actorTokenMarkup(actorId, actingName)}` +
-      `<strong>Acting: ${escapeHtml(actingName)}</strong>` +
+      // Only the creature whose turn it is acts; on anyone else's turn the selection is just a selection.
+      `<strong>${mapTurnHolder() && mapTurnHolder()?.id !== actorId ? 'Selected' : 'Acting'}: ${escapeHtml(actingName)}</strong>` +
       personalResourceMarkup(entity) +
       actionReadinessMarkup(entity, actorId) +
       mapTurnLabelMarkup() +

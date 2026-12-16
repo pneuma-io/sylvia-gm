@@ -333,6 +333,12 @@ test('selected actors show public posture and height beside their names', () => 
   assert.match(html, /aria-label="Asha, crouched, 1\.15 m high"/);
   assert.match(html, /title="Asha, crouched, 1\.15 m high"/);
   assert.doesNotMatch(html, /hidden body detail|private_note/);
+  // On another creature's turn the kept selection doesn't claim to act.
+  api.state.panelProjection.surfaces.push({ renderer: 'encounter', data: { combat: { encounter_active: true,
+    turn_active: true, current_actor: 'wolf', active_actor: 'wolf' }, entities: { wolf: { name: 'Wolf' } } } });
+  const waiting = api.renderTacticalGridPanel(map.data, map.id);
+  assert.match(waiting, /<strong>Selected: Asha<\/strong>/);
+  assert.doesNotMatch(waiting, /Acting: Asha/);
 });
 
 test('geometry remains visible and distinguishes occupied cells from edge barriers', () => {
