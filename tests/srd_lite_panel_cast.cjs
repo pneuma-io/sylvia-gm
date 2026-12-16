@@ -378,6 +378,13 @@ test('casting from the Character panel and moving then attacking from the map, o
       Boolean(document.querySelector('.grim-spell[data-grimoire-spell="vicious_mockery"][aria-disabled="true"]')),
     );
     assert.match(await card.getAttribute('aria-description'), /action/i);
+    // The map's spell cards are off too, with the reason they share said once above them.
+    await map.locator('.map-spell-why').waitFor({ state: 'visible' });
+    assert.match(await map.locator('.map-spell-why').innerText(), /action/i);
+    const mapCards = map.locator('.map-spell-row [data-cast-spell]');
+    assert.ok((await mapCards.count()) >= 5);
+    assert.equal(await map.locator('.map-spell-row [data-cast-spell]:not([aria-disabled="true"])').count(), 0);
+    assert.equal(await map.locator('.map-spell-row [data-grimoire-why]:not([hidden])').count(), 0);
     await shot(page, '6-action-spent');
 
     // Neri's next turn: move, then attack from the map bar. The first move stops short of the wolf.

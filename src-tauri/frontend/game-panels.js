@@ -1679,13 +1679,14 @@
           typeof item.data.spell_categories === 'object' &&
           !Array.isArray(item.data.spell_categories),
       )?.data.spell_categories || {};
-    const spellCards = selected.actions.filter(castTemplate).flatMap((/** @type {JsonRecord} */ action) =>
+    /** @type {Parameters<typeof spellCardMarkup>[0][]} */
+    const spellChoices = selected.actions.filter(castTemplate).flatMap((/** @type {JsonRecord} */ action) =>
       tacticalCastChoices(surface, actor).map((/** @type {JsonRecord} */ choice) => {
         const active = action.id === selected.action?.id && chosen?.spell === choice.spell;
         const slot = readySlot(choice, entity);
         const count = entity.resources?.[slot];
         const school = typeof categories[choice.spell] === 'string' ? categories[choice.spell].trim() : '';
-        return spellCardMarkup({
+        return {
           attributes:
             `data-tactical-action="${escapeHtml(action.id)}" data-cast-spell="${escapeHtml(choice.spell)}" ` +
             `data-cast-slot="${escapeHtml(slot)}" aria-pressed="${active}" aria-label="${escapeHtml(`Cast ${choice.label}`)}"`,
@@ -1697,13 +1698,20 @@
           reason: spellCardBlockedReason(surface, action, actor, { spell: choice.spell, slot }, entity),
           compact: true,
           active,
-        });
+        };
       }),
     );
-    return spellCards.length
-      ? `<div class="map-spell-group" role="group" aria-label="Spells" data-action-group="spells">` +
+    // A reason every card shares is said once, above the cards, as in the Character panel.
+    const sharedReason =
+      spellChoices.length > 1 && spellChoices.every((card) => card.reason && card.reason === spellChoices[0].reason)
+        ? spellChoices[0].reason
+        : '';
+    return spellChoices.length
+      ? `<div class="map-spell-group" role="group" aria-label="Spells" data-action-group="spells" ` +
+          `${sharedReason ? `data-grimoire-shared-why="${escapeHtml(sharedReason)}"` : ''}>` +
           `<span class="map-action-group-label" aria-hidden="true">Spells</span>` +
-          `<div class="map-spell-row">${spellCards.join('')}</div></div>`
+          (sharedReason ? `<p class="grim-book-why map-spell-why" role="note">${escapeHtml(sharedReason)}</p>` : '') +
+          `<div class="map-spell-row">${spellChoices.map((card) => spellCardMarkup({ ...card, sharedReason })).join('')}</div></div>`
       : '';
   }
   // The projected record for a map body's actor (party/character surfaces), or {}.
