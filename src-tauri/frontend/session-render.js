@@ -17,7 +17,8 @@
     setInlineStatus,
   } = window.SylviaSessionActivity;
   const { refreshBuilderChats } = window.SylviaCampaignIndex;
-  const { readRulesetPanels, renderRulesetPanelProjection, renderRulesetPanels } = window.SylviaGamePanels;
+  const { panelPlayerReason, readRulesetPanels, renderRulesetPanelProjection, renderRulesetPanels } =
+    window.SylviaGamePanels;
   const {
     builderQuestionCardMarkup,
     builderQuestionFallbackMarkup,
@@ -1299,7 +1300,7 @@
           'refused',
           'Not done',
           outcome.refused.steps,
-          `${(outcome.refused.reason || 'Sylvia’s rules did not accept this queued action').replace(/([^.!?])$/, '$1.')} ` +
+          `${(panelPlayerReason(outcome.refused.reason) || 'Sylvia’s rules did not accept this queued action').replace(/([^.!?])$/, '$1.')} ` +
             (outcome.status === 'stale' ? 'The queued actions were not run.' : 'This step was not saved.'),
         ),
       );

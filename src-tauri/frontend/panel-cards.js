@@ -21,10 +21,13 @@
     mapBodyForActor,
     panelActionAvailable,
     panelActionCheckKey,
+    panelActionState,
     panelIdentifierLabel,
     panelWidget,
     playerControlsActor,
+    readySlot,
     resourcePipsMarkup,
+    spellCardBlockedReason,
     suiteActionIcon,
     suiteBar,
     suiteIcon,
@@ -119,12 +122,11 @@
       );
       const controls = actorActions
         .map((/** @type {JsonRecord} */ action) => {
-          const available = panelActionAvailable(surface, action, participant.id);
           return (
             `<button class="btn btn-secondary btn-sm ruleset-panel-action" type="button" ` +
             `data-panel-action-id="${escapeHtml(action.id || '')}" ` +
             `data-panel-actor-id="${escapeHtml(participant.id)}" ` +
-            `${available ? '' : 'disabled'}>${escapeHtml(action.label || action.id || 'Action')}</button>`
+            `${panelActionState(surface, action, participant.id)}>${escapeHtml(action.label || action.id || 'Action')}</button>`
           );
         })
         .join('');
@@ -342,7 +344,7 @@
             `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
             `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(actorId)}" ` +
             `${action.params?.stance != null && action.params.stance === stance ? 'aria-current="true" ' : ''}` +
-            `${panelActionAvailable(surface, action, actorId) ? '' : 'disabled'}>${escapeHtml(action.label || action.id)}</button>`,
+            `${panelActionState(surface, action, actorId)}>${escapeHtml(action.label || action.id)}</button>`,
         )
         .join('');
     const posture = actions.filter(
@@ -593,21 +595,31 @@
     };
     // A cast template becomes one card per spell this actor can cast (the map projects the list per actor);
     // a fixed cast is one card for its declared spell.
+    const body = (map?.data?.entities || []).find(
+      (/** @type {JsonRecord} */ item) => item.actor_ref === actorId || item.id === actorId,
+    );
     const castCards = (/** @type {JsonRecord} */ action) => {
       if (!Object.values(action.bindings || {}).includes('spell')) return [spellCard(action)];
-      const body = (map?.data?.entities || []).find(
-        (/** @type {JsonRecord} */ item) => item.actor_ref === actorId || item.id === actorId,
-      );
       const choices = Array.isArray(body?.castable_spells) ? body.castable_spells : [];
       return choices.map((/** @type {JsonRecord} */ choice) =>
-        spellCard(action, { spell: choice.spell, slot: choice.slots[0], label: choice.label }),
+        spellCard(action, { spell: choice.spell, slot: readySlot(choice, entity), label: choice.label }),
       );
     };
+    /** @param {JsonRecord} action @param {{ spell: string, slot: string, label: string } | null} [choice] */
+    const spellReason = (action, choice = null) =>
+      spellCardBlockedReason(
+        map,
+        action,
+        body?.id,
+        choice || { spell: action.params?.spell, slot: action.params?.slot_resource },
+        entity,
+      );
     /** @param {JsonRecord} action @param {{ spell: string, slot: string, label: string } | null} [choice] */
     const spellCard = (action, choice = null) => {
       const resource = choice ? choice.slot : action.params?.slot_resource;
       const spell = choice ? choice.spell : action.params?.spell;
-      const available = panelActionAvailable(map, action, actorId);
+      const reason = spellReason(action, choice);
+      const available = !reason;
       const label = choice ? choice.label : action.label || panelIdentifierLabel(action.id);
       const category = typeof categories[spell] === 'string' ? categories[spell].trim() : '';
       // The fantasy sheet reads level first, as the reel does: "Cantrip · Evocation".
@@ -620,15 +632,34 @@
         .join(' · ');
       return (
         `<button type="button" class="grim-spell${available ? '' : ' is-off'}" data-grimoire-cast="${escapeHtml(action.id)}" data-grimoire-map="${escapeHtml(map.id)}" ` +
+        (body ? `data-grimoire-actor="${escapeHtml(body.id)}" ` : '') +
         (choice
           ? `data-grimoire-spell="${escapeHtml(choice.spell)}" data-grimoire-slot="${escapeHtml(choice.slot)}" `
           : '') +
         (category ? `data-spell-category="${escapeHtml(category)}" ` : '') +
-        `aria-label="Ready ${escapeHtml(label)}: choose a target on ${escapeHtml(map.title || 'the map')}" ${available ? '' : 'aria-disabled="true"'}>${suiteIcon(suiteActionIcon(action) || 'burstarea')}` +
-        `<span class="grim-spell-main"><b>${escapeHtml(label)}</b>${subline ? `<small>${escapeHtml(subline)}</small>` : ''}</span>` +
+        `aria-label="Ready ${escapeHtml(label)}: choose a target on ${escapeHtml(map.title || 'the map')}" ` +
+        (available
+          ? ''
+          : `aria-disabled="true" title="${escapeHtml(reason)}" aria-description="${escapeHtml(reason)}" `) +
+        `>${suiteIcon(suiteActionIcon(action) || 'burstarea')}` +
+        `<span class="grim-spell-main"><b>${escapeHtml(label)}</b>${subline ? `<small>${escapeHtml(subline)}</small>` : ''}` +
+        `<small class="grim-spell-why" data-grimoire-why ${reason && reason !== sharedReason ? '' : 'hidden'}>${escapeHtml(reason)}</small></span>` +
         `<span class="grim-spell-cost">${resourceCost(resource)}</span></button>`
       );
     };
+    // A reason every card shares (another character's turn, Sylvia responding) is said once.
+    /** @type {string[]} */
+    const cardReasons = casts.flatMap((/** @type {JsonRecord} */ action) =>
+      Object.values(action.bindings || {}).includes('spell')
+        ? (Array.isArray(body?.castable_spells) ? body.castable_spells : []).map((/** @type {JsonRecord} */ choice) =>
+            spellReason(action, { spell: choice.spell, slot: readySlot(choice, entity), label: choice.label }),
+          )
+        : [spellReason(action)],
+    );
+    const sharedReason =
+      cardReasons.length > 1 && cardReasons.every((reason) => reason && reason === cardReasons[0])
+        ? cardReasons[0]
+        : '';
     // Projected scores as projected, in projected order; membership in a projected proficiency list is highlighted.
     // A declared ability order (a field of the character-sheet style) places those first; the rest follow as projected.
     const abilityOrder = Array.isArray(sheet.fields.abilities) ? sheet.fields.abilities : [];
@@ -650,7 +681,9 @@
       `<div class="grim-vitals">${flask}${shield}${speed}</div></div></header>` +
       conditionPanelMarkup(entity) +
       (casts.length
-        ? `<section class="grim-book"><span class="grim-sec">Prepared · choose, then target on the ${escapeHtml(map.title || 'map')}</span>${casts.flatMap(castCards).join('')}</section>`
+        ? `<section class="grim-book" ${sharedReason ? `data-grimoire-shared-why="${escapeHtml(sharedReason)}"` : ''}><span class="grim-sec">Prepared · choose, then target on the ${escapeHtml(map.title || 'map')}</span>` +
+          (sharedReason ? `<p class="grim-book-why" role="note">${escapeHtml(sharedReason)}</p>` : '') +
+          `${casts.flatMap(castCards).join('')}</section>`
         : '') +
       Array.from(
         families,
@@ -701,7 +734,7 @@
       `<button type="button" class="${cls} ruleset-panel-action" data-panel-action-id="${escapeHtml(action.id)}" ` +
       `data-panel-actor-id="${escapeHtml(actorId)}" ` +
       `${action.params?.stance != null && action.params.stance === entity.stance ? 'aria-current="true" ' : ''}` +
-      `${panelActionAvailable(surface, action, actorId) ? '' : 'disabled'}>${suiteIcon(suiteActionIcon(action))}` +
+      `${panelActionState(surface, action, actorId)}>${suiteIcon(suiteActionIcon(action))}` +
       `<span>${escapeHtml(label)}</span></button>`;
     const posture = actions.filter(
       (/** @type {JsonRecord} */ action) => action.intent === 'set_stance' || action.id.startsWith('stance-'),
@@ -1071,7 +1104,7 @@
           action
             ? `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
               `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(participant.id)}" ` +
-              `${panelActionAvailable(surface, action, participant.id) ? '' : 'disabled'}>${escapeHtml(label)}</button>`
+              `${panelActionState(surface, action, participant.id)}>${escapeHtml(label)}</button>`
             : '',
         )
         .join('');
@@ -1097,7 +1130,7 @@
         return (
           `<div class="equipment-shield"><span>${entity.worn_shield ? 'Shield equipped' : 'Shield carried'}</span>` +
           `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" data-panel-action-id="${escapeHtml(id)}" ` +
-          `data-panel-actor-id="${escapeHtml(participant.id)}" ${panelActionAvailable(surface, action, participant.id) ? '' : 'disabled'}>` +
+          `data-panel-actor-id="${escapeHtml(participant.id)}" ${panelActionState(surface, action, participant.id)}>` +
           `${entity.worn_shield ? 'Remove shield' : 'Equip shield'}</button></div>`
         );
       })()}` +

@@ -59,9 +59,13 @@
         actor: step.actor,
         actor_name: step.actor_name,
         response_policy: step.response_policy,
+        source:
+          step.source?.kind === 'panel'
+            ? { kind: 'panel', surface_id: step.source.surface_id, action_id: step.source.action_id }
+            : null,
         selection: step.selection
           ? Object.fromEntries(
-              ['target', 'destination', 'aim_point']
+              ['target', 'destination', 'aim_point', 'spell', 'slot']
                 .filter((key) => Object.hasOwn(step.selection, key))
                 .map((key) => [key, step.selection[key]]),
             )
@@ -69,7 +73,7 @@
         preview: step.preview
           ? {
               summary: (step.preview.summary || []).filter((/** @type {{ label?: string, value?: unknown }} */ row) =>
-                /cost|distance/i.test(row.label || ''),
+                /cost|distance|movement spent/i.test(row.label || ''),
               ),
             }
           : null,

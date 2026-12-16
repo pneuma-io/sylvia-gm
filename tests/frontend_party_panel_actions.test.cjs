@@ -152,7 +152,7 @@ test('squad scope renders controls for two controlled members and disables the n
   assert.match(markup, /data-party-select-actor="bravo" aria-pressed="true"/);
   assert.equal((markup.match(/data-panel-actor-id="alpha"/g) || []).length, 1);
   assert.equal((markup.match(/data-panel-actor-id="bravo"/g) || []).length, 1);
-  assert.match(markup, /data-panel-actor-id="npc" disabled>Act<\/button>/);
+  assert.match(markup, /data-panel-actor-id="npc" disabled title="[^"]+" aria-description="[^"]+">Act<\/button>/);
   assert.equal((markup.match(/>Rest<\/button>/g) || []).length, 1);
   assert.equal((markup.match(/data-party-select-actor=/g) || []).length, 3);
   assert.match(markup, /data-party-select-actor="npc" aria-pressed="false"/);
@@ -485,7 +485,8 @@ test('successful map action retains valid identities across the refreshed map re
   surface.data.map_revision = 9;
   surface.data.entities = surface.data.entities.filter((entity) => entity.id === 'bravo');
   const unavailable = h.api.tacticalSelection(surface);
-  assert.equal(unavailable.actor, null);
+  // The chosen actor left the map: the acting selection falls to the player's only creature on it.
+  assert.equal(unavailable.actor, 'bravo');
   assert.equal(unavailable.target, null);
 });
 
@@ -535,7 +536,7 @@ test('single-character scope enables only its named actor and busy state disable
     { id: 'alpha', name: 'Asha' },
   ] });
   assert.match(h.markup(), /data-party-select-actor="alpha" aria-pressed="true"/);
-  assert.match(h.markup(), /data-panel-actor-id="bravo" disabled>Act<\/button>/);
+  assert.match(h.markup(), /data-panel-actor-id="bravo" disabled title="[^"]+" aria-description="[^"]+">Act<\/button>/);
   h.activity.phase = 'working';
   const busy = h.markup();
   assert.equal((busy.match(/data-panel-actor-id="[^"]+" disabled/g) || []).length, 3);

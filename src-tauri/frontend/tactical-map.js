@@ -83,7 +83,7 @@
       ? current
       : {
           ...projected,
-          ...(current?.actor ? { actor: current.actor } : {}),
+          ...(current?.actor ? { actor: current.actor, actor_turn: current.actor_turn } : {}),
           ...(current?.target ? { target: current.target } : {}),
           ...(current?.zone ? { zone: current.zone } : {}),
           ...(current?.device ? { device: current.device } : {}),
@@ -101,6 +101,17 @@
     ) {
       selection.actor = null;
       delete selection.path;
+    }
+    // In a fight the player's own choice of actor lasts for the turn it was made in; otherwise the
+    // acting character is the player's creature whose turn it is. Out of a fight that creature only
+    // fills an empty choice.
+    const turn = tacticalTurn(surface);
+    if (selection.actor_turn !== turn.key) {
+      delete selection.actor_turn;
+      if (turn.actor && selection.actor !== turn.actor && (turn.fight || !selection.actor)) {
+        selection.actor = turn.actor;
+        delete selection.path;
+      }
     }
     if (
       selection.target &&
@@ -124,6 +135,34 @@
     }
     state.tacticalSelections[surface.id] = selection;
     return selection;
+  }
+  // Whose turn it is, as a key that changes when the turn passes, and that creature's map body when
+  // the player controls it. Out of a fight the turn is the player's focused creature, or their only
+  // creature on the map.
+  /** @param {JsonRecord} surface @returns {{ key: string, actor: string | null, fight: boolean }} */
+  function tacticalTurn(surface) {
+    const projection = state.panelProjection;
+    const combat = projection?.surfaces?.find((/** @type {JsonRecord} */ item) => item.renderer === 'encounter')?.data
+      ?.combat;
+    const fighting = Boolean(combat?.encounter_active);
+    const current = fighting ? combat.current_actor || combat.active_actor || null : null;
+    const controlled = (surface.data?.entities || []).filter((/** @type {JsonRecord} */ entity) =>
+      tacticalControlsActor(surface, entity.id),
+    );
+    const bodyFor = (/** @type {unknown} */ actorId) =>
+      actorId
+        ? controlled.find((/** @type {JsonRecord} */ entity) => tacticalActorId(surface, entity.id) === actorId)?.id ||
+          null
+        : null;
+    if (fighting)
+      return { key: JSON.stringify(['turn', combat.round ?? null, current]), actor: bodyFor(current), fight: true };
+    const actor =
+      bodyFor(projection?.player_control?.focused_actor_id) || (controlled.length === 1 ? controlled[0].id : null);
+    return { key: JSON.stringify(['free']), actor, fight: false };
+  }
+  /** @param {JsonRecord} surface @param {string | null} actorId */
+  function tacticalActorChoice(surface, actorId) {
+    return { actor: actorId, actor_turn: tacticalTurn(surface).key };
   }
   /**
    * @param {number[]} position
@@ -394,12 +433,15 @@
       return `Checking ${escapeHtml(selected.action.label || selected.action.id)} preview…`;
     }
     const preview = selected.check.map_preview;
-    // A preview never changes state; the owner rechecks the action when it actually runs.
-    const previewOnly = `<div class="preview-only-note">${
-      sequenceModeActive()
-        ? 'Preview only · queuing adds an unvalidated intent; Sylvia’s rules recheck it on Execute.'
-        : 'Preview only · Sylvia’s rules recheck it when you commit.'
-    }</div>`;
+    // A preview never changes state; the owner rechecks the action when it actually runs. A refused
+    // preview shows only its reason: Queue and Commit are off with it.
+    const previewOnly = !selected.check.available
+      ? ''
+      : `<div class="preview-only-note">${
+          sequenceModeActive()
+            ? 'Preview only · queuing adds an unvalidated intent; Sylvia’s rules recheck it on Execute.'
+            : 'Preview only · Sylvia’s rules recheck it when you commit.'
+        }</div>`;
     const unavailable = !selected.check.available
       ? `<div class="tactical-preview-unavailable">${escapeHtml(
           panelPlayerReason(selected.check.reason) || 'This action is unavailable.',
@@ -1388,7 +1430,7 @@
             !surface.data.entities.some((/** @type {JsonRecord} */ entity) => entity.id === actorId))
         )
           return;
-        updateTacticalSelection(surface, { actor: actorId || null, target: null });
+        updateTacticalSelection(surface, tacticalActorChoice(surface, actorId || null));
         renderRulesetPanelProjection(projection);
       });
       panel.querySelector('[data-tactical-target]')?.addEventListener('change', (event) => {
@@ -1418,9 +1460,10 @@
           const hasScope = Boolean(projection.player_control);
           const chooseActor =
             tacticalControlsActor(surface, entityId) && (hasScope || !selection.actor || selection.actor === entityId);
+          // Choosing the actor keeps the target: a creature can still be targeted by another, or itself.
           updateTacticalSelection(
             surface,
-            chooseActor ? { actor: entityId, target: null } : tacticalTargetSelection(surface, entityId),
+            chooseActor ? tacticalActorChoice(surface, entityId) : tacticalTargetSelection(surface, entityId),
           );
           renderRulesetPanelProjection(projection);
         });
@@ -1591,11 +1634,13 @@
     disconnectTacticalObservers,
     renderTacticalGridPanel,
     tacticalActionSelection,
+    tacticalActorChoice,
     tacticalDimensions,
     tacticalPostureText,
     tacticalPreviewState,
     tacticalSelection,
     tacticalSelectionGuidance,
+    tacticalTurn,
     tacticalWorldPoint,
     updateTacticalPreviewDisplay,
     wireTacticalGrid,

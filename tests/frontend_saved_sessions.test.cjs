@@ -3132,7 +3132,7 @@ test('a rules refusal shows the owner reason, saves nothing and invites no blind
   const html = h.node('chronology').dataset.chronologyHtml;
   assert.match(html, /Not done/);
   assert.match(html, /Vesper · Stand/);
-  assert.match(html, /This actor is already in that stance\./);
+  assert.match(html, /This character is already in that stance\./);
   assert.match(html, /This step was not saved/);
   assert.doesNotMatch(html, /Action saved|could not complete|Try again|Awaiting confirmation/);
 });
@@ -3155,7 +3155,8 @@ test('a committed prefix and a later refusal are reported once each, in owner wo
   assert.match(html, /Vesper · Melee/);
   assert.equal((html.match(/Not done/g) || []).length, 1);
   assert.match(html, /Vesper · Again/);
-  assert.match(html, /Panel mechanic is unavailable\. This step was not saved\./);
+  assert.match(html, /This action isn’t available at this point in play\. This step was not saved\./);
+  assert.doesNotMatch(html, /Panel mechanic/);
   assert.doesNotMatch(html, /Awaiting confirmation|could not complete|Try again/);
 });
 
