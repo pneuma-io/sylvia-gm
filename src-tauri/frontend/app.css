@@ -7663,6 +7663,23 @@ html[data-host-platform='linux']
     display: none;
   }
 }
+/* Each side of a side-by-side split measures itself, so a nested split stacks when its own share
+   of the panels is too narrow for two readable columns, and a first column never shrinks below a
+   tab strip's width (the Story layout's narrow panels kept "Party" as "Pa"). */
+.right-sidebar .panel-split-row > .panel-split-child {
+  container-type: inline-size;
+}
+.right-sidebar .panel-split-row {
+  grid-template-columns: minmax(min(210px, 100%), calc(var(--panel-ratio) * 100% - 4px)) 8px minmax(0, 1fr);
+}
+@container (max-width:520px) {
+  .right-sidebar .panel-split-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .right-sidebar .panel-split-row > .panel-split-handle {
+    display: none;
+  }
+}
 
 /* Discrete edge barriers are drawn along their grid boundary, inside exact physical bounds. */
 .tactical-world:not(.coordinate-world) .tactical-geometry.edge-barrier {
