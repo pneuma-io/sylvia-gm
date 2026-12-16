@@ -248,15 +248,14 @@
     });
     const drones = cards.filter((card) => card.drone);
     // Contacts: projected opposing bodies this roster already carries, read-only (no control or inspection).
+    // Only a projected side counts; a monster coloured hostile on the map without one is not a contact.
     const contacts = Object.entries(entities)
-      .filter(
-        ([id, entity]) =>
-          entity &&
-          typeof entity === 'object' &&
-          !participants.some((member) => member.id === id) &&
-          !controlledActorIds?.has(id) &&
-          entityTone(id, mapBodyForActor(id)?.display || { side: entity.side }) === 'hostile',
-      )
+      .filter(([id, entity]) => {
+        if (!entity || typeof entity !== 'object') return false;
+        if (participants.some((member) => member.id === id) || controlledActorIds?.has(id)) return false;
+        const display = mapBodyForActor(id)?.display || { side: entity.side };
+        return Boolean(display.side) && entityTone(id, display) === 'hostile';
+      })
       .map(([id, entity]) => {
         const name = entity.name || mapBodyForActor(id)?.display?.label || displayIdentifier(id);
         return (
