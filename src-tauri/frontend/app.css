@@ -10760,8 +10760,9 @@ dialog.app-dialog .tutorial-entry {
   }
 }
 /* Desktop docked workspace fills the panel area the way panel windows do: column splits use their saved
-   ratio and row splits share one height, so the suite reads as one board without page scrolling. The
-   narrow stacked arrangement below 720px keeps per-panel heights. */
+   ratio and row splits share one height, so the suite reads as one board. A stack too deep for the height
+   scrolls rather than squeeze a panel below its minimum. The narrow stacked arrangement below 720px keeps
+   per-panel heights. */
 @media (min-height: 600px) {
   @container game-panels (min-width: 721px) {
     .session-frame.has-panels .sidebar-body:has(> .ruleset-panel-host:not([hidden])) {
@@ -10818,7 +10819,6 @@ dialog.app-dialog .tutorial-entry {
     .session-frame.has-panels .ruleset-panel-content {
       flex: 1;
       height: auto !important;
-      min-height: 0 !important;
       resize: none;
     }
     .session-frame.has-panels .ruleset-map-panel .ruleset-panel-content {
