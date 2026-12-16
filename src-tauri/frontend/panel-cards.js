@@ -973,7 +973,7 @@
       const vitals = [
         Number.isFinite(entity.armor_class) ? `AC ${entity.armor_class}` : '',
         Number.isFinite(entity.hp) ? `${entity.hp}${Number.isFinite(entity.max_hp) ? `/${entity.max_hp}` : ''} HP` : '',
-        orderValue(id) === null ? `Turn ${place(id)}` : `Initiative ${orderValue(id)}`,
+        orderValue(id) === null ? `Turn order ${place(id)}` : `Turn order ${place(id)} (${orderValue(id)})`,
       ].filter(Boolean);
       const tone = entityTone(id);
       const medal = suiteMedal(id, names[id], entity, now ? 64 : 34);

@@ -2,7 +2,8 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { section } = require('./frontend_sources.cjs');
-const context = {};
+const defeated = new Set();
+const context = {creatureDefeated: (id) => defeated.has(id)};
 vm.runInNewContext(section('  function tacticalInitialScroll(', '  function wireTacticalGrid('), context);
 const camera = context.tacticalInitialScroll;
 const dimensions = {lower: [-100, -100, -100], upper: [100, 100, 100], cellSize: 5};
@@ -57,4 +58,10 @@ test('a new map zooms to frame the fight in quarter steps, never past the zoom b
   const spread = {entities: [{id: 'hero', position: [-50, 0, 0]}, {id: 'wolf', position: [50, 0, 0]}]};
   assert.equal(fit(spread, grid, {width: 400, height: 600}), 0.5);
   assert.equal(fit({entities: []}, grid, {width: 400, height: 600}), null);
+  // A defeated body far off doesn't pull the frame away from the living fight.
+  const fallen = {entities: [...pair.entities, {id: 'fallen', position: [-55, 0, 0]}]};
+  assert.equal(fit(fallen, grid, {width: 1000, height: 600}), 1.25);
+  defeated.add('fallen');
+  assert.equal(fit(fallen, grid, {width: 1000, height: 600}), 2);
+  defeated.clear();
 });

@@ -11284,6 +11284,47 @@ dialog.app-dialog .tutorial-entry {
   color: var(--text-bright);
   font-weight: 600;
 }
+.tactical-geometry-name {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 2px 4px;
+  color: color-mix(in srgb, var(--text-bright) 70%, transparent);
+  font: 600 10px var(--font-sans);
+  text-align: center;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.tactical-world.show-cover-info .tactical-geometry-name {
+  display: none;
+}
+/* Bodies stack living over defeated, the acting body over the rest, and the one under the pointer on top. */
+.ruleset-map-panel .tactical-entity[data-defeated] {
+  z-index: 5;
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.ruleset-map-panel .tactical-entity[data-defeated] .map-name-label {
+  text-decoration: line-through;
+}
+.ruleset-map-panel .tactical-entity.actor {
+  z-index: 7;
+}
+.ruleset-map-panel .tactical-entity:is(:hover, :focus-visible) {
+  z-index: 8;
+}
+.ruleset-map-panel .coordinate-world .tactical-entity .map-name-label {
+  max-width: var(--name-room, 140px);
+}
+.ruleset-map-panel .coordinate-world .tactical-entity:is(:hover, :focus-visible) .map-name-label {
+  max-width: none;
+}
+.ruleset-map-panel .coordinate-world .tactical-entity[data-name-slot='above'] .map-name-label {
+  top: auto;
+  bottom: calc(100% + 3px);
+}
 .ruleset-map-panel .tactical-preview {
   margin: 6px 10px 0;
   padding: 6px 10px;
