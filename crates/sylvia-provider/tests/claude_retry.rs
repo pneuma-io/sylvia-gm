@@ -298,13 +298,8 @@ impl Run {
 }
 
 fn model() -> ModelInfo {
-    let mut model = ModelInfo::new(
-        &format!("claude_runtime/{MODEL}"),
-        "Opus",
-        "Claude",
-        "claude_runtime",
-        "subscription",
-    );
+    let mut model =
+        ModelInfo::new(format!("claude_runtime/{MODEL}"), "Opus", "Claude", "claude_runtime", "subscription");
     model.transport = transport::CLAUDE_CODE.into();
     model.max_output_tokens = None;
     model
