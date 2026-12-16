@@ -30,7 +30,7 @@ Inputs the host fills are counted, not listed.
 | theatre of the mind only | 292 |
 | derived when saved | 16 |
 | always (caller) | 2420 |
-| always (GM rules) | 940 |
+| always (GM rules) | 944 |
 
 ## Tools
 
@@ -730,6 +730,7 @@ Inputs the host fills are counted, not listed.
 | `other_wielded_weapons` | optional | always (GM rules) | A3 |
 | `request_after_hit_smite` | optional | always (caller) | C1 |
 | `shillelagh_damage_type` | optional | always (caller) | C1 |
+| `sneak_attack_ally` | optional | always (GM rules) | A3 |
 | `stunning_forego_save` | optional | always (caller) | C1 |
 | `target` | required | always (caller) | C2 |
 | `target_can_see_actor` | required | theatre of the mind only | S1 |
@@ -2445,6 +2446,7 @@ Inputs the host fills are counted, not listed.
 | `mounted` | optional | derived when saved | R1 |
 | `other_wielded_weapons` | optional | always (GM rules) | A3 |
 | `shillelagh_damage_type` | optional | always (caller) | C1 |
+| `sneak_attack_ally` | optional | always (GM rules) | A3 |
 | `stunning_forego_save` | optional | always (caller) | C1 |
 | `target` | required | always (caller) | C2 |
 | `target_can_see_actor` | required | theatre of the mind only | S1 |
@@ -2479,6 +2481,7 @@ Inputs the host fills are counted, not listed.
 | `mounted` | optional | derived when saved | R1 |
 | `other_wielded_weapons` | optional | always (GM rules) | A3 |
 | `shillelagh_damage_type` | optional | always (caller) | C1 |
+| `sneak_attack_ally` | optional | always (GM rules) | A3 |
 | `stunning_forego_save` | optional | always (caller) | C1 |
 | `target` | required | always (caller) | C2 |
 | `target_can_see_actor` | required | theatre of the mind only | S1 |
@@ -2537,6 +2540,7 @@ Inputs the host fills are counted, not listed.
 | `fear_source_in_sight` | required | always (GM rules) | A3 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `minor_elementals_damage_type` | optional | always (caller) | C1 |
+| `sneak_attack_ally` | optional | always (GM rules) | A3 |
 | `stunning_forego_save` | optional | always (caller) | C1 |
 | `target_is_charmer` | required | always (GM rules) | A3 |
 | `use_stunning_strike` | optional | always (caller) | C1 |

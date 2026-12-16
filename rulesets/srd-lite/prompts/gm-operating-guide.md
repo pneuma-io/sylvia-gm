@@ -170,6 +170,13 @@ turn, available charges and the Magic restriction; it does not refresh movement,
 or Reactions. `complete_srd_rest` restores Action Surge after an earned Short or Long Rest,
 up to its recorded maximum.
 
+A Rogue's Sneak Attack is automatic: the normal attack operation adds its dice to a qualifying
+hit (Finesse or Ranged weapon, Advantage or an ally within 5 feet of the target, no
+Disadvantage, once per turn). Name `sneak_attack_ally` only when the fight isn't on the map;
+on the map the engine finds the ally. For Cunning Action, use `spend_srd_bonus_action` with
+`dash`, `disengage` or `hide` (Hide needs your ruling on cover and sight). Do not use
+`spend_srd_resource` for either.
+
 An Attack action can grant multiple primary attacks through the character's class levels. Use the
 normal attack operation again for each declared attack while attacks remain; different targets and
 movement between attacks are allowed. Extra Attack does not stack across classes. Action Surge can

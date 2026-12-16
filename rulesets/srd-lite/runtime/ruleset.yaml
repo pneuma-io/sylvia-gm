@@ -37543,6 +37543,7 @@ tools:
           caster_state: '{_target_state_id}'
           host_state: '{_jar_source.host}'
     metadata:
+      model_behavior: resolves_player_intent
       category: recovery
       result_card:
         version: 1
@@ -38167,6 +38168,7 @@ tools:
         params:
           actor_state: '{_actor_state_id}'
     metadata:
+      model_behavior: supports_player_intent
       category: equipment
       result_card:
         version: 1
@@ -44273,6 +44275,7 @@ tools:
       on_success: The stabilization attempt is resolved.
       on_failure: The stabilization attempt cannot be resolved.
     metadata:
+      model_behavior: resolves_player_intent
       category: recovery
       costs_action: true
       result_card:
@@ -48321,6 +48324,7 @@ tools:
       on_success: The combatant Dashes and can continue moving this turn.
       on_failure: The Dash action is rejected.
     metadata:
+      model_behavior: resolves_player_intent
       player_controls:
         confirmation: required
         response: on_request
@@ -48356,7 +48360,8 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   spend_srd_bonus_action:
     description: Spend the active creature's one Bonus Action on an option granted by its canonical artifact
-      state.
+      state. A Rogue of level 2 or higher (Cunning Action) can take dash, disengage or hide this way on
+      its turn; hide needs the Hide inputs.
     pre_conditions:
     - condition: combat.turn_active == true
       error: A Bonus Action can be spent only by the active creature on its turn.
@@ -48364,7 +48369,8 @@ tools:
       error: A Bonus Action can be spent only by the active creature on its turn. Check input 'actor'.
     - condition: actor_state.bonus_action_available == true
       error: The creature has already spent its Bonus Action this turn.
-    - condition: bonus_action in actor_state.available_bonus_actions
+    - condition: bonus_action in actor_state.available_bonus_actions or (actor_state.creature_kind == 'character'
+        and (bonus_action == 'dash' or bonus_action == 'disengage' or bonus_action == 'hide'))
       error: The creature's canonical artifact does not grant that Bonus Action. Check input 'bonus_action'.
     - condition: bonus_action != 'hide' or heavily_obscured != null
       error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'heavily_obscured'.
@@ -48410,6 +48416,42 @@ tools:
       - require:
           condition: _actor_sheet.validation_status == 'validated'
           error: A quarantined Player Character cannot take a Bonus Action.
+    - call: derive_srd_cunning_action
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _cunning_action: _cunning_action
+        _cunning_bonus_actions: _cunning_bonus_actions
+    - require:
+        condition: bonus_action != 'cunning_action'
+        error: Cunning Action is taken as dash, disengage or hide; name which one. Check input 'bonus_action'.
+    - require:
+        condition: bonus_action in _cunning_bonus_actions
+        error: Only a Rogue of level 2 or higher (Cunning Action) can take Dash, Disengage or Hide as a Bonus
+          Action. Check input 'bonus_action'.
+    - set:
+        field: _bonus_action_feature
+        value: null
+    - set:
+        field: _bonus_action_feature
+        value: '''Cunning Action'''
+      condition: _cunning_action == true and (bonus_action == 'dash' or bonus_action == 'disengage' or bonus_action
+        == 'hide')
+    - set:
+        field: _bonus_action_effect
+        value: '''Bonus Action spent; ability effects resolved separately'''
+    - set:
+        field: _bonus_action_effect
+        value: '''Dash: extra movement equal to Speed'''
+      condition: bonus_action == 'dash'
+    - set:
+        field: _bonus_action_effect
+        value: '''Disengage: no Opportunity Attacks from its movement this turn'''
+      condition: bonus_action == 'disengage'
+    - set:
+        field: _bonus_action_effect
+        value: '''Hide'''
+      condition: bonus_action == 'hide'
     - call: consume_srd_bonus_action
       params:
         actor_state: '{_actor_state_id}'
@@ -48417,6 +48459,10 @@ tools:
     - call: apply_srd_dash
       params:
         actor_state: '{_actor_state_id}'
+      condition: bonus_action == 'dash'
+    - set:
+        field: _bonus_movement_remaining
+        value: combat.movement_remaining
       condition: bonus_action == 'dash'
     - call: apply_srd_disengage
       params:
@@ -48448,7 +48494,21 @@ tools:
       on_success: The granted Bonus Action budget is spent.
       on_failure: The Bonus Action cannot be spent.
     metadata:
+      player_controls:
+        confirmation: required
+        response: on_request
+        actor_parameter: actor
+        checks:
+        - condition: combat.phase == "turn_active"
+          reason: Only on this creature's turn in a fight.
+        - condition: combat.active_actor_kind == "character"
+          reason: Only on this creature's turn in a fight.
+        - condition: combat.active_actor_can_act == true
+          reason: This creature can't act right now.
+        - condition: combat.bonus_action_used_this_turn != true
+          reason: Bonus Action already used this turn.
       category: combat
+      model_behavior: resolves_player_intent
       result_card:
         version: 1
         footprint: inline
@@ -48458,8 +48518,17 @@ tools:
           value:
             path: context._actor_card_name
           optional: true
+        - label: Feature
+          value:
+            path: context._bonus_action_feature
+          optional: true
         - label: Effect
-          value: Bonus Action spent; ability effects resolved separately
+          value:
+            path: context._bonus_action_effect
+        - label: Movement remaining (feet)
+          value:
+            path: context._bonus_movement_remaining
+          optional: true
         - label: Hide
           value:
             path: context._d20_outcome
@@ -49122,6 +49191,15 @@ tools:
     - set:
         field: _great_weapon_damage_bonus
         value: 0
+    - set:
+        field: _sneak_attack_damage
+        value: 0
+    - set:
+        field: _sneak_attack_note
+        value: null
+    - set:
+        field: _sneak_attack_weapon
+        value: combat.pending_reaction.weapon
     - call: initialize_srd_lite_constants_cff803f4b567
       export_context: '*'
     - set:
@@ -49272,6 +49350,20 @@ tools:
           _mirror_remaining: _mirror_remaining
       - condition: _mirror_redirected != true
         on_true:
+        - call: roll_srd_sneak_attack
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_state_id}'
+            weapon: '{_sneak_attack_weapon}'
+            roll_advantage: '{_effective_advantage}'
+            roll_disadvantage: '{_effective_disadvantage}'
+            critical_hit: '{_critical_hit}'
+            sneak_attack_ally: '{_sneak_attack_ally_id}'
+          export_context:
+            _sneak_attack_damage: _sneak_attack_damage
+            _sneak_attack_roll: _sneak_attack_roll
+            _sneak_attack_ally_name: _sneak_attack_ally_name
+            _sneak_attack_note: _sneak_attack_note
         - condition: _reaction_damage_expression == '{damage_dice_count}d{damage_die_size}'
           on_true:
           - dice:
@@ -49317,7 +49409,7 @@ tools:
                   value: _great_weapon_damage_bonus + max(0, 3 - _reaction_die)
         - set:
             field: _reaction_damage_total
-            value: _damage_roll.total + _great_weapon_damage_bonus
+            value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage
         - set:
             field: _actor_call_expression_1
             value: max(0, _reaction_damage_total + damage_modifier)
@@ -49503,6 +49595,15 @@ tools:
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Sneak Attack
+          value:
+            path: context._sneak_attack_damage
+          optional: true
+          omit_zero: true
+        - label: Sneak Attack
+          value:
+            path: context._sneak_attack_note
+          optional: true
         details_label: Calculation
         details:
         - label: D20 results
@@ -49536,6 +49637,14 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Sneak Attack dice
+          value:
+            path: context._sneak_attack_roll.results
+          optional: true
+        - label: Sneak Attack ally
+          value:
+            path: context._sneak_attack_ally_name
           optional: true
         - label: Damage modifier
           value:
@@ -49704,6 +49813,11 @@ tools:
       type: boolean
       required: false
       default: false
+    - name: sneak_attack_ally
+      resolve: entity
+      required: false
+      description: For a Rogue's Sneak Attack without Advantage, an ally of the attacker within 5 feet
+        of the target when the fight isn't on the map. On the map leave it out; the engine finds the ally.
   reroll_srd_disciplined_save:
     effects:
     - set:
@@ -51822,6 +51936,7 @@ tools:
     narrative:
       template: '{actor.name} attempts to escape the Grapple with {_escape_skill}: {_escape_success}.'
     metadata:
+      model_behavior: resolves_player_intent
       category: combat
       costs_action: true
       result_card:
@@ -54384,6 +54499,7 @@ tools:
         _true_strike_context: null
         known_spell_effect: '{known_spell_effect}'
         weapon_hand: '{weapon_hand}'
+        sneak_attack_ally: '{_sneak_attack_ally_id}'
       export_context: '*'
     - call: finish_srd_shared_action_settlements
       params:
@@ -54495,6 +54611,15 @@ tools:
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Sneak Attack
+          value:
+            path: context._sneak_attack_damage
+          optional: true
+          omit_zero: true
+        - label: Sneak Attack
+          value:
+            path: context._sneak_attack_note
+          optional: true
         details_label: Calculation
         details:
         - label: D20 results
@@ -54566,6 +54691,14 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Sneak Attack dice
+          value:
+            path: context._sneak_attack_roll.results
+          optional: true
+        - label: Sneak Attack ally
+          value:
+            path: context._sneak_attack_ally_name
           optional: true
         - label: Damage modifier
           value:
@@ -54647,6 +54780,11 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_known_spell_effect_c456f907323fe8b9
     - param_weapon_hand_9b4c623742d8d76f
+    - name: sneak_attack_ally
+      resolve: entity
+      required: false
+      description: For a Rogue's Sneak Attack without Advantage, an ally of the attacker within 5 feet
+        of the target when the fight isn't on the map. On the map leave it out; the engine finds the ally.
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
@@ -55498,6 +55636,12 @@ tools:
     - set:
         field: _great_weapon_damage_bonus
         value: 0
+    - set:
+        field: _sneak_attack_damage
+        value: 0
+    - set:
+        field: _sneak_attack_note
+        value: null
     - condition: _attack_outcome != 'miss'
       on_true:
       - call: resolve_srd_mirror_image_hit
@@ -55512,6 +55656,20 @@ tools:
           _mirror_remaining: _mirror_remaining
       - condition: _mirror_redirected != true
         on_true:
+        - call: roll_srd_sneak_attack
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_id}'
+            weapon: '{_equipped_weapon}'
+            roll_advantage: '{_effective_advantage}'
+            roll_disadvantage: '{_effective_disadvantage}'
+            critical_hit: '{_critical_hit}'
+            sneak_attack_ally: '{_sneak_attack_ally_id}'
+          export_context:
+            _sneak_attack_damage: _sneak_attack_damage
+            _sneak_attack_roll: _sneak_attack_roll
+            _sneak_attack_ally_name: _sneak_attack_ally_name
+            _sneak_attack_note: _sneak_attack_note
         - dice:
             expression: '{_damage_expression}'
             critical: _attack_outcome == 'critical_hit'
@@ -55553,7 +55711,7 @@ tools:
                   value: _great_weapon_damage_bonus + max(0, 3 - _great_weapon_die)
         - set:
             field: _styled_weapon_damage
-            value: _damage_roll.total + _great_weapon_damage_bonus
+            value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage
           condition: _damage_expression != 'fixed-1'
         - set:
             field: _actor_call_expression_2
@@ -55655,7 +55813,7 @@ tools:
             on_true:
             - set:
                 field: _size_final_hit_damage
-                value: 1 + _damage_modifier
+                value: 1 + _damage_modifier + _sneak_attack_damage
             - set:
                 field: _size_great_weapon_fighting
                 value: '''great_weapon_fighting'' in _style_selected and _equipped_weapon_info.kind ==
@@ -55696,7 +55854,7 @@ tools:
             on_false:
             - set:
                 field: _size_final_hit_damage
-                value: 1 + _damage_modifier
+                value: 1 + _damage_modifier + _sneak_attack_damage
             - set:
                 field: _size_great_weapon_fighting
                 value: '''great_weapon_fighting'' in _style_selected and _equipped_weapon_info.kind ==
@@ -55918,6 +56076,15 @@ tools:
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Sneak Attack
+          value:
+            path: context._sneak_attack_damage
+          optional: true
+          omit_zero: true
+        - label: Sneak Attack
+          value:
+            path: context._sneak_attack_note
+          optional: true
         details_label: Calculation
         details:
         - label: D20 results
@@ -55989,6 +56156,14 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Sneak Attack dice
+          value:
+            path: context._sneak_attack_roll.results
+          optional: true
+        - label: Sneak Attack ally
+          value:
+            path: context._sneak_attack_ally_name
           optional: true
         - label: Damage modifier
           value:
@@ -56070,6 +56245,11 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_known_spell_effect_c456f907323fe8b9
     - param_weapon_hand_9b4c623742d8d76f
+    - name: sneak_attack_ally
+      resolve: entity
+      required: false
+      description: For a Rogue's Sneak Attack without Advantage, an ally of the attacker within 5 feet
+        of the target when the fight isn't on the map. On the map leave it out; the engine finds the ally.
   resolve_adjudicated_creature_attack:
     description: Resolve one current non-participant creature attack using GM-adjudicated values from
       its admitted Campaign Setting stat block. Use the exact target entity ID from authoritative campaign
@@ -58581,6 +58761,7 @@ tools:
       on_success: The package combat budget is closed.
       on_failure: The combat turn cannot end.
     metadata:
+      model_behavior: resolves_player_intent
       player_controls:
         confirmation: required
         response: automatic
@@ -58809,6 +58990,7 @@ tools:
       on_success: The Wholeness of Body use and actual healing are committed.
       on_failure: Wholeness of Body cannot be used.
     metadata:
+      model_behavior: resolves_player_intent
       category: recovery
       result_card:
         version: 1
@@ -59080,6 +59262,320 @@ tools:
       default: state
       resolve: entity
       model_hidden: true
+  roll_srd_sneak_attack:
+    description: 'Sneak Attack on one hit (SRD 5.2.1 Rogue level 1). Once per turn, a Rogue''s hit with
+      a Finesse or Ranged weapon deals extra d6s, one per two Rogue levels rounded up, when the roll had
+      Advantage, or when an ally who isn''t Incapacitated is within 5 feet of the target and the roll didn''t
+      have Disadvantage. The dice double on a Critical Hit. Exports _sneak_attack_damage (0 when it doesn''t
+      apply), _sneak_attack_roll, _sneak_attack_ally_name and _sneak_attack_note.'
+    effects:
+    - set:
+        field: _sneak_attack_damage
+        value: 0
+    - set:
+        field: _sneak_attack_roll
+        value: null
+    - set:
+        field: _sneak_attack_ally_name
+        value: null
+    - set:
+        field: _sneak_attack_note
+        value: null
+    - set:
+        field: _sneak_rogue_level
+        value: 0
+    - condition: actor_state.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_state_id}'
+        export_context:
+          _sneak_sheet: _character_sheet
+      - set:
+          field: _sneak_classes
+          value: _sneak_sheet.data.classes
+      - for_each:
+          collection: _sneak_classes
+          as: _sneak_class
+          do:
+          - set:
+              field: _sneak_rogue_level
+              value: _sneak_class.level
+            condition: _sneak_class.id == 'rogue'
+    - set:
+        field: _sneak_turn
+        value: null
+    - set:
+        field: _sneak_turn
+        value: combat.turn_sequence
+      condition: combat.turn_active == true and combat.turn_sequence != null
+    - set:
+        field: _sneak_weapon_qualifies
+        value: weapon != null and weapon in definitions.weapons and ('finesse' in definitions.weapons[weapon].properties
+          or definitions.weapons[weapon].kind == 'ranged')
+    - condition: _sneak_rogue_level >= 1
+      on_true:
+      - set:
+          field: _sneak_attack_note
+          value: '''Needs a Finesse or Ranged weapon'''
+        condition: _sneak_weapon_qualifies != true
+      - set:
+          field: _sneak_attack_note
+          value: '''Already used this turn'''
+        condition: _sneak_weapon_qualifies == true and _sneak_turn != null and actor_state.sneak_attack_turn
+          == _sneak_turn
+    - condition: _sneak_rogue_level >= 1 and _sneak_weapon_qualifies == true and (_sneak_turn == null or
+        actor_state.sneak_attack_turn != _sneak_turn)
+      on_true:
+      - set:
+          field: _sneak_with_advantage
+          value: roll_advantage == true and roll_disadvantage != true
+      - set:
+          field: _sneak_with_disadvantage
+          value: roll_disadvantage == true and roll_advantage != true
+      - set:
+          field: _sneak_ally_found
+          value: false
+      - condition: _sneak_with_advantage != true and _sneak_with_disadvantage != true and sneak_attack_ally
+          != null
+        on_true:
+        - call: qualify_srd_sneak_attack_ally
+          params:
+            ally_state: '{_sneak_attack_ally_id}'
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_state_id}'
+            named: true
+          export_context:
+            _sneak_ally_found: _sneak_ally_ok
+            _sneak_attack_ally_name: _sneak_ally_label
+      - condition: _sneak_with_advantage != true and _sneak_with_disadvantage != true and sneak_attack_ally
+          == null and combat.encounter_active == true and combat.order != null and lasting_state.spatial_scene
+          != null
+        on_true:
+        - set:
+            field: _sneak_candidates
+            value: combat.order
+        - for_each:
+            collection: _sneak_candidates
+            as: _sneak_candidate
+            do:
+            - condition: _sneak_ally_found != true and _sneak_candidate.entity_id != null and _sneak_candidate.entity_id
+                != _actor_state_id and _sneak_candidate.entity_id != _target_state_id
+              on_true:
+              - call: qualify_srd_sneak_attack_ally
+                params:
+                  ally_state: '{_sneak_candidate.entity_id}'
+                  actor_state: '{_actor_state_id}'
+                  target_state: '{_target_state_id}'
+                  named: false
+                export_context:
+                  _sneak_ally_found: _sneak_ally_ok
+                  _sneak_ally_candidate_name: _sneak_ally_label
+              - set:
+                  field: _sneak_attack_ally_name
+                  value: _sneak_ally_candidate_name
+                condition: _sneak_ally_found == true
+      - condition: _sneak_with_advantage == true or _sneak_ally_found == true
+        on_true:
+        - set:
+            field: _sneak_dice_count
+            value: (_sneak_rogue_level + 1) // 2
+        - dice:
+            expression: '{_sneak_dice_count}d6'
+            critical: critical_hit == true
+          store_as: _sneak_attack_roll
+        - set:
+            field: _sneak_attack_damage
+            value: _sneak_attack_roll.total
+        - set:
+            field: actor_state.sneak_attack_turn
+            value: _sneak_turn
+          condition: _sneak_turn != null
+        - set:
+            field: _sneak_attack_ally_name
+            value: null
+          condition: _sneak_with_advantage == true
+        on_false:
+        - set:
+            field: _sneak_attack_note
+            value: '''Needs Advantage, or an ally within 5 feet of the target'''
+        - set:
+            field: _sneak_attack_note
+            value: '''Not with Disadvantage'''
+          condition: _sneak_with_disadvantage == true
+        - set:
+            field: _sneak_attack_ally_name
+            value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: weapon
+      required: false
+    - name: roll_advantage
+      type: boolean
+    - name: roll_disadvantage
+      type: boolean
+    - name: critical_hit
+      type: boolean
+    - name: sneak_attack_ally
+      resolve: entity
+      required: false
+    - param_lasting_state_f791c68f01bb49c8
+  qualify_srd_sneak_attack_ally:
+    description: 'Whether ally_state counts for actor_state''s Sneak Attack on target_state: an ally (named
+      by the GM, a fellow party character, or a recorded ally), alive and not Incapacitated, within 5 feet
+      of the target. With both on the map the grid decides the distance; off the map a named ally is taken
+      at the GM''s word. Exports _sneak_ally_ok and _sneak_ally_label.'
+    effects:
+    - set:
+        field: _sneak_ally_ok
+        value: false
+    - set:
+        field: _sneak_ally_label
+        value: ally_state.name
+    - set:
+        field: _sneak_ally_side
+        value: named == true or (actor_state.creature_kind == 'character' and ally_state.creature_kind ==
+          'character') or (actor_state.ally_state_ids != null and _ally_state_id in actor_state.ally_state_ids)
+    - call: refresh_srd_timed_condition_target
+      params:
+        target_state: '{_ally_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      condition: _sneak_ally_side == true
+    - set:
+        field: _sneak_ally_able
+        value: ally_state.is_alive == true and (ally_state.conditions == null or not ('incapacitated' in
+          ally_state.conditions or 'paralyzed' in ally_state.conditions or 'petrified' in ally_state.conditions
+          or 'stunned' in ally_state.conditions or 'unconscious' in ally_state.conditions))
+    - set:
+        field: _sneak_ally_body
+        value: null
+    - set:
+        field: _sneak_target_body
+        value: null
+    - condition: lasting_state.spatial_scene != null and lasting_state.spatial_scene.entities != null
+      on_true:
+      - set:
+          field: _sneak_scene_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _sneak_scene_bodies
+          as: _sneak_scene_body
+          do:
+          - set:
+              field: _sneak_ally_body
+              value: _sneak_scene_body
+            condition: _sneak_scene_body.active == true and (_sneak_scene_body.id == _ally_state_id or _sneak_scene_body.metadata.participant_ref
+              == _ally_state_id)
+          - set:
+              field: _sneak_target_body
+              value: _sneak_scene_body
+            condition: _sneak_scene_body.active == true and (_sneak_scene_body.id == _target_state_id or
+              _sneak_scene_body.metadata.participant_ref == _target_state_id)
+    - condition: _sneak_ally_side == true and _sneak_ally_able == true
+      on_true:
+      - condition: _sneak_ally_body != null and _sneak_target_body != null
+        on_true:
+        - set:
+            field: _sneak_ally_bodies
+            value:
+            - _sneak_ally_body
+            - _sneak_target_body
+        - call: measure_srd_body_grid_distance
+          params:
+            bodies: '{_sneak_ally_bodies}'
+          export_context:
+            _sneak_ally_distance: _grid_distance
+        - set:
+            field: _sneak_ally_ok
+            value: _sneak_ally_distance <= 5 and _sneak_ally_body.metadata.plane == _sneak_target_body.metadata.plane
+        on_false:
+        - set:
+            field: _sneak_ally_ok
+            value: named == true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_ally_state_7b09b09f619ccaab
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: named
+      type: boolean
+    - param_lasting_state_f791c68f01bb49c8
+  derive_srd_cunning_action:
+    description: 'Cunning Action (SRD 5.2.1 Rogue level 2): on its turn a Rogue of level 2 or higher can
+      take Dash, Disengage or Hide as a Bonus Action. Exports _cunning_action and _cunning_bonus_actions,
+      the creature''s granted Bonus Actions with those three added when it has the feature. A sheet''s
+      cunning_action entry names the feature, not an option, and is left out.'
+    effects:
+    - set:
+        field: _cunning_action
+        value: false
+    - set:
+        field: _cunning_bonus_actions
+        value: []
+    - set:
+        field: _cunning_granted
+        value: []
+    - set:
+        field: _cunning_granted
+        value: actor_state.available_bonus_actions
+      condition: actor_state.available_bonus_actions != null
+    - for_each:
+        collection: _cunning_granted
+        as: _cunning_granted_option
+        do:
+        - condition: _cunning_granted_option != 'cunning_action'
+          on_true:
+          - list_push:
+              list: _cunning_bonus_actions
+              value: _cunning_granted_option
+            store_as: _cunning_bonus_actions
+    - condition: actor_state.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_state_id}'
+        export_context:
+          _cunning_sheet: _character_sheet
+      - set:
+          field: _cunning_classes
+          value: _cunning_sheet.data.classes
+      - for_each:
+          collection: _cunning_classes
+          as: _cunning_class
+          do:
+          - set:
+              field: _cunning_action
+              value: true
+            condition: _cunning_class.id == 'rogue' and _cunning_class.level >= 2
+    - condition: _cunning_action == true
+      on_true:
+      - set:
+          field: _cunning_options
+          value:
+          - '''dash'''
+          - '''disengage'''
+          - '''hide'''
+      - for_each:
+          collection: _cunning_options
+          as: _cunning_option
+          do:
+          - condition: not (_cunning_option in _cunning_bonus_actions)
+            on_true:
+            - list_push:
+                list: _cunning_bonus_actions
+                value: _cunning_option
+              store_as: _cunning_bonus_actions
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   use_srd_second_wind:
     description: Use one Second Wind charge for a living Fighter and restore Hit Points equal to 1d10
       plus Fighter level. In combat this atomically spends the active creature's granted Second Wind Bonus
@@ -59153,6 +59649,7 @@ tools:
       on_failure: Second Wind cannot be used.
     metadata:
       category: recovery
+      model_behavior: resolves_player_intent
       result_card:
         version: 1
         footprint: compact
@@ -60969,6 +61466,7 @@ tools:
       on_success: The summoned creature receives the verbal command for its next turn.
       on_failure: The command cannot reach this active summoned creature.
     metadata:
+      model_behavior: supports_player_intent
       category: combat
       result_card:
         version: 1
@@ -63055,6 +63553,7 @@ tools:
       on_success: Concentration ends without spending an action.
       on_failure: Concentration cannot be ended.
     metadata:
+      model_behavior: supports_player_intent
       category: spells
       result_card:
         version: 1
@@ -89408,6 +89907,7 @@ tools:
       condition: state.has_tsunami_pending_exits == true and (state.pending_srd_action_stack == null or
         len(state.pending_srd_action_stack) == 0)
     metadata:
+      model_behavior: resolves_player_intent
       category: spells
       costs_action: true
       result_card:
@@ -92853,6 +93353,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     metadata:
+      model_behavior: resolves_player_intent
       category: combat
       visible_to_player: true
       costs_action: true
@@ -95556,6 +96057,9 @@ tools:
         - key: '''weapon_hand'''
           missing: weapon_hand == null
           value: weapon_hand
+        - key: '''sneak_attack_ally'''
+          missing: sneak_attack_ally == null
+          value: _sneak_attack_ally_id
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -95744,6 +96248,11 @@ tools:
     - param_request_after_hit_smite_8a7c3adfedcb4bd7
     - param_known_spell_effect_c456f907323fe8b9
     - param_weapon_hand_9b4c623742d8d76f
+    - name: sneak_attack_ally
+      resolve: entity
+      required: false
+      description: For a Rogue's Sneak Attack without Advantage, an ally of the attacker within 5 feet
+        of the target when the fight isn't on the map. On the map leave it out; the engine finds the ally.
   complete_srd_character_attack:
     effects:
     - call: initialize_srd_lite_constants_f2c093ca7dae
@@ -95931,6 +96440,12 @@ tools:
     - set:
         field: _great_weapon_damage_bonus
         value: 0
+    - set:
+        field: _sneak_attack_damage
+        value: 0
+    - set:
+        field: _sneak_attack_note
+        value: null
     - condition: _attack_outcome != 'miss'
       on_true:
       - call: resolve_srd_mirror_image_hit
@@ -95945,6 +96460,20 @@ tools:
           _mirror_remaining: _mirror_remaining
       - condition: _mirror_redirected != true
         on_true:
+        - call: roll_srd_sneak_attack
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_id}'
+            weapon: '{weapon}'
+            roll_advantage: '{_effective_advantage}'
+            roll_disadvantage: '{_effective_disadvantage}'
+            critical_hit: '{_critical_hit}'
+            sneak_attack_ally: '{_sneak_attack_ally_id}'
+          export_context:
+            _sneak_attack_damage: _sneak_attack_damage
+            _sneak_attack_roll: _sneak_attack_roll
+            _sneak_attack_ally_name: _sneak_attack_ally_name
+            _sneak_attack_note: _sneak_attack_note
         - set:
             field: _hit_saved_components
             value: true
@@ -96035,6 +96564,18 @@ tools:
         - key: '''_weapon_damage_type'''
           missing: _weapon_damage_type == null
           value: _weapon_damage_type
+        - key: '''_sneak_attack_damage'''
+          missing: _sneak_attack_damage == null
+          value: _sneak_attack_damage
+        - key: '''_sneak_attack_roll'''
+          missing: _sneak_attack_roll == null
+          value: _sneak_attack_roll
+        - key: '''_sneak_attack_ally_name'''
+          missing: _sneak_attack_ally_name == null
+          value: _sneak_attack_ally_name
+        - key: '''_sneak_attack_note'''
+          missing: _sneak_attack_note == null
+          value: _sneak_attack_note
     - set:
         field: _hit_weapon_rows
         value:
@@ -96181,6 +96722,15 @@ tools:
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Sneak Attack
+          value:
+            path: context._sneak_attack_damage
+          optional: true
+          omit_zero: true
+        - label: Sneak Attack
+          value:
+            path: context._sneak_attack_note
+          optional: true
         details_label: Calculation
         details:
         - label: D20 results
@@ -96252,6 +96802,14 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Sneak Attack dice
+          value:
+            path: context._sneak_attack_roll.results
+          optional: true
+        - label: Sneak Attack ally
+          value:
+            path: context._sneak_attack_ally_name
           optional: true
         - label: Damage modifier
           value:
@@ -96335,6 +96893,9 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_pending_action_id_fbe040be57330615
     - param_request_after_hit_smite_8a7c3adfedcb4bd7
+    - name: sneak_attack_ally
+      resolve: entity
+      required: false
   begin_srd_creature_attack:
     description: Reserve the attack cost, resolve targeting, then retain its real roll for reactions.
     pre_conditions:
@@ -97949,6 +98510,7 @@ tools:
           time_stop_state: '{_pending_action.parameters.time_stop_state}'
           pending_action_id: '{pending_action_id}'
           request_after_hit_smite: '{_pending_action.parameters.request_after_hit_smite}'
+          sneak_attack_ally: '{_pending_action.parameters.sneak_attack_ally}'
         export_context:
           _attack_roll: _attack_roll
           _attack_adjusted_total: _attack_adjusted_total
@@ -108380,6 +108942,7 @@ tools:
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
         == true
     metadata:
+      model_behavior: supports_player_intent
       category: combat
       result_card:
         version: 1
@@ -128538,6 +129101,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     metadata:
+      model_behavior: resolves_player_intent
       category: combat
       result_card:
         version: 1
@@ -135008,6 +135572,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     metadata:
+      model_behavior: supports_player_intent
       category: exploration
       result_card:
         version: 1
@@ -141652,6 +142217,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     metadata:
+      model_behavior: resolves_player_intent
       category: combat
       result_card:
         version: 1
@@ -155749,6 +156315,7 @@ tools:
       condition: lasting_state.has_tsunami_pending_exits == true and (lasting_state.pending_srd_action_stack
         == null or len(lasting_state.pending_srd_action_stack) == 0)
     metadata:
+      model_behavior: supports_player_intent
       category: combat
       visible_to_player: true
       result_card:
@@ -202216,6 +202783,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     metadata:
+      model_behavior: resolves_player_intent
       category: combat
       result_card:
         version: 1
@@ -277546,6 +278114,7 @@ tools:
               list: _spell_featured_equations
               value: _visual_equation_row
     metadata:
+      model_behavior: resolves_player_intent
       category: combat
       result_card:
         version: 1
@@ -293780,7 +294349,7 @@ tools:
                   value: _great_weapon_damage_bonus + max(0, 3 - _great_weapon_die)
         - set:
             field: _styled_weapon_damage
-            value: _damage_roll.total + _great_weapon_damage_bonus
+            value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage
           condition: _damage_expression != 'fixed-1'
         - condition: _damage_expression != 'fixed-1'
           on_true:
@@ -293959,7 +294528,7 @@ tools:
             on_true:
             - set:
                 field: _size_final_hit_damage
-                value: 1 + _damage_modifier
+                value: 1 + _damage_modifier + _sneak_attack_damage
             - set:
                 field: _size_great_weapon_fighting
                 value: '''great_weapon_fighting'' in _style_selected and weapon_info.kind == ''melee''
@@ -294028,7 +294597,7 @@ tools:
             on_false:
             - set:
                 field: _size_final_hit_damage
-                value: 1 + _damage_modifier
+                value: 1 + _damage_modifier + _sneak_attack_damage
             - set:
                 field: _size_great_weapon_fighting
                 value: '''great_weapon_fighting'' in _style_selected and weapon_info.kind == ''melee''
@@ -294388,6 +294957,15 @@ tools:
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Sneak Attack
+          value:
+            path: context._sneak_attack_damage
+          optional: true
+          omit_zero: true
+        - label: Sneak Attack
+          value:
+            path: context._sneak_attack_note
+          optional: true
         details_label: Calculation
         details:
         - label: D20 results
@@ -294459,6 +295037,14 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Sneak Attack dice
+          value:
+            path: context._sneak_attack_roll.results
+          optional: true
+        - label: Sneak Attack ally
+          value:
+            path: context._sneak_attack_ally_name
           optional: true
         - label: Damage modifier
           value:
@@ -302174,6 +302760,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     metadata:
+      model_behavior: supports_player_intent
       category: spells
       costs_action: true
       after_hit_smite_bridge_v1: true
@@ -303958,6 +304545,12 @@ tools:
     - set:
         field: _great_weapon_damage_bonus
         value: 0
+    - set:
+        field: _sneak_attack_damage
+        value: 0
+    - set:
+        field: _sneak_attack_note
+        value: null
     - condition: _attack_outcome != 'miss'
       on_true:
       - call: resolve_srd_mirror_image_hit
@@ -303972,6 +304565,20 @@ tools:
           _mirror_remaining: _mirror_remaining
       - condition: _mirror_redirected != true
         on_true:
+        - call: roll_srd_sneak_attack
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_id}'
+            weapon: '{_equipped_weapon}'
+            roll_advantage: '{_effective_advantage}'
+            roll_disadvantage: '{_effective_disadvantage}'
+            critical_hit: '{_critical_hit}'
+            sneak_attack_ally: '{_sneak_attack_ally_id}'
+          export_context:
+            _sneak_attack_damage: _sneak_attack_damage
+            _sneak_attack_roll: _sneak_attack_roll
+            _sneak_attack_ally_name: _sneak_attack_ally_name
+            _sneak_attack_note: _sneak_attack_note
         - dice:
             expression: '{_damage_expression}'
             critical: _attack_outcome == 'critical_hit'
@@ -303993,7 +304600,7 @@ tools:
                   value: _great_weapon_damage_bonus + max(0, 3 - _great_weapon_die)
         - set:
             field: _styled_weapon_damage
-            value: _damage_roll.total + _great_weapon_damage_bonus
+            value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage
           condition: _damage_expression != 'fixed-1'
         - condition: _damage_expression != 'fixed-1'
           on_true:
@@ -304179,7 +304786,7 @@ tools:
             on_true:
             - set:
                 field: _size_final_hit_damage
-                value: 1 + _damage_modifier
+                value: 1 + _damage_modifier + _sneak_attack_damage
             - set:
                 field: _size_great_weapon_fighting
                 value: '''great_weapon_fighting'' in _style_selected and _equipped_weapon_info.kind ==
@@ -304252,7 +304859,7 @@ tools:
             on_false:
             - set:
                 field: _size_final_hit_damage
-                value: 1 + _damage_modifier
+                value: 1 + _damage_modifier + _sneak_attack_damage
             - set:
                 field: _size_great_weapon_fighting
                 value: '''great_weapon_fighting'' in _style_selected and _equipped_weapon_info.kind ==
@@ -304466,6 +305073,9 @@ tools:
     - param_true_strike_context_dbf6054789e4dbfc
     - param_known_spell_effect_c456f907323fe8b9
     - param_weapon_hand_9b4c623742d8d76f
+    - name: sneak_attack_ally
+      resolve: entity
+      required: false
   apply_srd_true_strike_weapon_hit:
     effects:
     - require:
@@ -345182,6 +345792,16 @@ tools:
       - set:
           field: combat.active_actor_available_bonus_actions
           value: actor.available_bonus_actions
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: derive_srd_cunning_action
+        params:
+          actor_state: '{_actor_id}'
+        export_context:
+          _cunning_bonus_actions: _cunning_bonus_actions
+      - set:
+          field: combat.active_actor_available_bonus_actions
+          value: _cunning_bonus_actions
     - set:
         field: combat.movement_remaining
         value: max(0, actor.speed - actor.exhaustion_level * 5 - actor.spell_speed_reduction)
@@ -363863,6 +364483,7 @@ tools:
       params:
         actor_state: '{_actor_state_id}'
     metadata:
+      model_behavior: supports_player_intent
       category: equipment
       visible_to_player: true
       player_controls:
@@ -363960,6 +364581,7 @@ tools:
       params:
         actor_state: '{_actor_state_id}'
     metadata:
+      model_behavior: supports_player_intent
       category: equipment
       visible_to_player: true
       player_controls:
@@ -364631,6 +365253,7 @@ tools:
         slot: shield
         item: '{item}'
     metadata:
+      model_behavior: supports_player_intent
       category: equipment
       visible_to_player: true
       player_controls:
@@ -366836,6 +367459,7 @@ tools:
         _stable_recovery_hours_remaining_after: _stable_recovery_hours_remaining_after
         _conditions_after: _conditions_after
     metadata:
+      model_behavior: resolves_player_intent
       category: recovery
       costs_action: true
       result_card:
