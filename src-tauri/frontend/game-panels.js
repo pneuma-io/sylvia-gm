@@ -2987,6 +2987,7 @@
   window.SylviaGamePanels = {
     ACTION_QUEUE_PANEL_ID,
     actionBindsActor,
+    noActorReason,
     actionReadinessMarkup,
     actorInitials,
     actorTokenMarkup,

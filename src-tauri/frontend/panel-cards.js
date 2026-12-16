@@ -973,7 +973,7 @@
       const vitals = [
         Number.isFinite(entity.armor_class) ? `AC ${entity.armor_class}` : '',
         Number.isFinite(entity.hp) ? `${entity.hp}${Number.isFinite(entity.max_hp) ? `/${entity.max_hp}` : ''} HP` : '',
-        orderValue(id) === null ? `Order ${place(id)}` : `Order ${place(id)} · value ${orderValue(id)}`,
+        orderValue(id) === null ? `Turn ${place(id)}` : `Initiative ${orderValue(id)}`,
       ].filter(Boolean);
       const tone = entityTone(id);
       const medal = suiteMedal(id, names[id], entity, now ? 64 : 34);
@@ -1039,7 +1039,7 @@
       const savedMain = policy.weapons.find((/** @type {JsonRecord} */ item) => item.id === saved.main_hand);
       const savedSignature = JSON.stringify([saved.main_hand || '', saved.off_hand || '', refs]);
       const priorDraft = state.equipmentDrafts.get(key);
-      const draft = (priorDraft?.savedSignature === savedSignature ? priorDraft : null) || {
+      const fresh = {
         savedSignature,
         main_hand: saved.main_hand || '',
         main_copy: refs.main_hand || 1,
@@ -1048,6 +1048,7 @@
           (saved.main_hand === saved.off_hand && !savedMain?.versatile && savedMain?.hands !== 2 ? 2 : 1),
         off_hand: saved.off_hand || (set.id === policy.shield_set ? entity.worn_shield?.inventory_item || '' : ''),
       };
+      const draft = (priorDraft?.savedSignature === savedSignature ? priorDraft : null) || fresh;
       state.equipmentDrafts.set(key, draft);
       const options = policy.weapons
         .filter(
@@ -1096,9 +1097,15 @@
         '</select></label>';
       const prepareAction = surface.actions?.find((/** @type {JsonRecord} */ a) => a.id === set.prepare_action);
       const switchAction = surface.actions?.find((/** @type {JsonRecord} */ a) => a.id === set.switch_action);
+      // Equip only offers a change from what the set holds, and the set in use isn't offered again.
+      const unchanged =
+        draft.main_hand === fresh.main_hand &&
+        draft.main_copy === fresh.main_copy &&
+        draft.off_hand === fresh.off_hand &&
+        draft.off_copy === fresh.off_copy;
       const controls = [
-        [prepareAction, policy.prepare_label || 'Equip'],
-        [switchAction, 'Use this set'],
+        [unchanged ? null : prepareAction, policy.prepare_label || 'Equip'],
+        [sets.active_set === set.id ? null : switchAction, 'Use this set'],
       ]
         .map(([action, label]) =>
           action

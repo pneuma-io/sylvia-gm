@@ -14,6 +14,7 @@
     mapLegendMarkup,
     mapStatusMarkup,
     mapTokenDecorations,
+    noActorReason,
     panelActionCheckKey,
     panelPlayerReason,
     panelRenderScope,
@@ -225,6 +226,15 @@
           return member.data.name;
       }
     }
+    // A creature the Ruleset keeps by the same id, such as an encounter's monster, has its own name.
+    for (const surface of state.panelProjection?.surfaces || []) {
+      const records = surface.data?.entities;
+      if (!records || Array.isArray(records) || typeof records !== 'object') continue;
+      for (const id of candidates) {
+        const name = records[id]?.name;
+        if (typeof name === 'string' && name.trim()) return name.trim();
+      }
+    }
     return label || item?.id || '';
   }
   /** @param {JsonRecord} item @param {JsonRecord} data */
@@ -330,7 +340,12 @@
     );
     if (!missing.size) return null;
     const prompts = [];
-    if (missing.has('actor')) prompts.push('Choose an acting character');
+    if (missing.has('actor')) {
+      // On another creature's turn there is nothing to choose: say whose turn it is.
+      const reason = noActorReason(true);
+      if (!reason.startsWith('Choose')) return reason;
+      prompts.push('Choose an acting character');
+    }
     if (missing.has('target')) prompts.push('Select a target');
     if (missing.has('zone')) prompts.push('Select a zone');
     if (missing.has('device')) prompts.push('Select a device');
@@ -1367,8 +1382,16 @@
       };
       // A map opening without a saved camera zooms to frame the bodies in the fight, so tokens a square
       // apart stay readable; the player's zoom is kept from then on.
+      // Until the player zooms, a change of layout frames the fight again in the new space. Only the
+      // width counts, in coarse steps, so a preview growing under the map never moves the camera.
+      const viewportKey = `w${Math.round(scroll.clientWidth / 50)}`;
+      if (view.zoomAuto && view.zoomFitted && view.zoomFitted !== viewportKey) {
+        view.initialFocus = true;
+        view.zoomFitted = null;
+      }
       if (view.initialFocus && !view.zoomFitted && scroll.clientWidth > 0 && scroll.clientHeight > 0) {
-        view.zoomFitted = true;
+        view.zoomFitted = viewportKey;
+        view.zoomAuto = true;
         const fitted = tacticalFitZoom(surface.data, dimensions, {
           width: scroll.clientWidth,
           height: scroll.clientHeight,
@@ -1683,6 +1706,7 @@
           retainScroll();
           const delta = button.dataset.tacticalZoom === 'in' ? 0.25 : -0.25;
           const nextZoom = Math.max(0.5, Math.min(2, view.zoom + delta));
+          view.zoomAuto = false;
           const ratio = nextZoom / view.zoom;
           // Keep the world point at the viewport centre fixed while scaling the map.
           view.scrollLeft = Math.max(0, (scroll.scrollLeft + scroll.clientWidth / 2) * ratio - scroll.clientWidth / 2);
