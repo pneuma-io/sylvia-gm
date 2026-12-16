@@ -1241,6 +1241,24 @@ html[data-host-platform='linux']
 .home-recent-path span {
   color: var(--text-muted);
 }
+/* Where the player left off: their character, then the latest narration's first sentence. */
+.home-recent-recap {
+  margin-top: 12px;
+}
+.home-recent-character {
+  color: var(--text-bright);
+  font-size: 13px;
+  font-weight: 600;
+}
+.home-recent-scene {
+  margin: 4px 0 0;
+  color: var(--text-narration);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
 .home-recent-meta {
   display: flex;
   flex-wrap: wrap;

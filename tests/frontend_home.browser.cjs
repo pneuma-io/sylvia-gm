@@ -34,7 +34,7 @@ function campaigns() {
   ];
 }
 
-async function openHome(browser, viewport, { empty = false } = {}) {
+async function openHome(browser, viewport, { empty = false, recap = null } = {}) {
   const page = await browser.newPage({ viewport });
   loadTolerant(page);
   const errors = [];
@@ -49,7 +49,7 @@ async function openHome(browser, viewport, { empty = false } = {}) {
       ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });
   await page.goto('https://sylvia-home.test/app.html');
-  await page.evaluate(({ list, empty }) => {
+  await page.evaluate(({ list, empty, recap }) => {
     const api = window.homeTest;
     localStorage.setItem('sylvia-gm-home-tutorial-v1', JSON.stringify({ status: 'completed', step: 0 }));
     document.getElementById('connecting-overlay').classList.add('hidden');
@@ -87,8 +87,23 @@ async function openHome(browser, viewport, { empty = false } = {}) {
         }),
       },
     });
+    if (recap) {
+      // The reads the Continue card makes, answering from window.recapData so a test can change them.
+      window.recapData = recap;
+      window.recapReads = [];
+      const read = (name) => async (...args) => {
+        window.recapReads.push([name, ...args]);
+        if (window.recapData.fail) throw new Error('synthetic read failure');
+        return window.recapData[name];
+      };
+      Object.assign(api.state.bridge, {
+        campaign_panels: read('campaign_panels'),
+        session_history_page: read('session_history_page'),
+        player_projection_page: read('player_projection_page'),
+      });
+    }
     api.wireControls(); api.initSidebarResize(); api.showHome();
-  }, { list: campaigns(), empty });
+  }, { list: campaigns(), empty, recap });
   return { page, errors };
 }
 
@@ -555,5 +570,130 @@ test('Ready campaigns at 1920x1032: decisions stay in view, previews read as tex
     await page.locator('#ready-campaign-close').click();
     assert.equal(await open(), false);
     assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+// The Lantern Road's party and story as the owner would return them: a hidden speaker's line comes
+// labelled "Unknown speaker", and its words must stay out of the Continue card.
+function lanternRecap() {
+  const talk = (sequence, blocks) => ({ kind: 'talk', sequence, provisional: false,
+    text: blocks.map((block) => block.text).join('\n\n'), safe_payload: { response_blocks: blocks } });
+  return {
+    campaign_panels: {
+      revision: 41,
+      player_control: { actors: [{ id: 'asha' }] },
+      surfaces: [{ id: 'party', renderer: 'unit_list', data: {
+        participants: [
+          { id: 'bram', kind: 'character', data: { name: 'Bram', party_role: 'companion', class_id: 'wizard', level: 3 } },
+          { id: 'asha', kind: 'character', data: { name: 'Asha', party_role: 'player_character', class_id: 'ranger', level: 4 } },
+        ],
+        entities: {} } }],
+    },
+    session_history_page: {
+      next_before_sequence: null, latest_sequence: 4,
+      messages: [
+        { message_id: 'h1', sequence: 1, kind: 'canonical_reference', canonical_sequence: 11,
+          content: { event_type: 'talk', safe_payload: { text: 'The road climbs into the hills.' } } },
+        { message_id: 'h2', sequence: 2, kind: 'user', content: { text: 'I knock on the inn door.' } },
+        { message_id: 'h3', sequence: 3, kind: 'canonical_reference', canonical_sequence: 12,
+          content: { event_type: 'talk', safe_payload: {} } },
+      ],
+    },
+    player_projection_page: [
+      talk(11, [{ kind: 'narration', text: 'The road climbs into the hills.' }]),
+      talk(12, [
+        { kind: 'npc_dialogue', speaker_label: 'Unknown speaker', text: '"Burn it after reading," a voice whispers.' },
+        { kind: 'narration', text: 'Rain hammers the shutters of the **Lantern Inn** as the stranger slides a sealed letter ' +
+          'across the table.\nNo one else in the room seems to notice. The fire gutters.' },
+        { kind: 'ooc', text: 'Roll Perception if you like.' },
+      ]),
+    ],
+  };
+}
+
+test('Continue names the player character and where the story left off', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  const shots = process.env.SYLVIA_HOME_SCREENSHOTS;
+  try {
+    const { page, errors } = await openHome(browser, { width: 1400, height: 900 }, { recap: lanternRecap() });
+    const card = page.locator('#home-recent');
+    await page.locator('.home-recent-scene').waitFor();
+    const scene = 'Rain hammers the shutters of the Lantern Inn as the stranger slides a sealed letter across the table.';
+    assert.equal(await card.locator('.home-recent-character').innerText(), 'Asha · Ranger · Level 4',
+      'the character the player controls, not the companion listed first');
+    assert.equal(await card.locator('.home-recent-scene').innerText(), scene,
+      'the first sentence of the newest narration, as the story renders it');
+    const words = await card.innerText();
+    for (const hidden of ['Unknown speaker', 'Burn it', 'voice whispers', 'Perception', 'climbs into the hills', '**'])
+      assert.doesNotMatch(words, new RegExp(hidden.replace(/[*]/g, '\\$&')), `the card leaves out "${hidden}"`);
+    if (shots) {
+      fs.mkdirSync(shots, { recursive: true });
+      await page.screenshot({ path: path.join(shots, 'home-continue-recap.png') });
+      await card.screenshot({ path: path.join(shots, 'home-continue-card.png') });
+    }
+
+    // The same reads give no second request while the campaign has not changed.
+    const reads = await page.evaluate(() => window.recapReads.length);
+    await page.evaluate(() => window.homeTest.renderHome());
+    assert.equal(await page.evaluate(() => window.recapReads.length), reads, 'an unchanged campaign is not read again');
+
+    // A newer turn changes the campaign's revision; the card follows the newest narration.
+    await page.evaluate(() => {
+      const { state } = window.homeTest;
+      window.recapData.player_projection_page.push({ kind: 'talk', sequence: 13, provisional: false, text: '',
+        safe_payload: { response_blocks: [{ kind: 'narration', text: 'Dawn finds you on the ferry. The river is wide.' }] } });
+      window.recapData.session_history_page.messages.push({ message_id: 'h4', sequence: 4, kind: 'canonical_reference',
+        canonical_sequence: 13, content: { event_type: 'talk', safe_payload: {} } });
+      state.campaigns.find((c) => c.campaign_id === 'lantern').revision = 42;
+      window.homeTest.renderHome();
+    });
+    await page.waitForFunction(() => document.querySelector('.home-recent-scene')?.textContent === 'Dawn finds you on the ferry.');
+
+    // Continue still opens the campaign, and the story shows the same words.
+    await page.locator('.home-continue').click();
+    assert.deepEqual(await view(page), { view: 'session', campaign: 'lantern', session: 'lantern-gm' });
+    await page.waitForFunction(() => /Dawn finds you on the ferry\. The river is wide\./.test(
+      document.getElementById('chronology').textContent));
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('Continue without a recap: no story yet, a draft, and a failed read', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  const shots = process.env.SYLVIA_HOME_SCREENSHOTS;
+  try {
+    // No story yet: the opening has not been narrated, so only the character shows.
+    const fresh = lanternRecap();
+    fresh.session_history_page.messages = [];
+    fresh.player_projection_page = [];
+    const first = await openHome(browser, { width: 1400, height: 900 }, { recap: fresh });
+    await first.page.locator('.home-recent-character').waitFor();
+    assert.equal(await first.page.locator('.home-recent-character').innerText(), 'Asha · Ranger · Level 4');
+    assert.equal(await first.page.locator('.home-recent-scene').count(), 0, 'no scene before the story starts');
+
+    // A draft has no party or story yet: nothing is read for it.
+    await first.page.evaluate(() => {
+      window.recapReads.length = 0;
+      window.homeTest.state.campaigns.find((c) => c.campaign_id === 'draft').session_activity_ordinal = 99;
+      window.homeTest.renderHome();
+    });
+    assert.equal(await first.page.locator('#home-recent-title').innerText(), 'New Campaign');
+    assert.equal(await first.page.locator('.home-recent-recap').count(), 0);
+    assert.deepEqual(await first.page.evaluate(() => window.recapReads), [], 'a draft is not read');
+    assert.deepEqual(first.errors, []);
+    await first.page.close();
+
+    // A failed read leaves the card as it was, and Continue still works.
+    const failed = lanternRecap();
+    failed.fail = true;
+    const second = await openHome(browser, { width: 1400, height: 900 }, { recap: failed });
+    await second.page.waitForFunction(() => window.recapReads.length >= 2);
+    await second.page.waitForTimeout(100);
+    assert.equal(await second.page.locator('.home-recent-recap').count(), 0);
+    if (shots) await second.page.locator('#home-recent').screenshot({ path: path.join(shots, 'home-continue-failed-read.png') });
+    assert.equal(await second.page.locator('.home-continue').isEnabled(), true);
+    await second.page.locator('.home-continue').click();
+    assert.deepEqual(await view(second.page), { view: 'session', campaign: 'lantern', session: 'lantern-gm' });
+    assert.deepEqual(second.errors, []);
   } finally { await browser.close(); }
 });
