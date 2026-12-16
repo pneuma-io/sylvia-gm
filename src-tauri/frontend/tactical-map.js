@@ -423,6 +423,12 @@
     if (contacts.length) lines.push(`Firing line meets: ${names(contacts)}.`);
     return lines.map((line) => `<div>${escapeHtml(line)}</div>`).join('');
   }
+  // A route's length as the player reads it: whole feet on a map measured in feet, else its cost.
+  /** @param {number} cost @param {JsonRecord} data */
+  function tacticalRouteText(cost, data) {
+    const unit = typeof data?.map?.grid?.unit === 'string' ? data.map.grid.unit : '';
+    return unit === 'ft' ? `Route ${Math.round(cost)} ft` : `Route cost ${Number(cost.toFixed(2))}`;
+  }
   /** @param {JsonRecord} surface @param {JsonRecord} view */
   function tacticalPreviewMarkup(surface, view) {
     const selected = tacticalPreviewState(surface, view);
@@ -439,8 +445,8 @@
       ? ''
       : `<div class="preview-only-note">${
           sequenceModeActive()
-            ? 'Preview only · queuing adds an unvalidated intent; Sylvia’s rules recheck it on Execute.'
-            : 'Preview only · Sylvia’s rules recheck it when you commit.'
+            ? 'Preview only. Sylvia checks the rules again when the queue runs.'
+            : 'Preview only. Sylvia checks the rules again when you commit.'
         }</div>`;
     const unavailable = !selected.check.available
       ? `<div class="tactical-preview-unavailable">${escapeHtml(
@@ -466,15 +472,15 @@
           ? 'Route search reached its limit'
           : preview.path.found === false
             ? 'No route found'
-            : `Route cost ${Number(preview.path.cost.toFixed(2))}`,
+            : tacticalRouteText(preview.path.cost, surface.data),
       );
     }
-    if (preview.ray)
-      parts.push(`Objects along firing line: ${Array.isArray(preview.ray.contacts) ? preview.ray.contacts.length : 0}`);
+    // The firing line's contacts are named below; a bare count says nothing to a player.
     if (preview.exposure && Number.isFinite(preview.exposure.fraction)) {
       parts.push(`Exposed silhouette: ${Math.round(preview.exposure.fraction * 100)}%`);
     }
-    if (Array.isArray(preview.crossed_zones)) parts.push(`${preview.crossed_zones.length} crossed zones`);
+    if (Array.isArray(preview.crossed_zones) && preview.crossed_zones.length)
+      parts.push(`Crosses ${preview.crossed_zones.length} ${preview.crossed_zones.length === 1 ? 'zone' : 'zones'}`);
     const card = rulesetCardMarkup(selected.check.preview, '');
     return (
       unavailable +
@@ -1532,13 +1538,33 @@
           const actor = surface.data.entities.find(
             (/** @type {JsonRecord} */ item) => item.id === tacticalSelection(surface).actor,
           );
-          const height = tacticalSelection(surface).aim_point?.[2] ?? actor?.position[2] ?? dimensions.lower[2];
+          // A ground click lands on the nearest grid point at the acting character's own height, so a
+          // move covers whole squares and never inherits a target's aim height.
+          const gridOrigin = surface.data.map.grid?.origin;
+          const origin =
+            Array.isArray(gridOrigin) && gridOrigin.length >= 2 && gridOrigin.slice(0, 2).every(Number.isFinite)
+              ? gridOrigin
+              : dimensions.lower;
+          const snap = (/** @type {number} */ value, /** @type {number} */ axis) =>
+            Math.min(
+              dimensions.upper[axis],
+              Math.max(
+                dimensions.lower[axis],
+                origin[axis] + Math.round((value - origin[axis]) / dimensions.cellSize) * dimensions.cellSize,
+              ),
+            );
           selectPoint([
-            dimensions.lower[0] +
-              ((event.clientX - rect.left) / rect.width) * (dimensions.upper[0] - dimensions.lower[0]),
-            dimensions.lower[1] +
-              ((event.clientY - rect.top) / rect.height) * (dimensions.upper[1] - dimensions.lower[1]),
-            height,
+            snap(
+              dimensions.lower[0] +
+                ((event.clientX - rect.left) / rect.width) * (dimensions.upper[0] - dimensions.lower[0]),
+              0,
+            ),
+            snap(
+              dimensions.lower[1] +
+                ((event.clientY - rect.top) / rect.height) * (dimensions.upper[1] - dimensions.lower[1]),
+              1,
+            ),
+            actor?.position[2] ?? dimensions.lower[2],
           ]);
         });
       }
