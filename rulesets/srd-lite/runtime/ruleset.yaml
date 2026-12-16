@@ -116385,8 +116385,6 @@ tools:
         - label: Actor
           value:
             path: context.actor_state.name
-        details_label: Recorded destination
-        details:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_caster_state_5310b8b23a525eea
