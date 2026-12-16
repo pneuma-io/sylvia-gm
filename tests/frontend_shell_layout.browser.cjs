@@ -350,6 +350,38 @@ test('a deep docked stack keeps every panel at its minimum and scrolls the rest,
   } finally { await browser.close(); }
 });
 
+test('an empty queue shows one plain line and an off Execute that does nothing, with no count', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1920, height: 1080 });
+    await page.evaluate(() => {
+      const api = window.layoutTest;
+      api.state.actionSequence = { ...api.state.actionSequence, steps: [] };
+      api.renderRulesetPanelProjection(api.state.panelProjection);
+    });
+    const panel = page.locator('.ruleset-queue-panel').first();
+    await panel.scrollIntoViewIfNeeded();
+    assert.equal((await panel.locator('.sequence-empty').innerText()).trim(),
+      'Nothing queued. Choose an action on the map or a panel.');
+    assert.equal(await panel.locator('.sequence-count').isVisible(), false, 'no count box for an empty queue');
+    const execute = panel.locator('[data-sequence-execute]');
+    assert.equal(await execute.isVisible(), true);
+    assert.equal(await execute.isDisabled(), true, 'Execute is off with nothing to run');
+    const look = await execute.evaluate((button) => {
+      const style = getComputedStyle(button);
+      return { opacity: style.opacity, border: style.borderTopStyle, width: button.getBoundingClientRect().width,
+        panel: button.closest('.ruleset-panel-content').getBoundingClientRect().width };
+    });
+    assert.deepEqual([look.opacity, look.border], ['1', 'dashed'], 'the off Execute reads as an outline, not a faint bar');
+    assert.ok(look.width < look.panel / 2, 'the off Execute is a button, not a full-width bar');
+    await execute.click({ force: true });
+    assert.equal(await page.evaluate(() => window.layoutCalls.execute), 0, 'clicking the off Execute runs nothing');
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
 test('narrow windows switch between game panels and Story without horizontal overflow', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });

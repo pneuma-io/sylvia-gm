@@ -7644,6 +7644,11 @@ html[data-host-platform='linux']
   width: 100%;
   margin-top: 0.45rem;
 }
+.sequence-execute:disabled {
+  align-self: flex-end;
+  width: auto;
+  min-width: 7rem;
+}
 .sequence-step:has([data-sequence-enter]) {
   animation: sequence-card-enter 0.16s ease-out both;
 }
@@ -9699,9 +9704,16 @@ dialog.app-dialog .tutorial-entry {
   color: #241703;
   font-weight: 600;
 }
+/* Off, Execute reads like the map's off Commit: an outline, never a faint filled bar. */
 .sequence-execute.btn-primary:disabled {
-  background: var(--bg-card);
+  border: 1px dashed var(--border-color);
+  background: transparent;
   color: var(--text-muted);
+  opacity: 1;
+}
+/* The count heading carries display rules of its own; hidden must still hide it. */
+.action-sequence > .sequence-heading[hidden] {
+  display: none;
 }
 @container queue-panel (min-width: 620px) {
   /* The tray stays one compact row at the top of a tall panel. */
