@@ -103,6 +103,11 @@ harness = false
 name = "claude_retry"
 harness = false
 
+# ClaudeProvider taking every admitted call of one reply; also the stand-in Claude Code.
+[[test]]
+name = "claude_reply_calls"
+harness = false
+
 # The Python test audit's ChatGPTProvider cases; also their scripted app-server.
 [[test]]
 name = "audit_chatgpt_vectors"

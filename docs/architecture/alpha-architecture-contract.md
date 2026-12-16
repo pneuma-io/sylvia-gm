@@ -1821,8 +1821,12 @@ the ledger resets. Builder and participant requests do not use it.
   host records the request adds after it; the sealed continue record is not sent. The player's
   own words are never put inside a tool result: when they follow a call (a turn that ended on a
   call), a fresh process serves the request, so they reach the model as a user message exactly as
-  in per-step mode. A reply with more than one Sylvia call is not kept, since only one call is
-  taken. A kept process serves a request only when the request holds exactly what the process
+  in per-step mode. A reply with more than one Sylvia call is not kept: Claude Code would send
+  each later call only once the one before it was answered, which Sylvia never does in the child.
+  Sylvia takes the call Claude Code sent and, in the reply's order, each later call that passes the
+  same check (a tool the step allows, the list `--allowedTools` admits; a non-empty id; an object
+  input); the first that does not is dropped with every call after it. A kept process serves a
+  request only when the request holds exactly what the process
   holds (same model, system text and tools, the same earlier messages, the model's own text, and
   only sealed records after a call); otherwise, or when the process has exited or its turn moved
   on, a fresh process starts from the saved transcript, and the `claude/process_reuse` audit
