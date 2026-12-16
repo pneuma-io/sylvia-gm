@@ -780,8 +780,14 @@
   function conditionPanelMarkup(entity) {
     const conditions = entity && Array.isArray(entity.conditions) ? entity.conditions : [];
     if (!conditions.length) return '';
+    // Unconscious because the character lay down to sleep reads as asleep, not as a wound.
+    const asleep = entity.rest_added_unconscious === true;
     return `<div class="panel-condition-list">${conditions
-      .map((condition) => `<span class="panel-condition">${escapeHtml(condition)}</span>`)
+      .map((condition) =>
+        asleep && condition === 'unconscious'
+          ? '<span class="panel-condition" data-condition-rest>asleep</span>'
+          : `<span class="panel-condition">${escapeHtml(condition)}</span>`,
+      )
       .join('')}</div>`;
   }
   /** @param {JsonRecord} action */
@@ -1749,11 +1755,9 @@
         : '';
     const round = Number.isFinite(combat?.round) ? `Round ${combat.round}` : '';
     const lead = label || round;
+    // The saved revision stays on the element for diagnosis; players aren't shown engine counters.
     return (
-      `<span class="map-turn-label">${lead ? `<b data-side="${escapeHtml(side.toLowerCase())}">${escapeHtml(lead)}</b>${label && round ? ` · ${escapeHtml(round)}` : ''}` : ''}` +
-      (Number.isFinite(projection?.revision)
-        ? `<span class="map-turn-revision" title="Saved game revision. Selection and layout never change it.">Game r${escapeHtml(projection.revision)}</span>`
-        : '') +
+      `<span class="map-turn-label"${Number.isFinite(projection?.revision) ? ` data-game-revision="${escapeHtml(projection.revision)}"` : ''}>${lead ? `<b data-side="${escapeHtml(side.toLowerCase())}">${escapeHtml(lead)}</b>${label && round ? ` · ${escapeHtml(round)}` : ''}` : ''}` +
       '</span>'
     );
   }
@@ -2649,6 +2653,27 @@
               (choice ? `[data-cast-spell="${CSS.escape(choice.spell)}"]` : ''),
           )
           ?.focus({ preventScroll: true });
+      });
+    });
+    // A prepared spell the map can't cast starts the player's message: they add the target and send.
+    container.querySelectorAll('[data-grimoire-ask]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const input = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('player-input'));
+        if (!input) return;
+        const line = `I cast ${button.dataset.grimoireAsk} on `;
+        const kept = input.value.trimEnd();
+        input.value = kept ? `${kept}\n${line}` : line;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        if (input.disabled) {
+          selectedStatus(
+            selectedActivity(),
+            `“${line.trim()}” is waiting in the message box; finish it once Sylvia has replied.`,
+            'panels',
+          );
+          return;
+        }
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
       });
     });
     container.querySelectorAll('[data-operator-pick]').forEach((button) => {

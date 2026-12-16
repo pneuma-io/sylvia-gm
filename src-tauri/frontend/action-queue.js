@@ -13,6 +13,7 @@
     gamePanels,
     panelActionAvailable,
     panelActionSelection,
+    panelIdentifierLabel,
     panelPlayerReason,
     pendingPanelCommand,
     queueProjectionSources,
@@ -331,14 +332,23 @@
       reason
         ? `<details class="sequence-issue"><summary>${escapeHtml(label)}</summary><p role="status">${escapeHtml(reason)}</p></details>`
         : '';
+    // A target's name from the map, else from the campaign's creatures (after a fight the map is
+    // gone), else its id in words: a player never reads a raw id.
     const targetLabel = (/** @type {string} */ id) => {
-      const entities = (state.panelProjection?.surfaces || []).flatMap((/** @type {PanelSurface} */ surface) =>
+      const surfaces = state.panelProjection?.surfaces || [];
+      const bodies = surfaces.flatMap((/** @type {PanelSurface} */ surface) =>
         Array.isArray(surface.data?.entities) ? surface.data.entities : [],
       );
-      const target = entities.find(
+      const target = bodies.find(
         (/** @type {JsonRecord} */ entity) => entity.id === id || entity.participant_ref === id,
       );
-      return target?.display?.label || target?.name || id;
+      const recorded = surfaces
+        .map((/** @type {PanelSurface} */ surface) => surface.data?.entities)
+        .find(
+          (/** @type {JsonRecord | undefined} */ entities) =>
+            entities && !Array.isArray(entities) && typeof entities[id]?.name === 'string',
+        )?.[id];
+      return target?.display?.label || target?.name || recorded?.name || panelIdentifierLabel(id);
     };
     const rows = steps
       .map((step, index) => {
