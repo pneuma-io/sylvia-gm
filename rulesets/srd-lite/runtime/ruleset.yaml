@@ -50918,8 +50918,6 @@ tools:
         >= 0 and actor.data.size_rank <= 5 and target_state.size_rank >= 0 and target_state.size_rank
         <= 5)))
       error: Unarmed Strike requires bounded canonical creature sizes.
-    - condition: distance <= 5
-      error: The Unarmed Strike target must be within 5 feet. Check input 'distance'.
     - condition: _actor_state_id != _target_state_id
       error: A creature cannot target itself with this Unarmed Strike.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -50940,6 +50938,17 @@ tools:
         in target_state.saving_throw_modifiers)
       error: The target needs an authoritative modifier for its chosen saving throw; unknown is not zero.
     effects:
+    - condition: distance > 5
+      on_true:
+      - call: describe_srd_attack_routes
+        params:
+          actor_state: '{_actor_state_id}'
+          distance: '{distance}'
+        export_context:
+          _attack_routes: _attack_routes
+    - require:
+        condition: distance <= 5
+        error: The Unarmed Strike target must be within 5 feet. {_attack_routes}
     - condition: request_after_hit_smite == true
       on_true:
       - require:
@@ -51210,7 +51219,7 @@ tools:
     - param_target_save_ability_c8a8f574100d192c
     - param_target_forego_save_8871a66622e04b42
     - param_hand_free_76c2f4f942f46b5e
-    - param_distance_243f41c5ac27a1e7
+    - param_distance_2ab79b09121c4554
     - param_advantage_179f1d21dba1a0aa
     - param_disadvantage_fe58ae9892929990
     - param_actor_can_see_target_6c7087194082c09b
@@ -54758,12 +54767,21 @@ tools:
           == 'ranged' and attack_mode == 'ranged') or ('thrown' in _equipped_weapon_info.properties and
           attack_mode == 'thrown')
         error: The selected attack mode is not available for this weapon. Check input 'attack_mode'.
+    - condition: attack_distance > _equipped_weapon_info.long_range or (attack_mode == 'melee'
+        and attack_distance > _equipped_weapon_info.normal_range)
+      on_true:
+      - call: describe_srd_attack_routes
+        params:
+          actor_state: '{_actor_state_id}'
+          distance: '{attack_distance}'
+        export_context:
+          _attack_routes: _attack_routes
     - require:
         condition: attack_distance <= _equipped_weapon_info.long_range
-        error: The target is beyond the weapon's long range. Check input 'attack_distance'.
+        error: The target is beyond the weapon's long range. {_attack_routes}
     - require:
         condition: attack_mode != 'melee' or attack_distance <= _equipped_weapon_info.normal_range
-        error: The target is beyond this melee weapon's reach. Check input 'attack_distance'.
+        error: The target is beyond this melee weapon's reach. {_attack_routes}
     - require:
         condition: not ('two_handed' in _equipped_weapon_info.properties) or _equipped_two_handed == true
         error: This weapon requires two hands.
@@ -54820,12 +54838,23 @@ tools:
         _scene_same_plane: _scene_same_plane
         _scene_line_of_sight: _scene_line_of_sight
         _scene_can_see: _scene_can_see
+    - condition: not (_scene_same_plane == true and _scene_line_of_sight == true and ((attack_mode == 'melee'
+          and (('reach' in _equipped_weapon_info.properties and _scene_distance <= actor_state.melee_reach
+          + 5) or ('reach' not in _equipped_weapon_info.properties and _scene_distance <= actor_state.melee_reach)))
+          or (attack_mode != 'melee' and _scene_distance <= _equipped_weapon_info.long_range)))
+      on_true:
+      - call: describe_srd_attack_routes
+        params:
+          actor_state: '{_actor_state_id}'
+          distance: '{_scene_distance}'
+        export_context:
+          _attack_routes: _attack_routes
     - require:
         condition: _scene_same_plane == true and _scene_line_of_sight == true and ((attack_mode == 'melee'
           and (('reach' in _equipped_weapon_info.properties and _scene_distance <= actor_state.melee_reach
           + 5) or ('reach' not in _equipped_weapon_info.properties and _scene_distance <= actor_state.melee_reach)))
           or (attack_mode != 'melee' and _scene_distance <= _equipped_weapon_info.long_range))
-        error: The actual weapon target is beyond range or lacks a clear path on this plane.
+        error: The actual weapon target is beyond range or lacks a clear path on this plane. {_attack_routes}
     - set:
         field: _lite_weapon_distance
         value: _scene_distance
@@ -94923,12 +94952,21 @@ tools:
           == 'ranged' and attack_mode == 'ranged') or ('thrown' in _equipped_weapon_info.properties and
           attack_mode == 'thrown')
         error: The selected attack mode is not available for this weapon. Check input 'attack_mode'.
+    - condition: attack_distance > _equipped_weapon_info.long_range or (attack_mode == 'melee'
+        and attack_distance > _equipped_weapon_info.normal_range)
+      on_true:
+      - call: describe_srd_attack_routes
+        params:
+          actor_state: '{_actor_state_id}'
+          distance: '{attack_distance}'
+        export_context:
+          _attack_routes: _attack_routes
     - require:
         condition: attack_distance <= _equipped_weapon_info.long_range
-        error: The target is beyond the weapon's long range. Check input 'attack_distance'.
+        error: The target is beyond the weapon's long range. {_attack_routes}
     - require:
         condition: attack_mode != 'melee' or attack_distance <= _equipped_weapon_info.normal_range
-        error: The target is beyond this melee weapon's reach. Check input 'attack_distance'.
+        error: The target is beyond this melee weapon's reach. {_attack_routes}
     - require:
         condition: not ('two_handed' in _equipped_weapon_info.properties) or _equipped_two_handed == true
         error: This weapon requires two hands.
@@ -303225,12 +303263,21 @@ tools:
           == 'ranged' and attack_mode == 'ranged') or ('thrown' in _equipped_weapon_info.properties and
           attack_mode == 'thrown')
         error: The selected attack mode is not available for this weapon.
+    - condition: attack_distance > _equipped_weapon_info.long_range or (attack_mode == 'melee'
+        and attack_distance > _equipped_weapon_info.normal_range)
+      on_true:
+      - call: describe_srd_attack_routes
+        params:
+          actor_state: '{_actor_state_id}'
+          distance: '{attack_distance}'
+        export_context:
+          _attack_routes: _attack_routes
     - require:
         condition: attack_distance <= _equipped_weapon_info.long_range
-        error: The target is beyond the weapon's long range.
+        error: The target is beyond the weapon's long range. {_attack_routes}
     - require:
         condition: attack_mode != 'melee' or attack_distance <= _equipped_weapon_info.normal_range
-        error: The target is beyond this melee weapon's reach.
+        error: The target is beyond this melee weapon's reach. {_attack_routes}
     - require:
         condition: not ('two_handed' in _equipped_weapon_info.properties) or _equipped_two_handed == true
         error: This weapon requires two hands.
@@ -303284,12 +303331,23 @@ tools:
         _scene_same_plane: _scene_same_plane
         _scene_line_of_sight: _scene_line_of_sight
         _scene_can_see: _scene_can_see
+    - condition: not (_scene_same_plane == true and _scene_line_of_sight == true and ((attack_mode == 'melee'
+          and (('reach' in _equipped_weapon_info.properties and _scene_distance <= actor_state.melee_reach
+          + 5) or ('reach' not in _equipped_weapon_info.properties and _scene_distance <= actor_state.melee_reach)))
+          or (attack_mode != 'melee' and _scene_distance <= _equipped_weapon_info.long_range)))
+      on_true:
+      - call: describe_srd_attack_routes
+        params:
+          actor_state: '{_actor_state_id}'
+          distance: '{_scene_distance}'
+        export_context:
+          _attack_routes: _attack_routes
     - require:
         condition: _scene_same_plane == true and _scene_line_of_sight == true and ((attack_mode == 'melee'
           and (('reach' in _equipped_weapon_info.properties and _scene_distance <= actor_state.melee_reach
           + 5) or ('reach' not in _equipped_weapon_info.properties and _scene_distance <= actor_state.melee_reach)))
           or (attack_mode != 'melee' and _scene_distance <= _equipped_weapon_info.long_range))
-        error: The actual weapon target is beyond range or lacks a clear path on this plane.
+        error: The actual weapon target is beyond range or lacks a clear path on this plane. {_attack_routes}
     - set:
         field: _lite_weapon_distance
         value: _scene_distance
@@ -363984,6 +364042,194 @@ tools:
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
+  describe_srd_attack_routes:
+    description: For a refusal, what would reach a target this far away, in a few words. The distance,
+      melee reach and movement left, each prepared weapon with its modes, and the Unarmed Strike.
+    effects:
+    - set:
+        field: _routes_reach
+        value: 5
+    - condition: actor_state.melee_reach != null
+      on_true:
+      - set:
+          field: _routes_reach
+          value: actor_state.melee_reach
+    - set:
+        field: _routes_movement
+        value: 0
+    - condition: combat.turn_active == true and combat.movement_remaining != null
+      on_true:
+      - set:
+          field: _routes_movement
+          value: combat.movement_remaining
+    - set:
+        field: _routes_active_set
+        value: ''''''
+    - set:
+        field: _routes_other_set
+        value: ''''''
+    - condition: actor_state.weapon_sets != null and actor_state.weapon_sets.active_set == 'melee'
+      on_true:
+      - set:
+          field: _routes_active_set
+          value: '''melee'''
+      - set:
+          field: _routes_other_set
+          value: '''ranged'''
+    - condition: actor_state.weapon_sets != null and actor_state.weapon_sets.active_set == 'ranged'
+      on_true:
+      - set:
+          field: _routes_active_set
+          value: '''ranged'''
+      - set:
+          field: _routes_other_set
+          value: '''melee'''
+    - set:
+        field: _routes_held_main
+        value: ''''''
+    - condition: _routes_active_set != '' and actor_state.weapon_sets[_routes_active_set] != null and actor_state.weapon_sets[_routes_active_set].main_hand
+        != null
+      on_true:
+      - set:
+          field: _routes_held_main
+          value: actor_state.weapon_sets[_routes_active_set].main_hand
+    - set:
+        field: _routes_held_off
+        value: ''''''
+    - condition: _routes_active_set != '' and actor_state.weapon_sets[_routes_active_set] != null and actor_state.weapon_sets[_routes_active_set].off_hand
+        != null
+      on_true:
+      - set:
+          field: _routes_held_off
+          value: actor_state.weapon_sets[_routes_active_set].off_hand
+    - set:
+        field: _routes_spare_main
+        value: ''''''
+    - condition: _routes_other_set != '' and actor_state.weapon_sets[_routes_other_set] != null and actor_state.weapon_sets[_routes_other_set].main_hand
+        != null
+      on_true:
+      - set:
+          field: _routes_spare_main
+          value: actor_state.weapon_sets[_routes_other_set].main_hand
+    - set:
+        field: _routes_spare_off
+        value: ''''''
+    - condition: _routes_other_set != '' and actor_state.weapon_sets[_routes_other_set] != null and actor_state.weapon_sets[_routes_other_set].off_hand
+        != null
+      on_true:
+      - set:
+          field: _routes_spare_off
+          value: actor_state.weapon_sets[_routes_other_set].off_hand
+    - call: describe_srd_weapon_pair
+      params:
+        main_hand: '{_routes_held_main}'
+        off_hand: '{_routes_held_off}'
+        reach: '{_routes_reach}'
+      export_context:
+        _routes_held: _pair_text
+    - call: describe_srd_weapon_pair
+      params:
+        main_hand: '{_routes_spare_main}'
+        off_hand: '{_routes_spare_off}'
+        reach: '{_routes_reach}'
+      export_context:
+        _routes_spare: _pair_text
+    - set:
+        field: _routes_in_hand
+        value: '''nothing'''
+    - condition: _routes_held != ''
+      on_true:
+      - set:
+          field: _routes_in_hand
+          value: _routes_held
+    - set:
+        field: _routes_switch
+        value: ''''''
+    - condition: _routes_spare != ''
+      on_true:
+      - set:
+          field: _routes_switch
+          value: ''' Other prepared set: '' + _routes_spare + ''.'''
+    - set:
+        field: _attack_routes
+        value: '''Target '' + text(floor(distance + 0.5)) + '' ft away; melee reach '' + text(_routes_reach)
+          + '' ft; '' + text(_routes_movement) + '' ft of movement left. In hand: '' + _routes_in_hand
+          + ''.'' + _routes_switch + '' Unarmed Strike: melee reach. Move within reach first if the movement
+          covers it, then attack; otherwise use a mode that reaches from here.'''
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: distance
+      type: number
+  describe_srd_weapon_pair:
+    description: A prepared pair's weapons with their attack modes, such as "dagger (melee or thrown 20/60
+      ft)"; empty for no weapon.
+    effects:
+    - set:
+        field: _pair_text
+        value: ''''''
+    - set:
+        field: _pair_weapons
+        value: []
+    - condition: main_hand in definitions.weapons
+      on_true:
+      - list_push:
+          list: _pair_weapons
+          value: main_hand
+    - condition: off_hand in definitions.weapons and off_hand != main_hand
+      on_true:
+      - list_push:
+          list: _pair_weapons
+          value: off_hand
+    - for_each:
+        collection: _pair_weapons
+        as: _pair_weapon
+        do:
+        - set:
+            field: _pair_info
+            value: definitions.weapons[_pair_weapon]
+        - set:
+            field: _pair_throw
+            value: ''' '' + text(_pair_info.normal_range) + ''/'' + text(_pair_info.long_range) + '' ft'''
+        - set:
+            field: _pair_modes
+            value: '''ranged'' + _pair_throw'
+        - condition: _pair_info.kind == 'ranged' and 'thrown' in _pair_info.properties
+          on_true:
+          - set:
+              field: _pair_modes
+              value: '''thrown'' + _pair_throw'
+        - condition: _pair_info.kind == 'melee'
+          on_true:
+          - set:
+              field: _pair_modes
+              value: '''melee'''
+          - condition: '''reach'' in _pair_info.properties'
+            on_true:
+            - set:
+                field: _pair_modes
+                value: '''melee '' + text(reach + 5) + '' ft'''
+          - condition: '''thrown'' in _pair_info.properties'
+            on_true:
+            - set:
+                field: _pair_modes
+                value: _pair_modes + ' or thrown' + _pair_throw
+        - condition: _pair_text != ''
+          on_true:
+          - set:
+              field: _pair_text
+              value: _pair_text + ', '
+        - set:
+            field: _pair_text
+            value: _pair_text + _pair_weapon + ' (' + _pair_modes + ')'
+    parameters:
+    - name: main_hand
+      type: string
+      required: false
+    - name: off_hand
+      type: string
+      required: false
+    - name: reach
+      type: number
   derive_srd_equipped_weapon:
     description: Derive the selected actual weapon and both-hand use from saved equipment, never model
       grip flags.
@@ -363994,7 +364240,7 @@ tools:
         error: Select a weapon from the actual carried inventory; an uncarried weapon cannot attack.
     - require:
         condition: actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null
-        error: No active weapon is selected. Choose a prepared main-hand weapon before attacking.
+        error: Nothing is in hand to attack with. An attack with no weapon is an Unarmed Strike (resolve_unarmed_strike); or switch to a prepared set that holds a weapon (activate_srd_weapon_set).
     - set:
         field: _weapon_active_set
         value: actor_state.weapon_sets.active_set
@@ -364048,7 +364294,10 @@ tools:
             field: _weapon_selected_copy
             value: _weapon_active_copies.off_hand
     - require:
-        condition: _weapon_selected != null and _weapon_selected in definitions.weapons
+        condition: _weapon_selected != null
+        error: Nothing is in hand to attack with. An attack with no weapon is an Unarmed Strike (resolve_unarmed_strike); or switch to a prepared set that holds a weapon (activate_srd_weapon_set).
+    - require:
+        condition: _weapon_selected in definitions.weapons
         error: Select an actual prepared weapon for this attack.
     - require:
         condition: requested_weapon == null or requested_weapon == "" or requested_weapon == _weapon_selected

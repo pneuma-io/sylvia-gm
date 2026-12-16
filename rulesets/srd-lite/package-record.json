@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "1f7677c37b83dc42fa6b49dd463fb469f778f9ca6b96c28745921a2bea74b7cf",
+  "content_sha256": "686aa3b2d9138b07cf3dc03045974a0c6069cf07cfb473e8a1dbc4bb2206caeb",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -192,9 +192,9 @@
       "sha256": "8e37fe6849cba840973210f9aecb65a2fd537fdcc37674d7c15df2eb6cc6d8bc"
     },
     {
-      "bytes": 26299,
+      "bytes": 26591,
       "path": "prompts/gm-operating-guide.md",
-      "sha256": "92417a53700d1858d9f74319db95a7b2069b317d9ada6956e12e1cc63436bb1a"
+      "sha256": "1b1dfa2346ec48fc8ab02f3762c0f6bc03eb390567b1c95c17e6c3ea65d6ebd2"
     },
     {
       "bytes": 753326,
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14734506,
+      "bytes": 14744025,
       "path": "runtime/ruleset.yaml",
-      "sha256": "0bdaed43c1503294c8525534aaf46a145111ac149d516a48ffe065bd527bf402"
+      "sha256": "a22db381ca31d6e3fcb361503d16bb3ae31fbaf16683835de8ce897557fd7cab"
     },
     {
       "bytes": 59661,
@@ -53067,7 +53067,7 @@
             "x-sylvia-gm-role": "ruling"
           },
           "distance": {
-            "maximum": 5,
+            "maximum": 100000,
             "minimum": 0,
             "type": "integer",
             "x-sylvia-gm-fact": {

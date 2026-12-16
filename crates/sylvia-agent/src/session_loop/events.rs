@@ -106,16 +106,31 @@ pub fn mechanics_rejection_feedback(code: &str, reason: &str, details: &Mechanic
     if !details.derived_facts.is_empty() {
         feedback.insert("derived_facts".into(), Json::Array(details.derived_facts.clone()));
     }
-    feedback.insert(
-        "instruction".into(),
+    let instruction = if decided_by_measurement(details) {
+        MEASURED_REFUSAL_INSTRUCTION.to_owned()
+    } else {
         format!(
             "Use {correction_source} and the current tool schemas to correct every declared field. If this \
              operation cannot represent the intended action, choose a different currently exposed operation that \
              can. Do not repeat an identical rejected call."
         )
-        .into(),
-    );
+    };
+    feedback.insert("instruction".into(), instruction.into());
     feedback
+}
+
+/// For a refusal that no argument can fix and that Sylvia measured for: the measured values
+/// stand, and the declared action is carried out by the route the refusal names.
+const MEASURED_REFUSAL_INSTRUCTION: &str = "derived_facts are values Sylvia measured, not arguments to \
+     correct. If the declared action can still be carried out, do it now by the route the refusal names, \
+     using the currently exposed operations; ask the player only if the routes differ in a way they would \
+     care about. Do not repeat an identical rejected call.";
+
+/// Whether no field is left to correct and Sylvia measured something for the call.
+fn decided_by_measurement(details: &MechanicsDetails) -> bool {
+    details.field_paths.is_empty()
+        && details.validation_issues.is_empty()
+        && details.derived_facts.iter().any(|fact| fact.get("value").is_some_and(|value| !value.is_null()))
 }
 
 /// One event a provider turn streams to the session loop.
@@ -221,5 +236,22 @@ mod tests {
             &MechanicsDetails::default(),
         );
         assert!(plain.get("derived_facts").is_none());
+    }
+
+    /// A refusal decided by a measured value tells the GM to take the route the refusal names;
+    /// one with a field to correct keeps the correction instruction.
+    #[test]
+    fn a_measured_refusal_points_to_the_route() {
+        let fact = json!({"input": "attack_distance", "value": 35, "source": "map"});
+        let measured = MechanicsDetails { derived_facts: vec![fact.clone()], ..Default::default() };
+        let feedback = mechanics_rejection_feedback("ruleset_precondition_failed", "Out of reach.", &measured);
+        assert!(feedback["instruction"].as_str().unwrap().contains("by the route the refusal names"));
+        let correctable = MechanicsDetails {
+            derived_facts: vec![fact],
+            field_paths: vec!["attack_mode".into()],
+            ..Default::default()
+        };
+        let feedback = mechanics_rejection_feedback("ruleset_precondition_failed", "Wrong mode.", &correctable);
+        assert!(feedback["instruction"].as_str().unwrap().starts_with("Use the refusal reasons"));
     }
 }

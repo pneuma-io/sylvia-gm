@@ -3817,3 +3817,134 @@ fn a_refused_batch_after_words_sends_no_line() {
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// The player bard declares an attack on a wolf 35 ft away, beyond her dagger's reach; `state`
+/// is her saved state. The GM's `replies` follow the fight's start, all on that one player
+/// message, so the turn moves on without the player saying it again.
+fn bard_attacks_out_of_reach(id: &str, state: J, replies: Vec<J>, rolls: Vec<J>, expect: J) -> JsonMap {
+    let (bard, _) = rift_member(0, "neri", None);
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    let mut all_replies = vec![
+        wolf(),
+        tool("start_combat_encounter_entities", json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [35.0, 0.0, 0.0], "beast")])]})),
+    ];
+    all_replies.extend(replies);
+    all_replies.push(ends_the_fight());
+    all_replies.push(json!({"kind": "narration", "text": "Neri closes on the wolf."}));
+    play(json!({
+        "id": id, "description": "The bard attacks a wolf out of her reach.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": state}}],
+        "participants": [bard], "rolls": all_rolls,
+        "steps": [{"kind": "gm_turn", "message": "I attack the nearest enemy.", "replies": all_replies,
+                   "expect": expect}]
+    }))
+}
+
+/// The bard's attack on the wolf with `tool`: her dagger in `mode`.
+fn bard_dagger_attack(tool_name: &str, mode: &str, disadvantage: bool) -> J {
+    tool(tool_name, json!({
+        "actor": "neri", "target": "wolf-1", "attack_sequence": "primary", "use_graze_on_miss": false,
+        "attack_mode": mode, "attack_ability": "dexterity", "mounted": false,
+        "circumstantial_modifier": 0, "advantage": false, "disadvantage": disadvantage,
+        "target_is_charmer": false, "fear_source_in_sight": false}))
+}
+
+/// The bard's damaging Unarmed Strike on the wolf.
+fn bard_strikes_unarmed() -> J {
+    tool("resolve_unarmed_strike", json!({
+        "actor": "neri", "actor_state": "neri", "target_state": "wolf-1", "effect": "damage",
+        "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false,
+        "fear_source_in_sight": false}))
+}
+
+const OUT_OF_REACH_ROUTES: &str = "Target 35 ft away; melee reach 5 ft; 30 ft of movement left. In hand: \
+     dagger (melee or thrown 20/60 ft). Unarmed Strike: melee reach. Move within reach first if the movement \
+     covers it, then attack; otherwise use a mode that reaches from here.";
+
+const MEASURED_REFUSAL: &str = "derived_facts are values Sylvia measured, not arguments to correct. If the \
+     declared action can still be carried out, do it now by the route the refusal names, using the currently \
+     exposed operations; ask the player only if the routes differ in a way they would care about. Do not repeat \
+     an identical rejected call.";
+
+/// A melee attack on a target out of reach is refused with what would reach it: the distance,
+/// the movement left and the dagger's modes. Nothing in the refusal is a field to correct, and the
+/// GM is told to take the route. Moving within reach, the same attack then resolves on the same
+/// player message.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_out_of_reach_attack_names_the_routes_and_moving_in_resolves_it() {
+    let (_, state) = rift_member(0, "neri", None);
+    let result = bard_attacks_out_of_reach(
+        "out-of-reach-moves-in",
+        state,
+        vec![bard_dagger_attack("resolve_combat_attack", "melee", false), bard_moves_to(30.0),
+             bard_dagger_attack("resolve_combat_attack", "melee", false)],
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "reason"],
+             "equals": format!("The target is beyond this melee weapon's reach. {OUT_OF_REACH_ROUTES}")},
+            {"subject": "tool_results", "path": [2, "result", "validation", "field_paths"], "equals": []},
+            {"subject": "tool_results", "path": [2, "result", "instruction"], "equals": MEASURED_REFUSAL},
+            {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The attack that begins a reaction window names the same routes, and the dagger thrown from
+/// where she stands (beyond its 20 ft normal range, so at Disadvantage) resolves it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_out_of_reach_attack_resolves_as_a_throw() {
+    let (_, state) = rift_member(0, "neri", None);
+    let result = bard_attacks_out_of_reach(
+        "out-of-reach-throws",
+        state,
+        vec![bard_dagger_attack("begin_srd_character_attack", "melee", false),
+             bard_dagger_attack("resolve_combat_attack", "thrown", true)],
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 12}), json!({"sides": 4, "value": 3})],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "reason"],
+             "equals": format!("The target is beyond this melee weapon's reach. {OUT_OF_REACH_ROUTES}")},
+            {"subject": "tool_results", "path": [2, "result", "validation", "field_paths"], "equals": []},
+            {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// With nothing in hand, the attack's refusal names the Unarmed Strike; the Unarmed Strike from
+/// 35 ft names the routes; moving within reach, it resolves on the same player message.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_empty_handed_attack_becomes_an_unarmed_strike() {
+    let (_, mut state) = rift_member(0, "neri", None);
+    state["weapon_sets"]["melee"]["main_hand"] = J::Null;
+    let result = bard_attacks_out_of_reach(
+        "out-of-reach-unarmed",
+        state,
+        vec![bard_dagger_attack("resolve_combat_attack", "melee", false), bard_strikes_unarmed(),
+             bard_moves_to(30.0), bard_strikes_unarmed()],
+        vec![json!({"sides": 20, "value": 15})],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "reason"],
+             "equals": "Nothing is in hand to attack with. An attack with no weapon is an Unarmed Strike \
+                        (resolve_unarmed_strike); or switch to a prepared set that holds a weapon \
+                        (activate_srd_weapon_set)."},
+            {"subject": "tool_results", "path": [3, "result", "reason"],
+             "equals": "The Unarmed Strike target must be within 5 feet. Target 35 ft away; melee reach 5 ft; \
+                        30 ft of movement left. In hand: nothing. Unarmed Strike: melee reach. Move within reach \
+                        first if the movement covers it, then attack; otherwise use a mode that reaches from here."},
+            {"subject": "tool_results", "path": [3, "result", "validation", "field_paths"], "equals": []},
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
