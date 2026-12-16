@@ -932,7 +932,25 @@
               ? 'action'
               : 'none';
     const slot = typeof selection?.slot === 'string' && !/^cantrips?$/i.test(selection.slot) ? selection.slot : null;
+    // A spell spends what its casting time does: a bonus-action spell leaves the action free.
+    const spell = typeof selection?.spell === 'string' ? selection.spell : '';
+    if (typeof declared !== 'string' && spell && /cast/.test(intent)) {
+      const time = spellCastingTime(spell);
+      if (time === 'bonus_action' || time === 'reaction') return { economy: time, slot };
+    }
     return { economy, slot };
+  }
+  // A spell's casting time as the Ruleset's panels give it; a spell they don't list takes an action.
+  /** @param {string} spell */
+  function spellCastingTime(spell) {
+    const times = (state.panelProjection?.surfaces || []).find(
+      (/** @type {JsonRecord} */ item) =>
+        item?.data?.spell_casting_times &&
+        typeof item.data.spell_casting_times === 'object' &&
+        !Array.isArray(item.data.spell_casting_times),
+    )?.data.spell_casting_times;
+    const time = times?.[spell];
+    return typeof time === 'string' ? time : 'action';
   }
   const ECONOMY_NAMES = /** @type {Record<string, string>} */ ({
     action: 'action',

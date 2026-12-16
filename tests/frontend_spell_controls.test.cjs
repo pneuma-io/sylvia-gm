@@ -259,6 +259,23 @@ test('a step already queued for the creature turns off what needs the same actio
   assert.equal(api.panelActionBlockedReason(map, walk), '');
 });
 
+test('a spell spends what its casting time does: a queued bonus-action spell leaves the action free', () => {
+  const { api, map, cast, sheet } = setup({ queueing: true });
+  sheet.data.spell_casting_times = { healing_word: 'bonus_action', vicious_mockery: 'action' };
+  Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
+  const card = (/** @type {string} */ spell, /** @type {string} */ slot) =>
+    api.spellCardBlockedReason(map, cast, 'hero', { spell, slot }, sheet.data.entities.hero);
+  api.state.actionSequence = queue([step('one', map.id, 'cast', { spell: 'vicious_mockery', slot: 'cantrip' })]);
+  assert.equal(card('vicious_mockery', 'cantrip'), 'Your action is already queued (Cast Vicious Mockery).');
+  assert.equal(card('healing_word', 'spell_slot_1'), '');
+  api.state.actionSequence = queue([step('two', map.id, 'cast', { spell: 'healing_word', slot: 'spell_slot_1' })]);
+  assert.equal(card('healing_word', 'spell_slot_1'), 'Your bonus action is already queued (Cast Healing Word).');
+  assert.equal(card('vicious_mockery', 'cantrip'), '');
+  // A spell the panels don't list takes an action.
+  delete sheet.data.spell_casting_times;
+  assert.equal(card('vicious_mockery', 'cantrip'), 'Your action is already queued (Cast Healing Word).');
+});
+
 test('move, then attack: a queued move leaves the attack open; a queued turn end closes everything', () => {
   const { api, map } = setup({ queueing: true });
   const melee = map.actions.find((/** @type {any} */ a) => a.id === 'attack-melee-strength');
