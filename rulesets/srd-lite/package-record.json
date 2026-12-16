@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "a5728c041535164e9b0b8d37fbe2d7721a495d3a9e9aa0df43caf04fecb76728",
+  "content_sha256": "8b08af03d626de8ef45188f471e2972686e595bc1f8e1a159ab8b1678f951298",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -107,9 +107,9 @@
       "sha256": "b187be2db7ca92e9197cc49765132be100e7f03f8ee3f0d57b1b00ba69ddced1"
     },
     {
-      "bytes": 12165,
+      "bytes": 12203,
       "path": "content/content-declarations.json",
-      "sha256": "979038da43ac5677de94cba00e8bdfaed50e706573ce8fb1048628ecb18d92e2"
+      "sha256": "5601d9c08cd79bd9edfccebbf9e34cdbc4c712be1ef43e943b55120a110d15fa"
     },
     {
       "bytes": 122286,
@@ -192,9 +192,9 @@
       "sha256": "8e37fe6849cba840973210f9aecb65a2fd537fdcc37674d7c15df2eb6cc6d8bc"
     },
     {
-      "bytes": 26783,
+      "bytes": 27431,
       "path": "prompts/gm-operating-guide.md",
-      "sha256": "c32ad41b1aec916dc1bff843d4eb2eab84973ec1c5f01cf3f627f83102228093"
+      "sha256": "6eeb8169bb98491765366f9bf3591b3bf75d8bc2b49d367659b8ac26fb9cc84e"
     },
     {
       "bytes": 753326,
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14758695,
+      "bytes": 14787597,
       "path": "runtime/ruleset.yaml",
-      "sha256": "dd56996b90fde1aef5df40d0ef1d37646c59379da4a2f6cb5bb45029eb078221"
+      "sha256": "fecf4aa8eb2bce0138deb0d69edc9a184fe9c273cb559ea0c27566dc5f5f86a7"
     },
     {
       "bytes": 59661,
@@ -53286,6 +53286,8 @@
               "focus_point",
               "hit_die",
               "indomitable",
+              "lay_on_hands",
+              "rage",
               "second_wind",
               "wholeness_of_body",
               "spell_slot_1",
@@ -53975,6 +53977,8 @@
               "focus_point",
               "hit_die",
               "indomitable",
+              "lay_on_hands",
+              "rage",
               "second_wind",
               "wholeness_of_body",
               "spell_slot_1",
@@ -56229,6 +56233,118 @@
         }
       },
       "name": "use_srd_second_wind",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.resources",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "type": "string",
+            "x-sylvia-gm-model-required": true,
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "time_stop_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          }
+        },
+        "required": [],
+        "type": "object",
+        "x-sylvia-gm-exposure": {
+          "any_of": [
+            {
+              "entity_field": "resources.rage",
+              "op": "not_null"
+            }
+          ]
+        }
+      },
+      "name": "use_srd_rage",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.resources",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "type": "string",
+            "x-sylvia-gm-model-required": true,
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "cure_poison": {
+            "description": "Spend 5 Hit Points from the pool to remove the Poisoned condition; they don't also restore Hit Points.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "choice"
+          },
+          "healing": {
+            "description": "Hit Points to restore from the pool, up to what is left in it.",
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "target_state": {
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "time_stop_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          }
+        },
+        "required": [
+          "target_state"
+        ],
+        "type": "object",
+        "x-sylvia-gm-exposure": {
+          "any_of": [
+            {
+              "entity_field": "resources.lay_on_hands",
+              "op": "not_null"
+            }
+          ]
+        }
+      },
+      "name": "use_srd_lay_on_hands",
       "state_predicates": [],
       "turn_statuses": [
         "open"

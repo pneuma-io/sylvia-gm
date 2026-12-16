@@ -155,6 +155,8 @@ fn every_tool_a_player_uses_on_their_turn_is_offered_on_it() {
     };
     let mut players: Vec<String> = [
         "use_srd_second_wind",
+        "use_srd_rage",
+        "use_srd_lay_on_hands",
         "use_srd_action_surge",
         "use_monk_wholeness_of_body",
         "use_srd_dragon_breath",

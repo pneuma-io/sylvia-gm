@@ -23,13 +23,13 @@ Inputs the host fills are counted, not listed.
 
 ## Summary
 
-188 public tools. Model-visible inputs, each spell's own inputs included:
+190 public tools. Model-visible inputs, each spell's own inputs included:
 
 | After | Inputs |
 |---|---|
 | theatre of the mind only | 292 |
 | derived when saved | 16 |
-| always (caller) | 2420 |
+| always (caller) | 2425 |
 | always (GM rules) | 944 |
 
 ## Tools
@@ -3082,6 +3082,17 @@ Inputs the host fills are counted, not listed.
 
 1 more filled by the host and never shown to the model.
 
+### `use_srd_lay_on_hands`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `actor` | required | always (caller) | C2 |
+| `cure_poison` | optional | always (caller) | C1 |
+| `healing` | optional | always (caller) | C1 |
+| `target_state` | required | always (caller) | C2 |
+
+3 more filled by the host and never shown to the model.
+
 ### `use_srd_native_mummy_glare`
 
 | Input | Today | After | Why |
@@ -3103,6 +3114,14 @@ Inputs the host fills are counted, not listed.
 | `use_multiattack` | optional | always (caller) | C1 |
 
 1 more filled by the host and never shown to the model.
+
+### `use_srd_rage`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `actor` | required | always (caller) | C2 |
+
+2 more filled by the host and never shown to the model.
 
 ### `use_srd_second_wind`
 

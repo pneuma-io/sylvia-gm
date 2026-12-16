@@ -10,7 +10,9 @@ use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
 use sylvia_agent::builder::ruleset_tests::{run_scenario, run_scenario_with};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
-use sylvia_app::initial_character_state::verify_initial_character_state;
+use sylvia_app::initial_character_state::{
+    materialize_initial_character_state, verify_initial_character_state,
+};
 use sylvia_base::JsonMap;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
@@ -4218,6 +4220,297 @@ fn the_player_dashes_on_her_turn() {
             {"subject": "state", "path": [COMBAT, "movement_remaining"], "equals": 60},
             {"subject": "state", "path": [COMBAT, "action_available"], "equals": false}
         ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A starter character from `app-data/campaign/srd-starters.json` as `id`, played by the player;
+/// the Ruleset calculates its derived fields, as the Builder does.
+fn starter(kind: &str, id: &str) -> (J, J) {
+    let starters = read_json("app-data/campaign/srd-starters.json");
+    let character = starters.as_array().unwrap().iter().find(|c| c["id"] == kind).unwrap();
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let declaration = &record["participant_artifacts"][0];
+    let mut data = character["participant"].as_object().unwrap().clone();
+    data.insert("party_role".into(), J::from("player_character"));
+    let calculations: Vec<J> = declaration["initial_state_calculations"].as_array().unwrap().clone();
+    let state = materialize_initial_character_state(
+        &J::Object(data.clone()),
+        character["entity_state"].as_object().unwrap(),
+        declaration["entity_state_schema"].as_object().unwrap(),
+        &calculations,
+        declaration.get("initial_state_validation"),
+        character.get("setting_data"),
+    )
+    .unwrap();
+    let participant =
+        json!({"id": id, "kind": declaration["kind"], "schema_id": declaration["schema_id"], "data": data});
+    (participant, J::Object(state))
+}
+
+fn mara(path: &[&str], equals: J) -> J {
+    let mut full = vec![json!(ENTITIES), json!("mara")];
+    full.extend(path.iter().map(|part| json!(part)));
+    json!({"subject": "state", "path": full, "equals": equals})
+}
+
+fn tess(path: &[&str], equals: J) -> J {
+    let mut full = vec![json!(ENTITIES), json!("tess")];
+    full.extend(path.iter().map(|part| json!(part)));
+    json!({"subject": "state", "path": full, "equals": equals})
+}
+
+fn rage() -> J {
+    tool("use_srd_rage", json!({"actor": "mara"}))
+}
+
+/// Mara's greataxe swing at the wolf beside her: Strength, two-handed.
+fn mara_swings() -> J {
+    tool(
+        "resolve_combat_attack",
+        json!({
+        "actor": "mara", "target": "wolf-1", "weapon": "greataxe", "attack_sequence": "primary",
+        "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength",
+        "circumstantial_modifier": 0, "advantage": false, "disadvantage": false,
+        "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}),
+    )
+}
+
+/// Mara Flint, the starter Barbarian (level 1, Strength 17), against the sturdy wolf 5 ft away,
+/// her turn first. The first step's replies start the fight.
+fn barbarian_fight(id: &str, mara_state: impl FnOnce(&mut J), mut steps: Vec<J>, rolls: Vec<J>) -> JsonMap {
+    let (barbarian, mut state) = starter("barbarian", "mara");
+    mara_state(&mut state);
+    let start = [
+        sturdy_wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "mara", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("mara", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    steps[0]["replies"].as_array_mut().unwrap().splice(0..0, start);
+    let mut all_rolls = vec![d20(15), d20(5)];
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id, "description": "The starter barbarian fights a wolf.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"mara": state}}],
+        "participants": [barbarian], "rolls": all_rolls, "steps": steps
+    }))
+}
+
+fn step(message: &str, mut replies: Vec<J>, expect: J) -> J {
+    replies.push(json!({"kind": "narration", "text": "The fight goes on."}));
+    json!({"kind": "gm_turn", "message": message, "replies": replies, "expect": expect})
+}
+
+/// Rage: Mara spends a Bonus Action and a use, gains Resistance to Bludgeoning, Piercing and
+/// Slashing, and her Strength greataxe hit adds +2. 6 + 3 Strength + 2 Rage = 11.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn rage_adds_its_damage_and_resists_physical_damage() {
+    let result = barbarian_fight(
+        "rage-damage",
+        |_| {},
+        vec![step(
+            "I rage and cleave the wolf.",
+            vec![rage(), mara_swings()],
+            json!([
+                committed(2),
+                committed(3),
+                wolf_hp(29),
+                mara(&["rage_active"], json!(true)),
+                mara(&["resources", "rage"], json!(1)),
+                mara(&["bonus_action_available"], json!(false)),
+                mara(&["damage_resistances"], json!(["bludgeoning", "piercing", "slashing"]))
+            ]),
+        )],
+        vec![d20(14), json!({"sides": 12, "value": 6})],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The Rage lasts through the turn it starts and a turn with an attack roll, and ends at the end
+/// of a turn without one; its resistances go with it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn rage_lasts_while_she_attacks_and_ends_when_she_stops() {
+    let result = barbarian_fight(
+        "rage-duration",
+        |_| {},
+        vec![
+            step(
+                "I rage and swing at the wolf.",
+                vec![rage(), mara_swings(), ends_the_turn(), ends_the_turn()],
+                json!([mara(&["rage_active"], json!(true))]),
+            ),
+            step(
+                "I swing again.",
+                vec![mara_swings(), ends_the_turn(), ends_the_turn()],
+                json!([mara(&["rage_active"], json!(true))]),
+            ),
+            step(
+                "I hold back and watch it.",
+                vec![ends_the_turn(), ends_the_turn()],
+                json!([mara(&["rage_active"], json!(false)), mara(&["damage_resistances"], json!([]))]),
+            ),
+        ],
+        vec![d20(2), d20(3)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Outside a fight a Rage gives Advantage on a Strength check (both d20s roll, the higher kept; no
+/// Bonus Action is spent), and advancing time ends it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn rage_gives_strength_advantage_and_time_ends_it() {
+    let (barbarian, state) = starter("barbarian", "mara");
+    let result = play(json!({
+        "id": "rage-strength", "description": "The starter barbarian rages to force a gate.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"mara": state}}],
+        "participants": [barbarian], "rolls": [d20(3), d20(18)],
+        "steps": [
+            step("I rage and heave the gate open.", vec![
+                rage(),
+                tool("d20_test", json!({"actor": "mara", "actor_state": "mara", "kind": "ability_check",
+                                        "ability": "strength", "skill": "athletics", "target_number": 15,
+                                        "circumstantial_modifier": 0, "advantage": false,
+                                        "disadvantage": false}))],
+                json!([
+                    committed(0),
+                    committed(1),
+                    {"subject": "tool_results", "path": [1, "result", "result", "result_card", "details", 0, "value"],
+                     "equals": [18, 3]},
+                    mara(&["rage_active"], json!(true)),
+                    mara(&["resources", "rage"], json!(1))
+                ])),
+            step("We rest a minute.", vec![tool("advance_srd_lasting_time", json!({"elapsed_rounds": 10}))],
+                 json!([committed(0), mara(&["rage_active"], json!(false)), mara(&["damage_resistances"], json!([]))]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// With no Rage uses left, the GM's call is refused, naming why.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn rage_refuses_without_a_use_left() {
+    let result = barbarian_fight(
+        "rage-no-uses",
+        |state| state["resources"]["rage"] = json!(0),
+        vec![step(
+            "I rage.",
+            vec![rage()],
+            json!([{"subject": "tool_results", "path": [2, "result", "reason"],
+                    "equals": "The Barbarian has no Rage uses left. One comes back on a Short Rest and all on a Long Rest."},
+                   mara(&["resources", "rage"], json!(0))]),
+        )],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+fn lay_on_hands(arguments: J) -> J {
+    let mut all = json!({"actor": "tess", "target_state": "tess"});
+    for (key, value) in arguments.as_object().unwrap() {
+        all[key] = value.clone();
+    }
+    tool("use_srd_lay_on_hands", all)
+}
+
+/// Tess Rowan, the starter Paladin (level 1, a pool of 5), outside a fight.
+fn paladin_scene(id: &str, tess_state: impl FnOnce(&mut J), steps: Vec<J>, rolls: Vec<J>) -> JsonMap {
+    let (paladin, mut state) = starter("paladin", "tess");
+    tess_state(&mut state);
+    play(json!({
+        "id": id, "description": "The starter paladin tends wounds.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"tess": state}}],
+        "participants": [paladin], "rolls": rolls, "steps": steps
+    }))
+}
+
+/// Lay on Hands restores Hit Points from the pool: 4 of 5, leaving 1.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn lay_on_hands_heals_from_the_pool() {
+    let result = paladin_scene(
+        "lay-on-hands-heal",
+        |state| state["hp"] = json!(5),
+        vec![step(
+            "I lay hands on my own wounds.",
+            vec![lay_on_hands(json!({"healing": 4}))],
+            json!([committed(0), tess(&["hp"], json!(9)), tess(&["resources", "lay_on_hands"], json!(1))]),
+        )],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Curing poison costs 5 from the pool and restores no Hit Points; an empty pool then refuses.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn lay_on_hands_cures_poison_and_keeps_to_its_pool() {
+    let result = paladin_scene(
+        "lay-on-hands-poison",
+        |state| {
+            state["hp"] = json!(5);
+            state["conditions"] = json!(["poisoned"]);
+        },
+        vec![step(
+            "I purge the poison.",
+            vec![lay_on_hands(json!({"cure_poison": true})), lay_on_hands(json!({"healing": 1}))],
+            json!([
+                committed(0),
+                tess(&["conditions"], json!([])),
+                tess(&["hp"], json!(5)),
+                tess(&["resources", "lay_on_hands"], json!(0)),
+                {"subject": "tool_results", "path": [1, "result", "reason"], "equals":
+                 "The Lay on Hands pool doesn't hold that many Hit Points; its remaining Hit Points are in the \
+                  Paladin's resources (lay_on_hands). Check input 'healing'."}
+            ]),
+        )],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// In a fight on the map Lay on Hands is a touch: the wolf 30 ft away is refused; Tess's own
+/// wounds take her Bonus Action.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn lay_on_hands_is_a_touch_in_a_fight() {
+    let result = paladin_scene(
+        "lay-on-hands-touch",
+        |state| state["hp"] = json!(8),
+        vec![step(
+            "I lay hands on myself.",
+            vec![
+                sturdy_wolf(),
+                tool(
+                    "start_combat_encounter_entities",
+                    json!({
+                "first_actor": "tess", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("tess", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+                ),
+                lay_on_hands(json!({"target_state": "wolf-1", "healing": 1})),
+                lay_on_hands(json!({"healing": 2})),
+            ],
+            json!([
+                {"subject": "tool_results", "path": [2, "result", "reason"],
+                 "equals": "Lay on Hands is a touch; the creature must be within 5 feet. Check input 'target_state'."},
+                committed(3),
+                tess(&["hp"], json!(10)),
+                tess(&["resources", "lay_on_hands"], json!(3)),
+                tess(&["bonus_action_available"], json!(false))
+            ]),
+        )],
+        vec![d20(15), d20(5)],
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

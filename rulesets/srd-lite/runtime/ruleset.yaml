@@ -38520,6 +38520,10 @@ tools:
           field: _equipment_heavy
           value: definitions.srd_armor[actor_state.worn_armor.armor_type].category == 'heavy'
         condition: actor_state.worn_armor != null
+      - call: end_srd_rage
+        params:
+          actor_state: '{_actor_state_id}'
+        condition: _equipment_heavy == true and actor_state.rage_active == true
       - call: initialize_srd_lite_constants_418c87bdea82
         export_context: '*'
       - for_each:
@@ -39210,6 +39214,10 @@ tools:
         == 'sylvia.srd-lite.bg3')
       error: Rest recovery needs this creature's own validated Character File.
     effects:
+    - call: end_srd_rage
+      params:
+        actor_state: '{_target_state_id}'
+      condition: target_state.rage_active == true
     - set:
         field: _rest_bard_level
         value: 0
@@ -39314,6 +39322,8 @@ tools:
           - focus_point
           - hit_die
           - indomitable
+          - lay_on_hands
+          - rage
           - second_wind
           - spell_slot_1
           - spell_slot_2
@@ -39337,6 +39347,14 @@ tools:
               value: '''Wholeness of Body'''
             condition: _resource == 'wholeness_of_body'
           - set:
+              field: _rest_resource_label
+              value: '''Rage'''
+            condition: _resource == 'rage'
+          - set:
+              field: _rest_resource_label
+              value: '''Lay on Hands'''
+            condition: _resource == 'lay_on_hands'
+          - set:
               field: _restore_amount
               value: 0
           - condition: target_state.resource_maxima != null and target_state.resources != null and _resource
@@ -39351,7 +39369,8 @@ tools:
             - set:
                 field: _restore_amount
                 value: min(1, max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource]))
-              condition: kind == 'short' and (_resource == 'second_wind' or _resource == 'channel_divinity')
+              condition: kind == 'short' and (_resource == 'second_wind' or _resource == 'channel_divinity'
+                or _resource == 'rage')
             - condition: _restore_amount > 0
               on_true:
               - call: restore_srd_resource
@@ -42152,6 +42171,12 @@ tools:
           and save_avoids_condition in actor_state.timed_condition_save_advantages) or actor_state.spell_foresight
           == true or (actor_state.spell_d20_advantages != null and actor_state.spell_d20_advantages[ability].kinds[kind]
           == true)
+    - condition: actor_state != null and actor_state.rage_active == true and ability == 'strength' and (kind
+        == 'ability_check' or kind == 'saving_throw')
+      on_true:
+      - set:
+          field: _effective_advantage
+          value: true
     - condition: actor_state.reincarnate_native_traits != null and kind == 'saving_throw'
       on_true:
       - call: qualify_srd_reincarnate_native_body
@@ -45083,6 +45108,10 @@ tools:
             - set:
                 field: target.superior_defense_expires_tick
                 value: null
+            - call: end_srd_rage
+              params:
+                actor_state: '{target}'
+              condition: target.rage_active == true
         - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
             and target.is_alive == true) and target.astral_projection_role != 'form'
           on_true:
@@ -46866,6 +46895,10 @@ tools:
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
     effects:
+    - call: end_all_srd_rages
+      params:
+        lasting_state: '{_lasting_state_id}'
+      condition: lasting_state.srd_raging_creature_ids != null
     - set:
         field: lasting_state.reaction_retreat
         value: null
@@ -49211,6 +49244,15 @@ tools:
     - set:
         field: _damage_modifier
         value: damage_modifier
+    - call: qualify_srd_rage_damage
+      params:
+        actor_state: '{_actor_state_id}'
+        attack_ability: '{attack_ability}'
+      export_context:
+        _rage_damage: _rage_damage
+    - set:
+        field: _damage_modifier
+        value: _damage_modifier + _rage_damage
     - set:
         field: combat.opportunity_attack_pending
         value: false
@@ -49638,6 +49680,11 @@ tools:
           value:
             path: context._damage_roll.results
           optional: true
+        - label: Rage Damage
+          value:
+            path: context._rage_damage
+          optional: true
+          omit_zero: true
         - label: Sneak Attack dice
           value:
             path: context._sneak_attack_roll.results
@@ -50482,9 +50529,15 @@ tools:
           - set:
               field: _unarmed_base_damage
               value: _unarmed_damage_roll.total
+        - call: qualify_srd_rage_damage
+          params:
+            actor_state: '{_actor_state_id}'
+            attack_ability: '{_natural_attack_ability}'
+          export_context:
+            _rage_damage: _rage_damage
         - set:
             field: _actor_call_expression_1
-            value: max(0, _unarmed_base_damage + _unarmed_ability_modifier)
+            value: max(0, _unarmed_base_damage + _unarmed_ability_modifier + _rage_damage)
       - condition: (_unarmed_success == true) and _mirror_redirected != true
         on_true:
         - set:
@@ -50531,6 +50584,10 @@ tools:
             true
     - condition: effect != 'damage'
       on_true:
+      - call: renew_srd_rage
+        params:
+          actor_state: '{_actor_state_id}'
+        condition: actor_state.rage_active == true
       - set:
           field: _target_save_modifier
           value: target_state.saving_throw_modifiers[target_save_ability]
@@ -54160,6 +54217,10 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
   resolve_srd_attack_conditions:
     effects:
+    - call: renew_srd_rage
+      params:
+        actor_state: '{_actor_state_id}'
+      condition: actor_state != null and actor_state.rage_active == true and _actor_state_id != _target_state_id
     - set:
         field: _illumination_actor_can_see_target
         value: actor_can_see_target
@@ -54692,6 +54753,11 @@ tools:
           value:
             path: context._damage_roll.results
           optional: true
+        - label: Rage Damage
+          value:
+            path: context._rage_damage
+          optional: true
+          omit_zero: true
         - label: Sneak Attack dice
           value:
             path: context._sneak_attack_roll.results
@@ -55379,6 +55445,15 @@ tools:
     - set:
         field: _damage_modifier
         value: _damage_modifier + _weapon_spell_bonus
+    - call: qualify_srd_rage_damage
+      params:
+        actor_state: '{_actor_state_id}'
+        attack_ability: '{_actual_weapon_attack_ability}'
+      export_context:
+        _rage_damage: _rage_damage
+    - set:
+        field: _damage_modifier
+        value: _damage_modifier + _rage_damage
     - set:
         field: _damage_expression
         value: _weapon_spell_die
@@ -56157,6 +56232,11 @@ tools:
           value:
             path: context._damage_roll.results
           optional: true
+        - label: Rage Damage
+          value:
+            path: context._rage_damage
+          optional: true
+          omit_zero: true
         - label: Sneak Attack dice
           value:
             path: context._sneak_attack_roll.results
@@ -59262,6 +59342,602 @@ tools:
       default: state
       resolve: entity
       model_hidden: true
+  use_srd_lay_on_hands:
+    description: 'Lay on Hands (SRD 5.2.1 Paladin level 1). As a Bonus Action the Paladin touches a creature,
+      which can be itself, and draws on its pool of healing: restore up to the Hit Points left in the pool
+      (healing), and/or spend 5 Hit Points from the pool to remove the Poisoned condition (cure_poison);
+      those 5 don''t also restore Hit Points. The pool holds five times the Paladin level and refills on
+      a Long Rest. On the map the engine checks the touch; off it, name a creature within reach. Outside
+      a fight no Bonus Action is spent.'
+    pre_conditions:
+    - condition: actor.validation_status == 'validated'
+      error: A quarantined Player Character cannot use Lay on Hands.
+    - condition: actor_state.is_alive == true and actor_state.hp >= 1
+      error: A dead or dying character cannot use Lay on Hands.
+    - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
+        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
+        in actor_state.conditions)
+      error: A creature unable to take actions also cannot use Lay on Hands.
+    - condition: actor_state.form_statistics_replaced != true
+      error: The replaced form's statistics do not retain this class feature.
+    - condition: target_state.is_alive == true
+      error: Lay on Hands restores Hit Points only to a living creature. Check input 'target_state'.
+    - condition: healing == null or healing >= 0
+      error: Healing is a number of Hit Points, 0 or more. Check input 'healing'.
+    - condition: (healing != null and healing >= 1) or cure_poison == true
+      error: Name the Hit Points to restore, or cure_poison to remove the Poisoned condition. Check input
+        'healing'.
+    - condition: cure_poison != true or 'poisoned' in target_state.conditions
+      error: The creature isn't Poisoned. Check input 'cure_poison'.
+    effects:
+    - set:
+        field: _loh_paladin_level
+        value: 0
+    - set:
+        field: _loh_classes
+        value: actor.data.classes
+    - for_each:
+        collection: _loh_classes
+        as: _loh_class
+        do:
+        - set:
+            field: _loh_paladin_level
+            value: _loh_class.level
+          condition: _loh_class.id == 'paladin'
+    - require:
+        condition: _loh_paladin_level >= 1
+        error: Only a Paladin has Lay on Hands.
+    - set:
+        field: _loh_maximum
+        value: 5 * _loh_paladin_level
+    - set:
+        field: _loh_old_maximum
+        value: 0
+    - set:
+        field: _loh_old_maximum
+        value: actor_state.resource_maxima.lay_on_hands
+      condition: actor_state.resource_maxima != null and actor_state.resource_maxima.lay_on_hands != null
+    - set:
+        field: _loh_pool
+        value: _loh_maximum
+    - set:
+        field: _loh_pool
+        value: min(_loh_maximum, actor_state.resources.lay_on_hands + max(0, _loh_maximum - _loh_old_maximum))
+      condition: actor_state.resources != null and actor_state.resources.lay_on_hands != null
+    - set:
+        field: actor_state.resource_maxima
+        value: {}
+      condition: actor_state.resource_maxima == null
+    - set:
+        field: actor_state.resources
+        value: {}
+      condition: actor_state.resources == null
+    - set:
+        field: '{_actor_state_id}.resource_maxima.lay_on_hands'
+        value: _loh_maximum
+    - set:
+        field: '{_actor_state_id}.resources.lay_on_hands'
+        value: _loh_pool
+    - set:
+        field: _loh_healing
+        value: 0
+    - set:
+        field: _loh_healing
+        value: healing
+      condition: healing != null
+    - set:
+        field: _loh_cost
+        value: _loh_healing
+    - set:
+        field: _loh_cost
+        value: _loh_healing + 5
+      condition: cure_poison == true
+    - require:
+        condition: _loh_cost <= _loh_pool
+        error: The Lay on Hands pool doesn't hold that many Hit Points; its remaining Hit Points are in the
+          Paladin's resources (lay_on_hands). Check input 'healing'.
+    - set:
+        field: _loh_distance
+        value: null
+    - condition: _target_state_id != _actor_state_id and lasting_state.spatial_scene != null and lasting_state.spatial_scene.entities
+        != null
+      on_true:
+      - set:
+          field: _loh_actor_body
+          value: null
+      - set:
+          field: _loh_target_body
+          value: null
+      - set:
+          field: _loh_scene_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _loh_scene_bodies
+          as: _loh_scene_body
+          do:
+          - set:
+              field: _loh_actor_body
+              value: _loh_scene_body
+            condition: _loh_scene_body.active == true and (_loh_scene_body.id == _actor_state_id or _loh_scene_body.metadata.participant_ref
+              == _actor_state_id)
+          - set:
+              field: _loh_target_body
+              value: _loh_scene_body
+            condition: _loh_scene_body.active == true and (_loh_scene_body.id == _target_state_id or _loh_scene_body.metadata.participant_ref
+              == _target_state_id)
+      - condition: _loh_actor_body != null and _loh_target_body != null
+        on_true:
+        - set:
+            field: _loh_bodies
+            value:
+            - _loh_actor_body
+            - _loh_target_body
+        - call: measure_srd_body_grid_distance
+          params:
+            bodies: '{_loh_bodies}'
+          export_context:
+            _loh_distance: _grid_distance
+        - require:
+            condition: _loh_distance <= 5 and _loh_actor_body.metadata.plane == _loh_target_body.metadata.plane
+            error: Lay on Hands is a touch; the creature must be within 5 feet. Check input 'target_state'.
+    - call: consume_srd_bonus_action
+      params:
+        actor_state: '{_actor_state_id}'
+        bonus_action: lay_on_hands
+      condition: combat.encounter_active == true
+    - set:
+        field: '{_actor_state_id}.resources.lay_on_hands'
+        value: _loh_pool - _loh_cost
+    - set:
+        field: _loh_hp_before
+        value: target_state.hp
+    - call: restore_hit_points
+      params:
+        target: '{_target_state_id}'
+        amount: '{_loh_healing}'
+        maximum_amount: '{_loh_healing}'
+      condition: _loh_healing >= 1
+    - set:
+        field: _loh_hp_after
+        value: target_state.hp
+    - set:
+        field: _loh_hp_restored
+        value: _loh_hp_after - _loh_hp_before
+    - set:
+        field: _loh_poison_removed
+        value: null
+    - condition: cure_poison == true
+      on_true:
+      - call: remove_srd_condition
+        params:
+          target: '{_target_state_id}'
+          condition: poisoned
+      - set:
+          field: _loh_poison_removed
+          value: '''Poisoned removed'''
+    - set:
+        field: _loh_pool_after
+        value: actor_state.resources.lay_on_hands
+    - log:
+        message: Lay on Hands drew {_loh_cost} Hit Points from the pool.
+    - set:
+        field: time_stop_state.time_stop_source.spell_action_active
+        value: false
+      condition: time_stop_state.time_stop_source != null
+    - call: finalize_srd_time_stop
+      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
+        == true
+    narrative:
+      on_success: Lay on Hands is spent and its healing is committed.
+      on_failure: Lay on Hands cannot be used.
+    metadata:
+      category: recovery
+      model_behavior: resolves_player_intent
+      result_card:
+        version: 1
+        footprint: compact
+        title: Lay on Hands
+        summary:
+        - label: Paladin
+          value:
+            path: context.actor.data.name
+        - label: Creature
+          value:
+            path: context.target_state.name
+          optional: true
+        - label: HP restored
+          value:
+            path: context._loh_hp_restored
+          emphasis: true
+        - label: Condition
+          value:
+            path: context._loh_poison_removed
+          optional: true
+        - label: Pool left
+          value:
+            path: context._loh_pool_after
+        details_label: Pool
+        details:
+        - label: Drawn from the pool
+          value:
+            path: context._loh_cost
+        - label: Pool before
+          value:
+            path: context._loh_pool
+        - label: Pool maximum
+          value:
+            path: context._loh_maximum
+        - label: HP before
+          value:
+            path: context._loh_hp_before
+        - label: HP after
+          value:
+            path: context._loh_hp_after
+        - label: Recovery
+          value: The whole pool on a Long Rest
+    parameters:
+    - param_actor_5e96106fc5a7ed88
+    - param_actor_state_b3140a3f561ff573
+    - param_target_state_cb03a83d0b3e524f
+    - name: healing
+      type: integer
+      required: false
+      description: Hit Points to restore from the pool, up to what is left in it.
+    - name: cure_poison
+      type: boolean
+      required: false
+      description: Spend 5 Hit Points from the pool to remove the Poisoned condition; they don't also restore
+        Hit Points.
+    - param_lasting_state_f791c68f01bb49c8
+    - param_time_stop_state_ffde41c75687f2dd
+  use_srd_rage:
+    description: 'Rage (SRD 5.2.1 Barbarian level 1). Enter a Barbarian''s Rage as a Bonus Action, spending
+      one Rage use; or, when the Barbarian is already raging on its turn, take the Bonus Action to extend
+      the Rage for another round, spending no use. While it lasts the Barbarian has Resistance to Bludgeoning,
+      Piercing and Slashing damage, adds its Rage Damage to attacks using Strength that deal damage, has
+      Advantage on Strength checks and Strength saving throws, and can''t cast spells or keep Concentration
+      (entering it ends any Concentration). The engine keeps the Rage going: it lasts until the end of the
+      Barbarian''s next turn, and an attack roll against an enemy or an enemy''s forced saving throw on that
+      turn extends it. It ends at once in Heavy armor or when the Barbarian is Incapacitated, and it ends
+      when the fight ends or when time is advanced outside a fight. Outside a fight no Bonus Action is spent.'
+    pre_conditions:
+    - condition: actor.validation_status == 'validated'
+      error: A quarantined Player Character cannot enter a Rage.
+    - condition: actor_state.is_alive == true and actor_state.hp >= 1
+      error: A dead or dying character cannot enter a Rage.
+    - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
+        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
+        in actor_state.conditions)
+      error: An Incapacitated creature cannot enter or extend a Rage.
+    - condition: actor_state.form_statistics_replaced != true
+      error: The replaced form's statistics do not retain this class feature.
+    - condition: actor_state.worn_armor == null or definitions.srd_armor[actor_state.worn_armor.armor_type].category
+        != 'heavy'
+      error: A Barbarian can't enter a Rage while wearing Heavy armor.
+    - condition: actor_state.rage_active == true or (actor_state.resources != null and actor_state.resources.rage
+        >= 1)
+      error: The Barbarian has no Rage uses left. One comes back on a Short Rest and all on a Long Rest.
+    - condition: actor_state.rage_active != true or combat.encounter_active == true
+      error: The Barbarian is already raging. Outside a fight a Rage needs no extending.
+    effects:
+    - set:
+        field: _rage_barbarian_level
+        value: 0
+    - set:
+        field: _rage_classes
+        value: actor.data.classes
+    - for_each:
+        collection: _rage_classes
+        as: _rage_class
+        do:
+        - set:
+            field: _rage_barbarian_level
+            value: _rage_class.level
+          condition: _rage_class.id == 'barbarian'
+    - require:
+        condition: _rage_barbarian_level >= 1
+        error: Only a Barbarian can enter a Rage.
+    - set:
+        field: _rage_extending
+        value: actor_state.rage_active == true
+    - call: consume_srd_bonus_action
+      params:
+        actor_state: '{_actor_state_id}'
+        bonus_action: rage
+      condition: combat.encounter_active == true
+    - condition: _rage_extending == true
+      on_true:
+      - set:
+          field: actor_state.rage_renewed_turn
+          value: actor_state.turns_started
+      - set:
+          field: _rage_outcome
+          value: '''Extended for another round'''
+      on_false:
+      - decrement:
+          field: '{_actor_state_id}.resources.rage'
+          amount: 1
+      - set:
+          field: actor_state.rage_active
+          value: true
+      - set:
+          field: actor_state.rage_damage_bonus
+          value: 2 + min(1, _rage_barbarian_level // 9) + min(1, _rage_barbarian_level // 16)
+      - set:
+          field: actor_state.rage_started_turn
+          value: -1
+      - set:
+          field: actor_state.rage_started_turn
+          value: actor_state.turns_started
+        condition: combat.turn_active == true and combat.active_actor == _actor_state_id and actor_state.turns_started
+          != null
+      - set:
+          field: actor_state.rage_renewed_turn
+          value: null
+      - set:
+          field: _rage_resistances
+          value: []
+      - set:
+          field: _rage_resistances
+          value: actor_state.damage_resistances
+        condition: actor_state.damage_resistances != null
+      - set:
+          field: _rage_added
+          value: []
+      - set:
+          field: _rage_damage_types
+          value:
+          - '''bludgeoning'''
+          - '''piercing'''
+          - '''slashing'''
+      - for_each:
+          collection: _rage_damage_types
+          as: _rage_damage_type
+          do:
+          - condition: _rage_damage_type not in _rage_resistances
+            on_true:
+            - list_push:
+                list: _rage_resistances
+                value: _rage_damage_type
+            - list_push:
+                list: _rage_added
+                value: _rage_damage_type
+      - set:
+          field: actor_state.damage_resistances
+          value: _rage_resistances
+      - set:
+          field: actor_state.rage_added_resistances
+          value: _rage_added
+      - condition: state.srd_raging_creature_ids == null
+        on_true:
+        - set:
+            field: state.srd_raging_creature_ids
+            value: []
+      - condition: _actor_state_id not in state.srd_raging_creature_ids
+        on_true:
+        - set:
+            field: _rage_registered
+            value: state.srd_raging_creature_ids
+        - list_push:
+            list: _rage_registered
+            value: _actor_state_id
+        - set:
+            field: state.srd_raging_creature_ids
+            value: _rage_registered
+      - set:
+          field: _rage_concentration_ended
+          value: null
+      - condition: actor_state.concentration_spell_id != null
+        on_true:
+        - set:
+            field: _rage_concentration_ended
+            value: actor_state.concentration_spell_id
+        - call: end_srd_concentration_node
+          params:
+            source_state: '{_actor_state_id}'
+            target_state: '{actor_state.concentration_target_state_id}'
+      - set:
+          field: _rage_outcome
+          value: '''Entered'''
+    - set:
+        field: _rage_uses_left
+        value: actor_state.resources.rage
+    - set:
+        field: _rage_damage_bonus
+        value: actor_state.rage_damage_bonus
+    - log:
+        message: 'Rage: {_rage_outcome}.'
+    - set:
+        field: time_stop_state.time_stop_source.spell_action_active
+        value: false
+      condition: time_stop_state.time_stop_source != null
+    - call: finalize_srd_time_stop
+      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
+        == true
+    narrative:
+      on_success: The Rage is committed.
+      on_failure: The Rage cannot be entered or extended.
+    metadata:
+      category: combat
+      model_behavior: resolves_player_intent
+      result_card:
+        version: 1
+        footprint: compact
+        title: Rage
+        summary:
+        - label: Barbarian
+          value:
+            path: context.actor.data.name
+        - label: Rage
+          value:
+            path: context._rage_outcome
+          emphasis: true
+        - label: Rage Damage
+          value:
+            path: context._rage_damage_bonus
+        - label: Rages left
+          value:
+            path: context._rage_uses_left
+        details_label: While raging
+        details:
+        - label: Resistance
+          value: Bludgeoning, Piercing and Slashing damage
+        - label: Advantage
+          value: Strength checks and Strength saving throws
+        - label: No spells
+          value: No spellcasting or Concentration
+        - label: Concentration ended
+          value:
+            path: context._rage_concentration_ended
+          optional: true
+        - label: Lasts
+          value: Until the end of the next turn; an attack or a forced saving throw on that turn, or a Bonus
+            Action, extends it
+    parameters:
+    - param_actor_5e96106fc5a7ed88
+    - param_actor_state_b3140a3f561ff573
+    - param_time_stop_state_ffde41c75687f2dd
+  end_srd_rage:
+    description: 'End actor_state''s Rage: drop the damage resistances the Rage added and its markers, and
+      take it off the register of raging creatures. Exports _rage_ended.'
+    effects:
+    - set:
+        field: _rage_ended
+        value: false
+    - condition: actor_state.rage_active == true
+      on_true:
+      - set:
+          field: _rage_kept_resistances
+          value: []
+      - set:
+          field: _rage_current_resistances
+          value: []
+      - set:
+          field: _rage_current_resistances
+          value: actor_state.damage_resistances
+        condition: actor_state.damage_resistances != null
+      - set:
+          field: _rage_added_resistances
+          value: []
+      - set:
+          field: _rage_added_resistances
+          value: actor_state.rage_added_resistances
+        condition: actor_state.rage_added_resistances != null
+      - for_each:
+          collection: _rage_current_resistances
+          as: _rage_resistance
+          do:
+          - condition: _rage_resistance not in _rage_added_resistances
+            on_true:
+            - list_push:
+                list: _rage_kept_resistances
+                value: _rage_resistance
+      - set:
+          field: actor_state.damage_resistances
+          value: _rage_kept_resistances
+        condition: actor_state.damage_resistances != null
+      - set:
+          field: actor_state.rage_active
+          value: false
+      - set:
+          field: actor_state.rage_damage_bonus
+          value: null
+      - set:
+          field: actor_state.rage_added_resistances
+          value: null
+      - set:
+          field: actor_state.rage_started_turn
+          value: null
+      - set:
+          field: actor_state.rage_renewed_turn
+          value: null
+      - set:
+          field: _rage_ended
+          value: true
+    - condition: state.srd_raging_creature_ids != null and _actor_state_id in state.srd_raging_creature_ids
+      on_true:
+      - set:
+          field: _rage_still_registered
+          value: []
+      - set:
+          field: _rage_registered_ids
+          value: state.srd_raging_creature_ids
+      - for_each:
+          collection: _rage_registered_ids
+          as: _rage_registered_id
+          do:
+          - condition: _rage_registered_id != _actor_state_id
+            on_true:
+            - list_push:
+                list: _rage_still_registered
+                value: _rage_registered_id
+      - set:
+          field: state.srd_raging_creature_ids
+          value: _rage_still_registered
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  end_all_srd_rages:
+    description: End every creature's Rage, when a fight ends or time is advanced outside one.
+    effects:
+    - set:
+        field: _rage_ending_ids
+        value: []
+    - set:
+        field: _rage_ending_ids
+        value: lasting_state.srd_raging_creature_ids
+      condition: lasting_state.srd_raging_creature_ids != null
+    - for_each:
+        collection: _rage_ending_ids
+        as: _rage_ending_id
+        do:
+        - call: end_srd_rage
+          params:
+            actor_state: '{_rage_ending_id}'
+    - set:
+        field: lasting_state.srd_raging_creature_ids
+        value: []
+      condition: lasting_state.srd_raging_creature_ids != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_lasting_state_f791c68f01bb49c8
+  renew_srd_rage:
+    description: A raging creature that makes an attack roll against an enemy, or forces an enemy to make
+      a saving throw, on its own turn extends its Rage until the end of its next turn.
+    effects:
+    - set:
+        field: actor_state.rage_renewed_turn
+        value: actor_state.turns_started
+      condition: actor_state.rage_active == true and combat.turn_active == true and combat.active_actor ==
+        _actor_state_id and actor_state.turns_started != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  qualify_srd_rage_damage:
+    description: 'Rage Damage (SRD 5.2.1): a raging creature''s attack using Strength, with a weapon or an
+      Unarmed Strike, deals its Rage Damage bonus more. Exports _rage_damage (0 when it doesn''t apply).'
+    effects:
+    - set:
+        field: _rage_damage
+        value: 0
+    - set:
+        field: _rage_damage
+        value: actor_state.rage_damage_bonus
+      condition: actor_state.rage_active == true and attack_ability == 'strength' and actor_state.rage_damage_bonus
+        != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: attack_ability
+      required: false
   roll_srd_sneak_attack:
     description: 'Sneak Attack on one hit (SRD 5.2.1 Rogue level 1). Once per turn, a Rogue''s hit with
       a Finesse or Ranged weapon deals extra d6s, one per two Rogue levels rounded up, when the roll had
@@ -59787,6 +60463,10 @@ tools:
       - set:
           field: target.superior_defense_expires_tick
           value: null
+      - call: end_srd_rage
+        params:
+          actor_state: '{target}'
+        condition: target.rage_active == true
     - condition: _concentration_target_state_id != null and (condition == 'incapacitated' or condition
         == 'paralyzed' or condition == 'petrified' or condition == 'stunned' or condition == 'unconscious')
       on_true:
@@ -64105,6 +64785,10 @@ tools:
     - set:
         field: _elapsed_ticks
         value: elapsed_rounds * 2
+    - call: end_all_srd_rages
+      params:
+        lasting_state: '{_lasting_state_id}'
+      condition: lasting_state.srd_raging_creature_ids != null
     - call: advance_srd_lasting_clock
       params:
         lasting_state: state
@@ -64469,6 +65153,10 @@ tools:
         - set:
             field: target_state.superior_defense_expires_tick
             value: null
+        - call: end_srd_rage
+          params:
+            actor_state: '{_target_state_id}'
+          condition: target_state.rage_active == true
       - condition: target_state.concentration_spell_id != null
         on_true:
         - call: end_srd_concentration_from_incapacitation
@@ -65848,6 +66536,10 @@ tools:
         - set:
             field: target_state.superior_defense_expires_tick
             value: null
+        - call: end_srd_rage
+          params:
+            actor_state: '{_target_state_id}'
+          condition: target_state.rage_active == true
     - set:
         field: target_state.timed_condition_incapacitated
         value: _timed_incapacitated
@@ -65930,6 +66622,10 @@ tools:
         - set:
             field: target_state.superior_defense_expires_tick
             value: null
+        - call: end_srd_rage
+          params:
+            actor_state: '{_target_state_id}'
+          condition: target_state.rage_active == true
     - remove_condition:
         target: target_state
         condition: stunned
@@ -65944,6 +66640,10 @@ tools:
         - set:
             field: target_state.superior_defense_expires_tick
             value: null
+        - call: end_srd_rage
+          params:
+            actor_state: '{_target_state_id}'
+          condition: target_state.rage_active == true
     - set:
         field: target_state.timed_condition_stunned
         value: _timed_stunned
@@ -66036,6 +66736,10 @@ tools:
         - set:
             field: target_state.superior_defense_expires_tick
             value: null
+        - call: end_srd_rage
+          params:
+            actor_state: '{_target_state_id}'
+          condition: target_state.rage_active == true
     - set:
         field: target_state.timed_condition_petrified
         value: _timed_petrified
@@ -68309,6 +69013,9 @@ tools:
       scouting eye or unrelated source. Omitted/false keeps private effects private. Range extents do
       not establish recipients, illumination, damage or safe movement.'
     pre_conditions:
+    - condition: caster_state.rage_active != true
+      error: A creature in a Rage can't cast spells. Its Rage ends at the end of its turn unless an attack
+        or a forced saving throw extends it.
     - condition: spell in definitions.srd_lite_catalogue or spell in definitions.srd_lite_aliases
       error: This spell is excluded from the SRD Lite normal-player catalogue. Check input 'spell'.
     - condition: spell in definitions.srd_lite_implemented or (spell in definitions.srd_lite_aliases and
@@ -95888,6 +96595,15 @@ tools:
     - set:
         field: _damage_modifier
         value: _damage_modifier + _weapon_spell_bonus
+    - call: qualify_srd_rage_damage
+      params:
+        actor_state: '{_actor_state_id}'
+        attack_ability: '{_actual_weapon_attack_ability}'
+      export_context:
+        _rage_damage: _rage_damage
+    - set:
+        field: _damage_modifier
+        value: _damage_modifier + _rage_damage
     - set:
         field: _damage_expression
         value: _weapon_spell_die
@@ -96803,6 +97519,11 @@ tools:
           value:
             path: context._damage_roll.results
           optional: true
+        - label: Rage Damage
+          value:
+            path: context._rage_damage
+          optional: true
+          omit_zero: true
         - label: Sneak Attack dice
           value:
             path: context._sneak_attack_roll.results
@@ -100832,6 +101553,9 @@ tools:
       scouting eye or unrelated source. Omitted/false keeps private effects private. Range extents do
       not establish recipients, illumination, damage or safe movement.'
     pre_conditions:
+    - condition: caster_state.rage_active != true
+      error: A creature in a Rage can't cast spells. Its Rage ends at the end of its turn unless an attack
+        or a forced saving throw extends it.
     - condition: (caster == null and caster_state.simulacrum_character_data == null) or slot_resource
         != null
       error: Missing input 'slot_resource'. Select the actual character spell-slot, cantrip or Ritual
@@ -257872,6 +258596,10 @@ tools:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
+        - call: end_srd_rage
+          params:
+            actor_state: '{target}'
+          condition: target.rage_active == true
       - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
           and target.is_alive == true) and target.astral_projection_role != 'form'
         on_true:
@@ -266818,6 +267546,10 @@ tools:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
+        - call: end_srd_rage
+          params:
+            actor_state: '{target}'
+          condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
         on_true:
@@ -274220,6 +274952,10 @@ tools:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
+        - call: end_srd_rage
+          params:
+            actor_state: '{target}'
+          condition: target.rage_active == true
       - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
           and target.is_alive == true) and target.astral_projection_role != 'form'
         on_true:
@@ -275205,6 +275941,10 @@ tools:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
+        - call: end_srd_rage
+          params:
+            actor_state: '{target}'
+          condition: target.rage_active == true
       - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
           and target.is_alive == true) and target.astral_projection_role != 'form'
         on_true:
@@ -279456,6 +280196,10 @@ tools:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
+        - call: end_srd_rage
+          params:
+            actor_state: '{target}'
+          condition: target.rage_active == true
       - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
           and target.is_alive == true) and target.astral_projection_role != 'form'
         on_true:
@@ -281716,6 +282460,10 @@ tools:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
+        - call: end_srd_rage
+          params:
+            actor_state: '{target}'
+          condition: target.rage_active == true
       - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
           and target.is_alive == true) and target.astral_projection_role != 'form'
         on_true:
@@ -292562,6 +293310,10 @@ tools:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
+        - call: end_srd_rage
+          params:
+            actor_state: '{target}'
+          condition: target.rage_active == true
       - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
           and target.is_alive == true) and target.astral_projection_role != 'form'
         on_true:
@@ -293450,6 +294202,10 @@ tools:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
+        - call: end_srd_rage
+          params:
+            actor_state: '{target}'
+          condition: target.rage_active == true
       - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
           and target.is_alive == true) and target.astral_projection_role != 'form'
         on_true:
@@ -295038,6 +295794,11 @@ tools:
           value:
             path: context._damage_roll.results
           optional: true
+        - label: Rage Damage
+          value:
+            path: context._rage_damage
+          optional: true
+          omit_zero: true
         - label: Sneak Attack dice
           value:
             path: context._sneak_attack_roll.results
@@ -304333,6 +305094,15 @@ tools:
     - set:
         field: _damage_modifier
         value: _damage_modifier + _weapon_spell_bonus
+    - call: qualify_srd_rage_damage
+      params:
+        actor_state: '{_actor_state_id}'
+        attack_ability: '{_actual_weapon_attack_ability}'
+      export_context:
+        _rage_damage: _rage_damage
+    - set:
+        field: _damage_modifier
+        value: _damage_modifier + _rage_damage
     - set:
         field: _damage_expression
         value: _weapon_spell_die
@@ -324767,6 +325537,12 @@ tools:
           and save_avoids_condition in actor_state.timed_condition_save_advantages) or actor_state.spell_foresight
           == true or (actor_state.spell_d20_advantages != null and actor_state.spell_d20_advantages[ability].kinds[kind]
           == true)
+    - condition: actor_state != null and actor_state.rage_active == true and ability == 'strength' and (kind
+        == 'ability_check' or kind == 'saving_throw')
+      on_true:
+      - set:
+          field: _effective_advantage
+          value: true
     - condition: actor_state.reincarnate_native_traits != null and kind == 'saving_throw'
       on_true:
       - call: qualify_srd_reincarnate_native_body
@@ -346417,6 +347193,17 @@ tools:
     - set:
         field: _end_turn_rows
         value: _end_turn_rows + _lite_insect_detail_rows
+    - condition: actor.rage_active == true and actor.rage_started_turn != _ending_turn and actor.rage_renewed_turn
+        != _ending_turn
+      on_true:
+      - call: end_srd_rage
+        params:
+          actor_state: '{_actor_id}'
+      - list_push:
+          list: _end_turn_rows
+          value:
+            label: '''Rage ended'''
+            value: '''Not extended this turn'''
     - condition: len(celestial_light_choices) > 0
       on_true:
       - call: resolve_srd_celestial_end_turn
@@ -377767,6 +378554,8 @@ parameter_declarations:
     - focus_point
     - hit_die
     - indomitable
+    - lay_on_hands
+    - rage
     - second_wind
     - wholeness_of_body
     - spell_slot_1

@@ -177,6 +177,13 @@ on the map the engine finds the ally. For Cunning Action, use `spend_srd_bonus_a
 `dash`, `disengage` or `hide` (Hide needs your ruling on cover and sight). Do not use
 `spend_srd_resource` for either.
 
+A Barbarian enters Rage with `use_srd_rage`, a Bonus Action; on a later turn the same call
+extends it. The engine applies Rage's resistance, damage bonus and Strength Advantage, ends any
+Concentration and refuses spells. A Rage ends at the end of the Barbarian's turn unless it attacked
+or forced an enemy's saving throw that turn, and it ends when the fight ends or you advance time
+outside one. A Paladin's Lay on Hands is `use_srd_lay_on_hands`: name the creature touched and the
+Hit Points to restore, or `cure_poison`.
+
 An Attack action can grant multiple primary attacks through the character's class levels. Use the
 normal attack operation again for each declared attack while attacks remain; different targets and
 movement between attacks are allowed. Extra Attack does not stack across classes. Action Surge can
@@ -278,7 +285,8 @@ In combat, the engine owns Initiative and deterministic turn bookkeeping. After 
 operation, Sylvia automatically advances non-choice lifecycle steps until someone must decide:
 
 - On a Player Character boundary, Sylvia stops and waits for the player's next input. Never choose
-  that character's voluntary action, dialogue, or intent.
+  that character's voluntary action, dialogue, or intent. End a Player Character's turn with
+  `end_combat_turn` only when the player says so or every action they declared is done.
 - On an NPC, enemy, monster, or GM-controlled companion boundary, Sylvia sends a trusted decision
   request naming the actor and its current state. Choose that actor's behavior. Call a currently
   exposed operation when the choice needs mechanical resolution; otherwise narrate the behavior.
