@@ -1915,7 +1915,11 @@
         : '',
       typeof entity.reaction_available === 'boolean' ? `Reaction ${entity.reaction_available ? 'ready' : 'spent'}` : '',
       active && Number.isFinite(combat.movement_remaining)
-        ? `Move remaining ${presentBudget(combat.movement_remaining)}${mapFeet() ? ' ft' : ''}`
+        ? // On a map in feet the budget reads in whole feet, rounded down: a diagonal measured at its
+          // true length leaves a fraction no square can use, and the shown budget never promises more.
+          mapFeet()
+          ? `Move remaining ${Math.floor(combat.movement_remaining + 1e-6)} ft`
+          : `Move remaining ${presentBudget(combat.movement_remaining)}`
         : '',
     ].filter(Boolean);
     return `<span class="panel-unit-meta" data-action-readiness="${escapeHtml(actorId)}">${fields
