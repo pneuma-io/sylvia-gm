@@ -209,6 +209,41 @@ fn is_text(value: Option<&Json>, literal: &str) -> bool {
     value.and_then(Json::as_str) == Some(literal)
 }
 
+/// The Sylvia calls a reply makes, in the reply's order, given `dispatched`: the one Claude Code
+/// sent over MCP, which shows the reply finished and was admitted. Claude Code would send each
+/// later call only once the one before it was answered, so a later call is taken when it passes
+/// the same check as the dispatched one: a tool this step allows (the list `--allowedTools`
+/// admits), a non-empty id and an object input. The first that does not is dropped with every
+/// call after it. When the dispatched call is not the reply's first, it is taken alone.
+fn reply_calls(pending: &[Json], allowed: &BTreeSet<String>, dispatched: ToolCall) -> Vec<ToolCall> {
+    let dispatched_id = dispatched.id.as_text().unwrap_or_default().to_owned();
+    let mut seen = BTreeSet::new();
+    let mut order = Vec::new();
+    for block in pending {
+        let id = block.get("id").and_then(Json::as_str).unwrap_or_default();
+        if seen.insert(id.to_owned()) {
+            order.push(block);
+        }
+    }
+    if order.first().and_then(|block| block.get("id")).and_then(Json::as_str) != Some(dispatched_id.as_str())
+    {
+        return vec![dispatched];
+    }
+    let mut taken = vec![dispatched];
+    for block in &order[1..] {
+        let id = block.get("id").and_then(Json::as_str).filter(|id| !id.is_empty());
+        let name = block
+            .get("name")
+            .and_then(Json::as_str)
+            .and_then(|name| name.strip_prefix(PREFIX))
+            .filter(|name| allowed.contains(*name));
+        let input = block.get("input").filter(|input| input.is_object());
+        let (Some(id), Some(name), Some(input)) = (id, name, input) else { break };
+        taken.push(ToolCall::new(id, name, json::dumps(input, Dump::DEFAULT)));
+    }
+    taken
+}
+
 /// One native message's ordered blocks, built from Claude Code's stream events and complete at
 /// `message_stop`.
 #[derive(Default)]
@@ -1357,8 +1392,9 @@ impl ClaudeProvider {
                             .map(|block| text_of(block.get("id").unwrap_or(&Json::Null)))
                             .collect();
                         if keep && ids.len() > 1 {
-                            // Sylvia takes one call; a kept process would later send the dropped
-                            // ones. Close it here, as a per-step process is.
+                            // Claude Code would send the reply's later calls only once the first
+                            // was answered, which Sylvia never does in the child. Close it here, as
+                            // a per-step process is.
                             step.keepable = false;
                             step.not_kept = Some("parallel_calls");
                         } else if keep && web {
@@ -1376,20 +1412,24 @@ impl ClaudeProvider {
                         }
                         self.collect(session, prompt, flushed, !keep).await;
                         self.collect_answer(session, answered_call).await;
-                        step.response.tool_calls = vec![call.clone()];
+                        let taken = reply_calls(&step.pending, &step.allowed, call);
+                        step.response.tool_calls = taken.clone();
                         step.response.finish_reason = PyValue::from_json(text("tool_calls"));
                         if let Some(content) = &native_content {
                             let mut continuation_blocks = Vec::new();
                             for block in content {
-                                let keep_block = !is_text(block.get("type"), "tool_use")
-                                    || is_text(block.get("id"), &call_id);
-                                if keep_block {
-                                    let mut block = block.clone();
-                                    if is_text(block.get("type"), "tool_use") {
-                                        block["name"] = call.name.to_json();
-                                    }
-                                    continuation_blocks.push(block);
+                                let call = taken.iter().find(|call| {
+                                    is_text(block.get("id"), call.id.as_text().unwrap_or_default())
+                                });
+                                let tool_use = is_text(block.get("type"), "tool_use");
+                                if tool_use && call.is_none() {
+                                    continue;
                                 }
+                                let mut block = block.clone();
+                                if let (true, Some(call)) = (tool_use, call) {
+                                    block["name"] = call.name.to_json();
+                                }
+                                continuation_blocks.push(block);
                             }
                             step.response.anthropic_content = Some(continuation_blocks.clone());
                             Self::emit(
@@ -1402,17 +1442,19 @@ impl ClaudeProvider {
                             )
                             .await;
                         }
-                        Self::emit(
-                            co,
-                            yielded,
-                            ProviderStreamChunk::tool_call(serde_json::json!({
-                                "index": 0,
-                                "id": call.id.to_json(),
-                                "type": "function",
-                                "function": {"name": call.name.to_json(), "arguments": call.arguments.to_json()},
-                            })),
-                        )
-                        .await;
+                        for (index, call) in taken.iter().enumerate() {
+                            Self::emit(
+                                co,
+                                yielded,
+                                ProviderStreamChunk::tool_call(serde_json::json!({
+                                    "index": index,
+                                    "id": call.id.to_json(),
+                                    "type": "function",
+                                    "function": {"name": call.name.to_json(), "arguments": call.arguments.to_json()},
+                                })),
+                            )
+                            .await;
+                        }
                         break;
                     }
                     let result = match method.as_str() {
