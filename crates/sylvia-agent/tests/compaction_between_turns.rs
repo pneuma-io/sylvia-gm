@@ -155,7 +155,7 @@ impl Provider for Pieces {
 
 /// A saved conversation of `exchanges` player and GM exchanges, each about 3,000 characters.
 fn conversation(exchanges: usize) -> CompactMessages {
-    let mut messages: Vec<JsonMap> = vec![json!({"role": "system", "content": "You are the GM."})];
+    let mut messages: Vec<J> = vec![json!({"role": "system", "content": "You are the GM."})];
     for index in 0..exchanges {
         let words = format!("Exchange {index}: the road winds on past the mill. ").repeat(60);
         messages.push(json!({"role": "user", "content": format!("I walk on. {index}")}));
