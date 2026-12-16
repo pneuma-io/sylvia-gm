@@ -74,7 +74,7 @@ const fightMarker = () =>
         map: {
           id: 'clearing',
           revision: 1,
-          bounds: { min: [-20, -20, 0], max: [30, 30, 20] },
+          bounds: { min: [-20, -20, 0], max: [60, 30, 20] },
           grid: { cell_size: 5, unit: 'ft', origin: [-20, -20] },
           layers: [{ id: 'ground', min_elevation: 0, max_elevation: 20 }],
         },
