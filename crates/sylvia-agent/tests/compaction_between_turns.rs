@@ -133,11 +133,13 @@ impl Provider for Pieces {
 
     fn generate(&self, _request: ProviderRequest) -> BoxFuture<'_, ProviderResult<ProviderResponse>> {
         let call = self.calls.fetch_add(1, Ordering::SeqCst);
+        if call == 0 {
+            return Box::pin(async {
+                Ok(ProviderResponse { content: Some("The party rested at the inn.".into()), ..Default::default() })
+            });
+        }
         let second = self.second.lock().unwrap().take();
         Box::pin(async move {
-            if call == 0 {
-                return Ok(ProviderResponse { content: Some("The party rested at the inn.".into()), ..Default::default() });
-            }
             second.expect("a second piece is asked for once").send(()).unwrap();
             std::future::pending::<()>().await;
             unreachable!()
