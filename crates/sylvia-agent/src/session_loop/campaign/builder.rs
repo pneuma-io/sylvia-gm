@@ -212,13 +212,7 @@ impl CampaignSessionLoop {
         provider: Arc<dyn SessionProvider>,
         persist: BuilderPersist,
     ) -> Result<Vec<SessionMessage>, SessionFailure> {
-        {
-            let mut state = self.state();
-            if state.active.contains_key(&request.session_id) || state.pending.contains(&request.session_id) {
-                return Err(failure(rejected("Agent session already has active provider work")));
-            }
-            state.pending.insert(request.session_id.clone());
-        }
+        self.reserve_session(&request.session_id).await?;
         let _reservation = Reservation { state: &self.state, session_id: request.session_id.clone() };
         let held = self.owner.builder_session_work(&request.session_id).await.map_err(owner_failure)?;
         let context = held.context.clone();

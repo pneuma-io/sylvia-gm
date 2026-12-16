@@ -152,6 +152,28 @@ struct LoopState {
     preparing: HashSet<String>,
     stop_requested: HashSet<String>,
     last_interruption: HashMap<String, NarrationInterruption>,
+    /// Compactions running between turns, which any new work for the session cancels first.
+    maintenance: HashMap<String, Maintenance>,
+}
+
+/// A compaction running between turns: its control, and whether it has let go of the session.
+struct Maintenance {
+    control: Arc<ProviderControl>,
+    finished: tokio::sync::watch::Receiver<bool>,
+}
+
+/// Removes a between-turns compaction from the registry and says it finished, however it ends.
+struct MaintenanceGuard<'a> {
+    state: &'a Mutex<LoopState>,
+    session_id: String,
+    finished: tokio::sync::watch::Sender<bool>,
+}
+
+impl Drop for MaintenanceGuard<'_> {
+    fn drop(&mut self) {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner).maintenance.remove(&self.session_id);
+        let _ = self.finished.send(true);
+    }
 }
 
 pub struct CampaignSessionLoop {
@@ -421,6 +443,42 @@ impl CampaignSessionLoop {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Reserve the session for new provider work. A compaction running between turns is
+    /// cancelled and waited for first, so the new work never waits on it; then the session must
+    /// have no admitted work.
+    async fn reserve_session(&self, session_id: &str) -> Result<(), SessionFailure> {
+        loop {
+            let mut finished = {
+                let mut state = self.state();
+                if let Some(running) = state.maintenance.get(session_id) {
+                    let _ = running.control.cancel();
+                    running.finished.clone()
+                } else {
+                    if state.active.contains_key(session_id) || state.pending.contains(session_id) {
+                        return Err(failure(rejected("Agent session already has active provider work")));
+                    }
+                    state.pending.insert(session_id.to_owned());
+                    return Ok(());
+                }
+            };
+            // A dropped sender also means the compaction has let go.
+            let _ = finished.wait_for(|done| *done).await;
+        }
+    }
+
+    /// Whether a compaction is running between turns for the session.
+    pub fn maintenance_running(&self, session_id: &str) -> bool {
+        self.state().maintenance.contains_key(session_id)
+    }
+
+    /// Cancel the session's between-turns compaction, if one runs; it lets go of the session
+    /// at its next await.
+    fn cancel_maintenance(state: &LoopState, session_id: &str) {
+        if let Some(running) = state.maintenance.get(session_id) {
+            let _ = running.control.cancel();
+        }
+    }
+
     fn active(&self, session_id: &str) -> Option<Arc<ActiveRun>> {
         self.state().active.get(session_id).cloned()
     }
@@ -490,6 +548,7 @@ impl CampaignSessionLoop {
     /// No run is pending, preparing or active.
     pub fn assert_idle(&self, session_id: &str) -> CodedResult<()> {
         let state = self.state();
+        Self::cancel_maintenance(&state, session_id);
         if state.active.contains_key(session_id)
             || state.pending.contains(session_id)
             || state.preparing.contains(session_id)
@@ -505,6 +564,7 @@ impl CampaignSessionLoop {
     pub async fn stop_agent_session(&self, session_id: &str) -> CodedResult<SessionRecord> {
         let active = {
             let mut state = self.state();
+            Self::cancel_maintenance(&state, session_id);
             let active = state.active.get(session_id).cloned();
             match &active {
                 None if state.pending.contains(session_id) => {

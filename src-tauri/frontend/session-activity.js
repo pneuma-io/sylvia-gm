@@ -22,6 +22,7 @@
  * @property {string | null} ownerId
  * @property {'idle' | 'working' | 'stopping' | 'completed' | 'stopped' | 'interrupted'} phase
  * @property {string | null} attemptId
+ * @property {number | null} [startedAt] when the player sent this turn (`Date.now()`); none when restored
  * @property {string} [activityPhase]
  * @property {string | null} [terminalLabel]
  * @property {number} acknowledgedSequence
@@ -127,6 +128,7 @@
     const activity = {
       ...previous,
       attemptId,
+      startedAt: Date.now(),
       phase: 'working',
       activityPhase: 'queued',
       attachmentGeneration: null,

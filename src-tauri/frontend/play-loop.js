@@ -33,6 +33,7 @@
     renderBuilderSession,
     renderChangedPlayerProjection,
     renderPlayerProjection,
+    tickActivityTime,
   } = window.SylviaSessionRender;
   const { refreshSessionInputAdmission } = window.SylviaCampaignActions;
   const { followStoryLatest } = window.SylviaSessionView;
@@ -618,6 +619,7 @@
       }
     };
     activity.projectionTimer = setInterval(() => {
+      tickActivityTime(activity);
       void poll();
     }, 500);
     void poll();
