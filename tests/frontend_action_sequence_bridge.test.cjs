@@ -157,3 +157,21 @@ test('queued continuous-map points distinguish movement intentions without alter
   assert.match(html,/Map point: \[0,1,0\]/);assert.match(html,/Map point: \[0,2,0\]/);
   assert.equal(JSON.stringify(queue),before);
 });
+
+test('a body the scene labels with a party member id reads as the member, on the map and in the queue',()=>{
+  const context = {window:{},document:{addEventListener(){}}};
+  runFrontend(context,{expose:{bodyNameQA:['state','sequenceMarkup','tacticalBodyName']}});
+  const api = context.window.bodyNameQA;
+  const party = {id:'party',renderer:'party',data:{participants:[{id:'participant-6528d0e3',data:{name:'Neri Vale'}}],entities:{}}};
+  const map = {id:'map',renderer:'coordinate_map',data:{map:{grid:{cell_size:5,unit:'ft'}},entities:[
+    {id:'participant-6528d0e3',position:[0,0,0],display:{label:'participant-6528d0e3'}},
+    {id:'wolf',position:[5,0,0],display:{label:'Grey Wolf'}},
+    {id:'crate',position:[10,0,0]}]}};
+  Object.assign(api.state,{activeSessionId:'gm',activeSessionRole:'dm',view:'session',
+    bridge:{compose_action_sequence(){}},panelProjection:{surfaces:[party,map]},actionSequence:{session_id:'gm',status:'ready',steps:[
+      {step_id:'help',label:'Help',status:'pending',source:{action_id:'help'},selection:{actor:'wolf',target:'participant-6528d0e3'}}]}});
+  assert.equal(api.tacticalBodyName(map.data.entities[0]),'Neri Vale');
+  assert.equal(api.tacticalBodyName(map.data.entities[1]),'Grey Wolf');
+  assert.equal(api.tacticalBodyName(map.data.entities[2]),'crate');
+  assert.match(api.sequenceMarkup(),/Target: Neri Vale/);
+});

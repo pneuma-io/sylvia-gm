@@ -45,6 +45,7 @@
     disconnectTacticalObservers,
     renderTacticalGridPanel,
     tacticalActionSelection,
+    tacticalBodyName,
     tacticalActorChoice,
     tacticalCastChoice,
     tacticalCastChoices,
@@ -61,6 +62,7 @@
     'disconnectTacticalObservers',
     'renderTacticalGridPanel',
     'tacticalActionSelection',
+    'tacticalBodyName',
     'tacticalActorChoice',
     'tacticalCastChoice',
     'tacticalCastChoices',
@@ -1590,7 +1592,7 @@
     const selection = tacticalSelection(surface);
     const named = (/** @type {string} */ id) => {
       const entity = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === id);
-      return entity?.display?.label || entity?.label || panelIdentifierLabel(id);
+      return tacticalBodyName(entity) || panelIdentifierLabel(id);
     };
     if (!selection.actor) return noActorReason(true);
     const guidance = tacticalSelectionGuidance(surface, action);

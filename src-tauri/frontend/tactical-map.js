@@ -209,6 +209,24 @@
       `width:${Math.max(0, maxX - minX) * 32}px;height:${Math.max(0, maxY - minY) * 32}px`
     );
   }
+  // A body's public name: its scene label, unless the scene labels it with a party member's
+  // internal id, when the member's own name reads instead.
+  /** @param {JsonRecord | null | undefined} item */
+  function tacticalBodyName(item) {
+    const label =
+      typeof item?.display?.label === 'string' && item.display.label.trim() ? item.display.label.trim() : '';
+    const candidates = [label, item?.id, item?.participant_ref, item?.metadata?.participant_ref].filter(
+      (value) => typeof value === 'string' && value,
+    );
+    if (label && label !== item?.id && !/^participant-[0-9a-f]+$/i.test(label)) return label;
+    for (const surface of state.panelProjection?.surfaces || []) {
+      for (const member of surface.data?.participants || []) {
+        if (candidates.includes(member.id) && typeof member.data?.name === 'string' && member.data.name)
+          return member.data.name;
+      }
+    }
+    return label || item?.id || '';
+  }
   /** @param {JsonRecord} item @param {JsonRecord} data */
   function tacticalGeometryInfo(item, data) {
     const display = item.display && typeof item.display === 'object' ? item.display : {};
@@ -392,6 +410,7 @@
       const items = kind === 'geometry' ? data.geometry : kind === 'entity' ? data.entities : [];
       const item = (items || []).find((/** @type {JsonRecord} */ entry) => entry.id === id);
       if (!item) return null;
+      if (kind === 'entity') return tacticalBodyName(item) || 'Unit';
       return typeof item.display?.label === 'string' && item.display.label.trim()
         ? item.display.label.trim()
         : kind === 'geometry'
@@ -818,7 +837,7 @@
               state.crossSurfaceFocus &&
               state.crossSurfaceFocus.surfaceId === surfaceId &&
               state.crossSurfaceFocus.entityId === item.id;
-            const label = (item.display && item.display.label) || item.id;
+            const label = tacticalBodyName(item);
             const space = item.occupied_space;
             const posture = [
               tacticalPostureText(item, data),
@@ -858,7 +877,7 @@
           .join('')
       : '';
     const entityLabel = (/** @type {string} */ id) =>
-      data.entities.find((/** @type {JsonRecord} */ entity) => entity.id === id)?.display?.label || id;
+      tacticalBodyName(data.entities.find((/** @type {JsonRecord} */ entity) => entity.id === id)) || id;
     const selectedEntityLabel = (/** @type {string} */ id) => {
       const entity = data.entities.find((/** @type {JsonRecord} */ item) => item.id === id);
       const posture = [
@@ -867,7 +886,7 @@
       ]
         .filter(Boolean)
         .join('; ');
-      return `${entity?.display?.label || id}${posture ? ` (${posture})` : ''}`;
+      return `${tacticalBodyName(entity) || id}${posture ? ` (${posture})` : ''}`;
     };
     const actorOptions = data.entities.filter((/** @type {JsonRecord} */ entity) =>
       tacticalControlsActor(surface, entity.id),
@@ -1195,6 +1214,27 @@
       top: (focus[1] - dimensions.lower[1]) * scale - viewport.height / 2,
     };
   }
+  // The zoom, in the zoom buttons' quarter steps between 0.5 and 2, that frames every placed body
+  // with three squares to spare on each side; null when nothing is placed.
+  /** @param {JsonRecord} data @param {Dimensions} dimensions @param {{ width: number, height: number }} viewport */
+  function tacticalFitZoom(data, dimensions, viewport) {
+    const points = (Array.isArray(data.entities) ? data.entities : [])
+      .map((/** @type {JsonRecord} */ entity) => entity.position)
+      .filter(
+        (/** @type {unknown} */ position) =>
+          Array.isArray(position) && position.length >= 2 && position.slice(0, 2).every(Number.isFinite),
+      );
+    if (!points.length) return null;
+    const span = [0, 1].map(
+      (axis) =>
+        ((Math.max(...points.map((point) => point[axis])) - Math.min(...points.map((point) => point[axis]))) /
+          dimensions.cellSize +
+          6) *
+        32,
+    );
+    const fit = Math.min(viewport.width / span[0], viewport.height / span[1]);
+    return Math.max(0.5, Math.min(2, Math.floor(fit * 4) / 4));
+  }
   // A small overview of the projected bounds and bodies; the viewport box follows the camera.
   /** @param {JsonRecord} data @param {Dimensions} dimensions */
   function tacticalOverviewMarkup(data, dimensions) {
@@ -1325,6 +1365,24 @@
         view.scrollTop = Math.max(0, Math.min(maximumScrollTop(), scroll.scrollTop));
         gamePanels().saveView(surface, view);
       };
+      // A map opening without a saved camera zooms to frame the bodies in the fight, so tokens a square
+      // apart stay readable; the player's zoom is kept from then on.
+      if (view.initialFocus && !view.zoomFitted && scroll.clientWidth > 0 && scroll.clientHeight > 0) {
+        view.zoomFitted = true;
+        const fitted = tacticalFitZoom(surface.data, dimensions, {
+          width: scroll.clientWidth,
+          height: scroll.clientHeight,
+        });
+        if (fitted && fitted !== view.zoom) {
+          view.zoom = fitted;
+          /** @type {HTMLElement | null} */ (panel.querySelector('.tactical-world'))?.style.setProperty(
+            '--tactical-zoom',
+            String(fitted),
+          );
+          const level = panel.querySelector('.map-zoom-level');
+          if (level) level.textContent = `${Math.round(fitted * 100)}%`;
+        }
+      }
       const initial = view.initialFocus
         ? tacticalInitialScroll(
             surface.data,
@@ -1654,6 +1712,7 @@
   // ---- Public API ----
   window.SylviaTacticalMap = {
     captureTacticalPreviewHeights,
+    tacticalBodyName,
     castTemplate,
     tacticalCastChoice,
     tacticalCastChoices,
