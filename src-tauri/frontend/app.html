@@ -154,8 +154,9 @@
         <p class="dialog-note">
           Provider setup and the Game Master's first response take place separately from loading the prepared state.
         </p>
-        <p id="ready-campaign-status" role="status" aria-live="polite"></p>
         <div class="ready-campaign-actions">
+          <p id="ready-campaign-status" role="status" aria-live="polite"></p>
+          <progress id="ready-campaign-progress" class="ready-campaign-progress" aria-label="Setting up the campaign copy" hidden></progress>
           <button class="btn btn-primary" id="ready-campaign-start" type="button">Start this campaign</button>
           <button class="btn btn-secondary" id="ready-campaign-customize" type="button">Customize</button>
           <button class="btn btn-secondary" id="ready-campaign-close" type="button">Close</button>

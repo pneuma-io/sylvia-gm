@@ -7824,14 +7824,38 @@ html[data-host-platform='linux']
   grid-column: 1 / -1;
 }
 .ready-character-profile {
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 16rem;
+  max-height: 20rem;
   overflow: auto;
-  margin-top: 8px !important;
+  margin-top: 8px;
   padding: 10px 12px;
   border-radius: 8px;
   background: var(--bg-primary);
+  color: var(--text-narration);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ready-character-profile p,
+.ready-character-profile ul {
+  margin: 0 0 8px;
+}
+.ready-character-profile ul {
+  padding-left: 1.2rem;
+}
+.ready-character-profile h4 {
+  margin: 10px 0 4px;
+  color: var(--text-bright);
+  font: 600 12.5px/1.4 var(--font-sans);
+}
+.ready-build-details {
+  margin-top: 6px;
+  color: var(--text-dim);
+}
+.ready-build-details > summary {
+  width: fit-content;
+  color: var(--accent-primary-bright);
+  font-size: 12px;
+  cursor: pointer;
 }
 dialog.app-dialog .dialog-note {
   position: relative;
@@ -7858,15 +7882,26 @@ dialog.app-dialog .dialog-note::before {
 #ready-campaign-dialog .dialog-note + .dialog-note {
   margin-top: 6px;
 }
-#ready-campaign-status {
+/* The decision row stays in view while the party scrolls above it, with the status on top. */
+/* dialog# outranks the shared decision-row rule, whose list includes an id selector. */
+dialog#ready-campaign-dialog .ready-campaign-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: color-mix(in srgb, var(--bg-primary) 55%, var(--bg-secondary));
+}
+#ready-campaign-dialog #ready-campaign-status {
+  flex: 1 1 100%;
+  margin: 0;
   color: var(--text-narration);
 }
-.ready-campaign-actions {
-  display: flex;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  margin-top: 1rem;
+.ready-campaign-progress {
+  flex: 1 1 100%;
+  height: 4px;
+  accent-color: var(--brand);
+}
+.ready-campaign-progress[hidden] {
+  display: none;
 }
 
 /* Start settings: the model, effort and speed a new chat begins with (shell: App dialogs). */

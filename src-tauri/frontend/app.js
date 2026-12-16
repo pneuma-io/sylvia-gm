@@ -1042,7 +1042,8 @@ const SylviaGMFrontend = (() => {
         };
       },
       navigate: async (/** @type {string} */ route) => {
-        if ($('ready-campaign-dialog').open) $('ready-campaign-dialog').close();
+        // The guide's own route keeps an open Ready dialog and the player's choices in it.
+        if (route !== 'ready') controllers.readyCampaigns?.close();
         if (route === 'home') {
           closeSettings();
           showHome();

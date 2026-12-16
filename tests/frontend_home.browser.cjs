@@ -439,3 +439,121 @@ test('Home archive, restore, keyboard focus and narrow layout', { timeout: TEST_
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+// The shipped prepared catalog, as the owner projects it, so the dialog shows real party lengths.
+const shippedCatalog = () => JSON.parse(fs.readFileSync(path.resolve(__dirname,
+  '../crates/sylvia-app/tests/vectors/ready_campaigns/catalog_vectors.json'), 'utf8'))
+  .cases.find((item) => item.name === 'shipped').outcome.ok;
+
+test('Ready campaigns at 1920x1032: decisions stay in view, previews read as text, and real clicks never close it', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const shots = process.env.SYLVIA_READY_SCREENSHOTS;
+  const browser = await launch();
+  try {
+    const { page, errors } = await openHome(browser, { width: 1920, height: 1032 });
+    await page.evaluate((catalog) => {
+      const { state } = window.homeTest;
+      state.bridge.ready_campaign_catalog = async () => catalog;
+      // The local copy takes a few seconds and then fails, so the dialog must show progress and stay.
+      state.bridge.start_ready_campaign = async () => {
+        window.calls.push('start_ready_campaign');
+        await new Promise((resolve) => setTimeout(resolve, 3500));
+        throw new Error('synthetic local failure');
+      };
+    }, shippedCatalog());
+    const shot = async (name) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`) }); };
+    const inView = (selector) => page.evaluate((selector) => {
+      const dialog = document.getElementById('ready-campaign-dialog').getBoundingClientRect();
+      const box = document.querySelector(selector).getBoundingClientRect();
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return box.top >= dialog.top && box.bottom <= dialog.bottom && box.bottom <= innerHeight
+        && Boolean(top?.closest(selector));
+    }, selector);
+    const open = () => page.locator('#ready-campaign-dialog').isVisible();
+    const decisions = ['#ready-campaign-start', '#ready-campaign-customize', '#ready-campaign-close'];
+
+    await page.locator('#home-ready-campaign-btn').click();
+    await page.waitForFunction(() => document.getElementById('ready-campaign-choice').options.length > 1);
+    for (const selector of decisions) assert.equal(await inView(selector), true, `${selector} is in view on open`);
+    await shot('ready-open');
+
+    // Choose another adventure with the keyboard on the focused list, as a player would.
+    await page.locator('#ready-campaign-choice').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await open(), true, 'Escape closes the list popup, not the dialog');
+    const before = await page.locator('#ready-campaign-choice').inputValue();
+    await page.locator('#ready-campaign-choice').focus();
+    await page.keyboard.press('ArrowDown');
+    const chosen = await page.locator('#ready-campaign-choice').inputValue();
+    assert.notEqual(chosen, before);
+    assert.equal(await open(), true, 'choosing an adventure keeps the dialog open');
+
+    // A character preview reads as headings and paragraphs; build notes stay folded until asked for.
+    const card = page.locator('#ready-campaign-party > li').first();
+    await card.locator('details > summary', { hasText: 'Character preview' }).click();
+    const preview = card.locator('.ready-character-profile');
+    assert.doesNotMatch(await preview.innerText(), /(^|\n)#/);
+    assert.match(await preview.locator('h4').first().innerText(), /^Playing /);
+    const build = preview.locator('.ready-build-details');
+    assert.equal(await build.evaluate((el) => el.open), false);
+    assert.doesNotMatch(await preview.innerText(), /Standard array/);
+    await build.locator('summary').click();
+    assert.match(await build.innerText(), /Creation choices/);
+    await shot('ready-preview');
+
+    // Scrolling the party, by wheel and by dragging the scrollbar, keeps the decisions in view.
+    const dialogBox = await page.locator('#ready-campaign-dialog').boundingBox();
+    await page.mouse.move(dialogBox.x + dialogBox.width / 2, dialogBox.y + dialogBox.height / 2);
+    for (let tick = 0; tick < 6; tick += 1) await page.mouse.wheel(0, 300);
+    const scrollbarX = dialogBox.x + dialogBox.width - 6;
+    await page.mouse.move(scrollbarX, dialogBox.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(scrollbarX, dialogBox.y + 220, { steps: 6 });
+    await page.mouse.up();
+    assert.equal(await open(), true, 'dragging the scrollbar keeps the dialog open');
+    for (const selector of decisions) assert.equal(await inView(selector), true, `${selector} stays in view`);
+    // The party scrolls behind the footer, so the footer must hide it, not show it through.
+    const footer = await page.locator('.ready-campaign-actions').evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.doesNotMatch(footer, /(rgba\(.*,\s*0?\.\d+\)|\/\s*0?\.\d+\)|transparent)/, `opaque footer: ${footer}`);
+    await shot('ready-scrolled');
+
+    // Tab reaches Start without closing anything.
+    await page.locator('#ready-campaign-name').focus();
+    for (let press = 0; press < 12; press += 1) {
+      if (await page.evaluate(() => document.activeElement?.id === 'ready-campaign-start')) break;
+      await page.keyboard.press('Tab');
+    }
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'ready-campaign-start');
+    assert.equal(await open(), true);
+
+    // The guide offered inside the dialog keeps the dialog and the adventure chosen in it.
+    await page.locator('#ready-campaign-dialog [data-tutorial-offer="ready"]').click();
+    await page.locator('#tutorial-guide').waitFor();
+    assert.equal(await open(), true);
+    assert.equal(await page.locator('#ready-campaign-choice').inputValue(), chosen);
+    await page.locator('#tutorial-pause-btn').click();
+
+    // Start: the choice of model, then a working status with elapsed time while the copy is made.
+    await page.locator('#ready-campaign-start').click();
+    await page.locator('#chat-start-confirm').click();
+    await page.locator('#ready-campaign-progress').waitFor();
+    await page.waitForFunction(() => /\d+ s$/.test(document.getElementById('ready-campaign-status').textContent));
+    assert.match(await page.locator('#ready-campaign-status').innerText(), /^Setting up your campaign copy/);
+    assert.equal(await inView('#ready-campaign-status'), true);
+    assert.equal(await page.locator('#ready-campaign-close').isDisabled(), true, 'Close waits for the copy');
+    await shot('ready-loading');
+    // Close is unavailable and Escape does nothing while the copy is made.
+    await page.keyboard.press('Escape');
+    assert.equal(await open(), true);
+    // A failure leaves the dialog open with the retry explained.
+    await page.waitForFunction(() => /retry resumes the same copy/.test(
+      document.getElementById('ready-campaign-status').textContent));
+    assert.equal(await page.locator('#ready-campaign-progress').isHidden(), true);
+    assert.equal(await page.locator('#ready-campaign-start').innerText(), 'Start this campaign');
+    assert.equal(await open(), true);
+    await shot('ready-failed');
+
+    await page.locator('#ready-campaign-close').click();
+    assert.equal(await open(), false);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
