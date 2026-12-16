@@ -1,12 +1,15 @@
-// Casting from the panels in a real SRD Lite fight: real rendered UI, the Rust host and owner, and a
-// stand-in model whose call markers make the GM start the fight and end the wolf's turns. The
-// browser session crates/sylvia-compare/browser/srd-lite-panel-cast.session.json starts the
-// campaign (Rift Awakening: Neri Vale, a level-1 Bard) and names it here.
+// Casting and attacking from the panels in a real SRD Lite fight: real rendered UI, the Rust host
+// and owner, and a stand-in model whose call markers make the GM start the fight and end the wolf's
+// turns. The browser session crates/sylvia-compare/browser/srd-lite-panel-cast.session.json starts
+// the campaign (Rift Awakening: Neri Vale, a level-1 Bard) and names it here.
 //
-// On Neri's turn, with no token click: a Character panel spell card readies Vicious Mockery, a
-// click on the wolf targets it, Queue and Execute resolve the cast. The spent action then turns the
-// next cast off with the rules check's reason, on the Queue button and on the cards. On Neri's next
-// turn a melee attack is queued from the Combat map's action bar and resolves too.
+// Neri's first turn, with no token click: the Character panel opens on Neri; a spell card readies
+// Vicious Mockery, a click on the wolf targets it, and Queue takes it. A second cast is then off at
+// Queue time, saying the action is already queued; Execute resolves the first. The spent action then
+// turns the cards and Queue off with the rules check's reason. Neri's next turn: a move queued from
+// the map bar, then a melee attack queued behind it. When Execute refuses the attack because the
+// wolf is still out of reach, the queue says why and the map keeps Neri acting with the wolf
+// targeted; a second move and attack then resolve.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -75,7 +78,7 @@ const fightMarker = () =>
           grid: { cell_size: 5, unit: 'ft', origin: [-20, -20] },
           layers: [{ id: 'ground', min_elevation: 0, max_elevation: 20 }],
         },
-        entities: [body(neri, [0, 0, 0]), body(WOLF, [5, 0, 0])],
+        entities: [body(neri, [0, 0, 0]), body(WOLF, [30, 0, 0])],
         geometry: [],
         zones: [],
         terrain: [],
@@ -148,7 +151,63 @@ async function neriTurn(page) {
   assert.fail('Neri never got the turn');
 }
 
-test('a spell cast from the Character panel, then a melee attack from the map, on an SRD Lite fight', async () => {
+/** The map's Queue/Commit button: its text, whether it is off, and why. @param {import('playwright').Page} page */
+async function queueState(page) {
+  return page.evaluate(() => {
+    const button = document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
+    return button
+      ? {
+          text: button.textContent?.trim() || '',
+          disabled: /** @type {HTMLButtonElement} */ (button).disabled,
+          reason: button.getAttribute('aria-description') || '',
+        }
+      : null;
+  });
+}
+
+/** Picks a map point by its coordinate field, as a keyboard player would. @param {import('playwright').Page} page @param {number} x */
+async function pickPoint(page, x) {
+  await page.evaluate((x) => {
+    const input = /** @type {HTMLInputElement} */ (
+      document.querySelector('.ruleset-map-panel [data-coordinate-axis="0"]')
+    );
+    input.value = String(x);
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, x);
+}
+
+/** Waits for the Queue button to settle on or off. @param {import('playwright').Page} page @param {boolean} on */
+async function queueSettles(page, on) {
+  await page.waitForFunction(
+    (on) => {
+      const button = /** @type {HTMLButtonElement | null} */ (
+        document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]')
+      );
+      return Boolean(button) && button.disabled === !on && (on || Boolean(button.getAttribute('aria-description')));
+    },
+    on,
+    { timeout: 20000 },
+  );
+}
+
+/** Polls the encounter until `ok` holds. @param {import('playwright').Page} page @param {string} test */
+async function combatUntil(page, test) {
+  await page.waitForFunction(
+    async ({ campaignId, test }) => {
+      const response = await fetch('/api/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Sylvia-WebUI': '1' },
+        body: JSON.stringify({ id: 'poll', method: 'campaign_panels', params: { campaign_id: campaignId } }),
+      });
+      const combat = (await response.json()).result?.surfaces?.find((s) => s.renderer === 'encounter')?.data?.combat;
+      return Boolean(combat) && new Function('combat', `return ${test};`)(combat);
+    },
+    { campaignId, test },
+    { timeout: 120000, polling: 1000 },
+  );
+}
+
+test('casting from the Character panel and moving then attacking from the map, on an SRD Lite fight', async () => {
   const browser = await chromium.launch({
     headless: true,
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
@@ -188,105 +247,137 @@ test('a spell cast from the Character panel, then a melee attack from the map, o
     const card = page.locator('.grim-spell[data-grimoire-spell="vicious_mockery"]');
     await card.waitFor({ state: 'visible' });
     assert.equal(await card.getAttribute('aria-disabled'), null);
+    const queue = map.locator('.map-commit-strip [data-panel-action-id]');
+    const execute = page.locator('[data-sequence-execute]');
 
-    // Card, enemy, Queue, Execute: no token click on Neri first.
+    // What the Play Sweep found the rules would refuse only on Execute, as Queue shows it now.
+    /** @type {Record<string, unknown>} */
+    const probes = {};
+    await map.locator('[data-tactical-action="move-walk"]').click();
+    await queueSettles(page, false);
+    probes.moveWithoutDestination = await queueState(page);
+    assert.equal(probes.moveWithoutDestination.reason, 'Choose a destination on the map.');
+    await map.locator('[data-tactical-action="move-fly"]').click();
+    await pickPoint(page, 10);
+    await page.waitForTimeout(2500);
+    probes.flyWithoutFlySpeed = await queueState(page);
+    for (const id of ['attack-melee-strength', 'attack-melee-dexterity', 'attack-ranged-dexterity']) {
+      const choice = map.locator(`[data-tactical-action="${id}"]`);
+      if (!(await choice.count())) continue;
+      await choice.click();
+      await map.locator(`[data-tactical-entity="${WOLF}"]`).click();
+      await page.waitForTimeout(2500);
+      probes[`${id} at 30 ft`] = await queueState(page);
+    }
+    if (shots) fs.writeFileSync(path.join(shots, 'probes.json'), JSON.stringify(probes, null, 1));
+    await shot(page, '1b-probe-last');
+
+    // Card, enemy, Queue: no token click on Neri first.
+    await card.click();
+    await shot(page, '2-card-target-prompt');
+    await map.locator(`[data-tactical-entity="${WOLF}"]`).click();
+    await queueSettles(page, true);
+    assert.match((await queueState(page)).text, /Queue|Commit/);
+    await shot(page, '3-cast-ready');
+    const before = await combat(page);
+    assert.ok(before.action_available, 'the action is free before the cast');
+    await queue.click();
+    await page.waitForFunction(() => document.querySelectorAll('.action-sequence .sequence-step').length >= 1);
+
+    // A second cast can't be queued behind the first: the cards and Queue say the action is taken.
+    await page.waitForFunction(() =>
+      /already queued/.test(
+        document
+          .querySelector('.grim-spell[data-grimoire-spell="vicious_mockery"]')
+          ?.getAttribute('aria-description') || '',
+      ),
+    );
+    assert.equal(await card.getAttribute('aria-disabled'), 'true');
+    assert.match(await card.getAttribute('aria-description'), /^Your action is already queued \(Cast /);
+    await card.click();
+    await queueSettles(page, false);
+    assert.match((await queueState(page)).reason, /^Your action is already queued/);
+    assert.equal(await page.locator('.action-sequence .sequence-step').count(), 1);
+    await shot(page, '4-second-cast-off');
+
+    // Execute resolves the cast.
+    await page.waitForFunction(() => {
+      const button = /** @type {HTMLButtonElement | null} */ (document.querySelector('[data-sequence-execute]'));
+      return Boolean(button) && !button.disabled;
+    });
+    await execute.click();
+    await combatUntil(page, 'combat.action_available === false');
+    await settled(page);
+    await shot(page, '5-cast-resolved');
+
+    // The spent action turns the next cast off, with the rules check's reason, on Queue and the cards.
     await card.click();
     await map.locator(`[data-tactical-entity="${WOLF}"]`).click();
-    const queue = map.locator('.map-commit-strip [data-panel-action-id]');
-    await page.waitForFunction(
-      () => {
-        const button = document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
-        return button && !button.disabled;
-      },
-      null,
-      { timeout: 20000 },
-    );
-    assert.match(await queue.innerText(), /Queue|Commit/);
-    await shot(page, '2-cast-ready');
-    const before = await combat(page);
-    await queue.click();
-    const execute = page.locator('[data-sequence-execute]');
-    if (await execute.count()) {
-      await page.waitForFunction(() => {
-        const button = document.querySelector('[data-sequence-execute]');
-        return button && !button.disabled;
-      });
-      await execute.click();
-    }
-    await page.waitForFunction(
-      async ({ campaignId }) => {
-        const response = await fetch('/api/command', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Sylvia-WebUI': '1' },
-          body: JSON.stringify({ id: 'poll', method: 'campaign_panels', params: { campaign_id: campaignId } }),
-        });
-        const combat = (await response.json()).result?.surfaces?.find((s) => s.renderer === 'encounter')?.data?.combat;
-        return combat && combat.action_available === false;
-      },
-      { campaignId },
-      { timeout: 120000, polling: 1000 },
-    );
-    await settled(page);
-    await shot(page, '3-cast-resolved');
-    assert.ok(before.action_available, 'the action was free before the cast');
-
-    // The spent action turns the next cast off, with the rules check's reason.
-    const again = page.locator('.grim-spell[data-grimoire-spell="vicious_mockery"]');
-    await again.click();
-    await page.waitForFunction(
-      () => {
-        const button = document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
-        return button && button.disabled && button.getAttribute('aria-description');
-      },
-      null,
-      { timeout: 20000 },
-    );
-    const reason = await queue.getAttribute('aria-description');
-    assert.match(reason, /action/i);
+    await queueSettles(page, false);
+    assert.match((await queueState(page)).reason, /action/i);
     await page.waitForFunction(() =>
       Boolean(document.querySelector('.grim-spell[data-grimoire-spell="vicious_mockery"][aria-disabled="true"]')),
     );
-    assert.match(await again.getAttribute('aria-description'), /action/i);
-    await shot(page, '4-action-spent');
+    assert.match(await card.getAttribute('aria-description'), /action/i);
+    await shot(page, '6-action-spent');
 
-    // Neri ends the turn; on the next one a melee attack goes from the map's action bar.
+    // Neri's next turn: move, then attack from the map bar. The first move stops short of the wolf.
     await say(page, `I step back. ${endTurnMarker}`);
     await neriTurn(page);
-    const melee = map.locator('[data-tactical-action^="attack-melee"]').first();
-    await melee.click();
-    await map.locator(`[data-tactical-entity="${WOLF}"]`).click();
-    await page.waitForFunction(() => {
-      const button = document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
-      return button && !button.disabled;
-    });
-    await shot(page, '5-melee-ready');
+    await map.locator('[data-tactical-action="move-walk"]').click();
+    await pickPoint(page, 10);
+    await queueSettles(page, true);
     await queue.click();
-    // A cast queued behind the attack is allowed in (the check can't see what the attack will
-    // spend); Execute runs the attack, refuses the cast and says why in the queue.
-    await page.locator('.grim-spell[data-grimoire-spell="vicious_mockery"]').click();
-    await page.waitForFunction(() => {
-      const button = document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
-      return button && !button.disabled && /cast/i.test(button.textContent || '');
-    });
+    await page.waitForFunction(() => document.querySelectorAll('.action-sequence .sequence-step').length >= 1);
+    await map.locator('[data-tactical-action^="attack-melee"]').first().click();
+    await map.locator(`[data-tactical-entity="${WOLF}"]`).click();
+    await queueSettles(page, true);
     await queue.click();
     await page.waitForFunction(() => document.querySelectorAll('.action-sequence .sequence-step').length >= 2);
-    await shot(page, '6-two-queued');
-    await page.waitForFunction(() => {
-      const button = document.querySelector('[data-sequence-execute]');
-      return button && !button.disabled;
+    await card.click();
+    await queueSettles(page, false);
+    assert.match((await queueState(page)).reason, /^Your action is already queued/);
+    await shot(page, '7-move-then-attack-queued');
+
+    // Execute moves Neri, then refuses the attack: the wolf is still out of reach. The queue says
+    // why, and the map still has Neri acting with the wolf targeted.
+    await execute.click();
+    await page.waitForFunction(() => Boolean(document.querySelector('.action-sequence .sequence-issue')), null, {
+      timeout: 120000,
     });
-    await page.locator('[data-sequence-execute]').click();
-    await page.waitForFunction(
-      () => /action/i.test(document.querySelector('.action-sequence .sequence-issue')?.textContent || ''),
-      null,
-      { timeout: 120000 },
-    );
     await settled(page);
-    const after = await combat(page);
-    assert.equal(after.action_available, false, 'the attack spent the action');
-    await page.locator('.action-sequence .sequence-issue summary').first().click();
-    assert.match(await page.locator('.action-sequence .sequence-issue').first().innerText(), /action/i);
-    await shot(page, '7-refusal-shown');
+    const issue = page.locator('.action-sequence .sequence-issue').first();
+    await issue.locator('summary').click();
+    const refusal = (await issue.innerText()).trim();
+    assert.ok(refusal.length > 20, `the refusal says why: ${refusal}`);
+    assert.doesNotMatch(refusal, /Panel action selection is invalid|Panel mechanic/);
+    assert.match(await map.innerText(), /Acting: Neri Vale/);
+    await shot(page, '8-execute-refusal-shown');
+    if (shots) fs.writeFileSync(path.join(shots, 'refusal.txt'), refusal);
+    assert.equal((await combat(page)).action_available, true, 'the refused attack spent nothing');
+
+    // Clear the refused step, then close in and attack.
+    const remove = page.locator('[data-sequence-remove]');
+    while (await remove.count()) {
+      await remove.first().click();
+      await page.waitForTimeout(500);
+    }
+    await map.locator('[data-tactical-action="move-walk"]').click();
+    await pickPoint(page, 25);
+    await queueSettles(page, true);
+    await queue.click();
+    await map.locator('[data-tactical-action^="attack-melee"]').first().click();
+    await map.locator(`[data-tactical-entity="${WOLF}"]`).click();
+    await queueSettles(page, true);
+    await queue.click();
+    await page.waitForFunction(() => {
+      const button = /** @type {HTMLButtonElement | null} */ (document.querySelector('[data-sequence-execute]'));
+      return Boolean(button) && !button.disabled;
+    });
+    await execute.click();
+    await combatUntil(page, 'combat.action_available === false');
+    await settled(page);
+    await shot(page, '9-attack-resolved');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

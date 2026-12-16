@@ -878,26 +878,154 @@
     if (campaignDisplayPending()) return 'The campaign is still loading.';
     return '';
   }
-  // Whether the player's action queue already holds a step for this character that has not run.
-  // The rules check reads the game as it is now, so it cannot see what those steps will change.
-  /** @param {(string | null | undefined)[]} actorIds the character's identities: its map body and its own */
-  function queuedStepAhead(actorIds) {
+  // The player's queue while its pending steps still run: the session's own, or the queue panel's copy.
+  function liveQueue() {
     const queue =
       state.actionSequence ||
       state.panelProjection?.surfaces?.find((/** @type {JsonRecord} */ item) => item.id === ACTION_QUEUE_PANEL_ID)
         ?.data;
+    if (!Array.isArray(queue?.steps) || ['completed', 'failed', 'stale'].includes(queue.status)) return null;
+    return queue;
+  }
+  // The queued steps that have not run for a creature, by any of its identities (map body and own).
+  /** @param {(string | null | undefined)[]} actorIds */
+  function queuedStepsFor(actorIds) {
     const ids = actorIds.filter(Boolean);
-    if (!ids.length || !Array.isArray(queue?.steps) || ['completed', 'failed', 'stale'].includes(queue.status))
-      return false;
-    return queue.steps.some(
+    const queue = liveQueue();
+    if (!ids.length || !queue) return [];
+    return queue.steps.filter(
       (/** @type {JsonRecord} */ step) =>
         ['pending', 'executing', 'awaiting_choice'].includes(step.status) && ids.includes(step.actor),
     );
   }
+  // The panel action a queued step runs.
+  /** @param {JsonRecord} step @returns {JsonRecord | null} */
+  function queuedStepAction(step) {
+    const source = step?.source;
+    if (!source || source.kind !== 'panel') return null;
+    const surface = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ item) => item.id === source.surface_id,
+    );
+    return (surface?.actions || []).find((/** @type {JsonRecord} */ item) => item.id === source.action_id) || null;
+  }
+  /** @param {JsonRecord | null | undefined} action */
+  function actionEndsTurn(action) {
+    return /end\w*turn/i.test(String(action?.intent || '')) || /end.*turn/i.test(String(action?.id || ''));
+  }
   /**
-   * Why the player can't take this action now, or '' when they can. A refusal from the owner's
-   * rules check is honoured whenever it applies to the game as it stands: in a queue too, unless an
-   * earlier queued step for the same character will change what it checks.
+   * What an action spends on its creature's turn: the economy it declares in `cost`, or the one its
+   * intent implies when it declares none, and the spell slot a cast uses (none for a cantrip).
+   * @param {JsonRecord | null | undefined} action @param {JsonRecord | null | undefined} selection
+   * @returns {{ economy: string, slot: string | null }}
+   */
+  function panelActionCost(action, selection) {
+    const declared = action?.cost && typeof action.cost === 'object' ? action.cost.economy : null;
+    const intent = String(action?.intent || '').toLowerCase();
+    const economy =
+      typeof declared === 'string'
+        ? declared
+        : actionEndsTurn(action)
+          ? 'none'
+          : /(^|_)(move|movement)(_|$)/.test(intent)
+            ? 'movement'
+            : /attack|cast|dash|dodge|disengage|help|hide|search/.test(intent)
+              ? 'action'
+              : 'none';
+    const slot = typeof selection?.slot === 'string' && !/^cantrips?$/i.test(selection.slot) ? selection.slot : null;
+    return { economy, slot };
+  }
+  const ECONOMY_NAMES = /** @type {Record<string, string>} */ ({
+    action: 'action',
+    bonus_action: 'bonus action',
+    reaction: 'reaction',
+  });
+  // The movement a queued move will spend, from its preview.
+  /** @param {JsonRecord} step */
+  function queuedMovement(step) {
+    const row = (step.preview?.summary || []).find((/** @type {{ label?: string }} */ item) =>
+      /movement spent|cost/i.test(item.label || ''),
+    );
+    const value = Number.parseFloat(String(row?.value ?? ''));
+    return Number.isFinite(value) ? value : 0;
+  }
+  /** @param {JsonRecord} step @param {JsonRecord | null} action */
+  function queuedStepName(step, action) {
+    const spell = step.selection?.spell;
+    if (typeof spell === 'string' && spell) return `Cast ${panelIdentifierLabel(spell)}`;
+    return step.label || action?.label || action?.id || 'an earlier action';
+  }
+  /**
+   * Why the steps already queued for this creature leave nothing for this action: its turn's end
+   * queued, the action, bonus action or reaction it needs already spoken for, its spell slot used
+   * up, or its movement spent. '' when they leave room. Moving and then attacking spend different
+   * things, so that order stays open.
+   * @param {(string | null | undefined)[]} actorIds @param {JsonRecord} action
+   * @param {JsonRecord | null | undefined} selection @param {JsonRecord | null | undefined} [entity]
+   */
+  function queuedSpendReason(actorIds, action, selection, entity = null) {
+    const steps = queuedStepsFor(actorIds);
+    if (!steps.length) return '';
+    const cost = panelActionCost(action, selection);
+    const combat = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    )?.data?.combat;
+    const attacking = (/** @type {JsonRecord | null} */ item) => /attack/i.test(String(item?.intent || ''));
+    // An Attack action already under way may have attacks left (Extra Attack); each queued attack uses one.
+    let attacksLeft = attacking(action) && Number.isInteger(combat?.attacks_remaining) ? combat.attacks_remaining : 0;
+    let slots = 0;
+    let movement = 0;
+    let dash = false;
+    for (const step of steps) {
+      const queued = queuedStepAction(step);
+      if (!queued) continue;
+      const name = queuedStepName(step, queued);
+      if (actionEndsTurn(queued)) return `Your turn’s end is already queued (${name}).`;
+      const spent = panelActionCost(queued, step.selection);
+      if (attacking(queued) && attacksLeft > 0) {
+        attacksLeft -= 1;
+        continue;
+      }
+      if (ECONOMY_NAMES[cost.economy] && spent.economy === cost.economy)
+        return `Your ${ECONOMY_NAMES[cost.economy]} is already queued (${name}).`;
+      if (cost.slot && spent.slot === cost.slot) slots += 1;
+      if (spent.economy === 'movement') movement += queuedMovement(step);
+      if (/dash/i.test(String(queued.intent || queued.id || ''))) dash = true;
+    }
+    const left = entity?.resources?.[/** @type {string} */ (cost.slot)];
+    if (cost.slot && Number.isInteger(left) && left - slots <= 0)
+      return `No ${panelIdentifierLabel(cost.slot).toLowerCase()} left after the spells already queued.`;
+    if (cost.economy === 'movement' && movement > 0 && !dash) {
+      const remaining = combat?.movement_remaining;
+      if (Number.isFinite(remaining) && movement >= remaining) return 'Your movement is already queued.';
+    }
+    return '';
+  }
+  // A refusal that depends on where creatures stand can be lifted by a move queued earlier.
+  /** @param {(string | null | undefined)[]} actorIds */
+  function queuedMoveAhead(actorIds) {
+    return queuedStepsFor(actorIds).some(
+      (/** @type {JsonRecord} */ step) =>
+        panelActionCost(queuedStepAction(step), step.selection).economy === 'movement',
+    );
+  }
+  // What a map action still needs chosen on the map before it can go: a target or a destination.
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
+  function mapSelectionNeeded(surface, action) {
+    const sources = Object.values(action.bindings || {});
+    if (sources.includes('spell')) return '';
+    const selection = tacticalSelection(surface);
+    if (sources.includes('target') && !selection.target) return 'Choose a target on the map.';
+    if (sources.includes('aim_point') && !Array.isArray(selection.aim_point))
+      return panelActionCost(action, null).economy === 'movement'
+        ? 'Choose a destination on the map.'
+        : 'Choose a point on the map.';
+    return '';
+  }
+  /**
+   * Why the player can't take this action now, or '' when they can. In a queue it also counts what
+   * the steps already queued for the character will spend. A refusal from the owner's rules check
+   * is honoured in a queue too, unless a move queued earlier for the character changes where it
+   * stands.
    * @param {JsonRecord} surface @param {JsonRecord} action
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
@@ -933,10 +1061,27 @@
           : playerControlsActor(actorId);
       if (!controls) return 'You don’t control this character.';
     }
+    const actorIds = [actorId, mapActor && actorId ? tacticalActorId(surface, actorId) : null];
+    if (actorId) {
+      const entity = mapActor
+        ? surface.data?.entities?.find((/** @type {JsonRecord} */ item) => item.id === actorId)
+        : null;
+      const spent = queuedSpendReason(
+        actorIds,
+        action,
+        mapActor ? tacticalActionSelection(surface, action) : null,
+        entity,
+      );
+      if (spent) return spent;
+    }
+    if (mapActor) {
+      const needed = mapSelectionNeeded(surface, action);
+      if (needed) return needed;
+    }
     if (action.checks_required) {
       const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId));
       const queueing = sequenceModeActive() && surface.renderer !== 'piece_table';
-      const ahead = queueing && queuedStepAhead([actorId, mapActor ? tacticalActorId(surface, actorId) : null]);
+      const ahead = queueing && queuedMoveAhead(actorIds);
       if (!queueing && !check) return 'Checking whether this action is available…';
       if (!queueing && check?.pending) return panelPlayerReason(check.reason) || 'Checking…';
       if (check && !check.pending && check.available === false && !ahead)
@@ -1096,6 +1241,8 @@
     const slot = choice?.slot;
     if (slot && Number.isInteger(entity.resources?.[slot]) && entity.resources[slot] <= 0)
       return `No ${panelIdentifierLabel(slot).toLowerCase()} left.`;
+    const spent = queuedSpendReason([bodyId, actorRef], action, { spell: choice?.spell, slot }, entity);
+    if (spent) return spent;
     if (action.checks_required) {
       const selection = spellCardSelection(map, action, bodyId, choice);
       const check = selection?.target ? state.panelActionChecks.get(selectionCheckKey(map, action, selection)) : null;
@@ -1104,7 +1251,7 @@
         !check.pending &&
         check.available === false &&
         check.reason !== SELECTIONS_REASON &&
-        !queuedStepAhead([bodyId, actorRef])
+        !queuedMoveAhead([bodyId, actorRef])
       )
         return panelPlayerReason(check.reason) || 'Sylvia’s rules don’t allow this spell now.';
     }
@@ -2764,9 +2911,11 @@
     mapTokenDecorations,
     panelActionAvailable,
     panelActionBlockedReason,
+    panelActionCost,
     panelActionCheckKey,
     panelActionState,
     panelGateReason,
+    queuedSpendReason,
     readySlot,
     spellCardBlockedReason,
     panelActionSelection,

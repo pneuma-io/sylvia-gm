@@ -83,7 +83,7 @@
       ? current
       : {
           ...projected,
-          ...(current?.actor ? { actor: current.actor } : {}),
+          ...(current?.actor ? { actor: current.actor, actor_turn: current.actor_turn } : {}),
           ...(current?.target ? { target: current.target } : {}),
           ...(current?.zone ? { zone: current.zone } : {}),
           ...(current?.device ? { device: current.device } : {}),
