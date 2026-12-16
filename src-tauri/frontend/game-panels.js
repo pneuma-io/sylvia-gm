@@ -882,8 +882,8 @@
   function liveQueue() {
     const queue =
       state.actionSequence ||
-      state.panelProjection?.surfaces?.find((/** @type {JsonRecord} */ item) => item.id === ACTION_QUEUE_PANEL_ID)
-        ?.data;
+      state.panelProjection?.surfaces?.find((/** @type {JsonRecord} */ item) => item.id === ACTION_QUEUE_PANEL_ID)?.data
+        ?.queue;
     if (!Array.isArray(queue?.steps) || ['completed', 'failed', 'stale'].includes(queue.status)) return null;
     return queue;
   }

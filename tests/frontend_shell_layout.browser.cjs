@@ -334,7 +334,8 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
-    const { page, errors } = await open(browser, { width: 1600, height: 1000 });
+    // The preview-only language belongs to a preview the rules allow.
+    const { page, errors } = await open(browser, { width: 1600, height: 1000 }, { previewAvailable: true });
     const map = fixture.surfaces.find((surface) => surface.renderer === 'tactical_grid');
     const scroll = page.locator('[data-panel-id="operations.map"] .tactical-scroll');
     const inside = (id) => page.evaluate((id) => {
@@ -420,7 +421,8 @@ async function shortMapWithPreview(page, ratio) {
     api.state.tacticalViews[surface.id].previewActionId = 'aim';
     api.renderRulesetPanelProjection(api.state.panelProjection);
   }, ratio);
-  await page.locator('.preview-only-note').waitFor();
+  // An available preview carries the preview-only note; a refused one shows only its reason.
+  await page.locator('.preview-only-note, .tactical-preview-unavailable').first().waitFor();
 }
 
 // True when the element's centre is inside the map content's visible box and not covered by another layer.
@@ -482,7 +484,7 @@ for (const [label, viewport, ratio] of [['ordinary 1600x1000', { width: 1600, he
   });
 }
 
-test('an unavailable preview keeps its refusal while Queue remains unvalidated and never executes', async () => {
+test('an unavailable preview keeps its refusal, and Queue is off with that reason and never queues or executes', async () => {
   const browser = await chromium.launch({ headless: true,
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
@@ -490,15 +492,19 @@ test('an unavailable preview keeps its refusal while Queue remains unvalidated a
     await shortMapWithPreview(page, .5);
     const card = page.locator('[data-panel-id="operations.map"] [data-tactical-preview]');
     await card.getByText('Synthetic preview refusal', { exact: true }).waitFor();
-    assert.match(await card.innerText(), /queuing adds an unvalidated intent/);
+    assert.doesNotMatch(await card.innerText(), /queuing adds an unvalidated intent/);
     const before = await page.evaluate(() => JSON.stringify(window.layoutTest.state.panelProjection.surfaces
       .filter(surface => surface.id !== 'sylvia.action-queue')));
-    await page.locator('[data-panel-id="operations.map"] .map-commit-strip .ruleset-panel-action').click();
-    await page.waitForFunction(() => window.layoutCalls.compose.length === 1);
+    const queue = page.locator('[data-panel-id="operations.map"] .map-commit-strip .ruleset-panel-action');
+    assert.equal(await queue.isDisabled(), true);
+    assert.equal(await queue.getAttribute('aria-description'), 'Synthetic preview refusal');
+    await queue.click({ force: true });
+    await page.waitForTimeout(300);
     const after = await page.evaluate(() => ({ revision: window.layoutTest.state.panelProjection.revision,
       projection: JSON.stringify(window.layoutTest.state.panelProjection.surfaces.filter(surface => surface.id !== 'sylvia.action-queue')),
-      mutations: window.layoutCalls.execute }));
+      composed: window.layoutCalls.compose.length, mutations: window.layoutCalls.execute }));
     assert.equal(after.projection, before); assert.equal(after.revision, fixture.revision);
+    assert.equal(after.composed, 0);
     assert.equal(after.mutations, 0);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }

@@ -32,7 +32,7 @@ const wolfMarker =
     armor_class: 11,
     hit_points: 40,
     speed: 40,
-    initiative_modifier: -5,
+    initiative_modifier: -10,
     size_rank: 2,
     strength_score: 12,
     dexterity_score: 1,
@@ -66,7 +66,7 @@ const fightMarker = () =>
     first_actor: neri,
     second_actor: WOLF,
     first_surprised: false,
-    second_surprised: false,
+    second_surprised: true,
     tie_winner: 'first',
     combat_scenes: [
       {
@@ -190,24 +190,45 @@ async function queueSettles(page, on) {
   );
 }
 
+/** Waits for the Queue button to be off with a reason matching `pattern`. @param {import('playwright').Page} page @param {string} pattern */
+async function queueSays(page, pattern) {
+  await page.waitForFunction(
+    (pattern) => {
+      const button = /** @type {HTMLButtonElement | null} */ (
+        document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]')
+      );
+      return Boolean(button?.disabled) && new RegExp(pattern).test(button?.getAttribute('aria-description') || '');
+    },
+    pattern,
+    { timeout: 20000 },
+  );
+}
+
+/** Waits for Execute to finish: no step left queued, sending or awaiting a choice. @param {import('playwright').Page} page */
+async function queueRuns(page) {
+  await page.waitForFunction(() => document.getElementById('queue-badge')?.hidden !== false, null, {
+    timeout: 120000,
+  });
+}
+
 /** Brings a panel's tab to the front, as a player would. @param {import('playwright').Page} page @param {string} title */
 async function tab(page, title) {
   await page.locator('[role="tab"]', { hasText: title }).first().click();
 }
 
-/** Polls the encounter until `ok` holds. @param {import('playwright').Page} page @param {string} test */
-async function combatUntil(page, test) {
+/** Polls the encounter until `field` holds `value`. @param {import('playwright').Page} page @param {string} field @param {unknown} value */
+async function combatUntil(page, field, value) {
   await page.waitForFunction(
-    async ({ campaignId, test }) => {
+    async ({ campaignId, field, value }) => {
       const response = await fetch('/api/command', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Sylvia-WebUI': '1' },
         body: JSON.stringify({ id: 'poll', method: 'campaign_panels', params: { campaign_id: campaignId } }),
       });
       const combat = (await response.json()).result?.surfaces?.find((s) => s.renderer === 'encounter')?.data?.combat;
-      return Boolean(combat) && new Function('combat', `return ${test};`)(combat);
+      return Boolean(combat) && combat[field] === value;
     },
-    { campaignId, test },
+    { campaignId, field, value },
     { timeout: 120000, polling: 1000 },
   );
 }
@@ -220,6 +241,7 @@ test('casting from the Character panel and moving then attacking from the map, o
   try {
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
     const page = await context.newPage();
+    /** @type {any} */ (globalThis).lastPage = page;
     page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -302,9 +324,8 @@ test('casting from the Character panel and moving then attacking from the map, o
     );
     assert.equal(await card.getAttribute('aria-disabled'), 'true');
     assert.match(await card.getAttribute('aria-description'), /^Your action is already queued \(Cast /);
-    await card.click();
-    await queueSettles(page, false);
-    assert.match((await queueState(page)).reason, /^Your action is already queued/);
+    await card.click({ force: true });
+    await queueSays(page, '^Your action is already queued');
     await shot(page, '4-second-cast-off');
 
     // Execute resolves the cast.
@@ -315,16 +336,16 @@ test('casting from the Character panel and moving then attacking from the map, o
       return Boolean(button) && !button.disabled;
     });
     await execute.click();
-    await combatUntil(page, 'combat.action_available === false');
+    await queueRuns(page);
+    await combatUntil(page, 'action_available', false);
     await settled(page);
     await shot(page, '5-cast-resolved');
 
     // The spent action turns the next cast off, with the rules check's reason, on Queue and the cards.
     await tab(page, 'Character');
-    await card.click();
+    await card.click({ force: true });
     await map.locator(`[data-tactical-entity="${WOLF}"]`).click();
-    await queueSettles(page, false);
-    assert.match((await queueState(page)).reason, /action/i);
+    await queueSays(page, 'action');
     await page.waitForFunction(() =>
       Boolean(document.querySelector('.grim-spell[data-grimoire-spell="vicious_mockery"][aria-disabled="true"]')),
     );
@@ -332,7 +353,8 @@ test('casting from the Character panel and moving then attacking from the map, o
     await shot(page, '6-action-spent');
 
     // Neri's next turn: move, then attack from the map bar. The first move stops short of the wolf.
-    await say(page, `I step back. ${endTurnMarker}`);
+    // Ending Neri's turn starts the wolf's in the same reply; the GM ends that one too.
+    await say(page, `I step back. ${endTurnMarker} The wolf hesitates. ${endTurnMarker}`);
     await neriTurn(page);
     await map.locator('[data-tactical-action="move-walk"]').click();
     await pickPoint(page, 10);
@@ -347,9 +369,8 @@ test('casting from the Character panel and moving then attacking from the map, o
     await page.waitForFunction(() => document.querySelectorAll('.action-sequence .sequence-step').length >= 2);
     await shot(page, '7-move-then-attack-queued');
     await tab(page, 'Character');
-    await card.click();
-    await queueSettles(page, false);
-    assert.match((await queueState(page)).reason, /^Your action is already queued/);
+    await card.click({ force: true });
+    await queueSays(page, '^Your action is already queued');
     assert.equal(await card.getAttribute('aria-disabled'), 'true');
     await shot(page, '7b-cast-off-behind-attack');
     await tab(page, 'Queued actions');
@@ -390,10 +411,14 @@ test('casting from the Character panel and moving then attacking from the map, o
       return Boolean(button) && !button.disabled;
     });
     await execute.click();
-    await combatUntil(page, 'combat.action_available === false');
+    await queueRuns(page);
+    await combatUntil(page, 'action_available', false);
     await settled(page);
     await shot(page, '9-attack-resolved');
     assert.deepEqual(errors, []);
+  } catch (error) {
+    if (shots) await shot(/** @type {any} */ (globalThis).lastPage, 'zz-failure').catch(() => {});
+    throw error;
   } finally {
     await browser.close();
   }
