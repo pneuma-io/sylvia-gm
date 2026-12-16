@@ -190,6 +190,11 @@ async function queueSettles(page, on) {
   );
 }
 
+/** Brings a panel's tab to the front, as a player would. @param {import('playwright').Page} page @param {string} title */
+async function tab(page, title) {
+  await page.locator('[role="tab"]', { hasText: title }).first().click();
+}
+
 /** Polls the encounter until `ok` holds. @param {import('playwright').Page} page @param {string} test */
 async function combatUntil(page, test) {
   await page.waitForFunction(
@@ -282,7 +287,10 @@ test('casting from the Character panel and moving then attacking from the map, o
     const before = await combat(page);
     assert.ok(before.action_available, 'the action is free before the cast');
     await queue.click();
+    await tab(page, 'Queued actions');
     await page.waitForFunction(() => document.querySelectorAll('.action-sequence .sequence-step').length >= 1);
+    await shot(page, '3b-cast-queued');
+    await tab(page, 'Character');
 
     // A second cast can't be queued behind the first: the cards and Queue say the action is taken.
     await page.waitForFunction(() =>
@@ -297,10 +305,11 @@ test('casting from the Character panel and moving then attacking from the map, o
     await card.click();
     await queueSettles(page, false);
     assert.match((await queueState(page)).reason, /^Your action is already queued/);
-    assert.equal(await page.locator('.action-sequence .sequence-step').count(), 1);
     await shot(page, '4-second-cast-off');
 
     // Execute resolves the cast.
+    await tab(page, 'Queued actions');
+    assert.equal(await page.locator('.action-sequence .sequence-step').count(), 1);
     await page.waitForFunction(() => {
       const button = /** @type {HTMLButtonElement | null} */ (document.querySelector('[data-sequence-execute]'));
       return Boolean(button) && !button.disabled;
@@ -311,6 +320,7 @@ test('casting from the Character panel and moving then attacking from the map, o
     await shot(page, '5-cast-resolved');
 
     // The spent action turns the next cast off, with the rules check's reason, on Queue and the cards.
+    await tab(page, 'Character');
     await card.click();
     await map.locator(`[data-tactical-entity="${WOLF}"]`).click();
     await queueSettles(page, false);
@@ -328,16 +338,21 @@ test('casting from the Character panel and moving then attacking from the map, o
     await pickPoint(page, 10);
     await queueSettles(page, true);
     await queue.click();
+    await tab(page, 'Queued actions');
     await page.waitForFunction(() => document.querySelectorAll('.action-sequence .sequence-step').length >= 1);
     await map.locator('[data-tactical-action^="attack-melee"]').first().click();
     await map.locator(`[data-tactical-entity="${WOLF}"]`).click();
     await queueSettles(page, true);
     await queue.click();
     await page.waitForFunction(() => document.querySelectorAll('.action-sequence .sequence-step').length >= 2);
+    await shot(page, '7-move-then-attack-queued');
+    await tab(page, 'Character');
     await card.click();
     await queueSettles(page, false);
     assert.match((await queueState(page)).reason, /^Your action is already queued/);
-    await shot(page, '7-move-then-attack-queued');
+    assert.equal(await card.getAttribute('aria-disabled'), 'true');
+    await shot(page, '7b-cast-off-behind-attack');
+    await tab(page, 'Queued actions');
 
     // Execute moves Neri, then refuses the attack: the wolf is still out of reach. The queue says
     // why, and the map still has Neri acting with the wolf targeted.
