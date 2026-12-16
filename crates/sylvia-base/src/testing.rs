@@ -165,12 +165,97 @@ fn first_difference(found: &Json, expected: &Json, path: &str) -> Option<String>
     }
 }
 
+/// Whether `filled` is `template` with each `{path}` placeholder replaced by some text, where a
+/// path is dot-separated identifiers as runtime templates write them.
+pub fn fills_template(template: &str, filled: &str) -> bool {
+    // The fixed text between placeholders, in order.
+    let mut fixed = vec![String::new()];
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        fixed.last_mut().expect("never empty").push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        match after.find('}').filter(|&close| placeholder_path(&after[..close])) {
+            Some(close) => {
+                fixed.push(String::new());
+                rest = &after[close + 1..];
+            }
+            None => {
+                fixed.last_mut().expect("never empty").push('{');
+                rest = after;
+            }
+        }
+    }
+    fixed.last_mut().expect("never empty").push_str(rest);
+    let (first, last) = (&fixed[0], &fixed[fixed.len() - 1]);
+    if fixed.len() < 2 || !filled.starts_with(first.as_str()) || !filled.ends_with(last.as_str()) {
+        return false;
+    }
+    let Some(mut left) = filled.get(first.len()..filled.len() - last.len()) else { return false };
+    for part in &fixed[1..fixed.len() - 1] {
+        match left.find(part.as_str()) {
+            Some(at) => left = &left[at + part.len()..],
+            None => return false,
+        }
+    }
+    true
+}
+
+fn placeholder_path(text: &str) -> bool {
+    !text.is_empty()
+        && text.split('.').all(|part| {
+            let mut chars = part.chars();
+            chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+                && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        })
+}
+
+/// Where a recorded text in `expected` kept its `{path}` placeholders as written and the text in
+/// `found` at the same place is that template filled in, `found` takes the recorded text, so the
+/// two compare equal there and every other difference still shows.
+pub fn accept_filled_templates(found: &mut Json, expected: &Json) {
+    match (found, expected) {
+        (Json::Object(found), Json::Object(expected)) => {
+            for (key, value) in found.iter_mut() {
+                if let Some(wanted) = expected.get(key) {
+                    accept_filled_templates(value, wanted);
+                }
+            }
+        }
+        (Json::Array(found), Json::Array(expected)) => {
+            for (value, wanted) in found.iter_mut().zip(expected) {
+                accept_filled_templates(value, wanted);
+            }
+        }
+        (found @ Json::String(_), Json::String(template)) => {
+            if found.as_str().is_some_and(|text| text != template && fills_template(template, text)) {
+                *found = Json::String(template.clone());
+            }
+        }
+        _ => {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn parsed(text: &str) -> Json {
         serde_json::from_str(text).unwrap()
+    }
+
+    #[test]
+    fn a_filled_template_matches_its_recorded_text() {
+        assert!(fills_template("{target.name} cannot reach", "Orc cannot reach"));
+        assert!(fills_template("{a}/{b} hp", "7/7 hp"));
+        assert!(!fills_template("{target.name} cannot reach", "Orc can reach"));
+        assert!(!fills_template("no placeholder", "no placeholder at all"));
+        assert!(!fills_template("{not a path} left", "x left"));
+        let mut found = json!({"reason": "Orc cannot reach", "other": "changed"});
+        accept_filled_templates(
+            &mut found,
+            &json!({"reason": "{target.name} cannot reach", "other": "kept"}),
+        );
+        assert_eq!(found, json!({"reason": "{target.name} cannot reach", "other": "changed"}));
     }
 
     #[test]

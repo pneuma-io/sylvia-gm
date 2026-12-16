@@ -287,7 +287,7 @@ pub fn check_all(vectors: &Json, minimum: usize) {
             wanted.pointer("/result/error").and_then(Json::as_str),
             actual.pointer("/result/error").and_then(Json::as_str),
         ) {
-            if template != error && fills_template(template, error) {
+            if template != error && sylvia_base::testing::fills_template(template, error) {
                 actual["result"]["error"] = json!(template);
             }
         }
@@ -361,47 +361,4 @@ pub fn check_all(vectors: &Json, minimum: usize) {
         cases.len(),
         &failures[..failures.len().min(5)]
     );
-}
-
-/// Whether `error` is `template` with each `{path}` placeholder replaced by some text.
-fn fills_template(template: &str, error: &str) -> bool {
-    // The fixed text between placeholders, in order.
-    let mut fixed = vec![String::new()];
-    let mut rest = template;
-    while let Some(open) = rest.find('{') {
-        fixed.last_mut().unwrap().push_str(&rest[..open]);
-        let after = &rest[open + 1..];
-        let placeholder = after.find('}').filter(|&close| {
-            let path = &after[..close];
-            !path.is_empty()
-                && path.split('.').all(|part| {
-                    let mut chars = part.chars();
-                    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-                        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
-                })
-        });
-        match placeholder {
-            Some(close) => {
-                fixed.push(String::new());
-                rest = &after[close + 1..];
-            }
-            None => {
-                fixed.last_mut().unwrap().push('{');
-                rest = after;
-            }
-        }
-    }
-    fixed.last_mut().unwrap().push_str(rest);
-    let (first, last) = (&fixed[0], &fixed[fixed.len() - 1]);
-    if fixed.len() < 2 || !error.starts_with(first.as_str()) || !error.ends_with(last.as_str()) {
-        return false;
-    }
-    let Some(mut left) = error.get(first.len()..error.len() - last.len()) else { return false };
-    for part in &fixed[1..fixed.len() - 1] {
-        match left.find(part.as_str()) {
-            Some(at) => left = &left[at + part.len()..],
-            None => return false,
-        }
-    }
-    true
 }

@@ -87,7 +87,10 @@ fn compare(name: &str, actual: &Json, wanted: &Json, failures: &mut Vec<String>)
             map.shift_remove(key);
         }
     }
-    let (a, w) = (serde_json::to_string(actual).unwrap(), serde_json::to_string(&wanted).unwrap());
+    // A refusal's `{path}` text is filled in where the recorded one kept it as written.
+    let mut actual = actual.clone();
+    sylvia_base::testing::accept_filled_templates(&mut actual, &wanted);
+    let (a, w) = (serde_json::to_string(&actual).unwrap(), serde_json::to_string(&wanted).unwrap());
     if a != w {
         failures.push(format!("{name}\n  python {w}\n  rust   {a}"));
     }
