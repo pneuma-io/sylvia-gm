@@ -377,15 +377,20 @@
       ['tactical_grid', 'coordinate_map'].includes(surface.renderer),
     );
     const unit = mapSurface?.data?.map?.grid?.unit === 'ft' ? ' ft' : '';
+    // A step names its actor by map id or by participant reference; either finds the token.
     /** @type {Map<string, number[]>} */
     const places = new Map(
       (mapSurface?.data?.entities || [])
         .filter((/** @type {JsonRecord} */ entity) => Array.isArray(entity.position))
-        .map((/** @type {JsonRecord} */ entity) => [entity.id, entity.position]),
+        .flatMap((/** @type {JsonRecord} */ entity) =>
+          [entity.id, entity.participant_ref]
+            .filter((key) => typeof key === 'string' && key)
+            .map((key) => [key, entity.position]),
+        ),
     );
     const spellName = (/** @type {string} */ actor, /** @type {string} */ spell) =>
       (mapSurface?.data?.entities || [])
-        .find((/** @type {JsonRecord} */ entity) => entity.id === actor)
+        .find((/** @type {JsonRecord} */ entity) => entity.id === actor || entity.participant_ref === actor)
         ?.castable_spells?.find((/** @type {JsonRecord} */ choice) => choice.spell === spell)?.label ||
       spell.replace(/[_-]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
     /** @type {Map<string, { title: string, reach: string }>} */

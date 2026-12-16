@@ -149,6 +149,23 @@ test('queued steps on a map measured in feet read as spells and distances, not c
   assert.match(html,/aria-label="Remove Cast Vicious Mockery"/);
   assert.doesNotMatch(html,/Map point|\[-10/);
 });
+test('a step naming its actor by participant reference still reads in feet and names the spell',()=>{
+  const context = {window:{},document:{addEventListener(){}}};
+  runFrontend(context,{expose:{queueRefQA:['state','sequenceMarkup']}});
+  const api = context.window.queueRefQA;
+  const map = {id:'map',renderer:'coordinate_map',data:{map:{grid:{cell_size:5,unit:'ft'}},entities:[
+    {id:'neri',participant_ref:'participant-neri',position:[0,0,0],castable_spells:[{spell:'vicious_mockery',label:'Vicious Mockery',slots:['cantrip']}]}]}};
+  Object.assign(api.state,{activeSessionId:'gm',activeSessionRole:'dm',view:'session',
+    bridge:{compose_action_sequence(){}},panelProjection:{surfaces:[map]},actionSequence:{session_id:'gm',status:'ready',steps:[
+      {step_id:'cast',label:'Cast a spell',status:'pending',source:{action_id:'cast-spell'},
+        selection:{actor:'participant-neri',spell:'vicious_mockery',slot:'cantrip'}},
+      {step_id:'walk',label:'Move',status:'pending',source:{action_id:'move-walk'},
+        selection:{actor:'participant-neri',aim_point:[-10,0,0]}}]}});
+  const html = api.sequenceMarkup();
+  assert.match(html,/>Cast Vicious Mockery</);
+  assert.match(html,/>Move 10 ft</);
+  assert.doesNotMatch(html,/Map point|\[-10/);
+});
 test('queued continuous-map points distinguish movement intentions without altering saved selections',()=>{
   const queue={session_id:'gm',status:'ready',steps:[
     {step_id:'first',label:'Move',status:'pending',selection:{actor:'hero',aim_point:[0,1,0],map_revision:7}},
