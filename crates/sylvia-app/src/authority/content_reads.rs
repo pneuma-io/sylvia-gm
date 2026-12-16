@@ -621,29 +621,25 @@ pub async fn campaign_knowledge_catalog_for_plan(
 }
 
 /// The actor-control metadata the exact locked primary package declares, read from its runtime.
-/// The catalog's cached runtime bytes are the same immutable bytes, so reading them here gives
-/// the same answer.
+///
+/// The runtime bytes come from the owner's kept runtime bytes ([`AuthorityStore::tool_cache`]),
+/// as the package's tools read them: verified against their hash when first read, and kept by
+/// the exact package identity, whose content hash fixes them. Five store reads between model
+/// requests ask for the declaration, and reading the runtime from the database would hash all of
+/// it again each time (SRD Lite: 14.5 MB, over 100 ms).
 pub fn decision_scope_declaration(
     store: &AuthorityStore,
     state: &sylvia_domain::authority::CampaignState,
 ) -> StoreResult<Option<JsonMap>> {
-    use crate::package_runtime::{
-        package_model_decision_boundary, PackageRuntimeFailure, PACKAGE_RUNTIME_BYTE_LIMIT,
-        PACKAGE_RUNTIME_PATH,
-    };
+    use crate::package_runtime::{package_model_decision_boundary, PackageRuntimeFailure};
     let Some(primary) =
         state.package_lock.entries().iter().find(|entry| entry.role() == PackageRole::Primary)
     else {
         return Ok(None);
     };
-    let Some(runtime_bytes) = store.package_file_bytes(
-        primary.package_id(),
-        primary.version(),
-        primary.sha256(),
-        PACKAGE_RUNTIME_PATH,
-        PACKAGE_RUNTIME_BYTE_LIMIT as i64,
-    )?
-    else {
+    let package =
+        (primary.package_id().to_owned(), primary.version().to_owned(), primary.sha256().to_owned());
+    let Some(runtime_bytes) = crate::runtime_warmup::read_runtime(store, &package)? else {
         return Ok(None);
     };
     match package_model_decision_boundary(primary.package_id(), &runtime_bytes) {
