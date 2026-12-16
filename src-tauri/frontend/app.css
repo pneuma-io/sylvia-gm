@@ -11532,9 +11532,10 @@ dialog.app-dialog .tutorial-entry {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  width: 56px;
+  min-width: 56px;
+  max-width: 116px;
   min-height: 46px;
-  padding: 5px 2px 3px;
+  padding: 5px 6px 3px;
   border: 1px solid var(--border-color);
   border-radius: 10px;
   background: var(--bg-secondary);
@@ -11549,6 +11550,7 @@ dialog.app-dialog .tutorial-entry {
 .ruleset-map-panel .map-action-choice .map-action-name {
   max-width: 100%;
   overflow: hidden;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -11570,7 +11572,7 @@ dialog.app-dialog .tutorial-entry {
 }
 .ruleset-map-panel .map-action-group[data-action-group='area'] .map-action-choice,
 .ruleset-map-panel .map-action-group[data-action-group='devices'] .map-action-choice {
-  width: 50px;
+  min-width: 50px;
   border-style: dashed;
 }
 /* The acting character's spells: the Character panel's spell cards, compact, apart from movement

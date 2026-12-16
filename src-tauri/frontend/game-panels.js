@@ -545,6 +545,19 @@
     const actor = combat.current_actor || combat.active_actor || null;
     return { key: JSON.stringify(['turn', combat.round ?? null, actor]), actor };
   }
+  // With no focused actor, the player's own character, before companions the GM plays.
+  /** @param {{ id: string }[]} choices */
+  function ownCharacter(choices) {
+    const roles = new Map(
+      (state.panelProjection?.surfaces || []).flatMap((/** @type {JsonRecord} */ surface) =>
+        (surface.data?.participants || []).map((/** @type {JsonRecord} */ member) => [
+          member.id,
+          member.data?.party_role,
+        ]),
+      ),
+    );
+    return (choices.find((item) => roles.get(item.id) === 'player_character') || choices[0])?.id;
+  }
   // One campaign/Ruleset inspection context survives panel placement, never stale roster identity.
   function characterInspection() {
     const campaignId = state.panelProjection?.campaign_id || state.activeCampaignId;
@@ -570,7 +583,7 @@
       inspection = state.characterInspection = {
         campaignId,
         rulesetId,
-        id: prior || (choices.some((item) => item.id === focused) ? focused : choices[0]?.id) || null,
+        id: prior || (choices.some((item) => item.id === focused) ? focused : ownCharacter(choices)) || null,
         unavailableId: null,
         expanded: [],
       };
@@ -1095,7 +1108,7 @@
                 ? networkSelection(surface).actor
                 : null
           : action.params && action.params[actorParameter];
-      if (!actorId) return mapActor ? 'Choose an acting character on the map.' : 'Choose a character first.';
+      if (!actorId) return noActorReason(mapActor);
       const controls =
         mapActor && bindings[actorParameter] === 'actor'
           ? tacticalControlsActor(surface, actorId)
@@ -1612,7 +1625,10 @@
     if (/^Panel (?:action|mechanic) is unavailable\.?$/.test(reason)) {
       return 'This action isn’t available at this point in play.';
     }
-    return reason.replace(/\bactor\b/gi, (word) => (word[0] === 'A' ? 'Character' : 'character'));
+    // A Ruleset refusal can end with a hint for the GM model naming the input to fix.
+    return reason
+      .replace(/\s*Check input '[^']*'\.?\s*$/, '')
+      .replace(/\bactor\b/gi, (word) => (word[0] === 'A' ? 'Character' : 'character'));
   }
   // Display an upper-case engine value such as SEMI_AUTO as words; authored names keep their text.
   /** @param {unknown} value */
@@ -1639,7 +1655,11 @@
     const body = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
     if (!body)
       return (
-        '<div class="map-turn-strip panel-empty"><span>Choose an acting character on the map. Inspect characters in Party.</span>' +
+        `<div class="map-turn-strip panel-empty"><span>${escapeHtml(
+          noActorReason(true).startsWith('Choose')
+            ? 'Choose an acting character on the map. Inspect characters in Party.'
+            : noActorReason(true),
+        )}</span>` +
         mapTurnLabelMarkup() +
         '<!--map-turn-end--></div>'
       );
@@ -1681,9 +1701,52 @@
       ((action.params?.attack_mode === 'ranged' && entity.weapon_sets.active_set === 'ranged') ||
         (action.params?.attack_mode === 'melee' && entity.weapon_sets.active_set !== 'ranged'))
     ) {
-      return `${panelIdentifierLabel(set.main_hand)} · ${action.label || action.id}`;
+      // The weapon in hand names the attack; the ability stays beside it when the mode has two.
+      const weapon = capitalized(panelIdentifierLabel(set.main_hand));
+      const ability = /\((Str|Dex)\)/.exec(action.label || '')?.[1];
+      return ability ? `${weapon} (${ability})` : weapon;
     }
     return action.id === 'end-turn' ? 'End turn' : action.label || action.id;
+  }
+  // What the commit strip offers to run: the chosen spell by name, or the map bar's attack or move.
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
+  function mapCommitLabel(surface, action) {
+    if (castTemplate(action)) {
+      const choice = tacticalCastChoice(surface);
+      const listed = tacticalCastChoices(surface, tacticalSelection(surface).actor).find(
+        (/** @type {JsonRecord} */ item) => item.spell === choice?.spell,
+      );
+      if (listed?.label) return `Cast ${listed.label}`;
+    }
+    return mapActionLabel(surface, action);
+  }
+  // The commit strip's line under the action: the target by name, or how far a move goes.
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
+  function mapCommitDetail(surface, action) {
+    const selection = tacticalSelection(surface);
+    const named = (/** @type {string} */ id) => {
+      const entity = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === id);
+      return entity?.display?.label || entity?.label || panelIdentifierLabel(id);
+    };
+    if (!selection.actor) return noActorReason(true);
+    if (Object.values(action.bindings || {}).includes('targets') && selection.targets?.length)
+      return `${selection.targets.length} selected`;
+    const guidance = tacticalSelectionGuidance(surface, action);
+    if (guidance) return guidance;
+    if (selection.target) return `Target: ${named(selection.target)}`;
+    const values = Object.values(action.bindings || {});
+    const point = selection.aim_point;
+    const actor = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
+    if (values.includes('aim_point') && Array.isArray(point) && Array.isArray(actor?.position)) {
+      const unit = surface.data.map?.grid?.unit === 'ft' ? ' ft' : '';
+      const distance = Math.round(Math.hypot(point[0] - actor.position[0], point[1] - actor.position[1]));
+      return `${/^move-|^move$/.test(action.id) ? 'Moves' : 'Aimed'} ${distance}${unit} from ${named(actor.id)}`;
+    }
+    return 'Review the preview before committing.';
+  }
+  /** @param {string} text */
+  function capitalized(text) {
+    return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
   }
   // A key-value status surface the layout hides stays readable as compact map-bar chips.
   function mapStatusMarkup() {
@@ -1727,7 +1790,7 @@
     const single = (/** @type {JsonRecord} */ action) =>
       `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}" ` +
       `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" title="${escapeHtml(mapActionLabel(surface, action))}">` +
-      `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(action.id === 'end-turn' ? 'End turn' : action.label || action.id)}</span>` +
+      `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(mapActionLabel(surface, action))}</span>` +
       `<span class="visually-hidden">${escapeHtml(mapActionLabel(surface, action))}</span></button>`;
     const groups = [
       ['self', 'Self'],
@@ -1875,7 +1938,30 @@
           .join('')}</span>`
       : '';
   }
-  // Whose turn and the saved revision, read from projected status/encounter values only.
+  // Whose turn the fight is on, from the encounter panel, or null outside a fight.
+  /** @returns {{ id: string, name: string | null } | null} */
+  function mapTurnHolder() {
+    const encounter = state.panelProjection?.surfaces.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    )?.data;
+    const combat = encounter?.combat;
+    const id = combat?.encounter_active ? combat.current_actor || combat.active_actor : null;
+    if (typeof id !== 'string' || !id) return null;
+    const name =
+      encounter?.participants?.find((/** @type {JsonRecord} */ item) => item.id === id)?.data?.name ||
+      encounter?.entities?.[id]?.name ||
+      null;
+    return { id, name };
+  }
+  // Why the player has no acting character: another creature's turn, or no choice made yet.
+  /** @param {boolean} mapActor */
+  function noActorReason(mapActor) {
+    const holder = mapTurnHolder();
+    if (holder && !playerControlsActor(holder.id))
+      return `It’s ${holder.name || 'another creature'}’s turn. Your actions return on your turn.`;
+    return mapActor ? 'Choose an acting character on the map.' : 'Choose a character first.';
+  }
+  // Whose turn, read from projected status/encounter values only.
   function mapTurnLabelMarkup() {
     const projection = state.panelProjection;
     const status = (projection?.surfaces || [])
@@ -1886,15 +1972,7 @@
     const combat = projection?.surfaces.find((/** @type {JsonRecord} */ item) => item.renderer === 'encounter')?.data
       ?.combat;
     const side = typeof status['Active side'] === 'string' ? status['Active side'] : '';
-    const encounter = projection?.surfaces.find(
-      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
-    )?.data;
-    const currentId = combat?.encounter_active ? combat.current_actor || combat.active_actor : null;
-    const currentName = currentId
-      ? encounter?.participants?.find((/** @type {JsonRecord} */ item) => item.id === currentId)?.data?.name ||
-        encounter?.entities?.[currentId]?.name ||
-        null
-      : null;
+    const currentName = mapTurnHolder()?.name || null;
     const label = currentName
       ? `${currentName}’s turn`
       : side
@@ -2494,30 +2572,20 @@
           `${escapeHtml(mapSurface ? mapActionLabel(surface, action) : action.label || action.id || 'Action')}</button>`,
       )
       .join('');
-    const commitDetail =
-      mapSurface && selectedAction
-        ? Object.values(selectedAction.bindings || {}).includes('targets') && tacticalSelection(surface).targets?.length
-          ? String(tacticalSelection(surface).targets.length) + ' selected'
-          : tacticalSelection(surface).target
-            ? 'Target: ' +
-              (surface.data.entities.find(
-                (/** @type {JsonRecord} */ entity) => entity.id === tacticalSelection(surface).target,
-              )?.display?.label || tacticalSelection(surface).target)
-            : tacticalSelectionGuidance(surface, selectedAction) || 'Review the preview before committing.'
-        : '';
+    const commitDetail = mapSurface && selectedAction ? mapCommitDetail(surface, selectedAction) : '';
     // An off Queue or Commit button carries its reason in the strip itself, beside the button.
     const commitReason = mapSurface && selectedAction ? stripReason(surface, selectedAction) : '';
     const commit =
       mapSurface && selectedAction
         ? `<div class="map-commit-strip">` +
-          `<span><strong>${escapeHtml(mapActionLabel(surface, selectedAction))}</strong>` +
+          `<span><strong>${escapeHtml(mapCommitLabel(surface, selectedAction))}</strong>` +
           `<small>${escapeHtml(commitDetail)}</small>` +
           (commitReason && commitReason !== commitDetail
             ? `<small class="map-commit-reason">${escapeHtml(commitReason)}</small>`
             : '') +
           `</span>` +
           `<button type="button" class="btn btn-primary ruleset-panel-action" data-panel-action-id="${escapeHtml(selectedAction.id)}" ` +
-          `${panelActionState(surface, selectedAction)}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapActionLabel(surface, selectedAction))}</button></div>`
+          `${panelActionState(surface, selectedAction)}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapCommitLabel(surface, selectedAction))}</button></div>`
         : '';
     return (
       `<section class="ruleset-panel ${surface.id === ACTION_QUEUE_PANEL_ID ? 'ruleset-queue-panel' : ''} ${['tactical_grid', 'coordinate_map'].includes(surface.renderer) ? 'ruleset-map-panel' : surface.renderer === 'party' ? 'ruleset-roster-panel' : surface.renderer === 'unit_list' ? 'ruleset-character-panel' : ''}" data-panel-id="${escapeHtml(surface.id)}" ` +

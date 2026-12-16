@@ -72,7 +72,8 @@ test('cached action preview renders the owner route, ray, card, and geometry hig
   assert.match(html, /tactical-preview-contact/);
   assert.match(html, /preview-highlight/);
   assert.match(html, /Movement/);
-  assert.match(html, /Route cost 2 · Objects along firing line: 1 · Exposed silhouette: 50%/);
+  assert.match(html, /Route cost 2 · Exposed silhouette: 50%/);
+  assert.doesNotMatch(html, /Objects along firing line/);
   assert.match(html, /Based on the visible map\./);
 });
 

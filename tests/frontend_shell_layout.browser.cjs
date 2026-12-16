@@ -572,7 +572,7 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
     }, map.id);
     await page.locator('.preview-only-note').waitFor();
     assert.equal(await page.locator('.preview-only-note').innerText(),
-      'Preview only · queuing adds an unvalidated intent; Sylvia’s rules recheck it on Execute.');
+      'Preview only. Sylvia checks the rules again when the queue runs.');
     assert.deepEqual(errors, []);
     await page.close();
   } finally { await browser.close(); }

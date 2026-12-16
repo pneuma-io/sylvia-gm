@@ -368,8 +368,54 @@
         )?.[id];
       return target?.display?.label || target?.name || recorded?.name || panelIdentifierLabel(id);
     };
+    // A pending step in the player's words: the spell it casts, or how far a move goes from where the
+    // character stands once the steps before it have run.
+    const mapSurface = (state.panelProjection?.surfaces || []).find((/** @type {PanelSurface} */ surface) =>
+      ['tactical_grid', 'coordinate_map'].includes(surface.renderer),
+    );
+    const unit = mapSurface?.data?.map?.grid?.unit === 'ft' ? ' ft' : '';
+    /** @type {Map<string, number[]>} */
+    const places = new Map(
+      (mapSurface?.data?.entities || [])
+        .filter((/** @type {JsonRecord} */ entity) => Array.isArray(entity.position))
+        .map((/** @type {JsonRecord} */ entity) => [entity.id, entity.position]),
+    );
+    const spellName = (/** @type {string} */ actor, /** @type {string} */ spell) =>
+      (mapSurface?.data?.entities || [])
+        .find((/** @type {JsonRecord} */ entity) => entity.id === actor)
+        ?.castable_spells?.find((/** @type {JsonRecord} */ choice) => choice.spell === spell)?.label ||
+      spell.replace(/[_-]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    /** @type {Map<string, { title: string, reach: string }>} */
+    const words = new Map();
+    for (const step of steps) {
+      const selection = step.selection || {};
+      const point = Array.isArray(selection.aim_point) ? selection.aim_point : null;
+      const from = places.get(selection.actor);
+      const span =
+        step.status !== 'committed' && point && from
+          ? `${Math.round(Math.hypot(point[0] - from[0], point[1] - from[1]))}${unit}`
+          : '';
+      const moving = /^move(?:-|$)/.test(step.source?.action_id || '');
+      if (moving && point && step.status !== 'committed') places.set(selection.actor, point);
+      words.set(step.step_id, {
+        title:
+          typeof selection.spell === 'string' && selection.spell
+            ? `Cast ${spellName(selection.actor, selection.spell)}`
+            : moving && span
+              ? `${step.label} ${span}`
+              : step.label,
+        reach: span
+          ? moving || selection.target
+            ? ''
+            : `Aimed ${span} away`
+          : point
+            ? `Map point: ${JSON.stringify(point)}`
+            : '',
+      });
+    }
     const rows = steps
       .map((step, index) => {
+        const title = words.get(step.step_id)?.title || step.label;
         const status =
           step.status === 'committed'
             ? 'Committed'
@@ -381,8 +427,10 @@
         const detail = [
           multipleActors ? step.actor_name : null,
           step.selection?.target ? `Target: ${targetLabel(step.selection.target)}` : '',
-          step.selection?.destination ? `Destination: ${JSON.stringify(step.selection.destination)}` : '',
-          step.selection?.aim_point ? `Map point: ${JSON.stringify(step.selection.aim_point)}` : '',
+          step.selection?.destination && !step.selection?.aim_point
+            ? `Destination: ${JSON.stringify(step.selection.destination)}`
+            : '',
+          words.get(step.step_id)?.reach || '',
           ...(step.preview?.summary || [])
             .filter((/** @type {{ label?: string, value?: unknown }} */ row) => /cost|distance/i.test(row.label || ''))
             .map((/** @type {{ label?: string, value?: unknown }} */ row) => `${row.label}: ${row.value}`),
@@ -391,9 +439,9 @@
           .join(' · ');
         return `<li class="sequence-step sequence-${step.status}">
         <span class="sequence-number" aria-label="Step ${index + 1}: ${status}" data-sequence-step="${escapeHtml(step.step_id)}" ${previousSteps.has(step.step_id) ? '' : 'data-sequence-enter'}>${index + 1}</span>
-        <div class="sequence-card-copy"><div class="sequence-card-heading"><strong title="${escapeHtml(step.actor_name ? step.actor_name + ': ' + step.label : step.label)}">${escapeHtml(step.label)}</strong>${status === 'Pending' ? '' : `<span class="sequence-status">${status}</span>`}</div>
+        <div class="sequence-card-copy"><div class="sequence-card-heading"><strong title="${escapeHtml(step.actor_name ? step.actor_name + ': ' + title : title)}">${escapeHtml(title)}</strong>${status === 'Pending' ? '' : `<span class="sequence-status">${status}</span>`}</div>
           <small title="${escapeHtml(detail)}">${detail ? `<span class="sequence-detail">${escapeHtml(detail)}</span>` : status}</small></div>
-        ${step.status === 'pending' ? `<button type="button" class="sequence-remove" data-sequence-remove="${escapeHtml(step.step_id)}" aria-label="Remove ${escapeHtml(step.label)}" title="Remove pending action" ${busy ? 'disabled' : ''}>×</button>` : ''}
+        ${step.status === 'pending' ? `<button type="button" class="sequence-remove" data-sequence-remove="${escapeHtml(step.step_id)}" aria-label="Remove ${escapeHtml(title)}" title="Remove pending action" ${busy ? 'disabled' : ''}>×</button>` : ''}
         ${explanation(stepReason(step), step.status === 'awaiting_choice' ? 'Resolve this choice to continue' : 'Review this action')}
       </li>`;
       })
