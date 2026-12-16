@@ -43,7 +43,8 @@ pub async fn campaign_action_events(
 pub fn engine_private_keys(store: &AuthorityStore, lock: &PackageLock) -> StoreResult<BTreeSet<String>> {
     let mut keys = BTreeSet::new();
     for entry in lock.entries() {
-        let manifest = store.exact_package_manifest(entry.package_id(), entry.version(), entry.sha256())?;
+        let manifest =
+            store.exact_package_manifest_shared(entry.package_id(), entry.version(), entry.sha256())?;
         keys.extend(
             manifest
                 .state_schemas

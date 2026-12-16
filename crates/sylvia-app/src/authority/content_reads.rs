@@ -759,4 +759,30 @@ mod tool_cache_tests {
         drop(store);
         let _ = std::fs::remove_dir_all(folder("miss"));
     }
+
+    #[test]
+    fn a_package_s_declarations_and_manifest_are_read_once_per_exact_identity() {
+        use std::sync::Arc;
+        let store = riichi("kept");
+        let first = store.package_catalog_basis("campaign-table").unwrap();
+        assert!(!first.declarations.is_empty());
+        let kept = store.tool_cache().with(|cache| cache.declarations.len());
+        assert!(kept >= 1);
+        let again = store.package_catalog_basis("campaign-table").unwrap();
+        assert_eq!(first, again, "a kept read is the one a fresh read gives");
+        assert!(
+            first.declarations.iter().zip(&again.declarations).all(|((_, a), (_, b))| Arc::ptr_eq(a, b)),
+            "the second read shares the kept declarations"
+        );
+        store.tool_cache().with(|cache| assert_eq!(cache.declarations.len(), kept));
+        let (entry, _) = &first.declarations[0];
+        let identity = (entry.package_id(), entry.version(), entry.sha256());
+        let shared = store.exact_package_manifest_shared(identity.0, identity.1, identity.2).unwrap();
+        assert_eq!(*shared, store.exact_package_manifest(identity.0, identity.1, identity.2).unwrap());
+        let shared_again = store.exact_package_manifest_shared(identity.0, identity.1, identity.2).unwrap();
+        assert!(Arc::ptr_eq(&shared, &shared_again));
+        store.tool_cache().with(|cache| assert_eq!(cache.manifests.len(), 1));
+        drop(store);
+        let _ = std::fs::remove_dir_all(folder("kept"));
+    }
 }
