@@ -313092,6 +313092,7 @@ tools:
           value: caster_state.name
         - label: '''Spell slots spent'''
           value: _card_slots_spent
+          omit_zero: true
     - set:
         field: _spell_card_summary
         value:
@@ -314247,12 +314248,6 @@ tools:
           _spell_summary_rows: _spell_summary_rows
           _spell_detail_rows: _spell_detail_rows
         condition: _spell_cast_failed != true and (_spell_definition.family == 'tsunami')
-    - list_push:
-        list: _spell_card_summary
-        value:
-          label: '''Cast reference'''
-          value: _spell_source_cast_id
-      condition: _spell_source_cast_id != ''
     - condition: _pending_spell_operation_lost != true
       on_true:
       - call: cast_spell_reaction
