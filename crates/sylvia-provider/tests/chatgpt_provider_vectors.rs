@@ -267,8 +267,8 @@ async fn play(case: &Value, now: &str) -> Played {
     let clock = now.to_owned();
     let provider = ChatGPTProvider::new(&home, model, Some(&executable), &environment)
         .with_clock(Box::new(move || clock.clone()))
-        // These vectors pin Python's one attempt per request; the retries of a fresh runtime
-        // (differences row 121) are `chatgpt_retry`'s.
+        // These vectors pin one attempt per request; the retries of a fresh runtime are
+        // `chatgpt_retry`'s.
         .with_retries(
             RetryConfig { max_retries: 0, ..RetryConfig::default() },
             Arc::new(|| Box::pin(async { false })),

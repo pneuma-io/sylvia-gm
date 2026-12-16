@@ -292,8 +292,8 @@ fn prose_keeps_thread(case: &Value) -> Value {
     case
 }
 
-/// Differences row 121: a runtime's refusal of a call is listed, scrubbed, in the lifecycle
-/// receipt (`runtime_errors`, `runtime_error_count`), which Python's receipts lack. Python's
+/// A runtime's refusal of a call is listed, scrubbed, in the lifecycle receipt
+/// (`runtime_errors`, `runtime_error_count`), which the recorded receipts lack. The recorded
 /// expectation with that added: the one case whose request fails on a refused call, its
 /// fixture secret replaced.
 fn runtime_errors_listed(case: &Value) -> Value {
@@ -349,8 +349,8 @@ async fn run_case(case: &Value, now: &str) -> Result<(), String> {
     let chatgpt = Arc::new(
         ChatGPTProvider::new(&home, model, Some(&executable), &environment)
             .with_clock(Box::new(move || clock.clone()))
-            // These vectors pin Python's one attempt per request; the retries of a fresh runtime
-            // (differences row 121) are `chatgpt_retry`'s.
+            // These vectors pin one attempt per request; the retries of a fresh runtime are
+            // `chatgpt_retry`'s.
             .with_retries(
                 RetryConfig { max_retries: 0, ..RetryConfig::default() },
                 Arc::new(|| Box::pin(async { false })),
