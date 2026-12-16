@@ -16705,6 +16705,63 @@
       ]
     },
     {
+      "capability": "dnd.srd.5.2.1.advancement",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "award_id": {
+            "description": "Stable milestone ID, or unique XP event ID.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "evidence": {
+            "description": "Played event satisfying the policy, including allocation.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "members": {
+            "description": "Every party character who earns this award, by entity ID.",
+            "items": {
+              "type": "string",
+              "x-sylvia-gm-reference": "entity"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          },
+          "xp": {
+            "description": "Allocated XP for each named character; 0 for milestones.",
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "members",
+          "award_id",
+          "xp",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "name": "award_srd_party_advancement",
+      "state_predicates": [
+        {
+          "equals": true,
+          "key": "combat.encounter_active",
+          "namespace": "sylvia.srd-lite.bg3",
+          "negated": true
+        }
+      ],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
       "capability": "dnd.srd.5.2.1.combat-turn-core",
       "input_schema": {
         "additionalProperties": false,
@@ -48010,6 +48067,30 @@
             "minimum": 1,
             "type": "integer",
             "x-sylvia-gm-model-required": true,
+            "x-sylvia-gm-role": "choice"
+          },
+          "more_individuals": {
+            "description": "Other individuals of this same stat block, each prepared exactly like this one under its own stable ID and display name. Empty for a single creature.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "creature_id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "creature_id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "maxItems": 11,
+            "type": "array",
             "x-sylvia-gm-role": "choice"
           }
         },

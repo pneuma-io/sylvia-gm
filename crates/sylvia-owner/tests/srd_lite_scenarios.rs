@@ -4224,3 +4224,83 @@ fn the_player_dashes_on_her_turn() {
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// A whole-party milestone is one call: the two characters still owed it earn their target level,
+/// the one who already has it is named on the card and left as he was, and the same award again
+/// reaches no one and is refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_whole_party_milestone_is_one_call() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (fighter, mut fighter_state) = rift_member(1, "bram", Some("companion"));
+    let (cleric, cleric_state) = rift_member(2, "oren", Some("companion"));
+    fighter_state["advancement_awards"] = json!(["ra-01-road-refuge"]);
+    fighter_state["advancement_target"] = json!(2);
+    let award = || {
+        tool(
+            "award_srd_party_advancement",
+            json!({
+            "members": ["neri", "bram", "oren"], "award_id": "ra-01-road-refuge", "xp": 0,
+            "evidence": "The party reached Thornwall refuge after the road fight."}),
+        )
+    };
+    let result = play(json!({
+        "id": "party-milestone", "description": "The party reaches the refuge and earns its milestone.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state,
+                                                        "oren": cleric_state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [bard, fighter, cleric], "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "We reach the refuge.", "replies": [
+                award(), {"kind": "narration", "text": "Thornwall's gate opens."}
+            ], "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary"], "equals": [
+                    {"label": "Party members", "value": 2, "emphasis": false}]},
+                {"subject": "state", "path": [ENTITIES, "neri", "advancement_target"], "equals": 2},
+                {"subject": "state", "path": [ENTITIES, "oren", "advancement_awards"],
+                 "equals": ["ra-01-road-refuge"]},
+                {"subject": "state", "path": [ENTITIES, "bram", "advancement_awards"],
+                 "equals": ["ra-01-road-refuge"]}
+            ]},
+            {"kind": "gm_turn", "message": "Do we level again?", "replies": [
+                award(), {"kind": "narration", "text": "Not yet."}
+            ], "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "rejected"},
+                {"subject": "state", "path": [ENTITIES, "neri", "advancement_awards"],
+                 "equals": ["ra-01-road-refuge"]}
+            ]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Two wolves of one stat block are one call: each gets its own state, under its own ID and name,
+/// from the same statistics.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn two_wolves_of_one_stat_block_are_one_call() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut pack = wolf();
+    pack["arguments"]["more_individuals"] = json!([{"creature_id": "wolf-2", "name": "Gray Wolf"}]);
+    let result = play(json!({
+        "id": "wolf-pack", "description": "The GM prepares two wolves of one stat block at once.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": [{"kind": "gm_turn", "message": "Two wolves step onto the road.", "replies": [
+            pack,
+            {"kind": "narration", "text": "Two wolves step out of the trees."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "name"], "equals": "Wolf"},
+            {"subject": "state", "path": [ENTITIES, "wolf-2", "hp"], "equals": 11},
+            {"subject": "state", "path": [ENTITIES, "wolf-2", "name"], "equals": "Gray Wolf"},
+            {"subject": "state", "path": [ENTITIES, "wolf-2", "armor_class"], "equals": 12},
+            {"subject": "state", "path": [ENTITIES, "wolf-2", "saving_throw_modifiers", "dexterity"], "equals": 2}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

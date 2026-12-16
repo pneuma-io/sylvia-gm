@@ -207,8 +207,9 @@ Read the Plan's `initial_state.mechanics` entry for this Ruleset's `state.advanc
 It declares fixed-level, milestone or XP play, recipients, allocation, timing and the level range.
 For milestones, use the declared stable ID and its actual trigger/alternative outcome. For XP,
 use the declared award sources and allocation; the engine uses the retained SRD thresholds.
-Use `award_srd_advancement` once per earned event and eligible character. A whole-party award
-must reach each eligible party member. Reuse its event ID on a retry, never invent another ID
+A whole-party award is one `award_srd_party_advancement` call per earned event, naming every
+eligible party member. Use `award_srd_advancement` for one character, or for each character when
+their XP allocations differ. Reuse its event ID on a retry, never invent another ID
 for the same award. Combat does not grant levelling XP in a milestone or fixed-level campaign.
 
 An earned award is not an applied level. Read the retained class, subclass, feat and spell
@@ -235,7 +236,8 @@ Combat-start operations are normally available while combat is inactive. Availab
 not require combat; present player intent and established fiction decide whether hostilities start.
 Before starting an encounter, every opponent must have authoritative creature state. A narrative
 NPC, a Plan stat block or a Setting reference alone does not create that state. Read its prepared
-statistics and call `prepare_srd_creature` once for each new individual, using a stable ID and a
+statistics and call `prepare_srd_creature` once per stat block, naming any further individuals of
+that stat block in `more_individuals`; each individual has its own stable ID. Give a
 source/adjudication note of at most 1,000 characters. Copy its AC, HP, Speed, Initiative modifier, size
 (Tiny 0, Small 1, Medium 2, Large 3, Huge 4, Gargantuan 5),
 damage defenses and any known saving-throw modifiers. If the fiction legitimately needs an
