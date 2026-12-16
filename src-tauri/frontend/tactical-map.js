@@ -8,6 +8,7 @@
   const {
     actionBindsActor,
     actorInitials,
+    creatureDefeated,
     currentPanelRenderContext,
     entityTone,
     gamePanels,
@@ -17,6 +18,7 @@
     noActorReason,
     panelActionBlockedReason,
     panelActionCheckKey,
+    panelIdentifierLabel,
     panelPlayerReason,
     panelRenderScope,
     panelStatus,
@@ -863,6 +865,14 @@
                 ? `<span class="tactical-edge-line" aria-hidden="true" style="${tacticalEdgeLineStyle(item, dimensions)}"></span>`
                 : '') +
               `<span class="tactical-height-indicator" aria-hidden="true">${escapeHtml(info.shortHeight)}</span>` +
+              // A block big enough to hold its name says what it is without the Cover info toggle.
+              ([0, 1].every((axis) => item.volume.max[axis] - item.volume.min[axis] >= 2 * dimensions.cellSize)
+                ? `<span class="tactical-geometry-name" aria-hidden="true">${escapeHtml(
+                    panelIdentifierLabel(info.label).replace(/^[a-z]/, (/** @type {string} */ letter) =>
+                      letter.toUpperCase(),
+                    ),
+                  )}</span>`
+                : '') +
               `<span class="tactical-cover-label" aria-hidden="true">${escapeHtml(info.label)} · ` +
               `${escapeHtml(info.authoredHeight || info.heightText)}</span></button>`
             );
@@ -911,9 +921,13 @@
     const aim = selectedCastAim(surface);
     const limit = aim?.limits?.[view.castChoice?.slot];
     const chosenTargets = limit ? selection.targets || [] : [];
+    const nameSlots =
+      continuous && Array.isArray(data.entities) ? tacticalNameSlots(data.entities, dimensions) : new Map();
     const entities = Array.isArray(data.entities)
       ? data.entities
           .map((item) => {
+            const defeated = creatureDefeated(item.id);
+            const nameSlot = nameSlots.get(item.id);
             const actor = selection.actor === item.id;
             const target = limit ? chosenTargets.includes(item.id) : selection.target === item.id;
             const crossFocused =
@@ -923,6 +937,7 @@
             const label = tacticalBodyName(item);
             const space = item.occupied_space;
             const posture = [
+              defeated ? 'defeated' : '',
               tacticalPostureText(item, data),
               continuous ? `at ${item.position.join(', ')} ${data.map.grid.unit}` : '',
               continuous && space
@@ -938,6 +953,8 @@
               `${target ? ' target' : ''}${crossFocused ? ' cross-focused' : ''}" ` +
               `data-tactical-entity="${escapeHtml(item.id)}" data-portrait-actor="${escapeHtml(item.id)}" data-tone="${entityTone(item.id, item.display)}" ` +
               `data-token-kind="${escapeHtml(item.display?.kind || 'unit')}" ` +
+              (defeated ? 'data-defeated="" ' : '') +
+              (nameSlot && nameSlot.slot !== 'below' ? `data-name-slot="${nameSlot.slot}" ` : '') +
               (continuous ? `data-space-state="${space?.status || 'physical'}" ` : '') +
               `aria-label="${escapeHtml(label)}${posture ? `, ${escapeHtml(posture)}` : ''}" ` +
               `title="${escapeHtml(label)}${posture ? `, ${escapeHtml(posture)}` : ''}" ` +
@@ -946,7 +963,8 @@
                 dimensions,
                 continuous ? null : undefined,
               )}${continuous ? coordinateBodyStyle(item, dimensions, view.zoom) : ''}">${mapTokenDecorations(surface, item)}<span class="map-token-label" aria-hidden="true">${escapeHtml(actorInitials(label))}</span>` +
-              `<span class="map-name-label" aria-hidden="true">${escapeHtml(label)}</span>` +
+              `<span class="map-name-label" aria-hidden="true"${nameSlot?.width ? ` style="--name-room:${nameSlot.width}px"` : ''}>` +
+              `${escapeHtml(label)}</span>` +
               (continuous && space?.status === 'unavailable'
                 ? '<span class="coordinate-space-warning" aria-hidden="true">Space unknown</span>'
                 : '') +
@@ -1316,11 +1334,74 @@
       top: (focus[1] - dimensions.lower[1]) * scale - viewport.height / 2,
     };
   }
+
+  // Names under neighbouring bodies would run into each other. A name that would overlap one already
+  // placed moves above its body; with neither side free it is cut to the room it has. World pixels.
+  /** @param {JsonRecord[]} entities @param {Dimensions} dimensions @returns {Map<string, { slot: string, width: number | null }>} */
+  function tacticalNameSlots(entities, dimensions) {
+    /** @type {{ left: number, right: number, top: number, bottom: number }[]} */
+    const placed = [];
+    const slots = new Map();
+    const bodies = entities
+      .filter((item) => Array.isArray(item.position) && item.position.slice(0, 2).every(Number.isFinite))
+      .map((item) => ({
+        item,
+        x: ((item.position[0] - dimensions.lower[0]) / dimensions.cellSize) * 32,
+        y: ((item.position[1] - dimensions.lower[1]) / dimensions.cellSize) * 32,
+        half:
+          item.occupied_space?.status === 'declared'
+            ? (item.occupied_space.diameter * 16) / dimensions.cellSize
+            : item.footprint?.kind === 'circle'
+              ? (item.footprint.radius * 32) / dimensions.cellSize
+              : Array.isArray(item.footprint?.half_extents)
+                ? (item.footprint.half_extents[1] * 32) / dimensions.cellSize
+                : 9,
+      }))
+      // Living bodies, then the rest, so a defeated body's name gives way.
+      .sort(
+        (a, b) => Number(creatureDefeated(a.item.id)) - Number(creatureDefeated(b.item.id)) || a.y - b.y || a.x - b.x,
+      );
+    for (const body of bodies) {
+      const full = Math.min(140, tacticalBodyName(body.item).length * 6 + 10);
+      /** @param {string} slot @param {number} width */
+      const box = (slot, width) => {
+        const top = slot === 'below' ? body.y + body.half + 3 : body.y - body.half - 17;
+        return { left: body.x - width / 2, right: body.x + width / 2, top, bottom: top + 14 };
+      };
+      /** @param {{ left: number, right: number, top: number, bottom: number }} candidate */
+      const clashes = (candidate) =>
+        placed.filter(
+          (other) =>
+            other.left < candidate.right &&
+            candidate.left < other.right &&
+            other.top < candidate.bottom &&
+            candidate.top < other.bottom,
+        );
+      let slot = 'below';
+      let width = full;
+      if (clashes(box('below', full)).length) {
+        if (!clashes(box('above', full)).length) slot = 'above';
+        else {
+          const room = Math.min(
+            ...clashes(box('below', full)).map((other) =>
+              other.left >= body.x ? other.left - body.x : other.right <= body.x ? body.x - other.right : 0,
+            ),
+          );
+          width = Math.max(24, Math.floor(room * 2 - 4));
+        }
+      }
+      placed.push(box(slot, width));
+      slots.set(body.item.id, { slot, width: width < full ? width : null });
+    }
+    return slots;
+  }
   // The zoom, in the zoom buttons' quarter steps between 0.5 and 2, that frames every placed body
   // with three squares to spare on each side; null when nothing is placed.
   /** @param {JsonRecord} data @param {Dimensions} dimensions @param {{ width: number, height: number }} viewport */
   function tacticalFitZoom(data, dimensions, viewport) {
-    const points = (Array.isArray(data.entities) ? data.entities : [])
+    const bodies = Array.isArray(data.entities) ? data.entities : [];
+    const living = bodies.filter((/** @type {JsonRecord} */ entity) => !creatureDefeated(entity.id));
+    const points = (living.length ? living : bodies)
       .map((/** @type {JsonRecord} */ entity) => entity.position)
       .filter(
         (/** @type {unknown} */ position) =>

@@ -80,7 +80,7 @@ test('real owner projection: the ladder shows each recorded order value and the 
     const { page, errors } = await open(browser, fixture);
     const view = await ladder(page);
     assert.equal(view.now, 'hero');
-    assert.ok(view.vitals.includes('Initiative 39'), JSON.stringify(view.vitals));
+    assert.ok(view.vitals.includes('Turn order 1 (39)'), JSON.stringify(view.vitals));
     assert.deepEqual(view.rungs, [{ id: 'guard', text: '13', label: 'Turn order 2, order value 13', value: '13' }]);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
@@ -94,7 +94,7 @@ test('an actor without a recorded value keeps its place number; no value is inve
       const { page, errors } = await open(browser, variant((copy) => edit(surface(copy, 'dnd-encounter').data)));
       const view = await ladder(page);
       assert.deepEqual(view.rungs, [{ id: 'guard', text: '2', label: 'Turn order 2', value: null }], name);
-      assert.ok(view.vitals.includes(name === 'absent map' ? 'Turn 1' : 'Initiative 39'), `${name}: ${JSON.stringify(view.vitals)}`);
+      assert.ok(view.vitals.includes(name === 'absent map' ? 'Turn order 1' : 'Turn order 1 (39)'), `${name}: ${JSON.stringify(view.vitals)}`);
       assert.deepEqual(errors, [], name);
       await page.close();
     }

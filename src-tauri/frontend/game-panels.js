@@ -945,16 +945,22 @@
         .map((key) => [key, sortedKeys(/** @type {JsonRecord} */ (value)[key])]),
     );
   }
-  // A character-panel button whose exact step already waits in the queue: pressing it again would only
-  // queue the same change twice. Map actions can repeat (two attacks), so only panel cards count.
+  // A Party or Inventory button whose exact step already waits in this session's queue: pressing it again
+  // would only queue the same change twice. Map actions can repeat (two attacks), and the Character panel's
+  // plans add only their missing steps themselves, so neither counts here.
   /**
    * @param {JsonRecord} surface @param {JsonRecord} action
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelStepQueued(surface, action, partyActorId = null, pieceId = null) {
-    if (!['party', 'unit_list', 'inventory'].includes(surface.renderer) || !sequenceModeActive()) return false;
+    if (!['party', 'inventory'].includes(surface.renderer) || !sequenceModeActive()) return false;
     const queue = state.actionSequence;
-    if (!Array.isArray(queue?.steps) || ['completed', 'failed', 'stale'].includes(queue.status)) return false;
+    if (
+      !Array.isArray(queue?.steps) ||
+      queue.session_id !== state.activeSessionId ||
+      ['completed', 'failed', 'stale'].includes(queue.status)
+    )
+      return false;
     const wanted = JSON.stringify(sortedKeys(panelActionSelection(surface, action, partyActorId, pieceId)));
     return queue.steps.some(
       (/** @type {JsonRecord} */ step) =>
@@ -2139,18 +2145,60 @@
     }
     return null;
   }
-  // Presentation tone from the projected side/kind or player control only; unknown stays neutral.
+  // The creature a map body stands for: its actor, or the id itself when no map names one.
+  /** @param {string} id */
+  function creatureIdFor(id) {
+    for (const surface of state.panelProjection?.surfaces || []) {
+      if (!['tactical_grid', 'coordinate_map'].includes(surface.renderer) || !Array.isArray(surface.data?.entities))
+        continue;
+      if (surface.data.entities.some((/** @type {JsonRecord} */ item) => item.id === id))
+        return tacticalActorId(surface, id) || id;
+    }
+    return id;
+  }
+  // The fight's record of a creature, when the encounter lists it.
+  /** @param {string} id @returns {JsonRecord | null} */
+  function encounterRecord(id) {
+    const surface = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    );
+    const record = surface?.data?.entities?.[creatureIdFor(id)];
+    return record && typeof record === 'object' ? record : null;
+  }
+  /** @param {string} id */
+  function partyMember(id) {
+    const creature = creatureIdFor(id);
+    return (state.panelProjection?.surfaces || []).some(
+      (/** @type {JsonRecord} */ surface) =>
+        surface.renderer === 'party' &&
+        (surface.data?.participants || []).some((/** @type {JsonRecord} */ member) => member.id === creature),
+    );
+  }
+  // A creature the fight has put down: dead, or a monster at 0 hit points.
+  /** @param {string} id */
+  function creatureDefeated(id) {
+    const record = encounterRecord(id);
+    if (!record) return false;
+    return record.is_alive === false || (record.creature_kind === 'monster' && Number(record.hp) <= 0);
+  }
+  // Presentation tone from the projected side/kind, the party and player control; a monster outside
+  // the party fights against it; anything else unknown stays neutral.
   /** @param {string} id */
   function entityTone(id, display = mapBodyForActor(id)?.display) {
     const kind = String(display?.kind || '').toLowerCase();
     const side = String(display?.side || '').toLowerCase();
     if (kind === 'device') return 'device';
     if (/hostile|enem|oppos/.test(side)) return 'hostile';
+    const creature = creatureIdFor(id);
     if (
       /^all|party|friend|player/.test(side) ||
-      state.panelProjection?.player_control?.actors?.some((/** @type {JsonRecord} */ actor) => actor.id === id)
+      state.panelProjection?.player_control?.actors?.some(
+        (/** @type {JsonRecord} */ actor) => actor.id === id || actor.id === creature,
+      ) ||
+      partyMember(id)
     )
       return 'ally';
+    if (!side && encounterRecord(id)?.creature_kind === 'monster') return 'hostile';
     return 'neutral';
   }
   /** @param {string} id @param {string | undefined} name */
@@ -3266,6 +3314,7 @@
     currentPanelRenderContext,
     displayIdentifier,
     entityTone,
+    creatureDefeated,
     existingPanelHost,
     gamePanels,
     hpPanelMarkup,
