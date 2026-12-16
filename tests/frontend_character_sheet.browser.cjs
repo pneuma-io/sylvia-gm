@@ -79,8 +79,7 @@ function fightingProjection() {
 }
 
 async function open(browser, projection) {
-  // Screenshots use a tall window so the stacked Character panel has room to show the sheet.
-  const page = await browser.newPage({ viewport: { width: 1920, height: shots ? 2400 : 1032 } });
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1032 } });
   loadTolerant(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -173,13 +172,31 @@ async function open(browser, projection) {
   return { page, errors };
 }
 
+// For the pictures, give the sheet's panel most of the column, as a player would by moving each
+// resize handle around it with the arrow keys.
+const giveRoomTo = async (page, locator) => {
+  const steps = await locator.evaluate((node) => {
+    const moves = [];
+    for (
+      let child = node.closest('.panel-split-child');
+      child;
+      child = child.parentElement?.closest('.panel-split-child')
+    ) {
+      const split = child.parentElement;
+      moves.push({ id: split.dataset.panelSplit, grow: child === split.firstElementChild });
+    }
+    return moves;
+  });
+  for (const { id, grow } of steps)
+    for (let press = 0; press < 16; press += 1)
+      await page.locator(`[data-panel-split="${id}"] > .panel-split-handle`).press(grow ? 'ArrowDown' : 'ArrowUp');
+};
+
 const shot = async (page, name, locator = null) => {
   if (!shots) return;
   fs.mkdirSync(shots, { recursive: true });
-  if (locator) await locator.scrollIntoViewIfNeeded();
-  const panel = locator ? await locator.evaluateHandle((node) => node.closest('[data-panel-id]') || node) : null;
-  if (panel) await panel.asElement().screenshot({ path: path.join(shots, `${name}.png`) });
-  else await page.screenshot({ path: path.join(shots, `${name}.png`) });
+  if (locator) await giveRoomTo(page, locator);
+  await page.screenshot({ path: path.join(shots, `${name}.png`) });
 };
 
 const launch = () =>
