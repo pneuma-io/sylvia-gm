@@ -44,7 +44,8 @@ fn campaign_events_after_matches_the_snapshot() {
         let file = database(name);
         let mut campaign_ids: Vec<String> = {
             let connection = Connection::open(&file).unwrap();
-            let mut statement = connection.prepare("SELECT campaign_id FROM campaigns ORDER BY campaign_id").unwrap();
+            let mut statement =
+                connection.prepare("SELECT campaign_id FROM campaigns ORDER BY campaign_id").unwrap();
             statement.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect()
         };
         campaign_ids.push("campaign-never-recorded".to_owned());
@@ -67,7 +68,11 @@ fn campaign_events_after_matches_the_snapshot() {
                     full.events.iter().filter(|event| event.sequence > after).cloned().collect();
                 events_read += wanted.len();
                 let read = store.campaign_events_after(campaign_id, after).unwrap();
-                assert_eq!(read, (CampaignHead::from(full.clone()), wanted), "{name} {campaign_id} after {after}");
+                assert_eq!(
+                    read,
+                    (CampaignHead::from(full.clone()), wanted),
+                    "{name} {campaign_id} after {after}"
+                );
             }
         }
     }

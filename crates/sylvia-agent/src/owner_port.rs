@@ -43,7 +43,11 @@ pub trait OpeningReads: Send + Sync {
                 .into_iter()
                 .filter(|message| message.kind() == SessionMessageKind::Evidence)
                 .filter(|message| {
-                    message.content().get("kind").and_then(Json::as_str).is_some_and(|kind| content_kinds.contains(&kind))
+                    message
+                        .content()
+                        .get("kind")
+                        .and_then(Json::as_str)
+                        .is_some_and(|kind| content_kinds.contains(&kind))
                 })
                 .collect())
         })
@@ -117,7 +121,8 @@ pub trait OpeningReads: Send + Sync {
             let last_event_sequence = events.last().map_or(0, |event| event.sequence);
             let mut head = CampaignHead::from(snapshot);
             head.last_event_sequence = last_event_sequence;
-            let events = events.into_iter().filter(|event| event.action_id.as_deref() == Some(action_id)).collect();
+            let events =
+                events.into_iter().filter(|event| event.action_id.as_deref() == Some(action_id)).collect();
             Ok((head, events))
         })
     }

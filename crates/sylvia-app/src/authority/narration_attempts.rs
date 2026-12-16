@@ -244,7 +244,12 @@ async fn present(
     let (head, events) = store
         .call(move |store| {
             let (head, mut events) = store.campaign_events_after(&id, after)?;
-            super::player_reads::project_private_records(store, &head.state.package_lock, &mut [], &mut events)?;
+            super::player_reads::project_private_records(
+                store,
+                &head.state.package_lock,
+                &mut [],
+                &mut events,
+            )?;
             Ok((head, events))
         })
         .await?;

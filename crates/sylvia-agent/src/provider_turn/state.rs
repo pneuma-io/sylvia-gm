@@ -6,9 +6,7 @@ use crate::stateless_mcp::ModelMechanicsTool;
 use indexmap::{IndexMap, IndexSet};
 use sylvia_app::actor_decisions::ActorDecisionRequest;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
-use sylvia_domain::authority::{
-    CampaignHead, ModelDecisionBoundary, ModelToolBehavior, Participant,
-};
+use sylvia_domain::authority::{CampaignHead, ModelDecisionBoundary, ModelToolBehavior, Participant};
 use sylvia_domain::session::SessionMessage;
 
 /// Independent obligations kept at their exchange or round boundary.

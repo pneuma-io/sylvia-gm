@@ -294,6 +294,16 @@ class ScriptedOwner {
       const offered = c.interruption && c.attempt?.status !== 'working';
       return offered ? [...talk, this.#retryProjection(c)] : talk;
     },
+    // #1012: the page read for a page that keeps what it has. These campaigns have no tool cards
+    // and no speaker labels, so a kept page is never stale and has no buttons to check again.
+    player_projection_update: function ({ campaignId, afterSequence }) {
+      const c = this.#byCampaign(campaignId);
+      const items = this.#handlers.player_projection_page.call(this, { campaignId, afterSequence });
+      const newest = c.canonical.reduce((top, event) => Math.max(top, event.sequence), 0);
+      const shown = items.filter(item => Number.isInteger(item.sequence)).map(item => item.sequence);
+      const through = afterSequence == null ? newest : Math.max(afterSequence, ...shown);
+      return { items, through, key: 'scripted', cards: [] };
+    },
     submit_session_input: async function (args) {
       const c = this.#session(args.sessionId);
       if (c.attempt?.status === 'working') reject('session_busy', 'The Game Master is still working on a reply.');
