@@ -553,19 +553,30 @@ pub async fn execute_tool_batch(
             reject_unavailable_tool(adapter, state, input, turn_id)?;
             continue;
         };
-        let (alias, tool): (String, _) = (alias.to_string(), tool.clone());
+        let (alias, mut tool): (String, _) = (alias.to_string(), tool.clone());
         state.locals.catalog_tool = Some(tool.clone());
         if refuse_unread_mechanic(adapter, state, input, &alias, turn_id)? {
             continue;
         }
         if tool_call_needs_fresh_catalog(state, position as i64) {
-            let result = object(vec![
-                ("status", json!("superseded_by_catalog_refresh")),
-                ("state_changed", json!(false)),
-                ("instruction", json!(batch_instruction("superseded_by_catalog_refresh"))),
-            ]);
-            leave(state, result, false)?;
-            continue;
+            match super::later_call::refreshed_later_tool(adapter, state, input, &tool, position).await? {
+                Ok(refreshed) => {
+                    tool = refreshed;
+                    state.locals.catalog_tool = Some(tool.clone());
+                }
+                Err(not_run) => {
+                    let mut result = object(vec![
+                        ("status", json!("superseded_by_catalog_refresh")),
+                        ("state_changed", json!(false)),
+                        ("instruction", json!(batch_instruction(not_run.instruction_key()))),
+                    ]);
+                    if let Some(reason) = not_run.reason() {
+                        result.insert("reason".into(), json!(reason));
+                    }
+                    leave(state, result, false)?;
+                    continue;
+                }
+            }
         }
         let parameters = match load_arguments(&assembly.arguments)? {
             Ok(Json::Object(parameters)) => parameters,

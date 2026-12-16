@@ -825,6 +825,18 @@ must rediscover tools because encounter, active actor, action budget, or another
 mode may have changed. Rejected, awaiting-choice, cancelled, and non-mutating results follow their
 explicit state semantics and do not masquerade as a successful transition.
 
+A reply may ask for several state-changing calls, such as a monster's move, its attack and the
+end of its turn. The first runs from the step's discovery. Each later mechanic of the reply runs
+only as the next step's first call would: tools are rediscovered after the earlier result, and the
+call runs only while the GM still decides for the same actor (the same owner, actor and side, no
+preparation), every earlier call of the reply committed, no engine transition is waiting, and the
+fresh discovery still offers the operation. Otherwise it is not run and changes nothing, and its
+result tells the model why (`earlier_call_not_carried_out`, `decision_moved` or
+`no_longer_offered`). A refused or failed call stops every state-changing call after it in the
+reply, so a turn is never ended behind a step that did not happen. Outside a GM actor's decision,
+and for the Campaign File, narrative state and action-sequence operations, one state-changing call
+runs per discovery and a later one is superseded as before.
+
 Tool discovery is independent of the wording of player dialogue. Campaign Plan prose and scene
 intent determine whether the GM should call an available tool; they do not make an unavailable
 mechanic legal. A package may represent a fictionally meaningful prerequisite as authoritative
