@@ -188,8 +188,32 @@ const storyScroll = (page) => page.evaluate(() => {
   const view = story.getBoundingClientRect();
   const last = story.lastElementChild.getBoundingClientRect();
   return { top: story.scrollTop, distance: story.scrollHeight - story.scrollTop - story.clientHeight,
-    latestInView: last.bottom <= view.bottom + 1 && last.top >= view.top - 1 };
+    latestInView: last.bottom <= view.bottom + 1 && last.top >= view.top - 1,
+    jump: !document.getElementById('story-jump-btn').hidden };
 });
+
+// The card at the top of a reader's view and where it sits on screen.
+const readingCard = (page) => page.evaluate(() => {
+  const story = document.getElementById('chronology');
+  const top = story.getBoundingClientRect().top;
+  const card = [...story.children].find((child) => child.getBoundingClientRect().bottom > top + 1);
+  return { key: card.dataset.chronologyKey, offset: Math.round(card.getBoundingClientRect().top - top) };
+});
+
+// The reader keeps the same card at the top of Story, in the same place to within sub-pixel
+// rounding of a re-laid-out column.
+function assertSameCard(now, reading, message) {
+  assert.equal(now.key, reading.key, message);
+  assert.ok(Math.abs(now.offset - reading.offset) <= 1.5, `${message}: ${now.offset} vs ${reading.offset}`);
+}
+
+// The player's own mouse wheel over Story.
+async function wheelStory(page, deltaY, ticks = 1) {
+  const story = await box(page, '#chronology');
+  await page.mouse.move(story.x + story.width / 2, story.y + story.height / 2);
+  for (let tick = 0; tick < ticks; tick += 1) await page.mouse.wheel(0, deltaY);
+  await settled(page);
+}
 
 test('Story keeps following the newest reply through layout changes; a player reading back stays put (#283)', { timeout: 120000 }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
@@ -218,25 +242,27 @@ test('Story keeps following the newest reply through layout changes; a player re
     scroll = await storyScroll(page);
     assert.ok(scroll.latestInView, `unfolded Story shows the newest reply: ${JSON.stringify(scroll)}`);
 
-    // A player who scrolled back to read is never moved: not by a layout change, a new reply or a fold.
-    await page.locator('#chronology').evaluate((story) => { story.scrollTop = 200; });
-    await settled(page);
+    // A player who scrolled back to read is never moved: the card they are reading stays where it
+    // is on screen through a layout change, a new reply and a fold.
+    await wheelStory(page, -400, 6);
+    const reading = await readingCard(page);
     await page.locator('[data-view-mode="story"]').click();
     await settled(page);
     await showReplies(page, 34);
     await settled(page);
     scroll = await storyScroll(page);
-    assert.equal(scroll.top, 200, 'reading position kept through a wider Story and a new reply');
+    assertSameCard(await readingCard(page), reading, 'the reader keeps their card through a wider Story and a new reply');
     assert.equal(scroll.latestInView, false);
+    assert.ok(scroll.jump, 'Jump to latest is offered');
     await page.locator('[data-view-mode="board"]').click();
     await showReplies(page, 35);
     await page.locator('#story-rail-btn').click();
     await settled(page);
-    assert.equal((await storyScroll(page)).top, 200, 'reading position kept through a fold');
+    assertSameCard(await readingCard(page), reading, 'the reader keeps their card through a fold');
 
     // Scrolling back to the bottom resumes following.
-    await page.locator('#chronology').evaluate((story) => { story.scrollTop = story.scrollHeight; });
-    await settled(page);
+    await wheelStory(page, 400, 40);
+    assert.equal((await storyScroll(page)).jump, false, 'no Jump to latest at the bottom');
     await page.locator('[data-view-mode="balanced"]').click();
     await showReplies(page, 36);
     await settled(page);
@@ -276,6 +302,107 @@ test('beats redrawing Story never cut short a reader who is scrolling (#1014)', 
     await settled(page);
     assert.equal(scrolled, 800, 'the reader reaches where they scrolled to');
     assert.equal((await storyScroll(page)).top, 800, 'and stays there');
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
+// A GM turn as the playtest saw it: the player reads back while beats arrive and Story narrows to
+// Balanced. Their card never slides away, Jump to latest appears, and it takes them to the newest
+// reply, which Story then follows again.
+test('a reader who scrolls back keeps their card while beats arrive and Story narrows; Jump to latest returns them (#1014)', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1920, height: 1032 });
+    await page.locator('[data-view-mode="story"]').click();
+    await showReplies(page, 40);
+    await settled(page);
+    assert.equal(await page.locator('#story-jump-btn').isVisible(), false, 'no Jump to latest while following');
+    await wheelStory(page, -100, 5);
+    const reading = await readingCard(page);
+    for (let count = 41; count <= 46; count += 1) {
+      await showReplies(page, count);
+      if (count === 43) await page.locator('[data-view-mode="balanced"]').click();
+      await settled(page);
+      const now = await readingCard(page);
+      assertSameCard(now, reading, `beat ${count}: the reader's card stays where it is`);
+    }
+    await page.locator('#story-jump-btn').waitFor({ state: 'visible' });
+    // The button floats over story text, so it must hide what is under it.
+    const jumpBackground = await page.locator('#story-jump-btn').evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.doesNotMatch(jumpBackground, /(rgba\(.*,\s*0?\.\d+\)|rgba\(.*,\s*0\)|\/\s*0?\.\d+\)|transparent)/,
+      `Jump to latest is opaque: ${jumpBackground}`);
+    await page.locator('#story-jump-btn').click();
+    await settled(page);
+    let scroll = await storyScroll(page);
+    assert.ok(scroll.latestInView && !scroll.jump, `Jump to latest shows the newest reply: ${JSON.stringify(scroll)}`);
+    await showReplies(page, 47);
+    await settled(page);
+    scroll = await storyScroll(page);
+    assert.ok(scroll.latestInView && scroll.distance <= 1, `Story follows again: ${JSON.stringify(scroll)}`);
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
+// Text that grows after it is drawn (a portrait loading, a card opening) never turns following off.
+test('Story keeps following when a reply grows after it is drawn (#1014)', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1920, height: 1032 });
+    await page.locator('[data-view-mode="balanced"]').click();
+    await showReplies(page, 30);
+    await settled(page);
+    for (const height of [120, 260, 400]) {
+      await page.evaluate((height) => {
+        const last = document.getElementById('chronology').lastElementChild;
+        let grow = last.querySelector('.grow-test');
+        if (!grow) last.insertAdjacentHTML('beforeend', '<div class="grow-test"></div>');
+        last.querySelector('.grow-test').style.height = `${height}px`;
+      }, height);
+      await settled(page);
+    }
+    await showReplies(page, 31);
+    await settled(page);
+    const scroll = await storyScroll(page);
+    assert.ok(scroll.latestInView && scroll.distance <= 1 && !scroll.jump, `still following: ${JSON.stringify(scroll)}`);
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
+// Selecting text in Story holds it still, even at the bottom; letting go of the selection and the
+// next reply follow again.
+test('Story never moves under a player selecting text (#1014)', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1920, height: 1032 });
+    await page.locator('[data-view-mode="story"]').click();
+    await showReplies(page, 30);
+    await settled(page);
+    const text = page.locator('#chronology [data-chronology-key="reply-29"] p');
+    const area = await text.boundingBox();
+    await page.mouse.move(area.x + 4, area.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(area.x + area.width / 2, area.y + area.height - 4, { steps: 4 });
+    const reading = await readingCard(page);
+    await showReplies(page, 31);
+    await settled(page);
+    assertSameCard(await readingCard(page), reading, 'no move while the mouse is selecting');
+    await page.mouse.up();
+    await showReplies(page, 32);
+    await settled(page);
+    assertSameCard(await readingCard(page), reading, 'no move while text stays selected');
+    assert.ok((await storyScroll(page)).jump, 'Jump to latest is offered');
+    await page.locator('#story-jump-btn').click();
+    await settled(page);
+    await showReplies(page, 33);
+    await settled(page);
+    const scroll = await storyScroll(page);
+    assert.ok(scroll.latestInView && scroll.distance <= 1, `following again: ${JSON.stringify(scroll)}`);
     assert.deepEqual(errors, []);
     await page.close();
   } finally { await browser.close(); }

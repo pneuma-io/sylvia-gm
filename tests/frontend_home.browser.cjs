@@ -307,8 +307,13 @@ test('Home and Play return to a stopped Game Master before the campaign Builder'
       const lantern = window.homeTest.state.campaigns.find((c) => c.campaign_id === 'lantern');
       lantern.sessions = [
         { session_id: 'lantern-builder', role: 'builder', status: 'active' },
-        { session_id: 'lantern-gm', role: 'dm', status: 'stopped' },
+        { session_id: 'lantern-gm', role: 'dm', status: 'stopped', provider_id: 'synthetic',
+          model_id: 'synthetic-model' },
       ];
+      window.homeTest.state.bridge.resume_agent_session = async (id) => {
+        window.calls.push('resume_agent_session');
+        lantern.sessions.find((session) => session.session_id === id).status = 'active';
+      };
       window.homeTest.renderHome();
     });
     assert.equal(await page.locator('.home-continue').getAttribute('data-home-session-id'), 'lantern-gm');
@@ -321,6 +326,17 @@ test('Home and Play return to a stopped Game Master before the campaign Builder'
     await page.locator('#resume-session-btn').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#finalize-construction-btn').isHidden(), true,
       'the played campaign does not offer Admit Plan & Start DM');
+    // The unavailable message box says why and how to continue; Send stays unavailable.
+    const composer = () => page.evaluate(() => ({ disabled: document.getElementById('player-input').disabled,
+      placeholder: document.getElementById('player-input').placeholder,
+      send: document.getElementById('send-btn').disabled }));
+    assert.deepEqual(await composer(), { disabled: true, send: true,
+      placeholder: 'Session stopped. Press Resume Session to keep playing.' });
+    // Resume Session, clicked as a player would, brings back the ordinary message box.
+    await page.locator('#resume-session-btn').click();
+    await page.waitForFunction(() => !document.getElementById('player-input').disabled);
+    assert.deepEqual(await composer(), { disabled: false, send: false, placeholder: 'Type your action…' });
+    assert.equal(await page.evaluate(() => window.calls.includes('resume_agent_session')), true);
 
     await goHome(page);
     await page.locator('#rail-play-btn').click();

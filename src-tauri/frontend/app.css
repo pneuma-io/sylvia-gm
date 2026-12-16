@@ -1777,6 +1777,34 @@ html[data-host-platform='linux']
   gap: 12px;
 }
 
+/* "Jump to latest" floats over the bottom of Story while the player reads back. */
+.story-jump-wrap {
+  position: relative;
+  height: 0;
+  flex-shrink: 0;
+  z-index: 5;
+}
+/* The wrap's class outranks the shared .btn rules later in the file, which clear the background. */
+.story-jump-wrap .story-jump-btn {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  padding: 6px 16px;
+  background: var(--bg-secondary);
+  border-color: var(--accent-primary);
+  color: var(--text-bright);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+.story-jump-wrap .story-jump-btn:hover {
+  background: color-mix(in srgb, var(--accent-primary) 18%, var(--bg-secondary));
+}
+.story-jump-btn[hidden] {
+  display: none;
+}
+
 /* An earned finale offers continuation after the actual aftermath, then stays as a quiet marker. */
 .campaign-ending-card {
   margin: 24px 0;

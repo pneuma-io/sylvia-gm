@@ -435,7 +435,7 @@
     }
   }
   /**
-   * @typedef {{ session_id: string, role?: string, status?: string }} SessionSummary
+   * @typedef {{ session_id: string, role?: string, status?: string, provider_id?: string, model_id?: string }} SessionSummary
    * @typedef {{ campaign_id: string, display_name?: string, turn_status?: string, sessions?: SessionSummary[] }} CampaignSummary
    */
   /** @returns {CampaignSummary | null} */
@@ -459,6 +459,20 @@
         entry.session && entry.session.session_id === state.activeSessionId,
     );
     return chat ? chat.session : null;
+  }
+  /**
+   * Why the message box is unavailable, in the player's words.
+   * @param {SessionSummary | null | undefined} session
+   * @param {boolean} configured
+   */
+  function composerUnavailableReason(session, configured) {
+    const dm = state.activeSessionRole === 'dm';
+    if (session?.status === 'stopped')
+      return dm ? 'Session stopped. Press Resume Session to keep playing.' : 'This chat is stopped.';
+    if (session && !configured && (!session.provider_id || !session.model_id))
+      return 'Choose a model for this chat before sending.';
+    if (campaignDisplayPending()) return dm ? 'Loading the campaign…' : 'Loading the chat…';
+    return 'Sending is unavailable right now.';
   }
   // Keep input admission derived from the authoritative session and turn lifecycle.
   function refreshSessionInputAdmission() {
@@ -491,6 +505,10 @@
           !state.activeCreationSubflow);
     $('campaign-sequel-btn').disabled = !configured || activityIsWorking(activity) || Boolean(activity?.retryBasis);
     $('player-input').disabled = !canSubmit;
+    // A message box the player cannot use says why, and how to continue.
+    const input = $('player-input');
+    input.dataset.placeholder ??= input.placeholder;
+    input.placeholder = canSubmit ? input.dataset.placeholder : composerUnavailableReason(session, configured);
     $('player-input').setAttribute(
       'aria-label',
       state.activeSessionRole === 'dm' ? 'In-character message or action' : 'Message to Builder',
