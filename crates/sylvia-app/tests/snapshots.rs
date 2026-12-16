@@ -6,7 +6,7 @@
 //! as 0.4.1 does. Each `snapshot` read is also read as a `campaign_head`, which must equal the
 //! snapshot's head field for field (or refuse the same way), and each of its actions is read alone
 //! as a `campaign_action`, which must equal the snapshot's action, and with its events as
-//! `campaign_action_events`, which must be the snapshot's head and that action's events (#1012).
+//! `campaign_action_events`, which must be the snapshot's head and that action's events.
 
 use flate2::read::GzDecoder;
 use serde_json::json;

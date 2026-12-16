@@ -1,4 +1,4 @@
-//! The targeted session reads against the whole session they stand in for (#1012). In recorded
+//! The targeted session reads against the whole session they stand in for. In recorded
 //! databases that hold action-sequence queues, journal records, Creation Subflow links, Builder
 //! chats and other evidence, every session (and one that does not exist) is read both ways:
 //!

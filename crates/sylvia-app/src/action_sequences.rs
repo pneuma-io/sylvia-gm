@@ -315,15 +315,10 @@ pub trait SequenceOwner: Sync {
         &'a self,
         session_id: &'a str,
         sequence_id: Option<&'a str>,
-    ) -> SequenceFuture<'a, (SessionRecord, Option<JsonMap>)> {
+    ) -> SequenceFuture<'a, (SessionRecord, Option<SessionMessage>)> {
         Box::pin(async move {
             let context = self.session_context(session_id).await?;
-            let queue = context
-                .messages
-                .iter()
-                .rev()
-                .find(|message| is_saved_queue(message, sequence_id))
-                .map(|message| message.content().clone());
+            let queue = context.messages.iter().rev().find(|message| is_saved_queue(message, sequence_id)).cloned();
             Ok((context.session, queue))
         })
     }
@@ -601,7 +596,7 @@ async fn load<O: SequenceOwner>(
 ) -> SequenceResult<Option<JsonMap>> {
     let (session, queue) = owner.latest_action_sequence(session_id, sequence_id).await?;
     check_session(&session, None)?;
-    Ok(queue)
+    Ok(queue.map(|message| message.content().clone()))
 }
 
 /// The SHA-256 of the ordered intentions the player confirms.

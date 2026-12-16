@@ -1,4 +1,4 @@
-//! A page that keeps its projection and asks only for what follows (#1012) shows what a whole
+//! A page that keeps its projection and asks only for what follows shows what a whole
 //! read of its window shows, buttons and speaker labels included.
 //!
 //! - Every step of the saved-card clicks (`card_action` vectors) changes what the card's buttons

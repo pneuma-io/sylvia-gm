@@ -910,7 +910,7 @@
       player_projection_page: (campaignId, afterSequence, loadId = null) =>
         invoke('player_projection_page', { campaignId, afterSequence, loadId }),
       /**
-       * The projection after a page's newest event and its kept cards' buttons (#1012).
+       * The projection after a page's newest event and its kept cards' buttons.
        * @param {string} campaignId
        * @param {number | null} afterSequence
        * @param {string | null} key

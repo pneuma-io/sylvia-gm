@@ -334,30 +334,17 @@ pub(super) fn active_dm_session(store: &AuthorityStore, session_id: &str) -> Sto
 }
 
 /// The campaign's accepted structured plan, empty when there is no accepted one.
-fn accepted_structured_plan(store: &AuthorityStore, session: &SessionRecord) -> StoreResult<JsonMap> {
+pub(super) fn accepted_structured_plan(store: &AuthorityStore, session: &SessionRecord) -> StoreResult<JsonMap> {
     let campaign_id = session.campaign_id().expect("an active DM session has a campaign");
-    let Some(accepted) = store.accepted_campaign_plan(campaign_id)? else {
-        return Ok(JsonMap::new());
-    };
-    match accepted.content().get("campaign_plan") {
+    let accepted = store.accepted_campaign_plan(campaign_id)?;
+    match accepted.as_ref().and_then(|accepted| accepted.content().get("campaign_plan")) {
         None => Ok(JsonMap::new()),
         Some(Json::Object(plan)) => Ok(plan.clone()),
         Some(_) => Err(rejected("Campaign narrative state requires a structured plan")),
     }
 }
 
-/// The DM context and its structured plan, empty when there is no accepted one.
-pub(super) fn optional_dm_structured_plan(
-    store: &AuthorityStore,
-    session_id: &str,
-) -> StoreResult<(SessionContext, JsonMap)> {
-    let context = active_dm_context(store, session_id)?;
-    let plan = accepted_structured_plan(store, &context.session)?;
-    Ok((context, plan))
-}
-
-/// [`optional_dm_structured_plan`] without the session's messages, for the readers that use only
-/// the session.
+/// The active DM session and its campaign's structured plan, empty when there is no accepted one.
 pub(super) fn optional_dm_session_plan(
     store: &AuthorityStore,
     session_id: &str,

@@ -966,7 +966,7 @@
     return [...new Set(ids)];
   }
   /**
-   * The page a whole read of the window would give (#1012): the kept chronology with its cards'
+   * The page a whole read of the window would give: the kept chronology with its cards'
    * buttons as they are now, then the update's later items and its pending choice, live prose and
    * Retries. Kept items without a sequence (the last read's pending choice, live prose and Retries)
    * are replaced, since the update gives them as they are now.
@@ -994,7 +994,7 @@
   }
   /**
    * The projection page the last DM read returned, for a poll that only needs the history again,
-   * and for an owner that reads only what follows it (#1012): the newest event it covers and the
+   * and for an owner that reads only what follows it: the newest event it covers and the
    * key the owner gave with it.
    * @type {{
    *   campaignId: string, sessionId: string, after: number | null, value: JsonRecord[],
@@ -1045,7 +1045,7 @@
       const started = ++projectionReadsStarted;
       if (state.bridge.player_projection_update) {
         // The owner reads only what follows the kept page, unless the page's window moved (a
-        // reload, another chat, older history) or the owner finds the kept page stale (#1012).
+        // reload, another chat, older history) or the owner finds the kept page stale.
         const base =
           kept?.campaignId === campaignId &&
           kept.sessionId === sessionId &&
@@ -1179,7 +1179,7 @@
       shown = true;
     } else {
       // The panels are read before the story and drawn after it, so a presentation point moving
-      // between the reads can only put the story ahead of the panels, never behind (#1010, #1013).
+      // between the reads can only put the story ahead of the panels, never behind.
       const panels = campaignMoved && state.bridge.campaign_panels ? readRulesetPanels(campaignId) : null;
       if (panels) await panels.catch(() => {});
       // A history read already under way may have begun before these counters: read again.
