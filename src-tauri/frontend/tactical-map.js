@@ -17,6 +17,7 @@
     panelActionCheckKey,
     panelPlayerReason,
     panelRenderScope,
+    panelStatus,
     renderRulesetPanelProjection,
     selectedMapActorMarkup,
     shotControlsMarkup,
@@ -1478,6 +1479,11 @@
           const actionId = button.dataset.tacticalAction;
           if (!tacticalPreviewActions(surface).some((/** @type {JsonRecord} */ action) => action.id === actionId))
             return;
+          // A spell card that is off says why instead of readying its spell.
+          if (button.getAttribute('aria-disabled') === 'true') {
+            panelStatus(button.getAttribute('aria-description') || '');
+            return;
+          }
           view.previewActionId = actionId;
           if (button.dataset.castSpell)
             view.castChoice = { spell: button.dataset.castSpell, slot: button.dataset.castSlot };

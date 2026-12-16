@@ -1265,6 +1265,48 @@
     const counts = entity?.resources || {};
     return slots.find((/** @type {string} */ slot) => !Number.isInteger(counts[slot]) || counts[slot] > 0) || slots[0];
   }
+  // A short status line about the panels, such as why a control is off.
+  /** @param {string} text */
+  function panelStatus(text) {
+    if (text) selectedStatus(selectedActivity(), text, 'panels');
+  }
+  // A spell's level from the slot it is readied with: a cantrip, or the number its slot family ends
+  // with ("spell_slot_2" is level 2); any other slot reads as its own name.
+  /** @param {string | undefined} slot */
+  function spellLevelLabel(slot) {
+    if (!slot) return '';
+    if (/^cantrips?$/i.test(slot)) return 'Cantrip';
+    const number = /_(\d+)$/.exec(slot);
+    return number ? `Level ${Number(number[1])}` : panelIdentifierLabel(slot);
+  }
+  /**
+   * One spell card, the same in the Character panel and on the Combat map: the spell's full name
+   * (never cut short), its level and school, and how many of the slots it spends are left. A card
+   * that can't be readied now is marked off and says why, unless the list says it once.
+   * @param {{ attributes: string, icon: string, label: string, level: string, school: string,
+   *   left: number | null, reason: string, sharedReason?: string, compact?: boolean, active?: boolean }} card
+   */
+  function spellCardMarkup(card) {
+    const subline = [card.level, card.school].filter(Boolean).join(' · ');
+    const left = Number.isInteger(card.left)
+      ? `<span class="grim-spell-cost" aria-label="${escapeHtml(`${card.left} left`)}">` +
+        (card.compact
+          ? ''
+          : `<span class="grim-crystals">${'<i class="on"></i>'.repeat(Math.max(0, Math.min(Number(card.left), 6)))}</span>`) +
+        `<small>${escapeHtml(card.left)} left</small></span>`
+      : '<span class="grim-spell-cost"></span>';
+    return (
+      `<button type="button" class="grim-spell${card.compact ? ' grim-spell-compact' : ''}${card.active ? ' active' : ''}${card.reason ? ' is-off' : ''}" ` +
+      `${card.attributes} ` +
+      (card.reason
+        ? `aria-disabled="true" title="${escapeHtml(card.reason)}" aria-description="${escapeHtml(card.reason)}" `
+        : '') +
+      `>${card.icon}` +
+      `<span class="grim-spell-main"><b>${escapeHtml(card.label)}</b>${subline ? `<small>${escapeHtml(subline)}</small>` : ''}` +
+      `<small class="grim-spell-why" data-grimoire-why ${card.reason && card.reason !== card.sharedReason ? '' : 'hidden'}>${escapeHtml(card.reason)}</small></span>` +
+      `${left}</button>`
+    );
+  }
   // The owner's answer when the selections, not the rules, are what is missing.
   const SELECTIONS_REASON = 'Choose the required action selections';
   // A spell card that can't be used looks off and says why, on the card and to assistive technology.
@@ -1588,30 +1630,11 @@
   /** @param {JsonRecord} surface */
   function mapActionPalette(surface) {
     const selected = tacticalPreviewState(surface, state.tacticalViews[surface.id] || {});
-    const chosen = tacticalCastChoice(surface);
     const single = (/** @type {JsonRecord} */ action) =>
       `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}" ` +
       `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" title="${escapeHtml(mapActionLabel(surface, action))}">` +
       `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(action.id === 'end-turn' ? 'End turn' : action.label || action.id)}</span>` +
       `<span class="visually-hidden">${escapeHtml(mapActionLabel(surface, action))}</span></button>`;
-    // A cast template is one button per spell the selected actor can cast, with that spell's first slot.
-    const perSpell = (/** @type {JsonRecord} */ action) =>
-      tacticalCastChoices(surface, tacticalSelection(surface).actor)
-        .map((/** @type {JsonRecord} */ choice) => {
-          const active = action.id === selected.action?.id && chosen?.spell === choice.spell;
-          const slot = readySlot(
-            choice,
-            projectedActorEntity(tacticalActorId(surface, tacticalSelection(surface).actor) || ''),
-          );
-          return (
-            `<button type="button" class="map-action-choice${active ? ' active' : ''}" data-tactical-action="${escapeHtml(action.id)}" ` +
-            `data-cast-spell="${escapeHtml(choice.spell)}" data-cast-slot="${escapeHtml(slot)}" aria-pressed="${active}" title="${escapeHtml(`Cast ${choice.label}`)}">` +
-            `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(choice.label)}</span>` +
-            `<span class="visually-hidden">${escapeHtml(`Cast ${choice.label}`)}</span></button>`
-          );
-        })
-        .join('');
-    const button = (/** @type {JsonRecord} */ action) => (castTemplate(action) ? perSpell(action) : single(action));
     const groups = [
       ['self', 'Self'],
       ['move', 'Move'],
@@ -1623,9 +1646,7 @@
         id,
         label,
         selected.actions.filter(
-          (/** @type {JsonRecord} */ action) =>
-            mapActionGroup(action) === id &&
-            (!castTemplate(action) || tacticalCastChoices(surface, tacticalSelection(surface).actor).length),
+          (/** @type {JsonRecord} */ action) => mapActionGroup(action) === id && !castTemplate(action),
         ),
       ])
       .filter(([, , actions]) => actions.length);
@@ -1636,12 +1657,54 @@
           ([id, label, actions]) =>
             `<div class="map-action-group" role="group" aria-label="${label} actions" data-action-group="${id}">` +
             `<span class="map-action-group-label" aria-hidden="true">${label}</span><div class="map-action-group-buttons">` +
-            actions.map(button).join('') +
+            actions.map(single).join('') +
             '</div></div>',
         )
         .join('') +
       '</div>'
     );
+  }
+  // The spells the acting character can cast, as their own row of spell cards apart from movement
+  // and attacks, in the Character panel's design: full names, level, school and slots left.
+  /** @param {JsonRecord} surface */
+  function mapSpellRow(surface) {
+    const selected = tacticalPreviewState(surface, state.tacticalViews[surface.id] || {});
+    const chosen = tacticalCastChoice(surface);
+    const actor = tacticalSelection(surface).actor;
+    const entity = projectedActorEntity(tacticalActorId(surface, actor) || '');
+    const categories =
+      (state.panelProjection?.surfaces || []).find(
+        (/** @type {JsonRecord} */ item) =>
+          item?.data?.spell_categories &&
+          typeof item.data.spell_categories === 'object' &&
+          !Array.isArray(item.data.spell_categories),
+      )?.data.spell_categories || {};
+    const spellCards = selected.actions.filter(castTemplate).flatMap((/** @type {JsonRecord} */ action) =>
+      tacticalCastChoices(surface, actor).map((/** @type {JsonRecord} */ choice) => {
+        const active = action.id === selected.action?.id && chosen?.spell === choice.spell;
+        const slot = readySlot(choice, entity);
+        const count = entity.resources?.[slot];
+        const school = typeof categories[choice.spell] === 'string' ? categories[choice.spell].trim() : '';
+        return spellCardMarkup({
+          attributes:
+            `data-tactical-action="${escapeHtml(action.id)}" data-cast-spell="${escapeHtml(choice.spell)}" ` +
+            `data-cast-slot="${escapeHtml(slot)}" aria-pressed="${active}" aria-label="${escapeHtml(`Cast ${choice.label}`)}"`,
+          icon: suiteIcon(suiteActionIcon(action) || 'burstarea'),
+          label: choice.label,
+          level: spellLevelLabel(slot),
+          school: school ? panelIdentifierLabel(school).replace(/\b\w/g, (letter) => letter.toUpperCase()) : '',
+          left: Number.isInteger(count) ? count : null,
+          reason: spellCardBlockedReason(surface, action, actor, { spell: choice.spell, slot }, entity),
+          compact: true,
+          active,
+        });
+      }),
+    );
+    return spellCards.length
+      ? `<div class="map-spell-group" role="group" aria-label="Spells" data-action-group="spells">` +
+          `<span class="map-action-group-label" aria-hidden="true">Spells</span>` +
+          `<div class="map-spell-row">${spellCards.join('')}</div></div>`
+      : '';
   }
   // The projected record for a map body's actor (party/character surfaces), or {}.
   /** @param {string} actorId */
@@ -2369,7 +2432,7 @@
           : content
       }</div>` +
       (mapSurface
-        ? `<div class="map-command-deck"><div class="map-command-row">${mapActionPalette(surface)}${actions}${content.includes('<!--map-turn-end-->') ? '' : contextual}</div>${commit}</div>`
+        ? `<div class="map-command-deck">${mapSpellRow(surface)}<div class="map-command-row">${mapActionPalette(surface)}${actions}${content.includes('<!--map-turn-end-->') ? '' : contextual}</div>${commit}</div>`
         : actions
           ? `<div class="ruleset-panel-actions contextual-action-bar" aria-label="Available actions">${actions}</div>`
           : '') +
@@ -2615,7 +2678,7 @@
             )
           : 'This spell is no longer offered.';
         if (reason) {
-          selectedStatus(selectedActivity(), reason, 'panels');
+          panelStatus(reason);
           return;
         }
         // Ready the spell for this card's character: they act, the spell is chosen, and the
@@ -2927,9 +2990,12 @@
     panelActionCheckKey,
     panelActionState,
     panelGateReason,
+    panelStatus,
     queuedSpendReason,
     readySlot,
     spellCardBlockedReason,
+    spellCardMarkup,
+    spellLevelLabel,
     panelActionSelection,
     panelIdentifierLabel,
     panelLayout,
