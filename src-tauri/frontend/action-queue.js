@@ -470,6 +470,26 @@
       </li>`;
       })
       .join('');
+    // Actions queued on a fight's map can't run once that fight is over.
+    const surfaces = state.panelProjection?.surfaces || [];
+    const fightOn = surfaces.some(
+      (/** @type {PanelSurface} */ surface) =>
+        surface.renderer === 'encounter' && surface.data?.combat?.encounter_active === true,
+    );
+    const fightOver =
+      !fightOn &&
+      steps.some(
+        (step) =>
+          step.status === 'pending' &&
+          step.source?.kind === 'panel' &&
+          !surfaces.some(
+            (/** @type {PanelSurface} */ surface) =>
+              surface.id === step.source?.surface_id && !['tactical_grid', 'coordinate_map'].includes(surface.renderer),
+          ),
+      );
+    const clearable =
+      steps.some((step) => step.status === 'pending') &&
+      (fightOver || ['failed', 'paused', 'stale'].includes(queue?.status || ''));
     const canRun =
       (steps.some((step) => ['pending', 'executing'].includes(step.status)) &&
         ['ready', 'running'].includes(queue?.status)) ||
@@ -489,11 +509,17 @@
             ? '<small class="sequence-note">Not run yet. Sylvia checks each action again when you press Execute.</small>'
             : ''
       }</div>
+      ${fightOver ? '<p class="sequence-stale" role="status">The fight is over, so these queued actions can’t run.</p>' : ''}
       <ol class="sequence-cards" aria-label="Actions in execution order" ${rows ? 'tabindex="0"' : ''}>${rows}</ol>
       ${explanation(showQueueReason ? queueReason : '', queue?.status === 'paused' ? 'Resolve the decision to continue' : 'Review the stopped queue')}
       ${
         steps.some((step) => step.status === 'pending') && ['failed', 'paused', 'stale'].includes(queue?.status)
           ? `<button type="button" class="sequence-review btn btn-secondary btn-sm" data-sequence-reconfirm ${busy ? 'disabled' : ''}>Review remaining actions</button>`
+          : ''
+      }
+      ${
+        clearable
+          ? `<button type="button" class="sequence-clear btn btn-secondary btn-sm" data-sequence-clear ${busy ? 'disabled' : ''}>Clear queue</button>`
           : ''
       }
       ${
@@ -809,6 +835,13 @@
         [moved[at], moved[other]] = [moved[other], moved[at]];
         return moved;
       }
+      if (operation === 'clear') {
+        const pending = new Set(
+          (queue?.steps || []).filter((step) => step.status === 'pending').map((step) => step.step_id),
+        );
+        if (!pending.size) throw new Error('Nothing queued is waiting to run.');
+        return steps.filter((step) => !pending.has(step.step_id));
+      }
       if (operation !== 'remove' || !queue?.steps.some((step) => step.step_id === stepId && step.status === 'pending'))
         throw new Error('Only a pending queued action can be removed.');
       return steps.filter((step) => step.step_id !== stepId);
@@ -861,6 +894,7 @@
         ),
       );
     container.querySelector('[data-sequence-reconfirm]')?.addEventListener('click', () => void run('review'));
+    container.querySelector('[data-sequence-clear]')?.addEventListener('click', () => void run('clear'));
     container.querySelector('[data-sequence-run]')?.addEventListener('click', () => void run('execute'));
   }
 

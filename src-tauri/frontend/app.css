@@ -7461,6 +7461,11 @@ html[data-host-platform='linux']
   color: var(--text-bright);
   font-size: 12.5px;
 }
+.sequence-stale {
+  margin: 0 0 6px;
+  color: var(--text-bright);
+  font-size: 0.78rem;
+}
 .sequence-empty {
   margin: 0.25rem 0.15rem;
   color: var(--text-dim);
