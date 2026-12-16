@@ -109,7 +109,7 @@ fn text(value: &str) -> Json {
 struct Failure {
     error: ProviderError,
     reason: Option<&'static str>,
-    fault: Option<RuntimeFault>,
+    fault: Option<Box<RuntimeFault>>,
 }
 
 impl From<ProviderError> for Failure {
@@ -132,7 +132,7 @@ impl Failure {
     fn retryable(&self) -> bool {
         (self.error.is(ErrorKind::Connection) || self.error.is(ErrorKind::Timeout))
             && !self.error.local_runtime
-            && !self.fault.as_ref().is_some_and(RuntimeFault::is_protocol_refusal)
+            && !self.fault.as_deref().is_some_and(RuntimeFault::is_protocol_refusal)
     }
 }
 
@@ -1104,7 +1104,7 @@ impl ChatGPTProvider {
             }
             Err(Fault::Runtime(Runtime::Io(message))) => Err(local(message).into()),
         };
-        let outcome = outcome.map_err(|failure| Failure { fault, ..failure });
+        let outcome = outcome.map_err(|failure| Failure { fault: fault.map(Box::new), ..failure });
         request.status = Some(status);
         // Closing the owned child cancels unresolved runtime calls and ephemeral history.
         if let Some(start) = stream_start.take() {
