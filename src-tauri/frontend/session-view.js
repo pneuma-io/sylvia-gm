@@ -493,15 +493,30 @@
       selection && !selection.isCollapsed && selection.anchorNode && container.contains(selection.anchorNode),
     );
   }
+  // Where a card sits in the view, from the layout rather than from where it is drawn: a card's
+  // entrance animation slides it a few pixels on screen, and replays when Story is shown again,
+  // so a drawn position taken mid-animation would leave the reader off by that slide.
+  /** @param {Element} container @param {HTMLElement} card @returns {{ top: number, bottom: number }} */
+  function storyCardPlace(container, card) {
+    const box = /** @type {HTMLElement} */ (container);
+    if (typeof card.offsetTop === 'number' && typeof box.offsetTop === 'number') {
+      // offsetTop counts from the nearest positioned ancestor: Story itself, or the one they share.
+      const base = card.offsetParent === box ? 0 : box.offsetTop + box.clientTop;
+      const top = card.offsetTop - base - box.scrollTop;
+      return { top, bottom: top + card.offsetHeight };
+    }
+    const view = container.getBoundingClientRect();
+    const rect = card.getBoundingClientRect();
+    return { top: rect.top - view.top, bottom: rect.bottom - view.top };
+  }
   // The first card at the top of the view, and how far it sits from the view's top edge.
   /** @param {Element} container @param {ChronologyFollow} follow */
   function captureStoryAnchor(container, follow) {
     if (!container.clientHeight || typeof container.getBoundingClientRect !== 'function') return;
-    const top = container.getBoundingClientRect().top;
     for (const card of /** @type {HTMLElement[]} */ (Array.from(container.children))) {
-      const rect = card.getBoundingClientRect();
-      if (rect.bottom > top + 1) {
-        follow.anchor = { card, key: card.dataset?.chronologyKey || '', offset: rect.top - top };
+      const place = storyCardPlace(container, card);
+      if (place.bottom > 1) {
+        follow.anchor = { card, key: card.dataset?.chronologyKey || '', offset: place.top };
         return;
       }
     }
@@ -538,7 +553,7 @@
             )
           : null;
       if (card) {
-        const moved = card.getBoundingClientRect().top - container.getBoundingClientRect().top - offset;
+        const moved = storyCardPlace(container, card).top - offset;
         if (Math.abs(moved) >= 1) writeStoryScroll(container, container.scrollTop + moved);
         follow.anchor = { card, key, offset };
       }
