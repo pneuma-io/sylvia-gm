@@ -79,7 +79,8 @@ function fightingProjection() {
 }
 
 async function open(browser, projection) {
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1032 } });
+  // Screenshots use a tall window so the stacked Character panel has room to show the sheet.
+  const page = await browser.newPage({ viewport: { width: 1920, height: shots ? 2400 : 1032 } });
   loadTolerant(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -176,7 +177,9 @@ const shot = async (page, name, locator = null) => {
   if (!shots) return;
   fs.mkdirSync(shots, { recursive: true });
   if (locator) await locator.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: path.join(shots, `${name}.png`) });
+  const panel = locator ? await locator.evaluateHandle((node) => node.closest('[data-panel-id]') || node) : null;
+  if (panel) await panel.asElement().screenshot({ path: path.join(shots, `${name}.png`) });
+  else await page.screenshot({ path: path.join(shots, `${name}.png`) });
 };
 
 const launch = () =>
