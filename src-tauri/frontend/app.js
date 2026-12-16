@@ -103,7 +103,7 @@ const SylviaGMFrontend = (() => {
   } = window.SylviaRulesetBrowser;
   const { openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome } = window.SylviaCampaignIndex;
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
-  const { openCampaign } = window.SylviaSessionView;
+  const { followStoryLatest, openCampaign } = window.SylviaSessionView;
   const { toolResultMarkup } = window.SylviaResultCards;
   const { groupedAgentActivity, renderPlayerProjection, withActMarkers, withCampaignEnding } =
     window.SylviaSessionRender;
@@ -396,6 +396,7 @@ const SylviaGMFrontend = (() => {
     state.controlsWired = true;
     initComposerResize();
     wirePlayFocus();
+    $('story-jump-btn')?.addEventListener('click', () => followStoryLatest());
 
     document.querySelectorAll('.theme-btn').forEach((button) => {
       button.addEventListener('click', () => setTheme(button.dataset.theme));

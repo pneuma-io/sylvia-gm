@@ -560,7 +560,6 @@
     );
     if (jump.hidden === away) jump.hidden = !away;
   }
-  $('story-jump-btn')?.addEventListener('click', () => followStoryLatest());
   // A deliberate Send or "Jump to latest": follow the newest reply again.
   function followStoryLatest(container = $('chronology')) {
     if (!container) return;
