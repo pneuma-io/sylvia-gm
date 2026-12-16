@@ -48993,7 +48993,7 @@ tools:
         value: damage_type
     - set:
         field: _reaction_damage_expression
-        value: '{damage_dice_count}d{damage_die_size}'
+        value: '''{damage_dice_count}d{damage_die_size}'''
     - set:
         field: _reaction_great_weapon
         value: false
@@ -49213,7 +49213,7 @@ tools:
         error: Stunning Strike requires a character with the Monk feature.
     - set:
         field: _reaction_damage_expression
-        value: '{damage_dice_count}d{damage_die_size}'
+        value: '''{damage_dice_count}d{damage_die_size}'''
     - set:
         field: _reaction_damage_expression
         value: combat.pending_reaction.damage_expression
@@ -49882,12 +49882,12 @@ tools:
         field: _reroll_options
         value:
         - id: keep
-          label: Keep the failed save
+          label: '''Keep the failed save'''
     - list_push:
         list: _reroll_options
         value:
           id: first
-          label: Spend 1 Focus to reroll d20 ({_first_die})
+          label: '''Spend 1 Focus to reroll d20 ({_first_die})'''
     - condition: len(rolls) == 2
       on_true:
       - set:
@@ -49897,7 +49897,7 @@ tools:
           list: _reroll_options
           value:
             id: second
-            label: Spend 1 Focus to reroll other d20 ({_second_die})
+            label: '''Spend 1 Focus to reroll other d20 ({_second_die})'''
     - request_choice:
         choice_id: disciplined-survivor
         prompt: '{actor_state.name}: save total {total}, DC {target_number}. Use Disciplined Survivor?'
@@ -55986,7 +55986,7 @@ tools:
       condition: _effective_disadvantage == true and _effective_advantage == false
     - set:
         field: _attack_roll_mode
-        value: Advantage and Disadvantage cancel
+        value: '''Advantage and Disadvantage cancel'''
       condition: _effective_advantage == true and _effective_disadvantage == true
     - set:
         field: _stunning_hit
@@ -58326,7 +58326,7 @@ tools:
       condition: _effective_disadvantage == true and _effective_advantage == false
     - set:
         field: _attack_roll_mode
-        value: Advantage and Disadvantage cancel
+        value: '''Advantage and Disadvantage cancel'''
       condition: _effective_advantage == true and _effective_disadvantage == true
     - call: record_srd_hostile_actor_pair
       params:
@@ -58719,7 +58719,7 @@ tools:
             field: _self_restoration_options
             value:
             - id: none
-              label: Keep current conditions
+              label: '''Keep current conditions'''
         - list_push:
             list: _self_restoration_options
             value:
@@ -79597,7 +79597,7 @@ tools:
         value:
           spell: spell
           label: spell
-          caster: ''
+          caster: ''''''
           target: _target_state_id
           kind: '''death_prevention'''
           owner: '''__time_only__'''
@@ -81590,7 +81590,7 @@ tools:
       - set:
           field: _spell_detail_rows
           value:
-          - label: Blocking sources
+          - label: '''Blocking sources'''
             value: _magic_zone_blocking_source_ids
     - condition: spell == 'chromatic_orb' and _orb_source != null and _orb_same_d8 == true and _orb_source.hops
         < _orb_source.slot_level and _spell_hit_window_deferred != true
@@ -84603,7 +84603,7 @@ tools:
       - set:
           field: _spell_detail_rows
           value:
-          - label: Blocking sources
+          - label: '''Blocking sources'''
             value: _magic_zone_blocking_source_ids
     narrative:
       on_success: The package-defined saving-throw spell is resolved against one creature.
@@ -100132,7 +100132,7 @@ tools:
         on_false:
         - set:
             field: _birth_pending_created_actor_placement
-            value: ''
+            value: ''''''
       - condition: _pending_action.parameters.created_actor_distance != null
         on_true:
         - set:
@@ -102502,10 +102502,14 @@ tools:
       - require:
           condition: _ts_scene_same_plane == true and _ts_scene_line_of_sight == true and ceil(_ts_scene_distance)
             <= _ts_weapon.long_range and (true_strike_attack_mode != 'melee' or ceil(_ts_scene_distance)
-            <= _ts_weapon.normal_range) and ((true_strike_attack_mode == 'melee' and (('reach' in _ts_weapon.properties
-            and _ts_scene_distance <= caster_state.melee_reach + 5) or ('reach' not in _ts_weapon.properties
-            and _ts_scene_distance <= caster_state.melee_reach))) or (true_strike_attack_mode != 'melee'
-            and _ts_scene_distance <= _ts_weapon.long_range))
+            <= _ts_weapon.normal_range)
+          error: The actual True Strike target is beyond the chosen weapon's range or reach, or lacks
+            a clear path on this plane. Check input 'target'.
+      - require:
+          condition: (true_strike_attack_mode == 'melee' and (('reach' in _ts_weapon.properties and _ts_scene_distance
+            <= caster_state.melee_reach + 5) or ('reach' not in _ts_weapon.properties and _ts_scene_distance
+            <= caster_state.melee_reach))) or (true_strike_attack_mode != 'melee' and _ts_scene_distance
+            <= _ts_weapon.long_range)
           error: The actual True Strike target is beyond the chosen weapon's range or reach, or lacks
             a clear path on this plane. Check input 'target'.
     - condition: _multi_fact_target_distance != null
@@ -125759,7 +125763,7 @@ tools:
       - set:
           field: _spell_detail_rows
           value:
-          - label: Blocking sources
+          - label: '''Blocking sources'''
             value: _magic_zone_blocking_source_ids
       - set:
           field: _spell_attack_kind
@@ -159746,9 +159750,9 @@ tools:
         field: _minor_source_hashes
         value:
           druidcraft: b15c07da3a8dd3547ba596372da6f13f6523d40cd3da746224fc3d75cf6b29b4
-          elementalism: 17be018e35fb0282e55954f4b5ddb8fb3336e715278c1d31fd854fec8f00cd84
+          elementalism: '''17be018e35fb0282e55954f4b5ddb8fb3336e715278c1d31fd854fec8f00cd84'''
           prestidigitation: c3b2f28d796a87cb70e0a6f46eaa5e148320b4ceb0ad3c28ab351c2b413e0da0
-          thaumaturgy: 49b2000fd8566ea098e4052af87257f659dc929358cae97ddd4eb3740ca77e84
+          thaumaturgy: '''49b2000fd8566ea098e4052af87257f659dc929358cae97ddd4eb3740ca77e84'''
     - set:
         field: _minor_expected_hash
         value: _minor_source_hashes[record.spell]
@@ -160030,9 +160034,9 @@ tools:
         field: _minor_source_hashes
         value:
           druidcraft: b15c07da3a8dd3547ba596372da6f13f6523d40cd3da746224fc3d75cf6b29b4
-          elementalism: 17be018e35fb0282e55954f4b5ddb8fb3336e715278c1d31fd854fec8f00cd84
+          elementalism: '''17be018e35fb0282e55954f4b5ddb8fb3336e715278c1d31fd854fec8f00cd84'''
           prestidigitation: c3b2f28d796a87cb70e0a6f46eaa5e148320b4ceb0ad3c28ab351c2b413e0da0
-          thaumaturgy: 49b2000fd8566ea098e4052af87257f659dc929358cae97ddd4eb3740ca77e84
+          thaumaturgy: '''49b2000fd8566ea098e4052af87257f659dc929358cae97ddd4eb3740ca77e84'''
     - set:
         field: _minor_expected_hash
         value: _minor_source_hashes[record.spell]
@@ -160633,9 +160637,9 @@ tools:
           field: _minor_source_hashes
           value:
             druidcraft: b15c07da3a8dd3547ba596372da6f13f6523d40cd3da746224fc3d75cf6b29b4
-            elementalism: 17be018e35fb0282e55954f4b5ddb8fb3336e715278c1d31fd854fec8f00cd84
+            elementalism: '''17be018e35fb0282e55954f4b5ddb8fb3336e715278c1d31fd854fec8f00cd84'''
             prestidigitation: c3b2f28d796a87cb70e0a6f46eaa5e148320b4ceb0ad3c28ab351c2b413e0da0
-            thaumaturgy: 49b2000fd8566ea098e4052af87257f659dc929358cae97ddd4eb3740ca77e84
+            thaumaturgy: '''49b2000fd8566ea098e4052af87257f659dc929358cae97ddd4eb3740ca77e84'''
       - set:
           field: _minor_source_hash
           value: _minor_source_hashes[spell]
@@ -166560,7 +166564,7 @@ tools:
       - list_push:
           list: _supply_summary
           value:
-            label: Purified supplies
+            label: '''Purified supplies'''
             value: _supply_purified_ids
     metadata:
       category: internal
@@ -170500,9 +170504,9 @@ tools:
         value:
         - label: Source
           value: '''Otherworldly Steed, SRD5.2.1 p131'''
-        - label: Spell level
+        - label: '''Spell level'''
           value: slot_level
-        - label: Returned individual
+        - label: '''Returned individual'''
           value: _created_returning
     metadata:
       category: internal
@@ -171566,7 +171570,7 @@ tools:
       - list_push:
           list: _utility_summary
           value:
-            label: Marked object
+            label: '''Marked object'''
             value: _utility_marked_fiction
     - call: cast_srd_mage_hand
       params:
@@ -176149,14 +176153,14 @@ tools:
         value:
         - label: Spell
           value: '''hallow'''
-        - label: Overlap failure
+        - label: '''Overlap failure'''
           value: _hallow_cast_failed
     - set:
         field: _spell_detail_rows
         value:
         - label: Source
           value: _new_hallow_source_id
-        - label: Extra effect
+        - label: '''Extra effect'''
           value: extra
     metadata:
       category: internal
@@ -183521,8 +183525,8 @@ tools:
           caster_state.known_circle_sigils
         error: The destination's actual sigil sequence must be known.
     - require:
-        condition: sqrt((point[0] - _circle_cast_actor.position[0]) ** 2 + (point[1] - _circle_cast_actor.position[1])
-          ** 2 + (point[2] - _circle_cast_actor.position[2]) ** 2) <= 10
+        condition: (point[0] - _circle_cast_actor.position[0]) ** 2 + (point[1] - _circle_cast_actor.position[1])
+          ** 2 + (point[2] - _circle_cast_actor.position[2]) ** 2 <= 100
         error: Draw the actual circle within ten feet.
     - require:
         condition: point[0] - 5 >= lasting_state.spatial_scene.map.bounds.min[0] and point[0] + 5 <= lasting_state.spatial_scene.map.bounds.max[0]
@@ -212893,7 +212897,7 @@ tools:
     effects:
     - set:
         field: _barrier_raw_scene_subject
-        value: ''
+        value: ''''''
     - set:
         field: _barrier_raw_scene_subject
         value: subject
@@ -215868,11 +215872,11 @@ tools:
     - set:
         field: _spell_detail_rows
         value:
-        - label: Actual source form
+        - label: '''Actual source form'''
           value: _familiar_form.name
-        - label: Source page
+        - label: '''Source page'''
           value: _familiar_form.source.page
-        - label: Returned individual
+        - label: '''Returned individual'''
           value: _familiar_returning
     metadata:
       category: internal
@@ -216833,16 +216837,16 @@ tools:
         value:
         - label: Spell
           value: '''animate_dead'''
-        - label: Undead individuals
+        - label: '''Undead individuals'''
           value: _animated_resolved_count
     - set:
         field: _spell_detail_rows
         value:
-        - label: Source action
+        - label: '''Source action'''
           value: animated_mode
-        - label: Undead individuals
+        - label: '''Undead individuals'''
           value: _animated_resolved_count
-        - label: Control until tick
+        - label: '''Control until tick'''
           value: lasting_state.lasting_tick + 28800
     metadata:
       category: internal
@@ -217890,18 +217894,18 @@ tools:
         value:
         - label: Spell
           value: '''create_undead'''
-        - label: Undead individuals
+        - label: '''Undead individuals'''
           value: _created_undead_count
     - set:
         field: _spell_detail_rows
         value:
-        - label: Source action
+        - label: '''Source action'''
           value: created_undead_mode
-        - label: Undead individuals
+        - label: '''Undead individuals'''
           value: _created_undead_count
-        - label: Printed body
+        - label: '''Printed body'''
           value: created_undead_form
-        - label: Control until tick
+        - label: '''Control until tick'''
           value: lasting_state.lasting_tick + 28800
     metadata:
       category: internal
@@ -273226,13 +273230,13 @@ tools:
         value: false
     - set:
         field: _move_levitate_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _move_telekinesis_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _move_sphere_source_id
-        value: ''
+        value: ''''''
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _move_teleport != true
@@ -273878,13 +273882,13 @@ tools:
         value: false
     - set:
         field: _move_levitate_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _move_telekinesis_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _move_sphere_source_id
-        value: ''
+        value: ''''''
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _move_teleport != true
@@ -295441,7 +295445,7 @@ tools:
       condition: _effective_disadvantage == true and _effective_advantage == false
     - set:
         field: _attack_roll_mode
-        value: Advantage and Disadvantage cancel
+        value: '''Advantage and Disadvantage cancel'''
       condition: _effective_advantage == true and _effective_disadvantage == true
     - set:
         field: _stunning_hit
@@ -298096,7 +298100,7 @@ tools:
       condition: _effective_disadvantage == true and _effective_advantage == false
     - set:
         field: _attack_roll_mode
-        value: Advantage and Disadvantage cancel
+        value: '''Advantage and Disadvantage cancel'''
       condition: _effective_advantage == true and _effective_disadvantage == true
     - call: record_srd_hostile_actor_pair
       params:
@@ -305720,7 +305724,7 @@ tools:
       condition: _effective_disadvantage == true and _effective_advantage == false
     - set:
         field: _attack_roll_mode
-        value: Advantage and Disadvantage cancel
+        value: '''Advantage and Disadvantage cancel'''
       condition: _effective_advantage == true and _effective_disadvantage == true
     - set:
         field: _stunning_hit
@@ -306770,7 +306774,7 @@ tools:
       - set:
           field: _spell_detail_rows
           value:
-          - label: Blocking sources
+          - label: '''Blocking sources'''
             value: _magic_zone_blocking_source_ids
     - set:
         field: lasting_state.pending_srd_actions.{pending_action_id}.stage
@@ -309745,13 +309749,13 @@ tools:
         value: false
     - set:
         field: _move_levitate_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _move_telekinesis_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _move_sphere_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _srd_factored_context
         value:
@@ -310628,13 +310632,13 @@ tools:
         value: false
     - set:
         field: _move_levitate_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _move_telekinesis_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _move_sphere_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _srd_factored_context
         value:
@@ -313927,7 +313931,7 @@ tools:
       on_false:
       - set:
           field: _birth_choice_created_actor_placement
-          value: ''
+          value: ''''''
     - condition: _retained_cast_tail_choices.created_actor_distance != null
       on_true:
       - set:
@@ -352056,7 +352060,7 @@ tools:
       - set:
           field: _spell_detail_rows
           value:
-          - label: Blocking sources
+          - label: '''Blocking sources'''
             value: _magic_zone_blocking_source_ids
     metadata:
       category: internal
@@ -354441,9 +354445,9 @@ tools:
         field: _minor_source_hashes
         value:
           druidcraft: b15c07da3a8dd3547ba596372da6f13f6523d40cd3da746224fc3d75cf6b29b4
-          elementalism: 17be018e35fb0282e55954f4b5ddb8fb3336e715278c1d31fd854fec8f00cd84
+          elementalism: '''17be018e35fb0282e55954f4b5ddb8fb3336e715278c1d31fd854fec8f00cd84'''
           prestidigitation: c3b2f28d796a87cb70e0a6f46eaa5e148320b4ceb0ad3c28ab351c2b413e0da0
-          thaumaturgy: 49b2000fd8566ea098e4052af87257f659dc929358cae97ddd4eb3740ca77e84
+          thaumaturgy: '''49b2000fd8566ea098e4052af87257f659dc929358cae97ddd4eb3740ca77e84'''
     - set:
         field: _minor_source_hash
         value: _minor_source_hashes[spell]
@@ -362166,10 +362170,15 @@ tools:
       on_true:
       - require:
           condition: _srd_factored_choice_destination[0] >= lasting_state.spatial_scene.map.bounds.min[0]
-            and _srd_factored_choice_destination[0] <= lasting_state.spatial_scene.map.bounds.max[0] and
-            _srd_factored_choice_destination[1] >= lasting_state.spatial_scene.map.bounds.min[1] and _srd_factored_choice_destination[1]
-            <= lasting_state.spatial_scene.map.bounds.max[1] and _srd_factored_choice_destination[2] >=
-            lasting_state.spatial_scene.map.bounds.min[2] and _srd_factored_choice_destination[2] <= lasting_state.spatial_scene.map.bounds.max[2]
+            and _srd_factored_choice_destination[0] <= lasting_state.spatial_scene.map.bounds.max[0]
+          error: The actual Gaseous destination must remain within the admitted map bounds.
+      - require:
+          condition: _srd_factored_choice_destination[1] >= lasting_state.spatial_scene.map.bounds.min[1]
+            and _srd_factored_choice_destination[1] <= lasting_state.spatial_scene.map.bounds.max[1]
+          error: The actual Gaseous destination must remain within the admitted map bounds.
+      - require:
+          condition: _srd_factored_choice_destination[2] >= lasting_state.spatial_scene.map.bounds.min[2]
+            and _srd_factored_choice_destination[2] <= lasting_state.spatial_scene.map.bounds.max[2]
           error: The actual Gaseous destination must remain within the admitted map bounds.
       - call: srd_information_barriers
         params:
@@ -366728,13 +366737,13 @@ tools:
         value: false
     - set:
         field: _gravity_receiver_levitate_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _gravity_receiver_telekinesis_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _gravity_receiver_sphere_source_id
-        value: ''
+        value: ''''''
   initialize_srd_lite_constants_f02c2ad7b8a5:
     description: Initialize the shared immutable context values.
     metadata:
@@ -367826,13 +367835,13 @@ tools:
         value: false
     - set:
         field: _tsunami_receiver_levitate_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _tsunami_receiver_telekinesis_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _tsunami_receiver_sphere_source_id
-        value: ''
+        value: ''''''
   initialize_srd_lite_constants_1d0b777a9035:
     description: Initialize the shared immutable context values.
     metadata:
@@ -367844,13 +367853,13 @@ tools:
         value: false
     - set:
         field: _ice_fixed_levitate_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _ice_fixed_telekinesis_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _ice_fixed_sphere_source_id
-        value: ''
+        value: ''''''
   initialize_srd_lite_constants_7399410f8c48:
     description: Initialize the shared immutable context values.
     metadata:
@@ -367862,13 +367871,13 @@ tools:
         value: false
     - set:
         field: _whirl_receiver_levitate_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _whirl_receiver_telekinesis_source_id
-        value: ''
+        value: ''''''
     - set:
         field: _whirl_receiver_sphere_source_id
-        value: ''
+        value: ''''''
   ensure_srd_weapon_copies:
     description: Synchronize actual quantities with stable local copy serials. Lost serials are never
       silently reused.
