@@ -2101,6 +2101,25 @@ test('context upkeep leaves nothing in the story, finished or interrupted', asyn
   assert.doesNotMatch(story, /saved conversation/i);
 });
 
+test('the composer drops a finished progress hint while the GM keeps working', async () => {
+  const h = harness();
+  configureGM(h);
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('I search the mill.');
+  await h.flush();
+  const command = h.calls.submissions[0];
+  h.state.bridge.session_context = async () => ({ messages: [],
+    context_status_hint: 'The GM is gathering their notes…' });
+  await h.renderDMSession('campaign', 'gm');
+  assert.match(h.node('session-status-text').textContent, /gathering their notes/);
+  h.state.bridge.session_context = async () => ({ messages: [], context_status_hint: null });
+  await h.renderDMSession('campaign', 'gm');
+  assert.doesNotMatch(h.node('session-status-text').textContent, /gathering their notes|Compacting/);
+  assert.match(h.node('session-status-text').textContent, /Streaming/);
+  h.pending.get(command.attempt_id).resolve({ status: 'completed' });
+  await running;
+});
+
 test('manual GM compaction uses session transport and preserves unsent player drafts', async () => {
   const h = harness();
   configureGM(h);
@@ -3531,6 +3550,45 @@ test('the GM poll reads again only what a change reaches, and nothing while idle
   failCheck = true;
   assert.deepEqual(await count(() => {}), [1, 1, 1]);
   assert.deepEqual(await count(() => {}), [1, 1, 1]);
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
+// The GM activity time is the time since the player sent the turn: a stale snapshot, or a read
+// that is still under way, never holds it back.
+test('the GM activity time keeps up with the clock while reads lag', async () => {
+  const h = harness();
+  configureGM(h);
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('Rest for an hour.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const shown = () => h.node('chronology').dataset.chronologyHtml.match(/data-activity-time[^>]*>([^<]*)</)?.[1];
+  // Sent 148 s ago; the owner's last snapshot says 5 s.
+  activity.startedAt = Date.now() - 148_000;
+  h.state.bridge.session_context = async () => ({ messages: [], activity_progress: {
+    attempt_id: activity.attemptId, phase: 'compacting', elapsed_ms: 5000, quiet_ms: 0, revision: 3 } });
+  await h.renderDMSession('campaign', 'gm');
+  assert.equal(shown(), '2m 28s');
+  assert.match(h.node('chronology').dataset.chronologyHtml, new RegExp(`data-activity-started="${activity.startedAt}"`));
+  // A read still under way: the poll is skipped, and the clock moves on anyway.
+  activity.projectionPollBusy = true;
+  const row = { textContent: '2m 28s' };
+  const chronology = h.node('chronology');
+  const querySelector = chronology.querySelector;
+  activity.startedAt -= 81_000;
+  chronology.querySelector = (selector) =>
+    selector === `[data-activity-started="${activity.startedAt}"]` ? row : null;
+  h.timers.get(activity.projectionTimer).fn();
+  chronology.querySelector = querySelector;
+  assert.equal(row.textContent, '3m 49s');
+  activity.projectionPollBusy = false;
+  // A snapshot ahead of the local clock (a restored page) is shown as it is.
+  activity.startedAt = Date.now() - 1000;
+  h.state.bridge.session_context = async () => ({ messages: [], activity_progress: {
+    attempt_id: activity.attemptId, phase: 'provider', elapsed_ms: 65_000, quiet_ms: 0, revision: 4 } });
+  await h.renderDMSession('campaign', 'gm');
+  assert.equal(shown(), '1m 05s');
   h.pending.get(activity.attemptId).resolve({ status: 'completed' });
   await running;
 });
