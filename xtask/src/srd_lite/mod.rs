@@ -765,7 +765,10 @@ mod tests {
     #[test]
     fn result_cards_show_no_engine_fields() {
         let root = crate::util::root();
-        assert_eq!(super::engine_fields_on_cards(&super::runtime_tools(&root).unwrap()), Vec::<String>::new());
+        assert_eq!(
+            super::engine_fields_on_cards(&super::runtime_tools(&root).unwrap()),
+            Vec::<String>::new()
+        );
         let tools = serde_json::json!({"t": {"metadata": {"result_card": {
             "summary": [
                 {"label": "Creature", "value": {"path": "context.actor_state.name"}},
