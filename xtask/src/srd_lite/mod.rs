@@ -397,6 +397,8 @@ fn rebind(root: &Path, check: bool) -> Result<()> {
 pub(crate) fn check(root: &Path) -> Result<()> {
     no_dot_less_writes(root)?;
     println!("SRD Lite's runtime writes no field without a '.' outside a '_' variable");
+    no_unparsed_values(root)?;
+    println!("SRD Lite's evaluated values all parse as expressions");
     refusal_inputs(root)?;
     println!("SRD Lite refusals name only inputs their tools declare");
     record_files(root, true)?;
@@ -443,6 +445,26 @@ fn no_dot_less_writes(root: &Path) -> Result<()> {
 /// Each dot-less write's path and message.
 fn dot_less_writes(runtime: &[u8]) -> Vec<String> {
     sylvia_app::package_runtime::runtime_dot_less_write_diagnostics(PRIMARY_ID, runtime)
+        .into_iter()
+        .map(|diagnostic| format!("{}: {}", diagnostic.path.unwrap_or_default(), diagnostic.message))
+        .collect()
+}
+
+/// Every string SRD Lite's runtime gives a field the executor evaluates (a `set` or `list_push`
+/// value, `publish` fields and the rest of `EVALUATED_VALUE_FIELDS`) parses as an expression.
+/// The executor keeps a value that doesn't as its own text, so a broken expression would play
+/// on as a string instead of failing.
+fn no_unparsed_values(root: &Path) -> Result<()> {
+    let found = unparsed_values(&read(&root.join(RUNTIME))?);
+    if !found.is_empty() {
+        fail!("{RUNTIME} has values that don't parse as expressions:\n  {}", found.join("\n  "));
+    }
+    Ok(())
+}
+
+/// Each unparsed value's path and message.
+fn unparsed_values(runtime: &[u8]) -> Vec<String> {
+    sylvia_app::package_runtime::runtime_unparsed_value_diagnostics(PRIMARY_ID, runtime)
         .into_iter()
         .map(|diagnostic| format!("{}: {}", diagnostic.path.unwrap_or_default(), diagnostic.message))
         .collect()
@@ -710,6 +732,29 @@ mod tests {
         assert_eq!(found.len(), 2, "{found:?}");
         assert!(found[0].starts_with("$.tools.t.effects[0].set.field: "), "{found:?}");
         assert!(found[1].starts_with("$.tools.t.effects[2].on_true[0].increment.field: "), "{found:?}");
+    }
+
+    /// The shipped runtime's evaluated values all parse, and the check finds each one that doesn't,
+    /// at any depth, leaving quoted text, bare words and `true`/`false`/`null` alone.
+    #[test]
+    fn unparsed_values_are_found_and_the_shipped_runtime_has_none() {
+        let root = crate::util::root();
+        assert_eq!(
+            super::unparsed_values(&crate::util::read(&root.join(super::RUNTIME)).unwrap()),
+            Vec::<String>::new()
+        );
+        let runtime = b"tools:\n  t:\n    effects:\n    - set: {field: _a, value: '''Rage ended'''}\n    - set: {field: _b, value: Rage ended}\n    - set: {field: _c, value: fire}\n    - condition: x\n      on_true:\n      - list_push: {list: _d, value: [a.b, 'c[', 'null']}\n      - publish:\n          fields: {summary: {label: x +, value: 1}}\n    - log: {level: combat, message: Rage ended}\n";
+        let found = super::unparsed_values(runtime);
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert!(
+            found[0].starts_with("$.tools.t.effects[1].set.value: \"Rage ended\" doesn't parse"),
+            "{found:?}"
+        );
+        assert!(found[1].starts_with("$.tools.t.effects[3].on_true[0].list_push.value[1]: "), "{found:?}");
+        assert!(
+            found[2].starts_with("$.tools.t.effects[3].on_true[1].publish.fields.summary.label: "),
+            "{found:?}"
+        );
     }
 
     /// A refusal naming an input its tool lacks is found; the shipped package's refusals name

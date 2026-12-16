@@ -3,6 +3,7 @@
 use super::data_ops::{self, is_sequence, sorted, to_str};
 use super::schema_validator::validate_effects;
 use crate::error::EngineResult;
+use crate::expr::parser::parse_expression;
 use sylvia_base::yaml::Data;
 
 /// Each effect's body fields, in declaration order.
@@ -94,6 +95,22 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
     ("clock_tick", &["id", "clock_id", "segments"]),
 ];
 
+/// The effect fields whose text the executor evaluates as an expression and, when it can't,
+/// keeps as the text itself: every string in them, at any depth of a mapping or list, is an
+/// expression, apart from `true`, `false` and `null`. Literal text there is a quoted string
+/// (`'Fire'`, which single-quoted YAML writes `'''Fire'''`). Every other field is literal text, a `{name}` template, or an
+/// expression whose failure refuses the call, so these are the only fields where a value that
+/// doesn't parse goes unnoticed.
+pub const EVALUATED_VALUE_FIELDS: &[(&str, &[&str])] = &[
+    ("advance_initiative", &["skip_equals"]),
+    ("create_entity", &["id", "value"]),
+    ("list_push", &["value"]),
+    ("publish", &["fields"]),
+    ("set", &["value"]),
+    ("set_participant", &["participant", "value"]),
+    ("shuffle", &["collection"]),
+];
+
 pub const SCALAR_EFFECT_BODIES: &[&str] = &["call", "trigger"];
 
 /// The neutral effect handlers, sorted.
@@ -157,6 +174,8 @@ struct Collector {
     loops: Vec<String>,
     /// The writes [`runtime_dot_less_writes`] reports, which admission doesn't refuse.
     dot_less: Vec<(String, String)>,
+    /// The values [`runtime_unparsed_values`] reports.
+    unparsed: Vec<(String, String)>,
 }
 
 /// The effects that write their `field` as `set` does: a `_` variable, or an entity's field
@@ -192,6 +211,35 @@ fn writable_list(reference: &str, loops: &[String]) -> bool {
 impl Collector {
     fn push(&mut self, path: String, message: &str) {
         self.errors.push((path, message.to_owned()));
+    }
+
+    /// Each string in an evaluated field's `value` that doesn't parse as an expression.
+    fn unparsed_values(&mut self, value: &Data, path: &str) {
+        match value {
+            Data::Str(text) if !matches!(text.as_str(), "true" | "false" | "null") => {
+                if let Err(error) = parse_expression(text) {
+                    self.unparsed.push((
+                        path.to_owned(),
+                        format!(
+                            "{text:?} doesn't parse as an expression ({}), so the rules would use the text \
+                             itself: correct the expression, or write literal text as a quoted string ('text')",
+                            error.message
+                        ),
+                    ));
+                }
+            }
+            Data::Dict(pairs) => {
+                for (key, item) in pairs {
+                    self.unparsed_values(item, &format!("{path}.{}", to_str(key)));
+                }
+            }
+            Data::List(items) | Data::Tuple(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    self.unparsed_values(item, &format!("{path}[{index}]"));
+                }
+            }
+            _ => {}
+        }
     }
 
     fn effects(&mut self, value: Option<&Data>, path: &str) -> EngineResult<()> {
@@ -297,6 +345,14 @@ impl Collector {
                             }
                         }
                     }
+                    if let Some((_, fields)) = EVALUATED_VALUE_FIELDS.iter().find(|(name, _)| name == handler)
+                    {
+                        for field in *fields {
+                            if let Some(value) = body.get_str(field) {
+                                self.unparsed_values(value, &format!("{item_path}.{handler}.{field}"));
+                            }
+                        }
+                    }
                     let loop_name = match *handler {
                         "for_each" => {
                             Some(body.get_str("as").and_then(|v| data_ops::text(Some(v))).unwrap_or("_item"))
@@ -342,8 +398,17 @@ pub fn runtime_dot_less_writes(raw: &Data) -> EngineResult<Vec<(String, String)>
     Ok(collect(raw)?.dot_less)
 }
 
+/// `(path, message)` for every string in an evaluated field ([`EVALUATED_VALUE_FIELDS`]) that
+/// doesn't parse as an expression. The executor keeps such a value as its own text, so a broken
+/// expression plays on as a string. Package admission doesn't refuse it; the Builder's draft
+/// check and `cargo xtask srd-lite check` do.
+pub fn runtime_unparsed_values(raw: &Data) -> EngineResult<Vec<(String, String)>> {
+    Ok(collect(raw)?.unparsed)
+}
+
 fn collect(raw: &Data) -> EngineResult<Collector> {
-    let mut collector = Collector { errors: Vec::new(), loops: Vec::new(), dot_less: Vec::new() };
+    let mut collector =
+        Collector { errors: Vec::new(), loops: Vec::new(), dot_less: Vec::new(), unparsed: Vec::new() };
     let Data::Dict(_) = raw else { return Ok(collector) };
     if let Some(Data::Dict(tools)) = raw.get_str("tools").or(Some(&Data::Dict(Vec::new()))) {
         for (name, tool) in tools {
