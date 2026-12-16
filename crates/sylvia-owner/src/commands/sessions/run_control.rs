@@ -383,27 +383,7 @@ pub(crate) async fn handle_submit_session_input(
                 )
             })
         } else {
-            // Built when the provider runs, inside the compaction.
-            let (store, owner_id, adapter_provider) =
-                (ctx.store.clone(), ctx.owner_id.clone(), Arc::clone(&provider));
-            Arc::new(move |input: sylvia_agent::session_loop::SessionProviderInput| {
-                let reads = crate::owner_reads::OwnerReads::for_owner(store.clone(), owner_id.clone());
-                let (provider, owner_id) = (Arc::clone(&adapter_provider), owner_id.clone());
-                Box::pin(async move {
-                    let adapter = crate::provider_adapter::provider_adapter(
-                        Arc::new(reads) as Arc<dyn sylvia_agent::owner_port::OpeningReads>,
-                        provider,
-                        &owner_id,
-                        None,
-                        None,
-                        None,
-                        &sylvia_provider::config::env::Environment::current(),
-                    )?;
-                    let messages =
-                        adapter.messages_with(&input, &crate::preflight::rank_references, None).await?;
-                    Ok(messages.into_iter().map(|tagged| tagged.message).collect())
-                })
-            })
+            dm_compact_messages(ctx, &provider)
         };
         let compact = sylvia_agent::working_context::compact_provider(Arc::clone(&provider), messages);
         return match field::<String>(params, "attempt_id") {
@@ -469,6 +449,7 @@ pub(crate) async fn handle_submit_session_input(
         return Err(protocol("DM sessions require campaign authority").into());
     };
     let (plan_text, plan) = admitted_dm_campaign_plan(ctx, campaign_id, &session_id).await?;
+    let turn_provider = Arc::clone(&provider);
     let adapter = Arc::new(
         crate::provider_adapter::provider_adapter(
             Arc::new(reads) as Arc<dyn sylvia_agent::owner_port::OpeningReads>,
@@ -508,7 +489,63 @@ pub(crate) async fn handle_submit_session_input(
     request.redirect_interruption_id = field(params, "redirect_interruption_id")?;
     request.discard_interruption = field(params, "discard_interruption")?;
     let result = ctx.campaign_loop.run(request, adapter.for_turn(&turn_id)).await;
+    if result.is_ok() {
+        compact_between_turns(ctx, &session_id, turn_provider);
+    }
     session_run_reply(result)
+}
+
+/// The DM request a bare adapter (the owner and provider only) assembles, built when the
+/// compaction's provider runs.
+fn dm_compact_messages(
+    ctx: &DispatchContext,
+    provider: &Arc<dyn sylvia_provider::provider::Provider>,
+) -> sylvia_agent::working_context::CompactMessages {
+    let (store, owner_id, adapter_provider) = (ctx.store.clone(), ctx.owner_id.clone(), Arc::clone(provider));
+    Arc::new(move |input: sylvia_agent::session_loop::SessionProviderInput| {
+        let reads = crate::owner_reads::OwnerReads::for_owner(store.clone(), owner_id.clone());
+        let (provider, owner_id) = (Arc::clone(&adapter_provider), owner_id.clone());
+        Box::pin(async move {
+            let adapter = crate::provider_adapter::provider_adapter(
+                Arc::new(reads) as Arc<dyn sylvia_agent::owner_port::OpeningReads>,
+                provider,
+                &owner_id,
+                None,
+                None,
+                None,
+                &sylvia_provider::config::env::Environment::current(),
+            )?;
+            let messages = adapter.messages_with(&input, &crate::preflight::rank_references, None).await?;
+            Ok(messages.into_iter().map(|tagged| tagged.message).collect())
+        })
+    })
+}
+
+/// After a GM turn hands back: compact ahead of need while the player reads and types, with the
+/// turn's own provider, whose token counts the turn has calibrated. The player's next input
+/// cancels it; it compacts only once history has passed the between-turns line.
+fn compact_between_turns(
+    ctx: &DispatchContext,
+    session_id: &str,
+    provider: Arc<dyn sylvia_provider::provider::Provider>,
+) {
+    let messages = dm_compact_messages(ctx, &provider);
+    let compact = sylvia_agent::working_context::compact_ahead_provider(provider, messages);
+    let campaign_loop = Arc::clone(&ctx.campaign_loop);
+    let warn = Arc::clone(&ctx.record_provider_warning);
+    let session_id = session_id.to_owned();
+    let attempt_id = format!("compact-ahead-{}", sylvia_agent::working_context::uuid4_hex());
+    tokio::spawn(async move {
+        if let Err(failure) = campaign_loop.run_maintenance(&session_id, &attempt_id, compact).await {
+            let reason = match failure {
+                sylvia_agent::session_loop::SessionFailure::Turn(
+                    sylvia_agent::provider_turn::TurnFailure::Provider(error),
+                ) => error.category().as_str().to_owned(),
+                _ => "local".to_owned(),
+            };
+            warn(&format!("Compaction between turns did not finish ({reason}); the next request compacts if it must."));
+        }
+    });
 }
 
 /// A loop failure as the owner replies (see [`session_run_reply`]).

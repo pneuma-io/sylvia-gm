@@ -2079,6 +2079,28 @@ test('invalidated GM history cannot replace a newer selected chat', async () => 
   assert.equal(h.calls.submissions.length, 1);
 });
 
+test('context upkeep leaves nothing in the story, finished or interrupted', async () => {
+  const h = harness();
+  configureGM(h);
+  await h.openCampaign('campaign', 'gm');
+  h.state.bridge.session_context = async () => ({ messages: [
+    { kind: 'user', message_id: 'u1', content: { text: 'I open the gate.' } },
+    { kind: 'evidence', message_id: 'asked', content: { kind: 'context_compaction_requested' } },
+    { kind: 'evidence', message_id: 'kept', content: {
+      kind: 'working_context_checkpoint', checkpoint_id: 'c1', covered_exchanges: 2,
+      text: 'Context compacted · saved conversation is kept',
+    } },
+    { kind: 'evidence', message_id: 'cut', content: { kind: 'context_compaction_terminal', status: 'interrupted' } },
+    { kind: 'evidence', message_id: 'done', content: { kind: 'context_compaction_terminal', status: 'completed' } },
+  ] });
+  await h.renderDMSession('campaign', 'gm');
+  const story = h.node('chronology').dataset.chronologyHtml;
+  assert.match(story, /I open the gate/);
+  assert.doesNotMatch(story, /compact/i);
+  assert.doesNotMatch(story, /interrupted/i);
+  assert.doesNotMatch(story, /saved conversation/i);
+});
+
 test('manual GM compaction uses session transport and preserves unsent player drafts', async () => {
   const h = harness();
   configureGM(h);

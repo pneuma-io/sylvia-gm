@@ -330,13 +330,7 @@ impl CampaignSessionLoop {
         session_id: &str,
         request: RetryRequest,
     ) -> Result<ManualRetryResult, SessionFailure> {
-        {
-            let mut state = self.state();
-            if state.active.contains_key(session_id) || state.pending.contains(session_id) {
-                return Err(failure(rejected("Agent session already has active provider work")));
-            }
-            state.pending.insert(session_id.to_owned());
-        }
+        self.reserve_session(session_id).await?;
         let retry_id = request.retry_id.clone();
         let active_control = request.control.clone().unwrap_or_else(|| Arc::new(ProviderControl::new()));
         let failure_cancelled: Mutex<Option<bool>> = Mutex::new(None);

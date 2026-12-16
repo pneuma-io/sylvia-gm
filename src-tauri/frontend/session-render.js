@@ -497,6 +497,7 @@
       if (typeof progress?.actor === 'string')
         return progress.actor ? `${progress.actor}'s turn…` : 'The GM is deciding what happens next…';
       if (phase === 'provider') return 'The GM is thinking…';
+      if (phase === 'compacting') return 'The GM is gathering their notes…';
       if (phase !== 'tool') return null;
       if (progress?.operation === 'read') return 'The GM is checking their notes…';
       return 'The GM is rolling and checking the rules…';
@@ -509,7 +510,7 @@
       tool: 'Waiting for tool',
       retrying: 'Retrying',
       waiting_to_retry: 'Retrying',
-      compacting: 'Compacting context',
+      compacting: 'Gathering notes',
       stopping: 'Stopping',
     };
     for (const group of groups.values()) {

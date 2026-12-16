@@ -469,28 +469,13 @@
    * @param {string} key  the card's chronology attributes
    */
   function toolResultMarkup(content, key) {
-    if (content?.kind === 'working_context_checkpoint') {
-      return applicationResultMarkup(
-        {
-          title: 'Context compacted',
-          summary: 'The saved conversation is kept.',
-          detail: 'Sylvia will continue with a shorter working context.',
-        },
-        key,
-      );
-    }
-    if (content?.kind === 'context_compaction_requested') return '';
-    if (content?.kind === 'context_compaction_terminal') {
-      return content.status === 'completed'
-        ? ''
-        : applicationResultMarkup(
-            {
-              title: 'Compaction interrupted',
-              summary: 'Saved conversation and the previous continuation note were kept.',
-            },
-            key,
-          );
-    }
+    // Context upkeep is Sylvia's housekeeping, not part of the story: nothing to show.
+    if (
+      content?.kind === 'working_context_checkpoint' ||
+      content?.kind === 'context_compaction_requested' ||
+      content?.kind === 'context_compaction_terminal'
+    )
+      return '';
     const savedCard = content && content.result && content.result.result_card;
     const cardMarkup = rulesetCardMarkup(
       savedCard,
