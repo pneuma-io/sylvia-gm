@@ -2325,18 +2325,26 @@
           `${escapeHtml(mapSurface ? mapActionLabel(surface, action) : action.label || action.id || 'Action')}</button>`,
       )
       .join('');
+    const commitDetail =
+      mapSurface && selectedAction
+        ? tacticalSelection(surface).target
+          ? 'Target: ' +
+            (surface.data.entities.find(
+              (/** @type {JsonRecord} */ entity) => entity.id === tacticalSelection(surface).target,
+            )?.display?.label || tacticalSelection(surface).target)
+          : tacticalSelectionGuidance(surface, selectedAction) || 'Review the preview before committing.'
+        : '';
+    // An off Queue or Commit button carries its reason in the strip itself, beside the button.
+    const commitReason = mapSurface && selectedAction ? panelActionBlockedReason(surface, selectedAction) : '';
     const commit =
       mapSurface && selectedAction
         ? `<div class="map-commit-strip">` +
           `<span><strong>${escapeHtml(mapActionLabel(surface, selectedAction))}</strong>` +
-          `<small>${escapeHtml(
-            tacticalSelection(surface).target
-              ? 'Target: ' +
-                  (surface.data.entities.find(
-                    (/** @type {JsonRecord} */ entity) => entity.id === tacticalSelection(surface).target,
-                  )?.display?.label || tacticalSelection(surface).target)
-              : tacticalSelectionGuidance(surface, selectedAction) || 'Review the preview before committing.',
-          )}</small></span>` +
+          `<small>${escapeHtml(commitDetail)}</small>` +
+          (commitReason && commitReason !== commitDetail
+            ? `<small class="map-commit-reason">${escapeHtml(commitReason)}</small>`
+            : '') +
+          `</span>` +
           `<button type="button" class="btn btn-primary ruleset-panel-action" data-panel-action-id="${escapeHtml(selectedAction.id)}" ` +
           `${panelActionState(surface, selectedAction)}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapActionLabel(surface, selectedAction))}</button></div>`
         : '';

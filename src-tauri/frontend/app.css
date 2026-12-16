@@ -11228,7 +11228,24 @@ dialog.app-dialog .tutorial-entry {
   font-weight: 700;
 }
 .ruleset-map-panel .map-commit-strip .btn-primary:disabled {
-  opacity: 0.45;
+  border: 1px dashed var(--border-color);
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+  opacity: 1;
+  cursor: not-allowed;
+}
+/* While the strip's button is off, the line beside it is the reason, so it reads at full strength. */
+.ruleset-map-panel .map-commit-strip:has(.btn-primary:disabled) {
+  border-color: var(--border-color);
+  background: var(--bg-card);
+}
+.ruleset-map-panel .map-commit-strip:has(.btn-primary:disabled) small {
+  color: var(--text-bright);
+}
+.ruleset-map-panel .map-commit-strip .map-commit-reason {
+  color: var(--text-bright);
+  font-weight: 600;
 }
 .ruleset-map-panel .tactical-preview {
   margin: 6px 10px 0;

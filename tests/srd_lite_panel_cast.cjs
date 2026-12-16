@@ -197,7 +197,14 @@ async function queueSays(page, pattern) {
       const button = /** @type {HTMLButtonElement | null} */ (
         document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]')
       );
-      return Boolean(button?.disabled) && new RegExp(pattern).test(button?.getAttribute('aria-description') || '');
+      const strip = button?.closest('.map-commit-strip');
+      // Off means off to the eye too: a dashed, unfilled button with the reason in the strip beside it.
+      return (
+        Boolean(button?.disabled) &&
+        new RegExp(pattern).test(button?.getAttribute('aria-description') || '') &&
+        new RegExp(pattern, 'm').test(/** @type {HTMLElement | null | undefined} */ (strip)?.innerText || '') &&
+        getComputedStyle(/** @type {HTMLElement} */ (button)).borderTopStyle === 'dashed'
+      );
     },
     pattern,
     { timeout: 20000 },
