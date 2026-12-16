@@ -1624,12 +1624,11 @@ pub async fn adopt_campaign_rules_update(
 #[cfg(test)]
 mod tests {
     use super::{
-        actions_leave_out_measured_inputs, leave_out_result_presentation, panel_source_adds_fields,
-        tool_input_change, ModelToolBehavior, StatePredicate, SurfaceDeclaration, ToolBehaviors,
-        ToolDeclaration,
+        actions_leave_out_measured_inputs, panel_source_adds_fields, runtime_removals, tool_input_change,
+        Conflicts, ModelToolBehavior, StatePredicate, SurfaceDeclaration, ToolBehaviors, ToolDeclaration,
     };
     use serde_json::json;
-    use sylvia_base::yaml::Data;
+    use std::collections::BTreeSet;
 
     fn tool(schema: serde_json::Value) -> ToolDeclaration {
         ToolDeclaration {
