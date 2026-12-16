@@ -1399,7 +1399,7 @@
           `<div class="panel-inventory-list">${inventory
             .map((/** @type {JsonRecord} */ item) => {
               const id = typeof item === 'string' ? item : item?.item_id || item?.id || 'Item';
-              const stacked = typeof item === 'string' ? entity.inventory_quantities?.[item] : item?.quantity;
+              const stacked = typeof item === 'string' ? entity?.inventory_quantities?.[item] : item?.quantity;
               const quantity = Number.isFinite(stacked) ? stacked : null;
               // Coins read as their amount ("27 gp"), as a counted stack ("18_gp") already does.
               const coins = quantity !== null && COIN_ID.test(id);

@@ -131,12 +131,22 @@ async function open(browser, projection) {
           display_name: 'Between Fights',
           lifecycle: 'active',
           availability: 'ready',
-          sessions: [{ session_id: 'sheet-gm', role: 'dm', status: 'active' }],
+          sessions: [
+            {
+              session_id: 'sheet-gm',
+              role: 'dm',
+              status: 'active',
+              provider_id: 'test.provider',
+              model_id: 'test-model',
+            },
+          ],
         },
       ],
       bridge: {
         snapshot: async () => ({ campaign_id: projection.campaign_id, revision: projection.revision }),
         session_context: async () => ({ messages: [], latest_sequence: 0 }),
+        // A configured Game Master, so the message box is open.
+        submit_session_input: async () => ({}),
         player_projection: async () => [],
         campaign_panels: async () => projection,
         player_action_availability: async (command) => ({
@@ -184,7 +194,7 @@ test(
     try {
       const { page, errors } = await open(browser, restingProjection());
       await page.locator('[role="tab"][data-workspace-panel="dnd-character"]').first().click();
-      const sheet = page.locator('[data-character-details="hero"]').first();
+      const sheet = page.locator('.character-hero[data-character-details="hero"]');
       await sheet.waitFor();
 
       // What they are trained in, without a feature the class doesn't have, and asleep rather than hurt.
@@ -262,7 +272,7 @@ test(
     try {
       const { page, errors } = await open(browser, fightingProjection());
       await page.locator('[role="tab"][data-workspace-panel="dnd-character"]').first().click();
-      const sheet = page.locator('[data-character-details="hero"]').first();
+      const sheet = page.locator('.character-hero[data-character-details="hero"]');
       await sheet.waitFor();
       assert.doesNotMatch(await sheet.innerText(), /choose, then target/i);
       assert.equal(await sheet.locator('.grim-book, [data-grimoire-ask]').count(), 0);
