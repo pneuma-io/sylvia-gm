@@ -2368,6 +2368,111 @@ fn the_map_refuses_a_spell_the_character_lacks() {
     );
 }
 
+/// The cleric queues `casts` (spell, slot, target) on his turn, from the Combat map's cast
+/// template; `expect` reads the queue's receipt.
+fn cleric_queues(id: &str, casts: &[(&str, &str, &str)], rolls: Vec<J>, expect: J) -> JsonMap {
+    let steps: Vec<J> = casts
+        .iter()
+        .enumerate()
+        .map(|(index, (spell, slot, target))| json!({"step_id": format!("cast-{index}"),
+            "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "cast-spell"},
+            "selection": {"map_revision": 1, "actor": "oren", "target": target, "spell": spell, "slot": slot}}))
+        .collect();
+    cleric_fight(id, rolls, vec![json!({"kind": "action_sequence", "steps": steps, "expect": expect})])
+}
+
+/// With the action spent on Sacred Flame, Healing Word still casts with the bonus action.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bonus_action_spell_casts_after_the_action_is_spent() {
+    let result = cleric_queues(
+        "bonus-spell-after-action",
+        &[("sacred_flame", "cantrip", "wolf-1"), ("healing_word", "spell_slot_1", "oren")],
+        vec![
+            json!({"sides": 20, "value": 3}),
+            json!({"sides": 8, "value": 6}),
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+        ],
+        json!([
+            {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["steps", 1, "status"], "equals": "committed"}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// With the action spent, an action spell is refused even though the bonus action is free.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_action_spell_is_refused_once_the_action_is_spent() {
+    let result = cleric_queues(
+        "action-spell-after-action",
+        &[("sacred_flame", "cantrip", "wolf-1"), ("cure_wounds", "spell_slot_1", "oren")],
+        vec![json!({"sides": 20, "value": 3}), json!({"sides": 8, "value": 6})],
+        json!([
+            {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "Action already used this turn."}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// With the bonus action spent on one Healing Word, a second is refused for the bonus action,
+/// the first reason the player can act on.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bonus_action_spell_is_refused_once_the_bonus_action_is_spent() {
+    let result = cleric_queues(
+        "bonus-spell-after-bonus",
+        &[("healing_word", "spell_slot_1", "oren"), ("healing_word", "spell_slot_1", "oren")],
+        vec![json!({"sides": 4, "value": 3}), json!({"sides": 4, "value": 2})],
+        json!([
+            {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "Bonus action already used this turn."}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// One spell slot a turn: after Healing Word from a slot, Cure Wounds from a slot is refused,
+/// though the action is still free.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_second_slot_spell_on_one_turn_is_refused() {
+    let result = cleric_queues(
+        "second-slot-spell",
+        &[("healing_word", "spell_slot_1", "oren"), ("cure_wounds", "spell_slot_1", "oren")],
+        vec![json!({"sides": 4, "value": 3}), json!({"sides": 4, "value": 2})],
+        json!([
+            {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "You've already used a spell slot this turn."}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// After Healing Word from a slot, a cantrip still casts with the action.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_cantrip_casts_after_a_bonus_action_slot_spell() {
+    let result = cleric_queues(
+        "cantrip-after-bonus-slot",
+        &[("healing_word", "spell_slot_1", "oren"), ("sacred_flame", "cantrip", "wolf-1")],
+        vec![
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+            json!({"sides": 20, "value": 3}),
+            json!({"sides": 8, "value": 6}),
+        ],
+        json!([
+            {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["steps", 1, "status"], "equals": "committed"}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A creature is prepared with its six ability scores. Without them the call is refused
 /// before it runs, naming the six fields, so the GM corrects it in one round; the corrected call
 /// commits, and the saves follow from the scores.

@@ -48090,11 +48090,11 @@ tools:
         - condition: combat.phase == "turn_active"
           reason: Only on your turn in combat.
         - condition: combat.active_actor_kind == "character"
-          reason: It's another creature's turn.
+          reason: It isn't your turn.
         - condition: combat.active_actor_can_act == true
-          reason: This creature can't act right now.
+          reason: You can't act right now.
         - condition: combat.action_available == true
-          reason: Your action is already used this turn.
+          reason: Action already used this turn.
       category: combat
       costs_action: true
       result_card:
@@ -54278,11 +54278,11 @@ tools:
         - condition: combat.phase == "turn_active"
           reason: Only on your turn in combat.
         - condition: combat.active_actor_kind == "character"
-          reason: It's another creature's turn.
+          reason: It isn't your turn.
         - condition: combat.active_actor_can_act == true
-          reason: This creature can't act right now.
+          reason: You can't act right now.
         - condition: combat.attack_available == true
-          reason: No attacks are left this turn.
+          reason: No attacks left this turn.
       category: combat
       costs_action: true
       model_behavior: resolves_player_intent
@@ -74545,24 +74545,47 @@ tools:
         confirmation: required
         response: on_request
         actor_parameter: caster_state
+        calculations:
+        - set:
+            field: _cast_time
+            value: definitions.spells[spell].casting_time
+          condition: spell in definitions.spells
+        - set:
+            field: _alias_cast_time
+            value: definitions.spells[definitions.srd_lite_aliases[spell]].casting_time
+          condition: spell in definitions.srd_lite_aliases and definitions.srd_lite_aliases[spell] in definitions.spells
         checks:
         - condition: combat.phase == "turn_active"
           reason: Only on your turn in combat.
         - condition: combat.active_actor_can_act == true
-          reason: This creature can't act right now.
+          reason: You can't act right now.
         - condition: combat.active_actor_prepared_spells != null
-          reason: This creature has no prepared spells.
+          reason: No spells prepared.
         - condition: len(combat.active_actor_prepared_spells) != 0
-          reason: This creature has no prepared spells.
-        - condition: combat.turn_active == true and combat.active_actor == _caster_state_id and combat.action_available
+          reason: No spells prepared.
+        - condition: combat.turn_active == true and combat.active_actor == _caster_state_id
+          reason: It isn't your turn.
+        - condition: (_cast_time == null and _alias_cast_time == null) or _cast_time == 'action' or _cast_time
+            == 'bonus_action' or _cast_time == 'reaction' or _alias_cast_time == 'action' or _alias_cast_time
+            == 'bonus_action' or _alias_cast_time == 'reaction'
+          reason: That spell takes too long to cast in combat.
+        - condition: _cast_time == 'bonus_action' or _cast_time == 'reaction' or _alias_cast_time == 'bonus_action'
+            or _alias_cast_time == 'reaction' or combat.action_available == true
+          reason: Action already used this turn.
+        - condition: not (_cast_time == 'bonus_action' or _alias_cast_time == 'bonus_action') or caster_state.bonus_action_available
             == true
-          reason: Casting needs this creature's available combat action.
+          reason: Bonus action already used this turn.
+        - condition: not (_cast_time == 'reaction' or _alias_cast_time == 'reaction') or caster_state.reaction_available
+            == true
+          reason: Reaction already used.
         - condition: caster_state.prepared_spells != null and spell in caster_state.prepared_spells
-          reason: This spell is not in the creature's prepared repertoire.
+          reason: This spell isn't prepared.
         - condition: slot_resource == 'cantrip' or (caster_state.resources != null and caster_state.resources[slot_resource]
-            != null and caster_state.resources[slot_resource] > 0 and caster_state.spell_slot_cast_this_turn
-            != true)
-          reason: The selected spell slot is unavailable this turn.
+            != null and caster_state.resources[slot_resource] > 0)
+          reason: No spell slots of that level left.
+        - condition: slot_resource == 'cantrip' or slot_resource == 'no_slot' or caster_state.spell_slot_cast_this_turn
+            != true or (combat.turn_sequence != null and caster_state.spell_slot_turn_sequence != combat.turn_sequence)
+          reason: You've already used a spell slot this turn.
       category: spells
       costs_action: true
       result_card:
