@@ -12,6 +12,7 @@ use crate::rows::{named_rows, stored_text, Named};
 use crate::snapshots::read_state;
 use rusqlite::Connection;
 use std::collections::HashSet;
+use std::sync::Arc;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::PackageLockEntry;
 use sylvia_domain::package_library::{
@@ -19,7 +20,8 @@ use sylvia_domain::package_library::{
 };
 
 /// `package_catalog_basis(campaign_id)`'s answer: the current lock, the state, the current
-/// turn's status, the writer, the lifecycle and every exact package-bound tool declaration.
+/// turn's status, the writer, the lifecycle and every exact package-bound tool declaration (shared
+/// with the owner's kept reads, see [`crate::tool_cache`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CatalogBasis {
     pub lock: PackageLockRecord,
@@ -27,7 +29,7 @@ pub struct CatalogBasis {
     pub turn_status: String,
     pub writer: String,
     pub lifecycle: String,
-    pub declarations: Vec<(PackageLockEntry, ToolDeclaration)>,
+    pub declarations: Vec<(PackageLockEntry, Arc<ToolDeclaration>)>,
 }
 
 fn key_error(key: &str) -> StoreError {
@@ -155,7 +157,7 @@ impl AuthorityStore {
     pub fn package_catalog_basis(&self, campaign_id: &str) -> StoreResult<CatalogBasis> {
         let connection = self.connect()?;
         connection.execute_batch("BEGIN")?;
-        let basis = catalog_basis_on(&connection, campaign_id)?;
+        let basis = catalog_basis_on(&connection, campaign_id, self.tool_cache())?;
         connection.execute_batch("COMMIT")?;
         Ok(basis)
     }
@@ -179,7 +181,45 @@ impl AuthorityStore {
     }
 }
 
-fn catalog_basis_on(connection: &Connection, campaign_id: &str) -> StoreResult<CatalogBasis> {
+/// One package's tool declarations in their stored order, kept for the package identity.
+fn package_declarations(
+    connection: &Connection,
+    entry: &PackageLockEntry,
+    cache: &crate::tool_cache::ToolCache,
+) -> StoreResult<Arc<Vec<Arc<ToolDeclaration>>>> {
+    let identity = (entry.package_id().to_owned(), entry.version().to_owned(), entry.sha256().to_owned());
+    if let Some(kept) = cache.with(|inner| inner.kept_declarations(&identity)) {
+        return Ok(kept);
+    }
+    let tools = named_rows(
+        connection,
+        "SELECT tool_name FROM package_tools WHERE package_id = ? AND version = ? \
+         AND content_sha256 = ? ORDER BY tool_order",
+        &[&entry.package_id(), &entry.version(), &entry.sha256()],
+    )?
+    .1;
+    let mut declarations = Vec::new();
+    for row in tools {
+        let name = stored_text(&row[0])?;
+        if let Some(declaration) =
+            declared_tool(connection, (entry.package_id(), entry.version(), entry.sha256(), &name))?
+        {
+            declarations.push(Arc::new(declaration));
+        }
+    }
+    let declarations = Arc::new(declarations);
+    // A package with no stored tools yet is read again next time.
+    if !declarations.is_empty() {
+        cache.with(|inner| inner.keep_declarations(identity, Arc::clone(&declarations)));
+    }
+    Ok(declarations)
+}
+
+fn catalog_basis_on(
+    connection: &Connection,
+    campaign_id: &str,
+    cache: &crate::tool_cache::ToolCache,
+) -> StoreResult<CatalogBasis> {
     let lock = current_lock_record(connection, campaign_id)?;
     if lock.availability != PackageLockAvailability::Available {
         return Err(crate::error::rejected("Campaign package bytes are unavailable", "command_rejected"));
@@ -209,20 +249,8 @@ fn catalog_basis_on(connection: &Connection, campaign_id: &str) -> StoreResult<C
     let state = read_state(connection, campaign_id)?;
     let mut declarations = Vec::new();
     for entry in lock.package_lock.entries() {
-        let tools = named_rows(
-            connection,
-            "SELECT tool_name FROM package_tools WHERE package_id = ? AND version = ? \
-             AND content_sha256 = ? ORDER BY tool_order",
-            &[&entry.package_id(), &entry.version(), &entry.sha256()],
-        )?
-        .1;
-        for row in tools {
-            let name = stored_text(&row[0])?;
-            if let Some(declaration) =
-                declared_tool(connection, (entry.package_id(), entry.version(), entry.sha256(), &name))?
-            {
-                declarations.push((entry.clone(), declaration));
-            }
+        for declaration in package_declarations(connection, entry, cache)?.iter() {
+            declarations.push((entry.clone(), Arc::clone(declaration)));
         }
     }
     Ok(CatalogBasis {

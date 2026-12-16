@@ -254,7 +254,7 @@ pub(super) fn inventory_tool(
     campaign_id: &str,
 ) -> StoreResult<Option<ToolDeclaration>> {
     let basis = store.package_catalog_basis(campaign_id)?;
-    let mut tools: Vec<ToolDeclaration> = basis
+    let mut tools: Vec<_> = basis
         .declarations
         .into_iter()
         .map(|(_, tool)| tool)
@@ -263,7 +263,7 @@ pub(super) fn inventory_tool(
     if tools.len() > 1 {
         return Err(rejected("Ruleset inventory declaration is ambiguous"));
     }
-    Ok(tools.pop())
+    Ok(tools.pop().map(|tool| ToolDeclaration::clone(&tool)))
 }
 
 /// The exact narrative-state mutations available to one DM session. The two catalog checks refuse a

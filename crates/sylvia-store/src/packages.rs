@@ -1411,6 +1411,24 @@ impl AuthorityStore {
         exact_manifest(&*self.connect()?, (package_id, version, content_sha256))
     }
 
+    /// The exact manifest, shared with the owner's kept reads ([`crate::tool_cache`]): a package
+    /// identity's stored manifest never changes.
+    pub fn exact_package_manifest_shared(
+        &self,
+        package_id: &str,
+        version: &str,
+        content_sha256: &str,
+    ) -> StoreResult<std::sync::Arc<PackageManifest>> {
+        let identity = (package_id.to_owned(), version.to_owned(), content_sha256.to_owned());
+        if let Some(kept) = self.tool_cache().with(|inner| inner.kept_manifest(&identity)) {
+            return Ok(kept);
+        }
+        let manifest =
+            std::sync::Arc::new(exact_manifest(&*self.connect()?, (package_id, version, content_sha256))?);
+        self.tool_cache().with(|inner| inner.keep_manifest(identity, std::sync::Arc::clone(&manifest)));
+        Ok(manifest)
+    }
+
     pub fn package_participant_declarations(
         &self,
         candidate_id: &str,
