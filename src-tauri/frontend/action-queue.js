@@ -497,11 +497,7 @@
     const dropNote = view ? view.note || '' : droppedNote();
     return `<section class="action-sequence" aria-label="Queued actions" tabindex="-1" data-sequence-id="${escapeHtml(queue?.sequence_id || '')}">
       ${dropNote ? `<p class="sequence-dropped" role="status">${escapeHtml(dropNote)}</p>` : ''}
-      ${
-        !steps.length && !queueResponseAction()
-          ? '<p class="sequence-empty">Nothing queued. Choose an action on the map and press Queue; Execute runs the queue in order.</p>'
-          : ''
-      }
+      ${!steps.length ? '<p class="sequence-empty">Nothing queued. Choose an action on the map or a panel.</p>' : ''}
       <div class="sequence-heading"${steps.length ? '' : ' hidden'}><span class="sequence-count" aria-label="${pending} queued actions">${pending}</span><span>queued</span>${
         steps.some((step) => step.status === 'executing')
           ? '<small class="sequence-note">Sending · waiting for Sylvia’s confirmation</small>'
@@ -522,11 +518,7 @@
           ? `<button type="button" class="sequence-clear btn btn-secondary btn-sm" data-sequence-clear ${busy ? 'disabled' : ''}>Clear queue</button>`
           : ''
       }
-      ${
-        steps.length || queueResponseAction()
-          ? `<button type="button" class="sequence-execute btn btn-primary btn-sm" data-sequence-execute ${canRun ? 'data-sequence-run' : ''} ${busy || !canRun ? 'disabled' : ''}>Execute</button>`
-          : ''
-      }
+      <button type="button" class="sequence-execute btn btn-primary btn-sm" data-sequence-execute ${canRun ? 'data-sequence-run' : ''} ${busy || !canRun ? 'disabled' : ''}>Execute</button>
     </section>`;
   }
   // One lane owns the selected session's intentions, including requests from detached panels.

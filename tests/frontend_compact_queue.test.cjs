@@ -12,10 +12,10 @@ function harness(queue){
 const queue=steps=>({session_id:'gm',status:'ready',steps,committed_action_ids:[]});
 const step=(id,label,extra={})=>({step_id:id,label,status:'pending',...extra});
 
-test('an empty queue says how to fill it and offers no Execute or count',()=>{
+test('an empty queue says how to fill it, shows no count and keeps Execute off',()=>{
   const html=harness(null).sequenceMarkup();
-  assert.match(html,/class="sequence-empty">Nothing queued\./);
-  assert.doesNotMatch(html,/data-sequence-execute|>Execute</);
+  assert.match(html,/class="sequence-empty">Nothing queued\. Choose an action on the map or a panel\.<\/p>/);
+  assert.match(html,/<button[^>]*data-sequence-execute[^>]*disabled[^>]*>Execute<\/button>/);
   assert.match(html,/<div class="sequence-heading" hidden>/);
   assert.doesNotMatch(html,/data-sequence-run|<select|End Turn|data-panel-action/);
   assert.match(html,/<ol class="sequence-cards" aria-label="Actions in execution order" ><\/ol>/);
