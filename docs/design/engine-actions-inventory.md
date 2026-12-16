@@ -23,13 +23,13 @@ Inputs the host fills are counted, not listed.
 
 ## Summary
 
-188 public tools. Model-visible inputs, each spell's own inputs included:
+189 public tools. Model-visible inputs, each spell's own inputs included:
 
 | After | Inputs |
 |---|---|
 | theatre of the mind only | 292 |
 | derived when saved | 16 |
-| always (caller) | 2420 |
+| always (caller) | 2425 |
 | always (GM rules) | 944 |
 
 ## Tools
@@ -172,6 +172,15 @@ Inputs the host fills are counted, not listed.
 | `character` | required | always (caller) | C2 |
 | `character_state` | required | always (caller) | C2 |
 | `evidence` | required | always (caller) | C1 |
+| `xp` | required | always (caller) | C1 |
+
+### `award_srd_party_advancement`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `award_id` | required | always (caller) | C1 |
+| `evidence` | required | always (caller) | C1 |
+| `members` | required | always (caller) | C1 |
 | `xp` | required | always (caller) | C1 |
 
 ### `begin_combat_turn`
@@ -1761,6 +1770,7 @@ Inputs the host fills are counted, not listed.
 | `intelligence_score` | required | always (caller) | C1 |
 | `inventory` | optional | always (caller) | C1 |
 | `melee_reach` | optional | always (caller) | C1 |
+| `more_individuals` | optional | always (caller) | C1 |
 | `multiattack` | optional | always (caller) | C1 |
 | `name` | required | always (caller) | C1 |
 | `native_hit_dice_count` | optional | always (caller) | C1 |

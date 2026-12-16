@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "a478b16a80596e7de995d8dd99e957921d126083c9bf915d32eb9c87fbf36272",
+  "content_sha256": "d76f0b2d4f3cd78fd4306eb07cd2ccd709a751f076e6581c6be00634c872ff3c",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -107,9 +107,9 @@
       "sha256": "b187be2db7ca92e9197cc49765132be100e7f03f8ee3f0d57b1b00ba69ddced1"
     },
     {
-      "bytes": 12165,
+      "bytes": 12195,
       "path": "content/content-declarations.json",
-      "sha256": "979038da43ac5677de94cba00e8bdfaed50e706573ce8fb1048628ecb18d92e2"
+      "sha256": "5fd8b53cb1fa14a2246ae6af06b9bbc0085006f58b113b2e7983ad5f91a7822d"
     },
     {
       "bytes": 122286,
@@ -192,9 +192,9 @@
       "sha256": "8e37fe6849cba840973210f9aecb65a2fd537fdcc37674d7c15df2eb6cc6d8bc"
     },
     {
-      "bytes": 26783,
+      "bytes": 26955,
       "path": "prompts/gm-operating-guide.md",
-      "sha256": "c32ad41b1aec916dc1bff843d4eb2eab84973ec1c5f01cf3f627f83102228093"
+      "sha256": "beb35fff0e6e28a66ef3f121a3f05a50adae538e62d3ca06c17e0cc3be462444"
     },
     {
       "bytes": 753326,
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14755526,
+      "bytes": 14771497,
       "path": "runtime/ruleset.yaml",
-      "sha256": "8d00d10cc121ac227a12d0cca71523f967cba7966979686942cc998d7f5b88cc"
+      "sha256": "41d8c6628be51adeb56e96424b1554ac500f2a4e08a6d5f8c90e651021b9d20f"
     },
     {
       "bytes": 59661,
@@ -47751,6 +47751,30 @@
             "type": "integer",
             "x-sylvia-gm-role": "choice"
           },
+          "more_individuals": {
+            "description": "Other individuals of this same stat block, each prepared exactly like this one under its own stable ID and display name. Empty for a single creature.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "creature_id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "creature_id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "maxItems": 11,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          },
           "multiattack": {
             "description": "Optional pure-attack Multiattack routine from the read stat block or explicit recorded adaptation. Each attack name is unique, at most 120 characters, and names one component with its permitted count. This does not encode spell substitutions or other non-attack effects.",
             "items": {
@@ -48067,30 +48091,6 @@
             "minimum": 1,
             "type": "integer",
             "x-sylvia-gm-model-required": true,
-            "x-sylvia-gm-role": "choice"
-          },
-          "more_individuals": {
-            "description": "Other individuals of this same stat block, each prepared exactly like this one under its own stable ID and display name. Empty for a single creature.",
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "creature_id": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "name": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "creature_id",
-                "name"
-              ],
-              "type": "object"
-            },
-            "maxItems": 11,
-            "type": "array",
             "x-sylvia-gm-role": "choice"
           }
         },
