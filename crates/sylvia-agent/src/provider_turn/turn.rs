@@ -20,7 +20,7 @@ use super::decisions::{
     campaign_file_needs_narration, held_campaign_file_narration_is_needed,
     narration_needs_private_correction, narration_repeats_previous_player_response,
     required_tool_call_is_missing, required_tool_correction_was_abandoned, required_transition_can_run,
-    round_needs_gm_decision, round_needs_player_intent_resolution,
+    round_closes_the_response, round_needs_gm_decision, round_needs_player_intent_resolution,
     settled_disposition_still_owes_ooc_acknowledgement, tool_round_can_release_narration,
     tool_round_needs_correction,
 };
@@ -694,6 +694,7 @@ async fn provider_events(
     loop {
         prepare_round_catalog(adapter, state, input, turn_id).await?;
         if required_transition_can_run(state) {
+            input.control.progress.set_closing(false);
             execute_required_transition(adapter, state, input, turn_id, events).await?;
             beats::show_transition(adapter, state, events).await?;
             continue;
@@ -705,6 +706,7 @@ async fn provider_events(
             let requested = request.is_some();
             state.locals.actor_request = request;
             if requested {
+                input.control.progress.set_closing(false);
                 input.control.progress.set_actor(beats::actor_label(state).as_deref());
                 let decided = run_required_actor_decision(adapter, state, input, turn_id, events).await;
                 input.control.progress.set_actor(None);
@@ -714,6 +716,7 @@ async fn provider_events(
             }
         }
         prepare_provider_round(adapter, state, input, turn_id).await?;
+        input.control.progress.set_closing(round_closes_the_response(state));
         stream_provider_round(adapter, state, input, turn_id, events).await?;
         if state.locals.assemblies.is_empty() {
             state.locals.narration = state.locals.assistant_text.concat();

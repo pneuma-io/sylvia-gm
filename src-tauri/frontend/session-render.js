@@ -442,7 +442,8 @@
     };
     // The GM's live work in the game's words: whose turn is being played, or what kind of
     // thing is happening, never what happens. A creature's name shows only once the fight has been
-    // shown; until then its turn reads as the GM deciding what happens next.
+    // shown; until then its turn reads as the GM deciding what happens next. Once the GM's
+    // decisions are done, its closing round reads as writing the scene and the Campaign File.
     /**
      * @param {string} phase
      * @param {JsonRecord | null} progress
@@ -450,9 +451,12 @@
     const gmActivityStatus = (phase, progress) => {
       if (typeof progress?.actor === 'string')
         return progress.actor ? `${progress.actor}'s turn…` : 'The GM is deciding what happens next…';
+      const closing = progress?.closing === true;
+      if (phase === 'tool' && progress?.operation === 'read') return 'The GM is checking their notes…';
+      if (closing && ['provider', 'working', 'tool'].includes(phase))
+        return 'The GM is writing the scene and saving the Campaign File…';
       if (phase === 'provider') return 'The GM is thinking…';
       if (phase !== 'tool') return null;
-      if (progress?.operation === 'read') return 'The GM is checking their notes…';
       return 'The GM is rolling and checking the rules…';
     };
     /** @type {Record<string, string>} */

@@ -118,6 +118,13 @@ test('GM: the live status says whose turn it is or what kind of thing the GM is 
   assert.equal(status('dm', { phase: 'tool', operation: 'action', actor: 'Neri' }), 'Neri&#39;s turn…');
   // A creature not yet shown is not named: its turn is the GM deciding.
   assert.equal(status('dm', { phase: 'provider', actor: '' }), 'The GM is deciding what happens next…');
+  // The closing round, once the GM's decisions are done: the scene and the Campaign File.
+  const closing = 'The GM is writing the scene and saving the Campaign File…';
+  assert.equal(status('dm', { phase: 'provider', closing: true }), closing);
+  assert.equal(status('dm', { phase: 'working', closing: true }), closing);
+  assert.equal(status('dm', { phase: 'tool', operation: 'action', closing: true }), closing);
+  assert.equal(status('dm', { phase: 'tool', operation: 'read', closing: true }), 'The GM is checking their notes…');
+  assert.equal(status('dm', { phase: 'working' }), 'Working');
   assert.doesNotMatch(status('builder', { phase: 'provider' }), /The GM/);
 });
 

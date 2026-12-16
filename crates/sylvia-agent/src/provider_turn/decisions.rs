@@ -192,6 +192,14 @@ pub fn player_intent_remains_pending(state: &ProviderTurnState) -> bool {
     state.obligations.player_intent_pending
 }
 
+/// The round is the response's closing one: the GM's decisions are done, and what remains is the
+/// scene and its Campaign File update.
+pub fn round_closes_the_response(state: &ProviderTurnState) -> bool {
+    player_boundary_prose_can_end_turn(state)
+        || campaign_file_must_be_settled(state)
+        || campaign_file_needs_narration(state)
+}
+
 pub fn buffered_narration_can_be_replaced(state: &ProviderTurnState) -> bool {
     !state.obligations.force_campaign_file_update
 }
