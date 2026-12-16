@@ -77,7 +77,7 @@ const read = (page) => page.evaluate(() => {
     barSlant: style('.suite-bar i', 'transform'),
     partyMedal: Boolean(document.querySelector('.ruleset-roster-panel .squad-card .suite-medal')),
     partyBar: Boolean(document.querySelector('.ruleset-roster-panel .squad-card .suite-bar')),
-    spellBook: Boolean(document.querySelector('.grim-book')),
+    spellBook: Boolean(document.querySelector('.grim-book:not(.grim-asks)')),
     firstAbility: document.querySelector('.grim-rune small')?.textContent || null,
     firstTier: document.querySelector('.grim-tier small')?.textContent || null,
     nameFont: style('.ladder-now strong', 'font-family'),
@@ -109,7 +109,7 @@ test('SRD Lite panels use the fantasy look for casters and non-casters alike', {
     assert.match(fighter.character, /\bgrimoire\b/, 'a non-caster gets the same fantasy sheet');
     assert.doesNotMatch(fighter.character, /\boperator\b/, 'never Trigger Discipline\'s Operator plate');
     assert.equal(fighter.plateClip, null);
-    assert.equal(fighter.spellBook, false, 'no spell book without declared casts');
+    assert.equal(fighter.spellBook, false, 'no map spell book without declared casts');
     assert.equal(fighter.widgets['dnd-party'], 'adventurer-cards');
     assert.equal(fighter.partyMedal, true);
     assert.match(fighter.partyFont, /Georgia/);
@@ -401,7 +401,7 @@ test('SRD Inventory wears the fantasy look and fits the narrowest panel', { time
     assert.doesNotMatch(fantasy.activeBorder, /rgb\(79, 209, 181\)/, 'no ally green on the set in hand');
     const coin = fantasy.chips.find((chip) => chip.counted);
     const held = fantasy.chips.filter((chip) => chip.held).map((chip) => chip.text);
-    assert.deepEqual(held, ['Chain Mail', 'Light Hammer', 'Dagger']);
+    assert.deepEqual(held, ['Chain Mail', 'Light Hammer', 'Dagger × 2'], 'a stack of two daggers says so');
     assert.ok(fantasy.chips.filter((chip) => !chip.counted).every((chip) => chip.bottom <= coin.top), 'the purse sits on its own line below the items');
     assert.ok(Math.min(...fantasy.chips.filter((chip) => chip.held).map((chip) => chip.top)) <=
       Math.min(...fantasy.chips.filter((chip) => !chip.held).map((chip) => chip.top)), 'what is in hand or worn comes first');
