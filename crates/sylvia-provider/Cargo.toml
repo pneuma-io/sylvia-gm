@@ -98,6 +98,11 @@ harness = false
 name = "chatgpt_retry"
 harness = false
 
+# ClaudeProvider retrying Claude Code's connection failures; also its scripted Claude Code.
+[[test]]
+name = "claude_retry"
+harness = false
+
 # The Python test audit's ChatGPTProvider cases; also their scripted app-server.
 [[test]]
 name = "audit_chatgpt_vectors"

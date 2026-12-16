@@ -60,7 +60,7 @@ runtime refused a call, `runtime_errors` (the first 8, each `{method, code, mess
 `runtime_error_count`. The message is the runtime's own, on one line, cut to 300 characters,
 with email addresses, URL user parts, queries and fragments, tokens naming a credential
 (`secret`, `token`, `bearer`, `cookie`, ...) and the value after such a name, JSON Web Tokens
-and long key-like runs replaced (`chatgpt::process::scrub_runtime_text`). The player still
+and long key-like runs replaced (`runtime_text::scrub`). The player still
 reads only Sylvia's fixed sentence, and the content-free `diagnostics/runtime.jsonl` is
 unchanged. A failed turn's own error was already audited with its `turn/completed` event.
 

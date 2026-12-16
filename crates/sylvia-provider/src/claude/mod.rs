@@ -10,6 +10,13 @@
 //! with their audits; a stream dropped mid-step does the same from a guard, which cannot await
 //! the `claude/process_reuse` audit.
 //!
+//! Claude Code retries a failed model request itself, saying so in `system/api_retry` events,
+//! which the player sees as a wait to retry. When it gives up on a connection failure or a
+//! timeout before anything reached the caller, Sylvia starts the step again on a new process
+//! under the one retry policy ([`crate::retry::Retries::bounded`]: one hour for the whole
+//! request, its attempts included). What Claude Code said, scrubbed, goes in a
+//! `claude/runtime_error` audit.
+//!
 //! [`install`] downloads and checks Sylvia's copy.
 
 pub mod install;
@@ -22,7 +29,9 @@ use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
 use crate::json_value::{is_set, text_of, Malformed};
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
+use crate::retry::{Retries, RetryReason, RetrySleep, RuntimeRetries};
 use crate::runtime_process::resolve_path;
+use crate::types::RetryConfig;
 use crate::types::{
     CacheUsage, LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall,
 };
@@ -36,9 +45,9 @@ use process::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use transcript::{
@@ -128,6 +137,7 @@ impl Step {
 }
 
 /// What a kept process must hold to serve one ledger request, and its reuse audit.
+#[derive(Clone)]
 struct KeepPlan {
     home: PathBuf,
     model: String,
@@ -143,6 +153,8 @@ struct KeepPlan {
 /// `TypeError` or `ValueError` a value of the wrong kind, `JSONDecodeError` bad tool input).
 enum Fault {
     Provider(ProviderError),
+    /// A failure Claude Code reported in its result, passed on with its kind.
+    Reported(ProviderError),
     Malformed(&'static str),
 }
 
@@ -377,6 +389,14 @@ impl Drop for KeptGuard {
 type Uuid4 = Box<dyn FnMut() -> [u8; 16] + Send>;
 type Clock = Box<dyn Fn() -> String + Send + Sync>;
 
+/// The seconds a failed attempt counts toward its request's hour, from the seconds it took;
+/// tests supply a longer time.
+pub type AttemptTime = Arc<dyn Fn(f64) -> f64 + Send + Sync>;
+
+fn cancelled() -> ProviderError {
+    ProviderError::new(ErrorKind::Cancelled, "The Claude response was cancelled.")
+}
+
 fn utc_now() -> String {
     crate::hooks::utc_now_isoformat()
 }
@@ -393,6 +413,14 @@ pub struct ClaudeProvider {
     reported_window_refused: AtomicBool,
     uuid4: Mutex<Uuid4>,
     clock: Clock,
+    retry_config: RetryConfig,
+    retry_sleep: RetrySleep,
+    attempt_time: AttemptTime,
+    /// Counts [`Provider::close`] calls, so a wait to retry ends when the provider closes.
+    closes: AtomicU64,
+    closed: tokio::sync::Notify,
+    /// What Claude Code said about the last step's connection failure or timeout, scrubbed.
+    runtime_error: Mutex<Option<String>>,
 }
 
 impl ClaudeProvider {
@@ -411,6 +439,14 @@ impl ClaudeProvider {
             reported_window_refused: AtomicBool::new(false),
             uuid4: Mutex::new(Box::new(random_uuid4)),
             clock: Box::new(utc_now),
+            retry_config: RetryConfig::default(),
+            retry_sleep: Arc::new(|seconds| {
+                Box::pin(tokio::time::sleep(Duration::from_secs_f64(seconds.max(0.0))))
+            }),
+            attempt_time: Arc::new(|seconds| seconds),
+            closes: AtomicU64::new(0),
+            closed: tokio::sync::Notify::new(),
+            runtime_error: Mutex::new(None),
         };
         if provider.model.runtime_context_window().is_none() {
             // A model saved before this figure existed, or by a caller that named none.
@@ -431,6 +467,50 @@ impl ClaudeProvider {
         self.uuid4 = Mutex::new(uuid4);
         self.clock = clock;
         self
+    }
+
+    /// Replace the retry policy, the wait between retries and the time an attempt counts
+    /// (tests).
+    pub fn with_retries(mut self, config: RetryConfig, sleep: RetrySleep, attempt_time: AttemptTime) -> Self {
+        self.retry_config = config;
+        self.retry_sleep = sleep;
+        self.attempt_time = attempt_time;
+        self
+    }
+
+    /// Wait `seconds` before a retry; `false` when the provider was closed first.
+    async fn wait_to_retry(&self, seconds: f64, closes: u64) -> bool {
+        let closed = self.closed.notified();
+        if self.closes.load(Ordering::SeqCst) != closes {
+            return false;
+        }
+        let sleep = (self.retry_sleep)(seconds);
+        futures_util::pin_mut!(closed);
+        futures_util::future::select(sleep, closed).await;
+        self.closes.load(Ordering::SeqCst) == closes
+    }
+
+    /// What Claude Code said about the attempt's connection failure or timeout, if it said it.
+    fn take_runtime_error(&self) -> Option<String> {
+        self.runtime_error.lock().expect("runtime error").take()
+    }
+
+    /// One attempt's connection failure or timeout as Claude Code reported it, and whether the
+    /// request tries again.
+    async fn audit_runtime_error(&self, attempt: u32, error: &ProviderError, said: String, again: bool) {
+        self.audit(object(vec![
+            ("method", text("claude/runtime_error")),
+            (
+                "params",
+                serde_json::json!({
+                    "attempt": attempt,
+                    "failure": failure_code(Some(error), false),
+                    "runtime_error": said,
+                    "retry": again,
+                }),
+            ),
+        ]))
+        .await;
     }
 
     fn wire(&self) -> &str {
@@ -564,6 +644,11 @@ impl ClaudeProvider {
         let timeout = Duration::from_secs_f64(request.timeout.max(0.0));
         let keep =
             route.is_some() && process_setting(std::env::var(PROCESS_SWITCH).ok().as_deref()) == PERSISTENT;
+        let closes = self.closes.load(Ordering::SeqCst);
+        let mut retries = Retries::bounded(&self.retry_config);
+        let mut attempt = 0u32;
+        let mut started = Instant::now();
+        self.take_runtime_error();
         let mut plan = None;
         if keep {
             let route = route.as_ref().expect("a route");
@@ -595,10 +680,14 @@ impl ClaudeProvider {
                     Err(ContinuationError::Raw(message)) => return Err(local(message)),
                     Ok(delivery) => {
                         let mut yielded = false;
-                        match self
+                        attempt += 1;
+                        let outcome = self
                             .continue_kept(&kept, delivery, route, &mut planned, timeout, co, &mut yielded)
-                            .await
-                        {
+                            .await;
+                        if let (Err(error), Some(said)) = (&outcome, self.take_runtime_error()) {
+                            self.audit_runtime_error(attempt, error, said, !yielded).await;
+                        }
+                        match outcome {
                             Ok(()) => return Ok(()),
                             Err(error)
                                 if error.is(ErrorKind::IncompleteStream)
@@ -625,7 +714,25 @@ impl ClaudeProvider {
             }
             plan = Some(planned);
         }
-        self.fresh(messages, tools, route.as_ref(), timeout, plan, co).await
+        loop {
+            attempt += 1;
+            let mut yielded = false;
+            let outcome =
+                self.fresh(messages, tools, route.as_ref(), timeout, plan.clone(), co, &mut yielded).await;
+            let Err(error) = outcome else { return outcome };
+            // Only a connection failure or a timeout Claude Code itself reported, before the
+            // caller saw anything, is tried again; nothing reached the caller, so nothing was
+            // saved. A process that exited or fell silent is not.
+            let Some(said) = self.take_runtime_error() else { return Err(error) };
+            retries.spent((self.attempt_time)(started.elapsed().as_secs_f64()));
+            let delay = if yielded { None } else { retries.wait_after(&error) };
+            self.audit_runtime_error(attempt, &error, said, delay.is_some()).await;
+            let Some(delay) = delay else { return Err(error) };
+            if !self.wait_to_retry(delay, closes).await {
+                return Err(cancelled());
+            }
+            started = Instant::now();
+        }
     }
 
     /// Serve the request in the kept process, a new prompt or the waiting call's
@@ -758,6 +865,10 @@ impl ClaudeProvider {
 
     /// Start a process from the saved transcript; keep it afterwards when `plan`
     /// says so.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     async fn fresh(
         &self,
         messages: &[Json],
@@ -766,6 +877,7 @@ impl ClaudeProvider {
         timeout: Duration,
         mut plan: Option<KeepPlan>,
         co: &Co<ProviderResult<ProviderStreamChunk>>,
+        yielded: &mut bool,
     ) -> ProviderResult<()> {
         let Some(executable) = find_runtime(&self.home) else {
             return Err(ProviderError::new(
@@ -831,6 +943,7 @@ impl ClaudeProvider {
                 &workspace,
                 &environment,
                 running,
+                yielded,
             )
             .await;
         if files.armed || files.connection.is_some() {
@@ -871,6 +984,7 @@ impl ClaudeProvider {
         workspace: &Path,
         environment: &[(OsString, OsString)],
         mut running: BTreeSet<String>,
+        yielded: &mut bool,
     ) -> ProviderResult<()> {
         let config = files.config.clone();
         let session_id = files.session_id.clone();
@@ -968,7 +1082,6 @@ impl ClaudeProvider {
             (Some(_), true) => text(KEPT_SESSION),
             (Some(_), false) => text(TRANSIENT_SESSION),
         };
-        let mut yielded = false;
         let outcome: ProviderResult<()> = async {
             self.audit(object(vec![
                 ("method", text("claude/native_step")),
@@ -1001,7 +1114,7 @@ impl ClaudeProvider {
             }))?;
             connection.write(&Json::Object(prepared.prompt.clone()))?;
             let session = Session { config: &config, session_id: &session_id, route };
-            self.run_events(&connection, &mut step, &session, Some(&prepared.prompt), timeout, plan.is_some(), None, co, &mut yielded)
+            self.run_events(&connection, &mut step, &session, Some(&prepared.prompt), timeout, plan.is_some(), None, co, yielded)
                 .await
         }
         .await;
@@ -1098,7 +1211,7 @@ impl ClaudeProvider {
             Err(Fault::Provider(error)) if error.is(ErrorKind::Connection) => {
                 Err(ProviderError::new(ErrorKind::IncompleteStream, error.message))
             }
-            Err(Fault::Provider(error)) => Err(error),
+            Err(Fault::Provider(error) | Fault::Reported(error)) => Err(error),
         }
     }
 
@@ -1139,6 +1252,8 @@ impl ClaudeProvider {
         // In Builder research a step may hold several model requests, Claude Code answering its
         // own WebSearch calls inside the step.
         let web = transcript::web_search(&step.tools);
+        // Claude Code's own waits to retry, shown until it goes on or the step ends.
+        let mut runtime_retries = RuntimeRetries::default();
         loop {
             let event = match deferred_call.take() {
                 Some(call) if native_state.completed => call,
@@ -1151,6 +1266,17 @@ impl ClaudeProvider {
             let whole = Json::Object(event.clone());
             let kind = event.get("type").and_then(Json::as_str);
             let parent = is_set(event.get("parent_tool_use_id"));
+            if kind == Some("system") && is_text(event.get("subtype"), "api_retry") {
+                // A 429 is the service asking to slow down; anything else may pass.
+                let reason = if event.get("error_status").and_then(Json::as_i64) == Some(429) {
+                    RetryReason::RateLimited
+                } else {
+                    RetryReason::Failed
+                };
+                runtime_retries.waiting(reason);
+                continue;
+            }
+            runtime_retries.went_on();
             match kind {
                 Some("control_request") => {
                     let request = get_or_empty(&whole, "request")?;
@@ -1502,7 +1628,11 @@ impl ClaudeProvider {
                         if failure.is(ErrorKind::TokenLimit) {
                             self.refuse_reported_window();
                         }
-                        return Err(failure.into());
+                        if failure.is(ErrorKind::Connection) || failure.is(ErrorKind::Timeout) {
+                            *self.runtime_error.lock().expect("runtime error") =
+                                Some(runtime_text(event.get("result"), event.get("errors")));
+                        }
+                        return Err(Fault::Reported(failure));
                     }
                     if is_set(event.get("permission_denials")) || !step.pending.is_empty() {
                         return Err(invalid(
@@ -1867,6 +1997,9 @@ impl Provider for ClaudeProvider {
 
     fn close(&self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
+            // A request waiting to retry ends instead of starting another process.
+            self.closes.fetch_add(1, Ordering::SeqCst);
+            self.closed.notify_waiters();
             let active = self.active.lock().expect("active connection").clone();
             if let Some(active) = active {
                 Self::close_owned(&active).await;
@@ -1933,10 +2066,62 @@ pub fn runtime_failure(event: &JsonMap) -> ProviderError {
             "This model is unavailable to the selected Claude account. Choose another model.",
         );
     }
+    // A status, when Claude Code gives one, says more than its words.
+    if status.is_none() {
+        if let Some(failure) = connection_failure(&text) {
+            return failure;
+        }
+    }
     ProviderError::new(
         ErrorKind::Provider,
         "Claude did not complete its response. Saved work is kept; no API fallback was started.",
     )
+}
+
+/// System error codes for a network or a server name that cannot be reached.
+const UNREACHABLE_CODES: [&str; 5] = ["enotfound", "eai_again", "enetunreach", "ehostunreach", "enetdown"];
+/// System error codes for a connection that failed or was cut.
+const CONNECTION_CODES: [&str; 5] = ["econnrefused", "econnreset", "etimedout", "epipe", "econnaborted"];
+/// Claude Code's own words for each, as it writes them in a failed result.
+const UNREACHABLE_PHRASES: [&str; 1] = ["can't reach the api server"];
+const CONNECTION_PHRASES: [&str; 3] = ["api error: connection error", "socket hang up", "fetch failed"];
+const TIMEOUT_PHRASES: [&str; 1] = ["request timed out"];
+
+/// A failed result's connection failure or timeout, from Claude Code's error codes and fixed
+/// phrases only (`text` lower-cased). The player reads Sylvia's own sentence.
+fn connection_failure(text: &str) -> Option<ProviderError> {
+    let text = text.replace('\u{2019}', "'");
+    let code = |codes: &[&str]| codes.iter().any(|code| has_word(&text, code));
+    let phrase = |phrases: &[&str]| phrases.iter().any(|phrase| text.contains(phrase));
+    let lost = "Claude couldn't reach its service. Saved work is kept.";
+    if code(&UNREACHABLE_CODES) || phrase(&UNREACHABLE_PHRASES) {
+        return Some(ProviderError { unreachable: true, ..ProviderError::connection(lost, None) });
+    }
+    if code(&CONNECTION_CODES) || phrase(&CONNECTION_PHRASES) {
+        return Some(ProviderError::connection(lost, None));
+    }
+    if phrase(&TIMEOUT_PHRASES) {
+        return Some(ProviderError::new(
+            ErrorKind::Timeout,
+            "Claude's request timed out. Saved work is kept.",
+        ));
+    }
+    None
+}
+
+/// Whether `word` stands in `text` on its own, not inside a longer name.
+fn has_word(text: &str, word: &str) -> bool {
+    let part = |c: char| c.is_alphanumeric() || c == '_';
+    text.match_indices(word).any(|(at, _)| {
+        !text[..at].chars().next_back().is_some_and(part)
+            && !text[at + word.len()..].chars().next().is_some_and(part)
+    })
+}
+
+/// What a failed result said, for the audit: its `result` and `errors`, scrubbed.
+fn runtime_text(result: Option<&Json>, errors: Option<&Json>) -> String {
+    let said: Vec<String> = [result, errors].into_iter().flatten().map(failure_words).collect();
+    crate::runtime_text::scrub(&said.join(" "))
 }
 
 /// The adapter's own refusals of a response, as audit codes.
@@ -2111,5 +2296,92 @@ pub fn reported_window(
             number.as_i64().filter(|value| (512..=10_000_000).contains(value))
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A failed result as Claude Code 2.1.346 ends a step, saying `said`, with `status`.
+    fn failed(said: &str, status: Json) -> JsonMap {
+        let event = serde_json::json!({
+            "type": "result",
+            "subtype": "success",
+            "is_error": true,
+            "api_error_status": status,
+            "result": said,
+        });
+        event.as_object().unwrap().clone()
+    }
+
+    fn kind_of(said: &str) -> (ErrorKind, bool) {
+        let error = runtime_failure(&failed(said, Json::Null));
+        (error.kind, error.unreachable)
+    }
+
+    #[test]
+    fn claude_codes_own_connection_failures_are_connection_errors() {
+        let unreachable = (ErrorKind::Connection, true);
+        let refused = (ErrorKind::Connection, false);
+        // As Claude Code 2.1.346 wrote them with no network, a refused port and a silent one.
+        assert_eq!(
+            kind_of("API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"),
+            unreachable
+        );
+        assert_eq!(
+            kind_of("API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)"),
+            refused
+        );
+        assert_eq!(
+            kind_of("Request timed out. If the API is slow to answer, or a proxy or gateway holds responses, set API_TIMEOUT_MS above 4000."),
+            (ErrorKind::Timeout, false)
+        );
+        assert_eq!(kind_of("API Error: Connection error."), refused);
+        assert_eq!(kind_of("API Error: Can\u{2019}t reach the API server"), unreachable);
+        assert_eq!(kind_of("API Error: socket hang up"), refused);
+        // The code in the `errors` list counts too.
+        let mut event = failed("API Error", Json::Null);
+        event.insert("errors".into(), serde_json::json!(["getaddrinfo EAI_AGAIN api.anthropic.com"]));
+        assert!(runtime_failure(&event).unreachable);
+        // The player reads Sylvia's sentence, never the runtime's.
+        let error = runtime_failure(&failed("API Error: (ENOTFOUND) secret-host.example", Json::Null));
+        assert_eq!(error.message, "Claude couldn't reach its service. Saved work is kept.");
+    }
+
+    #[test]
+    fn near_misses_stay_provider_errors() {
+        for said in [
+            "Claude did not finish (ENOTFOUNDATION)",
+            "the reconnection plan failed",
+            "a tool timed out",
+            "econnrefusedness",
+            "connection",
+            "",
+        ] {
+            assert_eq!(kind_of(said), (ErrorKind::Provider, false), "{said}");
+        }
+        // A status says more than the words: a server error with a code in its text is not a
+        // connection failure.
+        let error = runtime_failure(&failed("API Error: 500 upstream (ECONNRESET)", Json::from(500)));
+        assert_eq!(error.kind, ErrorKind::Provider);
+        // Sign-in and limits come first.
+        let error = runtime_failure(&failed("API Error: (ECONNRESET)", Json::from(401)));
+        assert_eq!(error.kind, ErrorKind::Authentication);
+        let error = runtime_failure(&failed("API Error: (ECONNRESET)", Json::from(429)));
+        assert_eq!(error.kind, ErrorKind::RateLimit);
+    }
+
+    #[test]
+    fn what_claude_code_said_is_scrubbed_for_the_audit() {
+        let mut event = failed(
+            "API Error: Can't reach https://user:pw@api.example.test/v1?key=abc (ENOTFOUND) for me@example.com",
+            Json::Null,
+        );
+        event.insert("errors".into(), serde_json::json!(["Bearer sk-ant-0123456789abcdefghij"]));
+        assert_eq!(
+            runtime_text(event.get("result"), event.get("errors")),
+            "API Error: Can't reach https://api.example.test/v1?<redacted> (ENOTFOUND) for <email> <redacted> <redacted>"
+        );
     }
 }

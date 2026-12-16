@@ -71,6 +71,7 @@ pub mod responses;
 pub mod retry;
 pub mod routes;
 pub mod runtime_process;
+pub mod runtime_text;
 mod sdk_models;
 pub mod speed;
 pub mod sse;
