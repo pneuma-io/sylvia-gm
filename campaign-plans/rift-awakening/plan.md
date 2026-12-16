@@ -67,7 +67,7 @@ Start with the PC waking in the clearing beside the selected Companions. Offer i
       ]
     },
     {
-      "fact": "A small pack of agitated Rift Wolves hunts the road toward Thornwall. They are local animals affected by the same disturbances that are straining the mill.",
+      "fact": "A small pack of agitated Rift Wolves hunts the road toward Thornwall. Only the hungriest is bold enough to come at travellers; the rest keep to the trees. They are local animals affected by the same disturbances that are straining the mill.",
       "id": "ra-wolves",
       "known_by": []
     },
@@ -263,7 +263,7 @@ Levels 1–4. Wake together, find shelter in Thornwall, and become involved in a
 
 Arrival. The PC and selected starting Companions wake in a clearing on the Verdant Margin's Thornwall road. They retain their selected identities and abilities but cannot remember arriving. Their starting equipment is whatever setup actually accepted. A weathered sign points to Thornwall; birds stop singing during a faint violet tremor. Let them talk, inspect the clearing and choose a direction before danger interrupts. Do not skip directly to a quest giver, invent a prior friendship or reveal the drug connection. Each Companion was transported independently unless their selected histories say otherwise.
 
-The road and the inn. Rift Wolves intercept the party once it takes the road toward town, before the gate is reached. Their violet eyes and agitation are the first visible Rift effect, not evidence that the party caused it. Resolve the fight or earned escape, then allow entry to Thornwall. Old Vesper offers the Fortress Inn's spare beds and a simple meal for the first night without imposing a debt grind. She explains the town, Riftborn, Rift-touched wildlife, the distant Returners and where to find ordinary help. She has beliefs, not the secret cosmology. Let the party settle, sleep and spend time together before the morning's central problem.
+The road and the inn. A lone Rift Wolf intercepts the party once it takes the road toward town, before the gate is reached, while the rest of its pack watches from the trees. Violet eyes and agitation are the first visible Rift effect, not evidence that the party caused it. Resolve the fight or earned escape, then allow entry to Thornwall. Old Vesper offers the Fortress Inn's spare beds and a simple meal for the first night without imposing a debt grind. She explains the town, Riftborn, Rift-touched wildlife, the distant Returners and where to find ordinary help. She has beliefs, not the secret cosmology. Let the party settle, sleep and spend time together before the morning's central problem.
 
 A town with room to live. The market, Forge Quarter, Warrens, fortress walls and inn are available throughout the act. Vesper is blunt and hospitable without becoming the party's servant. Stern, a visiting Returner patrol veteran, notices the wolves' unusual behavior but first helps the town. Seli, a Riftborn mill hand, knows the works and has been accused of sabotage. Nell Arven, the miller's SL-born apprentice, wants her trapped coworkers found. Hadran Vale, a grain factor working for House Voss, secretly bought cheap grain and sold regulator parts to a broker; he now profits from shortages. He fears exposure, not the apocalypse, and can surrender his records to save himself. Do not equate his actions with a guilty verdict on all of House Voss.
 
@@ -301,7 +301,7 @@ The mill pulse and Waystation dispatch are clues, not the full answer. Nobody at
 
 ### Prepared encounters
 
-1A — Road to Thornwall, level 1: Rift Wolves (SRD Wolf). They attack between clearing and town. Start with one against PC plus one Companion; increase only after checking the actual party. Hungry animals break off when injured and driven away. Objective: survive and reach refuge, not kill every wolf.
+1A — Road to Thornwall, level 1: one Rift Wolf (SRD Wolf), whatever the party's size. This is the campaign's first fight; a level-1 party played sensibly should finish it standing. The rest of the small pack stays in the trees, howling and watching; it never joins the fight, and no further wolves arrive. The wolf shows itself on the road about 60 feet ahead and stalks closer, so the party sees it and acts before the first bite. It bites whoever stands nearest and never mauls a fallen traveller while anyone else is still standing. When it is Bloodied, or the party drives it back with fire or noise, it breaks off and flees into the trees with the pack. Objective: survive and reach refuge, not kill every wolf.
 
 1B — Underroot rescue, level 2: root-touched vermin and wolves (SRD Giant Rat/Wolf). They have trapped workers in the occupied mill. Objective: get the people out and reach the regulator. Food, distraction or careful handling can avoid some animals.
 

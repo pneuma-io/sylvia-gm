@@ -14,7 +14,7 @@
   "campaigns": [
     {
       "id": "a-debt-in-iron",
-      "plan_content_sha256": "6c813ace96b8af2cb771294d75daba2de3b3aa81d2581e01d72e7b73c73cdc47",
+      "plan_content_sha256": "ed8d7d263c7c2975c1926909b61f1c28a7c550cdf313d916840830e3c690a38a",
       "bindings": {
         "campaign_setting": {
           "content_sha256": "c399c1189b8f7bb353a59e980bb11f10155bb62825e45647149553b76cc8e9aa",
@@ -258,7 +258,7 @@
     },
     {
       "id": "last-cart-through",
-      "plan_content_sha256": "00bad36ba5a2be0f5bf4051205ad186207743f68ad44a7d040d2b66885c7cf3b",
+      "plan_content_sha256": "8a8141bbf53b9475822db2b3d2be4fdf1cc014b202daa3d1b3edbf83e5a0b2cf",
       "bindings": {
         "campaign_setting": {
           "content_sha256": "1b6c07434bc2b7a56a0e250abff67a8c80de9884d82e92607533cbd0f7a48a22",
@@ -723,7 +723,7 @@
     },
     {
       "id": "the-cartographers-wake",
-      "plan_content_sha256": "860a2e72b775e2fa2d137063f82c613441357d05d81ee8eb900360d819438384",
+      "plan_content_sha256": "65773642b5c4218ca5574f101b8ff59d8377811b8d3a5fe4af680cd12cd660c4",
       "bindings": {
         "campaign_setting": {
           "content_sha256": "1b6c07434bc2b7a56a0e250abff67a8c80de9884d82e92607533cbd0f7a48a22",
@@ -1380,7 +1380,7 @@
     },
     {
       "id": "rift-awakening",
-      "plan_content_sha256": "f8384e24c426c77ece25437ccc71e453709d9665166b874d1a27c88ba3f753c1",
+      "plan_content_sha256": "b566dd72254ff6bf4760b6300bd35be06e310949bca71e1d0224fae60c7ee99a",
       "bindings": {
         "campaign_setting": {
           "content_sha256": "2841c1ab0e43e46bbcdb8cd2e62fa4870ae6cc27bb709e1f88f87a12eca38ee9",
