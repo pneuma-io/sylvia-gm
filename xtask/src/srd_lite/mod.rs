@@ -178,8 +178,18 @@ fn pin_bytes(root: &Path) -> Result<Vec<u8>> {
         bundled.bundled_srd_archive().map_err(|e| error(format!("SRD archive: {}", e.message())))?;
     let admitted =
         admit_package_archive(&archive).map_err(|e| error(format!("SRD archive: {}", e.message())))?;
-    validate_admitted_package_runtimes(&admitted)
-        .map_err(|e| error(format!("the bundled SRD fails its full validation: {}", e.message())))?;
+    validate_admitted_package_runtimes(&admitted).map_err(|e| {
+        // Each diagnostic on its own line: the summary alone does not say what to fix.
+        let details: String = e
+            .diagnostics()
+            .iter()
+            .map(|d| {
+                let at = d.path.as_deref().or(d.item_id.as_deref()).unwrap_or("");
+                format!("\n  {} [{}] {at}: {}", d.code, d.phase, d.message)
+            })
+            .collect();
+        error(format!("the bundled SRD fails its full validation: {}{details}", e.message()))
+    })?;
     Ok(SrdPin::of(&version, &archive).to_json().into_bytes())
 }
 

@@ -34625,8 +34625,8 @@ tools:
       costs_action: false
   award_srd_advancement:
     description: Record a Plan milestone or allocated XP award once for this character. Read the policy
-      and verify its trigger, timing and recipients first. Repeat for every eligible party member when
-      the policy awards the whole party. An award does not apply a level or resolve player choices.
+      and verify its trigger, timing and recipients first. When the policy awards the whole party, use
+      award_srd_party_advancement instead. An award does not apply a level or resolve player choices.
     pre_conditions:
     - condition: _character_id == _character_state_id
       error: Character profile and mechanical state must identify the same character.
@@ -34845,6 +34845,167 @@ tools:
       type: integer
       minimum: 0
       description: Allocated XP for this character; 0 for milestones.
+    - name: evidence
+      description: Played event satisfying the policy, including allocation.
+  qualify_srd_party_award_member:
+    effects:
+    - set:
+        field: _award_member_name
+        value: target_state.name
+    - set:
+        field: _award_member_awards
+        value: []
+    - set:
+        field: _award_member_awards
+        value: target_state.advancement_awards
+      condition: target_state.advancement_awards != null
+    - set:
+        field: _award_member_reason
+        value: null
+    - set:
+        field: _award_member_reason
+        value: '''already awarded'''
+      condition: award_id in _award_member_awards
+    - set:
+        field: _award_member_reason
+        value: '''not a party character'''
+      condition: target_state.creature_kind != 'character'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: award_id
+  award_srd_party_advancement:
+    description: Record one Plan milestone or allocated XP award for several party characters in one
+      call. Read the policy and verify its trigger, timing and recipients first, then name every eligible
+      party character in members; each receives this award_id and the same xp (0 for milestones). Members
+      who already received this award are left out and named on the card. Use this instead of separate
+      award_srd_advancement calls when the whole party earns the award; use award_srd_advancement for
+      each character when XP allocations differ. An award does not apply a level or resolve player choices.
+    pre_conditions:
+    - condition: combat.encounter_active != true
+      error: Finish combat before applying advancement.
+    - condition: policy != null and (policy.method == 'milestone' or policy.method == 'xp')
+      error: This campaign needs an advancement policy that permits level-ups.
+    effects:
+    - condition: policy.method == 'milestone'
+      on_true:
+      - set:
+          field: _party_award_known
+          value: false
+      - set:
+          field: _party_award_milestones
+          value: policy.milestones
+      - for_each:
+          collection: _party_award_milestones
+          as: _party_award_milestone
+          do:
+          - set:
+              field: _party_award_known
+              value: true
+            condition: _party_award_milestone.id == award_id
+      - require:
+          condition: _party_award_known == true
+          error: Award ID must identify a milestone in the retained Plan. Check input 'award_id'.
+      - require:
+          condition: xp == 0
+          error: Milestone campaigns do not award levelling XP. Check input 'xp'.
+      on_false:
+      - require:
+          condition: xp > 0
+          error: XP awards require a positive per-character allocation. Check input 'xp'.
+    - set:
+        field: _party_award_seen
+        value: []
+    - set:
+        field: _party_award_rows
+        value: []
+    - set:
+        field: _party_award_count
+        value: 0
+    - for_each:
+        collection: members
+        as: _party_award_member
+        do:
+        - require:
+            condition: _party_award_member not in _party_award_seen
+            error: Name each party member once.
+        - list_push:
+            list: _party_award_seen
+            value: _party_award_member
+        - call: qualify_srd_party_award_member
+          params:
+            target_state: '{_party_award_member}'
+            award_id: '{award_id}'
+          export_context:
+            _award_member_name: _award_member_name
+            _award_member_reason: _award_member_reason
+        - condition: _award_member_reason == null
+          on_true:
+          - call: award_srd_advancement
+            params:
+              character: '{_party_award_member}'
+              character_state: '{_party_award_member}'
+              award_id: '{award_id}'
+              xp: '{xp}'
+              evidence: '{evidence}'
+            export_context:
+              _party_award_earned: _earned
+          - set:
+              field: _party_award_count
+              value: _party_award_count + 1
+          - list_push:
+              list: _party_award_rows
+              value:
+                label: _award_member_name
+                value: '''Eligible through level '' + text(_party_award_earned)'
+          on_false:
+          - list_push:
+              list: _party_award_rows
+              value:
+                label: _award_member_name
+                value: '''Not awarded: '' + _award_member_reason'
+    - require:
+        condition: _party_award_count > 0
+        error: No one named can receive this award.
+    - log:
+        message: 'Advancement award {award_id} recorded for the party.'
+    narrative:
+      on_success: The party's award is recorded; earned level-ups still need their choices confirmed.
+      on_failure: The award was not recorded; existing state was preserved.
+    metadata:
+      category: advancement
+      model_behavior: optional
+      result_card:
+        version: 1
+        footprint: compact
+        title: Advancement earned
+        summary:
+        - label: Party members
+          value:
+            path: context._party_award_count
+        - label: XP each
+          value:
+            path: parameters.xp
+          omit_zero: true
+        details_label: Party
+        details:
+          path: context._party_award_rows
+    parameters:
+    - param_policy_ba7ffd01a64e74dc
+    - name: members
+      type: entity_id_list
+      resolve: entity_list
+      min_items: 1
+      max_items: 12
+      description: Every party character who earns this award, by entity ID.
+    - name: award_id
+      description: Stable milestone ID, or unique XP event ID.
+    - name: xp
+      type: integer
+      minimum: 0
+      description: Allocated XP for each named character; 0 for milestones.
     - name: evidence
       description: Played event satisfying the policy, including allocation.
   level_up_srd_character:
@@ -40424,7 +40585,170 @@ tools:
       and any known save modifiers. This does not automate unencoded traits or an entire stat block. After success, start the intended encounter
       with this ID and the admitted party IDs before narrating its result. For spellcasters, copy the
       listed spells, casting statistics and per-day uses from the source. Zero uses_per_day means at will.
-      Do not infer spell slots or cantrip scaling from Challenge Rating.
+      Do not infer spell slots or cantrip scaling from Challenge Rating. Prepare several individuals of
+      the same stat block (three bandits, two wolves) in one call, naming all but the first in
+      more_individuals, each with its own ID and name.
+    pre_conditions:
+    - condition: combat.encounter_active != true and combat.turn_active != true
+      error: Prepare new creatures before starting combat; existing encounter state must not be replaced.
+    - condition: len(spells) == 0 or (spellcasting_ability != null and spellcasting_modifier != null and
+        spell_attack_bonus != null and spell_save_dc != null and constitution_save != null)
+      error: A spellcasting creature requires its casting ability, modifier, spell attack bonus, save
+        DC and Constitution saving-throw modifier.
+    effects:
+    - call: prepare_srd_creature_individual
+      params:
+        spell_component_exemptions: '{spell_component_exemptions}'
+        multiattack: '{multiattack}'
+        creature_id: '{creature_id}'
+        name: '{name}'
+        source: '{source}'
+        armor_class: '{armor_class}'
+        creature_type: '{creature_type}'
+        hit_points: '{hit_points}'
+        speed: '{speed}'
+        size_rank: '{size_rank}'
+        initiative_modifier: '{initiative_modifier}'
+        proficiency_bonus: '{proficiency_bonus}'
+        challenge_rating_eighths: '{challenge_rating_eighths}'
+        damage_immunities: '{damage_immunities}'
+        damage_resistances: '{damage_resistances}'
+        damage_vulnerabilities: '{damage_vulnerabilities}'
+        strength_save: '{strength_save}'
+        dexterity_save: '{dexterity_save}'
+        constitution_save: '{constitution_save}'
+        intelligence_save: '{intelligence_save}'
+        wisdom_save: '{wisdom_save}'
+        charisma_save: '{charisma_save}'
+        melee_reach: '{melee_reach}'
+        spellcasting_ability: '{spellcasting_ability}'
+        spellcasting_modifier: '{spellcasting_modifier}'
+        spell_attack_bonus: '{spell_attack_bonus}'
+        spell_save_dc: '{spell_save_dc}'
+        cantrip_scaling_level: '{cantrip_scaling_level}'
+        spells: '{spells}'
+        inventory: '{inventory}'
+        spell_materials: '{spell_materials}'
+        equipment: '{equipment}'
+        skill_checks: '{skill_checks}'
+        strength_score: '{strength_score}'
+        dexterity_score: '{dexterity_score}'
+        constitution_score: '{constitution_score}'
+        intelligence_score: '{intelligence_score}'
+        wisdom_score: '{wisdom_score}'
+        charisma_score: '{charisma_score}'
+        flying_speed: '{flying_speed}'
+        bonus_actions: '{bonus_actions}'
+        skill_proficiencies: '{skill_proficiencies}'
+        saving_throw_proficiencies: '{saving_throw_proficiencies}'
+        native_hit_dice_count: '{native_hit_dice_count}'
+        native_hit_die_size: '{native_hit_die_size}'
+    - for_each:
+        collection: more_individuals
+        as: _more_individual
+        do:
+        - call: prepare_srd_creature_individual
+          params:
+            spell_component_exemptions: '{spell_component_exemptions}'
+            multiattack: '{multiattack}'
+            creature_id: '{_more_individual.creature_id}'
+            name: '{_more_individual.name}'
+            source: '{source}'
+            armor_class: '{armor_class}'
+            creature_type: '{creature_type}'
+            hit_points: '{hit_points}'
+            speed: '{speed}'
+            size_rank: '{size_rank}'
+            initiative_modifier: '{initiative_modifier}'
+            proficiency_bonus: '{proficiency_bonus}'
+            challenge_rating_eighths: '{challenge_rating_eighths}'
+            damage_immunities: '{damage_immunities}'
+            damage_resistances: '{damage_resistances}'
+            damage_vulnerabilities: '{damage_vulnerabilities}'
+            strength_save: '{strength_save}'
+            dexterity_save: '{dexterity_save}'
+            constitution_save: '{constitution_save}'
+            intelligence_save: '{intelligence_save}'
+            wisdom_save: '{wisdom_save}'
+            charisma_save: '{charisma_save}'
+            melee_reach: '{melee_reach}'
+            spellcasting_ability: '{spellcasting_ability}'
+            spellcasting_modifier: '{spellcasting_modifier}'
+            spell_attack_bonus: '{spell_attack_bonus}'
+            spell_save_dc: '{spell_save_dc}'
+            cantrip_scaling_level: '{cantrip_scaling_level}'
+            spells: '{spells}'
+            inventory: '{inventory}'
+            spell_materials: '{spell_materials}'
+            equipment: '{equipment}'
+            skill_checks: '{skill_checks}'
+            strength_score: '{strength_score}'
+            dexterity_score: '{dexterity_score}'
+            constitution_score: '{constitution_score}'
+            intelligence_score: '{intelligence_score}'
+            wisdom_score: '{wisdom_score}'
+            charisma_score: '{charisma_score}'
+            flying_speed: '{flying_speed}'
+            bonus_actions: '{bonus_actions}'
+            skill_proficiencies: '{skill_proficiencies}'
+            saving_throw_proficiencies: '{saving_throw_proficiencies}'
+            native_hit_dice_count: '{native_hit_dice_count}'
+            native_hit_die_size: '{native_hit_die_size}'
+    narrative:
+      on_success: The creature is prepared. Use its stable ID for the intended encounter.
+      on_failure: The creature was not prepared; existing state was preserved.
+    metadata:
+      category: combat
+      model_behavior: optional
+      activity_label: Prepare creatures
+    parameters:
+    - param_srd_creature_spell_component_exemptions
+    - param_srd_creature_multiattack
+    - param_srd_creature_creature_id
+    - param_srd_creature_name
+    - param_srd_creature_source
+    - param_srd_creature_armor_class
+    - param_srd_creature_creature_type
+    - param_srd_creature_hit_points
+    - param_srd_creature_speed
+    - param_srd_creature_size_rank
+    - param_srd_creature_initiative_modifier
+    - param_srd_creature_proficiency_bonus
+    - param_srd_creature_challenge_rating_eighths
+    - param_srd_creature_damage_immunities
+    - param_srd_creature_damage_resistances
+    - param_srd_creature_damage_vulnerabilities
+    - param_srd_creature_strength_save
+    - param_srd_creature_dexterity_save
+    - param_srd_creature_constitution_save
+    - param_srd_creature_intelligence_save
+    - param_srd_creature_wisdom_save
+    - param_srd_creature_charisma_save
+    - param_srd_creature_melee_reach
+    - param_srd_creature_spellcasting_ability
+    - param_srd_creature_spellcasting_modifier
+    - param_srd_creature_spell_attack_bonus
+    - param_srd_creature_spell_save_dc
+    - param_srd_creature_cantrip_scaling_level
+    - param_srd_creature_spells
+    - param_srd_creature_inventory
+    - param_srd_creature_spell_materials
+    - param_srd_creature_equipment
+    - param_srd_creature_skill_checks
+    - param_srd_creature_strength_score
+    - param_srd_creature_dexterity_score
+    - param_srd_creature_constitution_score
+    - param_srd_creature_intelligence_score
+    - param_srd_creature_wisdom_score
+    - param_srd_creature_charisma_score
+    - param_srd_creature_flying_speed
+    - param_srd_creature_bonus_actions
+    - param_srd_creature_skill_proficiencies
+    - param_srd_creature_saving_throw_proficiencies
+    - param_srd_creature_native_hit_dice_count
+    - param_srd_creature_native_hit_die_size
+    - param_srd_creature_more_individuals
+  prepare_srd_creature_individual:
     pre_conditions:
     - condition: combat.encounter_active != true and combat.turn_active != true
       error: Prepare new creatures before starting combat; existing encounter state must not be replaced.
@@ -40707,593 +41031,55 @@ tools:
       - set:
           field: creature_id.resource_maxima.hit_die
           value: native_hit_dice_count
-    narrative:
-      on_success: The creature is prepared. Use its stable ID for the intended encounter.
-      on_failure: The creature was not prepared; existing state was preserved.
     metadata:
-      category: combat
-      model_behavior: optional
-      activity_label: Prepare creatures
+      category: internal
+      visible_to_player: false
     parameters:
-    - name: spell_component_exemptions
-      type: array
-      required: false
-      default: []
-      items:
-        type: string
-        enum:
-        - verbal
-        - somatic
-        - material
-      unique_items: true
-      max_items: 3
-      description: Copy only components explicitly waived by this creature stat block. Empty means normal
-        spell components are required; do not infer a waiver from slot-free casting.
-    - name: multiattack
-      type: array
-      required: false
-      default: []
-      max_items: 8
-      description: Optional pure-attack Multiattack routine from the read stat block or explicit recorded
-        adaptation. Each attack name is unique, at most 120 characters, and names one component with its
-        permitted count. This does not encode spell substitutions or other non-attack effects.
-      items:
-        type: object
-        additionalProperties: false
-        required:
-        - attack
-        - count
-        properties:
-          attack:
-            type: string
-            minLength: 1
-          count:
-            type: integer
-            minimum: 1
-            maximum: 10
-    - name: creature_id
-      description: 'Stable unique ID for this individual creature, at most 128 letters/digits or . _ :
-        -. Reuse it later; never use a Player Character or Companion ID.'
-    - name: name
-      description: Creature display name, 1 to 120 characters.
-    - name: source
-      description: '1 to 1000 characters: identify the read Plan/Setting/stat-block reference and explicitly
-        explain any GM-adjudicated adaptation or missing statistics.'
-    - name: armor_class
-      type: integer
-      description: AC from the source or explicit GM adjudication.
-      minimum: 1
-      maximum: 40
-    - name: creature_type
-      type: enum
-      required: false
-      enum_values:
-      - aberration
-      - beast
-      - celestial
-      - construct
-      - dragon
-      - elemental
-      - fey
-      - fiend
-      - giant
-      - humanoid
-      - monstrosity
-      - ooze
-      - plant
-      - undead
-      description: Creature type from the selected stat block. Omit when unknown; type-qualified spell
-        effects cannot infer it.
-    - name: hit_points
-      type: integer
-      description: Current and maximum HP for this newly introduced, unwounded creature. Never prepare
-        an existing wounded creature again.
-      minimum: 1
-      maximum: 10000
-    - name: speed
-      type: integer
-      description: Walking speed in feet from the source or explicit GM adjudication.
-      minimum: 0
-      maximum: 1000
-    - name: size_rank
-      type: integer
-      description: 'Size from the source or recorded adjudication: Tiny 0, Small 1, Medium 2, Large 3,
-        Huge 4, Gargantuan 5.'
-      minimum: 0
-      maximum: 5
-    - name: initiative_modifier
-      type: integer
-      description: Signed Initiative modifier from the source or explicit GM adjudication.
-      minimum: -10
-      maximum: 20
-    - name: proficiency_bonus
-      type: integer
-      minimum: 2
-      maximum: 9
-      required: false
-      description: Actual stat-block Proficiency Bonus when a spell-created creature inherits it.
-    - name: challenge_rating_eighths
-      type: integer
-      minimum: 0
-      maximum: 240
-      required: false
-      description: The stat block's Challenge Rating multiplied by eight. Omit when unknown; transformation
-        eligibility then cannot be asserted from this creature state.
-    - name: damage_immunities
-      type: array
-      required: false
-      default: []
-      items:
-        type: string
-        enum:
-        - acid
-        - bludgeoning
-        - cold
-        - fire
-        - force
-        - lightning
-        - necrotic
-        - piercing
-        - poison
-        - psychic
-        - radiant
-        - slashing
-        - thunder
-      unique_items: true
-      max_items: 13
-      description: Copy all damage immunities from the source; an omitted list means none.
-    - name: damage_resistances
-      type: array
-      required: false
-      default: []
-      items:
-        type: string
-        enum:
-        - acid
-        - bludgeoning
-        - cold
-        - fire
-        - force
-        - lightning
-        - necrotic
-        - piercing
-        - poison
-        - psychic
-        - radiant
-        - slashing
-        - thunder
-      unique_items: true
-      max_items: 13
-      description: Copy all damage resistances from the source; an omitted list means none.
-    - name: damage_vulnerabilities
-      type: array
-      required: false
-      default: []
-      items:
-        type: string
-        enum:
-        - acid
-        - bludgeoning
-        - cold
-        - fire
-        - force
-        - lightning
-        - necrotic
-        - piercing
-        - poison
-        - psychic
-        - radiant
-        - slashing
-        - thunder
-      unique_items: true
-      max_items: 13
-      description: Copy all damage vulnerabilities from the source; an omitted list means none.
-    - name: strength_save
-      type: integer
-      required: false
-      minimum: -10
-      maximum: 30
-      description: Optional signed strength saving-throw modifier. Supply the source value or explicitly
-        adjudicate it; omission does not establish a zero modifier.
-    - name: dexterity_save
-      type: integer
-      required: false
-      minimum: -10
-      maximum: 30
-      description: Optional signed dexterity saving-throw modifier. Supply the source value or explicitly
-        adjudicate it; omission does not establish a zero modifier.
-    - name: constitution_save
-      type: integer
-      required: false
-      minimum: -10
-      maximum: 30
-      description: Optional signed constitution saving-throw modifier. Supply the source value or explicitly
-        adjudicate it; omission does not establish a zero modifier.
-    - name: intelligence_save
-      type: integer
-      required: false
-      minimum: -10
-      maximum: 30
-      description: Optional signed intelligence saving-throw modifier. Supply the source value or explicitly
-        adjudicate it; omission does not establish a zero modifier.
-    - name: wisdom_save
-      type: integer
-      required: false
-      minimum: -10
-      maximum: 30
-      description: Optional signed wisdom saving-throw modifier. Supply the source value or explicitly
-        adjudicate it; omission does not establish a zero modifier.
-    - name: charisma_save
-      type: integer
-      required: false
-      minimum: -10
-      maximum: 30
-      description: Optional signed charisma saving-throw modifier. Supply the source value or explicitly
-        adjudicate it; omission does not establish a zero modifier.
-    - name: melee_reach
-      type: integer
-      required: false
-      default: 5
-      minimum: 0
-      maximum: 100
-    - name: spellcasting_ability
-      type: enum
-      required: false
-      enum_values:
-      - intelligence
-      - wisdom
-      - charisma
-    - name: spellcasting_modifier
-      type: integer
-      required: false
-      minimum: -5
-      maximum: 10
-    - name: spell_attack_bonus
-      type: integer
-      required: false
-      minimum: -5
-      maximum: 30
-    - name: spell_save_dc
-      type: integer
-      required: false
-      minimum: 1
-      maximum: 30
-    - name: cantrip_scaling_level
-      type: integer
-      required: false
-      default: 1
-      minimum: 1
-      maximum: 20
-      description: Default 1. Supply another level only when the stat block explicitly grants scaled cantrips;
-        never substitute Challenge Rating.
-    - name: spells
-      type: array
-      required: false
-      default: []
-      max_items: 100
-      items:
-        type: object
-        additionalProperties: false
-        required:
-        - spell
-        - uses_per_day
-        properties:
-          spell:
-            type: string
-          uses_per_day:
-            type: integer
-            minimum: 0
-            maximum: 100
-          casting_level:
-            type: integer
-            minimum: 0
-            maximum: 9
-      description: Executable spells from the stat block. Each has its own X/day pool; 0 means at will.
-        Omit casting_level for its lowest level. Set it only for an explicit stat-block exception; shared
-        pools and other restrictions are not encoded by this list.
-    - name: inventory
-      type: array
-      required: false
-      default: []
-      items:
-        type: string
-      unique_items: true
-    - name: spell_materials
-      type: array
-      required: false
-      default: []
-      items:
-        type: object
-        properties:
-          id:
-            type: string
-          inventory_item:
-            type: string
-            minLength: 1
-          kind:
-            type: string
-            enum:
-            - specific
-            - component_pouch
-            - arcane_focus
-            - druidic_focus
-            - holy_symbol
-            - musical_instrument
-          components:
-            type: array
-            items:
-              type: string
-              minLength: 1
-            uniqueItems: true
-          quantity:
-            type: integer
-            minimum: 0
-            maximum: 1000000
-          value_cp:
-            type: integer
-            minimum: 0
-            maximum: 1000000000
-        required:
-        - id
-        - inventory_item
-        - kind
-        - components
-        - quantity
-        - value_cp
-        additionalProperties: false
-      max_items: 128
-    - name: equipment
-      type: array
-      required: false
-      default: []
-      max_items: 1
-      description: Optional one equipment profile from the stat block or recorded GM adaptation. Record
-        base speeds before armor, AC without worn gear (including natural defenses), Strength/Dexterity,
-        armor training, and zero or one carried item in armor/shield. Supplied final AC and walking Speed
-        must agree. Omit only when gear changes are not needed.
-      items:
-        type: object
-        properties:
-          speed:
-            type: integer
-            minimum: 0
-            maximum: 1000
-          climb_speed:
-            type: integer
-            minimum: 0
-            maximum: 1000
-          swim_speed:
-            type: integer
-            minimum: 0
-            maximum: 1000
-          strength:
-            type: integer
-            minimum: 1
-            maximum: 30
-          dexterity:
-            type: integer
-            minimum: 1
-            maximum: 30
-          unarmored_ac:
-            type: integer
-            minimum: 1
-            maximum: 40
-          armor_training:
-            type: array
-            uniqueItems: true
-            items:
-              type: string
-              enum:
-              - light
-              - medium
-              - heavy
-              - shield
-          armor:
-            type: array
-            items:
-              type: object
-              properties:
-                inventory_item:
-                  type: string
-                  minLength: 1
-                armor_type:
-                  type: string
-                  enum:
-                  - padded_armor
-                  - leather_armor
-                  - studded_leather_armor
-                  - hide_armor
-                  - chain_shirt
-                  - scale_mail
-                  - breastplate
-                  - half_plate_armor
-                  - ring_mail
-                  - chain_mail
-                  - splint_armor
-                  - plate_armor
-                magic_bonus:
-                  type: integer
-                  minimum: 0
-                  maximum: 3
-              required:
-              - inventory_item
-              - armor_type
-              - magic_bonus
-              additionalProperties: false
-          shield:
-            type: array
-            items:
-              type: object
-              properties:
-                inventory_item:
-                  type: string
-                  minLength: 1
-                armor_type:
-                  type: string
-                  enum:
-                  - shield
-                magic_bonus:
-                  type: integer
-                  minimum: 0
-                  maximum: 3
-              required:
-              - inventory_item
-              - armor_type
-              - magic_bonus
-              additionalProperties: false
-        required:
-        - speed
-        - climb_speed
-        - swim_speed
-        - strength
-        - dexterity
-        - unarmored_ac
-        - armor_training
-        - armor
-        - shield
-        additionalProperties: false
-    - name: skill_checks
-      type: array
-      required: false
-      default: []
-      max_items: 18
-      items:
-        type: object
-        additionalProperties: false
-        required:
-        - skill
-        - modifier
-        properties:
-          skill:
-            type: string
-            enum:
-            - acrobatics
-            - animal_handling
-            - arcana
-            - athletics
-            - deception
-            - history
-            - insight
-            - intimidation
-            - investigation
-            - medicine
-            - nature
-            - perception
-            - performance
-            - persuasion
-            - religion
-            - sleight_of_hand
-            - stealth
-            - survival
-          modifier:
-            type: integer
-            minimum: -10
-            maximum: 30
-      description: Actual total NPC skill-check modifiers from the selected stat block. For an unlisted
-        skill use its actual ability modifier. Omitted skills remain unknown; never guess them from saving
-        throws.
-    - name: strength_score
-      type: integer
-      required: false
-      minimum: 1
-      maximum: 30
-    - name: dexterity_score
-      type: integer
-      required: false
-      minimum: 1
-      maximum: 30
-    - name: constitution_score
-      type: integer
-      required: false
-      minimum: 1
-      maximum: 30
-    - name: intelligence_score
-      type: integer
-      required: false
-      minimum: 1
-      maximum: 30
-    - name: wisdom_score
-      type: integer
-      required: false
-      minimum: 1
-      maximum: 30
-    - name: charisma_score
-      type: integer
-      required: false
-      minimum: 1
-      maximum: 30
-    - name: flying_speed
-      type: integer
-      required: false
-      default: 0
-      minimum: 0
-      maximum: 1000
-      description: Copy actual native Flying Speed from the source; zero if none.
-    - name: bonus_actions
-      type: array
-      required: false
-      items:
-        type: string
-        minLength: 1
-      unique_items: true
-      max_items: 12
-      description: 'The Bonus Actions the stat block lists, one short name each, spent with spend_srd_bonus_action.
-        Give dash, disengage or hide for one that lets the creature take that action as a Bonus Action (Nimble
-        Escape gives disengage and hide). Omit when it lists none.'
-    - name: skill_proficiencies
-      type: array
-      required: false
-      items:
-        type: string
-        enum:
-        - athletics
-        - acrobatics
-        - sleight_of_hand
-        - stealth
-        - arcana
-        - history
-        - investigation
-        - nature
-        - religion
-        - animal_handling
-        - insight
-        - medicine
-        - perception
-        - survival
-        - deception
-        - intimidation
-        - performance
-        - persuasion
-      unique_items: true
-      max_items: 18
-      description: Copy the explicit complete proficiency list from the source. Omission leaves training
-        unknown; an empty list explicitly records none.
-    - name: saving_throw_proficiencies
-      type: array
-      required: false
-      items:
-        type: string
-        enum:
-        - strength
-        - dexterity
-        - constitution
-        - intelligence
-        - wisdom
-        - charisma
-      unique_items: true
-      max_items: 6
-      description: Copy the explicit complete proficiency list from the source. Omission leaves training
-        unknown; an empty list explicitly records none.
-    - name: native_hit_dice_count
-      type: integer
-      required: false
-      minimum: 1
-      maximum: 1000
-    - name: native_hit_die_size
-      type: integer
-      required: false
-      minimum: 4
-      maximum: 20
+    - param_srd_creature_spell_component_exemptions
+    - param_srd_creature_multiattack
+    - param_srd_creature_creature_id
+    - param_srd_creature_name
+    - param_srd_creature_source
+    - param_srd_creature_armor_class
+    - param_srd_creature_creature_type
+    - param_srd_creature_hit_points
+    - param_srd_creature_speed
+    - param_srd_creature_size_rank
+    - param_srd_creature_initiative_modifier
+    - param_srd_creature_proficiency_bonus
+    - param_srd_creature_challenge_rating_eighths
+    - param_srd_creature_damage_immunities
+    - param_srd_creature_damage_resistances
+    - param_srd_creature_damage_vulnerabilities
+    - param_srd_creature_strength_save
+    - param_srd_creature_dexterity_save
+    - param_srd_creature_constitution_save
+    - param_srd_creature_intelligence_save
+    - param_srd_creature_wisdom_save
+    - param_srd_creature_charisma_save
+    - param_srd_creature_melee_reach
+    - param_srd_creature_spellcasting_ability
+    - param_srd_creature_spellcasting_modifier
+    - param_srd_creature_spell_attack_bonus
+    - param_srd_creature_spell_save_dc
+    - param_srd_creature_cantrip_scaling_level
+    - param_srd_creature_spells
+    - param_srd_creature_inventory
+    - param_srd_creature_spell_materials
+    - param_srd_creature_equipment
+    - param_srd_creature_skill_checks
+    - param_srd_creature_strength_score
+    - param_srd_creature_dexterity_score
+    - param_srd_creature_constitution_score
+    - param_srd_creature_intelligence_score
+    - param_srd_creature_wisdom_score
+    - param_srd_creature_charisma_score
+    - param_srd_creature_flying_speed
+    - param_srd_creature_bonus_actions
+    - param_srd_creature_skill_proficiencies
+    - param_srd_creature_saving_throw_proficiencies
+    - param_srd_creature_native_hit_dice_count
+    - param_srd_creature_native_hit_die_size
   update_srd_carried_inventory:
     description: Apply ordinary carried-equipment and coin bookkeeping through update_campaign_file.
     effects:
@@ -381003,3 +380789,648 @@ parameter_declarations:
   param_zombie_state_2de9b19ce1b602a1:
     name: zombie_state
     resolve: entity
+  param_srd_creature_spell_component_exemptions:
+    name: spell_component_exemptions
+    type: array
+    required: false
+    default: []
+    items:
+      type: string
+      enum:
+      - verbal
+      - somatic
+      - material
+    unique_items: true
+    max_items: 3
+    description: Copy only components explicitly waived by this creature stat block. Empty means normal
+      spell components are required; do not infer a waiver from slot-free casting.
+  param_srd_creature_multiattack:
+    name: multiattack
+    type: array
+    required: false
+    default: []
+    max_items: 8
+    description: Optional pure-attack Multiattack routine from the read stat block or explicit recorded
+      adaptation. Each attack name is unique, at most 120 characters, and names one component with its
+      permitted count. This does not encode spell substitutions or other non-attack effects.
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - attack
+      - count
+      properties:
+        attack:
+          type: string
+          minLength: 1
+        count:
+          type: integer
+          minimum: 1
+          maximum: 10
+  param_srd_creature_creature_id:
+    name: creature_id
+    description: 'Stable unique ID for this individual creature, at most 128 letters/digits or . _ :
+      -. Reuse it later; never use a Player Character or Companion ID.'
+  param_srd_creature_name:
+    name: name
+    description: Creature display name, 1 to 120 characters.
+  param_srd_creature_source:
+    name: source
+    description: '1 to 1000 characters: identify the read Plan/Setting/stat-block reference and explicitly
+      explain any GM-adjudicated adaptation or missing statistics.'
+  param_srd_creature_armor_class:
+    name: armor_class
+    type: integer
+    description: AC from the source or explicit GM adjudication.
+    minimum: 1
+    maximum: 40
+  param_srd_creature_creature_type:
+    name: creature_type
+    type: enum
+    required: false
+    enum_values:
+    - aberration
+    - beast
+    - celestial
+    - construct
+    - dragon
+    - elemental
+    - fey
+    - fiend
+    - giant
+    - humanoid
+    - monstrosity
+    - ooze
+    - plant
+    - undead
+    description: Creature type from the selected stat block. Omit when unknown; type-qualified spell
+      effects cannot infer it.
+  param_srd_creature_hit_points:
+    name: hit_points
+    type: integer
+    description: Current and maximum HP for this newly introduced, unwounded creature. Never prepare
+      an existing wounded creature again.
+    minimum: 1
+    maximum: 10000
+  param_srd_creature_speed:
+    name: speed
+    type: integer
+    description: Walking speed in feet from the source or explicit GM adjudication.
+    minimum: 0
+    maximum: 1000
+  param_srd_creature_size_rank:
+    name: size_rank
+    type: integer
+    description: 'Size from the source or recorded adjudication: Tiny 0, Small 1, Medium 2, Large 3,
+      Huge 4, Gargantuan 5.'
+    minimum: 0
+    maximum: 5
+  param_srd_creature_initiative_modifier:
+    name: initiative_modifier
+    type: integer
+    description: Signed Initiative modifier from the source or explicit GM adjudication.
+    minimum: -10
+    maximum: 20
+  param_srd_creature_proficiency_bonus:
+    name: proficiency_bonus
+    type: integer
+    minimum: 2
+    maximum: 9
+    required: false
+    description: Actual stat-block Proficiency Bonus when a spell-created creature inherits it.
+  param_srd_creature_challenge_rating_eighths:
+    name: challenge_rating_eighths
+    type: integer
+    minimum: 0
+    maximum: 240
+    required: false
+    description: The stat block's Challenge Rating multiplied by eight. Omit when unknown; transformation
+      eligibility then cannot be asserted from this creature state.
+  param_srd_creature_damage_immunities:
+    name: damage_immunities
+    type: array
+    required: false
+    default: []
+    items:
+      type: string
+      enum:
+      - acid
+      - bludgeoning
+      - cold
+      - fire
+      - force
+      - lightning
+      - necrotic
+      - piercing
+      - poison
+      - psychic
+      - radiant
+      - slashing
+      - thunder
+    unique_items: true
+    max_items: 13
+    description: Copy all damage immunities from the source; an omitted list means none.
+  param_srd_creature_damage_resistances:
+    name: damage_resistances
+    type: array
+    required: false
+    default: []
+    items:
+      type: string
+      enum:
+      - acid
+      - bludgeoning
+      - cold
+      - fire
+      - force
+      - lightning
+      - necrotic
+      - piercing
+      - poison
+      - psychic
+      - radiant
+      - slashing
+      - thunder
+    unique_items: true
+    max_items: 13
+    description: Copy all damage resistances from the source; an omitted list means none.
+  param_srd_creature_damage_vulnerabilities:
+    name: damage_vulnerabilities
+    type: array
+    required: false
+    default: []
+    items:
+      type: string
+      enum:
+      - acid
+      - bludgeoning
+      - cold
+      - fire
+      - force
+      - lightning
+      - necrotic
+      - piercing
+      - poison
+      - psychic
+      - radiant
+      - slashing
+      - thunder
+    unique_items: true
+    max_items: 13
+    description: Copy all damage vulnerabilities from the source; an omitted list means none.
+  param_srd_creature_strength_save:
+    name: strength_save
+    type: integer
+    required: false
+    minimum: -10
+    maximum: 30
+    description: Optional signed strength saving-throw modifier. Supply the source value or explicitly
+      adjudicate it; omission does not establish a zero modifier.
+  param_srd_creature_dexterity_save:
+    name: dexterity_save
+    type: integer
+    required: false
+    minimum: -10
+    maximum: 30
+    description: Optional signed dexterity saving-throw modifier. Supply the source value or explicitly
+      adjudicate it; omission does not establish a zero modifier.
+  param_srd_creature_constitution_save:
+    name: constitution_save
+    type: integer
+    required: false
+    minimum: -10
+    maximum: 30
+    description: Optional signed constitution saving-throw modifier. Supply the source value or explicitly
+      adjudicate it; omission does not establish a zero modifier.
+  param_srd_creature_intelligence_save:
+    name: intelligence_save
+    type: integer
+    required: false
+    minimum: -10
+    maximum: 30
+    description: Optional signed intelligence saving-throw modifier. Supply the source value or explicitly
+      adjudicate it; omission does not establish a zero modifier.
+  param_srd_creature_wisdom_save:
+    name: wisdom_save
+    type: integer
+    required: false
+    minimum: -10
+    maximum: 30
+    description: Optional signed wisdom saving-throw modifier. Supply the source value or explicitly
+      adjudicate it; omission does not establish a zero modifier.
+  param_srd_creature_charisma_save:
+    name: charisma_save
+    type: integer
+    required: false
+    minimum: -10
+    maximum: 30
+    description: Optional signed charisma saving-throw modifier. Supply the source value or explicitly
+      adjudicate it; omission does not establish a zero modifier.
+  param_srd_creature_melee_reach:
+    name: melee_reach
+    type: integer
+    required: false
+    default: 5
+    minimum: 0
+    maximum: 100
+  param_srd_creature_spellcasting_ability:
+    name: spellcasting_ability
+    type: enum
+    required: false
+    enum_values:
+    - intelligence
+    - wisdom
+    - charisma
+  param_srd_creature_spellcasting_modifier:
+    name: spellcasting_modifier
+    type: integer
+    required: false
+    minimum: -5
+    maximum: 10
+  param_srd_creature_spell_attack_bonus:
+    name: spell_attack_bonus
+    type: integer
+    required: false
+    minimum: -5
+    maximum: 30
+  param_srd_creature_spell_save_dc:
+    name: spell_save_dc
+    type: integer
+    required: false
+    minimum: 1
+    maximum: 30
+  param_srd_creature_cantrip_scaling_level:
+    name: cantrip_scaling_level
+    type: integer
+    required: false
+    default: 1
+    minimum: 1
+    maximum: 20
+    description: Default 1. Supply another level only when the stat block explicitly grants scaled cantrips;
+      never substitute Challenge Rating.
+  param_srd_creature_spells:
+    name: spells
+    type: array
+    required: false
+    default: []
+    max_items: 100
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - spell
+      - uses_per_day
+      properties:
+        spell:
+          type: string
+        uses_per_day:
+          type: integer
+          minimum: 0
+          maximum: 100
+        casting_level:
+          type: integer
+          minimum: 0
+          maximum: 9
+    description: Executable spells from the stat block. Each has its own X/day pool; 0 means at will.
+      Omit casting_level for its lowest level. Set it only for an explicit stat-block exception; shared
+      pools and other restrictions are not encoded by this list.
+  param_srd_creature_inventory:
+    name: inventory
+    type: array
+    required: false
+    default: []
+    items:
+      type: string
+    unique_items: true
+  param_srd_creature_spell_materials:
+    name: spell_materials
+    type: array
+    required: false
+    default: []
+    items:
+      type: object
+      properties:
+        id:
+          type: string
+        inventory_item:
+          type: string
+          minLength: 1
+        kind:
+          type: string
+          enum:
+          - specific
+          - component_pouch
+          - arcane_focus
+          - druidic_focus
+          - holy_symbol
+          - musical_instrument
+        components:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+        quantity:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        value_cp:
+          type: integer
+          minimum: 0
+          maximum: 1000000000
+      required:
+      - id
+      - inventory_item
+      - kind
+      - components
+      - quantity
+      - value_cp
+      additionalProperties: false
+    max_items: 128
+  param_srd_creature_equipment:
+    name: equipment
+    type: array
+    required: false
+    default: []
+    max_items: 1
+    description: Optional one equipment profile from the stat block or recorded GM adaptation. Record
+      base speeds before armor, AC without worn gear (including natural defenses), Strength/Dexterity,
+      armor training, and zero or one carried item in armor/shield. Supplied final AC and walking Speed
+      must agree. Omit only when gear changes are not needed.
+    items:
+      type: object
+      properties:
+        speed:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        climb_speed:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        swim_speed:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        strength:
+          type: integer
+          minimum: 1
+          maximum: 30
+        dexterity:
+          type: integer
+          minimum: 1
+          maximum: 30
+        unarmored_ac:
+          type: integer
+          minimum: 1
+          maximum: 40
+        armor_training:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - light
+            - medium
+            - heavy
+            - shield
+        armor:
+          type: array
+          items:
+            type: object
+            properties:
+              inventory_item:
+                type: string
+                minLength: 1
+              armor_type:
+                type: string
+                enum:
+                - padded_armor
+                - leather_armor
+                - studded_leather_armor
+                - hide_armor
+                - chain_shirt
+                - scale_mail
+                - breastplate
+                - half_plate_armor
+                - ring_mail
+                - chain_mail
+                - splint_armor
+                - plate_armor
+              magic_bonus:
+                type: integer
+                minimum: 0
+                maximum: 3
+            required:
+            - inventory_item
+            - armor_type
+            - magic_bonus
+            additionalProperties: false
+        shield:
+          type: array
+          items:
+            type: object
+            properties:
+              inventory_item:
+                type: string
+                minLength: 1
+              armor_type:
+                type: string
+                enum:
+                - shield
+              magic_bonus:
+                type: integer
+                minimum: 0
+                maximum: 3
+            required:
+            - inventory_item
+            - armor_type
+            - magic_bonus
+            additionalProperties: false
+      required:
+      - speed
+      - climb_speed
+      - swim_speed
+      - strength
+      - dexterity
+      - unarmored_ac
+      - armor_training
+      - armor
+      - shield
+      additionalProperties: false
+  param_srd_creature_skill_checks:
+    name: skill_checks
+    type: array
+    required: false
+    default: []
+    max_items: 18
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - skill
+      - modifier
+      properties:
+        skill:
+          type: string
+          enum:
+          - acrobatics
+          - animal_handling
+          - arcana
+          - athletics
+          - deception
+          - history
+          - insight
+          - intimidation
+          - investigation
+          - medicine
+          - nature
+          - perception
+          - performance
+          - persuasion
+          - religion
+          - sleight_of_hand
+          - stealth
+          - survival
+        modifier:
+          type: integer
+          minimum: -10
+          maximum: 30
+    description: Actual total NPC skill-check modifiers from the selected stat block. For an unlisted
+      skill use its actual ability modifier. Omitted skills remain unknown; never guess them from saving
+      throws.
+  param_srd_creature_strength_score:
+    name: strength_score
+    type: integer
+    required: false
+    minimum: 1
+    maximum: 30
+  param_srd_creature_dexterity_score:
+    name: dexterity_score
+    type: integer
+    required: false
+    minimum: 1
+    maximum: 30
+  param_srd_creature_constitution_score:
+    name: constitution_score
+    type: integer
+    required: false
+    minimum: 1
+    maximum: 30
+  param_srd_creature_intelligence_score:
+    name: intelligence_score
+    type: integer
+    required: false
+    minimum: 1
+    maximum: 30
+  param_srd_creature_wisdom_score:
+    name: wisdom_score
+    type: integer
+    required: false
+    minimum: 1
+    maximum: 30
+  param_srd_creature_charisma_score:
+    name: charisma_score
+    type: integer
+    required: false
+    minimum: 1
+    maximum: 30
+  param_srd_creature_flying_speed:
+    name: flying_speed
+    type: integer
+    required: false
+    default: 0
+    minimum: 0
+    maximum: 1000
+    description: Copy actual native Flying Speed from the source; zero if none.
+  param_srd_creature_bonus_actions:
+    name: bonus_actions
+    type: array
+    required: false
+    items:
+      type: string
+      minLength: 1
+    unique_items: true
+    max_items: 12
+    description: 'The Bonus Actions the stat block lists, one short name each, spent with spend_srd_bonus_action.
+      Give dash, disengage or hide for one that lets the creature take that action as a Bonus Action (Nimble
+      Escape gives disengage and hide). Omit when it lists none.'
+  param_srd_creature_skill_proficiencies:
+    name: skill_proficiencies
+    type: array
+    required: false
+    items:
+      type: string
+      enum:
+      - athletics
+      - acrobatics
+      - sleight_of_hand
+      - stealth
+      - arcana
+      - history
+      - investigation
+      - nature
+      - religion
+      - animal_handling
+      - insight
+      - medicine
+      - perception
+      - survival
+      - deception
+      - intimidation
+      - performance
+      - persuasion
+    unique_items: true
+    max_items: 18
+    description: Copy the explicit complete proficiency list from the source. Omission leaves training
+      unknown; an empty list explicitly records none.
+  param_srd_creature_saving_throw_proficiencies:
+    name: saving_throw_proficiencies
+    type: array
+    required: false
+    items:
+      type: string
+      enum:
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
+    unique_items: true
+    max_items: 6
+    description: Copy the explicit complete proficiency list from the source. Omission leaves training
+      unknown; an empty list explicitly records none.
+  param_srd_creature_native_hit_dice_count:
+    name: native_hit_dice_count
+    type: integer
+    required: false
+    minimum: 1
+    maximum: 1000
+  param_srd_creature_native_hit_die_size:
+    name: native_hit_die_size
+    type: integer
+    required: false
+    minimum: 4
+    maximum: 20
+  param_srd_creature_more_individuals:
+    name: more_individuals
+    type: array
+    required: false
+    default: []
+    max_items: 11
+    description: Other individuals of this same stat block, each prepared exactly like this one under
+      its own stable ID and display name. Empty for a single creature.
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - creature_id
+      - name
+      properties:
+        creature_id:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
