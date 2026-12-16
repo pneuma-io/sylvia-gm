@@ -222,7 +222,8 @@ pub fn named_inputs(reason: &str) -> Vec<String> {
 /// has none.
 fn measured_input(facts: &[Json], name: &str) -> bool {
     facts.iter().any(|fact| {
-        fact.get("input").and_then(Json::as_str) == Some(name) && fact.get("value").is_some_and(|v| !v.is_null())
+        fact.get("input").and_then(Json::as_str) == Some(name)
+            && fact.get("value").is_some_and(|v| !v.is_null())
     })
 }
 
@@ -467,8 +468,7 @@ mod tests {
         let measured = serde_json::json!({"input": "distance", "value": 35, "source": "map"});
         let refused = refusal.clone().with_derived_facts(&[measured]);
         assert!(refused.mechanics().unwrap().field_paths.is_empty());
-        let unmeasured =
-            serde_json::json!({"input": "distance", "not_measured": "measurement_failed", "reason": "no map"});
+        let unmeasured = serde_json::json!({"input": "distance", "not_measured": "measurement_failed", "reason": "no map"});
         let kept = refusal.with_derived_facts(&[unmeasured]);
         assert_eq!(kept.mechanics().unwrap().field_paths, vec!["distance".to_owned()]);
     }

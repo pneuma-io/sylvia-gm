@@ -244,14 +244,16 @@ mod tests {
     fn a_measured_refusal_points_to_the_route() {
         let fact = json!({"input": "attack_distance", "value": 35, "source": "map"});
         let measured = MechanicsDetails { derived_facts: vec![fact.clone()], ..Default::default() };
-        let feedback = mechanics_rejection_feedback("ruleset_precondition_failed", "Out of reach.", &measured);
+        let feedback =
+            mechanics_rejection_feedback("ruleset_precondition_failed", "Out of reach.", &measured);
         assert!(feedback["instruction"].as_str().unwrap().contains("by the route the refusal names"));
         let correctable = MechanicsDetails {
             derived_facts: vec![fact],
             field_paths: vec!["attack_mode".into()],
             ..Default::default()
         };
-        let feedback = mechanics_rejection_feedback("ruleset_precondition_failed", "Wrong mode.", &correctable);
+        let feedback =
+            mechanics_rejection_feedback("ruleset_precondition_failed", "Wrong mode.", &correctable);
         assert!(feedback["instruction"].as_str().unwrap().starts_with("Use the refusal reasons"));
     }
 }

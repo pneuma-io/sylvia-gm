@@ -3827,11 +3827,14 @@ fn bard_attacks_out_of_reach(id: &str, state: J, replies: Vec<J>, rolls: Vec<J>,
     all_rolls.extend(rolls);
     let mut all_replies = vec![
         wolf(),
-        tool("start_combat_encounter_entities", json!({
+        tool(
+            "start_combat_encounter_entities",
+            json!({
             "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
             "second_surprised": false, "tie_winner": "first",
             "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
-                                         body("wolf-1", [35.0, 0.0, 0.0], "beast")])]})),
+                                         body("wolf-1", [35.0, 0.0, 0.0], "beast")])]}),
+        ),
     ];
     all_replies.extend(replies);
     all_replies.push(ends_the_fight());
@@ -3847,19 +3850,25 @@ fn bard_attacks_out_of_reach(id: &str, state: J, replies: Vec<J>, rolls: Vec<J>,
 
 /// The bard's attack on the wolf with `tool`: her dagger in `mode`.
 fn bard_dagger_attack(tool_name: &str, mode: &str, disadvantage: bool) -> J {
-    tool(tool_name, json!({
+    tool(
+        tool_name,
+        json!({
         "actor": "neri", "target": "wolf-1", "attack_sequence": "primary", "use_graze_on_miss": false,
         "attack_mode": mode, "attack_ability": "dexterity", "mounted": false,
         "circumstantial_modifier": 0, "advantage": false, "disadvantage": disadvantage,
-        "target_is_charmer": false, "fear_source_in_sight": false}))
+        "target_is_charmer": false, "fear_source_in_sight": false}),
+    )
 }
 
 /// The bard's damaging Unarmed Strike on the wolf.
 fn bard_strikes_unarmed() -> J {
-    tool("resolve_unarmed_strike", json!({
+    tool(
+        "resolve_unarmed_strike",
+        json!({
         "actor": "neri", "actor_state": "neri", "target_state": "wolf-1", "effect": "damage",
         "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false,
-        "fear_source_in_sight": false}))
+        "fear_source_in_sight": false}),
+    )
 }
 
 const OUT_OF_REACH_ROUTES: &str = "Target 35 ft away; melee reach 5 ft; 30 ft of movement left. In hand: \
@@ -3882,8 +3891,11 @@ fn an_out_of_reach_attack_names_the_routes_and_moving_in_resolves_it() {
     let result = bard_attacks_out_of_reach(
         "out-of-reach-moves-in",
         state,
-        vec![bard_dagger_attack("resolve_combat_attack", "melee", false), bard_moves_to(30.0),
-             bard_dagger_attack("resolve_combat_attack", "melee", false)],
+        vec![
+            bard_dagger_attack("resolve_combat_attack", "melee", false),
+            bard_moves_to(30.0),
+            bard_dagger_attack("resolve_combat_attack", "melee", false),
+        ],
         vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
         json!([
             {"subject": "tool_results", "path": [2, "result", "reason"],
@@ -3906,9 +3918,15 @@ fn an_out_of_reach_attack_resolves_as_a_throw() {
     let result = bard_attacks_out_of_reach(
         "out-of-reach-throws",
         state,
-        vec![bard_dagger_attack("begin_srd_character_attack", "melee", false),
-             bard_dagger_attack("resolve_combat_attack", "thrown", true)],
-        vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 12}), json!({"sides": 4, "value": 3})],
+        vec![
+            bard_dagger_attack("begin_srd_character_attack", "melee", false),
+            bard_dagger_attack("resolve_combat_attack", "thrown", true),
+        ],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 20, "value": 12}),
+            json!({"sides": 4, "value": 3}),
+        ],
         json!([
             {"subject": "tool_results", "path": [2, "result", "reason"],
              "equals": format!("The target is beyond this melee weapon's reach. {OUT_OF_REACH_ROUTES}")},
@@ -3929,8 +3947,12 @@ fn an_empty_handed_attack_becomes_an_unarmed_strike() {
     let result = bard_attacks_out_of_reach(
         "out-of-reach-unarmed",
         state,
-        vec![bard_dagger_attack("resolve_combat_attack", "melee", false), bard_strikes_unarmed(),
-             bard_moves_to(30.0), bard_strikes_unarmed()],
+        vec![
+            bard_dagger_attack("resolve_combat_attack", "melee", false),
+            bard_strikes_unarmed(),
+            bard_moves_to(30.0),
+            bard_strikes_unarmed(),
+        ],
         vec![json!({"sides": 20, "value": 15})],
         json!([
             {"subject": "tool_results", "path": [2, "result", "reason"],
