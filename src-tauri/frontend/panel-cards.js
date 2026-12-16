@@ -1104,13 +1104,14 @@
         draft.off_hand === fresh.off_hand &&
         draft.off_copy === fresh.off_copy;
       const controls = [
-        [unchanged ? null : prepareAction, policy.prepare_label || 'Equip'],
-        [sets.active_set === set.id ? null : switchAction, 'Use this set'],
+        [unchanged ? null : prepareAction, policy.prepare_label || 'Equip', `Queued the new ${set.label} weapons`],
+        [sets.active_set === set.id ? null : switchAction, 'Use this set', `Queued a switch to the ${set.label} set`],
       ]
-        .map(([action, label]) =>
+        .map(([action, label, note]) =>
           action
             ? `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
               `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(participant.id)}" ` +
+              `data-queue-note="${escapeHtml(note)}" ` +
               `${panelActionState(surface, action, participant.id)}>${escapeHtml(label)}</button>`
             : '',
         )

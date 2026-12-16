@@ -927,6 +927,37 @@
   function actionEndsTurn(action) {
     return /end\w*turn/i.test(String(action?.intent || '')) || /end.*turn/i.test(String(action?.id || ''));
   }
+  // Same keys in the same order, so two selections compare by content.
+  /** @param {unknown} value @returns {unknown} */
+  function sortedKeys(value) {
+    if (Array.isArray(value)) return value.map(sortedKeys);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, sortedKeys(/** @type {JsonRecord} */ (value)[key])]),
+    );
+  }
+  // A character-panel button whose exact step already waits in the queue: pressing it again would only
+  // queue the same change twice. Map actions can repeat (two attacks), so only panel cards count.
+  /**
+   * @param {JsonRecord} surface @param {JsonRecord} action
+   * @param {string | null} [partyActorId] @param {string | null} [pieceId]
+   */
+  function panelStepQueued(surface, action, partyActorId = null, pieceId = null) {
+    if (!['party', 'unit_list', 'inventory'].includes(surface.renderer) || !sequenceModeActive()) return false;
+    const queue = state.actionSequence;
+    if (!Array.isArray(queue?.steps) || ['completed', 'failed', 'stale'].includes(queue.status)) return false;
+    const wanted = JSON.stringify(sortedKeys(panelActionSelection(surface, action, partyActorId, pieceId)));
+    return queue.steps.some(
+      (/** @type {JsonRecord} */ step) =>
+        step.status === 'pending' &&
+        step.source?.kind === 'panel' &&
+        step.source.surface_id === surface.id &&
+        step.source.action_id === action.id &&
+        JSON.stringify(sortedKeys(step.selection)) === wanted,
+    );
+  }
   /**
    * What an action spends on its creature's turn: the economy it declares in `cost`, or the one its
    * intent implies when it declares none, and the spell slot a cast uses (none for a cantrip).
@@ -1076,6 +1107,8 @@
           : playerControlsActor(actorId);
       if (!controls) return 'You don’t control this character.';
     }
+    if (panelStepQueued(surface, action, partyActorId, pieceId))
+      return 'Already in the queue. It runs when you press Execute.';
     const actorIds = [actorId, mapActor && actorId ? tacticalActorId(surface, actorId) : null];
     if (actorId) {
       const entity = mapActor
@@ -1612,14 +1645,22 @@
   function capitalized(text) {
     return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
   }
-  // What the last Queue press added, beside the map where the player pressed it, while the queue
+  // What the last Queue press added, in the panel where the player pressed it, while the queue
   // still holds steps that haven't run, with a way to the queue wherever it sits.
-  function mapQueueNoteMarkup() {
-    const note = state.mapQueueNote;
+  /** @param {string} surfaceId */
+  function queueNoteMarkup(surfaceId) {
+    const note = state.queueNote;
     const waiting = (state.actionSequence?.steps || []).filter(
       (/** @type {JsonRecord} */ step) => step.status === 'pending',
     ).length;
-    if (!note || note.sessionId !== state.activeSessionId || !waiting || window.__sylviaPanelContext) return '';
+    if (
+      !note ||
+      note.sessionId !== state.activeSessionId ||
+      note.surfaceId !== surfaceId ||
+      !waiting ||
+      window.__sylviaPanelContext
+    )
+      return '';
     return (
       `<div class="map-queue-note" role="status"><span>${escapeHtml(note.text)} · ${waiting} waiting in the queue.</span>` +
       `<button type="button" class="btn btn-secondary btn-sm" data-show-queue>Show queue</button></div>`
@@ -1847,6 +1888,12 @@
     if (Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6) return Math.round(value * 1000) / 1000;
     return Math.floor(value * 100 + 1e-9) / 100;
   }
+  // True when the fight's map measures distance in feet.
+  function mapFeet() {
+    return (state.panelProjection?.surfaces || []).some(
+      (/** @type {JsonRecord} */ item) => item.data?.map?.grid?.unit === 'ft',
+    );
+  }
   /** @param {JsonRecord} entity @param {string | null} actorId */
   function actionReadinessMarkup(entity, actorId) {
     const combat = state.panelProjection?.surfaces.find(
@@ -1861,7 +1908,7 @@
         : '',
       typeof entity.reaction_available === 'boolean' ? `Reaction ${entity.reaction_available ? 'ready' : 'spent'}` : '',
       active && Number.isFinite(combat.movement_remaining)
-        ? `Move remaining ${presentBudget(combat.movement_remaining)}`
+        ? `Move remaining ${presentBudget(combat.movement_remaining)}${mapFeet() ? ' ft' : ''}`
         : '',
     ].filter(Boolean);
     return `<span class="panel-unit-meta" data-action-readiness="${escapeHtml(actorId)}">${fields
@@ -2427,7 +2474,7 @@
           `</span>` +
           `<button type="button" class="btn btn-primary ruleset-panel-action" data-panel-action-id="${escapeHtml(selectedAction.id)}" ` +
           `${panelActionState(surface, selectedAction)}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapCommitLabel(surface, selectedAction))}</button></div>` +
-          mapQueueNoteMarkup()
+          queueNoteMarkup(surface.id)
         : '';
     return (
       `<section class="ruleset-panel ${surface.id === ACTION_QUEUE_PANEL_ID ? 'ruleset-queue-panel' : ''} ${['tactical_grid', 'coordinate_map'].includes(surface.renderer) ? 'ruleset-map-panel' : surface.renderer === 'party' ? 'ruleset-roster-panel' : surface.renderer === 'unit_list' ? 'ruleset-character-panel' : ''}" data-panel-id="${escapeHtml(surface.id)}" ` +
@@ -2447,7 +2494,7 @@
                     .join('')}</span>`
                 : '',
             )
-          : content
+          : content + queueNoteMarkup(surface.id)
       }</div>` +
       (mapSurface
         ? `<div class="map-command-deck"><div class="map-command-row">${mapActionPalette(surface)}${actions}${content.includes('<!--map-turn-end-->') ? '' : contextual}</div>${commit}</div>`
@@ -2806,8 +2853,13 @@
                 },
                 { flush: action.response_policy === 'automatic' },
               );
-            if (['tactical_grid', 'coordinate_map'].includes(surface.renderer))
-              state.mapQueueNote = { sessionId, text: `Queued ${mapCommitLabel(surface, action)}` };
+            state.queueNote = {
+              sessionId,
+              surfaceId: surface.id,
+              text: ['tactical_grid', 'coordinate_map'].includes(surface.renderer)
+                ? `Queued ${mapCommitLabel(surface, action)}`
+                : button.dataset.queueNote || `Queued ${button.textContent?.trim() || action.label || action.id}`,
+            };
             return;
           }
           // Streamed mechanics can advance after the last full campaign refresh.
