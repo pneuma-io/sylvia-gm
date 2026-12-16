@@ -139,7 +139,7 @@ pub async fn player_projection_page(
         .await?
 }
 
-/// A projection page and what a page needs to ask for only what follows it (#1012).
+/// A projection page and what a page needs to ask for only what follows it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ProjectionUpdate {
     /// The projection of the events after the asked sequence, as [`player_projection_page`] gives
@@ -174,7 +174,7 @@ fn kept_key(state: &CampaignState, continuity: &sylvia_domain::authority::Campai
     sylvia_base::hash::sha256_hex(format!("{:?}\n{labels:?}", state.package_lock))
 }
 
-/// The projection after `after_sequence` for a page that keeps what it read before (#1012).
+/// The projection after `after_sequence` for a page that keeps what it read before.
 ///
 /// With no `key` it is the page [`player_projection_page`] gives. With the `key` of the update
 /// that read up to `after_sequence`, it is the projection of the events since, and the current

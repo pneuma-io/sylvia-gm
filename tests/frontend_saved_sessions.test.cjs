@@ -1383,7 +1383,7 @@ test('DM control enrichment follows the loaded history boundary when scrolling b
   assert.match(h.node('chronology').dataset.chronologyHtml, /Narration 79/);
 });
 
-// #1014: a GM response presents its beats one at a time, and each beat redraws Story. A reader at
+// A GM response presents its beats one at a time, and each beat redraws Story. A reader at
 // the bottom is kept there as beats arrive. A reader who has scrolled up is not moved: the page
 // does not write their position back. The browser scrolls off the page's thread, so a value the page
 // read a moment ago is already behind where the reader is; writing it back pulls them up and cuts
@@ -3512,7 +3512,7 @@ test('the GM poll reads again only what a change reaches, and nothing while idle
   await running;
 });
 
-// #1010, #1013: at the close of a GM turn the owner gives the session its references to what it
+// At the close of a GM turn the owner gives the session its references to what it
 // presents (the closing narration and the result cards) before it moves the presentation point
 // that lets the panels change. Polled at every step, the page never shows the fight map without
 // the narration that introduces it, nor takes the map away before the card that ends the fight:
@@ -3602,7 +3602,7 @@ test('the close of a GM turn shows its story no later than its panels change', a
 
 // A poll that reads both the story and the panels reads the panels first and draws them after the
 // story: when the owner presents between the two reads, the story is the newer one, so the map
-// still never shows without the narration that introduces it (#1010, #1013).
+// still never shows without the narration that introduces it.
 test('a presentation between the reads of one poll never puts the panels ahead of the story', async () => {
   const h = harness();
   configureGM(h);
@@ -3663,9 +3663,9 @@ test('a presentation between the reads of one poll never puts the panels ahead o
   await running;
 });
 
-// #1012: in a long session the page keeps the projection it has read and asks the owner only for
+// In a long session the page keeps the projection it has read and asks the owner only for
 // what follows it. The kept cards' buttons are checked again with every read, so a button never
-// shows what the campaign no longer allows. When the owner says the kept page is stale (a speaker's
+// shows what the campaign does not allow now. When the owner says the kept page is stale (a speaker's
 // label or the Ruleset lock changed), the page reads its whole window again.
 test('the GM poll reads only the projection after the kept page and keeps its card buttons current', async () => {
   const h = harness();

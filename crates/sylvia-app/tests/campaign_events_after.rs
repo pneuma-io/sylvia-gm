@@ -1,5 +1,5 @@
 //! `campaign_events_after` against the complete snapshot it stands in for when a narration attempt
-//! is presented (#1012). In recorded databases with canonical history, every campaign (and one that
+//! is presented. In recorded databases with canonical history, every campaign (and one that
 //! does not exist) is read after every sequence from before its first event to past its last: the
 //! read must be the snapshot's head with the snapshot's events after that sequence, or refuse as
 //! the snapshot does.

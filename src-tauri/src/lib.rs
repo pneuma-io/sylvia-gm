@@ -22,7 +22,7 @@ mod startup;
 mod trust;
 use commands::updates::{desktop_update_start_arguments, DesktopUpdateLaunch};
 pub use owner_bridge::OwnerBridge;
-use owner_bridge::{OWNER_CLOSE_NO_ACK, OWNER_CLOSE_PENDING, OWNER_CLOSE_PIPE_CLOSED, OWNER_EXECUTABLE};
+use owner_bridge::{OWNER_CLOSE_NO_ACK, OWNER_CLOSE_PENDING, OWNER_CLOSE_PIPE_CLOSED};
 use panel_windows::PanelWindows;
 
 // Declared, not read from the version; `cargo xtask check-release source` holds it to the owner's.
@@ -37,7 +37,7 @@ pub fn development_rust_owner() -> Result<PathBuf, String> {
         .ok_or_else(|| "Sylvia GM repository root is unavailable".to_string())?
         .join("target")
         .join("debug")
-        .join(OWNER_EXECUTABLE))
+        .join(owner_bridge::OWNER_EXECUTABLE))
 }
 
 #[cfg(test)]

@@ -245,7 +245,7 @@ async fn mechanics_behind_a_held_point_change_no_read() {
     assert!(moved(before, display_changes()).1 >= 1);
 }
 
-/// #1010: a Game Master session's presentation gives the session its references to what it
+/// A Game Master session's presentation gives the session its references to what it
 /// presents before it moves the point. The story is never behind the panels: when the session
 /// cannot be given them, the point stays and the panels still show the earlier state.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

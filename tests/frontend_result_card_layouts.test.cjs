@@ -1,4 +1,4 @@
-// #1015: a saved result card's look comes from its structure, never its title, so every Ruleset's
+// A saved result card's look comes from its structure, never its title, so every Ruleset's
 // cards share it: a roll, a record, a creature's quick action, a band for the scene, a turn order.
 const test = require('node:test');
 const assert = require('node:assert/strict');

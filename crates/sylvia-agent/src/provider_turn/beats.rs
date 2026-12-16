@@ -222,7 +222,7 @@ pub async fn show_carried_out(
 
 /// [`show_carried_out`] after a required engine transition: the engine's own bookkeeping after a
 /// GM's call (a turn's start), which neither leaves the GM's results undescribed nor describes
-/// them (#1011).
+/// them.
 pub async fn show_transition(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,

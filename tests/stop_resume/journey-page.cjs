@@ -89,7 +89,7 @@ function controls(page) {
 
 // WCAG contrast ratio of an element's text colour against the first opaque background behind it.
 // Playwright finds the element, then reads it in a second step; a poll that redraws Story in
-// between leaves a detached element, whose computed colours are empty (#1025). Find it again then.
+// between leaves a detached element, whose computed colours are empty. Find it again then.
 async function contrast(locator) {
   for (let attempt = 0; attempt < 20; attempt++) {
     const ratio = await contrastOnce(locator);

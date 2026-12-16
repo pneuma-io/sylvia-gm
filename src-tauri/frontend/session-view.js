@@ -491,8 +491,8 @@
     wireControls();
     wireThinkingInspection(container);
     // Move the reader only when they need moving. The browser scrolls off the page's thread, so a
-    // position read here trails a scroll under way, and any write cuts that scroll short: writing the
-    // old position back pulled a reader up while the GM's beats arrived (#1014). Without the
+    // position read here trails a scroll under way, and any write cuts that scroll short: writing a
+    // read position back would pull a reader up while the GM's beats arrive. Without the
     // browser's scroll anchoring the cards changing doesn't move the position, but a shorter Story
     // can clamp it.
     if (followLatest) {
