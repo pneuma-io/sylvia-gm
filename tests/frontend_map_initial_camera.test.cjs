@@ -46,3 +46,15 @@ test('empty, malformed or hidden-sized maps do not invent a camera target', () =
   assert.equal(camera({entities: [{position: [NaN, 0]}, {position: [999, 0]}]}, dimensions, view, viewport), null);
   assert.equal(camera({entities: [{position: [0, 0]}]}, dimensions, view, {width: 0, height: 0}), null);
 });
+
+test('a new map zooms to frame the fight in quarter steps, never past the zoom buttons', () => {
+  const fit = context.tacticalFitZoom;
+  const grid = {lower: [-60, -60, 0], upper: [60, 60, 20], cellSize: 5};
+  const pair = {entities: [{id: 'hero', position: [0, 0, 0]}, {id: 'wolf', position: [20, 0, 0]}]};
+  // Four squares apart plus three spare on each side: 320 px wide at 100%.
+  assert.equal(fit(pair, grid, {width: 1000, height: 600}), 2);
+  assert.equal(fit(pair, grid, {width: 560, height: 600}), 1.75);
+  const spread = {entities: [{id: 'hero', position: [-50, 0, 0]}, {id: 'wolf', position: [50, 0, 0]}]};
+  assert.equal(fit(spread, grid, {width: 400, height: 600}), 0.5);
+  assert.equal(fit({entities: []}, grid, {width: 400, height: 600}), null);
+});

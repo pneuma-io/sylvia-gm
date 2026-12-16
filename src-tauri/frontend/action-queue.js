@@ -21,6 +21,7 @@
     renderRulesetPanels,
   } = window.SylviaGamePanels;
   const { weaponReloadPlan } = window.SylviaRigMotion;
+  const { tacticalBodyName } = lateBound('SylviaTacticalMap', ['tacticalBodyName']);
   // Defined in scripts that load after this one: looked up when called.
   const { campaignDisplayPending } = lateBound('SylviaSessionView', ['campaignDisplayPending']);
   const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
@@ -366,7 +367,9 @@
           (/** @type {JsonRecord | undefined} */ entities) =>
             entities && !Array.isArray(entities) && typeof entities[id]?.name === 'string',
         )?.[id];
-      return target?.display?.label || target?.name || recorded?.name || panelIdentifierLabel(id);
+      const body = target ? tacticalBodyName(target) : '';
+      const named = body && body !== id && !/^participant-[0-9a-f]+$/i.test(body) ? body : '';
+      return named || target?.name || recorded?.name || panelIdentifierLabel(id);
     };
     // A pending step in the player's words: the spell it casts, or how far a move goes from where the
     // character stands once the steps before it have run.
