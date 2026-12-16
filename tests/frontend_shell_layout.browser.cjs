@@ -533,7 +533,7 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
     await setSteps(['committed']);
     assert.equal(await page.locator('#queue-badge').isVisible(), false, 'committed steps are not counted');
     await setSteps(['pending']);
-    assert.match(await page.locator('.sequence-note').innerText(), /Not yet run · each pending intent is rechecked on Execute/);
+    assert.match(await page.locator('.sequence-note').innerText(), /Not run yet\. Sylvia checks each action again when you press Execute\./);
 
     await page.evaluate(() => window.layoutTest.gamePanels().changed({ type: 'hide', panelId: 'sylvia.action-queue' }));
     await page.evaluate(() => window.layoutTest.setSidebarCollapsed('right', true));

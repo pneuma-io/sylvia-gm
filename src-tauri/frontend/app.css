@@ -7449,6 +7449,23 @@ html[data-host-platform='linux']
   color: var(--text-bright);
   font-size: 0.8rem;
 }
+.map-queue-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--bg-secondary);
+  color: var(--text-bright);
+  font-size: 12.5px;
+}
+.sequence-empty {
+  margin: 0.25rem 0.15rem;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
 .map-commit-strip span {
   min-width: 0;
 }
@@ -7854,7 +7871,7 @@ html[data-host-platform='linux']
 .sequence-step {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: 1.1rem minmax(0, 1fr) 1.75rem;
+  grid-template-columns: 1.1rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 0.4rem;
   min-height: 44px;
@@ -7906,6 +7923,12 @@ html[data-host-platform='linux']
   color: var(--text-dim);
   font-size: 0.65rem;
 }
+.sequence-step-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.sequence-move,
 .sequence-remove {
   display: grid;
   place-items: center;
@@ -7919,10 +7942,12 @@ html[data-host-platform='linux']
   font-size: 1.15rem;
   cursor: pointer;
 }
+.sequence-move:hover,
 .sequence-remove:hover {
   background: var(--bg-secondary);
   color: var(--text-bright);
 }
+.sequence-move:disabled,
 .sequence-remove:disabled {
   opacity: 0.45;
   cursor: default;

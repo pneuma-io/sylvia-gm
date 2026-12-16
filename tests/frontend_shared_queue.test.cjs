@@ -85,6 +85,15 @@ test('detached removal and review use current main authority without spending re
  await h.api.dispatchPanelWindowRequest('queue_sequence_operation',command(h,'remove',{step_id:'move'}),scope());assert.deepEqual(h.saved().steps.map(s=>s.step_id),['guard']);
  await h.api.dispatchPanelWindowRequest('queue_sequence_operation',command(h,'review'),scope());assert.equal(h.executions.length,0);assert.equal(h.responses.length,0);
 });
+test('queued steps reorder through the main window and a detached panel, pending steps only',async()=>{
+ const h=harness();await h.api.appendQueuedAction(h.action('move'));await h.api.appendQueuedAction(h.action('guard'));
+ await h.api.queueOperation('move-up','guard');assert.deepEqual(h.saved().steps.map(s=>s.step_id),['guard','move']);
+ await h.api.dispatchPanelWindowRequest('queue_sequence_operation',command(h,'move-down',{step_id:'guard'}),scope());
+ assert.deepEqual(h.saved().steps.map(s=>s.step_id),['move','guard']);
+ await assert.rejects(h.api.queueOperation('move-up','move'),/pending queued action/);
+ await assert.rejects(h.api.dispatchPanelWindowRequest('queue_sequence_operation',command(h,'move-up'),scope()),/invalid|moved/);
+ assert.equal(h.executions.length,0);
+});
 test('detached requests reject foreign ownership, wrong sessions and forged/native fields',async()=>{
  for(const patch of [{campaign_id:'foreign'},{session_id:'other'},{surface_id:'map'},{operation:'native'},{expected_version:'1'},{confirmation:'forged'},{steps:[]},{operation:'execute',step_id:'move'}]){
   const h=harness();await h.api.appendQueuedAction(h.action('move'));await assert.rejects(h.api.dispatchPanelWindowRequest('queue_sequence_operation',{...command(h,'execute'),...patch},scope()),/invalid|moved|session/);assert.equal(h.executions.length,0);

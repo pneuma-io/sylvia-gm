@@ -411,7 +411,7 @@
         args.session_id !== scope.session_id ||
         args.surface_id !== ACTION_QUEUE_PANEL_ID ||
         !scope.owns(ACTION_QUEUE_PANEL_ID) ||
-        !['execute', 'remove', 'review'].includes(args.operation) ||
+        !['execute', 'remove', 'review', 'move-up', 'move-down'].includes(args.operation) ||
         !(
           (typeof args.sequence_id === 'string' && args.sequence_id && args.sequence_id.length <= 512) ||
           (args.operation === 'execute' && args.sequence_id === null && args.expected_version === 0)
@@ -425,7 +425,7 @@
             args.response_action_id.length > 512)) ||
         !Number.isSafeInteger(args.expected_version) ||
         args.expected_version < 0 ||
-        (args.operation === 'remove'
+        (['remove', 'move-up', 'move-down'].includes(args.operation)
           ? typeof args.step_id !== 'string' || !args.step_id || args.step_id.length > 512
           : args.step_id !== undefined)
       ) {
@@ -1748,6 +1748,19 @@
   function capitalized(text) {
     return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
   }
+  // What the last Queue press added, beside the map where the player pressed it, while the queue
+  // still holds steps that haven't run, with a way to the queue wherever it sits.
+  function mapQueueNoteMarkup() {
+    const note = state.mapQueueNote;
+    const waiting = (state.actionSequence?.steps || []).filter(
+      (/** @type {JsonRecord} */ step) => step.status === 'pending',
+    ).length;
+    if (!note || note.sessionId !== state.activeSessionId || !waiting || window.__sylviaPanelContext) return '';
+    return (
+      `<div class="map-queue-note" role="status"><span>${escapeHtml(note.text)} · ${waiting} waiting in the queue.</span>` +
+      `<button type="button" class="btn btn-secondary btn-sm" data-show-queue>Show queue</button></div>`
+    );
+  }
   // A key-value status surface the layout hides stays readable as compact map-bar chips.
   function mapStatusMarkup() {
     const hidden = gamePanels().snapshot?.()?.hidden || [];
@@ -2585,7 +2598,8 @@
             : '') +
           `</span>` +
           `<button type="button" class="btn btn-primary ruleset-panel-action" data-panel-action-id="${escapeHtml(selectedAction.id)}" ` +
-          `${panelActionState(surface, selectedAction)}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapCommitLabel(surface, selectedAction))}</button></div>`
+          `${panelActionState(surface, selectedAction)}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapCommitLabel(surface, selectedAction))}</button></div>` +
+          mapQueueNoteMarkup()
         : '';
     return (
       `<section class="ruleset-panel ${surface.id === ACTION_QUEUE_PANEL_ID ? 'ruleset-queue-panel' : ''} ${['tactical_grid', 'coordinate_map'].includes(surface.renderer) ? 'ruleset-map-panel' : surface.renderer === 'party' ? 'ruleset-roster-panel' : surface.renderer === 'unit_list' ? 'ruleset-character-panel' : ''}" data-panel-id="${escapeHtml(surface.id)}" ` +
@@ -2930,6 +2944,9 @@
         !selectedSessionIsWorking() &&
         !campaignDisplayPending(),
     );
+    container
+      .querySelectorAll('[data-show-queue]')
+      .forEach((button) => button.addEventListener('click', () => window.SylviaShell?.revealQueuedActions?.()));
     new Set([
       ...container.querySelectorAll('[data-panel-action-id]'),
       ...container.querySelectorAll('[data-table-discard]'),
@@ -2986,6 +3003,8 @@
                 },
                 { flush: action.response_policy === 'automatic' },
               );
+            if (['tactical_grid', 'coordinate_map'].includes(surface.renderer))
+              state.mapQueueNote = { sessionId, text: `Queued ${mapCommitLabel(surface, action)}` };
             return;
           }
           // Streamed mechanics can advance after the last full campaign refresh.
