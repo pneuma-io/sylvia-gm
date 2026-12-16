@@ -12,14 +12,23 @@ function harness(queue){
 const queue=steps=>({session_id:'gm',status:'ready',steps,committed_action_ids:[]});
 const step=(id,label,extra={})=>({step_id:id,label,status:'pending',...extra});
 
-test('empty queue has a count and one disabled Execute without action selection controls',()=>{
+test('an empty queue says how to fill it and offers no Execute or count',()=>{
   const html=harness(null).sequenceMarkup();
-  assert.match(html,/aria-label="0 queued actions">0</);
-  assert.equal((html.match(/data-sequence-execute/g)||[]).length,1);
-  assert.match(html,/<button[^>]*data-sequence-execute[^>]*disabled[^>]*>Execute<\/button>/);
+  assert.match(html,/class="sequence-empty">Nothing queued\./);
+  assert.doesNotMatch(html,/data-sequence-execute|>Execute</);
+  assert.match(html,/<div class="sequence-heading" hidden>/);
   assert.doesNotMatch(html,/data-sequence-run|<select|End Turn|data-panel-action/);
-  assert.doesNotMatch(html,/Choose actions|sequence-empty|Commit all|Sylvia narrates/);
   assert.match(html,/<ol class="sequence-cards" aria-label="Actions in execution order" ><\/ol>/);
+});
+test('pending steps move past pending neighbours only, never past what has run',()=>{
+  const html=harness(queue([step('a','Move',{status:'committed'}),step('b','Longsword'),step('c','Guard')])).sequenceMarkup();
+  const control=(way,id)=>html.match(new RegExp(`<button[^>]*data-sequence-move="${way}" data-sequence-step-id="${id}"[^>]*>`))[0];
+  assert.match(control('up','b'),/disabled/,'The first pending step cannot move before a committed one');
+  assert.doesNotMatch(control('down','b'),/disabled/);
+  assert.doesNotMatch(control('up','c'),/disabled/);
+  assert.match(control('down','c'),/disabled/);
+  assert.doesNotMatch(html,/data-sequence-step-id="a"/);
+  assert.match(html,/aria-label="Move Guard earlier"/);
 });
 test('wide cards retain declared order and count only uncommitted intentions',()=>{
   const value=queue([step('a','Move',{status:'committed'}),step('b','Longsword'),step('c','Guard')]);

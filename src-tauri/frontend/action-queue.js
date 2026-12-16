@@ -385,6 +385,22 @@
             : '',
       });
     }
+    // Pending steps can trade places with a pending neighbour; what has run stays where it ran.
+    const pendingIds = steps.filter((step) => step.status === 'pending').map((step) => step.step_id);
+    const moveButton = (
+      /** @type {QueueStep} */ step,
+      /** @type {'up' | 'down'} */ way,
+      /** @type {string} */ title,
+    ) => {
+      const at = pendingIds.indexOf(step.step_id);
+      const edge =
+        way === 'up' ? at <= 0 || steps[steps.indexOf(step) - 1]?.status !== 'pending' : at === pendingIds.length - 1;
+      return (
+        `<button type="button" class="sequence-move" data-sequence-move="${way}" data-sequence-step-id="${escapeHtml(step.step_id)}" ` +
+        `aria-label="Move ${escapeHtml(title)} ${way === 'up' ? 'earlier' : 'later'}" title="${way === 'up' ? 'Run earlier' : 'Run later'}" ` +
+        `${busy || edge ? 'disabled' : ''}>${way === 'up' ? '↑' : '↓'}</button>`
+      );
+    };
     const rows = steps
       .map((step, index) => {
         const title = words.get(step.step_id)?.title || step.label;
@@ -413,7 +429,12 @@
         <span class="sequence-number" aria-label="Step ${index + 1}: ${status}" data-sequence-step="${escapeHtml(step.step_id)}" ${previousSteps.has(step.step_id) ? '' : 'data-sequence-enter'}>${index + 1}</span>
         <div class="sequence-card-copy"><div class="sequence-card-heading"><strong title="${escapeHtml(step.actor_name ? step.actor_name + ': ' + title : title)}">${escapeHtml(title)}</strong>${status === 'Pending' ? '' : `<span class="sequence-status">${status}</span>`}</div>
           <small title="${escapeHtml(detail)}">${detail ? `<span class="sequence-detail">${escapeHtml(detail)}</span>` : status}</small></div>
-        ${step.status === 'pending' ? `<button type="button" class="sequence-remove" data-sequence-remove="${escapeHtml(step.step_id)}" aria-label="Remove ${escapeHtml(title)}" title="Remove pending action" ${busy ? 'disabled' : ''}>×</button>` : ''}
+        ${
+          step.status === 'pending'
+            ? `<span class="sequence-step-controls">${moveButton(step, 'up', title)}${moveButton(step, 'down', title)}` +
+              `<button type="button" class="sequence-remove" data-sequence-remove="${escapeHtml(step.step_id)}" aria-label="Remove ${escapeHtml(title)}" title="Remove pending action" ${busy ? 'disabled' : ''}>×</button></span>`
+            : ''
+        }
         ${explanation(stepReason(step), step.status === 'awaiting_choice' ? 'Resolve this choice to continue' : 'Review this action')}
       </li>`;
       })
@@ -423,11 +444,16 @@
         ['ready', 'running'].includes(queue?.status)) ||
       Boolean(queueResponseAction());
     return `<section class="action-sequence" aria-label="Queued actions" tabindex="-1" data-sequence-id="${escapeHtml(queue?.sequence_id || '')}">
-      <div class="sequence-heading"><span class="sequence-count" aria-label="${pending} queued actions">${pending}</span><span>queued</span>${
+      ${
+        !steps.length && !queueResponseAction()
+          ? '<p class="sequence-empty">Nothing queued. Choose an action on the map and press Queue; Execute runs the queue in order.</p>'
+          : ''
+      }
+      <div class="sequence-heading"${steps.length ? '' : ' hidden'}><span class="sequence-count" aria-label="${pending} queued actions">${pending}</span><span>queued</span>${
         steps.some((step) => step.status === 'executing')
           ? '<small class="sequence-note">Sending · waiting for Sylvia’s confirmation</small>'
           : steps.some((step) => step.status === 'pending') && queue?.status === 'ready'
-            ? '<small class="sequence-note">Not yet run · each pending intent is rechecked on Execute</small>'
+            ? '<small class="sequence-note">Not run yet. Sylvia checks each action again when you press Execute.</small>'
             : ''
       }</div>
       <ol class="sequence-cards" aria-label="Actions in execution order" ${rows ? 'tabindex="0"' : ''}>${rows}</ol>
@@ -437,7 +463,11 @@
           ? `<button type="button" class="sequence-review btn btn-secondary btn-sm" data-sequence-reconfirm ${busy ? 'disabled' : ''}>Review remaining actions</button>`
           : ''
       }
-      <button type="button" class="sequence-execute btn btn-primary btn-sm" data-sequence-execute ${canRun ? 'data-sequence-run' : ''} ${busy || !canRun ? 'disabled' : ''}>Execute</button>
+      ${
+        steps.length || queueResponseAction()
+          ? `<button type="button" class="sequence-execute btn btn-primary btn-sm" data-sequence-execute ${canRun ? 'data-sequence-run' : ''} ${busy || !canRun ? 'disabled' : ''}>Execute</button>`
+          : ''
+      }
     </section>`;
   }
   // One lane owns the selected session's intentions, including requests from detached panels.
@@ -693,6 +723,18 @@
     if (operation === 'execute') return flushQueuedActions(options);
     return editQueuedActions((steps, queue) => {
       if (operation === 'review') return steps;
+      if (operation === 'move-up' || operation === 'move-down') {
+        const pending = new Set(
+          (queue?.steps || []).filter((step) => step.status === 'pending').map((step) => step.step_id),
+        );
+        const at = steps.findIndex((step) => step.step_id === stepId);
+        const other = operation === 'move-up' ? at - 1 : at + 1;
+        if (at < 0 || !pending.has(stepId) || !pending.has(steps[other]?.step_id))
+          throw new Error('Only a pending queued action can move past another pending action.');
+        const moved = [...steps];
+        [moved[at], moved[other]] = [moved[other], moved[at]];
+        return moved;
+      }
       if (operation !== 'remove' || !queue?.steps.some((step) => step.step_id === stepId && step.status === 'pending'))
         throw new Error('Only a pending queued action can be removed.');
       return steps.filter((step) => step.step_id !== stepId);
@@ -726,7 +768,7 @@
             sequence_id: expected.sequence_id,
             expected_version: expected.version,
             ...(operation === 'execute' ? { response_action_id: responseActionId } : {}),
-            ...(operation === 'remove' ? { step_id: stepId } : {}),
+            ...(['remove', 'move-up', 'move-down'].includes(operation) ? { step_id: stepId } : {}),
           });
         } else await queueOperation(operation, stepId, { current, expected, responseActionId });
       } catch (error) {
@@ -736,6 +778,14 @@
     container
       .querySelectorAll('[data-sequence-remove]')
       .forEach((button) => button.addEventListener('click', () => void run('remove', button.dataset.sequenceRemove)));
+    container
+      .querySelectorAll('[data-sequence-move]')
+      .forEach((button) =>
+        button.addEventListener(
+          'click',
+          () => void run(`move-${button.dataset.sequenceMove}`, button.dataset.sequenceStepId),
+        ),
+      );
     container.querySelector('[data-sequence-reconfirm]')?.addEventListener('click', () => void run('review'));
     container.querySelector('[data-sequence-run]')?.addEventListener('click', () => void run('execute'));
   }

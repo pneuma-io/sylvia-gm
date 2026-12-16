@@ -81,6 +81,7 @@
     panelActionChecks: new Map(),
     panelCommitPending: false,
     panelIntentPending: null,
+    mapQueueNote: null, // what the map's last Queue press added, shown beside the map until the queue runs
     panelRecoveryAbsent: null,
     panelTabs: {},
     tacticalSelections: {},
