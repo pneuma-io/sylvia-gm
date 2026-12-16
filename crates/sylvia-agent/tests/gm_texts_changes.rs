@@ -27,12 +27,13 @@ const CHANGED: &[(&str, &str, &str)] = &[
     ),
     (
         "gm_system_prompt",
-        "299979bf64d7c0b8878d97193445bd3c24cdfdd5195dc8152c92e7a85c7f0451",
+        "8e0ea500a76e7b0b85dd6bfbaef6525ed5d727f4461c847dda390589e6ebda49",
         "#952: the paragraph against out-of-character notes the player didn't ask for; #956: the \
          response is shown in beats as it is played; #976: a fight is against the creatures \
          established before it began; #952: words beside calls are shown as narration, so no \
          plans there, and each result is shown as it is carried out; #1029: narrate carries the \
-         words between calls, and text beside a call outside narrate is never shown",
+         words between calls, or the disposition's response where it is not offered, and text \
+         beside a call outside narrate is never shown",
     ),
     (
         "campaign_file_disposition_prefix",
@@ -68,11 +69,11 @@ const CHANGED: &[(&str, &str, &str)] = &[
     ),
     (
         "response_format_contract",
-        "3427f0177eb7d7cdd010a2cc5cffc78d102b1664d38e298e9a02bda52c9b2cf9",
+        "247ee9db5b29edcd55bc366934aafa2e7db0e39d0197a9d7c651d196475b6cf6",
         "#956: the final call carries only the part of the response not yet shown; speech in a \
          beat goes in a narrate call beside the calls it describes; #952: such as a line before a \
-         roll or an attack; #1029: all words in a beat go in narrate, and words beside calls \
-         without it are never shown",
+         roll or an attack; #1029: where narrate is offered, all words in a beat go in it, \
+         and words beside calls without it are never shown",
     ),
     (
         "unsettled_beats_control",
