@@ -48088,13 +48088,13 @@ tools:
         actor_parameter: actor
         checks:
         - condition: combat.phase == "turn_active"
-          reason: This action is unavailable in the current combat state.
+          reason: Only on your turn in combat.
         - condition: combat.active_actor_kind == "character"
-          reason: This action is unavailable in the current combat state.
+          reason: It's another creature's turn.
         - condition: combat.active_actor_can_act == true
-          reason: This action is unavailable in the current combat state.
+          reason: This creature can't act right now.
         - condition: combat.action_available == true
-          reason: This action is unavailable in the current combat state.
+          reason: Your action is already used this turn.
       category: combat
       costs_action: true
       result_card:
@@ -54276,13 +54276,13 @@ tools:
         actor_parameter: actor
         checks:
         - condition: combat.phase == "turn_active"
-          reason: This action is unavailable in the current combat state.
+          reason: Only on your turn in combat.
         - condition: combat.active_actor_kind == "character"
-          reason: This action is unavailable in the current combat state.
+          reason: It's another creature's turn.
         - condition: combat.active_actor_can_act == true
-          reason: This action is unavailable in the current combat state.
+          reason: This creature can't act right now.
         - condition: combat.attack_available == true
-          reason: This action is unavailable in the current combat state.
+          reason: No attacks are left this turn.
       category: combat
       costs_action: true
       model_behavior: resolves_player_intent
@@ -58530,7 +58530,7 @@ tools:
         response: automatic
         checks:
         - condition: combat.phase == "turn_active"
-          reason: This action is unavailable in the current combat state.
+          reason: Only on your turn in combat.
       activity_label: End combat turn
       category: combat
       result_card:
@@ -74547,13 +74547,13 @@ tools:
         actor_parameter: caster_state
         checks:
         - condition: combat.phase == "turn_active"
-          reason: This action is unavailable in the current combat state.
+          reason: Only on your turn in combat.
         - condition: combat.active_actor_can_act == true
-          reason: This action is unavailable in the current combat state.
+          reason: This creature can't act right now.
         - condition: combat.active_actor_prepared_spells != null
-          reason: This action is unavailable in the current combat state.
+          reason: This creature has no prepared spells.
         - condition: len(combat.active_actor_prepared_spells) != 0
-          reason: This action is unavailable in the current combat state.
+          reason: This creature has no prepared spells.
         - condition: combat.turn_active == true and combat.active_actor == _caster_state_id and combat.action_available
             == true
           reason: Casting needs this creature's available combat action.
