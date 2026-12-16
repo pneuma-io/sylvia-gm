@@ -4227,16 +4227,23 @@ fn the_player_dashes_on_her_turn() {
 /// A starter character from `app-data/campaign/srd-starters.json` as `id`, played by the player;
 /// the Ruleset calculates its derived fields, as the Builder does.
 fn starter(kind: &str, id: &str) -> (J, J) {
+    starter_with(kind, id, |_, _| {})
+}
+
+/// [`starter`], with `edit` changing the character's data and saved state first.
+fn starter_with(kind: &str, id: &str, edit: impl FnOnce(&mut JsonMap, &mut JsonMap)) -> (J, J) {
     let starters = read_json("app-data/campaign/srd-starters.json");
     let character = starters.as_array().unwrap().iter().find(|c| c["id"] == kind).unwrap();
     let record = read_json("rulesets/srd-lite/package-record.json");
     let declaration = &record["participant_artifacts"][0];
     let mut data = character["participant"].as_object().unwrap().clone();
     data.insert("party_role".into(), J::from("player_character"));
+    let mut entity_state = character["entity_state"].as_object().unwrap().clone();
+    edit(&mut data, &mut entity_state);
     let calculations: Vec<J> = declaration["initial_state_calculations"].as_array().unwrap().clone();
     let state = materialize_initial_character_state(
         &J::Object(data.clone()),
-        character["entity_state"].as_object().unwrap(),
+        &entity_state,
         declaration["entity_state_schema"].as_object().unwrap(),
         &calculations,
         declaration.get("initial_state_validation"),
@@ -4512,5 +4519,49 @@ fn lay_on_hands_is_a_touch_in_a_fight() {
         )],
         vec![d20(15), d20(5)],
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Luma Ash, the starter Sorcerer, with True Strike in place of Light.
+fn luma_with_true_strike() -> (J, J) {
+    starter_with("sorcerer", "luma", |data, state| {
+        for spells in [&mut data["spellcasting_grants"][0]["spells"], &mut state["prepared_spells"]] {
+            for spell in spells.as_array_mut().unwrap() {
+                if spell == "light" {
+                    *spell = json!("true_strike");
+                }
+            }
+        }
+    })
+}
+
+/// True Strike in a fight: Luma's dagger reaches the wolf beside her, so the spell begins and
+/// its attack lands. The range-and-reach check is one the engine can read.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn true_strike_begins_against_a_creature_in_reach() {
+    let (sorcerer, state) = luma_with_true_strike();
+    let result = play(json!({
+        "id": "true-strike-reach", "description": "The starter sorcerer casts True Strike with her dagger.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"luma": state}}],
+        "participants": [sorcerer],
+        "rolls": [d20(15), d20(5), d20(14), {"sides": 4, "value": 3}],
+        "steps": [step("I guide my dagger into the wolf with True Strike.", vec![
+            sturdy_wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "luma", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("luma", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            tool("begin_srd_spell_action", json!({
+                "spell": "true_strike", "caster": "luma", "caster_state": "luma", "target": "wolf-1",
+                "verbal_component_available": true, "somatic_component_available": true,
+                "material_component_available": true, "material_item_ids": ["dagger"],
+                "true_strike_weapon": "dagger", "true_strike_attack_mode": "melee",
+                "true_strike_damage_choice": "weapon", "true_strike_two_handed": false})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+        ], json!([committed(2), committed(3)]))]
+    }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
