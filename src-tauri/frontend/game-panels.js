@@ -413,7 +413,7 @@
         args.session_id !== scope.session_id ||
         args.surface_id !== ACTION_QUEUE_PANEL_ID ||
         !scope.owns(ACTION_QUEUE_PANEL_ID) ||
-        !['execute', 'remove', 'review', 'move-up', 'move-down'].includes(args.operation) ||
+        !['execute', 'remove', 'review', 'clear', 'move-up', 'move-down'].includes(args.operation) ||
         !(
           (typeof args.sequence_id === 'string' && args.sequence_id && args.sequence_id.length <= 512) ||
           (args.operation === 'execute' && args.sequence_id === null && args.expected_version === 0)
