@@ -488,7 +488,8 @@
     };
     // The GM's live work in the game's words: whose turn is being played, or what kind of
     // thing is happening, never what happens. A creature's name shows only once the fight has been
-    // shown; until then its turn reads as the GM deciding what happens next.
+    // shown; until then its turn reads as the GM deciding what happens next. Once the GM's
+    // decisions are done, its closing round reads as writing the scene and the Campaign File.
     /**
      * @param {string} phase
      * @param {JsonRecord | null} progress
@@ -496,9 +497,13 @@
     const gmActivityStatus = (phase, progress) => {
       if (typeof progress?.actor === 'string')
         return progress.actor ? `${progress.actor}'s turn…` : 'The GM is deciding what happens next…';
+      const closing = progress?.closing === true;
+      if (phase === 'tool' && progress?.operation === 'read') return 'The GM is checking their notes…';
+      if (closing && ['provider', 'working', 'tool'].includes(phase))
+        return 'The GM is writing the scene and saving the Campaign File…';
       if (phase === 'provider') return 'The GM is thinking…';
+      if (phase === 'compacting') return 'The GM is gathering their notes…';
       if (phase !== 'tool') return null;
-      if (progress?.operation === 'read') return 'The GM is checking their notes…';
       return 'The GM is rolling and checking the rules…';
     };
     /** @type {Record<string, string>} */
@@ -509,7 +514,7 @@
       tool: 'Waiting for tool',
       retrying: 'Retrying',
       waiting_to_retry: 'Retrying',
-      compacting: 'Compacting context',
+      compacting: 'Gathering notes',
       stopping: 'Stopping',
     };
     for (const group of groups.values()) {
@@ -533,7 +538,14 @@
       if (live && phase === 'waiting_to_retry') status = retryWaitStatus(progress?.operation, context);
       if (live && role === 'builder' && group.lastStage) status += ` · Last: ${group.lastStage}`;
       const timing = progress || group.timing;
-      const elapsed = activityDuration(timing?.elapsed_ms);
+      // A running turn's time is never less than the time since the player sent it, whatever
+      // the last snapshot read.
+      const startedAt = live && typeof liveActivity?.startedAt === 'number' ? liveActivity.startedAt : null;
+      const elapsed = activityDuration(
+        startedAt == null
+          ? timing?.elapsed_ms
+          : Math.max(Number.isFinite(timing?.elapsed_ms) ? timing.elapsed_ms : 0, Date.now() - startedAt),
+      );
       const quiet = live && timing?.quiet_ms >= 1000 ? activityDuration(timing.quiet_ms) : '';
       const entries = group.entries
         .filter((/** @type {JsonRecord} */ entry) => !entry.hidden)
@@ -568,7 +580,8 @@
         `<span class="activity-motion" aria-hidden="true"><i></i><i></i><i></i></span>` +
         `<span data-activity-status role="status" aria-live="${live ? 'polite' : 'off'}" aria-atomic="true" ` +
         `class="agent-activity-status">${escapeHtml(status)}</span>` +
-        `<span class="activity-time" data-activity-time>${elapsed ? escapeHtml(elapsed) : ''}</span></summary>` +
+        `<span class="activity-time" data-activity-time${startedAt == null ? '' : ` data-activity-started="${startedAt}"`}>` +
+        `${elapsed ? escapeHtml(elapsed) : ''}</span></summary>` +
         `<span class="activity-actor">${actor}</span>` +
         `<div class="agent-activity-trail">` +
         `<p class="activity-observation" data-activity-observation>${
@@ -704,12 +717,31 @@
       });
     });
   }
+  /**
+   * The run's progress hint while the owner reports one. Once the owner clears it, the composer
+   * says what the turn is doing again rather than keeping a finished hint.
+   * @param {JsonRecord} activity @param {JsonRecord | null} context
+   */
+  function showContextHint(activity, context) {
+    const hint = typeof context?.context_status_hint === 'string' ? context.context_status_hint : '';
+    if (hint) {
+      activity.shownStatusHint = hint;
+      selectedStatus(activity, hint);
+    } else if (activity.shownStatusHint) {
+      activity.shownStatusHint = null;
+      if (activityIsWorking(activity))
+        selectedStatus(
+          activity,
+          activity.contextCompaction ? 'Compacting context · saved conversation is kept' : 'Streaming…',
+        );
+    }
+  }
   /** @param {JsonRecord} activity @param {JsonRecord} context */
   function renderBuilderHistory(activity, context) {
     const sessionId = activity.sessionId;
     const container = $('chronology');
     reconcileBuilderActivity(activity, context && context.activity);
-    if (context?.context_status_hint) selectedStatus(activity, context.context_status_hint);
+    showContextHint(activity, context);
     renderSessionModelState(context);
     const constructionPanel = $('construction-panel');
     // The attached Interview owns this area while loading as well as when its form is visible.
@@ -1372,7 +1404,7 @@
     const container = $('chronology');
     if (!selectedActivityMatches(activity) || state.activeSessionRole !== 'dm' || state.activeCampaignId !== campaignId)
       return;
-    if (context?.context_status_hint) selectedStatus(activity, context.context_status_hint);
+    showContextHint(activity, context);
     renderSessionModelState(context);
     let messages = context && Array.isArray(context.messages) ? context.messages : [];
     const terminalsByAttempt = new Map(
@@ -1972,6 +2004,17 @@
   }
 
   // ---- Public API ----
+  /**
+   * Move a running turn's time on between reads, so a slow or skipped read never stops the clock.
+   * @param {JsonRecord | null | undefined} activity
+   */
+  function tickActivityTime(activity) {
+    if (!activityIsWorking(activity) || typeof activity?.startedAt !== 'number') return;
+    const time = $('chronology')?.querySelector?.(`[data-activity-started="${activity.startedAt}"]`);
+    if (!time) return;
+    const shown = activityDuration(Date.now() - activity.startedAt);
+    if (time.textContent !== shown) time.textContent = shown;
+  }
   window.SylviaSessionRender = {
     groupedAgentActivity,
     mergeResultCardRuns,
@@ -1980,6 +2023,7 @@
     renderBuilderSession,
     renderChangedPlayerProjection,
     renderPlayerProjection,
+    tickActivityTime,
     wireThinkingInspection,
     withActMarkers,
     withCampaignEnding,

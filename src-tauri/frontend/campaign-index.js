@@ -18,9 +18,10 @@
   const { closeSettings } = window.SylviaSettingsProviders;
   const { updateModelSwitchButtons } = window.SylviaSettingsModels;
   // Defined in scripts that load after this one: looked up when called.
-  const { askInApp, gamePanels, renderRulesetPanelProjection } = lateBound('SylviaGamePanels', [
+  const { askInApp, gamePanels, panelIdentifierLabel, renderRulesetPanelProjection } = lateBound('SylviaGamePanels', [
     'askInApp',
     'gamePanels',
+    'panelIdentifierLabel',
     'renderRulesetPanelProjection',
   ]);
   const { cancelCampaignOpening, openCampaign, updateChronology, updateLifecycleControls } = lateBound(
@@ -40,12 +41,14 @@
   const { refreshSessionInputAdmission } = lateBound('SylviaCampaignActions', ['refreshSessionInputAdmission']);
   const {
     persistDisconnectedActivities,
+    renderResponseBlocks,
     restoreSelectedSessionDraft,
     saveSelectedSessionDraft,
     stopProjectionPolling,
     stopStreamHeartbeat,
   } = lateBound('SylviaPlayLoop', [
     'persistDisconnectedActivities',
+    'renderResponseBlocks',
     'restoreSelectedSessionDraft',
     'saveSelectedSessionDraft',
     'stopProjectionPolling',
@@ -141,6 +144,135 @@
     const label = `${session.role === 'builder' ? 'Builder' : 'Game Master'} session`;
     return session.status === 'active' ? label : `${label} · ${session.status}`;
   }
+  /**
+   * Where the most recent campaign left off: its player character and the first sentence of the
+   * Game Master's latest narration, read once per campaign revision and only while Home shows.
+   * @typedef {{ character: string, scene: string }} HomeRecap
+   * @type {Map<string, { key: string, recap: HomeRecap | null, reading: boolean }>}
+   */
+  const homeRecaps = new Map();
+  /** @param {IndexCampaign} campaign */
+  function homeRecapKey(campaign) {
+    return `${campaign.revision ?? ''}:${campaign.session_activity_ordinal ?? ''}`;
+  }
+  /** @param {unknown} value */
+  function homeClassLabel(value) {
+    const text = String(panelIdentifierLabel(value));
+    return text === text.toLowerCase() || text === text.toUpperCase()
+      ? text.toLowerCase().replace(/(^|\s)(\p{L})/gu, (_match, space, letter) => space + letter.toUpperCase())
+      : text;
+  }
+  /**
+   * The player's character from the campaign's panels, the one the player controls first:
+   * "Name · Class · Level N", or "" when the party names none.
+   * @param {JsonRecord | null} projection
+   */
+  function homeCharacter(projection) {
+    const controlled = new Set(
+      (projection?.player_control?.actors || []).map((/** @type {JsonRecord} */ actor) => actor.id),
+    );
+    const surfaces = Array.isArray(projection?.surfaces) ? projection.surfaces : [];
+    const players = surfaces.flatMap((/** @type {JsonRecord} */ surface) =>
+      (Array.isArray(surface.data?.participants) ? surface.data.participants : [])
+        .filter((/** @type {JsonRecord} */ member) => (member.data?.party_role || member.kind) === 'player_character')
+        .map((/** @type {JsonRecord} */ member) => ({ member, entity: surface.data?.entities?.[member.id] || {} })),
+    );
+    const chosen = players.find(({ member }) => controlled.has(member.id)) || players[0];
+    if (!chosen) return '';
+    const details = chosen.member.data || {};
+    const name = String(details.name || chosen.entity.name || '').trim();
+    if (!name) return '';
+    const classId = details.class_id || details.class || chosen.entity.class_id;
+    const level = details.level ?? chosen.entity.level;
+    return [name, classId ? homeClassLabel(classId) : '', Number.isFinite(level) ? `Level ${level}` : '']
+      .filter(Boolean)
+      .join(' · ');
+  }
+  /**
+   * The opening sentence of narration as the story renders it, shortened to a few words.
+   * @param {string} text
+   */
+  function homeSceneSentence(text) {
+    const match = /^.*?[.!?…]["'”’)\]]*(?=\s|$)/u.exec(text);
+    const sentence = (match ? match[0] : text).trim();
+    if (sentence.length <= 140) return sentence;
+    const cut = sentence.slice(0, 140);
+    return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 80)).replace(/[\s,;:—–-]+$/u, '')}…`;
+  }
+  /**
+   * The newest Game Master narration the player has seen, rendered by the story's own blocks so
+   * the words (and any speaker label) are the ones the story showed; dialogue and OOC are skipped.
+   * @param {string} campaignId
+   * @param {string} sessionId
+   */
+  async function readLatestScene(campaignId, sessionId) {
+    const page = await state.bridge.session_history_page(sessionId);
+    const sequences = (page?.messages || [])
+      .map((/** @type {JsonRecord} */ message) => message.canonical_sequence)
+      .filter(Number.isInteger);
+    if (!sequences.length) return '';
+    const items = await state.bridge.player_projection_page(campaignId, Math.min(...sequences) - 1);
+    const talk = (Array.isArray(items) ? items : []).filter(
+      (/** @type {JsonRecord} */ item) => item.kind === 'talk' && !item.provisional && Number.isInteger(item.sequence),
+    );
+    const holder = document.createElement('template');
+    for (const item of talk.reverse()) {
+      holder.innerHTML = renderResponseBlocks(item.safe_payload?.response_blocks, item.text || '');
+      const narration = [...holder.content.querySelectorAll('.story-text')].filter(
+        (block) => !block.closest('.npc-dialogue, .ooc-message'),
+      );
+      // The first paragraph, list item or quote with words; line breaks read as spaces.
+      for (const block of narration.flatMap((part) => [...part.querySelectorAll('p, li, blockquote'), part])) {
+        block.querySelectorAll('br').forEach((line) => line.replaceWith(' '));
+        const text = (block.textContent || '').replace(/\s+/g, ' ').trim();
+        if (text) return homeSceneSentence(text);
+      }
+    }
+    return '';
+  }
+  /**
+   * The recap for the Continue card, reading it when the campaign has changed. A failed read
+   * leaves the card as it is: the recap is a reminder, not something Continue needs.
+   * @param {IndexCampaign} campaign
+   * @param {IndexSession | null} session
+   * @returns {HomeRecap | null}
+   */
+  function homeRecap(campaign, session) {
+    if (campaign.availability === 'draft' || state.view !== 'home' || !state.bridge) return null;
+    const key = homeRecapKey(campaign);
+    const known = homeRecaps.get(campaign.campaign_id);
+    if (known && (known.key === key || known.reading)) return known.recap;
+    const entry = { key, recap: known?.recap || null, reading: true };
+    homeRecaps.set(campaign.campaign_id, entry);
+    const bridge = state.bridge;
+    void (async () => {
+      const [character, scene] = await Promise.all([
+        (async () =>
+          bridge.campaign_panels ? homeCharacter(await bridge.campaign_panels(campaign.campaign_id)) : '')().catch(
+          () => '',
+        ),
+        (async () =>
+          session?.role === 'dm' && bridge.session_history_page && bridge.player_projection_page
+            ? readLatestScene(campaign.campaign_id, session.session_id)
+            : '')().catch(() => ''),
+      ]);
+      entry.reading = false;
+      if (homeRecaps.get(campaign.campaign_id) !== entry) return;
+      entry.recap = character || scene ? { character, scene } : null;
+      if (state.view === 'home') renderHome();
+    })();
+    return entry.recap;
+  }
+  /** @param {HomeRecap | null} recap */
+  function homeRecapMarkup(recap) {
+    if (!recap) return '';
+    return (
+      '<div class="home-recent-recap">' +
+      (recap.character ? `<div class="home-recent-character">${escapeHtml(recap.character)}</div>` : '') +
+      (recap.scene ? `<p class="home-recent-scene">${escapeHtml(recap.scene)}</p>` : '') +
+      '</div>'
+    );
+  }
   const HOME_WORKING_MARKUP =
     '<span class="home-working"><span class="builder-stream-spinner" ' + 'aria-hidden="true"></span>Working…</span>';
   function wireHomeCampaignLinks() {
@@ -226,6 +358,7 @@
         `<div class="home-recent-path">${escapeHtml(ruleset)}` +
         '<span aria-hidden="true">·</span>' +
         `${escapeHtml(setting)}</div>` +
+        homeRecapMarkup(homeRecap(recent, session)) +
         '<div class="home-recent-meta">' +
         `<span${session ? '' : ' class="home-missing-session"'}>${escapeHtml(sessionSummary(session))}</span>` +
         `${streaming ? HOME_WORKING_MARKUP : ''}` +

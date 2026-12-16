@@ -265,14 +265,14 @@
         }
         party.append(item);
       }
-      status('The party is prepared. Starting makes a separate editable campaign.');
+      status('Starting makes your own copy of this adventure to play and change.');
     }
     /** @param {{ template_id: string, display_name: string }} [preferred]  the Start to keep selected */
     async function refreshCatalog(preferred) {
       const rememberedStart = request;
       const rememberedCustomization = customRequest;
       lock(true);
-      status('Loading prepared adventures.');
+      status('Loading adventures.');
       try {
         entries = await options.catalog();
         const choice = node('ready-campaign-choice');
@@ -295,24 +295,27 @@
         const previous = entries.find((row) => row.id === preferred?.template_id);
         choice.value = command?.template_id || customization?.template_id || previous?.id || entries[0]?.id || '';
         render();
-        if (!entries.length) status('Prepared campaigns are unavailable. Custom campaign setup is still available.');
+        if (!entries.length)
+          status('Ready campaigns can’t be loaded right now. You can still start a New Campaign from Home.');
         if (command) {
           request = startRequest;
           node('ready-campaign-name').value = command.display_name;
           node('ready-campaign-start').textContent = 'Resume previous start';
           status(
-            `Resume the previous start of ${command.display_name} with ${command.model_id} before starting another copy.`,
+            `${command.display_name} was still being set up with ${command.model_id}. Choose Resume previous start to finish it first.`,
           );
         } else if (customization) {
           customRequest = customization;
           node('ready-campaign-customize').textContent = 'Resume party customization';
-          status(`Resume the previous customization of ${customization.title} before preparing another party.`);
+          status(
+            `Customizing ${customization.title} didn’t finish. Choose Resume party customization to finish it first.`,
+          );
         } else if (previous && preferred) {
           node('ready-campaign-name').value = preferred.display_name;
         }
       } catch (error) {
         entries = [];
-        status(options.error('Prepared campaigns could not load', error));
+        status(options.error('Ready campaigns could not load', error));
       } finally {
         lock(false);
       }
@@ -346,9 +349,7 @@
           choosing = false;
         }
         if (!model) {
-          status(
-            'Choose a configured model before starting. You can configure a provider in Settings, then return here.',
-          );
+          status('Choose a model before starting. You can add one in Settings, under Models, then come back here.');
           return;
         }
         if (model.cancelled) {
@@ -366,7 +367,7 @@
       }
       const command = pendingCommand(request);
       if (!command) {
-        status('The previous start command is invalid.');
+        status('The earlier start can’t be resumed.');
         return;
       }
       persist(request);
@@ -405,8 +406,8 @@
           await refreshCatalog(command);
           status(
             entries.length
-              ? 'No campaign was created. Review the refreshed adventure and party before starting again.'
-              : 'No campaign was created. Prepared campaigns are unavailable; reopen later or use custom setup from Home.',
+              ? 'No campaign was created. The adventure was updated; check it and the party, then start again.'
+              : 'No campaign was created, and ready campaigns can’t be loaded right now. Try again later, or start a New Campaign from Home.',
           );
         } else status(options.error('Campaign could not start; retry resumes the same copy', error));
       } finally {
@@ -432,7 +433,7 @@
       }
       persist(customRequest);
       lock(true);
-      status('Saving independent party copies for custom setup.');
+      status('Copying the party for your custom campaign.');
       try {
         const { operation_id, template_id, expected_content_sha256, title } = customRequest;
         const result = await options.customize({ operation_id, template_id, expected_content_sha256 });

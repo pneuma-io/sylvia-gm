@@ -11,8 +11,8 @@ use serde_json::Value as J;
 use std::sync::{Arc, Mutex};
 use sylvia_agent::request_data::{application_data_after_history, strip_data_markers};
 use sylvia_agent::working_context::{
-    durable_tool_result, estimate_tokens, safe_message, valid_checkpoint, WorkingContextOptions,
-    WorkingContextProvider,
+    durable_tool_result, estimate_tokens, safe_message, valid_checkpoint, CompactionMode,
+    WorkingContextOptions, WorkingContextProvider,
 };
 use sylvia_base::JsonMap;
 use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
@@ -156,7 +156,8 @@ async fn projected_origins_find_a_repeated_message_by_its_place() {
     // As the GM's working context: only the current player message is pinned.
     options.pin_first_user = false;
     let wrapper = WorkingContextProvider::new(Arc::new(Scripted::new(None, &J::Null)), options);
-    let projected = wrapper.prepare(&messages, None, false, &JsonMap::new()).await.unwrap();
+    let projected =
+        wrapper.prepare(&messages, None, CompactionMode::WhenFull, &JsonMap::new()).await.unwrap();
     let origins = wrapper.projected_origins(&projected).unwrap();
     assert_eq!(origins, vec![Some(0), None, Some(3), Some(4), Some(5)]);
     // A list the working context did not project is refused, not guessed.
@@ -187,7 +188,7 @@ async fn extended_source_reads_as_the_appended_list() {
         async move {
             let options = WorkingContextOptions::new(Arc::new(|_| Box::pin(async { Ok(()) })));
             let wrapper = WorkingContextProvider::new(Arc::new(Scripted::new(None, &J::Null)), options);
-            wrapper.prepare(&messages, None, false, &JsonMap::new()).await.unwrap();
+            wrapper.prepare(&messages, None, CompactionMode::WhenFull, &JsonMap::new()).await.unwrap();
             wrapper
         }
     };
@@ -418,7 +419,15 @@ async fn scenarios_match_python() {
                     Err(error) => serde_json::json!({"error": error_json(&error)}),
                 }
             }
-            "prepare" => match wrapper.prepare(&messages, offered.as_deref(), force, &call_options).await {
+            "prepare" => match wrapper
+                .prepare(
+                    &messages,
+                    offered.as_deref(),
+                    if force { CompactionMode::Now } else { CompactionMode::WhenFull },
+                    &call_options,
+                )
+                .await
+            {
                 Ok(result) => {
                     // The ledger finds each projected message's tags through its origin.
                     let origins = wrapper.projected_origins(&result).expect("the projection's origins");
@@ -432,7 +441,10 @@ async fn scenarios_match_python() {
                 Err(error) => serde_json::json!({"error": error_json(&error)}),
             },
             "read_history" => {
-                wrapper.prepare(&messages, offered.as_deref(), false, &JsonMap::new()).await.unwrap();
+                wrapper
+                    .prepare(&messages, offered.as_deref(), CompactionMode::WhenFull, &JsonMap::new())
+                    .await
+                    .unwrap();
                 let pages: Vec<J> = case["params"]
                     .as_array()
                     .unwrap()

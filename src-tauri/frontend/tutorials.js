@@ -233,7 +233,7 @@
         ),
         step(
           'Start when you’re ready',
-          'This is the exciting bit! Choose Start this campaign when you’re ready, then confirm the model, effort and speed I should use. The prepared state loads locally; my opening response uses your AI service. If that response fails, your campaign is still saved so we can reopen it and recover.',
+          'This is the exciting bit! Choose Start this campaign when you’re ready, then confirm the model, effort and speed I should use. Your copy is set up on this computer first, then I set the opening scene with your AI service. If that fails, your campaign is still saved, so we can reopen it and carry on.',
           {
             target: '#ready-campaign-start',
             event: 'ready-started',

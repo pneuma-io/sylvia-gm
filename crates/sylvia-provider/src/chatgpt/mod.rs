@@ -1432,6 +1432,16 @@ impl ChatGPTProvider {
         }
         let spoken = text_parts.concat();
         response.content = (!spoken.is_empty()).then(|| spoken.clone());
+        if response.usage_reported == Some(true) {
+            // The runtime's count of this request, its own instructions and tools included,
+            // calibrates the context planner against the window that count fills.
+            if let Some(tokens) = response.usage.prompt_tokens.to_json().as_i64().filter(|tokens| *tokens > 0)
+            {
+                crate::token_estimate::token_estimator(self)
+                    .hook()
+                    .record_runtime_prompt_tokens(tokens, &self.model);
+            }
+        }
         let context = HookContext {
             provider_key: PROVIDER_KEY.into(),
             model_id: self.model.id.clone(),
