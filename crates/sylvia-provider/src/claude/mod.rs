@@ -865,6 +865,10 @@ impl ClaudeProvider {
 
     /// Start a process from the saved transcript; keep it afterwards when `plan`
     /// says so.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     async fn fresh(
         &self,
         messages: &[Json],

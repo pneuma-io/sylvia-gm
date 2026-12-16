@@ -486,9 +486,9 @@ mod tests {
     fn bounded_waits(error: &ProviderError, attempt: f64) -> (Vec<f64>, f64) {
         let config = RetryConfig::default();
         let mut retries = Retries::bounded(&config);
-        let (mut waits, mut started, mut clock) = (Vec::new(), 0.0, 0.0);
+        let (mut waits, mut clock) = (Vec::new(), 0.0);
         loop {
-            started = clock;
+            let started = clock;
             clock += attempt;
             retries.spent(attempt);
             let Some(wait) = retries.wait_after(error) else { return (waits, started) };
