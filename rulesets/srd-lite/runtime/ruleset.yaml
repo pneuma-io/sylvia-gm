@@ -44592,7 +44592,7 @@ tools:
             path: context._mount_balance_pending_steed_name
           optional: true
         details:
-        - label: D6 count
+        - label: Dice rolled (d6)
           value:
             path: context._fall_dice
         - label: Damage dice
@@ -47060,6 +47060,7 @@ tools:
           value:
             path: context._encounter_self_restoration
           optional: true
+          omit_zero: true
     parameters:
     - name: end_reason
       type: enum
@@ -49660,6 +49661,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -51275,6 +51277,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -51607,6 +51610,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -54709,6 +54713,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -56174,6 +56179,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -58492,6 +58498,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Bite Necrotic dice
           value:
             path: context._ghoul_necrotic_damage_roll.results
@@ -60219,6 +60226,7 @@ tools:
         - label: Self-Restoration prevented Exhaustion
           value:
             path: context._exhaustion_prevented
+          omit_zero: true
         - label: Previous level
           value:
             path: context._exhaustion_before
@@ -87158,6 +87166,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -96817,6 +96826,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -98167,6 +98177,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Bite Necrotic dice
           value:
             path: context._ghoul_necrotic_damage_roll.results
@@ -129118,6 +129129,7 @@ tools:
           value:
             path: context._hp_lost
           optional: true
+          omit_zero: true
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
@@ -142214,6 +142226,7 @@ tools:
           value:
             path: context._hp_lost
           optional: true
+          omit_zero: true
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
@@ -294962,6 +294975,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -297666,6 +297680,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Bite Necrotic dice
           value:
             path: context._ghoul_necrotic_damage_roll.results
