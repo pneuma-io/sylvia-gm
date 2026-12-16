@@ -218,16 +218,25 @@ fn play(scenario: J) -> JsonMap {
 
 /// [`play`], then `saved` reads the scenario's campaign database before it is deleted.
 fn play_then(scenario: J, saved: impl FnOnce(&Path)) -> JsonMap {
+    play_package(scenario, |_| BundledSources::from_repository_root(&repository()), saved)
+}
+
+/// [`play_then`] on the SRD Lite that `sources` gives, from a scratch folder of its own.
+fn play_package(
+    scenario: J,
+    sources: impl FnOnce(&Path) -> BundledSources,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
     let id = scenario["id"].as_str().unwrap();
     if !in_this_shard(id) {
         println!("{id}: played in another SYLVIA_SRD_SCENARIO_SHARD");
         return JsonMap::from_iter([("status".to_owned(), json!("passed"))]);
     }
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
-    let archive = bundled.bundled_srd_archive().unwrap();
     let scenario = scenario.as_object().unwrap().clone();
     let name = scenario["id"].as_str().unwrap().to_owned();
+    let package = Scratch::new(&format!("{name}-package"));
+    let archive = BundledPackages::new(sources(&package.0)).bundled_srd_archive().unwrap();
     let scratch = Scratch::new(&name);
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
     let result = runtime.block_on(async {
@@ -3888,6 +3897,167 @@ fn words_beside_the_campaign_file_call_are_never_the_response() {
                 when_shown(json!({"kind": "narration", "text": "Nothing stirs."}), json!([close]))]}
         ]
     }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// What the Ruleset writes for the player when the GM prepares a creature, in the copy of SRD Lite
+/// [`srd_lite_with_lines`] makes, and the guidance it writes for the GM beside it.
+const CHOSEN_LINE: &str = "The Wolf lifts its head and scents the air.";
+const GM_GUIDANCE: &str = "For the GM only: the Wolf has not eaten in days.";
+
+fn copy_tree(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let path = entry.unwrap().path();
+        let target = to.join(path.file_name().unwrap());
+        if path.is_dir() {
+            copy_tree(&path, &target);
+        } else {
+            std::fs::copy(&path, &target).unwrap();
+        }
+    }
+}
+
+/// SRD Lite as it ships, copied into `folder`, whose `prepare_srd_creature` first writes a line for
+/// the player (a `narrate` directive of style `player_facing`) and a line of guidance for the GM
+/// (style `system`, as the shipped fight start writes). Its package record names the changed
+/// runtime's size and hash, and the record's content root again.
+fn srd_lite_with_lines(folder: &Path) -> BundledSources {
+    use sha2::{Digest, Sha256};
+    let root = folder.join("srd-lite");
+    copy_tree(&repository().join("rulesets").join("srd-lite"), &root);
+    let runtime = root.join("runtime").join("ruleset.yaml");
+    let yaml = String::from_utf8(std::fs::read(&runtime).unwrap()).unwrap().replace("\r\n", "\n");
+    let tool = yaml.find("\n  prepare_srd_creature:\n").expect("the shipped tool");
+    let effects = "\n    effects:\n";
+    let at = tool + yaml[tool..].find(effects).expect("its effects") + effects.len();
+    let lines = "    - narrate:\n        text: 'The {name} lifts its head and scents the air.'\n        \
+                 style: player_facing\n    - narrate:\n        text: 'For the GM only: the {name} has not \
+                 eaten in days.'\n        style: system\n";
+    let yaml = format!("{}{lines}{}", &yaml[..at], &yaml[at..]);
+    std::fs::write(&runtime, &yaml).unwrap();
+    let record_path = root.join("package-record.json");
+    let mut record: J = serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
+    let file = record["files"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|file| file["path"] == "runtime/ruleset.yaml")
+        .expect("the runtime's entry");
+    file["bytes"] = json!(yaml.len());
+    file["sha256"] = json!(format!("{:x}", Sha256::digest(yaml.as_bytes())));
+    let claim = sylvia_domain::package_library::content_root_for_record(record.as_object().unwrap());
+    record["content_sha256"] = json!(claim);
+    std::fs::write(&record_path, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
+    BundledSources { srd_root: root, ..BundledSources::from_repository_root(&repository()) }
+}
+
+/// `prepare_srd_creature`'s line for the player, chosen by the Ruleset, is shown with its result
+/// card, as a paragraph after the GM's narrated words; the GM is told it was shown, and still gets
+/// the guidance written for it, which the player never sees.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_line_the_ruleset_chose_is_shown_with_its_result() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let words = "Something moves at the edge of the trees.";
+    let close = "It watches you, ears flat.";
+    let beat = format!("{words}\n\n{CHOSEN_LINE}");
+    let mut closing =
+        when_shown(json!({"kind": "narration", "text": close}), json!([beat, "card: prepare_srd_creature"]));
+    closing["expect_request"]["contains"] = json!(["shown_to_player", GM_GUIDANCE]);
+    let scenario = json!({
+        "id": "outcome-line-shown", "description": "A line the Ruleset chose is shown with its result.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I look around.", "expect": [
+                {"subject": "tool_results", "path": [0, "result", "shown_to_player"], "equals": [CHOSEN_LINE]}],
+             "replies": [when_shown(in_narrate(wolf(), words), json!([])), closing]},
+            {"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [
+                when_shown(json!({"kind": "narration", "text": "The wolf does not move."}),
+                           json!([beat, "card: prepare_srd_creature", close]))]}
+        ]
+    });
+    let result = play_package(scenario, srd_lite_with_lines, passes_startup_check);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The Ruleset's line describes what its call did, so it is shown with the call's result even when
+/// the GM's own words beside the call were refused and held back.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_line_the_ruleset_chose_is_shown_beside_refused_words() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut unknown = hunter_speaks();
+    unknown[1]["speaker_id"] = json!("hunter-nobody-recorded");
+    unknown[1].as_object_mut().unwrap().remove("speaker_name");
+    let close = "The wolf sits at the hunter's heel.";
+    let scenario = json!({
+        "id": "outcome-line-refused-words", "description": "A chosen line is shown beside refused words.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I look around.", "expect": [
+                {"subject": "tool_results", "path": [0, "result", "shown_to_player"], "equals": [CHOSEN_LINE]},
+                {"subject": "tool_results", "path": [1, "result", "code"], "equals": "narrate_speaker_unknown"}],
+             "replies": [
+                narrated(wolf(), unknown),
+                when_shown(tool("narrate", json!({"blocks": hunter_speaks()})),
+                           json!([CHOSEN_LINE, "card: prepare_srd_creature"])),
+                when_shown(json!({"kind": "narration", "text": close}),
+                           json!([CHOSEN_LINE, "card: prepare_srd_creature", HUNTER_SHOWN]))]}
+        ]
+    });
+    let result = play_package(scenario, srd_lite_with_lines, passes_startup_check);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Ruleset that writes no line for the player changes nothing: SRD Lite as it ships shows the
+/// narrated words and the call's result card only, the GM's result says nothing was shown for it,
+/// and the guidance the fight's start writes for the GM reaches the GM and is never shown.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_ruleset_without_lines_for_the_player_shows_as_before() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let words = "Something moves at the edge of the trees.";
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({
+        "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+        "second_surprised": false, "tie_winner": "first",
+        "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                     body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+    );
+    let mut after_start = when_shown(
+        tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+        json!([
+            words,
+            "card: prepare_srd_creature",
+            "card: start_combat_encounter_entities",
+            "card: begin_combat_turn"
+        ]),
+    );
+    after_start["expect_request"]["contains"] = json!(["When you next emit player-facing prose"]);
+    after_start["expect_request"]["omits"] = json!(["shown_to_player"]);
+    let scenario = json!({
+        "id": "outcome-line-none", "description": "A Ruleset without lines for the player shows as before.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [
+            {"kind": "gm_turn", "message": "I keep my guard up against the wolf.", "stopped": true, "expect": [],
+             "replies": [
+                when_shown(in_narrate(wolf(), words), json!([])),
+                when_shown(start, json!([words, "card: prepare_srd_creature"])),
+                after_start]}
+        ]
+    });
+    let result = play(scenario);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
