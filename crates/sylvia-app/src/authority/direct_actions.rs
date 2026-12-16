@@ -457,28 +457,71 @@ pub(super) fn check_player_action(
     player_view: bool,
 ) -> Result<(), Failure> {
     let Some(checker) = &tool.check_player_action else { return Ok(()) };
-    let mut state = campaign.state.clone();
-    let mut participants = participants(campaign);
-    if player_view {
-        let known = |value: JsonMap| -> Result<JsonMap, Failure> {
-            match sylvia_engine::spatial::player_known::player_known_spatial_value(&Json::Object(value)) {
-                Ok(Json::Object(map)) => Ok(owned_payload(&Json::Object(map))?),
-                Ok(_) => Err(DomainError::type_error("Safe payload must be a JSON object").into()),
-                Err(error) => {
-                    let class = match &error {
-                        sylvia_engine::spatial::SpatialError::Validation(_) => "SpatialValidationError",
-                        sylvia_engine::spatial::SpatialError::Uncaught { error_type, .. } => error_type,
-                    };
-                    Err(DomainError::uncaught(class, error.to_string()).into())
-                }
-            }
-        };
-        state = known(state)?;
-        participants = known(participants)?;
-    }
+    let (state, participants) = if player_view {
+        player_known_view(campaign)?
+    } else {
+        (campaign.state.clone(), participants(campaign))
+    };
     match checker.check(parameters, &state, &participants) {
         None => Ok(()),
         Some(reason) => Err(rejected_with(&reason, "player_action_unavailable")),
+    }
+}
+
+/// The game state and participants as the player knows them: what the player can't see is left
+/// out, so nothing worked out from them can reveal it.
+fn player_known_view(
+    campaign: &sylvia_domain::authority::CampaignState,
+) -> Result<(JsonMap, JsonMap), Failure> {
+    let known = |value: JsonMap| -> Result<JsonMap, Failure> {
+        match sylvia_engine::spatial::player_known::player_known_spatial_value(&Json::Object(value)) {
+            Ok(Json::Object(map)) => Ok(owned_payload(&Json::Object(map))?),
+            Ok(_) => Err(DomainError::type_error("Safe payload must be a JSON object").into()),
+            Err(error) => {
+                let class = match &error {
+                    sylvia_engine::spatial::SpatialError::Validation(_) => "SpatialValidationError",
+                    sylvia_engine::spatial::SpatialError::Uncaught { error_type, .. } => error_type,
+                };
+                Err(DomainError::uncaught(class, error.to_string()).into())
+            }
+        }
+    };
+    Ok((known(campaign.state.clone())?, known(participants(campaign))?))
+}
+
+/// Whether a selection picks a target, destination or map point: the requests whose refusals
+/// depend on where creatures stand and what they carry.
+fn aims_somewhere(selection: &Json) -> bool {
+    ["target", "destination", "aim_point"]
+        .iter()
+        .any(|key| selection.get(*key).is_some_and(|value| !value.is_null()))
+}
+
+/// The tool run once on a copy of the game as the player knows it, its result thrown away, so a
+/// refusal the Ruleset would give on Execute (a target out of reach, no ranged weapon) is given
+/// while the player is still choosing. Its dice come from a stream of its own, never an installed
+/// source, and nothing is stored. Only a refusal counts; any other outcome leaves the action to
+/// Execute, which checks it again against the whole game.
+fn rehearse_player_action(
+    tool: &super::content_reads::CatalogTool,
+    parameters: &JsonMap,
+    campaign: &sylvia_domain::authority::CampaignState,
+) -> Result<(), Failure> {
+    let (state, participants) = player_known_view(campaign)?;
+    let context = sylvia_domain::authority::MechanicContext {
+        campaign_id: campaign.campaign_id.clone(),
+        turn_id: String::new(),
+        action_id: String::new(),
+        state,
+        parameters: parameters.clone(),
+        participants,
+        choice_resolution: None,
+    };
+    match tool.execute.run(&tool.name, &context, Some("player_action_availability"), true) {
+        Err(crate::package_mechanic::MechanicFailure::Rejected(error)) => {
+            Err(rejected_with(error.message(), "player_action_unavailable"))
+        }
+        _ => Ok(()),
     }
 }
 
@@ -967,6 +1010,9 @@ fn check_one(
                 .unwrap_or_default();
     }
     check_player_action(&control.tool, &control.parameters, &snapshot.state, true)?;
+    if aims_somewhere(selection) {
+        rehearse_player_action(&control.tool, &control.parameters, &snapshot.state)?;
+    }
     if controls.map_preview.is_none() {
         presentation =
             player_action_preview(store, &control.tool, &shown_parameters, snapshot, source, selection)?
