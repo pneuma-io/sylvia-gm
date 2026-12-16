@@ -17,7 +17,7 @@
     setInlineStatus,
   } = window.SylviaSessionActivity;
   const { refreshBuilderChats } = window.SylviaCampaignIndex;
-  const { renderRulesetPanelProjection, renderRulesetPanels } = window.SylviaGamePanels;
+  const { readRulesetPanels, renderRulesetPanelProjection, renderRulesetPanels } = window.SylviaGamePanels;
   const {
     builderQuestionCardMarkup,
     builderQuestionFallbackMarkup,
@@ -949,8 +949,57 @@
     return sequences.length ? Math.min(...sequences) - 1 : null;
   }
   /**
-   * The projection page the last DM read returned, for a poll that only needs the history again.
-   * @type {{ campaignId: string, sessionId: string, after: number | null, value: JsonRecord[] } | null}
+   * The kept tool cards whose buttons the owner checks again: each card with buttons, once.
+   * @param {JsonRecord[]} items
+   * @returns {string[]}
+   */
+  function keptProjectionCards(items) {
+    const ids = items
+      .filter(
+        (item) =>
+          item.kind === 'tool_card' &&
+          typeof item.action_id === 'string' &&
+          Array.isArray(item.safe_payload?.result_card_action_availability) &&
+          item.safe_payload.result_card_action_availability.length > 0,
+      )
+      .map((item) => /** @type {string} */ (item.action_id));
+    return [...new Set(ids)];
+  }
+  /**
+   * The page a whole read of the window would give (#1012): the kept chronology with its cards'
+   * buttons as they are now, then the update's later items and its pending choice, live prose and
+   * Retries. Kept items without a sequence (the last read's pending choice, live prose and Retries)
+   * are replaced, since the update gives them as they are now.
+   * @param {JsonRecord[]} kept
+   * @param {JsonRecord} update
+   * @returns {JsonRecord[]}
+   */
+  function mergeProjectionUpdate(kept, update) {
+    const cards = new Map((update.cards || []).map((/** @type {JsonRecord} */ card) => [card.action_id, card]));
+    const chronology = kept
+      .filter((item) => Number.isInteger(item.sequence))
+      .map((item) => {
+        const card = item.kind === 'tool_card' ? cards.get(item.action_id) : null;
+        if (!card) return item;
+        return {
+          ...item,
+          safe_payload: {
+            ...item.safe_payload,
+            result_card_action_availability: card.result_card_action_availability,
+            result_card_action_reasons: card.result_card_action_reasons,
+          },
+        };
+      });
+    return [...chronology, ...(update.items || [])];
+  }
+  /**
+   * The projection page the last DM read returned, for a poll that only needs the history again,
+   * and for an owner that reads only what follows it (#1012): the newest event it covers and the
+   * key the owner gave with it.
+   * @type {{
+   *   campaignId: string, sessionId: string, after: number | null, value: JsonRecord[],
+   *   through?: number, key?: string,
+   * } | null}
    */
   let readProjection = null;
   /** The number of the newest projection read started: only its page is kept. */
@@ -991,10 +1040,45 @@
         kept.after === after
       )
         return kept.value;
-      const value = readDMProjection(campaignId, context, opening?.id);
       // A read that started before a newer one never replaces the newer one's page, whichever
       // resolves last: the poll has already recorded the counters the newer read answered.
       const started = ++projectionReadsStarted;
+      if (state.bridge.player_projection_update) {
+        // The owner reads only what follows the kept page, unless the page's window moved (a
+        // reload, another chat, older history) or the owner finds the kept page stale (#1012).
+        const base =
+          kept?.campaignId === campaignId &&
+          kept.sessionId === sessionId &&
+          kept.after === after &&
+          typeof kept.key === 'string' &&
+          Number.isInteger(kept.through)
+            ? kept
+            : null;
+        const full = () => state.bridge.player_projection_update(campaignId, after, null, [], opening?.id);
+        const read = (async () => {
+          if (base) {
+            const update = await state.bridge.player_projection_update(
+              campaignId,
+              base.through,
+              base.key,
+              keptProjectionCards(base.value),
+              opening?.id,
+            );
+            if (!update.stale) return { update, value: mergeProjectionUpdate(base.value, update) };
+          }
+          const update = await full();
+          return { update, value: update.items };
+        })();
+        void read.then(
+          ({ update, value }) => {
+            if (started === projectionReadsStarted)
+              readProjection = { campaignId, sessionId, after, value, through: update.through, key: update.key };
+          },
+          () => {},
+        );
+        return read.then(({ value }) => value);
+      }
+      const value = readDMProjection(campaignId, context, opening?.id);
       if (state.bridge.player_projection_page)
         Promise.resolve(value).then(
           (items) => {
@@ -1094,11 +1178,15 @@
       renderDMHistory(activity, history.context, readProjection.value);
       shown = true;
     } else {
+      // The panels are read before the story and drawn after it, so a presentation point moving
+      // between the reads can only put the story ahead of the panels, never behind (#1010, #1013).
+      const panels = campaignMoved && state.bridge.campaign_panels ? readRulesetPanels(campaignId) : null;
+      if (panels) await panels.catch(() => {});
       // A history read already under way may have begun before these counters: read again.
       if (history) history.generation++;
       shown = (await renderDMSession(campaignId, sessionId, { reuseProjection: !campaignMoved })) === true;
       if (shown && campaignMoved && state.activeSessionId === sessionId && state.activeCampaignId === campaignId)
-        shown = (await renderRulesetPanels(campaignId)) !== false;
+        shown = (await renderRulesetPanels(campaignId, false, null, panels)) !== false;
     }
     polledChanges = shown ? { key, changes } : null;
   }

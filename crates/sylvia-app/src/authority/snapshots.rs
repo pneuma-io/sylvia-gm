@@ -26,6 +26,18 @@ pub async fn campaign_head(store: &StoreHandle, campaign_id: &str) -> StoreResul
     store.call(move |store| store.campaign_head(&campaign_id)).await
 }
 
+/// The campaign head and one action's canonical events
+/// (`AuthorityStore::campaign_action_events`).
+pub async fn campaign_action_events(
+    store: &StoreHandle,
+    campaign_id: &str,
+    action_id: &str,
+) -> StoreResult<(CampaignHead, Vec<sylvia_domain::authority::CanonicalEvent>)> {
+    let _operation = store.operation()?;
+    let (campaign_id, action_id) = (campaign_id.to_owned(), action_id.to_owned());
+    store.call(move |store| store.campaign_action_events(&campaign_id, &action_id)).await
+}
+
 /// `package_id.key` of every state schema an exact locked package declares with `visibility:
 /// engine`.
 pub fn engine_private_keys(store: &AuthorityStore, lock: &PackageLock) -> StoreResult<BTreeSet<String>> {

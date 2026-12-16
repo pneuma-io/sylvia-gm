@@ -407,8 +407,22 @@ pub async fn stream_provider_round(
         } else {
             ""
         };
+        // In a fight shown in beats, where narrate is offered: the player has just seen results
+        // with no words, or a GM-controlled actor acts now (#1011).
+        let in_fight = state.locals.presented.as_ref().is_some_and(|point| point.actor.is_some())
+            && state.locals.current_catalog.iter().any(d::is_narrate);
+        let unworded = if in_fight && state.locals.shown_without_words {
+            gm_text("narration_facts_unworded")
+        } else {
+            ""
+        };
+        let gm_actor = if in_fight && state.decisions.gm_boundary_decision {
+            gm_text("narration_facts_gm_actor")
+        } else {
+            ""
+        };
         let content = format!(
-            "{}{data}{}{provisional}{}",
+            "{}{data}{}{provisional}{unworded}{gm_actor}{}",
             gm_text("narration_facts_prefix"),
             gm_text("narration_facts_continue"),
             gm_text("narration_facts_suffix")

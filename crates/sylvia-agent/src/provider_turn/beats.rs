@@ -164,13 +164,16 @@ fn unsettled_beats(
         .collect()
 }
 
+/// Show the player everything committed so far, `worded` when words were shown just before it.
 async fn present(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
     events: &mut dyn TurnEvents,
+    worded: bool,
 ) -> TurnResult<()> {
     events.emit(ProviderEvent::Present).await?;
     state.locals.presented = Some(current(adapter, state).await?);
+    state.locals.shown_without_words = !worded;
     Ok(())
 }
 
@@ -187,7 +190,7 @@ pub async fn after_carried_out_batch(
         let listed = Json::from(blocks.clone());
         let text = response_blocks_text(&listed).map_err(domain_error)?;
         events.emit(ProviderEvent::Talk { text, response_blocks: Some(blocks), response_id: None }).await?;
-        return present(adapter, state, events).await;
+        return present(adapter, state, events, true).await;
     }
     if !state.locals.round_has_non_narrative_call {
         return Ok(());
@@ -195,10 +198,12 @@ pub async fn after_carried_out_batch(
     if current(adapter, state).await?.sequence <= presented.sequence {
         return Ok(());
     }
-    if let Some(text) = releasable_words(state) {
+    let words = releasable_words(state);
+    let worded = words.is_some();
+    if let Some(text) = words {
         events.emit(ProviderEvent::Talk { text, response_blocks: None, response_id: None }).await?;
     }
-    present(adapter, state, events).await
+    present(adapter, state, events, worded).await
 }
 
 /// Present whatever the engine committed since the player was last shown it: after a required
@@ -210,8 +215,22 @@ pub async fn show_carried_out(
 ) -> TurnResult<()> {
     let Some(presented) = state.locals.presented.clone() else { return Ok(()) };
     if current(adapter, state).await?.sequence > presented.sequence {
-        present(adapter, state, events).await?;
+        present(adapter, state, events, false).await?;
     }
+    Ok(())
+}
+
+/// [`show_carried_out`] after a required engine transition: the engine's own bookkeeping after a
+/// GM's call (a turn's start), which neither leaves the GM's results undescribed nor describes
+/// them (#1011).
+pub async fn show_transition(
+    adapter: &ProviderSessionAdapter,
+    state: &mut ProviderTurnState,
+    events: &mut dyn TurnEvents,
+) -> TurnResult<()> {
+    let without_words = state.locals.shown_without_words;
+    show_carried_out(adapter, state, events).await?;
+    state.locals.shown_without_words = without_words;
     Ok(())
 }
 

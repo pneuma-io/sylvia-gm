@@ -3,7 +3,7 @@
 //! boundaries and narrative options, with the character update and inventory tools.
 
 use super::content_reads::{
-    campaign_secret_catalog, catalog_on, optional_dm_structured_plan, retained_preparation,
+    campaign_secret_catalog, catalog_on, optional_dm_session_plan, retained_preparation,
 };
 use crate::common::rejected;
 use sylvia_base::{Json, JsonMap};
@@ -147,8 +147,8 @@ struct NarrativeBasis {
 }
 
 fn narrative_basis(store: &AuthorityStore, session_id: &str) -> StoreResult<NarrativeBasis> {
-    let (context, plan) = optional_dm_structured_plan(store, session_id)?;
-    let campaign_id = context.session.campaign_id().map(str::to_owned).ok_or_else(|| {
+    let (session, plan) = optional_dm_session_plan(store, session_id)?;
+    let campaign_id = session.campaign_id().map(str::to_owned).ok_or_else(|| {
         StoreError::from(sylvia_domain::DomainError::uncaught("AssertionError", String::new()))
     })?;
     let preparation = retained_preparation(store, &campaign_id, &plan)?;

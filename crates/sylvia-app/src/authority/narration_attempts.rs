@@ -238,18 +238,28 @@ async fn present(
     if buffered {
         flush_buffer(store, &key).await?;
     }
-    let id = campaign_id.to_owned();
-    let snapshot = store
-        .call(move |store| super::player_reads::project_private_tool_inputs(store, store.snapshot(&id)?))
+    // The head and only the events after the attempt's point (all of them when it has none, which
+    // presents nothing), without the private tool inputs.
+    let (id, after) = (campaign_id.to_owned(), previous.as_ref().map_or(i64::MAX, |point| point.sequence));
+    let (head, events) = store
+        .call(move |store| {
+            let (head, mut events) = store.campaign_events_after(&id, after)?;
+            super::player_reads::project_private_records(
+                store,
+                &head.state.package_lock,
+                &mut [],
+                &mut events,
+            )?;
+            Ok((head, events))
+        })
         .await?;
-    let latest = snapshot.events.last().map_or(0, |event| event.sequence);
+    let latest = head.last_event_sequence;
     let Some(previous) = previous else {
-        let point = capture(store, campaign_id, latest, snapshot.state.revision).await;
+        let point = capture(store, campaign_id, latest, head.state.revision).await;
         attempt(narration, &key, |attempt| attempt.presented = Some(point))?;
         return Ok(Vec::new());
     };
-    let mut presented: Vec<CanonicalEvent> =
-        snapshot.events.into_iter().filter(|event| event.sequence > previous.sequence).collect();
+    let mut presented: Vec<CanonicalEvent> = events;
     if let Some(session_id) = session_id.filter(|_| !presented.is_empty()) {
         // The canonical sequence itself is unchanged; the story shows the words first.
         let (words, results): (Vec<_>, Vec<_>) =

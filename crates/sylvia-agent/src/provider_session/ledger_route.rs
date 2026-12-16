@@ -366,10 +366,11 @@ impl ProviderSessionAdapter {
             enforces_thinking(transport.as_deref(), model.map_or("", |model| model.wire_model_id()));
         // The owner's saved session, not this request's history view: a Retry's view leaves out
         // the failed attempt's evidence, its journal records among them.
-        let saved_messages = match self.turn_owner()?.session_context(&session_id).await {
-            Ok(context) => context.messages,
-            Err(_) => input.history.messages.clone(),
-        };
+        let saved_messages =
+            match self.turn_owner()?.session_evidence(&session_id, &[JOURNAL_KIND, NATIVE_KIND]).await {
+                Ok(messages) => messages,
+                Err(_) => input.history.messages.clone(),
+            };
         let saved: Arc<Vec<Json>> = Arc::new(journal_records(&saved_messages));
         let originals = Arc::new(originals);
         let measured: Arc<Mutex<Option<Measured>>> = Arc::default();

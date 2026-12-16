@@ -2414,8 +2414,19 @@
     // Let replacement maps paint before the shared audio and visual timeline starts.
     if (!gamePanels().presentEffects(projection, animateShots)) animateShots();
   }
-  /** @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId] */
-  async function renderRulesetPanels(campaignId, force = false, loadId = null) {
+  /**
+   * The owner's panel projection for the campaign, read now.
+   * @param {string} campaignId @param {string | null} [loadId]
+   * @returns {Promise<JsonRecord>}
+   */
+  function readRulesetPanels(campaignId, loadId = null) {
+    return state.bridge.campaign_panels(campaignId, gamePanels().effectRevision(), loadId);
+  }
+  /**
+   * @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId]
+   * @param {Promise<JsonRecord> | null} [read] a panel read already made, drawn in place of a new one
+   */
+  async function renderRulesetPanels(campaignId, force = false, loadId = null, read = null) {
     const requestId = ++state.panelProjectionRequestId;
     if (!campaignId || !state.bridge || !state.bridge.campaign_panels) {
       renderRulesetPanelProjection(null);
@@ -2423,7 +2434,7 @@
     }
     const selectedSession = state.activeSessionId;
     try {
-      const projection = await state.bridge.campaign_panels(campaignId, gamePanels().effectRevision(), loadId);
+      const projection = await (read || readRulesetPanels(campaignId, loadId));
       const sequence =
         selectedSession &&
         state.activeSessionRole === 'dm' &&
@@ -2514,6 +2525,7 @@
     projectedActorEntity,
     publishPanelWorkspace,
     queueProjectionSources,
+    readRulesetPanels,
     renderRulesetPanelProjection,
     renderRulesetPanels,
     resourcePipsMarkup,

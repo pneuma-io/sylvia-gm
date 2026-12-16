@@ -168,6 +168,41 @@ impl AuthorityStore {
         })
     }
 
+    /// The campaign head and its canonical events after `sequence` in sequence order, in one
+    /// transaction: a complete snapshot's head and the tail of its events, without reading the
+    /// rest of the history.
+    pub fn campaign_events_after(
+        &self,
+        campaign_id: &str,
+        sequence: i64,
+    ) -> StoreResult<(CampaignHead, Vec<CanonicalEvent>)> {
+        let connection = self.connect()?;
+        connection.execute_batch("BEGIN")?;
+        let result = (|| {
+            let head = read_head_on(&connection, campaign_id, true)?;
+            let last_event_sequence: i64 = connection.query_row(
+                "SELECT COALESCE(MAX(sequence), 0) FROM canonical_events WHERE campaign_id = ?",
+                [campaign_id],
+                |row| row.get(0),
+            )?;
+            let events = each(
+                &connection,
+                "SELECT * FROM canonical_events WHERE campaign_id = ? AND sequence > ? ORDER BY sequence",
+                &[&campaign_id, &sequence],
+                event,
+            )?;
+            let head = CampaignHead {
+                state: head.state,
+                turns: head.turns,
+                continuity: head.continuity,
+                last_event_sequence,
+            };
+            Ok((head, events))
+        })();
+        let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
+        result
+    }
+
     /// A complete snapshot's head without its history, plus the last event's sequence, in one
     /// transaction: the same reads as [`AuthorityStore::snapshot`] for those fields.
     pub fn campaign_head(&self, campaign_id: &str) -> StoreResult<CampaignHead> {
@@ -199,6 +234,41 @@ impl AuthorityStore {
             action,
         )?;
         Ok(found.into_iter().next())
+    }
+
+    /// The campaign head and one action's canonical events in sequence order, in one transaction:
+    /// a complete snapshot's head and its events with that `action_id`, without reading the rest
+    /// of the history.
+    pub fn campaign_action_events(
+        &self,
+        campaign_id: &str,
+        action_id: &str,
+    ) -> StoreResult<(CampaignHead, Vec<CanonicalEvent>)> {
+        let connection = self.connect()?;
+        connection.execute_batch("BEGIN")?;
+        let result = (|| {
+            let head = read_head_on(&connection, campaign_id, true)?;
+            let last_event_sequence: i64 = connection.query_row(
+                "SELECT COALESCE(MAX(sequence), 0) FROM canonical_events WHERE campaign_id = ?",
+                [campaign_id],
+                |row| row.get(0),
+            )?;
+            let events = each(
+                &connection,
+                "SELECT * FROM canonical_events WHERE campaign_id = ? AND action_id = ? ORDER BY sequence",
+                &[&campaign_id, &action_id],
+                event,
+            )?;
+            let head = CampaignHead {
+                state: head.state,
+                turns: head.turns,
+                continuity: head.continuity,
+                last_event_sequence,
+            };
+            Ok((head, events))
+        })();
+        let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
+        result
     }
 
     /// One snapshot read, in one transaction.

@@ -695,7 +695,7 @@ async fn provider_events(
         prepare_round_catalog(adapter, state, input, turn_id).await?;
         if required_transition_can_run(state) {
             execute_required_transition(adapter, state, input, turn_id, events).await?;
-            beats::show_carried_out(adapter, state, events).await?;
+            beats::show_transition(adapter, state, events).await?;
             continue;
         }
         if actor_decision_can_be_requested(state) {

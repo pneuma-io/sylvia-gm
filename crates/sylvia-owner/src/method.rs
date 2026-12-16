@@ -76,6 +76,7 @@ methods! {
     DisplaySnapshot = "display_snapshot" [webui diagnostics],
     PlayerProjection = "player_projection" [webui diagnostics],
     PlayerProjectionPage = "player_projection_page" [webui diagnostics],
+    PlayerProjectionUpdate = "player_projection_update" [webui diagnostics],
     CampaignPanels = "campaign_panels" [webui diagnostics],
     CampaignPortraits = "campaign_portraits" [webui diagnostics],
     PortraitImage = "portrait_image" [webui],

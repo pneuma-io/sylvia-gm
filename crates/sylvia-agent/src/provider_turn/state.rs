@@ -6,9 +6,7 @@ use crate::stateless_mcp::ModelMechanicsTool;
 use indexmap::{IndexMap, IndexSet};
 use sylvia_app::actor_decisions::ActorDecisionRequest;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
-use sylvia_domain::authority::{
-    CampaignHead, CampaignSnapshot, ModelDecisionBoundary, ModelToolBehavior, Participant,
-};
+use sylvia_domain::authority::{CampaignHead, ModelDecisionBoundary, ModelToolBehavior, Participant};
 use sylvia_domain::session::SessionMessage;
 
 /// Independent obligations kept at their exchange or round boundary.
@@ -110,6 +108,9 @@ pub struct TurnLocals {
     pub entity_display_names: IndexMap<String, String>,
     /// The point the player has been shown, when the response is shown in beats.
     pub presented: Option<PresentedPoint>,
+    /// Whether the player's last presentation showed results with no words from the GM since its
+    /// last words shown (#1011).
+    pub shown_without_words: bool,
     pub facts: Option<JsonMap>,
     pub finish_reason: String,
     /// The campaign's head as a mechanic call is prepared: its parameters are derived and its
@@ -164,7 +165,6 @@ pub struct TurnLocals {
     pub selected_raw_blocks: Option<Vec<JsonMap>>,
     pub sequence_narration_facts: Vec<JsonMap>,
     pub settled_narration: Option<String>,
-    pub snapshot: Option<CampaignSnapshot>,
     pub tools: Vec<JsonMap>,
     pub unsupported_speakers: bool,
     pub update: JsonMap,

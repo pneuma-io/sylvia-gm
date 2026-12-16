@@ -42,6 +42,7 @@ fn is_display_read(method: Method) -> bool {
         Method::DisplaySnapshot
             | Method::PlayerProjection
             | Method::PlayerProjectionPage
+            | Method::PlayerProjectionUpdate
             | Method::CampaignPanels
             | Method::CampaignPortraits
     )
@@ -79,6 +80,7 @@ fn answered_unconfirmed(method: Method) -> bool {
             | Method::DisplaySnapshot
             | Method::PlayerProjection
             | Method::PlayerProjectionPage
+            | Method::PlayerProjectionUpdate
             | Method::CampaignPanels
             | Method::CampaignPortraits
             | Method::PortraitImage

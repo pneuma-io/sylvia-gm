@@ -4208,3 +4208,124 @@ fn a_spell_attack_card_shows_the_target_ac() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// The continuation record's line when the player has seen results in a fight with no words since
+/// the GM's last words (#1011).
+const UNWORDED: &str = "The player has been shown results since your last words without any words from you";
+/// Its line when a GM-controlled actor acts in a fight (#1011).
+const GM_ACTOR: &str = "A GM-controlled actor acts now";
+
+/// `reply`, whose request must carry `carries` and must not carry `omits`. The request history
+/// is append-only, so a line an earlier round was sent stays in it: a line is checked absent only
+/// up to the round it may first appear in.
+fn asked(mut reply: J, carries: &[&str], omits: &[&str]) -> J {
+    reply["expect_request"] = json!({"contains": carries, "omits": omits});
+    reply
+}
+
+/// The bard and the wolf, 45 ft apart, in a fight the GM's `replies` play out in one response.
+fn fight_with(id: &str, replies: Vec<J>) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    play(json!({
+        "id": id, "description": "A fight's results, shown with or without the GM's words.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})],
+        "steps": [{"kind": "gm_turn", "message": "I wait for the wolf.", "replies": replies, "expect": []}]
+    }))
+}
+
+/// The fight starts: the bard acts first.
+fn the_fight_starts() -> J {
+    tool(
+        "start_combat_encounter_entities",
+        json!({
+        "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+        "second_surprised": false, "tie_winner": "first",
+        "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                     body("wolf-1", [45.0, 0.0, 0.0], "beast")])]}),
+    )
+}
+
+/// In a fight, results the player has seen with no words since the GM's last words get a line in
+/// the next continuation record asking for a narrate call beside the next calls; a GM-controlled
+/// actor's turn gets one asking it to describe what the actor does. Before the fight, wordless
+/// results get neither: the line is only sent when it is true (#1011).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fight_shown_without_words_asks_for_them() {
+    let result = fight_with(
+        "words-fight-unworded",
+        vec![
+            wolf(),
+            // The wolf's card was shown without words, but no fight is under way.
+            asked(the_fight_starts(), &[], &[UNWORDED, GM_ACTOR]),
+            // The fight started without words; the bard is the player's, so no actor line.
+            asked(tool("take_dodge_action", json!({"actor": "neri"})), &[UNWORDED], &[GM_ACTOR]),
+            tool("end_combat_turn", json!({})),
+            // The wolf's turn: the GM plays it.
+            asked(wolf_moves_to(30.0), &[UNWORDED, GM_ACTOR], &[]),
+            tool("end_combat_turn", json!({})),
+            json!({"kind": "narration", "text": "The wolf circles closer."}),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Words shown with each result (beside the calls, or in a narrate call) leave the line out; the
+/// GM-controlled actor's line is still sent on the wolf's turn (#1011).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn words_shown_with_a_fights_results_leave_the_line_out() {
+    let result = fight_with(
+        "words-fight-worded",
+        vec![
+            with_words(wolf(), "A grey wolf slinks out of the brush."),
+            with_words(the_fight_starts(), "It bares its teeth; Neri is quicker."),
+            asked(
+                narrated(
+                    tool("take_dodge_action", json!({"actor": "neri"})),
+                    json!([
+                    {"kind": "narration", "text": "Neri drops low, ready to twist away."}]),
+                ),
+                &[],
+                &[UNWORDED, GM_ACTOR],
+            ),
+            asked(with_words(tool("end_combat_turn", json!({})), "She waits."), &[], &[UNWORDED, GM_ACTOR]),
+            asked(with_words(wolf_moves_to(30.0), "The wolf pads closer."), &[GM_ACTOR], &[UNWORDED]),
+            asked(
+                with_words(tool("end_combat_turn", json!({})), "It stops, watching."),
+                &[GM_ACTOR],
+                &[UNWORDED],
+            ),
+            json!({"kind": "narration", "text": "The wolf circles closer."}),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A refused batch that commits nothing shows the player nothing new, so after words it sends no
+/// line (#1011).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_refused_batch_after_words_sends_no_line() {
+    let result = fight_with(
+        "words-fight-refused",
+        vec![
+            with_words(wolf(), "A grey wolf slinks out of the brush."),
+            with_words(the_fight_starts(), "It bares its teeth; Neri is quicker."),
+            // Refused: the actor is not in the fight.
+            tool("take_dodge_action", json!({"actor": "nobody"})),
+            asked(
+                with_words(tool("take_dodge_action", json!({"actor": "neri"})), "Neri drops low."),
+                &[],
+                &[UNWORDED, GM_ACTOR],
+            ),
+            asked(with_words(tool("end_combat_turn", json!({})), "She waits."), &[], &[UNWORDED, GM_ACTOR]),
+            asked(with_words(wolf_moves_to(30.0), "The wolf pads closer."), &[GM_ACTOR], &[UNWORDED]),
+            with_words(tool("end_combat_turn", json!({})), "It stops, watching."),
+            json!({"kind": "narration", "text": "The wolf circles closer."}),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

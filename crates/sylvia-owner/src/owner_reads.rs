@@ -12,9 +12,9 @@ use sylvia_app::authority::{content_reads, guided, player_reads, snapshots};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignHead, CampaignIndexEntry, CampaignSnapshot,
-    CanonicalReplay, ModelDecisionBoundary,
+    CanonicalEvent, CanonicalReplay, ModelDecisionBoundary,
 };
-use sylvia_domain::session::SessionContext;
+use sylvia_domain::session::{SessionContext, SessionMessage};
 use sylvia_provider::BoxFuture;
 use sylvia_store::{StoreError, StoreHandle};
 
@@ -103,6 +103,16 @@ pub fn model_tool(tool: content_reads::CatalogTool) -> ModelMechanicsTool {
 impl OpeningReads for OwnerReads {
     fn session_context<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionContext>> {
         Box::pin(async move { self.store.session_context(session_id).await.map_err(coded) })
+    }
+
+    fn session_evidence<'a>(
+        &'a self,
+        session_id: &'a str,
+        content_kinds: &'a [&'a str],
+    ) -> BoxFuture<'a, CodedResult<Vec<SessionMessage>>> {
+        Box::pin(async move {
+            self.store.session_evidence_of_kinds(session_id, content_kinds).await.map_err(coded)
+        })
     }
 
     fn model_context_owner<'a>(
@@ -207,6 +217,16 @@ impl OpeningReads for OwnerReads {
 
     fn campaign_head<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<CampaignHead>> {
         Box::pin(async move { snapshots::campaign_head(&self.store, campaign_id).await.map_err(coded) })
+    }
+
+    fn campaign_action_events<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        action_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<(CampaignHead, Vec<CanonicalEvent>)>> {
+        Box::pin(async move {
+            snapshots::campaign_action_events(&self.store, campaign_id, action_id).await.map_err(coded)
+        })
     }
 
     fn campaign_construction_basis<'a>(
