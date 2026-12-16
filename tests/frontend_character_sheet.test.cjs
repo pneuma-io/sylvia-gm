@@ -134,6 +134,14 @@ test('the sheet lists skills, tools, weapons and feats in words', () => {
   assert.match(html, /data-proficiency="origin_feats"><small>Feats<\/small><span>Musician<\/span>/);
 });
 
+test('the sheet names species, class and background each as what it is', () => {
+  const { api, sheet, details } = setup({ fight: false });
+  Object.assign(details, { species: 'elf', background: 'soldier', classes: [{ id: 'ranger', level: 1 }] });
+  const html = api.panelMarkup(sheet);
+  assert.match(html, /<p>Elf · Ranger 1 · Soldier background<\/p>/);
+  assert.doesNotMatch(html, /Elf Soldier/);
+});
+
 test('a resource the class doesn’t have stays off the sheet, and Hit Dice show their size', () => {
   const { api, sheet, hero } = setup({ fight: false });
   hero.resources = { second_wind: 0, hit_die: 1, bardic_inspiration: 3 };

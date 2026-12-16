@@ -86,6 +86,15 @@ test('only newly queued cards request entrance motion on a panel refresh',()=>{
   assert.equal((api.sequenceMarkup(new Set(['a'])).match(/data-sequence-enter/g)||[]).length,1);
   assert.equal((api.sequenceMarkup(new Set(['a','b'])).match(/data-sequence-enter/g)||[]).length,0);
 });
+test('after a fight a target keeps its name from the campaign creatures, and a raw id reads as words',()=>{
+  const api=harness(queue([step('a','Vicious Mockery',{status:'committed',selection:{target:'mill-rat-far'}}),
+    step('b','Shove',{selection:{target:'cellar-door'}})]));
+  api.state.panelProjection={surfaces:[{data:{entities:{'mill-rat-far':{name:'Giant Rat (gray)'}}}}]};
+  const html=api.sequenceMarkup();
+  assert.match(html,/Target: Giant Rat \(gray\)/);
+  assert.match(html,/Target: Cellar Door/);
+  assert.doesNotMatch(html,/mill-rat-far<|Target: cellar-door/);
+});
 test('generic ruleset costs and labels render without a D&D-specific adapter',()=>{
   const value=queue([step('a','Hack terminal',{actor:'pilot',actor_name:'Pilot',selection:{target:'Relay'},
     preview:{summary:[{label:'Energy cost',value:'2 charges'}]}}),step('b','Hold course',{actor:'navigator',actor_name:'Navigator'})]);
