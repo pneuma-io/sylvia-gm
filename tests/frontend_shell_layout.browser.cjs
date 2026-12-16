@@ -179,7 +179,11 @@ async function settled(page) {
       if (steady >= 3) done();
       else requestAnimationFrame(frame);
     };
-    requestAnimationFrame(frame);
+    // Cards' entrance animations, which replay when Story is shown again, finish first: until
+    // then a card is drawn a few pixels from where it sits.
+    const entering = story.getAnimations({ subtree: true })
+      .filter((animation) => animation.effect?.getTiming().iterations !== Infinity);
+    Promise.all(entering.map((animation) => animation.finished.catch(() => null))).then(() => requestAnimationFrame(frame));
   }));
 }
 
