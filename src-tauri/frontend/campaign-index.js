@@ -174,9 +174,7 @@
     const surfaces = Array.isArray(projection?.surfaces) ? projection.surfaces : [];
     const players = surfaces.flatMap((/** @type {JsonRecord} */ surface) =>
       (Array.isArray(surface.data?.participants) ? surface.data.participants : [])
-        .filter(
-          (/** @type {JsonRecord} */ member) => (member.data?.party_role || member.kind) === 'player_character',
-        )
+        .filter((/** @type {JsonRecord} */ member) => (member.data?.party_role || member.kind) === 'player_character')
         .map((/** @type {JsonRecord} */ member) => ({ member, entity: surface.data?.entities?.[member.id] || {} })),
     );
     const chosen = players.find(({ member }) => controlled.has(member.id)) || players[0];

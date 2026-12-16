@@ -84,7 +84,7 @@ test('Start keeps provider setup separate and opens only after the local ready r
   await h.controller.open();
   await h.controller.start();
   assert.equal(h.calls.length, 0);
-  assert.match(h.node('ready-campaign-status').textContent, /configured model/);
+  assert.match(h.node('ready-campaign-status').textContent, /Choose a model before starting/);
   h.options.model = () => ({ provider_id: 'test', model_id: 'test/model' });
   await h.controller.start();
   assert.equal(h.calls[0].expected_content_sha256, entries[0].content_sha256);
@@ -281,7 +281,7 @@ test('customization retry retains its original template binding when the catalog
   await resumed.open();
   assert.equal(h.node('ready-campaign-start').disabled, true);
   assert.equal(h.node('ready-campaign-customize').disabled, false);
-  assert.match(h.node('ready-campaign-status').textContent, /previous customization of Last Cart Through/);
+  assert.match(h.node('ready-campaign-status').textContent, /Customizing Last Cart Through didn’t finish/);
   await resumed.customize();
   assert.deepEqual(h.calls[1], h.calls[0]);
   assert.equal(h.calls[2].customize, 'last-cart-through');
