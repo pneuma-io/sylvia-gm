@@ -21,7 +21,7 @@ pub enum NotRun {
     EarlierCallNotCarriedOut,
     /// The decision moved to another actor, side or owner.
     DecisionMoved,
-    /// The operation is no longer offered, or an engine transition must run first.
+    /// The fresh catalog does not offer the operation, or an engine transition must run first.
     NoLongerOffered,
 }
 
