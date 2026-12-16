@@ -21,7 +21,9 @@ use crate::action_sequences::{
 };
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{ActionReceipt, CampaignSnapshot};
-use sylvia_domain::session::{ContentKind, SessionContext, SessionMessage, SessionMessageKind, SessionRecord};
+use sylvia_domain::session::{
+    ContentKind, SessionContext, SessionMessage, SessionMessageKind, SessionRecord,
+};
 use sylvia_store::actions::IdempotencyHit;
 use sylvia_store::StoreHandle;
 

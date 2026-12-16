@@ -334,7 +334,10 @@ pub(super) fn active_dm_session(store: &AuthorityStore, session_id: &str) -> Sto
 }
 
 /// The campaign's accepted structured plan, empty when there is no accepted one.
-pub(super) fn accepted_structured_plan(store: &AuthorityStore, session: &SessionRecord) -> StoreResult<JsonMap> {
+pub(super) fn accepted_structured_plan(
+    store: &AuthorityStore,
+    session: &SessionRecord,
+) -> StoreResult<JsonMap> {
     let campaign_id = session.campaign_id().expect("an active DM session has a campaign");
     let accepted = store.accepted_campaign_plan(campaign_id)?;
     match accepted.as_ref().and_then(|accepted| accepted.content().get("campaign_plan")) {

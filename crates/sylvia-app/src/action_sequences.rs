@@ -318,7 +318,8 @@ pub trait SequenceOwner: Sync {
     ) -> SequenceFuture<'a, (SessionRecord, Option<SessionMessage>)> {
         Box::pin(async move {
             let context = self.session_context(session_id).await?;
-            let queue = context.messages.iter().rev().find(|message| is_saved_queue(message, sequence_id)).cloned();
+            let queue =
+                context.messages.iter().rev().find(|message| is_saved_queue(message, sequence_id)).cloned();
             Ok((context.session, queue))
         })
     }
