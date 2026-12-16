@@ -266,6 +266,8 @@ test(
       await sheet.waitFor();
       assert.doesNotMatch(await sheet.innerText(), /choose, then target/i);
       assert.equal(await sheet.locator('.grim-book, [data-grimoire-ask]').count(), 0);
+      // The map header names whose turn it is, without the saved game's revision counter.
+      assert.doesNotMatch(await page.locator('body').innerText(), /Game r\d+/);
       await shot(page, 'after-5-fighter-in-a-fight', sheet);
       assert.deepEqual(errors, []);
     } finally {

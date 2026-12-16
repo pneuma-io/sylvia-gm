@@ -10923,13 +10923,6 @@ dialog.app-dialog .tutorial-entry {
 .map-turn-label b[data-side^='host'] {
   color: var(--hostile);
 }
-.map-turn-revision {
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--bg-primary);
-  color: var(--text-dim);
-  font: 11px var(--font-number);
-}
 .map-turn-end {
   display: inline-flex;
   flex: 0 0 auto;

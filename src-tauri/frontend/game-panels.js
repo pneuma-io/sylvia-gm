@@ -1755,11 +1755,9 @@
         : '';
     const round = Number.isFinite(combat?.round) ? `Round ${combat.round}` : '';
     const lead = label || round;
+    // The saved revision stays on the element for diagnosis; players aren't shown engine counters.
     return (
-      `<span class="map-turn-label">${lead ? `<b data-side="${escapeHtml(side.toLowerCase())}">${escapeHtml(lead)}</b>${label && round ? ` · ${escapeHtml(round)}` : ''}` : ''}` +
-      (Number.isFinite(projection?.revision)
-        ? `<span class="map-turn-revision" title="Saved game revision. Selection and layout never change it.">Game r${escapeHtml(projection.revision)}</span>`
-        : '') +
+      `<span class="map-turn-label"${Number.isFinite(projection?.revision) ? ` data-game-revision="${escapeHtml(projection.revision)}"` : ''}>${lead ? `<b data-side="${escapeHtml(side.toLowerCase())}">${escapeHtml(lead)}</b>${label && round ? ` · ${escapeHtml(round)}` : ''}` : ''}` +
       '</span>'
     );
   }
