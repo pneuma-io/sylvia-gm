@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "686aa3b2d9138b07cf3dc03045974a0c6069cf07cfb473e8a1dbc4bb2206caeb",
+  "content_sha256": "0eace0e781c8f4e19a8b2b3b3c1a0bd513ca8afc09610bb131426da11eb53073",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14744025,
+      "bytes": 14744746,
       "path": "runtime/ruleset.yaml",
-      "sha256": "a22db381ca31d6e3fcb361503d16bb3ae31fbaf16683835de8ce897557fd7cab"
+      "sha256": "d79f57716626be50db629a0548768391fc4bc512d29c907ab7cb12ae59e9795c"
     },
     {
       "bytes": 59661,
@@ -53067,7 +53067,7 @@
             "x-sylvia-gm-role": "ruling"
           },
           "distance": {
-            "maximum": 100000,
+            "maximum": 5,
             "minimum": 0,
             "type": "integer",
             "x-sylvia-gm-fact": {

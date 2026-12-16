@@ -106,8 +106,8 @@ pub fn mechanics_rejection_feedback(code: &str, reason: &str, details: &Mechanic
     if !details.derived_facts.is_empty() {
         feedback.insert("derived_facts".into(), Json::Array(details.derived_facts.clone()));
     }
-    let instruction = if decided_by_measurement(details) {
-        MEASURED_REFUSAL_INSTRUCTION.to_owned()
+    let instruction = if let Some(measured) = decided_by_measurement(details) {
+        measured.to_owned()
     } else {
         format!(
             "Use {correction_source} and the current tool schemas to correct every declared field. If this \
@@ -126,11 +126,34 @@ const MEASURED_REFUSAL_INSTRUCTION: &str = "derived_facts are values Sylvia meas
      using the currently exposed operations; ask the player only if the routes differ in a way they would \
      care about. Do not repeat an identical rejected call.";
 
-/// Whether no field is left to correct and Sylvia measured something for the call.
-fn decided_by_measurement(details: &MechanicsDetails) -> bool {
-    details.field_paths.is_empty()
-        && details.validation_issues.is_empty()
-        && details.derived_facts.iter().any(|fact| fact.get("value").is_some_and(|value| !value.is_null()))
+/// For a call whose only schema issues are on values Sylvia measured: this operation can't act
+/// on them as they stand, and the declared action is carried out another way.
+const MEASURED_BOUND_INSTRUCTION: &str = "derived_facts are values Sylvia measured, not arguments to \
+     correct; validation.issues name the bounds they fall outside, so this operation cannot act from \
+     here. If the declared action can still be carried out, do it now another way the currently exposed \
+     operations allow, such as moving first; ask the player only if the routes differ in a way they \
+     would care about. Do not repeat an identical rejected call.";
+
+/// The instruction for a refusal Sylvia's measurements decided: no field is left to correct,
+/// something was measured, and any schema issue is on a measured value.
+fn decided_by_measurement(details: &MechanicsDetails) -> Option<&'static str> {
+    let measured = |name: &str| {
+        details.derived_facts.iter().any(|fact| {
+            fact.get("input").and_then(Json::as_str) == Some(name)
+                && fact.get("value").is_some_and(|value| !value.is_null())
+        })
+    };
+    let any_measured =
+        details.derived_facts.iter().any(|fact| fact.get("value").is_some_and(|value| !value.is_null()));
+    if !details.field_paths.is_empty() || !any_measured {
+        None
+    } else if details.validation_issues.is_empty() {
+        Some(MEASURED_REFUSAL_INSTRUCTION)
+    } else if details.validation_issues.iter().all(|issue| measured(&issue.path)) {
+        Some(MEASURED_BOUND_INSTRUCTION)
+    } else {
+        None
+    }
 }
 
 /// One event a provider turn streams to the session loop.
@@ -221,7 +244,7 @@ impl ProviderEvent {
 mod tests {
     use super::mechanics_rejection_feedback;
     use serde_json::json;
-    use sylvia_domain::error::MechanicsDetails;
+    use sylvia_domain::error::{MechanicsDetails, MechanicsValidationIssue};
 
     /// The GM's refusal feedback lists what Sylvia measured, and only when it measured.
     #[test]
@@ -255,5 +278,32 @@ mod tests {
         let feedback =
             mechanics_rejection_feedback("ruleset_precondition_failed", "Wrong mode.", &correctable);
         assert!(feedback["instruction"].as_str().unwrap().starts_with("Use the refusal reasons"));
+    }
+
+    /// A schema issue on a measured value tells the GM the operation can't act from here; an issue
+    /// on a value the GM gave keeps the correction instruction.
+    #[test]
+    fn a_measured_value_out_of_bounds_points_to_another_way() {
+        let fact = json!({"input": "distance", "value": 35, "source": "map"});
+        let issue = |path: &str| MechanicsValidationIssue {
+            path: path.into(),
+            kind: "above_maximum".into(),
+            maximum: Some(5.into()),
+            ..Default::default()
+        };
+        let measured = MechanicsDetails {
+            derived_facts: vec![fact.clone()],
+            validation_issues: vec![issue("distance")],
+            ..Default::default()
+        };
+        let feedback = mechanics_rejection_feedback("invalid_schema", "Rejected.", &measured);
+        assert!(feedback["instruction"].as_str().unwrap().contains("cannot act from here"));
+        let given = MechanicsDetails {
+            derived_facts: vec![fact],
+            validation_issues: vec![issue("distance"), issue("bonus")],
+            ..Default::default()
+        };
+        let feedback = mechanics_rejection_feedback("invalid_schema", "Rejected.", &given);
+        assert!(feedback["instruction"].as_str().unwrap().starts_with("Use validation.issues"));
     }
 }

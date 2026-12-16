@@ -50918,6 +50918,8 @@ tools:
         >= 0 and actor.data.size_rank <= 5 and target_state.size_rank >= 0 and target_state.size_rank
         <= 5)))
       error: Unarmed Strike requires bounded canonical creature sizes.
+    - condition: distance <= 5
+      error: The Unarmed Strike target must be within 5 feet. Check input 'distance'.
     - condition: _actor_state_id != _target_state_id
       error: A creature cannot target itself with this Unarmed Strike.
     - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
@@ -50938,17 +50940,6 @@ tools:
         in target_state.saving_throw_modifiers)
       error: The target needs an authoritative modifier for its chosen saving throw; unknown is not zero.
     effects:
-    - condition: distance > 5
-      on_true:
-      - call: describe_srd_attack_routes
-        params:
-          actor_state: '{_actor_state_id}'
-          distance: '{distance}'
-        export_context:
-          _attack_routes: _attack_routes
-    - require:
-        condition: distance <= 5
-        error: The Unarmed Strike target must be within 5 feet. {_attack_routes}
     - condition: request_after_hit_smite == true
       on_true:
       - require:
@@ -51219,7 +51210,7 @@ tools:
     - param_target_save_ability_c8a8f574100d192c
     - param_target_forego_save_8871a66622e04b42
     - param_hand_free_76c2f4f942f46b5e
-    - param_distance_2ab79b09121c4554
+    - param_distance_243f41c5ac27a1e7
     - param_advantage_179f1d21dba1a0aa
     - param_disadvantage_fe58ae9892929990
     - param_actor_can_see_target_6c7087194082c09b
@@ -54349,6 +54340,7 @@ tools:
           requested_weapon: '{weapon}'
           attack_sequence: '{attack_sequence}'
           requested_hand: '{weapon_hand}'
+          attack_distance: '{attack_distance}'
         export_context:
           _equipped_weapon: _weapon_selected
           _equipped_two_handed: _weapon_two_handed
@@ -54690,6 +54682,7 @@ tools:
           requested_weapon: '{weapon}'
           attack_sequence: '{attack_sequence}'
           requested_hand: '{weapon_hand}'
+          attack_distance: '{attack_distance}'
         export_context:
           _equipped_weapon: _weapon_selected
           _equipped_two_handed: _weapon_two_handed
@@ -94875,6 +94868,7 @@ tools:
           requested_weapon: '{weapon}'
           attack_sequence: '{attack_sequence}'
           requested_hand: '{weapon_hand}'
+          attack_distance: '{attack_distance}'
         export_context:
           _equipped_weapon: _weapon_selected
           _equipped_two_handed: _weapon_two_handed
@@ -303186,6 +303180,7 @@ tools:
           requested_weapon: '{weapon}'
           attack_sequence: '{attack_sequence}'
           requested_hand: '{weapon_hand}'
+          attack_distance: '{attack_distance}'
         export_context:
           _equipped_weapon: _weapon_selected
           _equipped_weapon_info: _weapon_selected_info
@@ -364238,9 +364233,25 @@ tools:
         condition: requested_weapon == null or requested_weapon == "" or (actor_state.inventory != null
           and requested_weapon in actor_state.inventory)
         error: Select a weapon from the actual carried inventory; an uncarried weapon cannot attack.
+    - set:
+        field: _empty_hand_routes
+        value: ''''''
+    - condition: attack_distance != null and (actor_state.weapon_sets == null or actor_state.weapon_sets.active_set
+        == null or actor_state.weapon_sets[actor_state.weapon_sets.active_set] == null or actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand
+        == null)
+      on_true:
+      - call: describe_srd_attack_routes
+        params:
+          actor_state: '{_actor_state_id}'
+          distance: '{attack_distance}'
+        export_context:
+          _empty_hand_routes: _attack_routes
+      - set:
+          field: _empty_hand_routes
+          value: ''' '' + _empty_hand_routes'
     - require:
         condition: actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null
-        error: Nothing is in hand to attack with. An attack with no weapon is an Unarmed Strike (resolve_unarmed_strike); or switch to a prepared set that holds a weapon (activate_srd_weapon_set).
+        error: Nothing is in hand to attack with. An attack with no weapon is an Unarmed Strike (resolve_unarmed_strike); or switch to a prepared set that holds a weapon (activate_srd_weapon_set).{_empty_hand_routes}
     - set:
         field: _weapon_active_set
         value: actor_state.weapon_sets.active_set
@@ -364295,7 +364306,7 @@ tools:
             value: _weapon_active_copies.off_hand
     - require:
         condition: _weapon_selected != null
-        error: Nothing is in hand to attack with. An attack with no weapon is an Unarmed Strike (resolve_unarmed_strike); or switch to a prepared set that holds a weapon (activate_srd_weapon_set).
+        error: Nothing is in hand to attack with. An attack with no weapon is an Unarmed Strike (resolve_unarmed_strike); or switch to a prepared set that holds a weapon (activate_srd_weapon_set).{_empty_hand_routes}
     - require:
         condition: _weapon_selected in definitions.weapons
         error: Select an actual prepared weapon for this attack.
@@ -364761,6 +364772,9 @@ tools:
       enum_values:
       - main
       - 'off'
+    - name: attack_distance
+      type: number
+      required: false
   reconcile_srd_saved_weapon_inventory:
     description: Remove invalid saved item references after actual inventory loss, keeping unrelated state
       and budgets.

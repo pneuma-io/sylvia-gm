@@ -3880,6 +3880,12 @@ const MEASURED_REFUSAL: &str = "derived_facts are values Sylvia measured, not ar
      exposed operations; ask the player only if the routes differ in a way they would care about. Do not repeat \
      an identical rejected call.";
 
+const MEASURED_BOUND: &str = "derived_facts are values Sylvia measured, not arguments to correct; \
+     validation.issues name the bounds they fall outside, so this operation cannot act from here. If the \
+     declared action can still be carried out, do it now another way the currently exposed operations allow, \
+     such as moving first; ask the player only if the routes differ in a way they would care about. Do not \
+     repeat an identical rejected call.";
+
 /// A melee attack on a target out of reach is refused with what would reach it: the distance,
 /// the movement left and the dagger's modes. Nothing in the refusal is a field to correct, and the
 /// GM is told to take the route. Moving within reach, the same attack then resolves on the same
@@ -3937,8 +3943,9 @@ fn an_out_of_reach_attack_resolves_as_a_throw() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// With nothing in hand, the attack's refusal names the Unarmed Strike; the Unarmed Strike from
-/// 35 ft names the routes; moving within reach, it resolves on the same player message.
+/// With nothing in hand, the attack's refusal names the Unarmed Strike and the routes. An Unarmed
+/// Strike from 35 ft is refused on the measured distance, with the instruction to act another way;
+/// moving within reach, it resolves on the same player message.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_empty_handed_attack_becomes_an_unarmed_strike() {
@@ -3958,12 +3965,14 @@ fn an_empty_handed_attack_becomes_an_unarmed_strike() {
             {"subject": "tool_results", "path": [2, "result", "reason"],
              "equals": "Nothing is in hand to attack with. An attack with no weapon is an Unarmed Strike \
                         (resolve_unarmed_strike); or switch to a prepared set that holds a weapon \
-                        (activate_srd_weapon_set)."},
-            {"subject": "tool_results", "path": [3, "result", "reason"],
-             "equals": "The Unarmed Strike target must be within 5 feet. Target 35 ft away; melee reach 5 ft; \
-                        30 ft of movement left. In hand: nothing. Unarmed Strike: melee reach. Move within reach \
-                        first if the movement covers it, then attack; otherwise use a mode that reaches from here."},
-            {"subject": "tool_results", "path": [3, "result", "validation", "field_paths"], "equals": []},
+                        (activate_srd_weapon_set). Target 35 ft away; melee reach 5 ft; 30 ft of movement left. \
+                        In hand: nothing. Unarmed Strike: melee reach. Move within reach first if the movement \
+                        covers it, then attack; otherwise use a mode that reaches from here."},
+            {"subject": "tool_results", "path": [2, "result", "validation", "field_paths"], "equals": []},
+            {"subject": "tool_results", "path": [2, "result", "instruction"], "equals": MEASURED_REFUSAL},
+            {"subject": "tool_results", "path": [3, "result", "validation", "issues", 0, "path"],
+             "equals": "distance"},
+            {"subject": "tool_results", "path": [3, "result", "instruction"], "equals": MEASURED_BOUND},
             {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
             {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"}
         ]),
