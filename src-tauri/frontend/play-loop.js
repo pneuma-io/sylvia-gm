@@ -116,7 +116,7 @@
           return (
             `<section class="response-block ooc-message" aria-label="Out of character">` +
             `<div class="response-label">OOC · Sylvia</div>` +
-            `<div class="story-text">${escapeHtml(block.text || '')}</div></section>`
+            `<div class="story-text">${renderNarrationMarkdown(block.text || '')}</div></section>`
           );
         }
         return `<div class="response-block story-text">${renderNarrationMarkdown(block.text || '')}</div>`;

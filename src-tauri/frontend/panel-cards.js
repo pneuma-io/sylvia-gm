@@ -1025,6 +1025,12 @@
       )
       .join('');
   }
+  /** @param {number} number  1 or more */
+  function ordinalWord(number) {
+    const tens = number % 100;
+    const suffix = tens >= 11 && tens <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][number % 10] || 'th';
+    return `${number}${suffix}`;
+  }
   /** @param {JsonRecord} participant @param {JsonRecord} entity @param {JsonRecord} surface */
   function renderPreparedEquipment(participant, entity, surface) {
     const policy = surface?.data?.equipment;
@@ -1065,10 +1071,14 @@
                 (_, i) => ledger.minimum + i,
               ).filter((serial) => !ledger.removed.includes(serial))
             : Array.from({ length: quantity }, (_, i) => i + 1);
-          return copies.map((serial) => ({
+          // Copies of one weapon read as the weapon, then "(2nd)", "(3rd)": the serial is the Ruleset's.
+          return copies.map((serial, position) => ({
             ...item,
             serial,
-            label: quantity > 1 ? `${item.label || panelIdentifierLabel(item.id)} · copy ${serial}` : item.label,
+            label:
+              copies.length > 1 && position > 0
+                ? `${item.label || panelIdentifierLabel(item.id)} (${ordinalWord(position + 1)})`
+                : item.label,
           }));
         });
       const main = policy.weapons.find((/** @type {JsonRecord} */ item) => item.id === draft.main_hand);

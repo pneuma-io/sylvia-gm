@@ -85,7 +85,69 @@ test('an inline card about no one is a band across Story; about a creature, one 
   assert.equal(layout(disengage), 'event');
   assert.match(disengage, /<div class="result-card-line">.*Journey Hero.*<\/div><div class="result-card-row">/);
   const moved = show({ footprint: 'inline', title: 'Movement', summary: [row('Actor', 'Journey Hero'),
-    row('Moved (feet)', 25), row('Movement remaining (feet)', 7.0710678)] });
-  assert.match(moved, /Moved<\/span><span class="result-card-value">25 ft</);
-  assert.match(moved, /Movement remaining<\/span><span class="result-card-value">7.07 ft</);
+    row('Moved (feet)', 24.48), row('Movement remaining (feet)', 7.9710678)] });
+  assert.match(moved, /Moved<\/span><span class="result-card-value">24 ft</, 'a distance reads in whole feet');
+  assert.match(moved, /Movement remaining<\/span><span class="result-card-value">7 ft</,
+    'what is left never reads as more than there is');
+});
+
+test('a bare engine identifier on a card reads as words', () => {
+  const html = show({ footprint: 'compact', title: 'Rest started', summary: [row('Creature', 'Neri Vale'),
+    row('Rest', 'long'), row('Activity', 'sleep'), row('Reason', 'all_enemies_fled'), row('Weapon', 'Practice sword'),
+    row('Conditions after', ['prone', 'grappled'])] });
+  assert.match(html, /Rest<\/span><span class="result-card-value">Long</);
+  assert.match(html, /Activity<\/span><span class="result-card-value">Sleep</);
+  assert.match(html, /Reason<\/span><span class="result-card-value">All enemies fled</);
+  assert.match(html, /Practice sword/, 'written text is kept as written');
+  assert.match(html, /Prone, Grappled/);
+  assert.doesNotMatch(html, />long<|>sleep<|all_enemies_fled/);
+});
+
+const { mergeResultCardRuns } = sandbox.window.SylviaSessionRender;
+const saved = (card) => ({ result: { status: 'committed', result_card: { version: 1, details: [], actions: [],
+  footprint: 'compact', ...card } } });
+const rest = (name, restored, details = []) => saved({ title: 'Rest completed', details_label: 'Resources recovered',
+  summary: [row('Creature', name), row('Rest', 'long'), row('HP restored', restored)], details });
+const merge = (contents, rendered = contents.map((item) => (item ? '<card>' : ''))) =>
+  Array.from(mergeResultCardRuns(contents, rendered, (index) => ` data-chronology-key="k${index}"`));
+
+test("a party's rest is one card: what they share once, a line for each with what differs", () => {
+  const out = merge([rest('Neri Vale', 6, [row('Spell slot 1', 3)]), null, rest('Oren Reed', 0),
+    rest('Bram Alder', 0)], ['<card>', '', '<card>', '<card>']);
+  assert.deepEqual(out.slice(1), ['', '', ''], 'the other cards fold into the first');
+  const html = out[0];
+  assert.equal(layout(html), 'group');
+  assert.match(html, /data-chronology-key="k0"/);
+  assert.equal((html.match(/Rest completed/g) || []).length, 1);
+  assert.equal((html.match(/>Long</g) || []).length, 1, 'the shared rest kind shows once');
+  assert.match(html, /<ul class="result-card-members"><li>.*Neri Vale.*HP restored.*>6<.*<\/li><li>.*Oren Reed/);
+  assert.match(html, /Bram Alder/);
+  assert.match(html, /<summary>Resources recovered<\/summary><div class="result-card-member-details">.*Neri Vale.*Spell slot 1/);
+});
+
+test('a member whose card leaves out a zero row still joins, and that row stays its own', () => {
+  const restored = rest('Neri Vale', 6);
+  const omitted = rest('Oren Reed', 0);
+  omitted.result.result_card.summary = omitted.result.result_card.summary.filter((item) => item.label !== 'HP restored');
+  const out = merge([restored, omitted]);
+  assert.deepEqual(out.slice(1), ['']);
+  assert.equal(layout(out[0]), 'group');
+  assert.match(out[0], /<li>.*Neri Vale.*HP restored.*>6<.*<\/li><li>.*Oren Reed.*<\/li>/);
+  assert.doesNotMatch(out[0].split('Oren Reed')[1].split('</li>')[0], /HP restored/);
+});
+
+test('only same-kind records about different creatures, with nothing shown between, merge', () => {
+  const attack = saved({ title: 'Attack', equation: { die_sides: 20, roll: 9, modifier: 3, total: 12 },
+    summary: [row('Outcome', 'Hit', true), row('Actor', 'Gray wolf'), row('Damage', 4, true)] });
+  const other = saved({ title: 'Rest started', summary: [row('Creature', 'Oren Reed'), row('Rest', 'long')] });
+  // A story paragraph between two rests keeps them apart.
+  assert.deepEqual(merge([rest('Neri Vale', 6), null, rest('Oren Reed', 0)], ['<card>', '<p>', '<card>']),
+    ['<card>', '<p>', '<card>']);
+  // Another kind of card, the same creature twice, and rolls never merge.
+  assert.deepEqual(merge([rest('Neri Vale', 6), other]), ['<card>', '<card>']);
+  assert.deepEqual(merge([rest('Neri Vale', 6), rest('Neri Vale', 2)]), ['<card>', '<card>']);
+  assert.deepEqual(merge([attack, attack]), ['<card>', '<card>']);
+  // A refused record stays on its own.
+  const refused = { ...rest('Oren Reed', 0), status: 'rejected' };
+  assert.deepEqual(merge([rest('Neri Vale', 6), refused]), ['<card>', '<card>']);
 });

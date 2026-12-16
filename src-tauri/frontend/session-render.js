@@ -33,8 +33,14 @@
     updateChronology,
     wireBuilderQuestionForms,
   } = window.SylviaSessionView;
-  const { packageActivityLabel, toolResultMarkup, wireBuilderResultActions, wireResultCardActions } =
-    window.SylviaResultCards;
+  const {
+    groupedResultCardMarkup,
+    packageActivityLabel,
+    resultCardGroupMember,
+    toolResultMarkup,
+    wireBuilderResultActions,
+    wireResultCardActions,
+  } = window.SylviaResultCards;
   // Defined in scripts that load after this one: looked up when called.
   const { returnCreationSubflow } = lateBound('SylviaCampaignConstruction', ['returnCreationSubflow']);
   const { refreshSessionInputAdmission } = lateBound('SylviaCampaignActions', ['refreshSessionInputAdmission']);
@@ -235,6 +241,46 @@
     )
       return 'Update campaign records';
     return null;
+  }
+  /**
+   * Same-kind record cards about different creatures, with nothing shown between them, read as one
+   * card: a party's rest is one card, not one for each of them.
+   * @param {(JsonRecord | null)[]} contents  the saved result behind each rendered entry, if any
+   * @param {string[]} rendered  each message's markup, '' where it shows nothing
+   * @param {(index: number) => string} keyFor  the chronology key attribute of an entry
+   */
+  function mergeResultCardRuns(contents, rendered, keyFor) {
+    const merged = [...rendered];
+    let index = 0;
+    while (index < merged.length) {
+      const member = merged[index] ? resultCardGroupMember(contents[index]) : null;
+      if (!member) {
+        index += 1;
+        continue;
+      }
+      const run = [index];
+      const names = new Set([member.name]);
+      let next = index + 1;
+      for (; next < merged.length; next += 1) {
+        if (!merged[next]) continue;
+        const candidate = resultCardGroupMember(contents[next]);
+        if (!candidate || candidate.kind !== member.kind || names.has(candidate.name)) break;
+        run.push(next);
+        names.add(candidate.name);
+      }
+      if (run.length > 1) {
+        const markup = groupedResultCardMarkup(
+          run.map((position) => /** @type {JsonRecord} */ (contents[position])),
+          keyFor(index),
+        );
+        if (markup) {
+          merged[index] = markup;
+          for (const position of run.slice(1)) merged[position] = '';
+        }
+      }
+      index = run.length > 1 ? run[run.length - 1] + 1 : index + 1;
+    }
+    return merged;
   }
   /** @param {string} name */
   function builderProgressStage(name) {
@@ -1388,7 +1434,9 @@
     if (!displayStatus) activity.retryBasis = null;
 
     const sequenceOutcomes = actionSequenceOutcomes(messages);
-    const committed = messages.map((message, messageIndex) => {
+    /** @type {(JsonRecord | null)[]} */
+    const cardContents = messages.map(() => null);
+    const rendered = messages.map((message, messageIndex) => {
       const content = message.content || {};
       const key = chronologyKeyAttribute(
         message.message_id || `${message.kind}-${message.canonical_sequence ?? ''}-${content.text || ''}`,
@@ -1419,6 +1467,7 @@
         if (content.kind === 'action_sequence') {
           return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
         }
+        cardContents[messageIndex] = content;
         return toolResultMarkup(content, key);
       }
       if (message.kind === 'canonical_reference') {
@@ -1427,6 +1476,8 @@
         const canonicalProjection = projectionsBySequence.get(message.canonical_sequence);
         const projectedPayload =
           canonicalProjection && canonicalProjection.safe_payload ? canonicalProjection.safe_payload : {};
+        if (eventType === 'tool_result')
+          cardContents[messageIndex] = { ...(content.safe_payload || {}), ...projectedPayload };
         return renderProjection({
           kind: eventType === 'tool_result' ? 'tool_card' : eventType,
           sequence: message.canonical_sequence,
@@ -1439,6 +1490,12 @@
       }
       return '';
     });
+    const committed = mergeResultCardRuns(cardContents, rendered, (index) =>
+      chronologyKeyAttribute(
+        messages[index].message_id ||
+          `${messages[index].kind}-${messages[index].canonical_sequence ?? ''}-${messages[index].content?.text || ''}`,
+      ),
+    );
     const live = (Array.isArray(projections) ? projections : [])
       .filter(
         (projection) => projection.provisional || projection.kind === 'retry' || projection.kind === 'mechanics_choice',
@@ -1917,6 +1974,7 @@
   // ---- Public API ----
   window.SylviaSessionRender = {
     groupedAgentActivity,
+    mergeResultCardRuns,
     narrationNoticeKey,
     narrationNotices,
     renderBuilderSession,

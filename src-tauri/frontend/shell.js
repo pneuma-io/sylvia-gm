@@ -71,6 +71,9 @@
     const ruleset =
       state.constructionDraftId === campaign.campaign_id ? state.constructionAnswers?.ruleset?.value : null;
     const noRuleset = campaign.availability === 'draft' && Boolean(ruleset) && ruleset.candidate_id === null;
+    // A campaign in play names its world; the rules configuration is setup detail, kept for drafts.
+    if (campaign.availability !== 'draft' && campaign.campaign_setting_label)
+      return concisePackageLabel(campaign.campaign_setting_label, 'setting');
     return [
       concisePackageLabel(noRuleset ? '' : campaign.ruleset_label, 'ruleset'),
       concisePackageLabel(noRuleset ? '' : campaign.campaign_setting_label, 'setting'),

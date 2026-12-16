@@ -2596,6 +2596,40 @@ html[data-host-platform='linux']
 .result-card-rule:last-child {
   background: linear-gradient(90deg, var(--accent-primary-dim), transparent);
 }
+/* One card for several creatures' same record: a line for each, with what differs for them. */
+.result-card-members {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.result-card-members > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+.result-card-member-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.82rem;
+}
+.result-card-member-facts > .result-card-row {
+  gap: 6px;
+  padding: 0;
+}
+.result-card-member-facts .result-card-value {
+  font-weight: 600;
+}
+.result-card-member-details + .result-card-member-details {
+  margin-top: 6px;
+}
 .result-card-ranks,
 .result-card[data-card-layout='order'] > .result-card-details,
 .result-card[data-card-layout='scene'] > .result-card-details {

@@ -278,7 +278,7 @@ test('SRD Inventory hand drop-downs show their values whole', { timeout: 90000 }
             have: r.width, need, top: r.top, inside: r.left >= box.left - 0.5 && r.right <= box.right + 0.5 };
         }) };
       }, width);
-      assert.deepEqual(found.selects.map((item) => item.value), ['Light Hammer', 'Dagger · copy 2', 'Hand Crossbow', 'Unselected']);
+      assert.deepEqual(found.selects.map((item) => item.value), ['Light Hammer', 'Dagger (2nd)', 'Hand Crossbow', 'Unselected']);
       for (const item of found.selects) {
         assert.ok(item.have + 0.5 >= item.need, `${item.set} ${item.slot} at a ${width} game-panel column shows "${item.value}" whole: ${JSON.stringify(item)}`);
         assert.ok(item.inside, `${item.set} ${item.slot} stays inside the panel at ${width}: ${JSON.stringify(item)}`);
