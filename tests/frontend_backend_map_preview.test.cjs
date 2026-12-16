@@ -77,6 +77,16 @@ test('cached action preview renders the owner route, ray, card, and geometry hig
   assert.match(html, /Based on the visible map\./);
 });
 
+test('a preview still being checked says why while Sylvia is busy instead of looking stuck', () => {
+  const { api, surface, action } = setup();
+  api.state.panelActionChecks.set(api.panelActionCheckKey(surface, action), { pending: true });
+  assert.match(api.renderTacticalGridPanel(surface.data, surface.id), /Checking Move preview…/);
+  api.state.panelIntentPending = { campaignId: 'campaign', sessionId: 'session' };
+  const busy = api.renderTacticalGridPanel(surface.data, surface.id);
+  assert.match(busy, /Sending your last action…/);
+  assert.doesNotMatch(busy, /Checking Move preview/);
+});
+
 test('unavailable and stale records do not draw overlays or execute during selection', () => {
   const { api, surface, action } = setup();
   let executions = 0;
