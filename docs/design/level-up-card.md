@@ -235,14 +235,11 @@ emphasised), which Story Display's renderer shows as "vs AC n" beside the roll.
 
 ## Package version and rebind
 
-**No version bump.** SRD Lite 0.3.33 hasn't shipped (0.4.1 shipped 0.3.29), and during the 0.4.2
-window it has been changed in place several times (5f803b26, 832f2bcd, 633e190b, c74a8bfe).
-
-**Rebind: yes.** An in-place edit moves the content and archive hashes. The bundled Lite Plans and
-the ready campaigns (a-debt-in-iron, last-cart-through) are bound to those hashes. `cargo xtask
-srd-lite check`, which includes `rebind --check` and runs in check.sh lint, fails until they're
-rebound. The PR runs `record`, `inventory` and `rebind`, as #1009 did, and passes
-`srd-lite check`.
+**SRD Lite 0.3.34.** The playtest and retest builds shipped 0.3.33, so new content under that
+version would put two different packages under one version in a player's store. The PR runs
+`cargo xtask srd-lite version 0.3.34` (which records), `inventory` and `rebind`, which rebinds
+the bundled Lite Plans and the ready campaigns, and passes `srd-lite check`. A campaign on 0.3.33
+takes the card through the bundled rules update.
 
 ## Recordings
 
