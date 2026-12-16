@@ -2,7 +2,8 @@
 //! corpus in one rich context.
 //!
 //! Regenerate with `tests/vectors/generate_expression_eval_vectors.py` (needs the snapshot's
-//! Python).
+//! Python). A case with `intended` evaluates to that instead: a chained index reads through every
+//! index (`_nested[2][1]` is item 1 of `_nested[2]`).
 
 #[path = "common/tagged.rs"]
 mod tagged;
@@ -60,6 +61,7 @@ fn every_generated_expression_evaluates_as_python_does() {
     let cases = vectors["cases"].as_array().unwrap();
     assert!(cases.len() > 25_000, "expected the full corpus");
     let (mut failures, mut refused, mut skipped) = (Vec::new(), 0, 0);
+    let mut intended = Vec::new();
     for case in cases {
         if case.get("nondeterministic").is_some() {
             skipped += 1;
@@ -79,6 +81,10 @@ fn every_generated_expression_evaluates_as_python_does() {
         };
         let actual = outcome(&evaluate_expression(text, &ctx));
         let expected = match case.get("refuse").and_then(Json::as_str) {
+            _ if case.get("intended").is_some() => {
+                intended.push(text);
+                case["intended"].clone()
+            }
             Some(kind) => {
                 refused += 1;
                 refusal(kind)
@@ -101,4 +107,5 @@ fn every_generated_expression_evaluates_as_python_does() {
         one_per_kind(&failures)
     );
     assert!(refused > 100 && skipped <= 2, "refused {refused}, skipped {skipped}");
+    assert_eq!(intended, ["_l[5][1]", "_l[6]['k']", "_d.b[0][0]", "_nested[2][1]", "_l[0][1]"]);
 }

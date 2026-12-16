@@ -181,6 +181,23 @@ fn the_shipped_srd_lite_validates_cleanly() {
     assert!(errors.is_empty(), "{errors:#?}");
 }
 
+/// A chained index (`receipts[event][target]`) is ordinary syntax to the validator, in a value and
+/// in a condition; an unclosed one in a condition is still refused.
+#[test]
+fn a_chained_index_validates() {
+    let runtime = |value: &str, condition: &str| {
+        format!(
+            "sylvia_gm_runtime:\n  format: 1\n  state_namespace: example.rules\ntools:\n  act:\n    effects:\n    \
+             - set:\n        field: _previous\n        value: {value}\n      condition: {condition}\n"
+        )
+    };
+    let chained = runtime("source.receipts[event][target].turn", "target in source.receipts[event][kind]");
+    let errors = validate_ruleset(&chained).unwrap();
+    assert!(errors.is_empty(), "{errors:#?}");
+    let unclosed = runtime("source.receipts[event][target].turn", "target in source.receipts[event][kind");
+    assert!(!validate_ruleset(&unclosed).unwrap().is_empty(), "an unclosed index must be refused");
+}
+
 #[test]
 fn declarations_match_python() {
     let vectors = vectors();

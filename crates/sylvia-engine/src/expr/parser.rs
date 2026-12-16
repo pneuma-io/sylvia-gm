@@ -1,8 +1,8 @@
 //! The expression parser and its syntax tree.
 //!
-//! Its quirks are the language's: comparisons do not chain (`1 < 2 < 3` is a parse error), unary
-//! `not` binds tighter than a comparison, and a second index on a field segment replaces the
-//! first (`a[0][1]` reads `a[1]`).
+//! Its quirks are the language's: comparisons do not chain (`1 < 2 < 3` is a parse error) and
+//! unary `not` binds tighter than a comparison. Indexes do chain: `a[0][1]` reads item 1 of
+//! `a[0]`.
 
 use super::error::ExpressionError;
 use super::token::{tokenize, IntLiteral, Token, TokenType, TokenValue, MAX_NESTING_DEPTH};
@@ -165,8 +165,9 @@ pub enum UnaryOp {
     Not,
 }
 
-/// One segment of a field path: a name and an optional index expression.
-pub type Segment = (String, Option<Box<Node>>);
+/// One segment of a field path: a name and the index expressions after it, applied in order
+/// (`a[x][y]` is `("a", [x, y])`).
+pub type Segment = (String, Vec<Node>);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Node {
@@ -347,20 +348,19 @@ impl Parser {
     }
 
     fn field_access(&mut self, first: String) -> ParseResult<Node> {
-        let mut segments: Vec<Segment> = vec![(first, None)];
+        let mut segments: Vec<Segment> = vec![(first, Vec::new())];
         loop {
             match self.peek().kind {
                 TokenType::Dot => {
                     self.advance();
                     let name = self.expect(TokenType::Ident)?;
-                    segments.push((name.value.text().to_owned(), None));
+                    segments.push((name.value.text().to_owned(), Vec::new()));
                 }
                 TokenType::LBracket => {
                     self.advance();
                     let index = self.expression()?;
                     self.expect(TokenType::RBracket)?;
-                    // A second index replaces the segment's first.
-                    segments.last_mut().expect("a first segment").1 = Some(Box::new(index));
+                    segments.last_mut().expect("a first segment").1.push(index);
                 }
                 _ => break,
             }

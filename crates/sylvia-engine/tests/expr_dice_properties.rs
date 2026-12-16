@@ -293,9 +293,9 @@ fn print(node: &Node) -> String {
         },
         Node::Field(segments) => segments
             .iter()
-            .map(|(name, index)| match index {
-                Some(index) => format!("{name}[{}]", print(index)),
-                None => name.clone(),
+            .map(|(name, indexes)| {
+                let indexes: String = indexes.iter().map(|index| format!("[{}]", print(index))).collect();
+                format!("{name}{indexes}")
             })
             .collect::<Vec<_>>()
             .join("."),

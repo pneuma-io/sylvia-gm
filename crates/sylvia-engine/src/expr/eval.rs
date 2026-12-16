@@ -10,7 +10,7 @@ use super::collections as coll;
 use super::compare::{py_order, Order};
 use super::error::ExpressionError;
 use super::ops::{self, PowError};
-use super::parser::{parse_expression, BinaryOp, Function, Literal, Node, UnaryOp};
+use super::parser::{parse_expression, BinaryOp, Function, Literal, Node, Segment, UnaryOp};
 use super::text_cache::TextCache;
 use super::value::{numeric, py_eq, Dict, Method, Numeric, Value};
 use crate::error::{int_range_error, EngineError, ErrorKind};
@@ -263,66 +263,63 @@ fn scalar_attribute(value: &Value, name: &str) -> Value {
     }
 }
 
-fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>) -> EvalResult<Value> {
+fn field_access(segments: &[Segment], ctx: &EvalContext<'_>) -> EvalResult<Value> {
     let path = || segments.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join(".");
     let mut value = Value::None;
-    for (index, (name, index_expr)) in segments.iter().enumerate() {
-        value = if index == 0 {
+    for (position, (name, indexes)) in segments.iter().enumerate() {
+        value = if position == 0 {
             resolve_root(name, ctx)
         } else {
             traverse_required(&value, name, ctx.required_inputs)?
         };
-        let Some(index_expr) = index_expr else { continue };
-        let idx = evaluate(index_expr, ctx)?;
-        let out_of_range = || {
-            EvalError::Expression(ExpressionError::field_not_found(format!(
-                "Index {} out of range for field '{}'",
-                idx.repr(),
-                path()
-            )))
-        };
-        value = match &value {
-            Value::List(items) | Value::Tuple(items) => {
-                let position = sequence_index(&idx, items.len(), "Index must be integer, got", true)?;
-                position.map_or_else(|| Err(out_of_range()), |p| Ok(items[p].clone()))?
-            }
-            Value::Str(text) => {
-                let chars: Vec<char> = text.chars().collect();
-                let position = sequence_index(&idx, chars.len(), "String index must be integer, got", false)?;
-                position.map_or_else(|| Err(out_of_range()), |p| Ok(Value::str(chars[p].to_string())))?
-            }
-            Value::Dict(map) => {
-                let key = match &idx {
-                    Value::Str(key) => Some(key.to_string()),
-                    Value::Int(_) => None,
-                    other => {
-                        return Err(expression_error(format!(
-                            "Mapping index must be a string or integer, got {}",
-                            other.type_name()
-                        )))
-                    }
-                };
-                match key.and_then(|key| map.get(&key).cloned()) {
-                    Some(found) => found,
-                    None => {
-                        return Err(EvalError::Expression(ExpressionError::field_not_found(format!(
-                            "Mapping key {} is unavailable for field '{}'",
-                            idx.repr(),
-                            path()
-                        ))))
-                    }
-                }
-            }
-            other => {
-                return Err(expression_error(format!(
-                    "Cannot index into {} ({})",
-                    other.type_name(),
-                    other.repr()
-                )))
-            }
-        };
+        for index_expr in indexes {
+            let idx = evaluate(index_expr, ctx)?;
+            value = index_into(&value, &idx, &path)?;
+        }
     }
     Ok(value)
+}
+
+/// `value[idx]`; `path` names the field in a refusal.
+fn index_into(value: &Value, idx: &Value, path: &dyn Fn() -> String) -> EvalResult<Value> {
+    let out_of_range = || {
+        EvalError::Expression(ExpressionError::field_not_found(format!(
+            "Index {} out of range for field '{}'",
+            idx.repr(),
+            path()
+        )))
+    };
+    match value {
+        Value::List(items) | Value::Tuple(items) => {
+            let position = sequence_index(idx, items.len(), "Index must be integer, got", true)?;
+            position.map_or_else(|| Err(out_of_range()), |p| Ok(items[p].clone()))
+        }
+        Value::Str(text) => {
+            let chars: Vec<char> = text.chars().collect();
+            let position = sequence_index(idx, chars.len(), "String index must be integer, got", false)?;
+            position.map_or_else(|| Err(out_of_range()), |p| Ok(Value::str(chars[p].to_string())))
+        }
+        Value::Dict(map) => {
+            let key = match idx {
+                Value::Str(key) => Some(key.to_string()),
+                Value::Int(_) => None,
+                other => {
+                    return Err(expression_error(format!(
+                        "Mapping index must be a string or integer, got {}",
+                        other.type_name()
+                    )))
+                }
+            };
+            key.and_then(|key| map.get(&key).cloned()).ok_or_else(|| {
+                EvalError::Expression(ExpressionError::field_not_found(format!(
+                    "Mapping key {} is unavailable for field '{}'",
+                    idx.repr(),
+                    path()
+                )))
+            })
+        }
+        other => Err(expression_error(format!("Cannot index into {} ({})", other.type_name(), other.repr()))),
+    }
 }
 
 /// The position an index names in a sequence of `len` items (negative from the end), or
@@ -828,5 +825,64 @@ mod tests {
         assert!(refused(eval_with(vars.clone(), "99999999999999999999 > 1")));
         vars.insert("_pair".into(), Value::list(vec![Value::Int(i64::MAX), Value::Int(1)]));
         assert!(refused(eval_with(vars, "total(_pair)")));
+    }
+
+    /// The receipts of a timed source, as SRD Lite saves them, and a grid of rows.
+    fn indexed_vars() -> Dict {
+        let json = serde_json::json!({
+            "_source": {"receipts": {"entry": {"wolf-1": {"clock": "combat", "turn": 2}}, "start": {}}},
+            "_grid": [[1, 2], [3, 4]],
+            "event": "entry",
+            "_target": "wolf-1",
+        });
+        match Value::from_json(&json) {
+            Value::Dict(map) => (*map).clone(),
+            other => panic!("not a mapping: {other:?}"),
+        }
+    }
+
+    fn refusal(result: EvalResult<Value>) -> (&'static str, String) {
+        let error = result.expect_err("a refusal");
+        (error.class_name(), error.message().to_owned())
+    }
+
+    #[test]
+    fn a_chained_index_reads_through_every_index() {
+        let receipt = eval_with(indexed_vars(), "_source.receipts[event][_target]").unwrap();
+        assert_eq!(receipt.repr(), "{'clock': 'combat', 'turn': 2}");
+        assert_eq!(eval_with(indexed_vars(), "_grid[1][0]"), Ok(Value::Int(3)));
+        assert_eq!(eval_with(indexed_vars(), "_grid[-1][-1]"), Ok(Value::Int(4)));
+        assert_eq!(eval_with(indexed_vars(), "_source.receipts[event][_target].turn"), Ok(Value::Int(2)));
+        assert_eq!(
+            eval_with(indexed_vars(), "_source.receipts['entry']['wolf-1'].clock"),
+            Ok(Value::str("combat"))
+        );
+        assert_eq!(eval_with(indexed_vars(), "_target in _source.receipts[event]"), Ok(Value::Bool(true)));
+    }
+
+    #[test]
+    fn a_missing_key_in_a_chain_is_refused_like_a_single_index() {
+        assert_eq!(
+            refusal(eval_with(indexed_vars(), "_source.receipts['exit'][_target]")),
+            (
+                "FieldNotFoundError",
+                "Mapping key 'exit' is unavailable for field '_source.receipts'".to_owned()
+            )
+        );
+        assert_eq!(
+            refusal(eval_with(indexed_vars(), "_source.receipts['start'][_target]")),
+            (
+                "FieldNotFoundError",
+                "Mapping key 'wolf-1' is unavailable for field '_source.receipts'".to_owned()
+            )
+        );
+        assert_eq!(
+            refusal(eval_with(indexed_vars(), "_grid[0][5]")),
+            ("FieldNotFoundError", "Index 5 out of range for field '_grid'".to_owned())
+        );
+        assert_eq!(
+            refusal(eval_with(indexed_vars(), "_grid[0][0][0]")),
+            ("ExpressionError", "Cannot index into int (1)".to_owned())
+        );
     }
 }

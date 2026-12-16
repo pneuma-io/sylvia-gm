@@ -119,7 +119,7 @@ fn expression_nodes(node: &Node) -> Vec<&Node> {
         Node::Unary(_, operand) => vec![operand],
         Node::Binary(_, left, right) => vec![left, right],
         Node::Call(_, args) => args.iter().collect(),
-        Node::Field(segments) => segments.iter().filter_map(|(_, index)| index.as_deref()).collect(),
+        Node::Field(segments) => segments.iter().flat_map(|(_, indexes)| indexes).collect(),
         Node::Literal(_) => Vec::new(),
     }
 }

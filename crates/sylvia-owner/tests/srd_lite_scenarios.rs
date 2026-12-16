@@ -3817,3 +3817,111 @@ fn a_refused_batch_after_words_sends_no_line() {
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// The ready party's cleric as a companion, able to cast Zone of Truth (a 2nd-level spell). Its
+/// state is built as a ready campaign builds the level-1 cleric; then the cleric is made level 3,
+/// with Zone of Truth in its cleric grant and prepared, and two 2nd-level slots.
+fn truth_cleric() -> (J, J) {
+    let ready = read_json("app-data/campaign/ready-campaigns.json");
+    let rift = ready["campaigns"].as_array().unwrap().iter().find(|c| c["id"] == "rift-awakening").unwrap();
+    let character = &rift["party"][2]["character"];
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let declaration = &record["participant_artifacts"][0];
+    let mut data = character["participant"].as_object().unwrap().clone();
+    data.insert("party_role".into(), json!("companion"));
+    let entity = character["entity_state"].as_object().unwrap().clone();
+    let calculations: Vec<J> = declaration["initial_state_calculations"].as_array().unwrap().clone();
+    let mut state = verify_initial_character_state(
+        &J::Object(data.clone()),
+        &entity,
+        declaration["entity_state_schema"].as_object().unwrap(),
+        &calculations,
+        declaration.get("initial_state_validation"),
+        character.get("setting_data"),
+    )
+    .unwrap();
+    state["prepared_spells"].as_array_mut().unwrap().push(json!("zone_of_truth"));
+    state["resources"]["spell_slot_2"] = json!(2);
+    state["resource_maxima"]["spell_slot_2"] = json!(2);
+    data.insert("level".into(), json!(3));
+    data.insert("classes".into(), json!([{"id": "cleric", "level": 3}]));
+    data["spellcasting_grants"][0]["spells"].as_array_mut().unwrap().push(json!("zone_of_truth"));
+    let participant = json!({"id": "oren", "kind": declaration["kind"], "schema_id": declaration["schema_id"], "data": data});
+    (participant, J::Object(state))
+}
+
+/// Zone of Truth's saving throws as the cast's source saved them: `(event, turn)` each.
+fn truth_outcomes(directory: &Path) -> Vec<(String, i64)> {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let state: String = connection
+        .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'state'", [], |row| row.get(0))
+        .unwrap();
+    let state: J = serde_json::from_str(&state).unwrap();
+    let sources = state["timed_condition_sources"].as_object().unwrap();
+    assert_eq!(sources.len(), 1, "one Zone of Truth: {sources:?}");
+    let source = sources.values().next().unwrap();
+    source["truth_outcomes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|outcome| (outcome["event"].as_str().unwrap().to_owned(), outcome["turn"].as_i64().unwrap()))
+        .collect()
+}
+
+/// A creature saves against Zone of Truth when it enters the zone for the first time on a turn
+/// or starts its turn there (SRD 5.2.1). The cleric casts it at (30, 0) (15 ft radius) with the
+/// wolf outside. On its first turn the wolf goes in, out and back in: one entry save. It starts
+/// its next turn inside (a start save), steps out and back in (an entry save on that turn), and
+/// starts the turn after inside (a start save).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn entering_a_zone_of_truth_twice_in_a_turn_saves_once() {
+    let (cleric, cleric_state) = truth_cleric();
+    let mut rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    rolls.extend((0..4).map(|_| json!({"sides": 20, "value": 18})));
+    let mut outcomes = Vec::new();
+    let result = play_then(
+        json!({
+            "id": "truth-zone-reentry",
+            "description": "A wolf enters a Zone of Truth twice in one turn and saves once.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"oren": cleric_state}}],
+            "participants": [cleric],
+            "rolls": rolls,
+            "steps": [{"kind": "gm_turn", "message": "Oren calls down a zone of truth.", "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "oren", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("oren", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [50.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "zone_of_truth", "caster": "oren", "caster_state": "oren",
+                    "slot_resource": "spell_slot_2", "verbal_component_available": true,
+                    "somatic_component_available": true, "target": "oren",
+                    "spell_arguments": {"dialogue_position": [30, 0, 0]}})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                tool("end_combat_turn", json!({})),
+                wolf_moves_to(40.0),
+                wolf_moves_to(50.0),
+                wolf_moves_to(40.0),
+                tool("end_combat_turn", json!({})),
+                tool("end_combat_turn", json!({})),
+                wolf_moves_to(50.0),
+                wolf_moves_to(40.0),
+                tool("end_combat_turn", json!({})),
+                tool("end_combat_turn", json!({})),
+                ends_the_fight(),
+                {"kind": "narration", "text": "The wolf prowls the edge of the zone."}
+            ],
+            "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]}]
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            outcomes = truth_outcomes(directory);
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let expected = [("entry", 2), ("start", 4), ("entry", 4), ("start", 6)];
+    assert_eq!(outcomes, expected.map(|(event, turn)| (event.to_owned(), turn)));
+}
