@@ -457,10 +457,12 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
     required_setup_id: Option<&str>,
 ) -> Result<CampaignLibrarySelection<'a, O>, O::Error> {
     let domain_owner = DomainOwner(owner);
+    let mut lap = std::time::Instant::now();
     let validate = |payload: &Json, markdown: &str| {
         validate_retained_campaign_plan(&domain_owner, bundled, payload, markdown, None)
     };
     let retained = bundled.selected_campaign_plan(storage_root, plan_id, Some(&validate))?;
+    crate::ready_campaigns::profile_lap("sel.selected_campaign_plan", &mut lap);
     if let Some(required) = required_setup_id {
         if retained.setup_id.as_deref() != Some(required) {
             return Err(rejected("The selected Plan does not use this campaign setup"));
@@ -479,6 +481,7 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
             candidate_id.to_owned()
         }
     };
+    crate::ready_campaigns::profile_lap("sel.package_candidate", &mut lap);
     require_active_ruleset(&selected_ruleset_id)?;
     require_active_ruleset(&python_text(&bindings["ruleset"]["id"]))?;
     if !same_value(&Json::from(selected_ruleset_id.as_str()), &bindings["ruleset"]["id"])
@@ -492,6 +495,7 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
         .package_candidates()?
         .into_iter()
         .find(|item| same_value(&Json::from(item.closure_sha256()), closure));
+    crate::ready_campaigns::profile_lap(if existing.is_some() { "sel.package_candidates(found)" } else { "sel.package_candidates(none)" }, &mut lap);
     let candidate = match existing {
         Some(candidate) => candidate,
         None => {
@@ -512,10 +516,12 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
             owner.install_package_archive(&snapshot, &install_id)?
         }
     };
+    crate::ready_campaigns::profile_lap("sel.candidate(snapshot/install)", &mut lap);
     let sources =
         campaign_plan_sources(owner, candidate.package_lock(), Some(setting_id))?.ok_or_else(|| {
             rejected::<DomainError>("A saved Campaign Plan requires its installed Ruleset and Setting")
         })?;
+    crate::ready_campaigns::profile_lap("sel.campaign_plan_sources", &mut lap);
     let read = (|| -> Result<(Vec<ReusableParticipant>, Option<JsonMap>), O::Error> {
         let primary = primary_entry(&candidate).ok_or_else(|| DomainError::uncaught("StopIteration", ""))?;
         let declarations = owner.exact_participant_declarations(
@@ -534,7 +540,9 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
         Err(error) if content_failure(&error.as_domain()) => return Err(selection_invalid().into()),
         Err(error) => return Err(error),
     };
+    crate::ready_campaigns::profile_lap("sel.declarations+required+reference", &mut lap);
     let party_template = plan_party_template(bundled, &retained, &candidate, &sources)?;
+    crate::ready_campaigns::profile_lap("sel.plan_party_template", &mut lap);
     Ok(CampaignLibrarySelection {
         candidate,
         sources,

@@ -294,7 +294,9 @@ fn resolve_party<'a, O: SelectionOwner<Error = DomainError>>(
     template_id: &str,
     expected_content_sha256: &str,
 ) -> DomainResult<(CampaignLibrarySelection<'a, O>, Vec<ReusableParticipant>)> {
+    let mut lap = std::time::Instant::now();
     let row = entry(bundled, template_id, Some(expected_content_sha256))?;
+    profile_lap("party.entry", &mut lap);
     let bindings = Json::Object(row["bindings"].as_object().expect("checked").clone());
     let candidate_id =
         text(json_read::member(json_read::member(&bindings, "ruleset")?, "id")?, "The Ruleset identity")?
@@ -313,8 +315,10 @@ fn resolve_party<'a, O: SelectionOwner<Error = DomainError>>(
         template_id,
         None,
     )?;
+    profile_lap("party.resolve_campaign_plan_selection", &mut lap);
     let primary = primary_entry(selection.candidate.package_lock())?.clone();
     let declaration = player_declaration(owner, &primary)?;
+    profile_lap("party.player_declaration", &mut lap);
     // `{item.artifact_id: item for item in selection.required_participants}`.
     let required = |identity: &str| {
         selection.required_participants.iter().rev().find(|item| item.artifact_id == identity).cloned()
@@ -348,6 +352,7 @@ fn resolve_party<'a, O: SelectionOwner<Error = DomainError>>(
             )?
         };
         party.push(character);
+        profile_lap("party.member", &mut lap);
     }
     let mut identities: Vec<&str> = party.iter().map(|item| item.artifact_id.as_str()).collect();
     identities.sort_unstable();
@@ -532,6 +537,12 @@ struct Prepared {
     markdown: String,
 }
 
+/// Debug profile lap.
+pub fn profile_lap(label: &str, at: &mut std::time::Instant) {
+    eprintln!("READY-PROFILE {label} {:.1} ms", at.elapsed().as_secs_f64() * 1000.0);
+    *at = std::time::Instant::now();
+}
+
 /// The first half of a start, on the store thread: the party resolved and materialized, and its
 /// preparation checked.
 fn prepare(
@@ -541,6 +552,7 @@ fn prepare(
     request: &ReadyStart,
 ) -> DomainResult<Prepared> {
     let owner = DomainOwner(store);
+    let mut lap = std::time::Instant::now();
     let (selection, party) = resolve_ready_campaign(
         &owner,
         bundled,
@@ -548,6 +560,7 @@ fn prepare(
         &request.template_id,
         &request.expected_content_sha256,
     )?;
+    profile_lap("prepare.resolve_ready_campaign", &mut lap);
     let companions: Vec<String> = party[1..].iter().map(|item| item.artifact_id.clone()).collect();
     let (participants, initial_state, selected_party) = materialize_library_party(
         &owner,
@@ -556,7 +569,9 @@ fn prepare(
         &party[0].artifact_id,
         &companions,
     )?;
+    profile_lap("prepare.materialize_library_party", &mut lap);
     validate_prepared_state(&owner, &selection, &participants, &initial_state)?;
+    profile_lap("prepare.validate_prepared_state", &mut lap);
     Ok(Prepared {
         package_lock: selection.candidate.package_lock().clone(),
         candidate_id: selection.candidate.candidate_id().to_owned(),
