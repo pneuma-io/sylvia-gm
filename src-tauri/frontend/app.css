@@ -11293,6 +11293,9 @@ dialog.app-dialog .tutorial-entry {
   color: var(--text-bright);
   font-weight: 600;
 }
+.ruleset-map-panel .tactical-preview:empty {
+  display: none;
+}
 .ruleset-map-panel .tactical-preview {
   margin: 6px 10px 0;
   padding: 6px 10px;

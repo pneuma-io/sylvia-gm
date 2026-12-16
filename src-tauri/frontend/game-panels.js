@@ -1701,16 +1701,22 @@
         };
       }),
     );
-    // A reason every card shares is said once, above the cards, as in the Character panel.
+    // A reason every card shares is said once, above the cards, as in the Character panel, unless
+    // the commit strip beside Queue already says it.
     const sharedReason =
       spellChoices.length > 1 && spellChoices.every((card) => card.reason && card.reason === spellChoices[0].reason)
         ? spellChoices[0].reason
         : '';
+    const commitSaysIt = Boolean(
+      sharedReason && selected.action && panelActionBlockedReason(surface, selected.action) === sharedReason,
+    );
     return spellChoices.length
       ? `<div class="map-spell-group" role="group" aria-label="Spells" data-action-group="spells" ` +
           `${sharedReason ? `data-grimoire-shared-why="${escapeHtml(sharedReason)}"` : ''}>` +
           `<span class="map-action-group-label" aria-hidden="true">Spells</span>` +
-          (sharedReason ? `<p class="grim-book-why map-spell-why" role="note">${escapeHtml(sharedReason)}</p>` : '') +
+          (sharedReason && !commitSaysIt
+            ? `<p class="grim-book-why map-spell-why" role="note">${escapeHtml(sharedReason)}</p>`
+            : '') +
           `<div class="map-spell-row">${spellChoices.map((card) => spellCardMarkup({ ...card, sharedReason })).join('')}</div></div>`
       : '';
   }
