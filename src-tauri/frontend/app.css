@@ -11197,27 +11197,26 @@ dialog.app-dialog .tutorial-entry {
   width: 50px;
   border-style: dashed;
 }
-/* The acting character's spells: one row of the Character panel's spell cards, compact, apart from
-   movement and attacks. Names wrap rather than being cut short; a long list scrolls sideways. */
+/* The acting character's spells: the Character panel's spell cards, compact, apart from movement
+   and attacks. Cards wrap onto further rows so every spell shows; past three rows the list scrolls. */
 .ruleset-map-panel .map-spell-group {
   display: grid;
   gap: 3px;
   margin-bottom: 6px;
 }
 .ruleset-map-panel .map-spell-row {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 2px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 4px 6px;
+  max-height: 148px;
+  overflow-y: auto;
   scrollbar-width: thin;
 }
 .grim-spell.grim-spell-compact {
-  flex: 0 0 auto;
   grid-template-columns: 26px minmax(0, 1fr) auto;
   gap: 7px;
   width: auto;
-  min-width: 150px;
-  max-width: 210px;
+  min-width: 0;
   padding: 5px 9px 5px 7px;
   border-radius: 9px;
 }

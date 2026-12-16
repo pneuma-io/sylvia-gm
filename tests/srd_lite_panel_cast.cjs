@@ -281,6 +281,27 @@ test('casting from the Character panel and moving then attacking from the map, o
     const card = page.locator('.grim-spell[data-grimoire-spell="vicious_mockery"]');
     await card.waitFor({ state: 'visible' });
     assert.equal(await card.getAttribute('aria-disabled'), null);
+    // The map's spell cards: every prepared spell shows in full, none clipped at the panel's edge.
+    const mapSpells = await map.locator('.map-spell-row [data-cast-spell]').evaluateAll((cards) =>
+      cards.map((card) => {
+        const row = /** @type {HTMLElement} */ (card.closest('.map-spell-row')).getBoundingClientRect();
+        const box = card.getBoundingClientRect();
+        const name = /** @type {HTMLElement | null} */ (card.querySelector('b'));
+        return {
+          name: name?.textContent || '',
+          inside: box.left >= row.left - 0.5 && box.right <= row.right + 0.5 && box.bottom <= row.bottom + 0.5,
+          clipped:
+            Boolean(name) &&
+            /** @type {HTMLElement} */ (name).scrollWidth > /** @type {HTMLElement} */ (name).clientWidth + 0.5,
+        };
+      }),
+    );
+    assert.ok(mapSpells.length >= 5, `the map shows Neri's spells: ${JSON.stringify(mapSpells)}`);
+    assert.deepEqual(
+      mapSpells.filter((spell) => !spell.inside || spell.clipped),
+      [],
+      'every map spell card is fully in view with its whole name',
+    );
     const queue = map.locator('.map-commit-strip [data-panel-action-id]');
     const execute = page.locator('[data-sequence-execute]');
 
