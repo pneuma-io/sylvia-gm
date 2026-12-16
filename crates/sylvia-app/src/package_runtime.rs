@@ -19,7 +19,7 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
 use sylvia_engine::ruleset::authoring_shape::{
-    runtime_authoring_shape_errors, runtime_dot_less_writes, runtime_unparsed_values,
+    runtime_authoring_shape_errors, runtime_dot_less_writes, runtime_unparsed_expressions,
 };
 use sylvia_engine::ruleset::data_ops::{declared, str_is_alnum};
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
@@ -656,16 +656,19 @@ pub fn runtime_dot_less_write_diagnostics(package_id: &str, runtime_bytes: &[u8]
         .collect()
 }
 
-/// A package runtime's values that don't parse as expressions (`runtime_unparsed_values`) as
+/// A package runtime's expressions that don't parse (`runtime_unparsed_expressions`) as
 /// Ruleset diagnostics. Admission doesn't refuse them, so a runtime that doesn't read has none
 /// here: its admission reports why.
-pub fn runtime_unparsed_value_diagnostics(package_id: &str, runtime_bytes: &[u8]) -> Vec<RulesetDiagnostic> {
+pub fn runtime_unparsed_expression_diagnostics(
+    package_id: &str,
+    runtime_bytes: &[u8],
+) -> Vec<RulesetDiagnostic> {
     let Ok(raw) = load_yaml(runtime_bytes, true) else { return Vec::new() };
-    let Ok(values) = runtime_unparsed_values(&raw) else { return Vec::new() };
+    let Ok(values) = runtime_unparsed_expressions(&raw) else { return Vec::new() };
     values
         .into_iter()
         .map(|(path, message)| RulesetDiagnostic {
-            code: "runtime_value_unparsed".into(),
+            code: "runtime_expression_unparsed".into(),
             phase: "runtime".into(),
             message,
             file: Some(PACKAGE_RUNTIME_PATH.into()),

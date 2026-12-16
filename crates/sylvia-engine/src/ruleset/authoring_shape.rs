@@ -174,7 +174,7 @@ struct Collector {
     loops: Vec<String>,
     /// The writes [`runtime_dot_less_writes`] reports, which admission doesn't refuse.
     dot_less: Vec<(String, String)>,
-    /// The values [`runtime_unparsed_values`] reports.
+    /// The expressions [`runtime_unparsed_expressions`] reports.
     unparsed: Vec<(String, String)>,
 }
 
@@ -242,6 +242,22 @@ impl Collector {
         }
     }
 
+    /// A condition (an effect's or a `require`'s, a tool's pre-condition, a procedure's) that
+    /// doesn't parse as an expression.
+    fn unparsed_condition(&mut self, value: &Data, path: &str) {
+        let Data::Str(text) = value else { return };
+        if let Err(error) = parse_expression(text) {
+            self.unparsed.push((
+                path.to_owned(),
+                format!(
+                    "{text:?} doesn't parse as an expression ({}), so the call fails wherever this \
+                     condition is reached: correct the expression",
+                    error.message
+                ),
+            ));
+        }
+    }
+
     fn effects(&mut self, value: Option<&Data>, path: &str) -> EngineResult<()> {
         let Some(value) = value.filter(|v| is_sequence(v)) else { return Ok(()) };
         let (Data::List(items) | Data::Tuple(items)) = value else { unreachable!() };
@@ -249,6 +265,15 @@ impl Collector {
             let item_path = format!("{path}[{index}]");
             let Data::Dict(pairs) = effect else { continue };
             let condition = effect.get_str("condition");
+            match condition {
+                Some(text @ Data::Str(_)) => self.unparsed_condition(text, &format!("{item_path}.condition")),
+                Some(body @ Data::Dict(_)) => {
+                    if let Some(text) = body.get_str("condition") {
+                        self.unparsed_condition(text, &format!("{item_path}.condition.condition"));
+                    }
+                }
+                _ => {}
+            }
             let handlers: Vec<&str> = pairs
                 .iter()
                 .filter_map(|(key, _)| data_ops::text(Some(key)))
@@ -345,6 +370,11 @@ impl Collector {
                             }
                         }
                     }
+                    if *handler == "require" {
+                        if let Some(text) = body.get_str("condition") {
+                            self.unparsed_condition(text, &format!("{item_path}.require.condition"));
+                        }
+                    }
                     if let Some((_, fields)) = EVALUATED_VALUE_FIELDS.iter().find(|(name, _)| name == handler)
                     {
                         for field in *fields {
@@ -398,11 +428,12 @@ pub fn runtime_dot_less_writes(raw: &Data) -> EngineResult<Vec<(String, String)>
     Ok(collect(raw)?.dot_less)
 }
 
-/// `(path, message)` for every string in an evaluated field ([`EVALUATED_VALUE_FIELDS`]) that
-/// doesn't parse as an expression. The executor keeps such a value as its own text, so a broken
-/// expression plays on as a string. Package admission doesn't refuse it; the Builder's draft
-/// check and `cargo xtask srd-lite check` do.
-pub fn runtime_unparsed_values(raw: &Data) -> EngineResult<Vec<(String, String)>> {
+/// `(path, message)` for every expression that doesn't parse: each string in an evaluated field
+/// ([`EVALUATED_VALUE_FIELDS`]), which the executor would keep as its own text so that a broken
+/// expression plays on as a string, and each condition (an effect's, a `require`'s, a tool's
+/// pre-condition, a procedure's), which would fail the call wherever it's reached. Package
+/// admission doesn't refuse them; `cargo xtask srd-lite check` does.
+pub fn runtime_unparsed_expressions(raw: &Data) -> EngineResult<Vec<(String, String)>> {
     Ok(collect(raw)?.unparsed)
 }
 
@@ -413,6 +444,16 @@ fn collect(raw: &Data) -> EngineResult<Collector> {
     if let Some(Data::Dict(tools)) = raw.get_str("tools").or(Some(&Data::Dict(Vec::new()))) {
         for (name, tool) in tools {
             if let (Data::Str(name), Data::Dict(_)) = (name, tool) {
+                if let Some(Data::List(pre_conditions)) = tool.get_str("pre_conditions") {
+                    for (index, pre_condition) in pre_conditions.iter().enumerate() {
+                        if let Some(text) = pre_condition.get_str("condition") {
+                            collector.unparsed_condition(
+                                text,
+                                &format!("$.tools.{name}.pre_conditions[{index}].condition"),
+                            );
+                        }
+                    }
+                }
                 let effects = tool.get_str("effects").cloned().unwrap_or(Data::List(Vec::new()));
                 collector.effects(Some(&effects), &format!("$.tools.{name}.effects"))?;
             }
@@ -421,6 +462,9 @@ fn collect(raw: &Data) -> EngineResult<Collector> {
     if let Some(Data::Dict(procedures)) = raw.get_str("procedures").or(Some(&Data::Dict(Vec::new()))) {
         for (name, procedure) in procedures {
             if let (Data::Str(name), Data::Dict(_)) = (name, procedure) {
+                if let Some(text) = procedure.get_str("condition") {
+                    collector.unparsed_condition(text, &format!("$.procedures.{name}.condition"));
+                }
                 let steps = procedure.get_str("steps").cloned().unwrap_or(Data::List(Vec::new()));
                 let path = format!("$.procedures.{name}.steps");
                 if let Data::List(step_list) = &steps {
