@@ -7663,8 +7663,8 @@ html[data-host-platform='linux']
     display: none;
   }
 }
-/* Each side of a side-by-side split measures itself, so a nested split stacks when its own share
-   of the panels is too narrow for two readable columns, and a first column never shrinks below a
+/* Each side of a side-by-side split measures itself, so a split stacks when its own share of the
+   panels is too narrow for two readable columns, and a first column never shrinks below a
    tab strip's width (the Story layout's narrow panels kept "Party" as "Pa"). */
 .right-sidebar .panel-split-row > .panel-split-child {
   container-type: inline-size;
@@ -7672,7 +7672,7 @@ html[data-host-platform='linux']
 .right-sidebar .panel-split-row {
   grid-template-columns: minmax(min(210px, 100%), calc(var(--panel-ratio) * 100% - 4px)) 8px minmax(0, 1fr);
 }
-@container (max-width:520px) {
+@container (max-width:640px) {
   .right-sidebar .panel-split-row {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -12071,6 +12071,16 @@ dialog.app-dialog .tutorial-entry {
 }
 [data-action-readiness] .panel-tag[data-econ='move']::before {
   clip-path: polygon(20% 0, 55% 0, 55% 55%, 100% 70%, 100% 100%, 0 100%, 0 80%);
+}
+/* Waiting is a state, not a resource: plain words, no pill or marker that reads as a checkbox. */
+[data-action-readiness] .panel-tag[data-econ='wait'] {
+  padding-left: 0;
+  border-color: transparent;
+  font-style: italic;
+  font-weight: 500;
+}
+[data-action-readiness] .panel-tag[data-econ='wait']::before {
+  content: none;
 }
 [data-action-readiness] .panel-tag[data-econ-state='on'] {
   color: var(--text-bright);
