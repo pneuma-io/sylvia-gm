@@ -489,7 +489,9 @@
   function storySelecting(container, follow) {
     if (follow.pointerDown) return true;
     const selection = container.ownerDocument?.getSelection?.();
-    return Boolean(selection && !selection.isCollapsed && selection.anchorNode && container.contains(selection.anchorNode));
+    return Boolean(
+      selection && !selection.isCollapsed && selection.anchorNode && container.contains(selection.anchorNode),
+    );
   }
   // The first card at the top of the view, and how far it sits from the view's top edge.
   /** @param {Element} container @param {ChronologyFollow} follow */
@@ -530,7 +532,9 @@
         ? follow.anchor.card
         : key
           ? /** @type {HTMLElement | undefined} */ (
-              Array.from(container.children).find((child) => /** @type {HTMLElement} */ (child).dataset?.chronologyKey === key)
+              Array.from(container.children).find(
+                (child) => /** @type {HTMLElement} */ (child).dataset?.chronologyKey === key,
+              )
             )
           : null;
       if (card) {

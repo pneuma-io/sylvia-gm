@@ -737,7 +737,14 @@
       const actionShown = Boolean(
         current.action && !routeOpen(current.action[0]) && !(current.actionUnless && ctx[current.actionUnless]),
       );
-      const nextSignature = JSON.stringify([active.id, active.index, admitted, Boolean(target), satisfied, actionShown]);
+      const nextSignature = JSON.stringify([
+        active.id,
+        active.index,
+        admitted,
+        Boolean(target),
+        satisfied,
+        actionShown,
+      ]);
       if (nextSignature !== signature) {
         signature = nextSignature;
         // The count never wraps on its own: "3 / 4" stays together.
@@ -847,16 +854,28 @@
       const storyBox = story && visible(story) && !modal ? story.getBoundingClientRect() : null;
       // The newest story text: the lower half of Story, where replies arrive.
       const newest = storyBox
-        ? { left: storyBox.left, right: storyBox.right, top: storyBox.top + storyBox.height / 2, bottom: storyBox.bottom }
+        ? {
+            left: storyBox.left,
+            right: storyBox.right,
+            top: storyBox.top + storyBox.height / 2,
+            bottom: storyBox.bottom,
+          }
         : null;
       const overlap = (/** @type {Box} */ a, /** @type {Box} */ b) =>
         Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
         Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-      const clampX = (/** @type {number} */ x, /** @type {number} */ w) => Math.max(margin, Math.min(x, width - w - margin));
-      const clampY = (/** @type {number} */ y, /** @type {number} */ h) => Math.max(margin, Math.min(y, height - h - margin));
+      const clampX = (/** @type {number} */ x, /** @type {number} */ w) =>
+        Math.max(margin, Math.min(x, width - w - margin));
+      const clampY = (/** @type {number} */ y, /** @type {number} */ h) =>
+        Math.max(margin, Math.min(y, height - h - margin));
       /** @type {{ placement: string, layout: string, left: number, top: number }[]} */
       const candidates = [];
-      const add = (/** @type {string} */ placement, /** @type {string} */ layout, /** @type {number} */ x, /** @type {number} */ y) => {
+      const add = (
+        /** @type {string} */ placement,
+        /** @type {string} */ layout,
+        /** @type {number} */ x,
+        /** @type {number} */ y,
+      ) => {
         const shape = shapes[layout];
         candidates.push({ placement, layout, left: clampX(x, shape.width), top: clampY(y, shape.height) });
       };
@@ -918,7 +937,11 @@
       let expression = expressions[shown.id][shown.index];
       if (expression === 'point')
         expression =
-          best.placement === 'right' ? 'point-left-full' : best.placement === 'left' ? 'point-right-full' : 'presenting';
+          best.placement === 'right'
+            ? 'point-left-full'
+            : best.placement === 'left'
+              ? 'point-right-full'
+              : 'presenting';
       sprite.src = 'assets/tutorial/sylvia-' + expression + '.png';
     }
     function schedule() {
