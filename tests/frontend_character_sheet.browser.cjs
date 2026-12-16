@@ -276,6 +276,19 @@ test(
         assert.notEqual(await item.evaluate((node) => getComputedStyle(node).cursor), 'pointer');
         assert.equal(await item.evaluate((node) => getComputedStyle(node).borderTopStyle), 'none');
       }
+      // Without chip borders, the space between two items on one line is what tells them apart.
+      const boxes = await items.evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const box = node.getBoundingClientRect();
+          return { text: node.innerText, left: box.left, right: box.right, top: Math.round(box.top) };
+        }),
+      );
+      for (const box of boxes) {
+        const next = boxes
+          .filter((other) => other.top === box.top && other.left >= box.right)
+          .sort((a, b) => a.left - b.left)[0];
+        if (next) assert.ok(next.left - box.right >= 14, `${box.text} runs into ${next.text}`);
+      }
       await shot(page, 'after-4-inventory', items.first());
       assert.deepEqual(errors, []);
     } finally {

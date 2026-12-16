@@ -9390,8 +9390,9 @@ dialog.app-dialog .tutorial-entry {
 }
 
 /* Carried items: tags in groups (in hand or worn first, then weapons, then gear) and the purse on its own line. */
+/* Items are plain text now, so the space between them is what keeps "Dagger × 2" and "Lute" apart. */
 :root[data-panel-look='fantasy'] #ruleset-panels .panel-inventory-list {
-  gap: 6px;
+  gap: 6px 20px;
   margin: 0;
 }
 :root[data-panel-look='fantasy'] #ruleset-panels .panel-inventory-list:not(:empty)::before {
