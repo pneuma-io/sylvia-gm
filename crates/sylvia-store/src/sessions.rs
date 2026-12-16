@@ -950,15 +950,19 @@ fn with_mechanics_activity(
     let session_id = &session.fields().session_id;
     let mut values: Vec<&dyn rusqlite::ToSql> = vec![session_id, &campaign_id];
     values.extend(sequences.iter().map(|sequence| sequence as &dyn rusqlite::ToSql));
+    // The session's mechanics activity is read once, not once per result on the page:
+    // each result still takes the first activity saved for its action.
     let (columns, rows) = named_rows(
         connection,
         &format!(
-            "SELECT event.sequence, (SELECT json_extract(message.content_json, '$.activity') \
+            "WITH saved AS MATERIALIZED (SELECT message.sequence, \
+             json_extract(message.content_json, '$.action_id') AS action_id, \
+             json_extract(message.content_json, '$.activity') AS activity \
              FROM agent_session_messages AS message WHERE message.session_id = ? \
              AND message.kind = 'evidence' \
-             AND json_extract(message.content_json, '$.kind') = 'mechanics_activity' \
-             AND json_extract(message.content_json, '$.action_id') = event.action_id \
-             ORDER BY message.sequence LIMIT 1) AS activity \
+             AND json_extract(message.content_json, '$.kind') = 'mechanics_activity') \
+             SELECT event.sequence, (SELECT saved.activity FROM saved \
+             WHERE saved.action_id = event.action_id ORDER BY saved.sequence LIMIT 1) AS activity \
              FROM canonical_events AS event WHERE event.campaign_id = ? \
              AND event.sequence IN ({placeholders}) AND event.event_type = 'tool_result'"
         ),
@@ -1018,14 +1022,18 @@ fn read_activity_basis(
 ) -> StoreResult<SessionActivityBasis> {
     let session = read_session(connection, session_id)?;
     let table = message_table(&session);
-    let compaction = "json_extract(content_json, '$.kind') = 'context_compaction_requested'";
+    // A compaction request is always evidence; the kind column spares the JSON of every other
+    // message.
+    let compaction =
+        "(kind = 'evidence' AND json_extract(content_json, '$.kind') = 'context_compaction_requested')";
     let has_compaction = first(
         connection,
         &format!("SELECT 1 FROM {table} WHERE session_id = ? AND {compaction} LIMIT 1"),
         &[&session_id],
     )?
     .is_some();
-    let inputs = if session.role() == WriterRole::Builder {
+    let builder = session.role() == WriterRole::Builder;
+    let inputs = if builder {
         format!("({compaction} OR kind = 'user' OR json_extract(content_json, '$.kind') = 'builder_start')")
     } else {
         compaction.to_owned()
@@ -1036,7 +1044,9 @@ fn read_activity_basis(
         "SELECT * FROM {table} WHERE session_id = ? AND {inputs} \
          AND json_type(content_json, '$.attempt_id') = 'text'{matching} ORDER BY sequence DESC LIMIT 1"
     );
+    // Outside the Builder only a compaction request is an input: with none saved, none matches.
     let accepted = match attempt_id {
+        _ if !builder && !has_compaction => Vec::new(),
         None => messages_of(connection, &query, &[&session_id])?,
         Some(attempt) => messages_of(connection, &query, &[&session_id, &attempt])?,
     }
