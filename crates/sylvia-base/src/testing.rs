@@ -213,25 +213,20 @@ fn placeholder_path(text: &str) -> bool {
 /// `found` at the same place is that template filled in, `found` takes the recorded text, so the
 /// two compare equal there and every other difference still shows.
 pub fn accept_filled_templates(found: &mut Json, expected: &Json) {
-    match (found, expected) {
-        (Json::Object(found), Json::Object(expected)) => {
-            for (key, value) in found.iter_mut() {
-                if let Some(wanted) = expected.get(key) {
-                    accept_filled_templates(value, wanted);
-                }
-            }
+    if let Some(template) = expected.as_str() {
+        if found.as_str().is_some_and(|text| text != template && fills_template(template, text)) {
+            *found = expected.clone();
         }
-        (Json::Array(found), Json::Array(expected)) => {
-            for (value, wanted) in found.iter_mut().zip(expected) {
+    } else if let (Some(found), Some(expected)) = (found.as_array_mut(), expected.as_array()) {
+        for (value, wanted) in found.iter_mut().zip(expected) {
+            accept_filled_templates(value, wanted);
+        }
+    } else if let Some(found) = found.as_object_mut() {
+        for (key, value) in found.iter_mut() {
+            if let Some(wanted) = expected.get(key) {
                 accept_filled_templates(value, wanted);
             }
         }
-        (found @ Json::String(_), Json::String(template))
-            if found.as_str().is_some_and(|text| text != template && fills_template(template, text)) =>
-        {
-            *found = Json::String(template.clone());
-        }
-        _ => {}
     }
 }
 
