@@ -346,6 +346,51 @@ fn hashable_set(items: &[Data]) -> Outcome<Vec<&Data>> {
     Ok(items.iter().collect())
 }
 
+/// How a tool's later results are shown (its result card and activity label) is never saved with
+/// a campaign: results already in the story keep the card they were given. So a change to either is
+/// not a removal a saved campaign has to adapt to.
+fn leave_out_result_presentation(tool: &mut Data) {
+    let Data::Dict(fields) = tool else { return };
+    for (key, value) in fields.iter_mut() {
+        if key.as_str() == Some("metadata") {
+            if let Data::Dict(metadata) = value {
+                metadata.retain(|(name, _)| !matches!(name.as_str(), Some("result_card" | "activity_label")));
+            }
+        }
+    }
+}
+
+/// The runtime records and fields the incoming runtime removes, leaving out retired tools and how
+/// each tool's results are shown.
+fn runtime_removals(
+    mut previous: Data,
+    incoming: &Data,
+    path: &str,
+    retired: &BTreeSet<String>,
+    report: &mut Conflicts,
+) -> Outcome<()> {
+    if let Data::Dict(items) = &mut previous {
+        for (key, value) in items.iter_mut() {
+            if key.as_str() == Some("tools") {
+                if let Data::Dict(tools) = value {
+                    tools.retain(|(name, _)| name.as_str().is_none_or(|name| !retired.contains(name)));
+                    for (_, tool) in tools.iter_mut() {
+                        leave_out_result_presentation(tool);
+                    }
+                }
+            }
+        }
+    }
+    let empty = BTreeSet::new();
+    removed_keys(
+        &previous,
+        incoming,
+        path,
+        report,
+        Removal { retain_references: false, retired_tools: &empty },
+    )
+}
+
 #[derive(Clone, Copy)]
 struct Removal<'a> {
     retain_references: bool,
@@ -911,7 +956,8 @@ fn typed_shape(left: &JsonMap, right: &JsonMap) -> Option<JsonMap> {
     None
 }
 
-/// An object source that keeps every earlier field exactly and only adds fields.
+/// An object source that keeps every earlier field and only adds fields. A fixed (`literal`) field
+/// may change its value: it is display text the panel shows, never a saved view or binding.
 fn panel_source_adds_fields(prior: &Option<JsonMap>, incoming: &Option<JsonMap>) -> bool {
     let (Some(before), Some(after)) = (prior, incoming) else { return false };
     let without = |map: &JsonMap| -> Json {
@@ -924,7 +970,11 @@ fn panel_source_adds_fields(prior: &Option<JsonMap>, incoming: &Option<JsonMap>)
     }
     match (before.get("fields"), after.get("fields")) {
         (Some(Json::Object(old)), Some(Json::Object(new))) => {
-            old.iter().all(|(name, value)| new.get(name).is_some_and(|other| same_value(other, value)))
+            let literal = |field: &Json| field.get("kind").and_then(Json::as_str) == Some("literal");
+            old.iter().all(|(name, value)| {
+                new.get(name)
+                    .is_some_and(|other| same_value(other, value) || (literal(value) && literal(other)))
+            })
         }
         _ => false,
     }
@@ -1315,24 +1365,12 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
                     _ => Ok(Data::Dict(Vec::new())),
                 }
             };
-            let mut previous = runtime(prior)?;
-            if let Data::Dict(items) = &mut previous {
-                for (key, value) in items.iter_mut() {
-                    if key.as_str() == Some("tools") {
-                        if let Data::Dict(tools) = value {
-                            tools
-                                .retain(|(name, _)| name.as_str().is_none_or(|name| !retired.contains(name)));
-                        }
-                    }
-                }
-            }
-            let empty = BTreeSet::new();
-            removed_keys(
-                &previous,
+            runtime_removals(
+                runtime(prior)?,
                 &runtime(incoming)?,
                 &format!("{package_id}.runtime"),
+                &retired,
                 &mut report,
-                Removal { retain_references: false, retired_tools: &empty },
             )?;
         }
     }
@@ -1586,10 +1624,11 @@ pub async fn adopt_campaign_rules_update(
 #[cfg(test)]
 mod tests {
     use super::{
-        actions_leave_out_measured_inputs, tool_input_change, ModelToolBehavior, StatePredicate,
-        SurfaceDeclaration, ToolBehaviors, ToolDeclaration,
+        actions_leave_out_measured_inputs, panel_source_adds_fields, runtime_removals, tool_input_change,
+        Conflicts, ModelToolBehavior, StatePredicate, SurfaceDeclaration, ToolBehaviors, ToolDeclaration,
     };
     use serde_json::json;
+    use std::collections::BTreeSet;
 
     fn tool(schema: serde_json::Value) -> ToolDeclaration {
         ToolDeclaration {
@@ -1827,5 +1866,54 @@ mod tests {
         assert!(actions_leave_out_measured_inputs(&before, &panel(json!({"mode": "melee"})), &tools));
         assert!(!actions_leave_out_measured_inputs(&before, &panel(json!({"distance": 0})), &tools));
         assert!(!actions_leave_out_measured_inputs(&before, &panel(json!({"mode": "ranged"})), &tools));
+    }
+
+    fn source(fields: serde_json::Value) -> Option<sylvia_base::JsonMap> {
+        json!({"kind": "object", "fields": fields}).as_object().cloned()
+    }
+
+    /// A fixed field's value may change, as display text; a bound field may not change, and no
+    /// field may be dropped.
+    #[test]
+    fn a_panel_may_change_its_fixed_text() {
+        let before = source(json!({"names": {"kind": "literal", "value": {"a": "A"}},
+                                   "hp": {"kind": "state", "path": "hp"}}));
+        let relabelled = source(json!({"names": {"kind": "literal", "value": {"a": "A", "b": "B"}},
+                                       "hp": {"kind": "state", "path": "hp"}}));
+        assert!(panel_source_adds_fields(&before, &relabelled));
+        let rebound = source(json!({"names": {"kind": "literal", "value": {"a": "A"}},
+                                    "hp": {"kind": "state", "path": "hit_points"}}));
+        assert!(!panel_source_adds_fields(&before, &rebound));
+        let unfixed = source(json!({"names": {"kind": "state", "path": "names"},
+                                    "hp": {"kind": "state", "path": "hp"}}));
+        assert!(!panel_source_adds_fields(&before, &unfixed));
+        let dropped = source(json!({"hp": {"kind": "state", "path": "hp"}}));
+        assert!(!panel_source_adds_fields(&before, &dropped));
+    }
+
+    /// The paths a runtime update reports as removed, from YAML text.
+    fn removals(before: &str, after: &str) -> Vec<String> {
+        let load = |text: &str| {
+            crate::package_runtime::load_bounded_runtime_yaml(text.as_bytes())
+                .unwrap_or_else(|_| panic!("test YAML"))
+        };
+        let mut report = Conflicts(Vec::new());
+        runtime_removals(load(before), &load(after), "pkg.runtime", &BTreeSet::new(), &mut report).unwrap();
+        report.0.iter().map(|conflict| conflict["path"].as_str().unwrap().to_owned()).collect()
+    }
+
+    /// A tool's result card may become an activity label, or lose its details: how later results
+    /// are shown is not saved with a campaign. Removing a tool, or any other metadata, still is.
+    #[test]
+    fn how_results_are_shown_may_change() {
+        let before = "tools:\n  rest:\n    effects: []\n    metadata:\n      player_controls: {}\n      result_card:\n        version: 1\n        title: Rest\n        details_label: Where\n        details:\n        - label: Position\n          value: {path: context.position}\n  look:\n    effects: []\n";
+        let relabelled = "tools:\n  rest:\n    effects: []\n    metadata:\n      player_controls: {}\n      activity_label: Start rest\n  look:\n    effects: []\n";
+        assert!(removals(before, relabelled).is_empty());
+        let trimmed = "tools:\n  rest:\n    effects: []\n    metadata:\n      player_controls: {}\n      result_card:\n        version: 1\n        title: Rest\n  look:\n    effects: []\n";
+        assert!(removals(before, trimmed).is_empty());
+        let tool_removed = "tools:\n  rest:\n    effects: []\n    metadata:\n      player_controls: {}\n      activity_label: Start rest\n";
+        assert_eq!(removals(before, tool_removed), ["pkg.runtime.tools.look"]);
+        let controls_removed = "tools:\n  rest:\n    effects: []\n    metadata:\n      activity_label: Start rest\n  look:\n    effects: []\n";
+        assert_eq!(removals(before, controls_removed), ["pkg.runtime.tools.rest.metadata.player_controls"]);
     }
 }
