@@ -477,6 +477,49 @@ test('a poll keeps unchanged chronology cards, expanded cards and open disclosur
   } finally { await browser.close(); }
 });
 
+test('a deep docked stack keeps every panel at its minimum and scrolls the rest, in each view mode', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1920, height: 1080 });
+    // Each panel below the last, so the sidebar holds one column split inside another.
+    await page.evaluate(() => {
+      const panels = window.layoutTest.gamePanels();
+      const order = ['operations.party', 'operations.status', 'operations.character', 'operations.loadout', 'operations.network'];
+      order.slice(1).forEach((panelId, index) => panels.changed({ type: 'move', panelId,
+        destination: { windowId: 'sidebar', targetPanelId: order[index], position: 'below' } }));
+    });
+    const measure = () => page.evaluate(() => {
+      const side = document.querySelector('#ruleset-panels').closest('.sidebar-body');
+      const bodies = [...document.querySelectorAll('#ruleset-panels section.ruleset-panel:not(.ruleset-map-panel)')]
+        .filter((panel) => panel.getClientRects().length)
+        .map((panel) => {
+          const body = panel.querySelector('.ruleset-panel-content');
+          // The roster keeps its compact 100px strip; every other body its declared minimum.
+          const minimum = panel.classList.contains('ruleset-roster-panel') ? 100 : parseFloat(body.style.minHeight);
+          return { id: panel.dataset.panelId, height: body.clientHeight, minimum,
+            content: body.scrollHeight, overflow: getComputedStyle(body).overflowY };
+        });
+      return { bodies, splits: document.querySelectorAll('#ruleset-panels .panel-split-column .panel-split-column').length,
+        side: { client: side.clientHeight, scroll: side.scrollHeight, overflow: getComputedStyle(side).overflowY } };
+    });
+    for (const mode of ['balanced', 'story', 'board']) {
+      await page.locator(`[data-view-mode="${mode}"]`).click();
+      await page.waitForTimeout(200);
+      const { bodies, splits, side } = await measure();
+      assert.ok(splits > 0, `${mode}: the stack nests column splits`);
+      assert.ok(bodies.length >= 4, `${mode}: the stacked panels show`);
+      for (const body of bodies) {
+        assert.ok(body.height >= body.minimum - 1, `${mode}: ${body.id} keeps its ${body.minimum}px minimum, not ${body.height}px`);
+        if (body.content > body.height + 1) assert.match(body.overflow, /auto|scroll/, `${mode}: ${body.id} scrolls what it can't show`);
+      }
+      if (side.scroll > side.client + 1) assert.match(side.overflow, /auto|scroll/, `${mode}: a stack taller than the sidebar scrolls`);
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
 test('narrow windows switch between game panels and Story without horizontal overflow', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
