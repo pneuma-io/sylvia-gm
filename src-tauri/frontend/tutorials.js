@@ -596,6 +596,7 @@
     const overlay = node('home-tutorial');
     // The application's projections, plus whether a fight is on screen: the combat lesson waits
     // for the map rather than pointing at panels that are not there.
+    /** @returns {JsonRecord} */
     const context = () => {
       const ctx = options.context();
       return { ...ctx, combatActive: Boolean(ctx.combatGuide && targetFor('[data-tactical-entity]')) };
