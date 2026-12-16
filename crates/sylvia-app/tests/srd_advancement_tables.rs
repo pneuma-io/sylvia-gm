@@ -1,4 +1,4 @@
-//! The SRD Lite advancement tables behind the level-up card (#1016) agree with the definitions
+//! The SRD Lite advancement tables behind the level-up card agree with the definitions
 //! `level_up_srd_character` and spellcasting already check against, so the card can't offer what
 //! the engine refuses or hide what it accepts:
 //!

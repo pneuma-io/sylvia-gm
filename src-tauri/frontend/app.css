@@ -1850,7 +1850,7 @@ html[data-host-platform='linux']
   }
 }
 
-/* The level-up card (#1016): a player character's earned level, chosen in the story. Its whole look
+/* The level-up card: a player character's earned level, chosen in the story. Its whole look
    is this block; the custom properties at the top restyle it. */
 .level-up-card {
   --lu-accent: var(--intent);

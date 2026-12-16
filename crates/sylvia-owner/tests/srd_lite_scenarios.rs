@@ -3697,7 +3697,7 @@ fn a_refused_speaker_holds_back_only_the_words() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-// The level-up card (#1016): after an earned award, the story offers the player a level-up card
+// The level-up card: after an earned award, the story offers the player a level-up card
 // (`level_up_offers`, from the SRD Lite advancement tables). The card's choices reach Sylvia as
 // the player's OOC request, written by the app; she applies them with `level_up_srd_character`,
 // and the player confirms on the engine's choice card. Chat uses the same path without the card.
@@ -3830,7 +3830,7 @@ fn the_level_is_proposed(step: J) -> J {
 }
 
 /// The player confirms on the engine's card: Neri is a level 2 bard with 15 HP and three level 1
-/// slots, and the story no longer offers a level-up card.
+/// slots, and the story offers no level-up card after it.
 fn the_level_applies(spells: &[&str]) -> J {
     let prepared: Vec<&str> = spells.iter().chain(NERI_CLERIC.iter()).copied().collect();
     json!({"kind": "resolve_choice", "option": "apply", "expect": [
@@ -3880,7 +3880,7 @@ fn neri_card(spells: J) -> J {
            "choices": {"expertise": ["performance", "persuasion"]}, "spells": spells})
 }
 
-/// #1016: the player sends the level-up card. The app writes its choices as her OOC request,
+/// The player sends the level-up card. The app writes its choices as her OOC request,
 /// Sylvia applies exactly them, and the player confirms the level.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -3913,7 +3913,7 @@ fn a_level_chosen_on_the_card_applies_after_the_players_confirmation() {
     );
 }
 
-/// #1016: the player gives her choices in chat instead. The same tool applies them, with the same
+/// The player gives her choices in chat instead. The same tool applies them, with the same
 /// confirmation, and no card text is written for her.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -3941,7 +3941,7 @@ fn a_level_chosen_in_chat_applies_after_the_players_confirmation() {
     assert_eq!(ooc, "", "a chat message carries no card text");
 }
 
-/// #1016: a card the app can't send is refused before Sylvia's turn starts, with the reason the
+/// A card the app can't send is refused before Sylvia's turn starts, with the reason the
 /// player sees: a locked class, a spell the card didn't offer, or a pick missing. Nothing changes,
 /// and the card is still offered.
 #[test]
@@ -3971,7 +3971,7 @@ fn an_ineligible_level_up_card_is_refused_before_the_turn() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #1016, the multiclass gate in chat: if Sylvia proposes a class Neri can't take, the engine
+/// The multiclass gate in chat: if Sylvia proposes a class Neri can't take, the engine
 /// refuses it (Intelligence 11 can't open Wizard), and nothing waits for the player.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -3993,7 +3993,7 @@ fn the_multiclass_gate_refuses_a_class_the_character_cant_take() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #1016, spells: the card replaces a known bard spell (Sleep for Command) and learns Bane. The
+/// Spells: the card replaces a known bard spell (Sleep for Command) and learns Bane. The
 /// text names both, and the applied level prepares exactly the new list.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -4029,7 +4029,7 @@ fn a_level_up_card_replaces_a_spell_and_learns_one() {
     assert!(ooc.contains("- Bard spells: new spells Bane; replace Sleep with Command\n"), "{ooc}");
 }
 
-/// #1016: a campaign on rules without the level-up card (SRD Lite 0.3.29 as 0.4.1 shipped it:
+/// A campaign on rules without the level-up card (SRD Lite 0.3.29 as 0.4.1 shipped it:
 /// no `advancement` in its decision boundary) offers no card after an earned award, and nothing
 /// errors; levelling stays with chat. Once it takes the bundled rules update, the card appears.
 #[test]

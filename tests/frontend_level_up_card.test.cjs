@@ -1,4 +1,4 @@
-// The level-up card (#1016): a player character's earned level, chosen in the story from the
+// The level-up card: a player character's earned level, chosen in the story from the
 // Ruleset's options, sent as the player's picks.
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -1840,7 +1840,7 @@
     return '';
   }
 
-  // ---- The level-up card (#1016) ----
+  // ---- The level-up card ----
   // A player character's earned, unapplied level, chosen in the story. Every option comes from the
   // Ruleset (`level_up_offers` on the history page). The card sends only the player's picks as
   // `level_up_choice`; the app checks them and writes the turn, and the engine's own confirmation

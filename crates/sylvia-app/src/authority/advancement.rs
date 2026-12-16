@@ -1,4 +1,4 @@
-//! The level-up card (#1016): a player character's next earned level, chosen in the story.
+//! The level-up card: a player character's next earned level, chosen in the story.
 //!
 //! A Ruleset offers the card by declaring `model_decision_boundary.advancement`: the internal
 //! tool that reads a character's next-level choices (`options`), and the tool that applies a

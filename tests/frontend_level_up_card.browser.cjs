@@ -1,4 +1,4 @@
-// Browser component proof of the level-up card (#1016): the page's own card code and stylesheet,
+// Browser component proof of the level-up card: the page's own card code and stylesheet,
 // with the owner substituted. The player picks the level's choices and sends them; the card leaves
 // the story until the turn ends, and a pill jumps back to a card scrolled past.
 const { test } = require('node:test');
@@ -179,7 +179,7 @@ async function page(browser, width) {
   );
   await page.goto('http://localhost/level-up');
   await page.addStyleTag({ path: path.resolve(__dirname, '../src-tauri/frontend/app.css') });
-  const code = section('  // ---- The level-up card (#1016) ----', '  // ---- Public API ----');
+  const code = section('  // ---- The level-up card ----', '  // ---- Public API ----');
   await page.addScriptTag({
     content: `
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({

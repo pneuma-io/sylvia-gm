@@ -187,7 +187,7 @@ mod tests {
 
     use super::*;
 
-    /// The level-up card's declaration (#1016): exactly its four tool and parameter names.
+    /// The level-up card's declaration: exactly its four tool and parameter names.
     #[test]
     fn the_advancement_declaration_names_its_tools_and_parameters() {
         let ruleset = |advancement: &str| {
