@@ -88,7 +88,7 @@ test('queue shows a failed pending reason once and never rejudges committed rece
   assert.equal(html.split(reason.replaceAll("'",'&#39;')).length-1,1,'The same native failure belongs to its pending row once');
   const committed = html.match(/<li class="sequence-step sequence-committed">[\s\S]*?<\/li>/)[0];
   assert.match(committed,/Committed/);
-  assert.match(committed,/Target: guard/);
+  assert.match(committed,/Target: Guard/);
   assert.doesNotMatch(committed,/unavailable|Casting needs|data-sequence-remove/);
   assert.match(html,/Review remaining actions/);
   assert.equal(JSON.stringify(queue),before,'Presentation must preserve every saved receipt and queue field');
