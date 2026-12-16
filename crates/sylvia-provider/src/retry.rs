@@ -164,7 +164,9 @@ fn notify(reason: Option<RetryReason>) {
 }
 
 /// One request's retries under the policy: which failures wait, for how long, and when to stop.
-struct Retries<'a> {
+/// A provider that runs its own attempts (the ChatGPT runtime) keeps one for the request and
+/// asks it after each failed attempt.
+pub struct Retries<'a> {
     config: &'a RetryConfig,
     attempt: u32,
     timeouts: u32,
@@ -174,7 +176,8 @@ struct Retries<'a> {
 }
 
 impl<'a> Retries<'a> {
-    fn new(config: &'a RetryConfig) -> Self {
+    /// No retries yet, under `config`.
+    pub fn new(config: &'a RetryConfig) -> Self {
         Self {
             config,
             attempt: 1,
@@ -191,9 +194,13 @@ impl<'a> Retries<'a> {
     /// `retry_after`; timeouts and connection errors use backoff (and a connection error's own
     /// `retry_after`). After `max_retries` retries, or [`MAX_TIMEOUT_RETRIES`] timeouts, the
     /// request gives up. An unreachable network is retried for [`UNREACHABLE_WINDOW_SECONDS`]
-    /// besides.
-    fn wait_after(&mut self, error: &crate::error::ProviderError) -> Option<f64> {
-        if error.is(ErrorKind::Authentication) {
+    /// besides. A runtime on this machine that could not be found or started
+    /// ([`ProviderError::local_runtime`](crate::error::ProviderError::local_runtime)) is not
+    /// waited for: waiting does not install or start it.
+    ///
+    /// A wait is reported to the request's [`RetryNotice`]; [`Self::recovered`] ends it.
+    pub fn wait_after(&mut self, error: &crate::error::ProviderError) -> Option<f64> {
+        if error.is(ErrorKind::Authentication) || error.local_runtime {
             return None;
         }
         let rate_limited = error.is(ErrorKind::RateLimit);
@@ -244,7 +251,7 @@ impl<'a> Retries<'a> {
     }
 
     /// The request goes on or gives up: any wait shown to the player ends.
-    fn recovered(&mut self) {
+    pub fn recovered(&mut self) {
         if std::mem::take(&mut self.waiting) {
             notify(None);
         }
@@ -353,6 +360,17 @@ mod tests {
         let (outcome, waits) = run(vec![connection(); 11]).await;
         assert_eq!(outcome.unwrap_err().message, "refused");
         assert_eq!(waits.len(), 10);
+    }
+
+    #[tokio::test]
+    async fn a_runtime_on_this_machine_that_cannot_start_is_not_waited_for() {
+        let missing = ProviderError::connection("Install the Codex runtime.", None).at_local_runtime();
+        let (outcome, waits) = run(vec![missing.clone()]).await;
+        assert_eq!(outcome.unwrap_err(), missing);
+        assert!(waits.is_empty());
+        // Even when the network is unreachable too.
+        let (_, waits) = run(vec![ProviderError { unreachable: true, ..missing }]).await;
+        assert!(waits.is_empty());
     }
 
     #[tokio::test]
