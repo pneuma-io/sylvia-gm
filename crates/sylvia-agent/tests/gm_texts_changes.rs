@@ -43,9 +43,19 @@ const CHANGED: &[(&str, &str, &str)] = &[
         "#956: an actor's decision narrates with each call and closes the actor's turn in words",
     ),
     (
+        "narration_facts_gm_actor",
+        "01fc46210afd6ff17bc0d506d6ec7a26ee82c07d10d59379bc766bb507749f55",
+        "#1011: new, in a fight a GM-controlled actor's action is described in a narrate call",
+    ),
+    (
         "narration_facts_provisional",
         "5a55543f6705bcc8d9a4bce7609842de2efc3534c94ad8c65c91c3773d7badf2",
         "#956: words already shown are part of the story; continue after them",
+    ),
+    (
+        "narration_facts_unworded",
+        "710bf979d1a38d11c33dbdaec20ed8fc69494bd7b99f79f37b45d1a83f9eed7b",
+        "#1011: new, in a fight the player has seen results with no words since the GM's last",
     ),
     (
         "refused_batch_words",
