@@ -3887,7 +3887,8 @@ fn neri_card(spells: J) -> J {
 fn a_level_chosen_on_the_card_applies_after_the_players_confirmation() {
     let mut bard = NERI_BARD.to_vec();
     bard.push("bane");
-    let mut ooc = String::new();
+    // Empty when another `SYLVIA_SRD_SCENARIO_SHARD` plays the scenario.
+    let mut ooc = None;
     let result = play_then(
         levelling(
             "level-up-card",
@@ -3901,10 +3902,11 @@ fn a_level_chosen_on_the_card_applies_after_the_players_confirmation() {
         ),
         |directory| {
             passes_startup_check(directory);
-            ooc = last_player_ooc(directory);
+            ooc = Some(last_player_ooc(directory));
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some(ooc) = ooc else { return };
     assert_eq!(
         ooc,
         "Level-up choices for Neri Vale, character level 2:\n- Class: Bard 2\n\
@@ -3920,7 +3922,8 @@ fn a_level_chosen_on_the_card_applies_after_the_players_confirmation() {
 fn a_level_chosen_in_chat_applies_after_the_players_confirmation() {
     let mut bard = NERI_BARD.to_vec();
     bard.push("bane");
-    let mut ooc = String::from("unread");
+    // Empty when another `SYLVIA_SRD_SCENARIO_SHARD` plays the scenario.
+    let mut ooc = None;
     let result = play_then(
         levelling(
             "level-up-chat",
@@ -3934,10 +3937,11 @@ fn a_level_chosen_in_chat_applies_after_the_players_confirmation() {
         ),
         |directory| {
             passes_startup_check(directory);
-            ooc = last_player_ooc(directory);
+            ooc = Some(last_player_ooc(directory));
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some(ooc) = ooc else { return };
     assert_eq!(ooc, "", "a chat message carries no card text");
 }
 
@@ -4007,7 +4011,8 @@ fn a_level_up_card_replaces_a_spell_and_learns_one() {
         "thunderwave",
         "bane",
     ];
-    let mut ooc = String::new();
+    // Empty when another `SYLVIA_SRD_SCENARIO_SHARD` plays the scenario.
+    let mut ooc = None;
     let result = play_then(
         levelling(
             "level-up-spells",
@@ -4022,10 +4027,11 @@ fn a_level_up_card_replaces_a_spell_and_learns_one() {
         ),
         |directory| {
             passes_startup_check(directory);
-            ooc = last_player_ooc(directory);
+            ooc = Some(last_player_ooc(directory));
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some(ooc) = ooc else { return };
     assert!(ooc.contains("- Bard spells: new spells Bane; replace Sleep with Command\n"), "{ooc}");
 }
 
