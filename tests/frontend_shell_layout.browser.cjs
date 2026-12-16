@@ -72,7 +72,8 @@ test('shell navigation, Story width presets, Board fold, divider keys and panel 
     assert.ok(await page.locator('.app-rail-logo').evaluate((image) => image.complete && image.naturalWidth > 0),
       'the rail shows the real Sylvia logo asset');
     assert.equal(await page.locator('#rail-play-btn').getAttribute('aria-current'), 'page');
-    assert.equal(await page.locator('#session-subtitle').innerText(), 'Trigger Discipline 0.1.24 · Siren Protocol 0.2.0');
+    assert.equal(await page.locator('#session-subtitle').innerText(), 'Siren Protocol 0.2.0',
+      'a campaign in play names its world, not its rules configuration');
     assert.equal(await page.locator('#queue-badge').innerText(), '≡ 1 queued');
     assert.equal(await page.locator('[data-view-mode="balanced"]').getAttribute('aria-pressed'), 'true',
       'a fresh map workspace opens Balanced');
