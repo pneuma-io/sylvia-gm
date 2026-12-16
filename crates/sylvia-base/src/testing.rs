@@ -226,10 +226,10 @@ pub fn accept_filled_templates(found: &mut Json, expected: &Json) {
                 accept_filled_templates(value, wanted);
             }
         }
-        (found @ Json::String(_), Json::String(template)) => {
-            if found.as_str().is_some_and(|text| text != template && fills_template(template, text)) {
-                *found = Json::String(template.clone());
-            }
+        (found @ Json::String(_), Json::String(template))
+            if found.as_str().is_some_and(|text| text != template && fills_template(template, text)) =>
+        {
+            *found = Json::String(template.clone());
         }
         _ => {}
     }
