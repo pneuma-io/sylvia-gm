@@ -66746,11 +66746,16 @@ tools:
               error: The Material component must be accessible with a hand or as its focus description
                 allows.
           - require:
-              condition: caster_state.spell_materials != null and caster_state.inventory != null
+              condition: len(item_ids) == 0 or (caster_state.spell_materials != null and caster_state.inventory
+                != null)
               error: Record the carried material supplies before casting this spell.
           - set:
               field: _material_supply_rows
+              value: []
+          - set:
+              field: _material_supply_rows
               value: caster_state.spell_materials
+            condition: caster_state.spell_materials != null
           - require:
               condition: len(_material_supply_rows) <= 128
               error: Use at most 128 material supplies.
@@ -66777,8 +66782,81 @@ tools:
               - list_push:
                   list: _material_items
                   value: _supply.inventory_item
+          - set:
+              field: _material_item_ids
+              value: item_ids
+          - condition: len(item_ids) == 0
+            on_true:
+            - set:
+                field: _auto_material_parts
+                value: _requirements.material_parts
+            - for_each:
+                collection: _auto_material_parts
+                as: _auto_part
+                do:
+                - set:
+                    field: _auto_units
+                    value: _auto_part.quantity
+                - set:
+                    field: _auto_units
+                    value: _auto_part.quantity * target_count
+                  condition: _auto_part.scale == 'target'
+                - set:
+                    field: _auto_direct
+                    value: []
+                - set:
+                    field: _auto_focus
+                    value: []
+                - for_each:
+                    collection: _material_supply_rows
+                    as: _auto_supply
+                    do:
+                    - condition: _auto_supply.id not in _material_item_ids and caster_state.inventory != null
+                        and _auto_supply.inventory_item in caster_state.inventory
+                      on_true:
+                      - list_push:
+                          list: _auto_direct
+                          value: _auto_supply.inventory_item
+                        condition: _auto_part.id in _auto_supply.components and _auto_supply.value_cp >= _auto_part.minimum_value_cp
+                          and _auto_supply.quantity >= _auto_units
+                      - list_push:
+                          list: _auto_focus
+                          value: _auto_supply.inventory_item
+                        condition: _requirements.focus_substitution and _auto_supply.quantity >= 1 and (_auto_supply.kind
+                          == 'component_pouch' or _auto_supply.kind in _permitted_focus_kinds)
+                - require:
+                    condition: len(_auto_direct) > 0 or _requirements.focus_substitution
+                    error: You don't have the costly material this spell needs.
+                - require:
+                    condition: len(_auto_direct) > 0 or len(_auto_focus) > 0
+                    error: You need a component pouch or a spellcasting focus to cast this.
+                - set:
+                    field: _auto_pick
+                    value: null
+                - set:
+                    field: _auto_ordered
+                    value: ordered(_auto_focus)
+                - set:
+                    field: _auto_pick
+                    value: _auto_ordered[0]
+                  condition: len(_auto_ordered) > 0
+                - set:
+                    field: _auto_ordered
+                    value: ordered(_auto_direct)
+                - set:
+                    field: _auto_pick
+                    value: _auto_ordered[0]
+                  condition: len(_auto_ordered) > 0
+                - for_each:
+                    collection: _material_supply_rows
+                    as: _auto_supply
+                    do:
+                    - list_push:
+                        list: _material_item_ids
+                        value: _auto_supply.id
+                      condition: _auto_supply.inventory_item == _auto_pick
           - require:
-              condition: len(item_ids) > 0
+              condition: len(_material_item_ids) > 0
               error: Select the saved material supply or permitted focus/pouch for this spell.
           - set:
               field: _material_parts
@@ -66820,7 +66898,7 @@ tools:
                       field: _substitution
                       value: _supply.kind == 'component_pouch' or _supply.kind in _permitted_focus_kinds
                     condition: _requirements.focus_substitution
-                  - condition: _selected_material == null and _supply.id in item_ids and _supply.id not
+                  - condition: _selected_material == null and _supply.id in _material_item_ids and _supply.id not
                       in _material_used_ids and _supply.inventory_item in caster_state.inventory
                     on_true:
                     - condition: (_part.id in _supply.components and _supply.value_cp >= _part.minimum_value_cp
