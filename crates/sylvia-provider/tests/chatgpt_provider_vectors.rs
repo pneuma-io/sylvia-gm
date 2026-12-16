@@ -8,6 +8,7 @@
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::Mutex;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
@@ -18,7 +19,7 @@ use sylvia_provider::context_mode::{set_ledger_request, with_ledger_request_scop
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::provider::BoxFuture;
 use sylvia_provider::runtime_process::resolve_path;
-use sylvia_provider::types::{transport, ModelInfo, ProviderResponse, ProviderStreamChunk};
+use sylvia_provider::types::{transport, ModelInfo, ProviderResponse, ProviderStreamChunk, RetryConfig};
 use sylvia_provider::{Provider, ProviderRequest};
 
 fn vectors() -> Value {
@@ -265,7 +266,14 @@ async fn play(case: &Value, now: &str) -> Played {
     let environment = Environment::of(&[("SYLVIA_CHATGPT_THREAD", case["thread"].as_str().unwrap())]);
     let clock = now.to_owned();
     let provider = ChatGPTProvider::new(&home, model, Some(&executable), &environment)
-        .with_clock(Box::new(move || clock.clone()));
+        .with_clock(Box::new(move || clock.clone()))
+        // These vectors pin Python's one attempt per request; the retries of a fresh runtime
+        // (differences row 121) are `chatgpt_retry`'s.
+        .with_retries(
+            RetryConfig { max_retries: 0, ..RetryConfig::default() },
+            Arc::new(|| Box::pin(async { false })),
+            Arc::new(|_| Box::pin(async {})),
+        );
     let recorder = std::sync::Arc::new(Recorder::default());
     provider.hooks().unwrap().register(recorder.clone());
     let tools: Vec<Json> = serde_json::from_value(json!([
