@@ -1419,6 +1419,37 @@ fn after_a_fight_the_old_map_is_not_measured() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A legal cast that looks wasteful is carried out: the bard's Cure Wounds on the unhurt fighter
+/// commits, spends the slot and restores nothing, which the narration says.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_healing_spell_on_an_unhurt_ally_is_cast() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    let full = fighter_state["hp"].clone();
+    assert_eq!(full, fighter_state["max_hp"]);
+    let slots = bard_state["resources"]["spell_slot_1"].as_i64().unwrap();
+    let result = play(json!({
+        "id": "heal-the-unhurt", "description": "The bard heals the fighter, who is unhurt.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+        "participants": [bard, fighter],
+        "rolls": [{"sides": 8, "value": 4}, {"sides": 8, "value": 3}],
+        "steps": [{"kind": "gm_turn", "message": "I cast Cure Wounds on Bram.", "replies": [
+            tool("cast_spell_outside_combat", json!({
+                "spell": "cure_wounds", "caster": "neri", "caster_state": "neri", "target": "bram",
+                "slot_resource": "spell_slot_1", "verbal_component_available": true,
+                "somatic_component_available": true, "caster_can_touch_target": true,
+                "target_distance": 5})),
+            {"kind": "narration", "text": "Warmth flows into Bram, who had no wound to close; the spell is spent."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": full},
+            {"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_1"], "equals": slots - 1}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// `witness_state_ids` lists every placed creature, other than the target, that can see the
 /// target: here the fighter and the attacking wolf itself. Its one use, Calm Emotions ending when
 /// the calm creature witnesses damage to an ally, means "saw the damage happen", which the

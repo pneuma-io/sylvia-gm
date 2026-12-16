@@ -59,9 +59,10 @@ const CHANGED: &[(&str, &str, &str)] = &[
     ),
     (
         "player_boundary_suffix",
-        "91e720e7fa28f8d9041dccdb86cc8aed42bb4a3e59f5d116c22a44b530d256e1",
-        "#1033: carrying out the declared action by its obvious legal route is no new choice; an \
-         out-of-reach attack moves in, throws or shoots, or strikes unarmed, and asks once at most",
+        "b8d0416d8672fbd9f944647a9cec849f6c3e5bac8f45acc86f9c517337c27d02",
+        "#1033: a clear, legal declared action is carried out, even an unwise one, with its \
+         consequence narrated; an out-of-reach attack moves in, throws or shoots, or strikes unarmed; \
+         ask once at most, and only when intent is ambiguous or routes differ materially",
     ),
     (
         "refused_batch_words",

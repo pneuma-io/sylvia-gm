@@ -1,7 +1,6 @@
 //! A `require` error is a template: a refusal can name the values that decided it.
 
-// Only `outcome` is used here; the vector checks use the rest.
-#[allow(dead_code)]
+#[expect(dead_code, reason = "only `outcome` is used here; the vector checks use the rest")]
 mod exec_common;
 
 use serde_json::{json, Value as Json};
