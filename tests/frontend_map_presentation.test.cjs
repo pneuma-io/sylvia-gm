@@ -210,7 +210,9 @@ test('remaining movement never reads as more than is left (#282 follow-up)', () 
   assert.match(remaining(2.125), /Move remaining 2\.125</);
   assert.match(remaining(2.1250000000003), /Move remaining 2\.125</);
   // Cents just under a whole cent from float error are not knocked down one.
-  assert.match(remaining(0.29), /Move remaining 0\.29</);
+  assert.match(remaining(0.29), /Move remaining 0\.29</);  // On a map measured in feet the budget names its unit.
+  api.state.panelProjection.surfaces.push({renderer: 'coordinate_map', data: {map: {grid: {unit: 'ft'}}}});
+  assert.match(api.actionReadinessMarkup({}, 'hero'), /Move remaining 0\.29 ft</);
 });
 
 function surface(id = 'map') {
