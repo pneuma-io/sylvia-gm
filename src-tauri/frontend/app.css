@@ -11768,6 +11768,17 @@ dialog.app-dialog .tutorial-entry {
 .grim-spell.is-off {
   opacity: 0.6;
   border-left-color: var(--text-muted);
+  cursor: not-allowed;
+}
+/* Why a spell can't be readied now: once above the list when every card shares it, else on the card. */
+.grim-book-why {
+  margin: -2px 0 2px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.grim-spell-main small.grim-spell-why {
+  color: var(--text-dim);
+  font-style: italic;
 }
 .grim-spell .suite-ico {
   display: grid;
