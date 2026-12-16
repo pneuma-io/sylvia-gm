@@ -393,11 +393,14 @@ test('casting from the Character panel and moving then attacking from the map, o
     assert.equal((await combat(page)).action_available, true, 'the refused attack spent nothing');
 
     // Clear the refused step, then close in and attack.
+    // Remove is off while a response is still settling, so wait for each to come on.
     const remove = page.locator('[data-sequence-remove]');
-    while (await remove.count()) {
-      await remove.first().click();
+    for (let tries = 0; (await remove.count()) && tries < 60; tries += 1) {
+      const ready = page.locator('[data-sequence-remove]:not([disabled])');
+      if (await ready.count()) await ready.first().click();
       await page.waitForTimeout(500);
     }
+    assert.equal(await remove.count(), 0, 'the refused step can be removed');
     await map.locator('[data-tactical-action="move-walk"]').click();
     await pickPoint(page, 25);
     await queueSettles(page, true);
@@ -415,6 +418,9 @@ test('casting from the Character panel and moving then attacking from the map, o
     await combatUntil(page, 'action_available', false);
     await settled(page);
     await shot(page, '9-attack-resolved');
+    // With the action spent, the attack is off in player words, never the owner's internal wording.
+    await queueSays(page, 'available');
+    assert.doesNotMatch(await page.locator('body').innerText(), /Panel (mechanic|action) is/);
     assert.deepEqual(errors, []);
   } catch (error) {
     if (shots) await shot(/** @type {any} */ (globalThis).lastPage, 'zz-failure').catch(() => {});

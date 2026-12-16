@@ -1472,6 +1472,10 @@
     if (reason.startsWith('Required Ruleset decision:')) {
       return 'Paused for a rules decision. Resolve it before continuing.';
     }
+    // The owner refuses with these when the Ruleset doesn't offer the action at this point in play.
+    if (/^Panel (?:action|mechanic) is unavailable\.?$/.test(reason)) {
+      return 'This action isn’t available at this point in play.';
+    }
     return reason.replace(/\bactor\b/gi, (word) => (word[0] === 'A' ? 'Character' : 'character'));
   }
   // Display an upper-case engine value such as SEMI_AUTO as words; authored names keep their text.
