@@ -199,6 +199,13 @@ const readingCard = (page) => page.evaluate(() => {
   return { key: card.dataset.chronologyKey, offset: Math.round(card.getBoundingClientRect().top - top) };
 });
 
+// The reader keeps the same card at the top of Story, in the same place to within sub-pixel
+// rounding of a re-laid-out column.
+function assertSameCard(now, reading, message) {
+  assert.equal(now.key, reading.key, message);
+  assert.ok(Math.abs(now.offset - reading.offset) <= 1.5, `${message}: ${now.offset} vs ${reading.offset}`);
+}
+
 // The player's own mouse wheel over Story.
 async function wheelStory(page, deltaY, ticks = 1) {
   const story = await box(page, '#chronology');
@@ -243,14 +250,14 @@ test('Story keeps following the newest reply through layout changes; a player re
     await showReplies(page, 34);
     await settled(page);
     scroll = await storyScroll(page);
-    assert.deepEqual(await readingCard(page), reading, 'the reader keeps their card through a wider Story and a new reply');
+    assertSameCard(await readingCard(page), reading, 'the reader keeps their card through a wider Story and a new reply');
     assert.equal(scroll.latestInView, false);
     assert.ok(scroll.jump, 'Jump to latest is offered');
     await page.locator('[data-view-mode="board"]').click();
     await showReplies(page, 35);
     await page.locator('#story-rail-btn').click();
     await settled(page);
-    assert.deepEqual(await readingCard(page), reading, 'the reader keeps their card through a fold');
+    assertSameCard(await readingCard(page), reading, 'the reader keeps their card through a fold');
 
     // Scrolling back to the bottom resumes following.
     await wheelStory(page, 400, 40);
@@ -318,8 +325,7 @@ test('a reader who scrolls back keeps their card while beats arrive and Story na
       if (count === 43) await page.locator('[data-view-mode="balanced"]').click();
       await settled(page);
       const now = await readingCard(page);
-      assert.equal(now.key, reading.key, `beat ${count}: the reader's card stays at the top`);
-      assert.ok(Math.abs(now.offset - reading.offset) <= 1, `beat ${count}: and in the same place (${now.offset} vs ${reading.offset})`);
+      assertSameCard(now, reading, `beat ${count}: the reader's card stays where it is`);
     }
     await page.locator('#story-jump-btn').waitFor({ state: 'visible' });
     await page.locator('#story-jump-btn').click();
@@ -380,11 +386,11 @@ test('Story never moves under a player selecting text (#1014)', { timeout: TEST_
     const reading = await readingCard(page);
     await showReplies(page, 31);
     await settled(page);
-    assert.deepEqual(await readingCard(page), reading, 'no move while the mouse is selecting');
+    assertSameCard(await readingCard(page), reading, 'no move while the mouse is selecting');
     await page.mouse.up();
     await showReplies(page, 32);
     await settled(page);
-    assert.deepEqual(await readingCard(page), reading, 'no move while text stays selected');
+    assertSameCard(await readingCard(page), reading, 'no move while text stays selected');
     assert.ok((await storyScroll(page)).jump, 'Jump to latest is offered');
     await page.locator('#story-jump-btn').click();
     await settled(page);

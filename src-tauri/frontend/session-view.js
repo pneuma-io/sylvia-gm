@@ -425,10 +425,10 @@
     };
     container.addEventListener?.(
       'wheel',
-      (/** @type {WheelEvent} */ event) => {
+      (/** @type {Event} */ event) => {
         gesture();
         // Upward wheel at the bottom: the player is leaving, even before the scroll lands.
-        if (event.deltaY < 0 && container.scrollTop > 0) follow.latest = false;
+        if (/** @type {WheelEvent} */ (event).deltaY < 0 && container.scrollTop > 0) follow.latest = false;
       },
       { passive: true },
     );
@@ -529,7 +529,9 @@
       const card = follow.anchor.card.isConnected
         ? follow.anchor.card
         : key
-          ? Array.from(container.children).find((child) => /** @type {HTMLElement} */ (child).dataset?.chronologyKey === key)
+          ? /** @type {HTMLElement | undefined} */ (
+              Array.from(container.children).find((child) => /** @type {HTMLElement} */ (child).dataset?.chronologyKey === key)
+            )
           : null;
       if (card) {
         const moved = card.getBoundingClientRect().top - container.getBoundingClientRect().top - offset;
