@@ -1380,7 +1380,7 @@ impl ChatGPTProvider {
                         if connection_failed(info) {
                             return Err(ProviderError::new(
                                 ErrorKind::Connection,
-                                "ChatGPT lost its connection before answering. Saved work is retained.",
+                                "ChatGPT lost its connection. Saved work is retained.",
                             )
                             .into());
                         }

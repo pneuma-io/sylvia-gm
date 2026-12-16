@@ -463,8 +463,9 @@ async fn a_failure_after_output_is_not_retried() {
     let home = Home::new("after-output", steps);
     let run = play(&home, &home.executable, true).await;
     assert_eq!(run.texts, ["The do"]);
-    let (class, _, _) = run.error.clone().unwrap();
+    let (class, message, _) = run.error.clone().unwrap();
     assert_eq!(class, "ProviderConnectionError");
+    assert_eq!(message, "ChatGPT lost its connection. Saved work is retained.");
     assert!(run.waits.is_empty());
     assert!(run.notices.is_empty());
     assert_eq!(home.pids().len(), 1);
