@@ -65,6 +65,7 @@ happening, never what happens.
 | the same, when the player can't see that actor | Waiting for model | The GM is deciding what happens next… |
 | a mechanic or automatic engine step | Waiting for tool | The GM is rolling and checking the rules… |
 | a reference read (Plan, Character File) | Running a tool | The GM is checking their notes… |
+| the closing round, once the GM's decisions are done and control is back with the player | Waiting for model | The GM is writing the scene and saving the Campaign File… |
 
 The name comes from the game state the player has been shown (section 5), so it can't announce a
 fight before the fight is shown: until the map is shown, the line says "The GM is deciding
