@@ -260,6 +260,20 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       await pause(page);
       await session(page, { ruleset: 'sylvia.srd-lite.bg3' });
       await start(page, 'combat');
+      // Out of a fight the lesson waits on its first step: no map to point at, nothing to try.
+      assert.match(await page.locator('#tutorial-title').innerText(), /Learn during a fight/);
+      assert.match(await page.locator('#tutorial-step').innerText(), /1 \/ 6/);
+      assert.match(await page.locator('#tutorial-waiting').innerText(), /next fight starts/);
+      assert.equal(await page.locator('#tutorial-action-btn').isVisible(), false, 'no "Choose a campaign" inside one');
+      assert.equal(await page.locator('#tutorial-next-btn').isDisabled(), true);
+      // A fight starts: the map shows its tokens and the lesson moves on by itself.
+      await page.evaluate(() => {
+        document.getElementById('ruleset-panels').insertAdjacentHTML('beforeend',
+          '<button type="button" data-tactical-entity="hero" data-tactical-actor="hero">Hero</button>');
+        window.tutorialTest.controller().refresh();
+      });
+      await page.waitForFunction(() => /Find the map/.test(document.getElementById('tutorial-title').textContent));
+      assert.match(await page.locator('#tutorial-waiting').innerText(), /Already done: Learn during a fight/);
       await next(page);
       await page.locator('[data-tactical-action="move"]').click();
       assert.match(await page.locator('#tutorial-title').innerText(), /Spend actions/);
@@ -270,6 +284,91 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       await next(page); await next(page);
       assert.equal(await page.locator('#tutorial-finished').isVisible(), true);
       assert.deepEqual(await page.evaluate(() => window.commandCalls), []);
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+    await t.test('lesson text names buttons as they read and never a trademarked game', async () => {
+      const text = JSON.stringify(lessons);
+      assert.doesNotMatch(text, /D&D|Dungeons/);
+      assert.doesNotMatch(text, /Save model\b|Save default\b/, 'buttons read "Add model" and "Save defaults"');
+      const html = fs.readFileSync(path.join(frontend, 'app.html'), 'utf8');
+      for (const label of ['Add model', 'Save defaults']) assert.ok(html.includes(label), label);
+    });
+    await t.test('at 1920x1032 the guide never covers its target, nearby controls or the newest story', async () => {
+      const { page, context, errors } = await fixture(browser, { existing: true });
+      await resizeTo(page, { width: 1920, height: 1032 });
+      // What the guide covers: its target, any other visible control, and the lower half of Story.
+      const covered = () => page.evaluate(() => {
+        const overlay = document.getElementById('home-tutorial');
+        const parts = [document.getElementById('tutorial-sylvia'), document.querySelector('.tutorial-card')]
+          .map(part => part.getBoundingClientRect());
+        const hits = box => parts.some(part => Math.min(part.right, box.right) - Math.max(part.left, box.left) > 1 &&
+          Math.min(part.bottom, box.bottom) - Math.max(part.top, box.top) > 1);
+        const scope = overlay.parentElement.matches('dialog[open]') ? overlay.parentElement : document.body;
+        const shown = element => element.getClientRects().length && !element.closest('[hidden]');
+        const controls = [...scope.querySelectorAll('button, input, select, textarea, summary')]
+          .filter(element => !overlay.contains(element) && shown(element))
+          .filter(element => hits(element.getBoundingClientRect()))
+          .map(element => element.id || element.textContent.trim().slice(0, 30));
+        // The ring slides between steps, so its final place is the one the guide set, not where
+        // the slide has reached.
+        const light = document.getElementById('tutorial-spotlight');
+        const ring = ['left', 'top', 'width', 'height'].map(side => parseFloat(light.style[side]));
+        const target = light.hidden ? null : { left: ring[0], top: ring[1], right: ring[0] + ring[2],
+          bottom: ring[1] + ring[3] };
+        const story = document.getElementById('chronology');
+        const storyBox = story.getClientRects().length && scope === document.body ? story.getBoundingClientRect() : null;
+        const newest = storyBox && { left: storyBox.left, right: storyBox.right,
+          top: storyBox.top + storyBox.height / 2, bottom: storyBox.bottom };
+        return { controls, target: Boolean(target && hits(target)), newest: Boolean(newest && hits(newest)),
+          count: document.querySelector('#tutorial-step .tutorial-step-count').getClientRects().length,
+          action: document.getElementById('tutorial-action-btn').hidden ? null :
+            document.getElementById('tutorial-action-btn').textContent };
+      });
+      // Accounts: saving a ChatGPT model, signed in, with the Accounts page already open.
+      await page.evaluate(() => {
+        window.tutorialTest.state.bridge.chatgpt_connection = async () => ({ signed_in: true, account_label: 'player@example.test',
+          models: [{ id: 'model-a', display_name: 'Model A' }] });
+        window.tutorialTest.openSettings('accounts');
+      });
+      await start(page, 'subscription');
+      await next(page);
+      await page.evaluate(() => window.tutorialTest.controller().refresh());
+      let seen = await covered();
+      await page.waitForTimeout(600);
+      await screenshot(page, 'guide-subscription-1920');
+      assert.equal(seen.target, false, 'the guide is clear of its target');
+      assert.deepEqual(seen.controls, [], 'the guide covers no control');
+      // Models: the default for new chats, with Models open.
+      await page.evaluate(() => window.tutorialTest.openSettings('models'));
+      await start(page, 'connect');
+      await next(page); await next(page);
+      await page.waitForFunction(() => /Set your default/.test(document.getElementById('tutorial-title').textContent));
+      seen = await covered();
+      await page.waitForTimeout(600);
+      await screenshot(page, 'guide-models-default-1920');
+      assert.equal(seen.action, null, 'no "Open Models" while Models is open');
+      assert.equal(seen.target, false);
+      assert.deepEqual(seen.controls, []);
+      await pause(page);
+      // Play: the first choice, with a long story above the message box.
+      await session(page);
+      await page.evaluate(() => {
+        document.getElementById('settings-overlay').hidden = true;
+        document.getElementById('chronology').innerHTML = Array.from({ length: 30 }, (_, index) =>
+          `<div class="story-card talk"><p>Story paragraph ${index + 1}. The road bends between old stone walls.</p></div>`).join('');
+        const story = document.getElementById('chronology');
+        story.scrollTop = story.scrollHeight;
+      });
+      await start(page, 'play');
+      await next(page);
+      await page.waitForFunction(() => /Make your first choice/.test(document.getElementById('tutorial-title').textContent));
+      seen = await covered();
+      await page.waitForTimeout(600);
+      await screenshot(page, 'guide-play-first-choice-1920');
+      assert.equal(seen.target, false, 'the message box stays clear');
+      assert.equal(seen.newest, false, 'the newest story stays clear');
+      assert.equal(seen.count, 1, 'the step count sits on one line');
       assert.deepEqual(errors, []);
       await context.close();
     });
