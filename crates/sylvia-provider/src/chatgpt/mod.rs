@@ -69,8 +69,7 @@ const RUNTIME_ERRORS_LISTED: usize = 8;
 /// Asked after a fresh runtime's connection failure: whether the network or the service's name
 /// is unreachable.
 pub type Reachability = Arc<dyn Fn() -> BoxFuture<'static, bool> + Send + Sync>;
-/// The wait before a retry, given in seconds.
-pub type RetrySleep = Arc<dyn Fn(f64) -> BoxFuture<'static, ()> + Send + Sync>;
+pub use crate::retry::RetrySleep;
 
 /// Whether [`REACHABILITY_URL`] is unreachable, as the HTTP providers judge it
 /// ([`crate::http::TransportError::Unreachable`]: the name did not resolve, or the network or
