@@ -34826,9 +34826,6 @@ tools:
           value:
             path: context._earned
         details:
-        - label: Award
-          value:
-            path: parameters.award_id
         - label: XP awarded
           value:
             path: parameters.xp
@@ -39819,20 +39816,7 @@ tools:
       export_context: '*'
     metadata:
       category: resources
-      result_card:
-        version: 1
-        footprint: compact
-        title: Rest started
-        summary:
-        - label: Creature
-          value:
-            path: context.target_state.name
-        - label: Rest
-          value:
-            path: parameters.kind
-        - label: Activity
-          value:
-            path: parameters.activity
+      activity_label: Start rest
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_kind_d0dd2320d75b5500
@@ -40188,18 +40172,21 @@ tools:
         - label: Rest
           value:
             path: context.target_state.rest_kind
-        - label: Minutes rested
-          value:
-            path: context._rest_minutes
+            labels:
+              long: Long rest
+              short: Short rest
         - label: Interruptions
           value:
             path: context.target_state.rest_interruptions
+          omit_zero: true
         - label: HP restored
           value:
             path: context._rest_hp_restored
+          omit_zero: true
         - label: Exhaustion removed
           value:
             path: context._rest_exhaustion_removed
+          omit_zero: true
         details_label: Resources recovered
         details:
           path: context._rest_resource_rows
@@ -40726,24 +40713,7 @@ tools:
     metadata:
       category: combat
       model_behavior: optional
-      result_card:
-        version: 1
-        footprint: inline
-        title: Creature prepared
-        summary:
-        - label: Creature
-          value:
-            path: parameters.name
-        - label: Hit Points
-          value:
-            path: parameters.hit_points
-        details:
-        - label: Armor Class
-          value:
-            path: parameters.armor_class
-        - label: Source
-          value:
-            path: parameters.source
+      activity_label: Prepare creatures
     parameters:
     - name: spell_component_exemptions
       type: array
@@ -44622,7 +44592,7 @@ tools:
             path: context._mount_balance_pending_steed_name
           optional: true
         details:
-        - label: D6 count
+        - label: Dice rolled (d6)
           value:
             path: context._fall_dice
         - label: Damage dice
@@ -47090,6 +47060,7 @@ tools:
           value:
             path: context._encounter_self_restoration
           optional: true
+          omit_zero: true
     parameters:
     - name: end_reason
       type: enum
@@ -49690,6 +49661,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -51305,6 +51277,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -51637,6 +51610,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -54739,6 +54713,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -56204,6 +56179,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -58522,6 +58498,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Bite Necrotic dice
           value:
             path: context._ghoul_necrotic_damage_roll.results
@@ -60249,6 +60226,7 @@ tools:
         - label: Self-Restoration prevented Exhaustion
           value:
             path: context._exhaustion_prevented
+          omit_zero: true
         - label: Previous level
           value:
             path: context._exhaustion_before
@@ -61476,9 +61454,9 @@ tools:
         - label: Command
           value:
             path: context.summon_state.summon_command
-        - label: Summon ID
+        - label: Creature
           value:
-            path: parameters.summon_state
+            path: context.summon_state.name
         details: []
     parameters:
     - param_caster_state_5310b8b23a525eea
@@ -87188,6 +87166,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -93016,7 +92995,7 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context._actor_state_id
+            path: context.actor_state.name
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_can_flee_fbdf3b24401958f6
@@ -93512,9 +93491,6 @@ tools:
         footprint: inline
         title: Held items recorded
         summary:
-        - label: Actual body ID
-          value:
-            path: context._fc16_held_body_id
         - label: Held items
           value:
             path: parameters.held_items
@@ -96850,6 +96826,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -98200,6 +98177,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Bite Necrotic dice
           value:
             path: context._ghoul_necrotic_damage_roll.results
@@ -105173,7 +105151,7 @@ tools:
         field: _pending_card_summary
         value:
         - label: '''Casting'''
-          value: '''Accepted; spell completion pending'''
+          value: '''In progress'''
     - set:
         field: _pending_card_details
         value: []
@@ -106178,18 +106156,6 @@ tools:
         - label: Same plane
           value:
             path: context._scene_same_plane
-        - label: Actor position
-          value:
-            path: context._scene_actor_position
-        - label: Target position
-          value:
-            path: context._scene_target_position
-        - label: Actor scene ID
-          value:
-            path: context._scene_actor_entity_id
-        - label: Target scene ID
-          value:
-            path: context._scene_target_entity_id
         - label: Can see
           value:
             path: context._scene_can_see
@@ -113128,9 +113094,6 @@ tools:
         footprint: compact
         title: Sensor operated
         summary:
-        - label: Position
-          value:
-            path: context._operated_position
         - label: Sense
           value:
             path: context._operated_modality
@@ -114963,9 +114926,6 @@ tools:
         - label: Movement spent (feet)
           value:
             path: context._scene_movement_cost
-        - label: Position
-          value:
-            path: context._scene_actor_position
         - label: Celestial lights
           value:
             path: context._celestial_entry_count
@@ -114993,10 +114953,6 @@ tools:
         - label: Rider
           value:
             path: context._otherworldly_movement_rider_name
-          optional: true
-        - label: Rider position
-          value:
-            path: context._otherworldly_movement_rider_position
           optional: true
         - label: Mounted save
           value:
@@ -116439,12 +116395,7 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context._actor_state_id
-        details_label: Recorded destination
-        details:
-        - label: Destination
-          value:
-            path: parameters.destination
+            path: context.actor_state.name
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_caster_state_5310b8b23a525eea
@@ -116497,7 +116448,7 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context._actor_state_id
+            path: context.actor_state.name
         - label: Task
           value:
             path: parameters.completed
@@ -127068,7 +127019,7 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context._actor_state_id
+            path: context.actor_state.name
         - label: Option
           value:
             path: parameters.option
@@ -129121,10 +129072,10 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context._actor_state_id
+            path: context.actor_state.name
         - label: Target
           value:
-            path: context._target_state_id
+            path: context.target_state.name
         - label: Outcome
           value:
             path: context._attack_outcome
@@ -129178,6 +129129,7 @@ tools:
           value:
             path: context._hp_lost
           optional: true
+          omit_zero: true
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
@@ -130133,7 +130085,7 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context._target_state_id
+            path: context.target_state.name
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_death_tick_0b1b3f7e3104be1d
@@ -130201,7 +130153,7 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context._target_state_id
+            path: context.target_state.name
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_item_7213cea508c49e6c
@@ -138797,13 +138749,7 @@ tools:
         version: 1
         footprint: compact
         title: Fog dispersed
-        summary:
-        - label: Source
-          value:
-            path: parameters.area_id
-        - label: Wind zone
-          value:
-            path: parameters.wind_zone_id
+        summary: []
     parameters:
     - param_area_id_e089c46d11628c06
     - name: wind_zone_id
@@ -142237,10 +142183,10 @@ tools:
         summary:
         - label: Actor
           value:
-            path: context._actor_state_id
+            path: context.actor_state.name
         - label: Target
           value:
-            path: context._target_state_id
+            path: context.target_state.name
         - label: Outcome
           value:
             path: context._attack_outcome
@@ -142280,6 +142226,7 @@ tools:
           value:
             path: context._hp_lost
           optional: true
+          omit_zero: true
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
@@ -156323,9 +156270,9 @@ tools:
         footprint: inline
         title: Spell dismissed
         summary:
-        - label: Cast
+        - label: Caster
           value:
-            path: context._dismiss_cast_id
+            path: context.caster_state.name
         - label: Effects ended
           value:
             path: context._dismiss_count
@@ -181577,10 +181524,6 @@ tools:
         - label: Recorded source status
           value:
             path: context._fc16_contingency_status
-          optional: true
-        - label: Recorded source ID
-          value:
-            path: context._contingency_source_id
           optional: true
         details:
           path: context._fc16_contingency_details
@@ -208461,9 +208404,6 @@ tools:
         footprint: compact
         title: Weather change chosen
         summary:
-        - label: Source
-          value:
-            path: context.area_id
         - label: Chosen conditions
           value:
             path: context._weather_chosen
@@ -208860,23 +208800,7 @@ tools:
         value: true
     metadata:
       category: exploration
-      result_card:
-        version: 1
-        footprint: compact
-        title: Water body admitted
-        summary:
-        - label: Body
-          value:
-            path: context.geometry_id
-        - label: Flow
-          value:
-            path: context.flow
-        - label: Surface
-          value:
-            path: context._water_surface
-        - label: Depth
-          value:
-            path: context._water_depth
+      activity_label: Record water
     parameters:
     - param_geometry_id_73cfef73410bfda2
     - name: flow
@@ -210030,17 +209954,7 @@ tools:
       condition: state.has_spell_triggers == true
     metadata:
       category: exploration
-      result_card:
-        version: 1
-        footprint: compact
-        title: Water vehicle recorded
-        summary:
-        - label: Vehicle
-          value:
-            path: context.object_id
-        - label: Size
-          value:
-            path: context.size
+      activity_label: Record water vehicle
     parameters:
     - param_object_id_2b5cfd2dd4c129d5
     - param_size_4dd3558e386deb46
@@ -223402,7 +223316,7 @@ tools:
         summary:
         - label: Subject
           value:
-            path: context._target_state_id
+            path: context.target_state.name
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_f791c68f01bb49c8
@@ -223961,7 +223875,7 @@ tools:
         summary:
         - label: Subject
           value:
-            path: context._target_state_id
+            path: context.target_state.name
         - label: Response
           value:
             path: parameters.statement_kind
@@ -224093,7 +224007,7 @@ tools:
         summary:
         - label: Subject
           value:
-            path: context._caster_state_id
+            path: context.caster_state.name
         - label: Outcomes returned
           value:
             path: context._truth_known_count
@@ -225106,7 +225020,7 @@ tools:
         summary:
         - label: Subject
           value:
-            path: context._caster_state_id
+            path: context.caster_state.name
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_object_id_2b5cfd2dd4c129d5
@@ -225143,7 +225057,7 @@ tools:
         summary:
         - label: Subject
           value:
-            path: context._target_state_id
+            path: context.target_state.name
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - name: free
@@ -225950,7 +225864,7 @@ tools:
         summary:
         - label: Subject
           value:
-            path: context._caster_state_id
+            path: context.caster_state.name
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_object_id_2b5cfd2dd4c129d5
@@ -229353,9 +229267,6 @@ tools:
           value:
             path: parameters.operation
         details:
-        - label: Source
-          value:
-            path: parameters.source_id
         - label: Placement
           value:
             path: context._hand_feedback_placement
@@ -232447,7 +232358,7 @@ tools:
             path: context._rider_transferred_spell
         - label: Target
           value:
-            path: context._target_state_id
+            path: context.target_state.name
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_target_state_cb03a83d0b3e524f
@@ -244115,14 +244026,7 @@ tools:
       store_as: _ao_scene_updated
     metadata:
       category: exploration
-      result_card:
-        version: 1
-        footprint: compact
-        title: Object attachment
-        summary:
-        - label: Object
-          value:
-            path: context.object_id
+      activity_label: Record object attachment
     parameters:
     - param_object_id_2b5cfd2dd4c129d5
     - name: fixed_to_surface
@@ -283170,14 +283074,7 @@ tools:
         value: other_language
     metadata:
       category: summoning
-      result_card:
-        version: 1
-        footprint: compact
-        title: Native Zombie language
-        summary:
-        - label: Source
-          value:
-            path: context._native_rise_id
+      activity_label: Record risen creature language
     parameters:
     - param_corpse_state_6bcdfaad9076a62a
     - param_other_language_0794d4f1dab58d43
@@ -283214,14 +283111,7 @@ tools:
         value: '''cancelled_body_destroyed'''
     metadata:
       category: summoning
-      result_card:
-        version: 1
-        footprint: compact
-        title: Original corpse destruction
-        summary:
-        - label: Source
-          value:
-            path: context._native_rise_id
+      activity_label: Record corpse destruction
     parameters:
     - param_corpse_state_6bcdfaad9076a62a
     - param_lasting_state_f791c68f01bb49c8
@@ -295085,6 +294975,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Mirror Image diverted
           value:
             path: context._mirror_redirected
@@ -297789,6 +297680,7 @@ tools:
           value:
             path: context._stunning_focus_spent
           optional: true
+          omit_zero: true
         - label: Bite Necrotic dice
           value:
             path: context._ghoul_necrotic_damage_roll.results
@@ -313213,6 +313105,7 @@ tools:
           value: caster_state.name
         - label: '''Spell slots spent'''
           value: _card_slots_spent
+          omit_zero: true
     - set:
         field: _spell_card_summary
         value:
@@ -314368,12 +314261,6 @@ tools:
           _spell_summary_rows: _spell_summary_rows
           _spell_detail_rows: _spell_detail_rows
         condition: _spell_cast_failed != true and (_spell_definition.family == 'tsunami')
-    - list_push:
-        list: _spell_card_summary
-        value:
-          label: '''Cast reference'''
-          value: _spell_source_cast_id
-      condition: _spell_source_cast_id != ''
     - condition: _pending_spell_operation_lost != true
       on_true:
       - call: cast_spell_reaction
@@ -348411,12 +348298,6 @@ tools:
         - label: Steed
           value:
             path: context._mount_balance_steed_name
-        - label: Before
-          value:
-            path: context._mount_balance_before_position
-        - label: Intended destination
-          value:
-            path: parameters.destination
         - label: Required
           value: DC 10 Dexterity save before motion
     parameters:

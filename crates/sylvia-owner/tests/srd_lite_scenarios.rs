@@ -1893,7 +1893,8 @@ fn a_combat_map_attack_uses_the_measured_distance_and_sight() {
 
 /// Font of Inspiration. A level 5 bard regains her Bardic Inspiration on a Short Rest; the
 /// rest reads her level from her classes, since no saved character has `bard_level`. Also:
-/// Creature Prepared names the creature without its internal ID, and Time Passed shows a duration.
+/// preparing the wolf and starting the rest are activity, not Story cards; Time Passed shows a
+/// duration; and the finished rest says what kind it was and leaves out its zero counts.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_level_five_bard_regains_bardic_inspiration_on_a_short_rest() {
@@ -1912,12 +1913,14 @@ fn a_level_five_bard_regains_bardic_inspiration_on_a_short_rest() {
             tool("complete_srd_rest", json!({"target_state": "neri", "target_character": "neri"})),
             {"kind": "narration", "text": "Neri rests and her songs return."}
         ], "expect": [
-            {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary"], "equals": [
-                {"label": "Creature", "value": "Wolf", "emphasis": false},
-                {"label": "Hit Points", "value": 11, "emphasis": false}]},
+            {"subject": "tool_results", "path": [0, "result", "result", "activity_label"], "equals": "Prepare creatures"},
+            {"subject": "tool_results", "path": [1, "result", "result", "activity_label"], "equals": "Start rest"},
             {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary"], "equals": [
                 {"label": "Duration", "value": "1 h", "emphasis": false}]},
             {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [3, "result", "result", "result_card", "summary"], "equals": [
+                {"label": "Creature", "value": "Neri Vale", "emphasis": false},
+                {"label": "Rest", "value": "Short rest", "emphasis": false}]},
             {"subject": "state", "path": [ENTITIES, "neri", "resources", "bardic_inspiration"], "equals": 3}
         ]}]
     }));
