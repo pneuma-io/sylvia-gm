@@ -36,7 +36,7 @@ pub const AHEAD_TARGET_SHARE: f64 = 0.30;
 /// The window planned against when no source knows a model's window.
 pub const UNKNOWN_WINDOW: i64 = 65_536;
 
-/// When [`WorkingContextProvider::prepare_with`] compacts history.
+/// When [`WorkingContextProvider::prepare`] compacts history.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CompactionMode {
     /// Only when the request would not otherwise fit.
@@ -799,20 +799,9 @@ impl WorkingContextProvider {
         Ok(terms)
     }
 
-    /// The projected request, after compacting history when it would not fit (or when `force`).
+    /// The projected request, after compacting history as `mode` says: when it would not fit,
+    /// ahead of that, or now.
     pub async fn prepare(
-        &self,
-        messages: &[JsonMap],
-        tools: Option<&[Json]>,
-        force: bool,
-        options: &JsonMap,
-    ) -> ProviderResult<Vec<JsonMap>> {
-        let mode = if force { CompactionMode::Now } else { CompactionMode::WhenFull };
-        self.prepare_with(messages, tools, mode, options).await
-    }
-
-    /// [`Self::prepare`], with the compaction `mode` named.
-    pub async fn prepare_with(
         &self,
         messages: &[JsonMap],
         tools: Option<&[Json]>,
@@ -1292,7 +1281,8 @@ impl Provider for WorkingContextProvider {
             let messages = messages_of(&request)?;
             let tools = request.tools.clone();
             let options = self.with_context_options(request.options);
-            let mut projected = self.prepare(&messages, tools.as_deref(), false, &options).await?;
+            let mut projected =
+                self.prepare(&messages, tools.as_deref(), CompactionMode::WhenFull, &options).await?;
             let mut stripped = false;
             for attempt in 0..4 {
                 let outcome = async {
@@ -1312,7 +1302,8 @@ impl Provider for WorkingContextProvider {
                         if attempt == 3 {
                             return Err(error);
                         }
-                        projected = self.prepare(&messages, tools.as_deref(), true, &options).await?;
+                        projected =
+                            self.prepare(&messages, tools.as_deref(), CompactionMode::Now, &options).await?;
                     }
                     Err(error) if error.is(ErrorKind::InvalidRequest) => {
                         if !self.retry_without_thinking(&error, stripped) {
@@ -1341,7 +1332,10 @@ impl Provider for WorkingContextProvider {
                             Err(error) => return Some((Err(error), Phase::Done)),
                         };
                         let options = self.with_context_options(request.options);
-                        match self.prepare(&messages, request.tools.as_deref(), false, &options).await {
+                        match self
+                            .prepare(&messages, request.tools.as_deref(), CompactionMode::WhenFull, &options)
+                            .await
+                        {
                             Ok(projected) => Phase::Open {
                                 messages,
                                 tools: request.tools,
@@ -1522,7 +1516,7 @@ impl WorkingContextProvider {
             if emitted || attempt == 3 {
                 return Err(error);
             }
-            let projected = self.prepare(messages, tools, true, options).await?;
+            let projected = self.prepare(messages, tools, CompactionMode::Now, options).await?;
             return Ok(Retry { projected, attempt: attempt + 1, stripped });
         }
         if error.is(ErrorKind::InvalidRequest) {
@@ -1561,7 +1555,7 @@ impl crate::session_loop::SessionProvider for CompactProvider {
     ) -> BoxFuture<'a, Result<(), crate::session_loop::SessionProviderError>> {
         Box::pin(async move {
             let messages = (self.messages)(input.clone()).await?;
-            compact_saved_messages_with(
+            compact_saved_messages(
                 Arc::clone(&self.provider),
                 &input.history,
                 &messages,
@@ -1597,17 +1591,6 @@ pub async fn compact_saved_messages(
     provider: Arc<dyn Provider>,
     context: &sylvia_domain::session::SessionContext,
     messages: &[JsonMap],
-    control: &Arc<crate::session_loop::ProviderControl>,
-    events: &mut dyn crate::session_loop::SessionEvents,
-) -> Result<(), crate::session_loop::SessionProviderError> {
-    compact_saved_messages_with(provider, context, messages, CompactionMode::Now, control, events).await
-}
-
-/// [`compact_saved_messages`], with the compaction `mode` named.
-pub async fn compact_saved_messages_with(
-    provider: Arc<dyn Provider>,
-    context: &sylvia_domain::session::SessionContext,
-    messages: &[JsonMap],
     mode: CompactionMode,
     control: &Arc<crate::session_loop::ProviderControl>,
     events: &mut dyn crate::session_loop::SessionEvents,
@@ -1640,7 +1623,7 @@ pub async fn compact_saved_messages_with(
         )
     };
     let no_options = JsonMap::new();
-    let prepare = working.prepare_with(messages, None, mode, &no_options);
+    let prepare = working.prepare(messages, None, mode, &no_options);
     tokio::pin!(prepare);
     // `while not future.done() or not bridge.pending.empty()`: each queued checkpoint becomes
     // evidence before it is accepted; a cancelled control refuses at the next poll.
