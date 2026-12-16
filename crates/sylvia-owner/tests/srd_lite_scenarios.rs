@@ -3210,13 +3210,12 @@ fn a_living_enemy_still_blocks_a_move() {
 const ROAD: &str = "You leave the village behind; you are on the road to the city.";
 const UNSETTLED: &str = "SYLVIA_GM_UNSETTLED_BEATS";
 
-/// A GM turn shows [`ROAD`] beside the wolf it prepares, then stops before its Campaign File
-/// disposition: the model service fails (`stopped` null), or the player presses Stop Session.
-/// Then `after`.
+/// A GM turn shows [`ROAD`] in a `narrate` call beside the wolf it prepares, then stops before
+/// its Campaign File disposition: the model service fails (`stopped` null), or the player presses
+/// Stop Session. Then `after`.
 fn shown_then_stopped(id: &str, stopped: Option<bool>, after: Vec<J>) -> J {
     let (bard, bard_state) = rift_member(0, "neri", None);
-    let mut beat = wolf();
-    beat["text"] = json!(ROAD);
+    let beat = in_narrate(wolf(), ROAD);
     let mut first = json!({"kind": "gm_turn", "message": "We set out for the city.", "replies": [beat],
         "expect": [{"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
                    {"subject": "receipt", "path": ["retry_offered"], "equals": stopped.is_none()}]});
@@ -3349,16 +3348,28 @@ fn when_shown(mut reply: J, shown: J) -> J {
     reply
 }
 
-/// Words beside calls that are all carried out are shown with what they describe, before the
-/// close; the close then follows them (`docs/design/gm-response-beats.md`, sections 2 and 5).
+/// What the GM is told after a batch whose words beside the calls were not shown.
+const NOT_SHOWN: &str = "was not shown to the player: it is your own note";
+
+/// `reply`, whose request must carry `words` (Sylvia's copy keeps what the GM wrote beside its
+/// calls) and tell the GM they were not shown.
+fn told_not_shown(mut reply: J, words: &str) -> J {
+    reply["expect_request"]["contains"] = json!([words, NOT_SHOWN]);
+    reply
+}
+
+/// Words beside calls that are all carried out are the GM's own notes, even in-world ones: the
+/// result is shown without them, the GM keeps them and is told they were not shown, and the close
+/// is shown (`docs/design/gm-response-beats.md`, rule 3). In-world words with calls go in
+/// `narrate` ([`speech_in_a_beat_is_shown_with_its_call`]).
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn words_beside_carried_out_calls_are_shown_with_their_results() {
+fn words_beside_carried_out_calls_are_never_shown() {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let words = "A wolf pads out of the trees.";
     let close = "It watches you, ears flat.";
     let result = play(json!({
-        "id": "beats-words-shown", "description": "Words beside a carried-out call are shown at once.",
+        "id": "beats-words-unshown", "description": "Words beside a carried-out call are not shown.",
         "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
         "participants": [bard],
@@ -3366,11 +3377,43 @@ fn words_beside_carried_out_calls_are_shown_with_their_results() {
         "steps": [
             {"kind": "gm_turn", "message": "I look around.", "expect": [], "replies": [
                 when_shown(with_words(wolf(), words), json!([])),
-                when_shown(json!({"kind": "narration", "text": close}),
-                           json!([words, "card: prepare_srd_creature"]))]},
+                told_not_shown(
+                    when_shown(json!({"kind": "narration", "text": close}),
+                               json!(["card: prepare_srd_creature"])),
+                    words)]},
             {"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [
                 when_shown(json!({"kind": "narration", "text": "The wolf does not move."}),
-                           json!([words, "card: prepare_srd_creature", close]))]}
+                           json!(["card: prepare_srd_creature", close]))]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Words beside the Campaign File call are not the response: the disposition settles
+/// without one, Sylvia asks for the response, and only that is shown.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn words_beside_the_campaign_file_call_are_never_the_response() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let words = "Nothing durable changed; saving the disposition.";
+    let close = "The trees are quiet.";
+    let disposition = tool(
+        "update_campaign_file",
+        json!({"state_change": "unchanged",
+               "state_change_summary": "The scenario adds no durable narrative facts."}),
+    );
+    let result = play(json!({
+        "id": "beats-words-disposition", "description": "Words beside the Campaign File call are not shown.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I look around.", "expect": [], "replies": [
+                with_words(disposition, words),
+                {"kind": "narration", "text": close}]},
+            {"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [
+                when_shown(json!({"kind": "narration", "text": "Nothing stirs."}), json!([close]))]}
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -3405,8 +3448,8 @@ fn words_beside_a_refused_call_are_never_shown() {
 /// then the fight's start (its map with it) and the bard's turn beginning, then her Dodge, each
 /// before the GM's next request, though the GM wrote no lead-in. Her turn ends and the wolf's
 /// begins; the wolf's Bite, written without words, is shown before the fight ends and before the
-/// close's words.
-fn fight_beats(id: &str) -> JsonMap {
+/// close's words. `pending_words`, when given, are written beside completing the wolf's attack.
+fn fight_beats(id: &str, pending_words: Option<&str>) -> JsonMap {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let start = tool(
         "start_combat_encounter_entities",
@@ -3416,12 +3459,17 @@ fn fight_beats(id: &str) -> JsonMap {
         "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                      body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
     );
+    let close = "The wolf breaks off and slinks away.";
+    let mut complete = tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    if let Some(words) = pending_words {
+        complete = with_words(complete, words);
+    }
     let mut shown = Vec::new();
     let mut then = |cards: &[&str]| {
         shown.extend(cards.iter().map(|tool| json!(format!("card: {tool}"))));
         J::Array(shown.clone())
     };
-    let replies = json!([
+    let mut replies = vec![
         when_shown(wolf(), then(&[])),
         when_shown(start, then(&["prepare_srd_creature"])),
         when_shown(
@@ -3433,13 +3481,23 @@ fn fight_beats(id: &str) -> JsonMap {
             wolf_bites(json!({})),
             then(&["end_combat_turn", "advance_combat_encounter_turn", "begin_combat_turn"]),
         ),
-        when_shown(
-            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-            then(&["begin_srd_creature_attack"]),
-        ),
-        when_shown(ends_the_fight(), then(&["complete_srd_pending_action"])),
-        {"kind": "narration", "text": "The wolf breaks off and slinks away."}
-    ]);
+        when_shown(complete, then(&["begin_srd_creature_attack"])),
+    ];
+    let mut ends = when_shown(ends_the_fight(), then(&["complete_srd_pending_action"]));
+    if let Some(words) = pending_words {
+        ends = told_not_shown(ends, words);
+    }
+    replies.extend([ends, json!({"kind": "narration", "text": close})]);
+    let mut steps = vec![json!({
+        "kind": "gm_turn", "message": "I keep my guard up against the wolf.", "expect": [],
+        "replies": replies})];
+    if pending_words.is_some() {
+        // The close is shown after the results, and the words beside the call never are.
+        let mut story = then(&["end_combat_encounter"]);
+        story.as_array_mut().unwrap().push(json!(close));
+        steps.push(json!({"kind": "gm_turn", "message": "I lower my staff.", "expect": [], "replies": [
+            when_shown(json!({"kind": "narration", "text": "The clearing is still."}), story)]}));
+    }
     play(json!({
         "id": id, "description": "A fight is shown as it is carried out, without lead-in words.",
         "covers": [],
@@ -3447,15 +3505,24 @@ fn fight_beats(id: &str) -> JsonMap {
         "participants": [bard],
         "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5},
                   {"sides": 20, "value": 1}, {"sides": 20, "value": 1}],
-        "steps": [{"kind": "gm_turn", "message": "I keep my guard up against the wolf.", "expect": [],
-                   "replies": replies}]
+        "steps": steps
     }))
 }
 
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_fight_and_a_monster_attack_are_shown_without_lead_in_words() {
-    let result = fight_beats("beats-fight");
+    let result = fight_beats("beats-fight", None);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bookkeeping as a live model wrote it: the GM writes its own bookkeeping beside completing the wolf's missed
+/// attack. The miss is shown as its result card, the words never are, then or after the close,
+/// and the GM keeps them and is told they were not shown.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn bookkeeping_words_beside_completing_a_pending_action_are_never_shown() {
+    let result = fight_beats("beats-pending-bookkeeping", Some("Miss, pending action open. Complete it."));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
@@ -3711,6 +3778,12 @@ fn asked(mut reply: J, carries: &[&str], omits: &[&str]) -> J {
     reply
 }
 
+/// `reply` with `words` shown beside its call, as one narration block in a `narrate` call: words
+/// beside calls outside `narrate` are never shown.
+fn in_narrate(reply: J, words: &str) -> J {
+    narrated(reply, json!([{"kind": "narration", "text": words}]))
+}
+
 /// The bard and the wolf, 45 ft apart, in a fight the GM's `replies` play out in one response.
 fn fight_with(id: &str, replies: Vec<J>) -> JsonMap {
     let (bard, bard_state) = rift_member(0, "neri", None);
@@ -3760,7 +3833,7 @@ fn a_fight_shown_without_words_asks_for_them() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Words shown with each result (beside the calls, or in a narrate call) leave the line out; the
+/// Words shown with each result (in a narrate call beside the calls) leave the line out; the
 /// GM-controlled actor's line is still sent on the wolf's turn.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -3768,8 +3841,8 @@ fn words_shown_with_a_fights_results_leave_the_line_out() {
     let result = fight_with(
         "words-fight-worded",
         vec![
-            with_words(wolf(), "A grey wolf slinks out of the brush."),
-            with_words(the_fight_starts(), "It bares its teeth; Neri is quicker."),
+            in_narrate(wolf(), "A grey wolf slinks out of the brush."),
+            in_narrate(the_fight_starts(), "It bares its teeth; Neri is quicker."),
             asked(
                 narrated(
                     tool("take_dodge_action", json!({"actor": "neri"})),
@@ -3779,10 +3852,10 @@ fn words_shown_with_a_fights_results_leave_the_line_out() {
                 &[],
                 &[UNWORDED, GM_ACTOR],
             ),
-            asked(with_words(tool("end_combat_turn", json!({})), "She waits."), &[], &[UNWORDED, GM_ACTOR]),
-            asked(with_words(wolf_moves_to(30.0), "The wolf pads closer."), &[GM_ACTOR], &[UNWORDED]),
+            asked(in_narrate(tool("end_combat_turn", json!({})), "She waits."), &[], &[UNWORDED, GM_ACTOR]),
+            asked(in_narrate(wolf_moves_to(30.0), "The wolf pads closer."), &[GM_ACTOR], &[UNWORDED]),
             asked(
-                with_words(tool("end_combat_turn", json!({})), "It stops, watching."),
+                in_narrate(tool("end_combat_turn", json!({})), "It stops, watching."),
                 &[GM_ACTOR],
                 &[UNWORDED],
             ),
@@ -3800,18 +3873,18 @@ fn a_refused_batch_after_words_sends_no_line() {
     let result = fight_with(
         "words-fight-refused",
         vec![
-            with_words(wolf(), "A grey wolf slinks out of the brush."),
-            with_words(the_fight_starts(), "It bares its teeth; Neri is quicker."),
+            in_narrate(wolf(), "A grey wolf slinks out of the brush."),
+            in_narrate(the_fight_starts(), "It bares its teeth; Neri is quicker."),
             // Refused: the actor is not in the fight.
             tool("take_dodge_action", json!({"actor": "nobody"})),
             asked(
-                with_words(tool("take_dodge_action", json!({"actor": "neri"})), "Neri drops low."),
+                in_narrate(tool("take_dodge_action", json!({"actor": "neri"})), "Neri drops low."),
                 &[],
                 &[UNWORDED, GM_ACTOR],
             ),
-            asked(with_words(tool("end_combat_turn", json!({})), "She waits."), &[], &[UNWORDED, GM_ACTOR]),
-            asked(with_words(wolf_moves_to(30.0), "The wolf pads closer."), &[GM_ACTOR], &[UNWORDED]),
-            with_words(tool("end_combat_turn", json!({})), "It stops, watching."),
+            asked(in_narrate(tool("end_combat_turn", json!({})), "She waits."), &[], &[UNWORDED, GM_ACTOR]),
+            asked(in_narrate(wolf_moves_to(30.0), "The wolf pads closer."), &[GM_ACTOR], &[UNWORDED]),
+            in_narrate(tool("end_combat_turn", json!({})), "It stops, watching."),
             json!({"kind": "narration", "text": "The wolf circles closer."}),
         ],
     );

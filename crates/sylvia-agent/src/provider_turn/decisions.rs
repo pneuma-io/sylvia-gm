@@ -192,10 +192,6 @@ pub fn player_intent_remains_pending(state: &ProviderTurnState) -> bool {
     state.obligations.player_intent_pending
 }
 
-pub fn buffered_narration_can_be_replaced(state: &ProviderTurnState) -> bool {
-    !state.obligations.force_campaign_file_update
-}
-
 pub fn committed_tool_resolves_player_boundary(state: &ProviderTurnState) -> bool {
     state.locals.behavior == Some(ModelToolBehavior::ResolvesPlayerIntent)
         && state.decisions.player_boundary_narration

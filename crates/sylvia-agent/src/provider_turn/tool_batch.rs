@@ -32,14 +32,12 @@ use crate::provider_session::context::{
 };
 use crate::provider_session::control_texts::preparation_keeps_intent_pending;
 use crate::provider_session::narration_facts::{action_sequence_narration_facts, mechanics_narration_facts};
-use crate::provider_session::request::contains_serialized_tool_call;
 use crate::provider_session::tagged::{Tagged, LEDGER_ENTRY_KEY};
 use crate::provider_session::tools::{
     resolve_provider_tool_alias, NARRATE_BLOCKS_ARGUMENT, PREPARATION_INTENT_ARGUMENT,
 };
 use crate::provider_turn::decisions::{
-    buffered_narration_can_be_replaced, committed_tool_resolves_player_boundary, is_narrate,
-    tool_call_needs_fresh_catalog,
+    committed_tool_resolves_player_boundary, is_narrate, tool_call_needs_fresh_catalog,
 };
 use crate::provider_turn::round::current_combat_state;
 use crate::session_loop::{ProviderActionFeedback, ProviderEvent, SessionProviderInput};
@@ -352,27 +350,8 @@ async fn run_campaign_file_tool(
         return refuse(state, "campaign_file_update_must_be_only_tool", Vec::new());
     }
     state.progress.state_changing_call_submitted = true;
-    let attached = if buffered_narration_can_be_replaced(state) {
-        state.locals.assistant_text.concat()
-    } else {
-        String::new()
-    };
-    let attached = adapter.filter_private_deliberation(&attached);
-    if !text::strip(&attached).is_empty() {
-        if contains_serialized_tool_call(&attached) {
-            let result = object(vec![
-                ("status", json!("rejected")),
-                ("code", json!("provider_serialized_tool_call")),
-                ("state_changed", json!(false)),
-            ]);
-            return leave(state, result, true);
-        }
-        state.locals.buffered_narration = Some(attached);
-        state.locals.buffered_response_blocks = None;
-        state.locals.buffered_raw_response_blocks = None;
-        state.obligations.buffered_narration_needs_disposition = true;
-        state.progress.campaign_file_disposition_in_exchange = false;
-    }
+    // Words written beside the call are the GM's own notes, never the response: the
+    // response is the call's blocks, or narration held from a reply without calls.
     prepare_campaign_file_revision(adapter, state).await?;
     let preparing =
         state.locals.pending_boundary.as_ref().is_some_and(|boundary| boundary.preparation.is_some());
@@ -508,7 +487,7 @@ async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnS
         state.locals.beat_blocks.extend(blocks);
         // One form per beat: the blocks are the beat's words, and words beside the calls are not
         // shown.
-        if super::shown_words::releasable_words(state).is_some() {
+        if super::shown_words::words_beside_calls(state).is_some() {
             instruction = format!("{instruction} {}", batch_instruction("narrate_words_beside_not_shown"));
         }
     }

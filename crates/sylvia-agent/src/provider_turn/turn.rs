@@ -481,15 +481,19 @@ pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()>
     let resumed = state.locals.resumed_messages.clone();
     for message in resumed.iter().map(|tagged| &tagged.message) {
         if message.get("role") == Some(&json!("assistant")) {
-            if let Some(Json::String(content)) =
-                message.get("content").filter(|content| content != &&json!(""))
-            {
+            let raw_calls = message.get("tool_calls");
+            // A reply without calls is a held draft; words beside calls are the GM's own notes,
+            // never the response.
+            let draft = message
+                .get("content")
+                .filter(|content| content != &&json!(""))
+                .filter(|_| !raw_calls.is_some_and(sylvia_domain::json_read::is_set));
+            if let Some(Json::String(content)) = draft {
                 state.locals.buffered_narration = Some(content.clone());
                 state.locals.buffered_response_blocks = None;
                 state.locals.buffered_raw_response_blocks = None;
                 state.obligations.buffered_narration_needs_disposition = true;
             }
-            let raw_calls = message.get("tool_calls");
             if let Some(Json::Array(calls)) = raw_calls {
                 for call in calls {
                     let Some(Json::Object(function)) = call.as_object().and_then(|call| call.get("function"))

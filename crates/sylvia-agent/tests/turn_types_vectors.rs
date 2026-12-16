@@ -198,7 +198,6 @@ fn decisions_match_python() {
             ("exchange_has_committed_work", d::exchange_has_committed_work(s)),
             ("round_allows_history_tool", d::round_allows_history_tool(s)),
             ("player_intent_remains_pending", d::player_intent_remains_pending(s)),
-            ("buffered_narration_can_be_replaced", d::buffered_narration_can_be_replaced(s)),
             ("committed_tool_resolves_player_boundary", d::committed_tool_resolves_player_boundary(s)),
             ("round_is_at_player_boundary", d::round_is_at_player_boundary(s)),
             ("provisional_tool_prose_needs_review", d::provisional_tool_prose_needs_review(s)),

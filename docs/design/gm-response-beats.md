@@ -28,19 +28,30 @@ soon as it is ready, and never shows a game change before the words that explain
 
 ## 2. The rules
 
-1. **Words with what they describe.** When the GM writes in-world words with tool calls, Sylvia
-   runs the calls first (the engine takes milliseconds). If they were carried out, the words are
-   shown, then the results of those calls (the map, a roll, hit points, a condition, an effect).
-   If any call was refused, the words are not shown: the GM corrects itself and writes new ones.
+1. **Words with what they describe.** When the GM sends in-world words in a `narrate` call with
+   tool calls, Sylvia runs the calls first (the engine takes milliseconds). If they were carried
+   out, the words are shown, then the results of those calls (the map, a roll, hit points, a
+   condition, an effect). If any call was refused, the words are not shown: the GM corrects
+   itself and writes new ones.
 2. **What is carried out is shown, words or not.** A mechanic the GM made without words, an
    automatic engine step and an actor's own decision are shown as soon as they are carried out:
    the result cards say what happened. A batch with a refused call shows what it committed,
    without its words. Lead-in words written with a fight's start come first and the map follows
    them; a fight started without words shows its map with that first result instead of waiting
    for the close (#952).
-3. **Words beside a call are the GM's speech.** The player reads them as narration, so the GM is
-   told to write only in-world words there, never plans or bookkeeping, and that `narrate` suits
-   speech before a roll or an attack. Sylvia does not try to detect planning in them.
+3. **Words beside a call are the GM's own notes (#1029).** Text the GM writes beside its calls
+   outside `narrate` is never shown: in a live fight a model wrote "Miss, pending action open.
+   Complete it." beside completing a missed attack, and it stayed in the story as narration.
+   Which words reach the story is decided by the reply's structure, never by reading the words:
+   a `narrate` call's blocks, the Campaign File's response blocks at the close, and a reply with
+   no calls. Sylvia keeps the notes in its copy of the reply, and the next continuation tells the
+   GM they were not shown and that words to show go in `narrate`. This is how leading harnesses
+   keep a model's commentary beside its tool calls apart from what the user is shown: OpenAI's
+   Harmony format puts tool calls and their preambles on a `commentary` channel and only `final`
+   is "intended to be shown to the end-user"; Claude Code's brief mode shows its replies through a
+   `SendUserMessage` tool rather than the text beside its calls; and an output tool (Pydantic AI's
+   default) makes the answer a call, not free text. Sylvia does not try to detect planning in
+   words.
 4. **The close is as today.** The last words and the Campaign File disposition end the response.
    When the response ends, in any way, everything saved is shown.
 5. **Shown means true.** A beat on screen is part of the story for good: a Stop, a failure, a Retry
@@ -79,8 +90,8 @@ GM pausing between beats rather than a hang.
 - **One Campaign File save at the close**, and beats shown before it count as established story
   that the next response records (section 7). Decided by the coordinator.
 - **Speech boxes appear live, with the beat that says them.** Daniel asked for it. Words the GM
-  writes beside a tool call stay plain narration; a beat with speech uses a narration tool whose
-  blocks are shown under rule 1. That is the next pull request, after this one; until it lands, an
+  writes beside a tool call stay plain narration (until #1029: they are never shown, rule 3); a
+  beat with speech uses a narration tool whose blocks are shown under rule 1. That is the next pull request, after this one; until it lands, an
   NPC who speaks mid-fight appears in quotes inside the narration, and the speech boxes come with
   the close as today.
 
@@ -170,8 +181,8 @@ syntax written as text and private planning are corrected and never shown. Prose
 in a round that requires one keeps today's handling (discarded, or held while a GM decision or the
 player's declared action is open, and never shown). A reply with no call while the response still
 owes its Campaign File disposition is held for the close, as today: the disposition can revise or
-replace it (`revised_narration`, or new words beside the call), and its speakers are projected and
-checked there.
+replace it (`revised_narration`; words beside the call are the GM's notes, never the response,
+#1029), and its speakers are projected and checked there.
 
 The agent sees what was committed after each batch, each automatic transition and each isolated
 decision, from the snapshot it already reads: the latest canonical sequence against the presented
@@ -245,24 +256,26 @@ response at the end. The beat comes from requests the turn already makes:
   offered, when the player's last presentation showed results with no words since the GM's last
   words: describe what happened in a narrate call beside the next calls. A second line, when a
   GM-controlled actor acts, asks for its action in a narrate call beside its calls. Words shown
-  (beside the calls or in `narrate`) clear the first. A refused batch that commits nothing shows
-  nothing and changes neither, and nor does a required engine transition (a turn's start), which is
-  the engine's bookkeeping after the GM's call. Nothing is refused: it is information at the point
+  in `narrate` clear the first; words beside the calls are never shown (#1029), so they don't. A
+  refused batch that commits nothing shows nothing and changes neither, and nor does a required
+  engine transition (a turn's start), which is the engine's bookkeeping after the GM's call. Nothing is refused: it is information at the point
   of decision.
 - **The close:** the Campaign File disposition, as now. Its response blocks are the part not shown
   yet.
 
-Sylvia's copy of each reply keeps the model's own words beside its calls, whether or not they were
-released, so the GM always sees what it wrote. That copy is also what lets a kept Claude Code
+Sylvia's copy of each reply keeps the model's own words beside its calls, though they are never
+shown (#1029), so the GM always sees what it wrote. That copy is also what lets a kept Claude Code
 process continue (`continuation` compares it with what the process said; 0.4.1's copy dropped
 words beside mechanics, which forced a fresh process at every narrated beat). Words beside a
-refused call are never shown to the player, and the correction says so in plain words, so the GM
-doesn't build on text the player hasn't read. Every transport carries text beside calls in a past
+refused call are never shown to the player, nor are words beside calls that were carried out, and
+the correction or the next continuation record says so in plain words, so the GM doesn't build on
+text the player hasn't read. Every transport carries text beside calls in a past
 assistant message; a request-shape test per transport checks it.
 
 ## 9. Changed GM texts and prompt caching
 
-`gm_system_contract_version` goes from 97 to 98 (with #952's change).
+`gm_system_contract_version` goes from 97 to 98 (with #952's change), then to 99 (#1029: words
+beside calls are never shown, so a campaign saved under 98's texts is told the contract changed).
 
 | Text | Change |
 | --- | --- |
@@ -274,11 +287,12 @@ assistant message; a request-shape test per transport checks it.
 | `narration_texts.json` `ruleset_decision_active`, `player_intent_pending` | unchanged ("held and has not been shown" stays true for prose without a call). |
 | new control, sent only when it applies | the unsettled shown beats a response must also record (section 7). |
 | new `narration_facts_unworded`, `narration_facts_gm_actor`, sent only when they apply | in a fight: results shown with no words since the GM's last words; a GM-controlled actor acting (#1011, section 8). The contract version is unchanged. |
+| #1029, contract 99: `gm_system_prompt`, `response_format_contract`, `narration_facts_provisional`, `refused_batch_words`, `narrate`'s description | `narrate` carries the words between calls; text beside a call outside `narrate` is never shown and stays the GM's own note; the continuation record after such a batch says it was not shown and that words to show go in `narrate` or the final response; a refused batch's words to show go in a `narrate` call beside the corrected calls. |
 
 Caching: the system contract changes once (one cache miss per campaign on its first request after
 the update, as for any contract version). Within a turn the requests stay append-only; the only
-difference is that an assistant message carries its released words beside its calls, which is the
-same bytes the next request appends. Across turns, history keeps the turn's words in order where
+difference is that an assistant message carries its words beside its calls, which is the same
+bytes the next request appends. Across turns, history keeps the turn's words in order where
 they were said, so a finished turn's history is the same bytes the in-turn exchange already sent.
 The context ledger's append-only rule (architecture contract §13.1.1) holds.
 
@@ -291,9 +305,9 @@ The context ledger's append-only rule (architecture contract §13.1.1) holds.
   that writes no words with its calls still has each result shown as it is carried out (rule 2). The live check reports
   which connections wrote words with their calls and which didn't.
 - **No Ruleset campaigns** have no engine mechanics, so their response is one beat: the close.
-  Words the GM writes with a reference read stay with the close, because the No Ruleset check
-  (`ruleless_play.rs`) reviews the complete response for game language before anything is shown,
-  and may ask the GM to rewrite it.
+  Words the GM writes beside a reference read are its own notes (rule 3); the response comes at
+  the close, because the No Ruleset check (`ruleless_play.rs`) reviews the complete response for
+  game language before anything is shown, and may ask the GM to rewrite it.
 - **Read aloud:** 0.4.2 has no spoken narration. Beats are TALK segments in sequence order, so a
   reader added later speaks them in that order, one after another.
 - **Harness, not gates:** no new limit, cap, timeout or wait. The precedent is the leading
@@ -329,8 +343,8 @@ re-record for all of them.
 
 Speech boxes appear live, with the beat that says them, not only at the close.
 
-**How a beat carries speech.** Words written beside calls stay plain narration: free text has no
-reliable speaker. A beat that has speech uses one narrative-state call, `narrate`, whose only
+**How a beat carries speech.** Words written beside calls are never shown (rule 3, #1029): free
+text has no reliable speaker, and no reliable sign that it is narration at all. A beat that has speech uses one narrative-state call, `narrate`, whose only
 argument is `blocks`, the same block shape as the close's `revised_player_facing_response`
 (`narration`, `npc_utterance` with `speaker_id`, `speaker_name` and `spoken_words`, `ooc`). It sits
 in the same reply as the calls it describes and is shown under rule 1: when every call in the reply
