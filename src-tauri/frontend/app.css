@@ -1784,7 +1784,8 @@ html[data-host-platform='linux']
   flex-shrink: 0;
   z-index: 5;
 }
-.story-jump-btn {
+/* The wrap's class outranks the shared .btn rules later in the file, which clear the background. */
+.story-jump-wrap .story-jump-btn {
   position: absolute;
   bottom: 12px;
   left: 50%;
@@ -1796,6 +1797,9 @@ html[data-host-platform='linux']
   color: var(--text-bright);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
   white-space: nowrap;
+}
+.story-jump-wrap .story-jump-btn:hover {
+  background: color-mix(in srgb, var(--accent-primary) 18%, var(--bg-secondary));
 }
 .story-jump-btn[hidden] {
   display: none;

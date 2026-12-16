@@ -328,6 +328,10 @@ test('a reader who scrolls back keeps their card while beats arrive and Story na
       assertSameCard(now, reading, `beat ${count}: the reader's card stays where it is`);
     }
     await page.locator('#story-jump-btn').waitFor({ state: 'visible' });
+    // The button floats over story text, so it must hide what is under it.
+    const jumpBackground = await page.locator('#story-jump-btn').evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.doesNotMatch(jumpBackground, /(rgba\(.*,\s*0?\.\d+\)|rgba\(.*,\s*0\)|\/\s*0?\.\d+\)|transparent)/,
+      `Jump to latest is opaque: ${jumpBackground}`);
     await page.locator('#story-jump-btn').click();
     await settled(page);
     let scroll = await storyScroll(page);
