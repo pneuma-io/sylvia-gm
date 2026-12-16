@@ -399,6 +399,11 @@ pub(crate) fn check(root: &Path) -> Result<()> {
     println!("SRD Lite's runtime writes no field without a '.' outside a '_' variable");
     refusal_inputs(root)?;
     println!("SRD Lite refusals name only inputs their tools declare");
+    let shown = engine_fields_on_cards(&runtime_tools(root)?);
+    if !shown.is_empty() {
+        fail!("SRD Lite result cards show engine fields players can't read:\n  {}", shown.join("\n  "));
+    }
+    println!("SRD Lite result cards show no ids or coordinates");
     record_files(root, true)?;
     rebind(root, true)?;
     let unexpected: Vec<String> =
@@ -446,6 +451,28 @@ fn dot_less_writes(runtime: &[u8]) -> Vec<String> {
         .into_iter()
         .map(|diagnostic| format!("{}: {}", diagnostic.path.unwrap_or_default(), diagnostic.message))
         .collect()
+}
+
+/// Each result-card row that would show players an engine field: a value read from an id or a
+/// position, or a label that says it is one. Cards name creatures and say what happened; ids and
+/// coordinates stay in the campaign state and the activity log.
+fn engine_fields_on_cards(tools: &Map<String, Value>) -> Vec<String> {
+    let path_shown = regex::Regex::new(r"(?:_ids?|position)$").expect("a valid pattern");
+    let label_shown = regex::Regex::new(r"(?i)\bids?\b|\bposition\b").expect("a valid pattern");
+    let mut found = Vec::new();
+    for (name, tool) in tools {
+        let Some(card) = tool.pointer("/metadata/result_card") else { continue };
+        for part in ["summary", "details"] {
+            for row in card.get(part).and_then(Value::as_array).into_iter().flatten() {
+                let label = row.get("label").and_then(Value::as_str).unwrap_or_default();
+                let path = row.pointer("/value/path").and_then(Value::as_str).unwrap_or_default();
+                if path_shown.is_match(path) || label_shown.is_match(label) {
+                    found.push(format!("{name}: {part} row '{label}' ({path})"));
+                }
+            }
+        }
+    }
+    found
 }
 
 /// Every input a public tool's own refusal texts name ("input 'x'", which the refusal turns into
@@ -731,6 +758,27 @@ mod tests {
         assert_eq!(
             super::unknown_refusal_inputs(tools.as_object().unwrap(), &record),
             vec!["t: input 'distnace' in \"Missing input 'distnace'.\"".to_owned()]
+        );
+    }
+
+    /// The shipped cards show no ids or coordinates, and a row that would is found.
+    #[test]
+    fn result_cards_show_no_engine_fields() {
+        let root = crate::util::root();
+        assert_eq!(super::engine_fields_on_cards(&super::runtime_tools(&root).unwrap()), Vec::<String>::new());
+        let tools = serde_json::json!({"t": {"metadata": {"result_card": {
+            "summary": [
+                {"label": "Creature", "value": {"path": "context.actor_state.name"}},
+                {"label": "Actor", "value": {"path": "context._actor_state_id"}},
+                {"label": "Summon ID", "value": {"path": "context.summon_state.name"}}],
+            "details": [{"label": "Where", "value": {"path": "context._scene_actor_position"}}]}}}});
+        assert_eq!(
+            super::engine_fields_on_cards(tools.as_object().unwrap()),
+            vec![
+                "t: summary row 'Actor' (context._actor_state_id)".to_owned(),
+                "t: summary row 'Summon ID' (context.summon_state.name)".to_owned(),
+                "t: details row 'Where' (context._scene_actor_position)".to_owned(),
+            ]
         );
     }
 
