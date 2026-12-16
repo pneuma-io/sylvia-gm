@@ -268,7 +268,8 @@ fn prepare(
     owner_id: &str,
     request: &CampaignFileUpdate,
 ) -> Result<Stage, Failure> {
-    let (context, plan) = super::content_reads::optional_dm_structured_plan(store, &request.session_id)?;
+    let context = super::content_reads::active_dm_context(store, &request.session_id)?;
+    let plan = super::content_reads::accepted_structured_plan(store, &context.session)?;
     let all_updates = &request.updates;
     let operation = |item: &JsonMap| item.get("operation").and_then(Json::as_str).map(str::to_owned);
     let character_updates: Vec<&JsonMap> =

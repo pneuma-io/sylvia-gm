@@ -846,7 +846,7 @@
         `</div>`
       : '';
     // The card's look comes from its own structure, never its title, so every Ruleset's cards share
-    // it (#1015). Who acted and against whom, the outcome, what the roll was against and the
+    // it. Who acted and against whom, the outcome, what the roll was against and the
     // emphasised numbers are drawn apart from the other facts.
     const rows = [...card.summary];
     const take = (/** @type {(row: JsonRecord) => boolean} */ test) => {
@@ -861,7 +861,7 @@
     const versusRow = (/** @type {JsonRecord} */ row) =>
       named(row, /^((target )?ac|armou?r class|dc)$/i) && typeof row.value === 'number';
     // A card whose one d20 sits on a summary row, beside what it was rolled against, shows that
-    // roll as its own: a begun attack completed later (#1015).
+    // roll as its own: a begun attack completed later.
     const rolledRows = rows.filter((row) => row.equation);
     const rowRoll =
       !card.equation &&

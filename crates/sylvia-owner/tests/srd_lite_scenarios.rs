@@ -4210,9 +4210,9 @@ fn a_spell_attack_card_shows_the_target_ac() {
 }
 
 /// The continuation record's line when the player has seen results in a fight with no words since
-/// the GM's last words (#1011).
+/// the GM's last words.
 const UNWORDED: &str = "The player has been shown results since your last words without any words from you";
-/// Its line when a GM-controlled actor acts in a fight (#1011).
+/// Its line when a GM-controlled actor acts in a fight.
 const GM_ACTOR: &str = "A GM-controlled actor acts now";
 
 /// `reply`, whose request must carry `carries` and must not carry `omits`. The request history
@@ -4250,7 +4250,7 @@ fn the_fight_starts() -> J {
 /// In a fight, results the player has seen with no words since the GM's last words get a line in
 /// the next continuation record asking for a narrate call beside the next calls; a GM-controlled
 /// actor's turn gets one asking it to describe what the actor does. Before the fight, wordless
-/// results get neither: the line is only sent when it is true (#1011).
+/// results get neither: the line is only sent when it is true.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_fight_shown_without_words_asks_for_them() {
@@ -4273,7 +4273,7 @@ fn a_fight_shown_without_words_asks_for_them() {
 }
 
 /// Words shown with each result (beside the calls, or in a narrate call) leave the line out; the
-/// GM-controlled actor's line is still sent on the wolf's turn (#1011).
+/// GM-controlled actor's line is still sent on the wolf's turn.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn words_shown_with_a_fights_results_leave_the_line_out() {
@@ -4305,7 +4305,7 @@ fn words_shown_with_a_fights_results_leave_the_line_out() {
 }
 
 /// A refused batch that commits nothing shows the player nothing new, so after words it sends no
-/// line (#1011).
+/// line.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_refused_batch_after_words_sends_no_line() {

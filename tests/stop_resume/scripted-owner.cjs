@@ -294,7 +294,7 @@ class ScriptedOwner {
       const offered = c.interruption && c.attempt?.status !== 'working';
       return offered ? [...talk, this.#retryProjection(c)] : talk;
     },
-    // #1012: the page read for a page that keeps what it has. These campaigns have no tool cards
+    // The page read for a page that keeps what it has. These campaigns have no tool cards
     // and no speaker labels, so a kept page is never stale and has no buttons to check again.
     player_projection_update: function ({ campaignId, afterSequence }) {
       const c = this.#byCampaign(campaignId);

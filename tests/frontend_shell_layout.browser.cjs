@@ -245,7 +245,7 @@ test('Story keeps following the newest reply through layout changes; a player re
   } finally { await browser.close(); }
 });
 
-// #1014: a GM response redraws Story at each beat. A reader scrolling through Story while beats
+// A GM response redraws Story at each beat. A reader scrolling through Story while beats
 // arrive finishes their scroll where they were going: a redraw never writes their position back.
 test('beats redrawing Story never cut short a reader who is scrolling (#1014)', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],

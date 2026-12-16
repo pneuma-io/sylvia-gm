@@ -408,7 +408,7 @@ pub async fn stream_provider_round(
             ""
         };
         // In a fight shown in beats, where narrate is offered: the player has just seen results
-        // with no words, or a GM-controlled actor acts now (#1011).
+        // with no words, or a GM-controlled actor acts now.
         let in_fight = state.locals.presented.as_ref().is_some_and(|point| point.actor.is_some())
             && state.locals.current_catalog.iter().any(d::is_narrate);
         let unworded = if in_fight && state.locals.shown_without_words {

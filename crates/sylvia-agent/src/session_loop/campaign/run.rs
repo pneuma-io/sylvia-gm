@@ -148,7 +148,7 @@ impl DmEvents<'_> {
             }
             ProviderEvent::Present => {
                 // The owner gives the session its references, words first, before it moves the
-                // presentation point, so the story is never behind the panels (#1010).
+                // presentation point, so the story is never behind the panels.
                 owner
                     .present_narration(&active.campaign_id, &active.attempt_id, &request.session_id)
                     .await

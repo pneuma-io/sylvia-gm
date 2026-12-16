@@ -209,7 +209,7 @@ pub async fn present_narration(
 /// the move presents, a beat's words before the result cards they describe, before the point
 /// moves. The story is then never behind the panels: a read between the two sees the references
 /// with the panels still where they were, never the panels moved with the story not yet given
-/// what they show (#1010, #1013). Returns the presented events in that story order.
+/// what they show. Returns the presented events in that story order.
 pub async fn present_narration_to_session(
     store: &StoreHandle,
     campaign_id: &str,

@@ -109,7 +109,7 @@ pub struct TurnLocals {
     /// The point the player has been shown, when the response is shown in beats.
     pub presented: Option<PresentedPoint>,
     /// Whether the player's last presentation showed results with no words from the GM since its
-    /// last words shown (#1011).
+    /// last words shown.
     pub shown_without_words: bool,
     pub facts: Option<JsonMap>,
     pub finish_reason: String,

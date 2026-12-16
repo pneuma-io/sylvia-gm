@@ -92,6 +92,12 @@ harness = false
 name = "chatgpt_provider_vectors"
 harness = false
 
+# A fresh ChatGPT runtime retried under the one policy. It is also the scripted app-server
+# its cases run against, which must answer before a test harness reads its arguments.
+[[test]]
+name = "chatgpt_retry"
+harness = false
+
 # The Python test audit's ChatGPTProvider cases; also their scripted app-server.
 [[test]]
 name = "audit_chatgpt_vectors"

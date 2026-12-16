@@ -398,7 +398,7 @@ pub trait TurnOwner: OpeningReads {
     /// Show the player the live response so far: commit its buffered TALK, give the session its
     /// references to what the move presents (a beat's words before its result cards), then move
     /// the presentation point to the latest canonical event, so the story is never behind the
-    /// panels (#1010, #1013). Returns the presented events in that story order.
+    /// panels. Returns the presented events in that story order.
     fn present_narration<'a>(
         &'a self,
         campaign_id: &'a str,

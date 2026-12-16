@@ -2490,7 +2490,7 @@ html[data-host-platform='linux']
   padding: 8px 0;
   color: var(--text-narration);
 }
-/* Result cards (#1015). The Ruleset writes each card; its look comes from the card's structure:
+/* Result cards. The Ruleset writes each card; its look comes from the card's structure:
    a roll, a record, a creature's quick action on one line, a band for something that happened to
    the scene, or a turn order. App tokens only, so every theme and panel look applies. */
 .result-card {

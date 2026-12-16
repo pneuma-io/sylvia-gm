@@ -34,7 +34,7 @@ pub async fn player_projection_page(
     .await
 }
 
-/// The projection after a page's newest event, with its kept cards' buttons (#1012).
+/// The projection after a page's newest event, with its kept cards' buttons.
 #[tauri::command]
 pub async fn player_projection_update(
     window: WebviewWindow,
