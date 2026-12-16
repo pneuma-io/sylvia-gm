@@ -418,7 +418,9 @@
                 </section>
                 <section class="construction-fields" data-construction-step="2" data-step-id="plan" hidden>
                   <strong>Choose a Campaign Plan</strong>
-                  <p class="construction-summary">The Plan gives your Game Master the prepared story and secrets.</p>
+                  <p class="construction-summary">
+                    Your Game Master runs the adventure and keeps its secrets. You see only its premise.
+                  </p>
                   <select id="construction-template">
                     <option value="custom">Create a new Campaign Plan…</option>
                   </select>
@@ -426,12 +428,15 @@
                   <button type="button" class="btn btn-secondary btn-sm" data-start-creation-subflow="plan">
                     Create New Campaign Plan
                   </button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="delete-reusable-plan-btn" hidden>
-                    Delete Saved Campaign Plan
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="export-campaign-plan-btn" hidden>
-                    Export Campaign Plan…
-                  </button>
+                  <details class="construction-more" id="construction-plan-more" hidden>
+                    <summary>More</summary>
+                    <button type="button" class="btn btn-secondary btn-sm" id="delete-reusable-plan-btn" hidden>
+                      Delete Saved Campaign Plan
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="export-campaign-plan-btn" hidden>
+                      Export Campaign Plan…
+                    </button>
+                  </details>
                 </section>
                 <section
                   class="construction-fields"
@@ -563,7 +568,7 @@
                     hidden
                     data-start-creation-subflow="plan"
                   >
-                    Complete required characters in Plan
+                    Finish this adventure’s required characters in Builder
                   </button>
                 </section>
                 <section

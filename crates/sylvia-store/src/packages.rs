@@ -1314,8 +1314,9 @@ fn verify_packages(connection: &Connection) -> Checked<()> {
 }
 
 impl AuthorityStore {
-    /// The manifest set, then each file's chunks, each in its own committed transaction, so an
-    /// interrupted import keeps a retryable prefix.
+    /// The manifest set in its own committed transaction, then every chunk in one more. A retry
+    /// clears an unfinished install's chunks, so committing each chunk alone would only add a disk
+    /// sync per chunk: hundreds for a Ruleset, seconds on the player's path.
     pub fn stage_package_archive(
         &self,
         admitted: &AdmittedPackageArchive,
@@ -1336,11 +1337,11 @@ impl AuthorityStore {
             connection.execute_batch("BEGIN IMMEDIATE")?;
             begin_staging(&connection, install_id, &manifest_json)?;
             connection.execute_batch("COMMIT")?;
+            connection.execute_batch("BEGIN IMMEDIATE")?;
             for file_order in 0..admitted.files.len() {
                 let archive_file = &admitted.files[file_order];
                 let manifest = &admitted.manifests[archive_file.manifest];
                 for (chunk_order, chunk) in file_chunks(admitted, file_order)?.iter().enumerate() {
-                    connection.execute_batch("BEGIN IMMEDIATE")?;
                     connection.execute(
                         "INSERT INTO package_staging_chunks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         params![
@@ -1355,9 +1356,9 @@ impl AuthorityStore {
                             chunk
                         ],
                     )?;
-                    connection.execute_batch("COMMIT")?;
                 }
             }
+            connection.execute_batch("COMMIT")?;
             Ok(())
         })();
         if result.is_err() && !connection.is_autocommit() {
@@ -1395,6 +1396,21 @@ impl AuthorityStore {
     /// Newest first.
     pub fn package_candidates(&self) -> StoreResult<Vec<PackageCandidate>> {
         list_candidates(&*self.connect()?)
+    }
+
+    /// Whether a published candidate holds this exact package.
+    pub fn holds_published_package(&self, identity: (&str, &str, &str)) -> StoreResult<bool> {
+        let (package_id, version, content_sha256) = identity;
+        Ok(self
+            .connect()?
+            .query_row(
+                "SELECT 1 FROM package_candidate_memberships \
+                 WHERE package_id = ? AND version = ? AND content_sha256 = ? LIMIT 1",
+                [package_id, version, content_sha256],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
     }
 
     pub fn package_staging(&self, install_id: &str) -> StoreResult<PackageStagingRecord> {

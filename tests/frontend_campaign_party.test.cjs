@@ -212,8 +212,8 @@ function harness(stepIds = ['participants'], storage = null) {
     'usesBundledCampaignSetup',
     'advanceConstructionInterview', 'loadContribution', 'exportSelectedCampaignPlan',
     'constructionStepAnswer', 'showConstructionStepId', 'currentConstructionStepId',
-    'activeConstructionStepIds', 'wireControls', 'refreshRulesetBrowser',
-    'resumeGuidedCampaignDraft', 'updateConstructionPlans', 'renderBuilderSession',
+    'constructionPages', 'wireControls', 'refreshRulesetBrowser',
+    'resumeGuidedCampaignDraft', 'updateConstructionPlans', 'updateConstructionCompatibility', 'renderBuilderSession',
     'finalizeSelectedConstruction',
     'restoreConstructionAnswer', 'hideConstructionPanel',
     'startCampaignBuilder', 'refreshCampaignIndex', 'showHome',
@@ -548,14 +548,15 @@ test('a No Ruleset Draft saved by 0.4.1 moves onto the structured Interview when
   assert.equal(h.node('construction-name').value, 'Old Road', 'what the player typed stays in the form');
   assert.equal(h.node('construction-boundaries').value, 'No spiders');
 
-  // A structured Draft resumes as it is.
+  // A structured Draft resumes as it is, on the page that holds its saved question.
   savedMessages[0].content.interview_value = { candidate_id: null, setup: 'structured' };
   await h.resumeGuidedCampaignDraft('campaign-a', 'interview-a');
   assert.equal(advanced.length, 1);
-  assert.equal(h.currentConstructionStepId(), 'specific_requests');
+  assert.equal(h.currentConstructionStepId(), 'boundaries_preferences');
+  assert.equal(h.node('construction-notes-fields').hidden, false, 'requests share the preferences page');
 });
 
-test('a No Ruleset Draft header says No rules and No campaign setting, not Not selected (#571)', () => {
+test('a Draft header names the chosen Ruleset and Setting, and nothing before them', () => {
   const h = harness(['ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review']);
   h.state.view = 'session';
   h.state.activeCampaignId = 'campaign-a';
@@ -564,11 +565,17 @@ test('a No Ruleset Draft header says No rules and No campaign setting, not Not s
   h.state.constructionDraftId = 'campaign-a';
   h.state.constructionAnswers = {};
   h.renderSidebarState();
-  assert.equal(h.node('session-subtitle').textContent, 'Not selected · Not selected',
-    'before the Ruleset step nothing is chosen');
+  assert.equal(h.node('session-subtitle').textContent, '', 'before the Ruleset step nothing is chosen');
+  assert.equal(h.node('session-subtitle').hidden, true);
   h.state.constructionAnswers = { ruleset: { visible: 'No Ruleset', value: { candidate_id: null, setup: 'structured' } } };
   h.renderSidebarState();
   assert.equal(h.node('session-subtitle').textContent, 'No rules · No campaign setting');
+  h.state.constructionAnswers = {
+    ruleset: { visible: 'SRD Lite', value: { candidate_id: 'srd' } },
+    setting: { visible: 'Severed Lands', value: { setting_id: 'severed' } },
+  };
+  h.renderSidebarState();
+  assert.equal(h.node('session-subtitle').textContent, 'SRD Lite · Severed Lands');
   h.state.constructionDraftId = 'campaign-b';
   h.renderSidebarState();
   assert.equal(h.node('session-subtitle').textContent, 'Not selected · Not selected',
@@ -862,14 +869,18 @@ test('the visible Interview selects content before its questions and retains the
     kind: 'ruleset', id: 'rules', selection_id: 'rules',
     compatible_settings: [{ id: 'setting', candidate_id: 'saved-setting-copy' }],
   });
+  h.node('construction-package').value = 'rules';
+  h.updateConstructionCompatibility();
   h.showConstructionStepId('setting');
-  let sent;
+  assert.equal(h.currentConstructionStepId(), 'ruleset', 'the Ruleset and Setting share a page');
+  const sent = [];
   h.state.bridge = { advance_guided_campaign_draft: async (command) => {
-    sent = command;
-    return { construction_revision: 2, current_step: 'plan' };
+    sent.push(command);
+    return { construction_revision: sent.length, current_step: { ruleset: 'setting', setting: 'plan' }[command.current_step] };
   } };
   await h.advanceConstructionInterview();
-  assert.deepEqual(JSON.parse(JSON.stringify(sent.answer)), {
+  assert.deepEqual(sent.map((command) => command.current_step), ['ruleset', 'setting'], 'one Continue saves both, in order');
+  assert.deepEqual(JSON.parse(JSON.stringify(sent[1].answer)), {
     setting_id: 'setting', candidate_id: 'saved-setting-copy',
   });
   assert.equal(h.currentConstructionStepId(), 'plan');
@@ -1119,7 +1130,8 @@ test('Campaign Plan import opens a new Interview instead of reusing the active D
     campaign_creation_catalog: async () => catalog,
     advance_guided_campaign_draft: async (command) => {
       advances.push(command);
-      return { construction_revision: 1, current_step: 'setting', answer_message_id: 'answer-1' };
+      return { construction_revision: advances.length, current_step: { ruleset: 'setting', setting: 'plan' }[command.current_step],
+        answer_message_id: `answer-${advances.length}` };
     },
   };
   h.wireControls();
@@ -1138,10 +1150,10 @@ test('Campaign Plan import opens a new Interview instead of reusing the active D
 
   h.node('construction-next-btn').dispatchEvent({ type: 'click' });
   await h.flush();
-  assert.equal(advances.length, 1);
+  assert.deepEqual(advances.map((command) => command.current_step), ['ruleset', 'setting']);
   assert.equal(advances[0].campaign_id, draft.campaign_id);
   assert.equal(advances[0].builder_session_id, draft.builder_session_id);
-  assert.equal(h.currentConstructionStepId(), 'setting');
+  assert.equal(h.currentConstructionStepId(), 'plan');
 });
 
 test('a repairable import shows errors and waits for an explicit Builder request', async () => {
@@ -1431,7 +1443,8 @@ test(`${cardAction} creates an Interview and saves the card Plan binding through
   assert.equal(h.node('construction-setting').value, 'greyhaven');
   assert.equal(h.node('construction-template').value, plan.id);
 
-  for (const step of ['ruleset', 'setting', 'plan']) {
+  // Two pages: the Ruleset and Setting, then the Plan.
+  for (const step of ['ruleset', 'plan']) {
     assert.equal(h.currentConstructionStepId(), step);
     h.node('construction-next-btn').dispatchEvent({ type: 'click' });
     await h.flush();
@@ -1786,13 +1799,14 @@ test('Back from an incomplete party restores Continue on earlier interview steps
   await h.refreshCampaignPartyOptions();
   assert.equal(h.node('construction-next-btn').disabled, true);
 
-  h.node('construction-back-btn').dispatchEvent({ type: 'click' });
-  await h.flush();
-  assert.equal(h.currentConstructionStepId(), 'name');
-  assert.equal(h.node('construction-next-btn').disabled, false);
+  // Back goes a page at a time: the Plan and name, then the Ruleset and Setting.
   h.node('construction-back-btn').dispatchEvent({ type: 'click' });
   await h.flush();
   assert.equal(h.currentConstructionStepId(), 'plan');
+  assert.equal(h.node('construction-next-btn').disabled, false);
+  h.node('construction-back-btn').dispatchEvent({ type: 'click' });
+  await h.flush();
+  assert.equal(h.currentConstructionStepId(), 'ruleset');
   assert.equal(h.node('construction-next-btn').disabled, false);
 
   h.showConstructionStepId('participants');
@@ -1931,8 +1945,8 @@ test('New Campaign selecting No Rules creates an isolated usable interview witho
   assert.equal(h.node('construction-name').value, noRulesName);
   assert.equal(h.node('construction-panel').hidden, false);
   assert.equal(h.currentConstructionStepId(), 'ruleset');
-  assert.deepEqual(Array.from(h.activeConstructionStepIds()), [
-    'ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review',
+  assert.deepEqual(JSON.parse(JSON.stringify(h.constructionPages().map((page) => page.map((section) => section.dataset.stepId)))), [
+    ['ruleset'], ['plan', 'name'], ['participants'], ['boundaries_preferences', 'specific_requests'], ['review'],
   ]);
   assert.equal(h.state.builderChats.length, 1);
   assert.equal(h.state.builderChats[0].display_name, 'Character Builder');
@@ -1963,16 +1977,20 @@ test('New Campaign selecting No Rules creates an isolated usable interview witho
 
   assert.deepEqual(h.node('construction-template').options.map((option) => option.value),
     ['', 'builder-plan', 'open-story']);
+  // The Plan and the name share a page: an empty name keeps the page, a named one saves both.
   h.node('construction-template').value = 'open-story';
+  h.node('construction-name').value = '';
   h.node('construction-next-btn').dispatchEvent({ type: 'click' });
   await h.flush();
-  assert.equal(h.currentConstructionStepId(), 'name');
-  assert.deepEqual(JSON.parse(JSON.stringify(answers[1].answer)), { plan_id: null, plan_mode: 'open_story' });
-
+  assert.equal(h.currentConstructionStepId(), 'plan');
+  assert.equal(answers.length, 1, 'nothing is saved while the page is incomplete');
+  assert.equal(h.node('construction-status').textContent, 'Campaign name required');
   h.node('construction-name').value = 'Quiet Roads';
   h.node('construction-next-btn').dispatchEvent({ type: 'click' });
   await h.flush();
   assert.equal(h.currentConstructionStepId(), 'participants');
+  assert.deepEqual(JSON.parse(JSON.stringify(answers[1].answer)), { plan_id: null, plan_mode: 'open_story' });
+  assert.deepEqual(JSON.parse(JSON.stringify(answers[2].answer)), { display_name: 'Quiet Roads' });
   h.node('construction-next-btn').dispatchEvent({ type: 'click' });
   await h.flush();
   assert.equal(h.currentConstructionStepId(), 'participants', 'a Player Character is required');
@@ -1985,12 +2003,11 @@ test('New Campaign selecting No Rules creates an isolated usable interview witho
   assert.deepEqual(JSON.parse(JSON.stringify(answers.at(-1).answer)), {
     player_character_id: null, player_character: { name: 'Mara', description: '' }, companion_ids: [],
   });
-  h.node('construction-next-btn').dispatchEvent({ type: 'click' });
-  await h.flush();
-  assert.equal(h.currentConstructionStepId(), 'specific_requests');
+  // Boundaries, preferences and requests share a page.
   h.node('construction-no-requests').checked = true;
   h.node('construction-next-btn').dispatchEvent({ type: 'click' });
   await h.flush();
+  assert.deepEqual(answers.slice(-2).map((command) => command.current_step), ['boundaries_preferences', 'specific_requests']);
   assert.equal(h.currentConstructionStepId(), 'review');
 
   h.node('construction-template').value = 'stale-plan';
@@ -2080,7 +2097,7 @@ test('a Builder refresh cannot detach an Interview form while its answers are lo
 
   assert.equal(h.node('construction-panel').parentElement, h.node('chronology'));
   assert.equal(h.node('construction-panel').hidden, false);
-  assert.equal(h.currentConstructionStepId(), 'setting');
+  assert.equal(h.currentConstructionStepId(), 'ruleset', 'the Setting question is on the Ruleset page');
 
   h.hideConstructionPanel(false);
   assert.equal(h.node('construction-panel').parentElement, originalPanelHome);
@@ -2181,13 +2198,13 @@ test('Interview Cancel opens Home and the saved question can be resumed', async 
   h.state.activeSessionRole = 'builder';
   await h.resumeGuidedCampaignDraft('campaign-a', 'interview-a');
   assert.equal(h.node('construction-panel').hidden, false);
-  assert.equal(h.currentConstructionStepId(), 'setting');
+  assert.equal(h.currentConstructionStepId(), 'ruleset', 'the Setting question is on the Ruleset page');
   assert.equal(h.node('construction-package').value, 'rules');
   assert.equal(h.state.constructionRevision, 1);
 });
 
 test('Back saves the earlier Interview cursor before Create New Campaign Plan starts', async () => {
-  const h = harness(['plan', 'name']);
+  const h = harness(['plan', 'boundaries_preferences']);
   const createPlanButton = basicElement();
   createPlanButton.dataset.startCreationSubflow = 'plan';
   createPlanButton.textContent = 'Create New Campaign Plan';
@@ -2210,7 +2227,7 @@ test('Back saves the earlier Interview cursor before Create New Campaign Plan st
     },
   };
   h.wireControls();
-  h.showConstructionStepId('name');
+  h.showConstructionStepId('boundaries_preferences');
 
   h.node('construction-back-btn').dispatchEvent({ type: 'click' });
   await h.flush();
@@ -2232,7 +2249,7 @@ test('Back saves the earlier Interview cursor before Create New Campaign Plan st
 });
 
 test('Continue revisits an unchanged saved question through the persisted Interview cursor', async () => {
-  const h = harness(['plan', 'name']);
+  const h = harness(['plan', 'boundaries_preferences']);
   const navigation = deferred();
   const navigationCommands = [];
   const advanceCommands = [];
@@ -2257,7 +2274,7 @@ test('Continue revisits an unchanged saved question through the persisted Interv
     },
   };
   h.wireControls();
-  h.showConstructionStepId('name');
+  h.showConstructionStepId('boundaries_preferences');
 
   h.node('construction-back-btn').dispatchEvent({ type: 'click' });
   await h.flush();
@@ -2272,20 +2289,20 @@ test('Continue revisits an unchanged saved question through the persisted Interv
   assert.equal(navigationCommands[1].campaign_id, 'campaign-a');
   assert.equal(navigationCommands[1].builder_session_id, 'interview-a');
   assert.equal(navigationCommands[1].expected_construction_revision, 5);
-  assert.equal(navigationCommands[1].target_step, 'name');
+  assert.equal(navigationCommands[1].target_step, 'boundaries_preferences');
   assert.equal(advanceCommands.length, 0);
   assert.equal(JSON.stringify(h.state.constructionAnswers), savedAnswers);
 
-  navigation.resolve({ construction_revision: 6, current_step: 'name' });
+  navigation.resolve({ construction_revision: 6, current_step: 'boundaries_preferences' });
   await h.flush();
 
-  assert.equal(h.currentConstructionStepId(), 'name');
+  assert.equal(h.currentConstructionStepId(), 'boundaries_preferences');
   assert.equal(h.state.constructionRevision, 6);
   assert.equal(JSON.stringify(h.state.constructionAnswers), savedAnswers);
 });
 
 test('rejected Back navigation leaves the current Interview step visible', async () => {
-  const h = harness(['plan', 'name']);
+  const h = harness(['plan', 'boundaries_preferences']);
   h.state.constructionDraftId = 'campaign-a';
   h.state.constructionRevision = 4;
   h.state.bridge = {
@@ -2294,37 +2311,37 @@ test('rejected Back navigation leaves the current Interview step visible', async
     },
   };
   h.wireControls();
-  h.showConstructionStepId('name');
+  h.showConstructionStepId('boundaries_preferences');
 
   h.node('construction-back-btn').dispatchEvent({ type: 'click' });
   await h.flush();
 
-  assert.equal(h.currentConstructionStepId(), 'name');
+  assert.equal(h.currentConstructionStepId(), 'boundaries_preferences');
   assert.equal(h.state.constructionRevision, 4);
   assert.match(h.node('construction-status').textContent, /Stale construction revision/);
 });
 
 test('late Back navigation cannot repaint a newly selected Interview', async () => {
-  const h = harness(['plan', 'name']);
+  const h = harness(['plan', 'boundaries_preferences']);
   const navigation = deferred();
   h.state.constructionDraftId = 'campaign-a';
   h.state.constructionRevision = 4;
   h.state.bridge = { navigate_guided_campaign_draft: () => navigation.promise };
   h.wireControls();
-  h.showConstructionStepId('name');
+  h.showConstructionStepId('boundaries_preferences');
 
   h.node('construction-back-btn').dispatchEvent({ type: 'click' });
   h.state.activeCampaignId = 'campaign-b';
   h.state.activeSessionId = 'interview-b';
   h.state.constructionDraftId = 'campaign-b';
   h.state.constructionRevision = 11;
-  h.showConstructionStepId('name');
+  h.showConstructionStepId('boundaries_preferences');
   h.node('session-status-text').textContent = 'Other Interview';
   assert.equal(h.node('construction-back-btn').disabled, false);
   navigation.resolve({ construction_revision: 5, current_step: 'plan' });
   await h.flush();
 
-  assert.equal(h.currentConstructionStepId(), 'name');
+  assert.equal(h.currentConstructionStepId(), 'boundaries_preferences');
   assert.equal(h.state.constructionRevision, 11);
   assert.equal(h.node('session-status-text').textContent, 'Other Interview');
 });
@@ -2437,8 +2454,8 @@ test('New Campaign selecting No Rules never exposes the previous Interview Rules
   assert.equal(h.state.activeSessionId, draft.builder_session_id);
   assert.equal(h.state.constructionDraftId, draft.campaign_id);
   assert.equal(h.node('construction-package').value, '');
-  assert.deepEqual(Array.from(h.activeConstructionStepIds()), [
-    'ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review',
+  assert.deepEqual(JSON.parse(JSON.stringify(h.constructionPages().map((page) => page.map((section) => section.dataset.stepId)))), [
+    ['ruleset'], ['plan', 'name'], ['participants'], ['boundaries_preferences', 'specific_requests'], ['review'],
   ]);
   assert.equal(h.currentConstructionStepId(), 'ruleset');
   assert.equal(h.node('construction-status').textContent,

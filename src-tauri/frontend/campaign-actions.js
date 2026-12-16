@@ -197,7 +197,7 @@
       await refreshCampaignIndex();
       await openCampaign(draft.campaign_id, draft.builder_session_id);
       $('session-title').textContent = 'New campaign interview';
-      setInlineStatus('Choose a Ruleset to start your campaign.', 'construction');
+      setInlineStatus('Check the rules and world, then Continue.', 'construction');
       return draft;
     } catch (e) {
       const message = friendlyCommandError('Campaign Draft could not be created', e);

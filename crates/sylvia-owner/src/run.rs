@@ -398,6 +398,18 @@ fn warm_package_runtimes(
     });
 }
 
+/// After `ready`, read the bundled Rulesets, Setting and Plans New Campaign lists, so the
+/// Interview's first catalog doesn't wait for them. Pure reads into the bundle's own caches, on an
+/// idle-priority thread of their own, with no store work; a catalog asked for meanwhile reads them
+/// itself and replies the same.
+fn warm_bundled_content(bundled: &Arc<sylvia_app::bundled_packages::BundledPackages>) {
+    let bundled = Arc::clone(bundled);
+    let _ = std::thread::Builder::new().name("bundled-content-warmup".into()).spawn(move || {
+        crate::background_priority::lower_current_thread();
+        let _ = bundled.bundled_campaign_content_catalog();
+    });
+}
+
 /// Run blocking store work (opening, closing) off the runtime's worker threads.
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
     tokio::task::spawn_blocking(work).await.ok()
@@ -572,6 +584,7 @@ async fn serve(
     owner.diagnostics.record_startup_step("startup_total", launching.elapsed());
     replies.send(Json::Object(ready));
     warm_package_runtimes(&owner.context.store, &owner.context.bundled);
+    warm_bundled_content(&owner.context.bundled);
 
     let display_reads = {
         let written = replies.clone();

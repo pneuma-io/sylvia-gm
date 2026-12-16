@@ -44,6 +44,8 @@
     // A Plan file carries the Plan's packages; a No Ruleset Plan has none, so it isn't exported yet.
     $('export-campaign-plan-btn').hidden =
       !plan?.content_sha256 || (plan.ruleset == null && plan.campaign_setting == null);
+    // Saved-Plan tools sit behind More, out of a new player's way.
+    $('construction-plan-more').hidden = $('delete-reusable-plan-btn').hidden && $('export-campaign-plan-btn').hidden;
     const player = (state.campaignPartyOptions?.player_archetypes || []).find(
       (/** @type {JsonRecord} */ item) => item.id === $('rift-archetype').value,
     );
@@ -775,11 +777,36 @@
           Boolean(state.constructionContributions[section.dataset.stepId])),
     );
   }
-  function activeConstructionStepIds() {
-    return constructionSections().map((section) => section.dataset.stepId);
+  // Steps a player confirms together share a page. Each is still its own saved answer, in order.
+  /** @type {Record<string, string>} */
+  const CONSTRUCTION_PAGE_KEYS = {
+    ruleset: 'rules',
+    setting: 'rules',
+    plan: 'adventure',
+    name: 'adventure',
+    boundaries_preferences: 'preferences',
+    specific_requests: 'preferences',
+  };
+  /** The active steps' sections, grouped into pages of neighbouring steps with the same page key. */
+  function constructionPages() {
+    /** @type {HTMLElement[][]} */
+    const pages = [];
+    let previousKey = '';
+    for (const section of constructionSections()) {
+      const stepId = section.dataset.stepId || '';
+      const key = CONSTRUCTION_PAGE_KEYS[stepId] || stepId;
+      if (pages.length && key === previousKey) pages[pages.length - 1].push(section);
+      else pages.push([section]);
+      previousKey = key;
+    }
+    return pages;
+  }
+  /** @param {number} [page] */
+  function constructionPageStepIds(page = state.constructionStep) {
+    return (constructionPages()[page] || []).map((section) => section.dataset.stepId || '');
   }
   function currentConstructionStepId() {
-    return activeConstructionStepIds()[state.constructionStep] || 'ruleset';
+    return constructionPageStepIds()[0] || 'ruleset';
   }
   function constructionReviewText() {
     const companionCount = $('rift-companions').querySelectorAll('input[type="checkbox"]:checked').length;
@@ -810,43 +837,45 @@
       .map((line) => `<div>${escapeHtml(line)}</div>`)
       .join('');
   }
-  /** @param {number} step */
-  function showConstructionStep(step) {
+  /** @param {number} page */
+  function showConstructionStep(page) {
     applyNoRulesetPartyMode();
-    const sections = constructionSections();
+    const pages = constructionPages();
     $('construction-panel')
       .querySelectorAll('[data-construction-step]')
       .forEach((/** @type {HTMLElement} */ section) => {
         section.hidden = true;
       });
-    state.constructionStep = Math.max(0, Math.min(step, sections.length - 1));
-    sections[state.constructionStep].hidden = false;
-    $('construction-progress').textContent = `Step ${state.constructionStep + 1} of ${sections.length}`;
+    state.constructionStep = Math.max(0, Math.min(page, pages.length - 1));
+    const shown = pages[state.constructionStep];
+    shown.forEach((section) => {
+      section.hidden = false;
+    });
+    const last = state.constructionStep === pages.length - 1;
+    $('construction-progress').textContent = `Step ${state.constructionStep + 1} of ${pages.length}`;
     $('construction-back-btn').hidden = state.constructionStep === 0;
     $('construction-back-btn').disabled = false;
-    $('construction-next-btn').hidden = state.constructionStep === sections.length - 1;
+    $('construction-next-btn').hidden = last;
     // A party restriction belongs to that step, not to the earlier choices that repair it.
     $('construction-next-btn').disabled = false;
-    $('begin-construction-btn').hidden = state.constructionStep !== sections.length - 1;
-    if (state.constructionStep === sections.length - 1) {
+    $('begin-construction-btn').hidden = !last;
+    if (last) {
       $('construction-review').innerHTML = constructionReviewText();
       $('save-reusable-plan-btn').hidden = !canSaveReusablePlan();
     }
     updateCampaignPartyActionAvailability();
     // The one-prompt box shows on a new No Ruleset Interview's first step.
     updateOnePromptStart();
-    const focusable = sections[state.constructionStep].querySelector(
-      'select:not([hidden]), input:not([hidden]), textarea:not([hidden])',
-    );
+    const focusable = shown[0].querySelector('select:not([hidden]), input:not([hidden]), textarea:not([hidden])');
     if (focusable) focusable.focus();
   }
-  /** @param {string} stepId */
+  /** Show the page that holds `stepId`. @param {string} stepId */
   function showConstructionStepId(stepId) {
-    const index = activeConstructionStepIds().indexOf(stepId);
+    const index = constructionPages().findIndex((page) => page.some((section) => section.dataset.stepId === stepId));
     showConstructionStep(index >= 0 ? index : 0);
   }
-  function constructionStepIsValid() {
-    const stepId = currentConstructionStepId();
+  /** @param {string} [stepId] */
+  function constructionStepIsValid(stepId = currentConstructionStepId()) {
     if (stepId === 'plan' && !$('construction-template').value) {
       setInlineStatus('Choose a Campaign Plan before continuing.', 'construction');
       return false;
@@ -1041,9 +1070,8 @@
     if (contribution) renderContribution(stepId, contribution);
     return contribution;
   }
-  /** @returns {{ visible: string, value: any }} */
-  function constructionStepAnswer() {
-    const stepId = currentConstructionStepId();
+  /** @param {string} [stepId] @returns {{ visible: string, value: any }} */
+  function constructionStepAnswer(stepId = currentConstructionStepId()) {
     if (stepId === 'ruleset') {
       const selected = $('construction-package').selectedOptions[0];
       return {
@@ -1128,37 +1156,49 @@
       value: { no_additional_requests: noRequests, requests },
     };
   }
+  /** @type {Record<string, string>} */
+  const CONSTRUCTION_STEP_NAMES = {
+    ruleset: 'Ruleset',
+    setting: 'Setting',
+    plan: 'Adventure',
+    ruleset_contribution: 'Ruleset questions',
+    setting_contribution: 'Setting questions',
+    plan_contribution: 'Adventure questions',
+    name: 'Name',
+    participants: 'Party',
+    boundaries_preferences: 'Boundaries and preferences',
+    specific_requests: 'Requests',
+  };
+  // Continue saves the page's answers in step order. An unchanged answer is saved again only when
+  // an earlier answer on the page changed, because the owner detaches the answers after a change.
   async function advanceConstructionInterview() {
     if ($('construction-next-btn').disabled) return;
-    if (!constructionStepIsValid()) return;
-    const currentStep = currentConstructionStepId();
-    const captured = constructionStepAnswer();
-    if (
-      currentStep === 'specific_requests' &&
-      $('construction-package').value &&
-      !captured.value.no_additional_requests
-    ) {
-      await startCreationSubflow('campaign_customization', captured.visible);
+    const pageSteps = constructionPageStepIds().filter((stepId) => stepId !== 'review');
+    if (!pageSteps.length || !pageSteps.every((stepId) => constructionStepIsValid(stepId))) return;
+    const answers = pageSteps.map((stepId) => ({ stepId, captured: constructionStepAnswer(stepId) }));
+    const firstChanged = answers.findIndex(({ stepId, captured }) => {
+      const previous = state.constructionAnswers[stepId];
+      return !previous || JSON.stringify(previous.value) !== JSON.stringify(captured.value);
+    });
+    if (firstChanged < 0) {
+      const nextPage = constructionPageStepIds(state.constructionStep + 1);
+      await navigateConstructionInterview(nextPage[0] || 'review');
       return;
     }
-    const previous = state.constructionAnswers[currentStep];
-    if (previous && JSON.stringify(previous.value) === JSON.stringify(captured.value)) {
-      const activeSteps = activeConstructionStepIds();
-      const nextKnown = activeSteps[activeSteps.indexOf(currentStep) + 1];
-      await navigateConstructionInterview(nextKnown || 'review');
-      return;
-    }
-    const currentStepIndex = constructionStepIds.indexOf(currentStep);
+    const toSave = answers.slice(firstChanged);
+    const firstStep = toSave[0].stepId;
+    const firstStepIndex = constructionStepIds.indexOf(firstStep);
     const affectedSteps = constructionStepIds
-      .slice(currentStepIndex + 1)
-      .filter((stepId) => state.constructionAnswers[stepId]);
+      .slice(firstStepIndex + 1)
+      .filter((stepId) => state.constructionAnswers[stepId] && !pageSteps.includes(stepId));
     if (
-      previous &&
+      state.constructionAnswers[firstStep] &&
       affectedSteps.length &&
       !(await askInApp({
         message:
-          `Changing this answer will detach saved downstream work for: ${affectedSteps.join(', ')}. ` +
-          'Builder chats and reusable artifacts will be kept. Continue?',
+          'Changing this answer clears your later answers for: ' +
+          `${affectedSteps.map((stepId) => CONSTRUCTION_STEP_NAMES[stepId] || stepId).join(', ')}. ` +
+          'Builder chats and saved characters are kept. Continue?',
         confirmLabel: 'Continue',
       }))
     )
@@ -1178,45 +1218,61 @@
       state.activeSessionId === sessionId &&
       state.constructionPanelGeneration === generation;
     $('construction-next-btn').disabled = true;
-    setInlineStatus('Saving answer…', 'construction');
+    setInlineStatus('Saving…', 'construction');
     $('construction-back-btn').disabled = true;
     try {
-      const result = await state.bridge.advance_guided_campaign_draft({
-        operation_id: `guided-answer-${crypto.randomUUID()}`,
-        campaign_id: campaignId,
-        builder_session_id: sessionId,
-        expected_construction_revision: state.constructionRevision,
-        current_step: currentStep,
-        visible_answer: captured.visible,
-        answer: captured.value,
-      });
-      if (!stillSelected()) return;
-      state.constructionRevision = result.construction_revision;
-      constructionStepIds.slice(currentStepIndex + 1).forEach((stepId) => {
-        delete state.constructionAnswers[stepId];
-        if (stepId.endsWith('_contribution')) delete state.constructionContributions[stepId];
-      });
-      state.constructionAnswers[currentStep] = captured;
-      if (currentStep === 'ruleset') renderSidebarState();
-      if (currentStep === 'participants') {
-        clearPendingPartySelection(localStorage, campaignId, sessionId);
-      }
-      await loadContribution(result.current_step);
-      if (!stillSelected()) return;
-      if (currentStep.endsWith('_contribution') && contributionNeedsAdaptive(currentStep, captured)) {
-        await startCreationSubflow('adaptive_interpretation', captured.visible, result.answer_message_id);
-        return;
-      }
-      showConstructionStepId(result.current_step);
-      setInlineStatus('Campaign Draft saved', 'construction');
-      if (currentStep === 'name') {
-        await refreshCampaignIndex();
-        if (!stillSelected()) return;
-        const renamed = selectedIndexEntry();
-        if (renamed) {
-          $('session-title').textContent = renamed.display_name || 'Campaign';
+      let nextStep = '';
+      for (const [index, { stepId: currentStep, captured }] of toSave.entries()) {
+        if (
+          currentStep === 'specific_requests' &&
+          $('construction-package').value &&
+          !captured.value.no_additional_requests
+        ) {
+          await startCreationSubflow('campaign_customization', captured.visible);
+          return;
         }
+        const result = await state.bridge.advance_guided_campaign_draft({
+          operation_id: `guided-answer-${crypto.randomUUID()}`,
+          campaign_id: campaignId,
+          builder_session_id: sessionId,
+          expected_construction_revision: state.constructionRevision,
+          current_step: currentStep,
+          visible_answer: captured.visible,
+          answer: captured.value,
+        });
+        if (!stillSelected()) return;
+        state.constructionRevision = result.construction_revision;
+        const currentStepIndex = constructionStepIds.indexOf(currentStep);
+        constructionStepIds.slice(currentStepIndex + 1).forEach((stepId) => {
+          delete state.constructionAnswers[stepId];
+          if (stepId.endsWith('_contribution')) delete state.constructionContributions[stepId];
+        });
+        state.constructionAnswers[currentStep] = captured;
+        if (currentStep === 'ruleset' || currentStep === 'setting') renderSidebarState();
+        if (currentStep === 'participants') {
+          clearPendingPartySelection(localStorage, campaignId, sessionId);
+        }
+        await loadContribution(result.current_step);
+        if (!stillSelected()) return;
+        if (currentStep.endsWith('_contribution') && contributionNeedsAdaptive(currentStep, captured)) {
+          await startCreationSubflow('adaptive_interpretation', captured.visible, result.answer_message_id);
+          return;
+        }
+        nextStep = result.current_step;
+        if (currentStep === 'name') {
+          await refreshCampaignIndex();
+          if (!stillSelected()) return;
+          const renamed = selectedIndexEntry();
+          if (renamed) {
+            $('session-title').textContent = renamed.display_name || 'Campaign';
+          }
+        }
+        // The owner may ask a question the page didn't show, such as a chosen Plan's own questions.
+        const expected = toSave[index + 1]?.stepId;
+        if (expected && nextStep !== expected) break;
       }
+      showConstructionStepId(nextStep);
+      setInlineStatus('Saved', 'construction');
     } catch (e) {
       if (!stillSelected()) return;
       setInlineStatus(friendlyCommandError('Answer could not be saved', e), 'construction');
@@ -1412,7 +1468,7 @@
   }
   async function retreatConstructionInterview() {
     if (state.constructionStep > 0) {
-      await navigateConstructionInterview(activeConstructionStepIds()[state.constructionStep - 1]);
+      await navigateConstructionInterview(constructionPageStepIds(state.constructionStep - 1)[0]);
     }
   }
   // Cursor movement preserves answers; saving a changed answer owns downstream invalidation.
@@ -1434,7 +1490,7 @@
       state.constructionPanelGeneration === generation;
     $('construction-back-btn').disabled = true;
     $('construction-next-btn').disabled = true;
-    setInlineStatus('Saving Interview position…', 'construction');
+    setInlineStatus('Saving…', 'construction');
     try {
       const result = await state.bridge.navigate_guided_campaign_draft({
         operation_id: `guided-navigation-${crypto.randomUUID()}`,
@@ -1446,7 +1502,7 @@
       if (!stillSelected()) return;
       state.constructionRevision = result.construction_revision;
       showConstructionStepId(result.current_step);
-      setInlineStatus('Campaign Interview saved', 'construction');
+      setInlineStatus('Saved', 'construction');
     } catch (e) {
       if (stillSelected()) {
         setInlineStatus(friendlyCommandError('Could not change Interview step', e), 'construction');
@@ -1922,7 +1978,12 @@
               `<option value="${escapeHtml(item.selection_id)}">${escapeHtml(rulesetPackageName(item.id, item.title))}</option>`,
           )
           .join('');
-      if (requestedRuleset) select.value = requestedRuleset.selection_id;
+      // A new Interview starts on the first Ruleset that has adventures to play; No Ruleset stays one choice away.
+      const playable = rulesets.find(
+        (/** @type {JsonRecord} */ item) =>
+          resolveCampaignCreationOptions(state.campaignCreationCatalog, item.selection_id).plans.length > 0,
+      );
+      select.value = (requestedRuleset || playable)?.selection_id || '';
       updateConstructionCompatibility();
       if (requestedSetting) {
         $('construction-setting').value = requestedSetting.id;

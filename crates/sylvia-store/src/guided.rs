@@ -6,7 +6,6 @@ use crate::error::{StoreError, StoreResult};
 use crate::json_text::object;
 use crate::rows::{named_rows, parse, Named};
 use crate::sessions::{append_message, insert_session, read_messages, read_session};
-use rusqlite::Connection;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignRecord, GuidedCampaignDraft, LifecycleState, WriterRole};
@@ -128,15 +127,12 @@ impl AuthorityStore {
                  construction_operation_id) VALUES (?, 0, NULL, NULL, NULL, NULL, NULL)",
                 [&campaign.campaign_id],
             )?;
-            verify_written(connection)?;
+            // This write adds a campaign and its Interview session and no package record, so the
+            // package records, verified at their own writes, need no second pass here: that pass
+            // grows with every installed package and held up New Campaign by seconds.
+            crate::stored::verify_stored_authority(connection)?;
             Ok(draft.clone())
         })
     }
 }
 
-/// The stored-content and package verifiers, run inside the write transaction before it
-/// commits.
-fn verify_written(connection: &Connection) -> StoreResult<()> {
-    crate::stored::verify_stored_authority(connection)?;
-    crate::packages::verify_package_authority(connection)
-}
