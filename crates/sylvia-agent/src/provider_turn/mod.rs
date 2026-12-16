@@ -7,6 +7,7 @@
 //!   `stream_provider_round`).
 //! - [`tool_checks`]: the tool batch's checks, refusals and settled results.
 //! - [`tool_batch`]: one round's tool batch, admitted and run.
+//! - [`later_call`]: whether a later state-changing call of one reply may run.
 //! - [`beats`]: the response shown to the player as it is played.
 //! - [`shown_words`]: the words beside a reply's calls, and whether they may be shown.
 //!
@@ -16,6 +17,7 @@
 pub mod actor;
 pub mod beats;
 pub mod decisions;
+pub mod later_call;
 pub mod loader;
 pub mod mistakes;
 pub mod narration;
