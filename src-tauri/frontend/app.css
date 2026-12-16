@@ -3703,16 +3703,20 @@ html[data-host-platform='linux']
   padding: 2px 6px;
   font-size: 0.62rem;
 }
+/* Asleep after a rest: a calm state, not an injury. */
+.panel-condition[data-condition-rest] {
+  background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  color: var(--text-dim);
+}
+/* Carried items are a list to read, not controls: no frames that look pressable. */
 .panel-inventory-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 2px 14px;
   margin-top: 3px;
 }
 .panel-inventory-item {
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  padding: 3px 7px;
+  padding: 1px 0;
   color: var(--text-dim);
   font-size: 0.68rem;
 }
@@ -9037,13 +9041,10 @@ dialog.app-dialog .tutorial-entry {
 .panel-inventory-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 2px 14px;
 }
 .panel-inventory-item {
-  padding: 3px 8px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  background: var(--bg-primary);
+  padding: 1px 0;
   font-size: 12px;
 }
 
@@ -9405,10 +9406,7 @@ dialog.app-dialog .tutorial-entry {
   order: 1;
   min-width: 0;
   max-width: 100%;
-  padding: 4px 9px;
-  border: 1px solid var(--inv-edge);
-  border-radius: 7px;
-  background: linear-gradient(180deg, var(--bg-card-hover), var(--bg-card));
+  padding: 2px 0;
   color: var(--text-narration);
   font-size: 12.5px;
   line-height: 1.25;
@@ -9426,8 +9424,6 @@ dialog.app-dialog .tutorial-entry {
 }
 :root[data-panel-look='fantasy'] #ruleset-panels .panel-inventory-item[data-inventory-held] {
   order: -1;
-  border-color: color-mix(in srgb, var(--look-accent) 60%, transparent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--look-accent) 14%, var(--bg-card)), var(--bg-card));
   color: var(--text-bright);
 }
 :root[data-panel-look='fantasy'] #ruleset-panels .panel-inventory-item[data-inventory-held]::after {
@@ -9466,10 +9462,7 @@ dialog.app-dialog .tutorial-entry {
 :root[data-panel-look='fantasy'] #ruleset-panels .panel-inventory-item[data-inventory-counted] {
   order: 3;
   gap: 7px;
-  padding: 2px 11px 2px 3px;
-  border-color: color-mix(in srgb, var(--look-accent) 40%, transparent);
-  border-radius: 999px;
-  background: var(--inv-gold-soft);
+  padding: 2px 0;
   color: color-mix(in srgb, var(--look-accent) 35%, var(--text-bright));
   font: 700 13px var(--font-number);
   letter-spacing: 0.03em;
@@ -11925,6 +11918,62 @@ dialog.app-dialog .tutorial-entry {
   display: grid;
   justify-items: end;
   gap: 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+/* A prepared spell the GM casts on request: a button that starts the message, marked as such. */
+.grim-asks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.grim-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  text-align: left;
+  border: 1px dashed var(--border-color);
+  border-left: 3px solid var(--look-spell-edge);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.grim-ask:hover {
+  border-color: var(--border-accent);
+  border-left-color: var(--look-spell-edge);
+  background: var(--bg-card);
+}
+.grim-ask:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.grim-spell-main small.grim-spell-summary {
+  color: var(--text-dim);
+  line-height: 1.35;
+}
+.grim-ask-chip {
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.grim-proficiencies {
+  display: grid;
+  gap: 5px;
+}
+.grim-proficiency {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.grim-proficiency small {
   color: var(--text-muted);
   font-size: 11px;
 }
