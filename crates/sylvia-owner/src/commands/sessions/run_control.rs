@@ -543,7 +543,9 @@ fn compact_between_turns(
                 ) => error.category().as_str().to_owned(),
                 _ => "local".to_owned(),
             };
-            warn(&format!("Compaction between turns did not finish ({reason}); the next request compacts if it must."));
+            warn(&format!(
+                "Compaction between turns did not finish ({reason}); the next request compacts if it must."
+            ));
         }
     });
 }

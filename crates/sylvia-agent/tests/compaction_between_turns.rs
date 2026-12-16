@@ -135,7 +135,10 @@ impl Provider for Pieces {
         let call = self.calls.fetch_add(1, Ordering::SeqCst);
         if call == 0 {
             return Box::pin(async {
-                Ok(ProviderResponse { content: Some("The party rested at the inn.".into()), ..Default::default() })
+                Ok(ProviderResponse {
+                    content: Some("The party rested at the inn.".into()),
+                    ..Default::default()
+                })
             });
         }
         let second = self.second.lock().unwrap().take();
@@ -163,7 +166,8 @@ fn conversation(exchanges: usize) -> CompactMessages {
         messages.push(json!({"role": "user", "content": format!("I walk on. {index}")}));
         messages.push(json!({"role": "assistant", "content": words}));
     }
-    let messages: Vec<JsonMap> = messages.into_iter().map(|message| message.as_object().cloned().unwrap()).collect();
+    let messages: Vec<JsonMap> =
+        messages.into_iter().map(|message| message.as_object().cloned().unwrap()).collect();
     Arc::new(move |_input| {
         let messages = messages.clone();
         Box::pin(async move { Ok(messages) })

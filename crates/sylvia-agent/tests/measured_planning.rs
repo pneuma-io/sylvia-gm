@@ -166,7 +166,12 @@ fn a_runtime_count_calibrates_plans_but_not_the_shared_estimate() {
     assert!((0.74..0.76).contains(&measured), "{measured}");
     assert_eq!(hook.estimate_size(400, Some(&server.model)), small);
     let after = context.budget_terms(&messages, None, &JsonMap::new()).unwrap();
-    assert!(after.history_tokens < before.history_tokens, "{} >= {}", after.history_tokens, before.history_tokens);
+    assert!(
+        after.history_tokens < before.history_tokens,
+        "{} >= {}",
+        after.history_tokens,
+        before.history_tokens
+    );
 }
 
 #[tokio::test]

@@ -158,9 +158,10 @@ impl CampaignSessionLoop {
             {
                 return Ok(false);
             }
-            state
-                .maintenance
-                .insert(session_id.to_owned(), Maintenance { control: Arc::clone(&control), finished: receiver });
+            state.maintenance.insert(
+                session_id.to_owned(),
+                Maintenance { control: Arc::clone(&control), finished: receiver },
+            );
         }
         // Declared before the session work, so the session is let go before new work is told.
         let _guard = MaintenanceGuard { state: &self.state, session_id: session_id.to_owned(), finished };
