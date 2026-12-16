@@ -74,8 +74,7 @@ function setup({ queueing = false } = {}) {
   ];
   const sheet = projection.surfaces.find((/** @type {any} */ surface) => surface.renderer === 'unit_list');
   sheet.data.entities.hero.resources = { ...(sheet.data.entities.hero.resources || {}), spell_slot_1: 2 };
-  const combat = projection.surfaces.find((/** @type {any} */ surface) => surface.renderer === 'encounter').data
-    .combat;
+  const combat = projection.surfaces.find((/** @type {any} */ surface) => surface.renderer === 'encounter').data.combat;
   Object.assign(api.state, {
     activeCampaignId: projection.campaign_id,
     activeSessionId: 'gm',
@@ -83,7 +82,15 @@ function setup({ queueing = false } = {}) {
     panelProjection: projection,
   });
   if (queueing) api.state.bridge = { compose_action_sequence() {}, action_sequence() {} };
-  return { api, context, projection, map, sheet, combat, cast: map.actions.find((/** @type {any} */ a) => a.id === 'cast') };
+  return {
+    api,
+    context,
+    projection,
+    map,
+    sheet,
+    combat,
+    cast: map.actions.find((/** @type {any} */ a) => a.id === 'cast'),
+  };
 }
 
 test('the acting character starts on the player’s creature whose turn it is, with no token click', () => {
@@ -103,7 +110,11 @@ test('on an enemy’s turn the map keeps no other default, and the next player t
 
 test('a choice of actor lasts for its turn, then the turn’s creature acts again', () => {
   const { api, map, combat } = setup();
-  map.data.entities.push({ ...map.data.entities.find((/** @type {any} */ e) => e.id === 'hero'), id: 'ally', actor_ref: 'ally' });
+  map.data.entities.push({
+    ...map.data.entities.find((/** @type {any} */ e) => e.id === 'hero'),
+    id: 'ally',
+    actor_ref: 'ally',
+  });
   api.state.panelProjection.player_control.actors.push({ id: 'ally', name: 'Ally' });
   Object.assign(api.tacticalSelection(map), api.tacticalActorChoice(map, 'ally'));
   assert.equal(api.tacticalSelection(map).actor, 'ally');
@@ -127,7 +138,9 @@ test('Character panel spell cards are ready on the caster’s turn, without the 
   const { api, sheet, map } = setup();
   api.state.tacticalSelections[map.id] = { map_revision: map.data.map_revision, actor: null, actor_turn: '"chosen"' };
   const html = api.panelMarkup(sheet);
-  const cards = [...html.matchAll(/<button type="button" class="grim-spell([^"]*)"[^>]*data-grimoire-spell="([^"]+)"[^>]*>/g)];
+  const cards = [
+    ...html.matchAll(/<button type="button" class="grim-spell([^"]*)"[^>]*data-grimoire-spell="([^"]+)"[^>]*>/g),
+  ];
   assert.deepEqual(
     cards.map((match) => [match[2], match[1].includes('is-off'), /aria-disabled/.test(match[0])]),
     [
@@ -173,7 +186,10 @@ test('with a target picked, a spell card takes the rules check’s refusal as it
 test('Queue follows the rules check, with its reason, unless an earlier queued step changes what it checks', () => {
   const { api, map, cast } = setup({ queueing: true });
   Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
-  api.state.tacticalViews[map.id] = { previewActionId: 'cast', castChoice: { spell: 'vicious_mockery', slot: 'cantrip' } };
+  api.state.tacticalViews[map.id] = {
+    previewActionId: 'cast',
+    castChoice: { spell: 'vicious_mockery', slot: 'cantrip' },
+  };
   const key = api.panelActionCheckKey(map, cast);
   assert.equal(api.panelActionBlockedReason(map, cast), '');
   api.state.panelActionChecks.set(key, {
@@ -219,7 +235,9 @@ test('a panel read begun before a newer one never replaces it, even when it answ
   await settled;
   // ... then the poll draws its earlier read.
   const busy = JSON.parse(JSON.stringify(projection));
-  busy.surfaces.forEach((/** @type {any} */ surface) => (surface.actions || []).forEach((/** @type {any} */ a) => (a.available = false)));
+  busy.surfaces.forEach((/** @type {any} */ surface) =>
+    (surface.actions || []).forEach((/** @type {any} */ a) => (a.available = false)),
+  );
   answers[0](busy);
   await api.renderRulesetPanels(projection.campaign_id, false, null, early);
   assert.equal(context.drawn.length, 1);

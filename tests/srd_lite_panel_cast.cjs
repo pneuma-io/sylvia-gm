@@ -1,7 +1,7 @@
 // Casting from the panels in a real SRD Lite fight: real rendered UI, the Rust host and owner, and a
 // stand-in model whose call markers make the GM start the fight and end the wolf's turns. The
 // browser session crates/sylvia-compare/browser/srd-lite-panel-cast.session.json starts the
-// campaign (Rift Awakening: Neri Vale, a level-1 Bard) and names it and Neri here.
+// campaign (Rift Awakening: Neri Vale, a level-1 Bard) and names it here.
 //
 // On Neri's turn, with no token click: a Character panel spell card readies Vicious Mockery, a
 // click on the wolf targets it, Queue and Execute resolve the cast. The spent action then turns the
@@ -15,7 +15,8 @@ const { chromium } = require('playwright');
 
 const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
 const campaignId = process.env.SYLVIA_TEST_CAMPAIGN_ID;
-const neri = process.env.SYLVIA_TEST_PLAYER_ID;
+/** Neri's id, read from the panels once the campaign is open. */
+let neri = '';
 const shots = process.env.SYLVIA_WEBUI_QA_OUTPUT;
 const WOLF = 'rift-wolf';
 
@@ -53,7 +54,7 @@ const body = (/** @type {string} */ id, /** @type {number[]} */ position) => ({
     plane: 'material',
     lighting: 'bright',
     creature_type: id === WOLF ? 'beast' : 'humanoid',
-    player: { label: id, kind: 'creature' },
+    player: { label: id === WOLF ? 'Rift Wolf' : 'Neri Vale', kind: 'creature' },
   },
 });
 const fightMarker = () =>
@@ -165,10 +166,19 @@ test('a spell cast from the Character panel, then a melee attack from the map, o
     await page.locator(`#home-recent [data-home-campaign-id="${campaignId}"]`).click();
     await page.locator('#home-view').waitFor({ state: 'hidden' });
     await page.locator('#player-input').waitFor({ state: 'visible' });
+    await page.locator('[data-view-mode="balanced"]').click();
     await settled(page);
+    const panels = (await command(page, 'campaign_panels', { campaign_id: campaignId })).result;
+    neri = panels?.player_control?.focused_actor_id || panels?.player_control?.actors?.[0]?.id || '';
+    assert.ok(neri, 'the player controls Neri');
 
     await say(page, `I ready myself as the wolf steps out of the rift. ${wolfMarker} ${fightMarker()}`);
     await neriTurn(page);
+    if (shots) {
+      fs.mkdirSync(shots, { recursive: true });
+      const panels = await command(page, 'campaign_panels', { campaign_id: campaignId });
+      fs.writeFileSync(path.join(shots, 'panels.json'), JSON.stringify(panels.result, null, 1));
+    }
     await shot(page, '1-neri-turn');
 
     // The map acts as Neri at once, and the Character panel's cards are ready.
@@ -210,8 +220,7 @@ test('a spell cast from the Character panel, then a melee attack from the map, o
           headers: { 'Content-Type': 'application/json', 'X-Sylvia-WebUI': '1' },
           body: JSON.stringify({ id: 'poll', method: 'campaign_panels', params: { campaign_id: campaignId } }),
         });
-        const combat = (await response.json()).result?.surfaces?.find((s) => s.renderer === 'encounter')?.data
-          ?.combat;
+        const combat = (await response.json()).result?.surfaces?.find((s) => s.renderer === 'encounter')?.data?.combat;
         return combat && combat.action_available === false;
       },
       { campaignId },
@@ -252,29 +261,32 @@ test('a spell cast from the Character panel, then a melee attack from the map, o
     });
     await shot(page, '5-melee-ready');
     await queue.click();
-    if (await execute.count()) {
-      await page.waitForFunction(() => {
-        const button = document.querySelector('[data-sequence-execute]');
-        return button && !button.disabled;
-      });
-      await execute.click();
-    }
+    // A cast queued behind the attack is allowed in (the check can't see what the attack will
+    // spend); Execute runs the attack, refuses the cast and says why in the queue.
+    await page.locator('.grim-spell[data-grimoire-spell="vicious_mockery"]').click();
+    await page.waitForFunction(() => {
+      const button = document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
+      return button && !button.disabled && /cast/i.test(button.textContent || '');
+    });
+    await queue.click();
+    await page.waitForFunction(() => document.querySelectorAll('.action-sequence .sequence-step').length >= 2);
+    await shot(page, '6-two-queued');
+    await page.waitForFunction(() => {
+      const button = document.querySelector('[data-sequence-execute]');
+      return button && !button.disabled;
+    });
+    await page.locator('[data-sequence-execute]').click();
     await page.waitForFunction(
-      async ({ campaignId }) => {
-        const response = await fetch('/api/command', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Sylvia-WebUI': '1' },
-          body: JSON.stringify({ id: 'poll', method: 'campaign_panels', params: { campaign_id: campaignId } }),
-        });
-        const combat = (await response.json()).result?.surfaces?.find((s) => s.renderer === 'encounter')?.data
-          ?.combat;
-        return combat && combat.action_available === false;
-      },
-      { campaignId },
-      { timeout: 120000, polling: 1000 },
+      () => /action/i.test(document.querySelector('.action-sequence .sequence-issue')?.textContent || ''),
+      null,
+      { timeout: 120000 },
     );
     await settled(page);
-    await shot(page, '6-melee-resolved');
+    const after = await combat(page);
+    assert.equal(after.action_available, false, 'the attack spent the action');
+    await page.locator('.action-sequence .sequence-issue summary').first().click();
+    assert.match(await page.locator('.action-sequence .sequence-issue').first().innerText(), /action/i);
+    await shot(page, '7-refusal-shown');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

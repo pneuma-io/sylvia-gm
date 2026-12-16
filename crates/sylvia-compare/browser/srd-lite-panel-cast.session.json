@@ -204,41 +204,6 @@
    "timeout_s": 600
   },
   {
-   "http": {
-    "method": "POST",
-    "path": "/api/command",
-    "headers": [
-     [
-      "Origin",
-      "${origin}"
-     ],
-     [
-      "X-Sylvia-WebUI",
-      "1"
-     ],
-     [
-      "Content-Type",
-      "application/json"
-     ],
-     [
-      "Cookie",
-      "${cookie}"
-     ]
-    ],
-    "json": {
-     "id": "c-snap",
-     "method": "snapshot",
-     "params": {
-      "campaign_id": "${campaign_id}"
-     }
-    }
-   },
-   "save": {
-    "player_id": "/json/result/participants/0/participant_id"
-   },
-   "timeout_s": 600
-  },
-  {
    "id": "browser",
    "run": {
     "argv": [
@@ -249,7 +214,6 @@
     "env": {
      "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
      "SYLVIA_TEST_CAMPAIGN_ID": "${campaign_id}",
-     "SYLVIA_TEST_PLAYER_ID": "${player_id}",
      "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots"
     }
    },

@@ -536,6 +536,15 @@
     }
     return Array.from(choices.values());
   }
+  /** The current fight turn's key and creature, or null outside a fight. */
+  function fightTurn() {
+    const combat = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ surface) => surface.renderer === 'encounter',
+    )?.data?.combat;
+    if (!combat?.encounter_active) return null;
+    const actor = combat.current_actor || combat.active_actor || null;
+    return { key: JSON.stringify(['turn', combat.round ?? null, actor]), actor };
+  }
   // One campaign/Ruleset inspection context survives panel placement, never stale roster identity.
   function characterInspection() {
     const campaignId = state.panelProjection?.campaign_id || state.activeCampaignId;
@@ -565,6 +574,15 @@
         unavailableId: null,
         expanded: [],
       };
+    }
+    // In a fight the panel opens on the player's creature whose turn begins; a choice lasts for the turn.
+    const turn = fightTurn();
+    if (turn && inspection.turn !== turn.key && choices.length) {
+      inspection.turn = turn.key;
+      if (turn.actor && playerControlsActor(turn.actor) && choices.some((item) => item.id === turn.actor)) {
+        inspection.id = turn.actor;
+        inspection.unavailableId = null;
+      }
     }
     if (inspection.id && !choices.some((item) => item.id === inspection.id)) {
       inspection.unavailableId = inspection.id;
