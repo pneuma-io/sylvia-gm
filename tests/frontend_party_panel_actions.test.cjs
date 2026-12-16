@@ -47,7 +47,7 @@ function harness(playerControl, surface = partySurface()) {
   const button = element();
   button.dataset.panelActionId = 'act';
   button.dataset.panelActorId = 'bravo';
-  button.closest = () => ({ dataset: { panelId: surface.id } });
+  button.closest = (selector) => selector === '[data-panel-id]' ? { dataset: { panelId: surface.id } } : null;
   const panel = element(), scroll = element(), actorSelect = element(), targetSelect = element();
   const previewHost = element(), previewOverlay = element();
   panel.dataset.panelId = surface.id;

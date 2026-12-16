@@ -7175,6 +7175,15 @@ html[data-host-platform='linux']
   border-radius: 7px;
   background: var(--bg-card);
 }
+.sequence-dropped {
+  margin: 0 0 6px;
+  padding: 6px 9px;
+  border-left: 3px solid var(--accent-red-bright);
+  border-radius: 4px;
+  background: var(--bg-secondary);
+  color: var(--text-bright);
+  font-size: 0.8rem;
+}
 .map-commit-strip span {
   min-width: 0;
 }

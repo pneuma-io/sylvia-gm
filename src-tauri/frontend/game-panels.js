@@ -1308,6 +1308,31 @@
       /** @type {HTMLElement} */ (why).hidden = !reason || reason === shared;
     }
   }
+  // The reason the map strip shows beside an off Queue or Commit. While the action's check is on its
+  // way the preview card says so, and the strip waits for the answer rather than add a line meanwhile.
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
+  function stripReason(surface, action) {
+    const reason = panelActionBlockedReason(surface, action);
+    const check = state.panelActionChecks.get(panelActionCheckKey(surface, action));
+    return (!check || check.pending) && /^Checking/.test(reason) ? '' : reason;
+  }
+  // The map strip says why its Queue or Commit is off beside it, also when a check answers after the draw.
+  /** @param {Element} strip @param {string} reason */
+  function showStripReason(strip, reason) {
+    const text = strip.querySelector(':scope > span');
+    let why = strip.querySelector('.map-commit-reason');
+    const detail = text?.querySelector('small:not(.map-commit-reason)')?.textContent || '';
+    if (!text || !reason || reason === detail) {
+      why?.remove();
+      return;
+    }
+    if (!why) {
+      why = document.createElement('small');
+      why.className = 'map-commit-reason';
+      text.append(why);
+    }
+    why.textContent = reason;
+  }
   /** @param {JsonRecord | null} projection @param {PanelElement} container */
   async function refreshPanelActionChecks(projection, container) {
     if (!projection || !state.bridge?.player_action_availability || selectedSessionIsWorking()) return;
@@ -1341,6 +1366,8 @@
         button.disabled = Boolean(reason);
         button.title = reason;
         button.setAttribute('aria-description', reason);
+        const strip = button.closest('.map-commit-strip');
+        if (strip) showStripReason(strip, stripReason(surface, action));
         // Show only a current owner-derived price; keep native no-confirmation policy unchanged.
         if (surface.renderer === 'unit_list' && actionBindsActor(action)) {
           const baseLabel = button.dataset.priceBaseLabel || button.textContent;
@@ -2357,7 +2384,7 @@
           : tacticalSelectionGuidance(surface, selectedAction) || 'Review the preview before committing.'
         : '';
     // An off Queue or Commit button carries its reason in the strip itself, beside the button.
-    const commitReason = mapSurface && selectedAction ? panelActionBlockedReason(surface, selectedAction) : '';
+    const commitReason = mapSurface && selectedAction ? stripReason(surface, selectedAction) : '';
     const commit =
       mapSurface && selectedAction
         ? `<div class="map-commit-strip">` +

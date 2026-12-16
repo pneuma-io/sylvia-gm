@@ -25,8 +25,10 @@ function harness(){
     compose_action_sequence:async command=>{
       assert.equal(command.expected_version,command.sequence_id===saved?.sequence_id?saved?.version||0:0);
       compositions.push(plain(command));
+      // Like the owner, a committed step keeps its record; every other step is pending again.
+      const kept=command.sequence_id===saved?.sequence_id?saved.steps.filter(step=>step.status==='committed'):[];
       saved={...plain(command),version:command.expected_version+1,status:'ready',confirmation:'consent',
-        steps:plain(command.steps).map(step=>({...plain(step),label:step.source.action_id||'Card',status:'pending',
+        steps:plain(command.steps).map(step=>kept.find(old=>old.step_id===step.step_id)||({...plain(step),label:step.source.action_id||'Card',status:'pending',
           response_policy:step.source.action_id==='end'?'automatic':'on_request'})),committed_action_ids:[]};
       return plain(saved);
     },
@@ -83,16 +85,70 @@ test('turn-end drains earlier appends and duplicate operation cannot append or e
   assert.deepEqual(h.saved().steps.map(step=>step.source.action_id),['attack','end']);
   assert.equal(h.executions.length,1);assert.equal(h.responses.length,1);
 });
-test('a failed prefix preserves end-turn pending and does not narrate or execute it separately',async()=>{
-  const h=harness();h.api.state.bridge.execute_action_sequence=async command=>{
-    h.executions.push(plain(command));const q=h.saved();
-    const result={...q,status:'failed',steps:q.steps.map((s,i)=>({...s,status:i===0?'committed':'pending'})),committed_action_ids:['first-only']};
-    h.setSaved(result);return result;
+// The owner runs pending steps in order and stops at a refusal: that step keeps its reason and the rest stay pending.
+function refusing(h,refused,reason){
+  h.api.state.bridge.execute_action_sequence=async command=>{
+    h.executions.push(plain(command));const q=h.saved();let stopped=false;
+    const steps=q.steps.map(step=>{
+      if(step.status==='committed'||stopped)return step;
+      if(refused(step)){stopped=true;return {...step,status:'pending',error:reason};}
+      return {...step,status:'committed',receipt:{action_id:'saved-'+step.step_id,status:'committed'}};
+    });
+    const result={...q,version:q.version+1,status:stopped?'failed':'completed',error:stopped?reason:null,steps,
+      committed_action_ids:steps.filter(step=>step.status==='committed').map(step=>'saved-'+step.step_id)};
+    h.setSaved(result);return plain(result);
   };
+}
+test('a refused first step is dropped with what follows, and a queued End turn still ends the turn',async()=>{
+  const h=harness();refusing(h,step=>step.source.action_id==='cast',"Casting needs this creature's available combat action.");
+  await h.api.appendQueuedAction({...h.action('cast'),selection:{spell:'dissonant_whispers'}});
+  await h.api.appendQueuedAction(h.action('move'));
+  await h.api.appendQueuedAction(h.action('end'),{flush:true});
+  assert.equal(h.executions.length,2,'the refused run, then the turn end on its own');
+  const saved=h.saved();
+  assert.deepEqual(saved.steps.map(step=>[step.source.action_id,step.status]),[['end','committed']]);
+  assert.equal(saved.status,'completed');
+  assert.equal(h.responses.length,1,'the ended turn is narrated once');
+  assert.equal(h.responses[0].options.playerAction.actionId,'saved-'+saved.steps[0].step_id);
+  assert.equal(h.api.state.queueDropNote.text,
+    "Not done: Cast Dissonant Whispers. Casting needs this creature's available combat action. Also not done: move. Your turn still ends.");
+  assert.match(h.api.sequenceMarkup(),/class="sequence-dropped" role="status">Not done: Cast Dissonant Whispers\./);
+  // The next choice starts a fresh queue and clears the note.
+  await h.api.appendQueuedAction(h.action('attack'));
+  assert.equal(h.api.state.queueDropNote,null);
+  assert.doesNotMatch(h.api.sequenceMarkup(),/sequence-dropped/);
+});
+test('Execute drops a refused middle step and the step after it, keeps the first, and leaves the turn open',async()=>{
+  const h=harness();refusing(h,step=>step.source.action_id==='cast','No spell slots of that level left.');
+  for(const id of ['move','cast','attack'])await h.api.appendQueuedAction(id==='cast'?{...h.action(id),selection:{spell:'cure_wounds'}}:h.action(id));
+  await h.api.flushQueuedActions();
+  assert.equal(h.executions.length,1,'nothing runs past the refusal and no turn end is invented');
+  const saved=h.saved();
+  assert.deepEqual(saved.steps.map(step=>[step.source.action_id,step.status]),[['move','committed']]);
+  assert.equal(saved.status,'ready');
+  assert.equal(h.responses.length,1,'the move that happened is narrated once');
+  assert.equal(h.responses[0].options.playerAction.actionId,'saved-'+saved.steps[0].step_id);
+  assert.equal(h.api.state.queueDropNote.text,'Not done: Cast Cure Wounds. No spell slots of that level left. Also not done: attack.');
+  const html=h.api.sequenceMarkup();
+  assert.match(html,/Not done: Cast Cure Wounds/);
+  assert.doesNotMatch(html,/data-sequence-run/,'nothing is left for Execute');
+  assert.doesNotMatch(html,/data-sequence-reconfirm/,'no stopped queue to review');
+});
+test('an End turn the rules refuse is reported once and not tried again',async()=>{
+  const h=harness();refusing(h,step=>step.source.action_id==='end','Resolve the reaction first.');
   await h.api.appendQueuedAction(h.action('attack'));
   await h.api.appendQueuedAction(h.action('end'),{flush:true});
-  assert.equal(h.executions.length,1);assert.equal(h.responses.length,0);
-  assert.equal(h.saved().steps[1].status,'pending');
+  assert.equal(h.executions.length,1);
+  assert.equal(h.api.state.queueDropNote.text,'Not done: end. Resolve the reaction first.');
+  assert.deepEqual(h.saved().steps.map(step=>[step.source.action_id,step.status]),[['attack','committed']]);
+});
+test('a refusal while ending the turn keeps the first note and adds the second',async()=>{
+  const h=harness();refusing(h,step=>step.source.action_id!=='move','Not now.');
+  await h.api.appendQueuedAction(h.action('cast'));
+  await h.api.appendQueuedAction(h.action('end'),{flush:true});
+  assert.equal(h.executions.length,2,'one try to end the turn, never a loop');
+  assert.equal(h.api.state.queueDropNote.text,'Not done: cast. Not now. Not done: end. Not now.');
+  assert.deepEqual(h.saved().steps,[]);
 });
 test('native turn boundary after the final requested action still narrates committed results once',async()=>{
   const h=harness(),execute=h.api.state.bridge.execute_action_sequence;
@@ -137,7 +193,7 @@ test('Builder cannot enter the main-owned queue APIs',async()=>{
   assert.equal(h.reads.length,0);assert.equal(h.compositions.length,0);
 });
 
-test('explicit execute describes only a confirmed failed prefix and leaves the suffix pending',async()=>{
+test('explicit execute describes only a confirmed failed prefix and drops the refused suffix with a note',async()=>{
   const h=harness();h.api.state.bridge.execute_action_sequence=async command=>{
     h.executions.push(plain(command));const q=h.saved();
     const result={...q,status:'failed',steps:q.steps.map((s,i)=>({...s,status:i===0?'committed':'pending'})),committed_action_ids:['native-first-only']};
@@ -147,7 +203,8 @@ test('explicit execute describes only a confirmed failed prefix and leaves the s
   await h.api.flushQueuedActions();
   assert.equal(h.executions.length,1);assert.equal(h.responses.length,1);
   assert.equal(h.responses[0].options.playerAction.actionId,'native-first-only');
-  assert.equal(h.saved().steps[1].status,'pending');
+  assert.deepEqual(h.saved().steps.map(step=>step.source.action_id),['first']);
+  assert.match(h.api.state.queueDropNote.text,/^Not done: unaffordable\./);
 });
 test('explicit execute narrates an entirely committed native boundary with on-request policy',async()=>{
   const h=harness(),execute=h.api.state.bridge.execute_action_sequence;
