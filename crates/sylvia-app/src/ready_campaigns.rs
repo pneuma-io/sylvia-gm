@@ -539,7 +539,13 @@ struct Prepared {
 
 /// Debug profile lap.
 pub fn profile_lap(label: &str, at: &mut std::time::Instant) {
-    eprintln!("READY-PROFILE {label} {:.1} ms", at.elapsed().as_secs_f64() * 1000.0);
+    let line = format!("READY-PROFILE {label} {:.1} ms\n", at.elapsed().as_secs_f64() * 1000.0);
+    if let Some(path) = std::env::var_os("SYLVIA_READY_PROFILE_LOG") {
+        use std::io::Write;
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = file.write_all(line.as_bytes());
+        }
+    }
     *at = std::time::Instant::now();
 }
 
