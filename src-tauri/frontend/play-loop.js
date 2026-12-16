@@ -35,6 +35,7 @@
     renderPlayerProjection,
   } = window.SylviaSessionRender;
   const { refreshSessionInputAdmission } = window.SylviaCampaignActions;
+  const { followStoryLatest } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
   // ---- End of imports ----
@@ -366,6 +367,9 @@
       queued || playerAction || compact || campaignEndingChoice || builderQuestionAnswers
         ? null
         : { sessionId, messageId: command.message_id, text, oocText };
+    // The player's own Send, choice or Execute in this window shows the newest story; a queued
+    // message sent later, or an automatic reply, leaves a reader where they are.
+    if (state.activeSessionId === sessionId && !queued && !playerAction?.automatic) followStoryLatest();
     refreshActivityControls(activity);
     selectedStatus(activity, compact ? 'Compacting context · saved conversation is kept' : 'Streaming…');
     renderActivityIndexes();
@@ -468,6 +472,8 @@
         $('ooc-note').open = false;
       }
       saveSelectedSessionDraft();
+      // A deliberate Send: show the newest story, wherever the player was reading.
+      followStoryLatest();
     }
     selectedStatus(
       activity,

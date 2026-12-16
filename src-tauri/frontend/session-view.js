@@ -46,7 +46,9 @@
    * @typedef {{ session_id: string, role?: string }} ViewSession
    * @typedef {{ campaign_id: string, session_id?: string, writer?: string, display_name?: string,
    *   availability?: string, sessions?: ViewSession[] }} ViewIndexEntry
-   * @typedef {{ latest: boolean, top: number, width: number, height: number, sameBox: () => boolean }} ChronologyFollow
+   * @typedef {{ latest: boolean, anchor: { card: HTMLElement, key: string, offset: number } | null,
+   *   written: number | null, gestureUntil: number, pointerDown: boolean, width: number, height: number,
+   *   content: number, resize?: ResizeObserver }} ChronologyFollow
    * @typedef {{ value: string, label: string }} QuestionOption
    * @typedef {{ id: string, question: string, type: string, options: QuestionOption[], awaiting: boolean, key: string,
    *   toolCallId?: string, index: number, answer?: { label: string } }} BuilderQuestion
@@ -383,15 +385,25 @@
     while (trail.children.length > desired.length) /** @type {Element} */ (trail.lastElementChild).remove();
     return true;
   }
-  // Whether the player is following the newest Story reply. Geometry alone can't tell after a
-  // layout change: a narrower Story rewraps taller under the same scrollTop, and a folded or hidden
-  // Story loses its scroll position. So the player's intent is kept from their own scrolling in the
-  // same box, carried through box changes, and the newest reply is pinned again when the box changes.
+  // Whether the player is following the newest Story reply, and where they are reading if not.
+  //
+  // Following is the player's choice, so only the player's own scrolling changes it: never a
+  // measurement taken while Story changes, since text growing below the view (a portrait loading, a
+  // beat arriving, a column rewrapping) is not the player scrolling away. Only a deliberate Send or
+  // "Jump to latest" brings a reader who scrolled back down.
+  //
+  // A reader who is not following keeps the card at the top of their view where it is on screen.
+  // The browser's own scroll anchoring is off (it moved Story only sometimes), and a bare scroll
+  // position isn't enough: a narrower column rewraps the text above the view taller, which slides
+  // the view up to older text.
   /** @type {WeakMap<Element, ChronologyFollow>} */
   const chronologyFollowState = new WeakMap();
+  const STORY_LATEST_SLACK = 48;
+  // How long after a wheel, key, touch or pointer release a scroll still counts as the player's.
+  const STORY_GESTURE_MS = 800;
   /** @param {Element} container */
   function chronologyAtLatest(container) {
-    return container.scrollHeight - container.scrollTop - container.clientHeight <= 48;
+    return container.scrollHeight - container.scrollTop - container.clientHeight <= STORY_LATEST_SLACK;
   }
   /** @param {Element} container */
   function chronologyFollow(container) {
@@ -399,39 +411,160 @@
     if (follow) return follow;
     follow = /** @type {ChronologyFollow} */ ({
       latest: chronologyAtLatest(container),
-      top: container.scrollTop,
+      anchor: null,
+      written: null,
+      gestureUntil: 0,
+      pointerDown: false,
       width: container.clientWidth,
       height: container.clientHeight,
+      content: container.scrollHeight,
     });
     chronologyFollowState.set(container, follow);
-    // Measured in the box the player scrolled in. A scroll caused by the box changing is the layout's.
-    // Without a resize observer the box can't be tracked, so geometry decides as it always did.
-    const observed = typeof ResizeObserver === 'function';
-    const sameBox = () =>
-      container.clientHeight > 0 &&
-      (!observed || (follow.width === container.clientWidth && follow.height === container.clientHeight));
-    follow.sameBox = sameBox;
+    const gesture = () => {
+      follow.gestureUntil = Date.now() + STORY_GESTURE_MS;
+    };
     container.addEventListener?.(
-      'scroll',
-      () => {
-        if (!sameBox()) return;
-        follow.latest = chronologyAtLatest(container);
-        follow.top = container.scrollTop;
+      'wheel',
+      (/** @type {WheelEvent} */ event) => {
+        gesture();
+        // Upward wheel at the bottom: the player is leaving, even before the scroll lands.
+        if (event.deltaY < 0 && container.scrollTop > 0) follow.latest = false;
       },
       { passive: true },
     );
-    if (observed) {
-      new ResizeObserver(() => {
-        const wasHidden = !follow.height;
-        const changed = follow.width !== container.clientWidth || follow.height !== container.clientHeight;
+    container.addEventListener?.('touchmove', gesture, { passive: true });
+    container.addEventListener?.('keydown', gesture);
+    container.addEventListener?.('pointerdown', () => {
+      follow.pointerDown = true;
+      gesture();
+    });
+    const release = () => {
+      if (!follow.pointerDown) return;
+      follow.pointerDown = false;
+      gesture();
+      settleChronology(container);
+    };
+    container.ownerDocument?.defaultView?.addEventListener('pointerup', release);
+    container.ownerDocument?.defaultView?.addEventListener('pointercancel', release);
+    container.ownerDocument?.addEventListener?.('selectionchange', () => updateStoryJump(container));
+    container.addEventListener?.(
+      'scroll',
+      () => {
+        if (!container.clientHeight) return;
+        // Story's own writes (pinning to the newest reply, keeping a reader's card in place) are
+        // not the player's choice, and neither is the browser clamping the view when Story's box
+        // changes size. In a steady box, a scroll is the player's; while the text grows or
+        // shrinks, only one during the player's own gesture is.
+        const ours = follow.written !== null && Math.abs(container.scrollTop - follow.written) < 1;
+        follow.written = null;
+        const sameBox = follow.width === container.clientWidth && follow.height === container.clientHeight;
+        const sameText = follow.content === container.scrollHeight;
+        follow.content = container.scrollHeight;
+        if (ours || !sameBox || (!sameText && !follow.pointerDown && Date.now() >= follow.gestureUntil)) {
+          // The layout moved the view: put the reader's card back, or keep following.
+          settleChronology(container);
+          return;
+        }
+        follow.latest = chronologyAtLatest(container);
+        if (!follow.latest) captureStoryAnchor(container, follow);
+        updateStoryJump(container);
+      },
+      { passive: true },
+    );
+    if (typeof ResizeObserver === 'function') {
+      // Story's box or any card in it changing size: a layout switch, the composer growing, a
+      // portrait loading or a card opening. Follow the newest reply, or keep the reader's card.
+      follow.resize = new ResizeObserver(() => {
         follow.width = container.clientWidth;
         follow.height = container.clientHeight;
-        if (!changed || !container.clientHeight) return;
-        if (follow.latest) container.scrollTop = container.scrollHeight;
-        else if (wasHidden) container.scrollTop = follow.top;
-      }).observe(container);
+        follow.content = container.scrollHeight;
+        settleChronology(container);
+      });
+      follow.resize.observe(container);
     }
     return follow;
+  }
+  // Whether the player is selecting text in Story: Story never moves under a selection.
+  /** @param {Element} container @param {ChronologyFollow} follow */
+  function storySelecting(container, follow) {
+    if (follow.pointerDown) return true;
+    const selection = container.ownerDocument?.getSelection?.();
+    return Boolean(selection && !selection.isCollapsed && selection.anchorNode && container.contains(selection.anchorNode));
+  }
+  // The first card at the top of the view, and how far it sits from the view's top edge.
+  /** @param {Element} container @param {ChronologyFollow} follow */
+  function captureStoryAnchor(container, follow) {
+    if (!container.clientHeight || typeof container.getBoundingClientRect !== 'function') return;
+    const top = container.getBoundingClientRect().top;
+    for (const card of /** @type {HTMLElement[]} */ (Array.from(container.children))) {
+      const rect = card.getBoundingClientRect();
+      if (rect.bottom > top + 1) {
+        follow.anchor = { card, key: card.dataset?.chronologyKey || '', offset: rect.top - top };
+        return;
+      }
+    }
+    follow.anchor = null;
+  }
+  /** @param {Element} container @param {number} top */
+  function writeStoryScroll(container, top) {
+    const follow = chronologyFollow(container);
+    const before = container.scrollTop;
+    container.scrollTop = top;
+    if (Math.abs(container.scrollTop - before) >= 1) follow.written = container.scrollTop;
+  }
+  // Put Story where the player wants it: at the newest reply when following, otherwise with the
+  // reader's card where it was on screen. Writes only when something moved, so a scroll under way
+  // is never cut short.
+  /** @param {Element} container */
+  function settleChronology(container) {
+    const follow = chronologyFollow(container);
+    if (!container.clientHeight) return;
+    follow.resize?.observe(container);
+    for (const card of Array.from(container.children)) follow.resize?.observe(card);
+    if (follow.latest && !storySelecting(container, follow)) {
+      if (container.scrollHeight - container.scrollTop - container.clientHeight > 0)
+        writeStoryScroll(container, container.scrollHeight);
+    } else if (follow.anchor && typeof container.getBoundingClientRect === 'function') {
+      const { key, offset } = follow.anchor;
+      const card = follow.anchor.card.isConnected
+        ? follow.anchor.card
+        : key
+          ? Array.from(container.children).find((child) => /** @type {HTMLElement} */ (child).dataset?.chronologyKey === key)
+          : null;
+      if (card) {
+        const moved = card.getBoundingClientRect().top - container.getBoundingClientRect().top - offset;
+        if (Math.abs(moved) >= 1) writeStoryScroll(container, container.scrollTop + moved);
+        follow.anchor = { card, key, offset };
+      }
+    }
+    follow.content = container.scrollHeight;
+    updateStoryJump(container);
+  }
+  // "Jump to latest" shows while the newest reply is out of view and Story isn't following it.
+  /** @param {Element} container */
+  function updateStoryJump(container) {
+    const jump = container.id === 'chronology' ? $('story-jump-btn') : null;
+    if (!jump) return;
+    const follow = chronologyFollowState.get(container);
+    const away = Boolean(
+      follow &&
+      container.clientHeight &&
+      (!follow.latest || storySelecting(container, follow)) &&
+      container.scrollHeight - container.scrollTop - container.clientHeight > STORY_LATEST_SLACK,
+    );
+    if (jump.hidden === away) jump.hidden = !away;
+  }
+  $('story-jump-btn')?.addEventListener('click', () => followStoryLatest());
+  // A deliberate Send or "Jump to latest": follow the newest reply again.
+  function followStoryLatest(container = $('chronology')) {
+    if (!container) return;
+    const follow = chronologyFollow(container);
+    follow.latest = true;
+    follow.anchor = null;
+    const selection = container.ownerDocument?.getSelection?.();
+    if (selection && !selection.isCollapsed && selection.anchorNode && container.contains(selection.anchorNode))
+      selection.removeAllRanges();
+    settleChronology(container);
   }
   // Update only chronology cards whose authoritative projection changed.
   // Keeping stable card elements prevents streaming polls from replaying every
@@ -440,12 +573,9 @@
   function updateChronology(container, html, wireControls) {
     if (container.dataset.chronologyHtml === html || container.innerHTML === html) return false;
 
-    const previousScrollTop = container.scrollTop;
     const follow = chronologyFollow(container);
-    const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
-    // In the box the player last scrolled in, where they are now is what they chose. After a
-    // layout change, or while Story is hidden, keep what they chose before it.
-    const followLatest = follow.sameBox() ? distanceFromBottom <= 48 : follow.latest;
+    // The reader's card as it is on screen now, before the redraw moves anything.
+    if (!follow.latest || storySelecting(container, follow)) captureStoryAnchor(container, follow);
     const expandedKeys = new Set(
       Array.from(container.querySelectorAll('.story-card.expanded[data-chronology-key]'))
         .map((card) => card.dataset.chronologyKey)
@@ -492,17 +622,8 @@
     wireThinkingInspection(container);
     // Move the reader only when they need moving. The browser scrolls off the page's thread, so a
     // position read here trails a scroll under way, and any write cuts that scroll short: writing a
-    // read position back would pull a reader up while the GM's beats arrive. Without the
-    // browser's scroll anchoring the cards changing doesn't move the position, but a shorter Story
-    // can clamp it.
-    if (followLatest) {
-      if (container.scrollHeight - container.scrollTop - container.clientHeight > 0)
-        container.scrollTop = container.scrollHeight;
-    } else if (container.scrollTop !== previousScrollTop) container.scrollTop = previousScrollTop;
-    if (container.clientHeight > 0) {
-      follow.latest = followLatest;
-      follow.top = container.scrollTop;
-    }
+    // read position back would pull a reader up while the GM's beats arrive.
+    settleChronology(container);
     return true;
   }
   /** @param {unknown} key */
@@ -842,6 +963,7 @@
     cancelCampaignOpening,
     chronologyKeyAttribute,
     clearCampaignFrame,
+    followStoryLatest,
     openCampaign,
     participantRejectionDetail,
     readableToolName,
