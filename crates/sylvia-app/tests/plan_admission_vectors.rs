@@ -86,15 +86,37 @@ fn plan_spatial_and_network_admission_match_python() {
     let vectors = vectors();
     let srd = manifest_from_record(&repository_json(vectors["srd"].as_str().unwrap()), Some(4)).unwrap();
     let mut srd_specs: Vec<Json> = srd.ui_surfaces.iter().map(spec).collect();
-    // The map's castable spells and the panels' spell casting times are data the recorded SRD
-    // Lite never declared (VD12); the cases below use the recorded surfaces.
-    for item in &mut srd_specs {
-        let map = item["identity"] == "srd-coordinate-map";
-        if let Some(fields) = item["source"]["fields"].as_object_mut() {
-            fields.shift_remove("spell_casting_times");
-            if map {
-                fields.shift_remove("castable_spells");
+    // Compare every original field, including all the spell schools in the old record.
+    // The current panels additionally describe the expanded roster and how to cast it.
+    let recorded = vectors["surfaces"]["srd"].as_array().unwrap();
+    let catalogue = repository_json("rulesets/srd-lite/content/spell-catalogue.json");
+    let spells = catalogue["profiles"].as_array().unwrap();
+    assert_eq!(spells.len(), 117);
+    for (item, old) in srd_specs.iter_mut().zip(recorded) {
+        let id = item["identity"].as_str().unwrap().to_owned();
+        let Some(fields) = item["source"]["fields"].as_object_mut() else { continue };
+        if id == "srd-coordinate-map" {
+            fields.shift_remove("castable_spells");
+        }
+        if let Some(original) = old["source"]["fields"].get("spell_categories") {
+            let times = fields.shift_remove("spell_casting_times").unwrap();
+            let summaries = fields.shift_remove("spell_summaries");
+            let categories = fields.get_mut("spell_categories").unwrap()["value"].as_object_mut().unwrap();
+            assert_eq!(summaries.is_some(), id == "dnd-character");
+            assert_eq!(categories.len(), spells.len());
+            assert_eq!(times["value"].as_object().unwrap().len(), spells.len());
+            for spell in spells {
+                let key = spell["identity"].as_str().unwrap();
+                assert!(categories[key].as_str().is_some_and(|school| !school.is_empty()), "{key}");
+                assert!(times["value"][key].as_str().is_some_and(|time| !time.is_empty()), "{key}");
+                if let Some(summary) = &summaries {
+                    assert!(
+                        summary["value"][key].as_str().is_some_and(|text| !text.trim().is_empty()),
+                        "{key}"
+                    );
+                }
             }
+            categories.retain(|key, _| original["value"].get(key).is_some());
         }
     }
     assert_eq!(
