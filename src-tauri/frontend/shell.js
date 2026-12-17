@@ -59,17 +59,23 @@
     }
   }
   /**
-   * The header's "Ruleset · Setting" line. A Draft has no packages yet, so the owner labels both
-   * "Not selected"; once its Interview has chosen No Ruleset, the line says so, as the
-   * play view will.
+   * The header's "Ruleset · Setting" line. A Draft has no packages yet, so the open Interview's
+   * saved answers name them: nothing before the Ruleset is chosen, then the chosen Ruleset and
+   * Setting, or No Ruleset as the play view will say it.
    */
   /**
    * @param {{ campaign_id: string, availability?: string, ruleset_label?: string,
    *   campaign_setting_label?: string }} campaign
    */
   function campaignSubtitle(campaign) {
-    const ruleset =
-      state.constructionDraftId === campaign.campaign_id ? state.constructionAnswers?.ruleset?.value : null;
+    const answers = state.constructionDraftId === campaign.campaign_id ? state.constructionAnswers || {} : null;
+    const ruleset = answers?.ruleset?.value;
+    if (campaign.availability === 'draft' && answers) {
+      if (!ruleset) return '';
+      if (ruleset.candidate_id !== null) {
+        return [answers.ruleset.visible, answers.setting?.visible].filter(Boolean).join(' · ');
+      }
+    }
     const noRuleset = campaign.availability === 'draft' && Boolean(ruleset) && ruleset.candidate_id === null;
     // A campaign in play names its world; the rules configuration is setup detail, kept for drafts.
     if (campaign.availability !== 'draft' && campaign.campaign_setting_label)

@@ -38,6 +38,12 @@ pub trait PackageStorePort {
         admitted: &AdmittedPackageArchive,
         install_id: &str,
     ) -> Result<PackageCandidate, Self::Error>;
+
+    /// Whether a published candidate already holds this exact package. Every publication admits
+    /// its packages first, so the same identity's runtime passed the same checks.
+    fn holds_admitted_package(&self, _identity: (&str, &str, &str)) -> Result<bool, Self::Error> {
+        Ok(false)
+    }
 }
 
 impl PackageStorePort for AuthorityStore {
@@ -58,6 +64,10 @@ impl PackageStorePort for AuthorityStore {
     ) -> Result<PackageCandidate, StoreError> {
         AuthorityStore::publish_package_archive(self, admitted, install_id)
     }
+
+    fn holds_admitted_package(&self, identity: (&str, &str, &str)) -> Result<bool, StoreError> {
+        AuthorityStore::holds_published_package(self, identity)
+    }
 }
 
 fn runtime_rejected(diagnostics: Vec<RulesetDiagnostic>) -> DomainError {
@@ -70,6 +80,15 @@ fn runtime_rejected(diagnostics: Vec<RulesetDiagnostic>) -> DomainError {
 
 /// Check executable declarations without acquiring publication or campaign authority.
 pub fn validate_admitted_package_runtimes(admitted: &AdmittedPackageArchive) -> DomainResult<()> {
+    validate_admitted_package_runtimes_except(admitted, |_| false)
+}
+
+/// [`validate_admitted_package_runtimes`], without repeating the runtime check of a package
+/// `published` already holds: its identity's content root covers the runtime and its tools.
+pub fn validate_admitted_package_runtimes_except(
+    admitted: &AdmittedPackageArchive,
+    published: impl Fn((&str, &str, &str)) -> bool,
+) -> DomainResult<()> {
     let settings: Vec<(&str, &str, &str)> =
         campaign_setting_entries(&admitted.package_lock).iter().map(|entry| entry.identity()).collect();
     for archive_file in &admitted.files {
@@ -97,6 +116,9 @@ pub fn validate_admitted_package_runtimes(admitted: &AdmittedPackageArchive) -> 
                 let validation = declaration.initial_state_validation.clone().map(Json::Object);
                 validate_initial_character_contract(schema, &calculations, validation.as_ref())?;
             }
+        }
+        if published(manifest.identity()) {
+            continue;
         }
         let Some(runtime_file) = admitted
             .files
@@ -199,7 +221,15 @@ pub fn install_package_archive<S: PackageStorePort>(
     install_id: &str,
 ) -> Result<PackageCandidate, S::Error> {
     let admitted = admit_package_archive(source)?;
-    validate_admitted_package_runtimes(&admitted)?;
+    // A Plan's world snapshot usually repeats an installed Ruleset, whose runtime already passed
+    // these checks; checking it again costs seconds on the player's first adventure answer.
+    let mut published = Vec::new();
+    for manifest in &admitted.manifests {
+        if store.holds_admitted_package(manifest.identity())? {
+            published.push(manifest.identity());
+        }
+    }
+    validate_admitted_package_runtimes_except(&admitted, |identity| published.contains(&identity))?;
     store.stage_package_archive(&admitted, install_id)?;
     store.publish_package_archive(&admitted, install_id)
 }

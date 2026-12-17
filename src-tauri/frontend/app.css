@@ -4362,6 +4362,20 @@ html[data-host-platform='linux']
 .construction-fields[hidden] {
   display: none;
 }
+/* Saved-Plan tools, folded away from the choices a new player makes. */
+.construction-more {
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+  color: var(--text-dim);
+  font-size: 0.75rem;
+}
+.construction-more[hidden] {
+  display: none;
+}
+.construction-more > summary {
+  cursor: pointer;
+}
 /* One-prompt campaigns (#722): the prompt box on the Ruleset step, then the build and setup screens. */
 .one-prompt-start {
   display: grid;
