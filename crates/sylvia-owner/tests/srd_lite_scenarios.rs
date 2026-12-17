@@ -1924,7 +1924,8 @@ fn a_combat_map_attack_uses_the_measured_distance_and_sight() {
 
 /// Font of Inspiration. A level 5 bard regains her Bardic Inspiration on a Short Rest; the
 /// rest reads her level from her classes, since no saved character has `bard_level`. Also:
-/// Creature Prepared names the creature without its internal ID, and Time Passed shows a duration.
+/// preparing the wolf and starting the rest are activity, not Story cards; Time Passed shows a
+/// duration; and the finished rest says what kind it was and leaves out its zero counts.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_level_five_bard_regains_bardic_inspiration_on_a_short_rest() {
@@ -1943,12 +1944,14 @@ fn a_level_five_bard_regains_bardic_inspiration_on_a_short_rest() {
             tool("complete_srd_rest", json!({"target_state": "neri", "target_character": "neri"})),
             {"kind": "narration", "text": "Neri rests and her songs return."}
         ], "expect": [
-            {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary"], "equals": [
-                {"label": "Creature", "value": "Wolf", "emphasis": false},
-                {"label": "Hit Points", "value": 11, "emphasis": false}]},
+            {"subject": "tool_results", "path": [0, "result", "result", "activity_label"], "equals": "Prepare creatures"},
+            {"subject": "tool_results", "path": [1, "result", "result", "activity_label"], "equals": "Start rest"},
             {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary"], "equals": [
                 {"label": "Duration", "value": "1 h", "emphasis": false}]},
             {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [3, "result", "result", "result_card", "summary"], "equals": [
+                {"label": "Creature", "value": "Neri Vale", "emphasis": false},
+                {"label": "Rest", "value": "Short rest", "emphasis": false}]},
             {"subject": "state", "path": [ENTITIES, "neri", "resources", "bardic_inspiration"], "equals": 3}
         ]}]
     }));
@@ -4717,5 +4720,489 @@ fn an_empty_handed_attack_becomes_an_unarmed_strike() {
             {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"}
         ]),
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Pip Venn, the Cartographer's Wake rogue (level 2), played by the player.
+fn pip() -> (J, J) {
+    ready_member("the-cartographers-wake", 0, "pip", None)
+}
+
+/// A wolf with 40 Hit Points, so a hit's whole damage shows in what it has left.
+fn sturdy_wolf() -> J {
+    let mut sturdy = wolf();
+    sturdy["arguments"]["hit_points"] = json!(40);
+    sturdy
+}
+
+/// Pip's attack on the wolf with her shortbow; `extra` adds to or replaces its inputs.
+fn pip_attacks(extra: J) -> J {
+    let mut arguments = json!({
+        "actor": "pip", "target": "wolf-1", "weapon": "shortbow", "attack_sequence": "primary",
+        "use_graze_on_miss": false, "attack_mode": "ranged", "attack_ability": "dexterity",
+        "circumstantial_modifier": 0, "advantage": false, "disadvantage": false,
+        "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true});
+    for (key, value) in extra.as_object().unwrap() {
+        arguments[key] = value.clone();
+    }
+    tool("resolve_combat_attack", arguments)
+}
+
+fn d20(value: i64) -> J {
+    json!({"sides": 20, "value": value})
+}
+
+fn d6(value: i64) -> J {
+    json!({"sides": 6, "value": value})
+}
+
+/// Pip alone against the sturdy wolf `wolf_x` ft away, on her turn; `replies` follow the start.
+/// `pip_state` adjusts her saved state first.
+fn rogue_fight(
+    id: &str,
+    pip_state: impl FnOnce(&mut J),
+    wolf_x: f64,
+    replies: Vec<J>,
+    rolls: Vec<J>,
+    expect: J,
+) -> JsonMap {
+    let (rogue, mut rogue_state) = pip();
+    pip_state(&mut rogue_state);
+    let mut all = vec![
+        sturdy_wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "pip", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("pip", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [wolf_x, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    all.extend(replies);
+    all.push(json!({"kind": "narration", "text": "Pip strikes from the shadows."}));
+    let mut all_rolls = vec![d20(15), d20(5)];
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id, "description": "The ready rogue fights a wolf.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"pip": rogue_state}}],
+        "participants": [rogue], "rolls": all_rolls,
+        "steps": [{"kind": "gm_turn", "message": "I go for the wolf.", "replies": all, "expect": expect}]
+    }))
+}
+
+/// Pip and Bram (the party fighter) with the sturdy wolf, Pip's turn first. With `scenes` (the
+/// fight's map) all three fight; without, Pip and the wolf fight on a map of their own and Bram
+/// stays off it.
+fn rogue_and_fighter_fight(
+    id: &str,
+    scenes: Option<J>,
+    replies: Vec<J>,
+    rolls: Vec<J>,
+    expect: J,
+) -> JsonMap {
+    let (rogue, rogue_state) = pip();
+    let (fighter, fighter_state) = ready_member("the-cartographers-wake", 1, "bram", None);
+    let (start, mut all_rolls) = match scenes {
+        Some(scenes) => (
+            tool(
+                "start_group_combat_encounter",
+                json!({"combatants": ["pip", "bram", "wolf-1"], "combat_scenes": scenes}),
+            ),
+            vec![d20(18), d20(10), d20(2)],
+        ),
+        None => (
+            tool(
+                "start_combat_encounter_entities",
+                json!({
+                "first_actor": "pip", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("pip", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+            ),
+            vec![d20(15), d20(5)],
+        ),
+    };
+    let mut all = vec![sturdy_wolf(), start];
+    all.extend(replies);
+    all.push(json!({"kind": "narration", "text": "Pip looses an arrow while Bram presses the wolf."}));
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id, "description": "The ready rogue and fighter fight a wolf.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"pip": rogue_state, "bram": fighter_state}}],
+        "participants": [rogue, fighter], "rolls": all_rolls,
+        "steps": [{"kind": "gm_turn", "message": "I shoot the wolf Bram is fighting.", "replies": all,
+                   "expect": expect}]
+    }))
+}
+
+/// Bram stands beside the wolf, Pip 30 ft away.
+fn bram_beside_the_wolf() -> J {
+    json!([field(vec![
+        body("pip", [0.0, 0.0, 0.0], "humanoid"),
+        body("bram", [25.0, 0.0, 0.0], "humanoid"),
+        body("wolf-1", [30.0, 0.0, 0.0], "beast")
+    ])])
+}
+
+fn wolf_hp(hp: i64) -> J {
+    json!({"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": hp})
+}
+
+fn committed(index: usize) -> J {
+    json!({"subject": "tool_results", "path": [index, "result", "status"], "equals": "action_committed"})
+}
+
+/// Sneak Attack with Advantage: Pip's shortbow hit adds 1d6 (level 2). 4 + 3 Dexterity + 4.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn sneak_attack_adds_its_dice_with_advantage() {
+    let result = rogue_fight(
+        "sneak-attack-advantage",
+        |_| {},
+        30.0,
+        vec![pip_attacks(json!({"advantage": true}))],
+        vec![d20(14), d20(3), d6(4), d6(4)],
+        json!([committed(2), wolf_hp(29)]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Critical Hit doubles the Sneak Attack dice with the weapon's: 2d6 + 3 + 2d6.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_critical_sneak_attack_doubles_its_dice() {
+    let result = rogue_fight(
+        "sneak-attack-critical",
+        |_| {},
+        30.0,
+        vec![pip_attacks(json!({"advantage": true}))],
+        vec![d20(20), d20(3), d6(4), d6(4), d6(4), d6(4)],
+        json!([committed(2), wolf_hp(21)]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Without Advantage, Sneak Attack applies when an ally of Pip's is within 5 ft of the target:
+/// the engine finds Bram beside the wolf on the map.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn sneak_attack_counts_an_ally_beside_the_target_on_the_map() {
+    let result = rogue_and_fighter_fight(
+        "sneak-attack-ally-on-map",
+        Some(bram_beside_the_wolf()),
+        vec![pip_attacks(json!({}))],
+        vec![d20(14), d6(4), d6(4)],
+        json!([committed(2), wolf_hp(29)]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bram isn't on the fight's map: the GM names him as the ally beside the wolf.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn sneak_attack_takes_a_named_ally_off_the_map() {
+    let result = rogue_and_fighter_fight(
+        "sneak-attack-named-ally",
+        None,
+        vec![pip_attacks(json!({"sneak_attack_ally": "bram"}))],
+        vec![d20(14), d6(4), d6(4)],
+        json!([committed(2), wolf_hp(29)]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// No Sneak Attack with Disadvantage, even with Bram beside the wolf; none without Advantage or
+/// an ally either. Each hit deals the shortbow's 4 + 3 only.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn no_sneak_attack_with_disadvantage_or_without_an_ally() {
+    let with_disadvantage = rogue_and_fighter_fight(
+        "sneak-attack-disadvantage",
+        Some(bram_beside_the_wolf()),
+        vec![pip_attacks(json!({"disadvantage": true}))],
+        vec![d20(14), d20(13), d6(4)],
+        json!([committed(2), wolf_hp(33)]),
+    );
+    assert!(passed(&with_disadvantage), "{}", serde_json::to_string_pretty(&with_disadvantage).unwrap());
+    let alone = rogue_fight(
+        "sneak-attack-alone",
+        |_| {},
+        30.0,
+        vec![pip_attacks(json!({}))],
+        vec![d20(14), d6(4)],
+        json!([committed(2), wolf_hp(33)]),
+    );
+    assert!(passed(&alone), "{}", serde_json::to_string_pretty(&alone).unwrap());
+}
+
+/// Sneak Attack is once per turn: Pip's shortsword hit with Advantage adds it (4 + 3 + 4); her
+/// dagger's Light Bonus Action attack the same turn doesn't (3).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn sneak_attack_is_once_per_turn() {
+    let melee = |weapon: &str, hand: &str, sequence: &str| {
+        json!({"weapon": weapon, "weapon_hand": hand, "attack_sequence": sequence, "attack_mode": "melee",
+               "advantage": true, "wielding_two_handed": false})
+    };
+    let mut light = pip_attacks(melee("dagger", "off", "light_bonus"));
+    light["tool"] = json!("resolve_combat_attack_followup");
+    let result = rogue_fight(
+        "sneak-attack-once-per-turn",
+        |state| {
+            state["weapon_sets"]["active_set"] = json!("melee");
+            state["weapon_sets"]["melee"]["off_hand"] = json!("dagger");
+        },
+        5.0,
+        vec![pip_attacks(melee("shortsword", "main", "primary")), light],
+        vec![d20(14), d20(3), d6(4), d6(4), d20(14), d20(3), json!({"sides": 4, "value": 3})],
+        json!([committed(2), committed(3), wolf_hp(26)]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+fn pip_bonus(extra: J) -> J {
+    let mut arguments = json!({"actor": "pip"});
+    for (key, value) in extra.as_object().unwrap() {
+        arguments[key] = value.clone();
+    }
+    tool("spend_srd_bonus_action", arguments)
+}
+
+/// Cunning Action: Pip Dashes as a Bonus Action (60 ft of movement) and still has her Action
+/// for a shot. The GM is offered her Bonus Action at the start of her turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn cunning_action_dashes_and_keeps_the_action() {
+    let result = rogue_fight(
+        "cunning-action-dash",
+        |_| {},
+        30.0,
+        vec![
+            offered(pip_bonus(json!({"bonus_action": "dash"})), &["spend_srd_bonus_action"], &[]),
+            pip_attacks(json!({})),
+        ],
+        vec![d20(14), d6(4)],
+        json!([
+            committed(2),
+            {"subject": "state", "path": [COMBAT, "movement_remaining"], "equals": 60},
+            committed(3),
+            wolf_hp(33)
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Cunning Action: Pip Disengages as a Bonus Action beside the wolf. Her Action is still offered;
+/// her spent Bonus Action is not.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn cunning_action_disengages_once_per_turn() {
+    let result = rogue_fight(
+        "cunning-action-disengage",
+        |_| {},
+        5.0,
+        vec![
+            pip_bonus(json!({"bonus_action": "disengage"})),
+            offered(ends_the_turn(), &["take_dodge_action"], &["spend_srd_bonus_action"]),
+            ends_the_turn(),
+        ],
+        vec![],
+        json!([committed(2), committed(3), committed(4)]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Cunning Action: Pip Hides as a Bonus Action, with the GM's ruling on cover and sight.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn cunning_action_hides() {
+    let result = rogue_fight(
+        "cunning-action-hide",
+        |_| {},
+        30.0,
+        vec![pip_bonus(json!({"bonus_action": "hide", "heavily_obscured": true, "cover": "none",
+                              "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false}))],
+        vec![d20(11)],
+        json!([committed(2), {"subject": "state", "path": [COMBAT, "action_available"], "equals": true}]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Only a Rogue of level 2 or higher Dashes as a Bonus Action: Bram, a fighter, is refused,
+/// naming the rule. Pip's sheet entry `cunning_action` isn't an option itself.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn cunning_action_refusals_name_the_rule() {
+    let refused = |index: usize, reason: &str| {
+        json!([
+            {"subject": "tool_results", "path": [index, "result", "reason"], "equals": reason},
+            {"subject": "tool_results", "path": [index, "result", "validation", "field_paths"],
+             "equals": ["bonus_action"]}
+        ])
+    };
+    let (fighter, fighter_state) =
+        ready_member("the-cartographers-wake", 1, "bram", Some("player_character"));
+    let fighter = play(json!({
+        "id": "cunning-action-fighter", "description": "The ready fighter tries a Bonus Action Dash.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter], "rolls": [d20(15), d20(5)],
+        "steps": [{"kind": "gm_turn", "message": "I dash past the wolf.", "replies": [
+            sturdy_wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+            tool("spend_srd_bonus_action", json!({"actor": "bram", "bonus_action": "dash"})),
+            {"kind": "narration", "text": "Bram can't dash that fast."}
+        ], "expect": refused(
+            2,
+            "Only a Rogue of level 2 or higher (Cunning Action) can take Dash, Disengage or Hide as a Bonus \
+             Action. Check input 'bonus_action'.",
+        )}]
+    }));
+    assert!(passed(&fighter), "{}", serde_json::to_string_pretty(&fighter).unwrap());
+    let feature = rogue_fight(
+        "cunning-action-feature-name",
+        |_| {},
+        30.0,
+        vec![pip_bonus(json!({"bonus_action": "cunning_action"}))],
+        vec![],
+        refused(
+            2,
+            "Cunning Action is taken as dash, disengage or hide; name which one. Check input 'bonus_action'.",
+        ),
+    );
+    assert!(passed(&feature), "{}", serde_json::to_string_pretty(&feature).unwrap());
+}
+
+/// Bram, the Last Cart Through fighter played by the player, uses Second Wind on his turn: the GM
+/// is offered it, and it restores 1d10 + 2 (his Fighter level).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_player_fighter_uses_second_wind_on_his_turn() {
+    let (fighter, mut fighter_state) = ready_member("last-cart-through", 0, "bram", Some("player_character"));
+    fighter_state["hp"] = json!(10);
+    let result = play(json!({
+        "id": "player-second-wind", "description": "The player fighter catches his breath mid-fight.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter], "rolls": [d20(15), d20(5), {"sides": 10, "value": 6}],
+        "steps": [{"kind": "gm_turn", "message": "I use Second Wind.", "replies": [
+            sturdy_wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+            offered(tool("use_srd_second_wind", json!({"actor": "bram"})), &["use_srd_second_wind"], &[]),
+            {"kind": "narration", "text": "Bram steadies himself."}
+        ], "expect": [
+            committed(2),
+            {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": 18}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The player says "I dash": on Pip's own turn the GM is offered the Dash action and takes it,
+/// spending her Action for 60 ft of movement.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_player_dashes_on_her_turn() {
+    let result = rogue_fight(
+        "player-dash",
+        |_| {},
+        30.0,
+        vec![offered(tool("dash_combat_action", json!({"actor": "pip"})), &["dash_combat_action"], &[])],
+        vec![],
+        json!([
+            committed(2),
+            {"subject": "state", "path": [COMBAT, "movement_remaining"], "equals": 60},
+            {"subject": "state", "path": [COMBAT, "action_available"], "equals": false}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A whole-party milestone is one call: the two characters still owed it earn their target level,
+/// the one who already has it is named on the card and left as he was, and the same award again
+/// reaches no one and is refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_whole_party_milestone_is_one_call() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (fighter, mut fighter_state) = rift_member(1, "bram", Some("companion"));
+    let (cleric, cleric_state) = rift_member(2, "oren", Some("companion"));
+    fighter_state["advancement_awards"] = json!(["ra-01-road-refuge"]);
+    fighter_state["advancement_target"] = json!(2);
+    let award = || {
+        tool(
+            "award_srd_party_advancement",
+            json!({
+            "members": ["neri", "bram", "oren"], "award_id": "ra-01-road-refuge", "xp": 0,
+            "evidence": "The party reached Thornwall refuge after the road fight."}),
+        )
+    };
+    let result = play(json!({
+        "id": "party-milestone", "description": "The party reaches the refuge and earns its milestone.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state,
+                                                        "oren": cleric_state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [bard, fighter, cleric], "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "We reach the refuge.", "replies": [
+                award(), {"kind": "narration", "text": "Thornwall's gate opens."}
+            ], "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary"], "equals": [
+                    {"label": "Party members", "value": 2, "emphasis": false}]},
+                {"subject": "state", "path": [ENTITIES, "neri", "advancement_target"], "equals": 2},
+                {"subject": "state", "path": [ENTITIES, "oren", "advancement_awards"],
+                 "equals": ["ra-01-road-refuge"]},
+                {"subject": "state", "path": [ENTITIES, "bram", "advancement_awards"],
+                 "equals": ["ra-01-road-refuge"]}
+            ]},
+            {"kind": "gm_turn", "message": "Do we level again?", "replies": [
+                award(), {"kind": "narration", "text": "Not yet."}
+            ], "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "rejected"},
+                {"subject": "state", "path": [ENTITIES, "neri", "advancement_awards"],
+                 "equals": ["ra-01-road-refuge"]}
+            ]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Two wolves of one stat block are one call: each gets its own state, under its own ID and name,
+/// from the same statistics.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn two_wolves_of_one_stat_block_are_one_call() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut pack = wolf();
+    pack["arguments"]["more_individuals"] = json!([{"creature_id": "wolf-2", "name": "Gray Wolf"}]);
+    let result = play(json!({
+        "id": "wolf-pack", "description": "The GM prepares two wolves of one stat block at once.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": [{"kind": "gm_turn", "message": "Two wolves step onto the road.", "replies": [
+            pack,
+            {"kind": "narration", "text": "Two wolves step out of the trees."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "name"], "equals": "Wolf"},
+            {"subject": "state", "path": [ENTITIES, "wolf-2", "hp"], "equals": 11},
+            {"subject": "state", "path": [ENTITIES, "wolf-2", "name"], "equals": "Gray Wolf"},
+            {"subject": "state", "path": [ENTITIES, "wolf-2", "armor_class"], "equals": 12},
+            {"subject": "state", "path": [ENTITIES, "wolf-2", "saving_throw_modifiers", "dexterity"], "equals": 2}
+        ]}]
+    }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

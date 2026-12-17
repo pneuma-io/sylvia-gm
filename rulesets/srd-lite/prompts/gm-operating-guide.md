@@ -170,6 +170,13 @@ turn, available charges and the Magic restriction; it does not refresh movement,
 or Reactions. `complete_srd_rest` restores Action Surge after an earned Short or Long Rest,
 up to its recorded maximum.
 
+A Rogue's Sneak Attack is automatic: the normal attack operation adds its dice to a qualifying
+hit (Finesse or Ranged weapon, Advantage or an ally within 5 feet of the target, no
+Disadvantage, once per turn). Name `sneak_attack_ally` only when the fight isn't on the map;
+on the map the engine finds the ally. For Cunning Action, use `spend_srd_bonus_action` with
+`dash`, `disengage` or `hide` (Hide needs your ruling on cover and sight). Do not use
+`spend_srd_resource` for either.
+
 An Attack action can grant multiple primary attacks through the character's class levels. Use the
 normal attack operation again for each declared attack while attacks remain; different targets and
 movement between attacks are allowed. Extra Attack does not stack across classes. Action Surge can
@@ -200,8 +207,9 @@ Read the Plan's `initial_state.mechanics` entry for this Ruleset's `state.advanc
 It declares fixed-level, milestone or XP play, recipients, allocation, timing and the level range.
 For milestones, use the declared stable ID and its actual trigger/alternative outcome. For XP,
 use the declared award sources and allocation; the engine uses the retained SRD thresholds.
-Use `award_srd_advancement` once per earned event and eligible character. A whole-party award
-must reach each eligible party member. Reuse its event ID on a retry, never invent another ID
+A whole-party award is one `award_srd_party_advancement` call per earned event, naming every
+eligible party member. Use `award_srd_advancement` for one character, or for each character when
+their XP allocations differ. Reuse its event ID on a retry, never invent another ID
 for the same award. Combat does not grant levelling XP in a milestone or fixed-level campaign.
 
 An earned award is not an applied level. When it fits, let the growth show in the fiction;
@@ -231,7 +239,8 @@ Combat-start operations are normally available while combat is inactive. Availab
 not require combat; present player intent and established fiction decide whether hostilities start.
 Before starting an encounter, every opponent must have authoritative creature state. A narrative
 NPC, a Plan stat block or a Setting reference alone does not create that state. Read its prepared
-statistics and call `prepare_srd_creature` once for each new individual, using a stable ID and a
+statistics and call `prepare_srd_creature` once per stat block, naming any further individuals of
+that stat block in `more_individuals`; each individual has its own stable ID. Give a
 source/adjudication note of at most 1,000 characters. Copy its AC, HP, Speed, Initiative modifier, size
 (Tiny 0, Small 1, Medium 2, Large 3, Huge 4, Gargantuan 5),
 damage defenses and any known saving-throw modifiers. If the fiction legitimately needs an

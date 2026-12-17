@@ -201,6 +201,40 @@
           }
         }
       ]
+    },
+    {
+      "found": "accepted_then_failed: a party award whose ID names no Plan milestone, with XP in a milestone campaign",
+      "setting": "exploring",
+      "steps": [
+        {
+          "tool": "award_srd_party_advancement",
+          "parameters": {
+            "award_id": "the north gate",
+            "evidence": "the north gate",
+            "members": [
+              "neri"
+            ],
+            "xp": 19
+          }
+        }
+      ]
+    },
+    {
+      "found": "accepted_then_failed: a party award whose ID names no Plan milestone, with XP in a milestone campaign",
+      "setting": "theatre",
+      "steps": [
+        {
+          "tool": "award_srd_party_advancement",
+          "parameters": {
+            "award_id": "the north gate",
+            "evidence": "the north gate",
+            "members": [
+              "neri"
+            ],
+            "xp": 19
+          }
+        }
+      ]
     }
   ]
 }
