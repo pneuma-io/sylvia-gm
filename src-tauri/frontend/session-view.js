@@ -46,7 +46,7 @@
    * @typedef {{ session_id: string, role?: string }} ViewSession
    * @typedef {{ campaign_id: string, session_id?: string, writer?: string, display_name?: string,
    *   availability?: string, sessions?: ViewSession[] }} ViewIndexEntry
-   * @typedef {{ latest: boolean, anchor: { card: HTMLElement, key: string, offset: number } | null,
+   * @typedef {{ latest: boolean, anchor: { card: HTMLElement, key: string, offset: number, height: number } | null,
    *   written: number | null, gestureUntil: number, pointerDown: boolean, width: number, height: number,
    *   content: number, resize?: ResizeObserver }} ChronologyFollow
    * @typedef {{ value: string, label: string }} QuestionOption
@@ -516,7 +516,12 @@
     for (const card of /** @type {HTMLElement[]} */ (Array.from(container.children))) {
       const place = storyCardPlace(container, card);
       if (place.bottom > 1) {
-        follow.anchor = { card, key: card.dataset?.chronologyKey || '', offset: place.top };
+        follow.anchor = {
+          card,
+          key: card.dataset?.chronologyKey || '',
+          offset: place.top,
+          height: place.bottom - place.top,
+        };
         return;
       }
     }
@@ -542,7 +547,7 @@
       if (container.scrollHeight - container.scrollTop - container.clientHeight > 0)
         writeStoryScroll(container, container.scrollHeight);
     } else if (follow.anchor && typeof container.getBoundingClientRect === 'function') {
-      const { key, offset } = follow.anchor;
+      const { key, offset, height } = follow.anchor;
       const card = follow.anchor.card.isConnected
         ? follow.anchor.card
         : key
@@ -553,9 +558,14 @@
             )
           : null;
       if (card) {
-        const moved = storyCardPlace(container, card).top - offset;
+        const place = storyCardPlace(container, card);
+        const newHeight = place.bottom - place.top;
+        // A wider column can shorten the entire card to less than the old scroll offset.
+        // Keep the same fraction in view then, and keep the original anchor for a fold back.
+        const target = height > 0 && newHeight + offset <= 1 ? (offset * newHeight) / height : offset;
+        const moved = place.top - target;
         if (Math.abs(moved) >= 1) writeStoryScroll(container, container.scrollTop + moved);
-        follow.anchor = { card, key, offset };
+        follow.anchor.card = card;
       }
     }
     follow.content = container.scrollHeight;

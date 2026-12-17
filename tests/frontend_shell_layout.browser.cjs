@@ -201,15 +201,20 @@ const readingCard = (page) => page.evaluate(() => {
   const story = document.getElementById('chronology');
   const top = story.getBoundingClientRect().top;
   const card = [...story.children].find((child) => child.getBoundingClientRect().bottom > top + 1);
-  return { key: card.dataset.chronologyKey, offset: card.getBoundingClientRect().top - top };
+  const rect = card.getBoundingClientRect();
+  return { key: card.dataset.chronologyKey, offset: rect.top - top, height: rect.height };
 });
 
 // The reader keeps the same card at the top of Story, in the same place to within the whole-pixel
 // snapping of a scroll position in a re-laid-out column. Offsets are compared unrounded.
 function assertSameCard(now, reading, message) {
   assert.equal(now.key, reading.key, message);
-  assert.ok(Math.abs(now.offset - reading.offset) <= 1.5,
-    `${message}: ${now.offset.toFixed(2)} vs ${reading.offset.toFixed(2)}`);
+  // A wider column can rewrap a card to fewer lines than the reader has already scrolled past.
+  // Keep their relative place in that case. Otherwise the exact pixel offset still fits.
+  const expected = now.height + reading.offset <= 1
+    ? reading.offset * now.height / reading.height : reading.offset;
+  assert.ok(Math.abs(now.offset - expected) <= 1.5,
+    `${message}: ${now.offset.toFixed(2)} vs ${expected.toFixed(2)}`);
 }
 
 // The player's own mouse wheel over Story.
