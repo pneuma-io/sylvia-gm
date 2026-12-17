@@ -560,7 +560,7 @@ async function shortMapWithPreview(page, ratio) {
     api.renderRulesetPanelProjection(api.state.panelProjection);
   }, ratio);
   // An available preview carries the preview-only note; a refused one shows only its reason.
-  await page.locator('.preview-only-note, .tactical-preview-unavailable').first().waitFor();
+  await page.locator('.preview-only-note, .tactical-preview-unavailable, .map-commit-reason').first().waitFor();
 }
 
 // True when the element's centre is inside the map content's visible box and not covered by another layer.
@@ -629,7 +629,9 @@ test('an unavailable preview keeps its refusal, and Queue is off with that reaso
     const { page, errors } = await open(browser, { width: 1600, height: 1000 });
     await shortMapWithPreview(page, .5);
     const card = page.locator('[data-panel-id="operations.map"] [data-tactical-preview]');
-    await card.getByText('Synthetic preview refusal', { exact: true }).waitFor();
+    const strip = page.locator('[data-panel-id="operations.map"] .map-commit-strip');
+    await strip.getByText('Synthetic preview refusal', { exact: true }).waitFor();
+    assert.equal(await card.getByText('Synthetic preview refusal', { exact: true }).count(), 0);
     assert.doesNotMatch(await card.innerText(), /queuing adds an unvalidated intent/);
     const before = await page.evaluate(() => JSON.stringify(window.layoutTest.state.panelProjection.surfaces
       .filter(surface => surface.id !== 'sylvia.action-queue')));
