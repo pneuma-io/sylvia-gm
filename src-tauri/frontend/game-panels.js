@@ -881,6 +881,7 @@
     if (state.panelCommitPending || panelIntentPending()) return 'Sending your last action…';
     if (pendingPanelCommand()) return 'An earlier action is still being confirmed. Retry or dismiss it first.';
     if (selectedSessionIsWorking()) return 'Sylvia is responding. Actions return when the reply ends.';
+    if (state.sequencePending) return 'Finishing queued actions.';
     if (campaignDisplayPending()) return 'The campaign is still loading.';
     return '';
   }
@@ -2990,6 +2991,7 @@
   /**
    * @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId]
    * @param {Promise<JsonRecord> | null} [read] a panel read already made, drawn in place of a new one
+   * @returns {Promise<boolean | undefined>}
    */
   async function renderRulesetPanels(campaignId, force = false, loadId = null, read = null) {
     if (!campaignId || !state.bridge || !state.bridge.campaign_panels) {
@@ -3016,6 +3018,20 @@
         state.activeSessionId !== selectedSession
       )
         return;
+      // The last GM work can release the controls just after the response, without moving the
+      // campaign revision. Recheck once after the queue read. Never enable actions locally or
+      // retry a poll's held presentation, an opening read, or a superseded session.
+      if (!read && !force && !loadId && projection.direct_actions_available === false && !selectedSessionIsWorking()) {
+        await new Promise((resolve) => setTimeout(resolve, 750));
+        if (
+          requestId !== state.panelProjectionRequestId ||
+          state.activeCampaignId !== campaignId ||
+          state.activeSessionId !== selectedSession ||
+          selectedSessionIsWorking()
+        )
+          return;
+        return renderRulesetPanels(campaignId, false, null, readRulesetPanels(campaignId));
+      }
       state.actionSequence = sequence;
       if (state.panelProjection?.campaign_id === campaignId && projection.revision < state.panelProjection.revision)
         return;
@@ -3029,6 +3045,7 @@
         sequence?.sequence_id,
         sequence?.version,
         sequence?.status,
+        projection?.direct_actions_available,
         projection?.player_control,
         projection?.response_action,
         projection?.surfaces.map((/** @type {JsonRecord} */ surface) => [

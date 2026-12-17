@@ -272,6 +272,9 @@ test('casting from the Character panel and moving then attacking from the map, o
       const panels = await command(page, 'campaign_panels', { campaign_id: campaignId });
       fs.writeFileSync(path.join(shots, 'panels.json'), JSON.stringify(panels.result, null, 1));
     }
+    // An in-progress projection already shows the new actor. Wait for the post-turn controls.
+    await page.locator('.grim-spell[data-grimoire-spell="vicious_mockery"]:not([aria-disabled="true"])')
+      .waitFor({ state: 'visible', timeout: 30000 });
     await shot(page, '1-neri-turn');
 
     // The map acts as Neri at once, and the Character panel's cards are ready.
@@ -433,6 +436,7 @@ test('casting from the Character panel and moving then attacking from the map, o
     assert.equal(await page.locator('[data-sequence-remove]').count(), 0);
     assert.equal(await page.locator('[data-sequence-reconfirm]').count(), 0);
     await queueRuns(page);
+    await map.locator('[data-panel-action-id="end-turn"]:enabled').waitFor({ state: 'visible' });
     await map.locator('[data-tactical-action="move-walk"]').click();
     await pickPoint(page, 25);
     await queueSettles(page, true);
@@ -451,7 +455,7 @@ test('casting from the Character panel and moving then attacking from the map, o
     await settled(page);
     await shot(page, '9-attack-resolved');
     // With the action spent, the attack is off in player words, never the owner's internal wording.
-    await queueSays(page, 'available');
+    await queueSays(page, 'No attacks left|action is spent');
     assert.doesNotMatch(await page.locator('body').innerText(), /Panel (mechanic|action) is/);
     assert.deepEqual(errors, []);
   } catch (error) {

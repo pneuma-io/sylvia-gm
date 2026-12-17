@@ -375,6 +375,9 @@ test('the Queue button is off with a reason while Sylvia is responding, never si
   api.state.panelIntentPending = { campaignId: api.state.activeCampaignId, sessionId: 'gm' };
   assert.equal(api.panelActionBlockedReason(map, cast), 'Sending your last action…');
   api.state.panelIntentPending = null;
+  api.state.sequencePending = true;
+  assert.equal(api.panelActionBlockedReason(map, cast), 'Finishing queued actions.');
+  api.state.sequencePending = false;
   cast.available = false;
   assert.equal(api.panelActionBlockedReason(map, cast), 'Not available right now.');
 });
@@ -403,4 +406,23 @@ test('a panel read begun before a newer one never replaces it, even when it answ
   await api.renderRulesetPanels(projection.campaign_id, false, null, early);
   assert.equal(context.drawn.length, 1);
   assert.equal(context.drawn[0], live);
+});
+
+test('a finished reply rechecks controls if the owner still held them at the final read', async () => {
+  const { api, context, projection } = setup();
+  context.drawn = [];
+  context.setTimeout = (/** @type {() => void} */ callback) => callback();
+  let reads = 0;
+  const busy = { ...projection, direct_actions_available: false };
+  const live = { ...projection, direct_actions_available: true };
+  api.state.bridge = { campaign_panels: async () => (++reads === 1 ? busy : live) };
+  await api.renderRulesetPanels(projection.campaign_id);
+  assert.equal(reads, 2);
+  assert.equal(context.drawn.at(-1), live);
+  // A real refusal remains off. There is no polling loop.
+  reads = 0;
+  api.state.bridge.campaign_panels = async () => { reads++; return busy; };
+  await api.renderRulesetPanels(projection.campaign_id);
+  assert.equal(reads, 2);
+  assert.equal(context.drawn.at(-1), busy);
 });
