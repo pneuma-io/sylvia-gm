@@ -53256,13 +53256,13 @@ tools:
         actor_parameter: actor
         checks:
         - condition: combat.phase == "turn_active"
-          reason: This action is unavailable in the current combat state.
+          reason: Only on your turn in combat.
         - condition: combat.active_actor_kind == "character"
-          reason: This action is unavailable in the current combat state.
+          reason: It isn't your turn.
         - condition: combat.active_actor_can_act == true
-          reason: This action is unavailable in the current combat state.
+          reason: You can't act right now.
         - condition: combat.action_available == true
-          reason: This action is unavailable in the current combat state.
+          reason: Action already used this turn.
       category: combat
       costs_action: true
       result_card:
@@ -59457,13 +59457,13 @@ tools:
         actor_parameter: actor
         checks:
         - condition: combat.phase == "turn_active"
-          reason: This action is unavailable in the current combat state.
+          reason: Only on your turn in combat.
         - condition: combat.active_actor_kind == "character"
-          reason: This action is unavailable in the current combat state.
+          reason: It isn't your turn.
         - condition: combat.active_actor_can_act == true
-          reason: This action is unavailable in the current combat state.
+          reason: You can't act right now.
         - condition: combat.attack_available == true
-          reason: This action is unavailable in the current combat state.
+          reason: No attacks left this turn.
       category: combat
       costs_action: true
       model_behavior: resolves_player_intent
@@ -63740,7 +63740,7 @@ tools:
         response: automatic
         checks:
         - condition: combat.phase == "turn_active"
-          reason: This action is unavailable in the current combat state.
+          reason: Only on your turn in combat.
       activity_label: End combat turn
       category: combat
       result_card:
@@ -71956,11 +71956,16 @@ tools:
               error: The Material component must be accessible with a hand or as its focus description
                 allows.
           - require:
-              condition: caster_state.spell_materials != null and caster_state.inventory != null
+              condition: len(item_ids) == 0 or (caster_state.spell_materials != null and caster_state.inventory
+                != null)
               error: Record the carried material supplies before casting this spell.
           - set:
               field: _material_supply_rows
+              value: []
+          - set:
+              field: _material_supply_rows
               value: caster_state.spell_materials
+            condition: caster_state.spell_materials != null
           - require:
               condition: len(_material_supply_rows) <= 128
               error: Use at most 128 material supplies.
@@ -71987,8 +71992,81 @@ tools:
               - list_push:
                   list: _material_items
                   value: _supply.inventory_item
+          - set:
+              field: _material_item_ids
+              value: item_ids
+          - condition: len(item_ids) == 0
+            on_true:
+            - set:
+                field: _auto_material_parts
+                value: _requirements.material_parts
+            - for_each:
+                collection: _auto_material_parts
+                as: _auto_part
+                do:
+                - set:
+                    field: _auto_units
+                    value: _auto_part.quantity
+                - set:
+                    field: _auto_units
+                    value: _auto_part.quantity * target_count
+                  condition: _auto_part.scale == 'target'
+                - set:
+                    field: _auto_direct
+                    value: []
+                - set:
+                    field: _auto_focus
+                    value: []
+                - for_each:
+                    collection: _material_supply_rows
+                    as: _auto_supply
+                    do:
+                    - condition: _auto_supply.id not in _material_item_ids and caster_state.inventory != null
+                        and _auto_supply.inventory_item in caster_state.inventory
+                      on_true:
+                      - list_push:
+                          list: _auto_direct
+                          value: _auto_supply.inventory_item
+                        condition: _auto_part.id in _auto_supply.components and _auto_supply.value_cp >= _auto_part.minimum_value_cp
+                          and _auto_supply.quantity >= _auto_units
+                      - list_push:
+                          list: _auto_focus
+                          value: _auto_supply.inventory_item
+                        condition: _requirements.focus_substitution and _auto_supply.quantity >= 1 and (_auto_supply.kind
+                          == 'component_pouch' or _auto_supply.kind in _permitted_focus_kinds)
+                - require:
+                    condition: len(_auto_direct) > 0 or _requirements.focus_substitution
+                    error: You don't have the costly material this spell needs.
+                - require:
+                    condition: len(_auto_direct) > 0 or len(_auto_focus) > 0
+                    error: You need a component pouch or a spellcasting focus to cast this.
+                - set:
+                    field: _auto_pick
+                    value: null
+                - set:
+                    field: _auto_ordered
+                    value: ordered(_auto_focus)
+                - set:
+                    field: _auto_pick
+                    value: _auto_ordered[0]
+                  condition: len(_auto_ordered) > 0
+                - set:
+                    field: _auto_ordered
+                    value: ordered(_auto_direct)
+                - set:
+                    field: _auto_pick
+                    value: _auto_ordered[0]
+                  condition: len(_auto_ordered) > 0
+                - for_each:
+                    collection: _material_supply_rows
+                    as: _auto_supply
+                    do:
+                    - list_push:
+                        list: _material_item_ids
+                        value: _auto_supply.id
+                      condition: _auto_supply.inventory_item == _auto_pick
           - require:
-              condition: len(item_ids) > 0
+              condition: len(_material_item_ids) > 0
               error: Select the saved material supply or permitted focus/pouch for this spell.
           - set:
               field: _material_parts
@@ -72030,7 +72108,7 @@ tools:
                       field: _substitution
                       value: _supply.kind == 'component_pouch' or _supply.kind in _permitted_focus_kinds
                     condition: _requirements.focus_substitution
-                  - condition: _selected_material == null and _supply.id in item_ids and _supply.id not
+                  - condition: _selected_material == null and _supply.id in _material_item_ids and _supply.id not
                       in _material_used_ids and _supply.inventory_item in caster_state.inventory
                     on_true:
                     - condition: (_part.id in _supply.components and _supply.value_cp >= _part.minimum_value_cp
@@ -79755,24 +79833,47 @@ tools:
         confirmation: required
         response: on_request
         actor_parameter: caster_state
+        calculations:
+        - set:
+            field: _cast_time
+            value: definitions.spells[spell].casting_time
+          condition: spell in definitions.spells
+        - set:
+            field: _alias_cast_time
+            value: definitions.spells[definitions.srd_lite_aliases[spell]].casting_time
+          condition: spell in definitions.srd_lite_aliases and definitions.srd_lite_aliases[spell] in definitions.spells
         checks:
         - condition: combat.phase == "turn_active"
-          reason: This action is unavailable in the current combat state.
+          reason: Only on your turn in combat.
         - condition: combat.active_actor_can_act == true
-          reason: This action is unavailable in the current combat state.
+          reason: You can't act right now.
         - condition: combat.active_actor_prepared_spells != null
-          reason: This action is unavailable in the current combat state.
+          reason: No spells prepared.
         - condition: len(combat.active_actor_prepared_spells) != 0
-          reason: This action is unavailable in the current combat state.
-        - condition: combat.turn_active == true and combat.active_actor == _caster_state_id and combat.action_available
+          reason: No spells prepared.
+        - condition: combat.turn_active == true and combat.active_actor == _caster_state_id
+          reason: It isn't your turn.
+        - condition: (_cast_time == null and _alias_cast_time == null) or _cast_time == 'action' or _cast_time
+            == 'bonus_action' or _cast_time == 'reaction' or _alias_cast_time == 'action' or _alias_cast_time
+            == 'bonus_action' or _alias_cast_time == 'reaction'
+          reason: That spell takes too long to cast in combat.
+        - condition: _cast_time == 'bonus_action' or _cast_time == 'reaction' or _alias_cast_time == 'bonus_action'
+            or _alias_cast_time == 'reaction' or combat.action_available == true
+          reason: Action already used this turn.
+        - condition: not (_cast_time == 'bonus_action' or _alias_cast_time == 'bonus_action') or caster_state.bonus_action_available
             == true
-          reason: Casting needs this creature's available combat action.
+          reason: Bonus action already used this turn.
+        - condition: not (_cast_time == 'reaction' or _alias_cast_time == 'reaction') or caster_state.reaction_available
+            == true
+          reason: Reaction already used.
         - condition: caster_state.prepared_spells != null and spell in caster_state.prepared_spells
-          reason: This spell is not in the creature's prepared repertoire.
+          reason: This spell isn't prepared.
         - condition: slot_resource == 'cantrip' or (caster_state.resources != null and caster_state.resources[slot_resource]
-            != null and caster_state.resources[slot_resource] > 0 and caster_state.spell_slot_cast_this_turn
-            != true)
-          reason: The selected spell slot is unavailable this turn.
+            != null and caster_state.resources[slot_resource] > 0)
+          reason: No spell slots of that level left.
+        - condition: slot_resource == 'cantrip' or slot_resource == 'no_slot' or caster_state.spell_slot_cast_this_turn
+            != true or (combat.turn_sequence != null and caster_state.spell_slot_turn_sequence != combat.turn_sequence)
+          reason: You've already used a spell slot this turn.
       category: spells
       costs_action: true
       result_card:

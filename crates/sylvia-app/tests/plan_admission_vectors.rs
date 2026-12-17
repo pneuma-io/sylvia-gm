@@ -86,11 +86,15 @@ fn plan_spatial_and_network_admission_match_python() {
     let vectors = vectors();
     let srd = manifest_from_record(&repository_json(vectors["srd"].as_str().unwrap()), Some(4)).unwrap();
     let mut srd_specs: Vec<Json> = srd.ui_surfaces.iter().map(spec).collect();
-    // The map's castable spells are data the recorded SRD Lite never declared (VD12); the
-    // cases below use the recorded surfaces.
+    // The map's castable spells and the panels' spell casting times are data the recorded SRD
+    // Lite never declared (VD12); the cases below use the recorded surfaces.
     for item in &mut srd_specs {
-        if item["identity"] == "srd-coordinate-map" {
-            item["source"]["fields"].as_object_mut().unwrap().shift_remove("castable_spells");
+        let map = item["identity"] == "srd-coordinate-map";
+        if let Some(fields) = item["source"]["fields"].as_object_mut() {
+            fields.shift_remove("spell_casting_times");
+            if map {
+                fields.shift_remove("castable_spells");
+            }
         }
     }
     assert_eq!(

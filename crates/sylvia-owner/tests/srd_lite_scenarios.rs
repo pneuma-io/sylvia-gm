@@ -1328,8 +1328,14 @@ fn two_diagonal_squares_are_within_a_ten_foot_reach() {
 
 /// Oren's Bless on himself and the bard, with the target-list facts left out.
 fn oren_blesses(id: &str, extra: J, expect: J) -> JsonMap {
+    oren_blesses_edited(id, |_| {}, extra, expect)
+}
+
+/// `oren_blesses` with `edit` applied to the cleric's saved state first.
+fn oren_blesses_edited(id: &str, edit: impl FnOnce(&mut J), extra: J, expect: J) -> JsonMap {
     let (bard, bard_state) = rift_member(0, "neri", None);
-    let (cleric, cleric_state) = rift_member(2, "oren", None);
+    let (cleric, mut cleric_state) = rift_member(2, "oren", None);
+    edit(&mut cleric_state);
     let mut arguments = json!({
         "spell": "bless", "caster": "oren", "caster_state": "oren", "targets": ["neri", "oren"],
         "slot_resource": "spell_slot_1", "verbal_component_available": true,
@@ -2379,7 +2385,13 @@ fn ready_member(campaign: &str, index: usize, id: &str, role: Option<&str>) -> (
 
 /// The Last Cart Through cleric, played by the player, starts a fight with a wolf 25 ft away.
 fn cleric_fight(id: &str, rolls: Vec<J>, after: Vec<J>) -> JsonMap {
-    let (oren, oren_state) = ready_member("last-cart-through", 1, "oren", Some("player_character"));
+    cleric_fight_edited(id, |_| {}, rolls, after)
+}
+
+/// `cleric_fight` with `edit` applied to the cleric's saved state first.
+fn cleric_fight_edited(id: &str, edit: impl FnOnce(&mut J), rolls: Vec<J>, after: Vec<J>) -> JsonMap {
+    let (oren, mut oren_state) = ready_member("last-cart-through", 1, "oren", Some("player_character"));
+    edit(&mut oren_state);
     let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
     all_rolls.extend(rolls);
     let mut steps =
@@ -2459,6 +2471,225 @@ fn the_map_refuses_a_spell_the_character_lacks() {
         result["steps"][1]["failures"][0]["message"], "CommandRejected (panel_action_invalid)",
         "{result:?}"
     );
+}
+
+/// The cleric queues `casts` (spell, slot, target) on his turn, from the Combat map's cast
+/// template; `expect` reads the queue's receipt.
+fn cleric_queues(id: &str, casts: &[(&str, &str, &str)], rolls: Vec<J>, expect: J) -> JsonMap {
+    cleric_queues_edited(id, |_| {}, casts, rolls, expect)
+}
+
+/// `cleric_queues` with `edit` applied to the cleric's saved state first.
+fn cleric_queues_edited(
+    id: &str,
+    edit: impl FnOnce(&mut J),
+    casts: &[(&str, &str, &str)],
+    rolls: Vec<J>,
+    expect: J,
+) -> JsonMap {
+    let steps: Vec<J> = casts
+        .iter()
+        .enumerate()
+        .map(|(index, (spell, slot, target))| json!({"step_id": format!("cast-{index}"),
+            "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "cast-spell"},
+            "selection": {"map_revision": 1, "actor": "oren", "target": target, "spell": spell, "slot": slot}}))
+        .collect();
+    cleric_fight_edited(
+        id,
+        edit,
+        rolls,
+        vec![json!({"kind": "action_sequence", "steps": steps, "expect": expect})],
+    )
+}
+
+/// With the action spent on Sacred Flame, Healing Word still casts with the bonus action.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bonus_action_spell_casts_after_the_action_is_spent() {
+    let result = cleric_queues(
+        "bonus-spell-after-action",
+        &[("sacred_flame", "cantrip", "wolf-1"), ("healing_word", "spell_slot_1", "oren")],
+        vec![
+            json!({"sides": 20, "value": 3}),
+            json!({"sides": 8, "value": 6}),
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+        ],
+        json!([
+            {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["steps", 1, "status"], "equals": "committed"}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// With the action spent, an action spell is refused even though the bonus action is free.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_action_spell_is_refused_once_the_action_is_spent() {
+    let result = cleric_queues(
+        "action-spell-after-action",
+        &[("sacred_flame", "cantrip", "wolf-1"), ("cure_wounds", "spell_slot_1", "oren")],
+        vec![json!({"sides": 20, "value": 3}), json!({"sides": 8, "value": 6})],
+        json!([
+            {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "Action already used this turn."}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// With the bonus action spent on one Healing Word, a second is refused for the bonus action,
+/// the first reason the player can act on.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bonus_action_spell_is_refused_once_the_bonus_action_is_spent() {
+    let result = cleric_queues(
+        "bonus-spell-after-bonus",
+        &[("healing_word", "spell_slot_1", "oren"), ("healing_word", "spell_slot_1", "oren")],
+        vec![json!({"sides": 4, "value": 3}), json!({"sides": 4, "value": 2})],
+        json!([
+            {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "Bonus action already used this turn."}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// One spell slot a turn: after Healing Word from a slot, Cure Wounds from a slot is refused,
+/// though the action is still free.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_second_slot_spell_on_one_turn_is_refused() {
+    let result = cleric_queues(
+        "second-slot-spell",
+        &[("healing_word", "spell_slot_1", "oren"), ("cure_wounds", "spell_slot_1", "oren")],
+        vec![json!({"sides": 4, "value": 3}), json!({"sides": 4, "value": 2})],
+        json!([
+            {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "You've already used a spell slot this turn."}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// After Healing Word from a slot, a cantrip still casts with the action.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_cantrip_casts_after_a_bonus_action_slot_spell() {
+    let result = cleric_queues(
+        "cantrip-after-bonus-slot",
+        &[("healing_word", "spell_slot_1", "oren"), ("sacred_flame", "cantrip", "wolf-1")],
+        vec![
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+            json!({"sides": 20, "value": 3}),
+            json!({"sides": 8, "value": 6}),
+        ],
+        json!([
+            {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["steps", 1, "status"], "equals": "committed"}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Shield of Faith from the panels: the player picks no supply, so the cleric's own holy symbol
+/// stands in for its cost-free material.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_panel_spell_with_a_material_uses_the_casters_own_focus() {
+    let result = cleric_queues(
+        "panel-material-focus",
+        &[("shield_of_faith", "spell_slot_1", "oren")],
+        Vec::new(),
+        json!([{"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"}]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A caster with no pouch, focus or the material itself is refused in plain words.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_panel_spell_without_a_pouch_or_focus_names_what_is_missing() {
+    let result = cleric_queues_edited(
+        "panel-material-missing",
+        |state| state["spell_materials"] = json!([]),
+        &[("shield_of_faith", "spell_slot_1", "oren")],
+        Vec::new(),
+        json!([{"subject": "receipt", "path": ["steps", 0, "error"],
+                "equals": "You need a component pouch or a spellcasting focus to cast this."}]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bless named with no supply uses the cleric's saved holy symbol, the costly material it names.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn bless_with_no_supply_named_uses_the_saved_holy_symbol() {
+    let result = oren_blesses(
+        "bless-own-symbol",
+        json!({"material_item_ids": []}),
+        json!([{"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"}]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A costly material can't be stood in for: without the holy symbol saved, Bless is refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn bless_without_its_costly_material_is_refused() {
+    let result = oren_blesses_edited(
+        "bless-no-symbol",
+        |state| {
+            state["spell_materials"] = json!([{"components": ["mending.1"], "id": "lodestones",
+                "inventory_item": "lodestones", "kind": "specific", "quantity": 1, "value_cp": 0}]);
+        },
+        json!({"material_item_ids": []}),
+        json!([{"subject": "tool_results", "path": [2, "result", "reason"],
+                "equals": "You don't have the costly material this spell needs."}]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Sleep named with no supply: the bard's lute, a permitted focus, stands in for the sand.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn sleep_with_no_supply_named_uses_the_bards_instrument() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let result = play(json!({
+        "id": "sleep-own-lute",
+        "description": "The ready bard casts Sleep naming no material supply.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 3}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I cast Sleep on the wolf.",
+            "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "sleep", "caster": "neri", "caster_state": "neri",
+                    "slot_resource": "spell_slot_1", "verbal_component_available": true,
+                    "somatic_component_available": true, "material_component_available": true,
+                    "material_item_ids": [], "spell_arguments": {"environment_origin": [35, 0, 0]}})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                ends_the_fight(),
+                {"kind": "narration", "text": "Sleep drifts over the wolf."}
+            ],
+            "expect": [
+                {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+                {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"}
+            ]
+        }]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// A creature is prepared with its six ability scores. Without them the call is refused
