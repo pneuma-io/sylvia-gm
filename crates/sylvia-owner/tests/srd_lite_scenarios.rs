@@ -4257,6 +4257,45 @@ fn levelling(id: &str, description: &str, steps: Vec<J>) -> J {
     })
 }
 
+/// The cached Story card is a copy, and must disappear when this campaign leaves active play.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_level_up_card_tracks_the_current_campaign() {
+    use sylvia_app::authority::{advancement, campaign_reads::CampaignReads, lifecycle};
+    use sylvia_store::{AuthorityStore, StoreHandle};
+
+    let result = play_then(
+        levelling("level-up-display", "The Story card follows the active campaign.", vec![]),
+        |directory| {
+            passes_startup_check(directory);
+            let database = directory.join("campaign.sqlite3");
+            let (store, _thread) =
+                StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None))
+                    .unwrap();
+            let reads = CampaignReads::new(store.clone());
+            let id = "scenario-campaign";
+            tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+                let earned = advancement::level_up_offers(&store, id).await.unwrap();
+                assert_eq!(earned[0]["next_level"], 2);
+                let mut shown = reads.level_up_offers(id).await.unwrap();
+                assert_eq!(shown, earned);
+                shown[0].clear();
+                assert_eq!(reads.level_up_offers(id).await.unwrap(), earned);
+                let revision = reads.campaign_head(id).await.unwrap().state.revision;
+                lifecycle::archive_campaign(&store, "archive", id, revision, None).await.unwrap();
+                assert!(reads.level_up_offers(id).await.unwrap().is_empty());
+                let archived = reads.campaign_head(id).await.unwrap().state.revision;
+                lifecycle::restore_archived_campaign(&store, "restore", id, archived, None).await.unwrap();
+                let restored = reads.level_up_offers(id).await.unwrap();
+                assert_eq!(restored, advancement::level_up_offers(&store, id).await.unwrap());
+                assert_eq!(restored[0]["next_level"], 2);
+                assert_ne!(restored[0]["campaign_revision"], earned[0]["campaign_revision"]);
+            });
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The OOC text of the scenario's last player message, as the session saved it.
 fn last_player_ooc(directory: &Path) -> String {
     let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
