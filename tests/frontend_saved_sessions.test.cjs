@@ -3554,6 +3554,55 @@ test('the GM poll reads again only what a change reaches, and nothing while idle
   await running;
 });
 
+test('live GM history reads a short tail, fills large gaps and restores full pages on close', async () => {
+  const h = harness();
+  configureGM(h);
+  let latest = 60;
+  const reads = [];
+  const changes = { epoch: 1, messages: 0, campaign: 1, gated: 0, held: false, live: { run: { active: 'one' } } };
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  h.state.bridge.session_history_page = async (_id, before, limit = 50) => {
+    reads.push([before ?? null, limit]);
+    const last = before == null ? latest : before - 1;
+    const first = Math.max(1, last - limit + 1);
+    const messages = Array.from({ length: last - first + 1 }, (_, i) => ({
+      sequence: first + i, message_id: 'm' + (first + i), kind: 'talk', content: { text: 'Line ' + (first + i) },
+    }));
+    return { latest_sequence: latest, messages, next_before_sequence: first > 1 ? first : null };
+  };
+  h.state.bridge.player_projection_page = async () => [];
+  h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('Open the gate.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    changes.messages++;
+    reads.length = 0;
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (!n || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false);
+  };
+  await poll();
+  changes.epoch++;
+  await poll();
+  assert.deepEqual(reads, [[null, 50]]);
+  latest = 62;
+  await poll();
+  assert.deepEqual(reads, [[null, 12]]);
+  latest = 128;
+  await poll();
+  assert.deepEqual(reads, [[null, 12], [117, 50], [67, 50]]);
+  const saved = Array.from(h.state.displayHistory.context.messages, m => m.sequence);
+  assert.deepEqual(saved, Array.from({ length: 118 }, (_, i) => i + 11));
+  assert.equal(h.state.displayHistory.cursor, 11);
+  changes.live.run = 'idle';
+  await poll();
+  assert.deepEqual(reads, [[null, 50]]);
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
 // The GM activity time is the time since the player sent the turn: a stale snapshot, or a read
 // that is still under way, never holds it back.
 test('the GM activity time keeps up with the clock while reads lag', async () => {

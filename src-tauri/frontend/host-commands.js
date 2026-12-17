@@ -1054,9 +1054,10 @@
       /**
        * @param {string} sessionId
        * @param {number | null} [beforeSequence]
+       * @param {number} [limit]
        */
-      session_history_page: (sessionId, beforeSequence = null) =>
-        invoke('session_history_page', { sessionId, beforeSequence, limit: 50 }),
+      session_history_page: (sessionId, beforeSequence = null, limit = 50) =>
+        invoke('session_history_page', { sessionId, beforeSequence, limit }),
       /**
        * @param {string} sessionId
        * @param {string} messageId

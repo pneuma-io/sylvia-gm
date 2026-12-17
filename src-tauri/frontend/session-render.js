@@ -60,7 +60,7 @@
   // ---- Render the authoritative selected-session projection ----
   // Display pages never replace model context; completion invalidates pre-terminal reads.
   /** @param {string} sessionId */
-  async function readDisplayHistory(sessionId) {
+  async function readDisplayHistory(sessionId, liveRefresh = false) {
     if (!state.bridge.session_history_page) return state.bridge.session_context(sessionId);
     let history = state.displayHistory;
     if (!history || history.sessionId !== sessionId) {
@@ -69,12 +69,19 @@
     }
     if (history.refresh) return history.refresh;
     const current = () => state.displayHistory === history && state.activeSessionId === sessionId;
+    const initialGeneration = history.generation;
     const loadPage = async () => {
-      let page = await state.bridge.session_history_page(sessionId);
+      // During one live attempt the page already has the earlier messages. Read the recent
+      // changes first. A burst still fills every gap, and an invalidated read starts over in full.
+      const tail = liveRefresh && history.generation === initialGeneration && history.context?.messages?.length;
+      let page = tail
+        ? await state.bridge.session_history_page(sessionId, null, 12)
+        : await state.bridge.session_history_page(sessionId);
       if (!current()) return null;
       let incoming = page.messages || [];
       let cursor = page.next_before_sequence;
-      const previousLatest = history.context?.latest_sequence;
+      // A gap read can report a later head than the messages it actually returned.
+      const previousLatest = history.context?.messages?.at(-1)?.sequence ?? history.context?.latest_sequence;
       // A long-running turn may add more than one page between display refreshes.
       while (previousLatest != null && cursor != null && incoming.length && incoming[0].sequence > previousLatest + 1) {
         const gap = await state.bridge.session_history_page(sessionId, cursor);
@@ -1087,14 +1094,14 @@
    * Returns true once it has shown what it read, false when a read failed.
    * @param {string} campaignId
    * @param {string} [sessionId]
-   * @param {{ opening?: JsonRecord | null, reuseProjection?: boolean }} [options]
+   * @param {{ opening?: JsonRecord | null, reuseProjection?: boolean, liveRefresh?: boolean }} [options]
    *   reuseProjection: the campaign's projection has not changed since the last read, so its page
    *   is shown again unless the history now starts it elsewhere.
    */
   async function renderDMSession(
     campaignId,
     sessionId = state.activeSessionId,
-    { opening = null, reuseProjection = false } = {},
+    { opening = null, reuseProjection = false, liveRefresh = false } = {},
   ) {
     if (!state.bridge || !state.bridge.session_context || !sessionId || state.activeSessionId !== sessionId) return;
     const activity = ensureSessionActivity({ sessionId, sessionRole: 'dm', campaignId });
@@ -1104,7 +1111,7 @@
         (value) => ({ value }),
         (error) => ({ error }),
       );
-    const contextRequest = settle(readDisplayHistory(sessionId));
+    const contextRequest = settle(readDisplayHistory(sessionId, liveRefresh));
     // The read's own promise, so the render waits only for the read itself; the page it returns
     // is kept for a poll that only needs the history again.
     /** @param {JsonRecord | null} context */
@@ -1263,7 +1270,8 @@
       if (panels) await panels.catch(() => {});
       // A history read already under way may have begun before these counters: read again.
       if (history) history.generation++;
-      shown = (await renderDMSession(campaignId, sessionId, { reuseProjection: !campaignMoved })) === true;
+      const liveRefresh = Boolean(live.run?.active && live.run.active === last?.live?.run?.active);
+      shown = (await renderDMSession(campaignId, sessionId, { reuseProjection: !campaignMoved, liveRefresh })) === true;
       if (shown && campaignMoved && state.activeSessionId === sessionId && state.activeCampaignId === campaignId)
         shown = (await renderRulesetPanels(campaignId, false, null, panels)) !== false;
     }
