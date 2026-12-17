@@ -5764,7 +5764,15 @@ fn luma_with_true_strike() -> (J, J) {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn true_strike_begins_against_a_creature_in_reach() {
-    let (sorcerer, state) = luma_with_true_strike();
+    let (sorcerer, mut state) = luma_with_true_strike();
+    // Start with the weapon already held, including the grasp the scene's anatomy check reads.
+    state["held_items"] = json!(["dagger"]);
+    let mut luma = body("luma", [0.0, 0.0, 0.0], "humanoid");
+    luma["metadata"]["srd_hand_occupancy"] = json!({
+        "capacity": 2, "holdings": [{"inventory_item": "dagger", "hand_indices": [0]}],
+        "footprint": luma["footprint"], "height": luma["height"], "form_source_id": null,
+        "held_items": ["dagger"], "worn_shield_inventory_item": null,
+    });
     let result = play(json!({
         "id": "true-strike-reach", "description": "The starter sorcerer casts True Strike with her dagger.",
         "covers": [],
@@ -5776,12 +5784,7 @@ fn true_strike_begins_against_a_creature_in_reach() {
             tool("start_combat_encounter_entities", json!({
                 "first_actor": "luma", "second_actor": "wolf-1", "first_surprised": false,
                 "second_surprised": false, "tie_winner": "first",
-                "combat_scenes": [field(vec![body("luma", [0.0, 0.0, 0.0], "humanoid"),
-                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
-            tool("record_srd_control_held_items", json!({"target_state": "luma", "held_items": ["dagger"]})),
-            tool("record_srd_scene_hand_occupancy", json!({
-                "actor_state": "luma", "hand_capacity": 2,
-                "holdings": [{"inventory_item": "dagger", "hand_indices": [0]}]})),
+                "combat_scenes": [field(vec![luma, body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
             tool("begin_srd_spell_action", json!({
                 "spell": "true_strike", "caster": "luma", "caster_state": "luma", "target": "wolf-1",
                 "slot_resource": "cantrip",
@@ -5790,7 +5793,7 @@ fn true_strike_begins_against_a_creature_in_reach() {
                 "true_strike_weapon": "dagger", "true_strike_attack_mode": "melee",
                 "true_strike_damage_choice": "weapon", "true_strike_two_handed": false})),
             tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-        ], json!([committed(2), committed(3), committed(4), committed(5)]))]
+        ], json!([committed(2), committed(3)]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
