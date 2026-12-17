@@ -2106,7 +2106,7 @@ fn a_second_attack_names_the_spent_action() {
         vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
         json!([
             {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
-            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "This action is unavailable in the current combat state."}
+            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "No attacks left this turn."}
         ]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -5774,6 +5774,7 @@ fn true_strike_begins_against_a_creature_in_reach() {
                                              body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
             tool("begin_srd_spell_action", json!({
                 "spell": "true_strike", "caster": "luma", "caster_state": "luma", "target": "wolf-1",
+                "slot_resource": "cantrip",
                 "verbal_component_available": true, "somatic_component_available": true,
                 "material_component_available": true, "material_item_ids": ["dagger"],
                 "true_strike_weapon": "dagger", "true_strike_attack_mode": "melee",
