@@ -47,6 +47,7 @@
   "campaign_preparation_pending": "Resolve queued starting choices first. Until then, return only OOC questions with an unchanged Campaign File; no story, rewards or act progress.",
   "campaign_file_empty_collections": "Omit collections that have no items. If the decided outcome changes no durable Campaign File truth, send only the required complete narration; otherwise resubmit every lasting change as a non-empty collection.",
   "campaign_file_unchanged_after_rejected_update": "The decided outcome already led you to attempt durable Campaign File changes. An empty review cannot retract those facts. Correct the rejected non-empty update; otherwise Sylvia must fail the turn without releasing narration.",
+  "mechanic_narration_unavailable": "No action was run. Omit narrate from call_mechanic here and put any words in the final response.",
   "narrate_blocks_invalid": "These blocks were not shown. Send narrate again with one complete ordered block list in the declared fields.",
   "narrate_speaker_unknown": "These blocks were not shown: a speaker_id is not a current Campaign Entity or visible participant. Send them again in a narrate call on its own, with a known speaker_id, or anonymous with speaker_name for a speaker the Campaign File has not recorded yet.",
   "narrate_shown_with_batch": "Sylvia shows these blocks with this reply's other calls once every one of them is carried out, before their results.",

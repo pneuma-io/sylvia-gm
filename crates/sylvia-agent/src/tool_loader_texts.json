@@ -1,4 +1,8 @@
 {
+  "mechanic_narration": {
+    "type": "string",
+    "description": "When narrate is callable, put the short player-facing scene description here in this same call, instead of a separate narrate call. Introduce an encounter here when starting it, before its map. Describe the attempt and any known previous outcome. Never predict a result or include private notes, dialogue or tool syntax. Omit for silent work."
+  },
   "mechanic_tool": {
     "type": "function",
     "function": {

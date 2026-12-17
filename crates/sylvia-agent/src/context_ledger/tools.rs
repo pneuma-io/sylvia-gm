@@ -314,7 +314,14 @@ pub fn deferred_definitions(fixed: &[JsonMap], core: &BTreeSet<String>, deferral
         if !declared.iter().any(|tool| tool_name(tool) == tool_name(&reader)) {
             declared.push(reader);
         }
-        declared.push(mechanic_tool());
+        let mut mechanic = mechanic_tool();
+        let narration =
+            crate::provider_session::tools::tool_alias(&crate::stateless_mcp::listing::narrate_tool());
+        if declared.iter().any(|tool| tool_name(tool) == narration) {
+            mechanic["function"]["parameters"]["properties"]["narrate"] =
+                crate::fixed_tool_projection::loader_text("mechanic_narration").clone();
+        }
+        declared.push(mechanic);
     }
     declared
 }
@@ -389,4 +396,22 @@ pub fn addition_block(tool: &JsonMap, declared: bool) -> JsonMap {
     block.insert("type".into(), "tool_addition".into());
     block.insert("tool".into(), Json::Object(inner));
     block
+}
+
+#[cfg(test)]
+mod narration_tests {
+    use super::*;
+    use crate::provider_session::ledger_route::session_catalog;
+    use crate::stateless_mcp::listing::narrate_tool;
+
+    #[test]
+    fn loader_offers_inline_narration_only_with_the_application_narrator() {
+        let (tools, core) = session_catalog(&[narrate_tool()]).unwrap();
+        let declared = deferred_definitions(&tools, &core, Deferral::Loader);
+        let schema = &declared.last().unwrap()["function"]["parameters"];
+        assert_eq!(schema["properties"]["narrate"]["type"], "string");
+        assert_eq!(schema["required"], serde_json::json!(["name", "arguments"]));
+        let silent = deferred_definitions(&[], &BTreeSet::new(), Deferral::Loader);
+        assert_eq!(silent.last().unwrap(), &mechanic_tool());
+    }
 }

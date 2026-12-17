@@ -84,6 +84,8 @@ pub struct TurnLocals {
     pub basis_message_id: Option<String>,
     /// This reply's `narrate` blocks, projected for the player, in call order.
     pub beat_blocks: Vec<JsonMap>,
+    /// Explicit narration on a loader mechanic, indexed by position in this reply only.
+    pub mechanic_narration: IndexMap<usize, Json>,
     pub behavior: Option<ModelToolBehavior>,
     pub buffered_narration: Option<String>,
     pub buffered_raw_response_blocks: Option<Vec<JsonMap>>,

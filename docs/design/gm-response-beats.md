@@ -28,6 +28,12 @@ soon as it is ready, and never shows a game change before the words that explain
 
 ## 2. The rules
 
+When the loader declares the application narrator, `call_mechanic` can carry a single
+`narrate` string outside `arguments`. This is an explicit narration block for a provider that
+stops at one call. The same block and visibility checks run before the action, and the same
+batch release rule applies. The ledger keeps the original call with its words. The Ruleset
+receives only `arguments`. Use the separate narrator for speech and multi-block beats.
+
 1. **Words with what they describe.** When the GM sends in-world words in a `narrate` call with
    tool calls, Sylvia runs the calls first (the engine takes milliseconds). If they were carried
    out, the words are shown, then the results of those calls (the map, a roll, hit points, a
@@ -43,7 +49,8 @@ soon as it is ready, and never shows a game change before the words that explain
    outside `narrate` is never shown: in a live fight a model wrote "Miss, pending action open.
    Complete it." beside completing a missed attack, and it stayed in the story as narration.
    Which words reach the story is decided by the reply's structure, never by reading the words:
-   a `narrate` call's blocks, the Campaign File's response blocks at the close, and a reply with
+   a `narrate` call's blocks, its single narration form on `call_mechanic`, the Campaign File's
+   response blocks at the close, and a reply with
    no calls. Sylvia keeps the notes in its copy of the reply, and the next continuation tells the
    GM they were not shown and that words to show go in `narrate`. This is how leading harnesses
    keep a model's commentary beside its tool calls apart from what the user is shown: OpenAI's
