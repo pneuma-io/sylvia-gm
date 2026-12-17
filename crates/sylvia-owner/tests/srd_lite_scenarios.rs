@@ -2006,6 +2006,68 @@ fn a_confirmed_combat_map_attack_commits() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The player bard's fight with a wolf beside her, then `after` (the GM's further calls), then
+/// the player's queued Combat map Melee (Dex) attacks on the wolf with `expect` on the queue.
+fn queued_attacks_after(id: &str, after: Vec<J>, attacks: usize, rolls: Vec<J>, expect: J) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    replies.extend(after);
+    replies.push(json!({"kind": "narration", "text": "The wolf circles, wary."}));
+    let steps: Vec<J> = (0..attacks)
+        .map(|index| {
+            json!({"step_id": format!("attack-{index}"),
+                            "source": {"kind": "panel", "surface_id": "srd-coordinate-map",
+                                       "action_id": "attack-melee-dexterity"},
+                            "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"}})
+        })
+        .collect();
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id, "description": "The player queues an attack the rules refuse.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": all_rolls,
+        "steps": [
+            {"kind": "gm_turn", "message": "I keep my guard up against the wolf.", "replies": replies,
+             "expect": []},
+            {"kind": "action_sequence", "steps": steps, "expect": expect}
+        ]
+    }))
+}
+
+/// A queued attack after the turn's Action is spent is refused with the Ruleset's own reason,
+/// never a generic "unavailable".
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_second_attack_names_the_spent_action() {
+    let result = queued_attacks_after(
+        "refused-action-spent",
+        vec![
+            tool("take_dodge_action", json!({"actor": "neri"})),
+            tool("end_combat_turn", json!({})),
+            tool("end_combat_turn", json!({})),
+        ],
+        2,
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
+        json!([
+            {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "This action is unavailable in the current combat state."}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// `play`, starting from SRD Lite 0.3.29 as 0.4.1 shipped it (`tests/fixtures/shipped-0.4.1`), with
 /// the live SRD Lite as the update a `rules_update` step takes.
 fn play_from_041(scenario: J) -> JsonMap {
