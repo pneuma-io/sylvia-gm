@@ -1065,7 +1065,15 @@
   function panelActionBlockedReason(surface, action, partyActorId = null, pieceId = null) {
     const gate = panelGateReason();
     if (gate) return gate;
-    if (action.available === false) return 'Not available right now.';
+    if (action.available === false) {
+      // The catalogue can withdraw an action while its exact selection still has a refusal.
+      // Use that explanation for this revision, but never let a cached check re-enable it.
+      const check = action.checks_required
+        ? state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId))
+        : null;
+      if (check?.available === false && !check.pending && check.reason) return panelPlayerReason(check.reason);
+      return 'Not available right now.';
+    }
     const bindings = action.bindings || {};
     if (
       surface.renderer === 'piece_table' &&

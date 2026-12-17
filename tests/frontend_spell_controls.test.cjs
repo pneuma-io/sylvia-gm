@@ -380,6 +380,11 @@ test('the Queue button is off with a reason while Sylvia is responding, never si
   api.state.sequencePending = false;
   cast.available = false;
   assert.equal(api.panelActionBlockedReason(map, cast), 'Not available right now.');
+  const key = api.panelActionCheckKey(map, cast);
+  api.state.panelActionChecks.set(key, { available: false, reason: 'Your action is spent.' });
+  assert.equal(api.panelActionBlockedReason(map, cast), 'Your action is spent.');
+  api.state.panelActionChecks.set(key, { available: true });
+  assert.equal(api.panelActionBlockedReason(map, cast), 'Not available right now.');
 });
 
 test('a panel read begun before a newer one never replaces it, even when it answers last', async () => {
