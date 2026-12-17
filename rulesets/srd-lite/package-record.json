@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "30992b149945db0e66f660156d46de5141133e068d48ac335cd6af0b6940eaa7",
+  "content_sha256": "6a2b8a953075cfdb288d3192046e549b5ebc678b4fed9931bb89dff49443f4d1",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -107,9 +107,9 @@
       "sha256": "b187be2db7ca92e9197cc49765132be100e7f03f8ee3f0d57b1b00ba69ddced1"
     },
     {
-      "bytes": 12195,
+      "bytes": 12233,
       "path": "content/content-declarations.json",
-      "sha256": "5fd8b53cb1fa14a2246ae6af06b9bbc0085006f58b113b2e7983ad5f91a7822d"
+      "sha256": "960b8b54c2dcfac5a204e93dcd900d00394a8f1f1c704e7d3fab0180b8b94082"
     },
     {
       "bytes": 122286,
@@ -159,7 +159,7 @@
     {
       "bytes": 93734,
       "path": "content/spell-catalogue.json",
-      "sha256": "bc2de66ea5ba51a0991a3f1b24f4e1487abe25b6464e2cb7e5684c628bcb68de"
+      "sha256": "eaeb9b108e3ba484c2656d8ae3d1c50334155b4c19b2d1b698721051d8b3ac0c"
     },
     {
       "bytes": 5865,
@@ -189,12 +189,12 @@
     {
       "bytes": 1640,
       "path": "package-identity.json",
-      "sha256": "6c2cd701696c1a74cc7af211677c4ee44c8f26cc73fed868f578c59eec7cfc39"
+      "sha256": "ce51f4262378014b668ba70d6ea2c0f131adbfdd3bae2f72df8e5230c4f6ffdc"
     },
     {
-      "bytes": 26596,
+      "bytes": 28192,
       "path": "prompts/gm-operating-guide.md",
-      "sha256": "6882b738c4e98dcbb8865f251f6407cd3fffef48f5b3e73385e44dab989932fa"
+      "sha256": "9f61109d8c8520f2c65555d0490bccdc20a276ab13b7883569ca2d00e0ef6a8b"
     },
     {
       "bytes": 753326,
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14868425,
+      "bytes": 14950713,
       "path": "runtime/ruleset.yaml",
-      "sha256": "0a39f13ea60fb64999be766cd0176144448e2be8fce244527546e0edbf92ed0a"
+      "sha256": "fd13aabac83d153c84e895c65d321f8b74c2035146c4ee8116a942d60edbdec6"
     },
     {
       "bytes": 59661,
@@ -58012,7 +58012,7 @@
       "default_placement": "docked",
       "default_size": 260,
       "group": null,
-      "icon": "✦",
+      "icon": "\u2726",
       "id": "dnd-party",
       "minimum_size": 140,
       "order": 10,
@@ -58290,7 +58290,7 @@
       "default_placement": "docked",
       "default_size": 300,
       "group": null,
-      "icon": "⚔",
+      "icon": "\u2694",
       "id": "dnd-encounter",
       "minimum_size": 160,
       "order": 20,
@@ -58673,7 +58673,7 @@
       "default_placement": "docked",
       "default_size": 220,
       "group": null,
-      "icon": "▣",
+      "icon": "\u25a3",
       "id": "dnd-inventory",
       "minimum_size": 120,
       "order": 30,
@@ -59389,7 +59389,7 @@
       "default_placement": "docked",
       "default_size": 520,
       "group": null,
-      "icon": "◇",
+      "icon": "\u25c7",
       "id": "srd-coordinate-map",
       "minimum_size": 240,
       "order": 5,
@@ -59452,7 +59452,7 @@
       "default_placement": "docked",
       "default_size": 240,
       "group": null,
-      "icon": "✦",
+      "icon": "\u2726",
       "id": "dnd-character",
       "minimum_size": 140,
       "order": 15,
@@ -59842,5 +59842,5 @@
       "title": "Character"
     }
   ],
-  "version": "0.3.34"
+  "version": "0.3.36"
 }

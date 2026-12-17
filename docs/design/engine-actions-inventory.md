@@ -4,7 +4,7 @@
 > `rulesets/srd-lite/package-record.json`. Don't edit it by hand: change an annotation and
 > run the command. `cargo xtask srd-lite check` fails when this file is stale.
 
-Every input the Game Master can give each public SRD Lite 0.3.34 tool, and where its value comes
+Every input the Game Master can give each public SRD Lite 0.3.36 tool, and where its value comes
 from ([Engine actions](engine-actions.md)).
 
 ## How to read it
@@ -23,14 +23,14 @@ Inputs the host fills are counted, not listed.
 
 ## Summary
 
-188 public tools. Model-visible inputs, each spell's own inputs included:
+191 public tools. Model-visible inputs, each spell's own inputs included:
 
 | After | Inputs |
 |---|---|
 | theatre of the mind only | 292 |
 | derived when saved | 16 |
-| always (caller) | 2420 |
-| always (GM rules) | 940 |
+| always (caller) | 2430 |
+| always (GM rules) | 944 |
 
 ## Tools
 
@@ -172,6 +172,15 @@ Inputs the host fills are counted, not listed.
 | `character` | required | always (caller) | C2 |
 | `character_state` | required | always (caller) | C2 |
 | `evidence` | required | always (caller) | C1 |
+| `xp` | required | always (caller) | C1 |
+
+### `award_srd_party_advancement`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `award_id` | required | always (caller) | C1 |
+| `evidence` | required | always (caller) | C1 |
+| `members` | required | always (caller) | C1 |
 | `xp` | required | always (caller) | C1 |
 
 ### `begin_combat_turn`
@@ -730,6 +739,7 @@ Inputs the host fills are counted, not listed.
 | `other_wielded_weapons` | optional | always (GM rules) | A3 |
 | `request_after_hit_smite` | optional | always (caller) | C1 |
 | `shillelagh_damage_type` | optional | always (caller) | C1 |
+| `sneak_attack_ally` | optional | always (GM rules) | A3 |
 | `stunning_forego_save` | optional | always (caller) | C1 |
 | `target` | required | always (caller) | C2 |
 | `target_can_see_actor` | required | theatre of the mind only | S1 |
@@ -1760,6 +1770,7 @@ Inputs the host fills are counted, not listed.
 | `intelligence_score` | required | always (caller) | C1 |
 | `inventory` | optional | always (caller) | C1 |
 | `melee_reach` | optional | always (caller) | C1 |
+| `more_individuals` | optional | always (caller) | C1 |
 | `multiattack` | optional | always (caller) | C1 |
 | `name` | required | always (caller) | C1 |
 | `native_hit_dice_count` | optional | always (caller) | C1 |
@@ -2445,6 +2456,7 @@ Inputs the host fills are counted, not listed.
 | `mounted` | optional | derived when saved | R1 |
 | `other_wielded_weapons` | optional | always (GM rules) | A3 |
 | `shillelagh_damage_type` | optional | always (caller) | C1 |
+| `sneak_attack_ally` | optional | always (GM rules) | A3 |
 | `stunning_forego_save` | optional | always (caller) | C1 |
 | `target` | required | always (caller) | C2 |
 | `target_can_see_actor` | required | theatre of the mind only | S1 |
@@ -2479,6 +2491,7 @@ Inputs the host fills are counted, not listed.
 | `mounted` | optional | derived when saved | R1 |
 | `other_wielded_weapons` | optional | always (GM rules) | A3 |
 | `shillelagh_damage_type` | optional | always (caller) | C1 |
+| `sneak_attack_ally` | optional | always (GM rules) | A3 |
 | `stunning_forego_save` | optional | always (caller) | C1 |
 | `target` | required | always (caller) | C2 |
 | `target_can_see_actor` | required | theatre of the mind only | S1 |
@@ -2537,6 +2550,7 @@ Inputs the host fills are counted, not listed.
 | `fear_source_in_sight` | required | always (GM rules) | A3 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `minor_elementals_damage_type` | optional | always (caller) | C1 |
+| `sneak_attack_ally` | optional | always (GM rules) | A3 |
 | `stunning_forego_save` | optional | always (caller) | C1 |
 | `target_is_charmer` | required | always (GM rules) | A3 |
 | `use_stunning_strike` | optional | always (caller) | C1 |
@@ -3078,6 +3092,17 @@ Inputs the host fills are counted, not listed.
 
 1 more filled by the host and never shown to the model.
 
+### `use_srd_lay_on_hands`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `actor` | required | always (caller) | C2 |
+| `cure_poison` | optional | always (caller) | C1 |
+| `healing` | optional | always (caller) | C1 |
+| `target_state` | required | always (caller) | C2 |
+
+3 more filled by the host and never shown to the model.
+
 ### `use_srd_native_mummy_glare`
 
 | Input | Today | After | Why |
@@ -3099,6 +3124,14 @@ Inputs the host fills are counted, not listed.
 | `use_multiattack` | optional | always (caller) | C1 |
 
 1 more filled by the host and never shown to the model.
+
+### `use_srd_rage`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `actor` | required | always (caller) | C2 |
+
+2 more filled by the host and never shown to the model.
 
 ### `use_srd_second_wind`
 
