@@ -92,3 +92,30 @@ async fn replay_turns(vectors: &str) {
         replay::replay_turn(&format!("{index} turn {label}"), case).await;
     }
 }
+
+/// A resumed exchange holds a reply without calls as its draft, never the words written beside a
+/// call: those are the GM's own notes, kept in Sylvia's copy but never the response.
+#[test]
+fn a_resumed_exchange_never_holds_words_beside_calls() {
+    use serde_json::json;
+    use sylvia_agent::provider_session::tagged::Tagged;
+    use sylvia_agent::provider_turn::state::ProviderTurnState;
+    let message = |value: serde_json::Value| Tagged::plain(value.as_object().unwrap().clone());
+    let beside = json!({"role": "assistant", "content": "Miss, pending action open. Complete it.",
+                        "tool_calls": [{"id": "call-1", "type": "function", "function": {
+                            "name": "complete_srd_pending_action",
+                            "arguments": "{\"pending_action_id\": \"action-1\"}"}}]});
+    let refused = json!({"role": "tool", "tool_call_id": "call-1",
+                         "content": "{\"status\": \"rejected\", \"code\": \"example\"}"});
+    let mut state = ProviderTurnState::default();
+    state.locals.resumed_messages = vec![message(beside.clone()), message(refused.clone())];
+    resume_exchange_results(&mut state).unwrap();
+    assert_eq!(state.locals.buffered_narration, None);
+    assert!(!state.obligations.force_campaign_file_update);
+
+    let draft = json!({"role": "assistant", "content": "The wolf's jaws close on air."});
+    state = ProviderTurnState::default();
+    state.locals.resumed_messages = vec![message(draft), message(beside), message(refused)];
+    resume_exchange_results(&mut state).unwrap();
+    assert_eq!(state.locals.buffered_narration.as_deref(), Some("The wolf's jaws close on air."));
+}

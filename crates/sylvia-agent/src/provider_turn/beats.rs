@@ -4,15 +4,18 @@
 //! owner holds the response's presentation point, and the turn moves it with
 //! [`ProviderEvent::Present`]:
 //!
-//! - **Words with what they describe.** A reply whose tool batch was all carried out, and which
-//!   committed something, releases the words the model wrote beside its calls: `Talk` after the
-//!   batch, then `Present`, so the story shows the words, then the result cards, then the panels.
-//!   A batch with a refused call releases none of its words; what it committed is shown without
-//!   them.
-//! - **Speech in a beat.** A reply's `narrate` blocks are its beat's words, in place of the words
-//!   beside its calls: shown as blocks (narration, speech boxes) before the batch's results, or at
-//!   once when the reply has no other call. A refused `narrate` beside calls that were all carried
-//!   out shows those calls' results without words.
+//! - **Words with what they describe.** A reply's `narrate` blocks are its beat's words: when its
+//!   tool batch was all carried out they are shown as blocks (narration, speech boxes) in a `Talk`,
+//!   then `Present`, so the story shows the words, then the result cards, then the panels; alone in
+//!   a reply they are shown at once. A batch with a refused call shows none of them; what it
+//!   committed is shown without them. A refused `narrate` beside calls that were all carried out
+//!   shows those calls' results without words.
+//! - **Words beside calls are the GM's own notes.** Text the model writes beside its calls
+//!   outside `narrate` is never shown: Sylvia's copy keeps it, and the continuation tells the GM it
+//!   was not shown. Which words reach the story is decided by the reply's structure, the way a
+//!   harness keeps a model's commentary beside its tool calls apart from its answer (OpenAI
+//!   Harmony's `commentary` and `final` channels, Claude Code's `SendUserMessage`), never by
+//!   reading the words.
 //! - **What is carried out is shown.** Whatever the engine committed is presented as soon as its
 //!   batch, required transition or actor decision is carried out, words or not: a monster's
 //!   attack, a roll or a move reaches the player before the close, and the start of a fight shows
@@ -24,7 +27,6 @@
 //! whole, after `ruleless_play`'s check of the complete response.
 
 use super::round::current_combat_state;
-use super::shown_words::releasable_words;
 use super::state::{PresentedPoint, ProviderTurnState};
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
@@ -177,8 +179,9 @@ async fn present(
     Ok(())
 }
 
-/// After a tool batch that was all carried out: release the reply's words with what its calls
-/// committed, or show what they committed without words.
+/// After a tool batch that was all carried out: show the reply's `narrate` blocks with what its
+/// calls committed, or show what they committed without words. Words beside the calls are not
+/// shown.
 pub async fn after_carried_out_batch(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -198,12 +201,7 @@ pub async fn after_carried_out_batch(
     if current(adapter, state).await?.sequence <= presented.sequence {
         return Ok(());
     }
-    let words = releasable_words(state);
-    let worded = words.is_some();
-    if let Some(text) = words {
-        events.emit(ProviderEvent::Talk { text, response_blocks: None, response_id: None }).await?;
-    }
-    present(adapter, state, events, worded).await
+    present(adapter, state, events, false).await
 }
 
 /// Present whatever the engine committed since the player was last shown it: after a required

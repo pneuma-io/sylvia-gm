@@ -200,10 +200,6 @@ pub fn round_closes_the_response(state: &ProviderTurnState) -> bool {
         || campaign_file_needs_narration(state)
 }
 
-pub fn buffered_narration_can_be_replaced(state: &ProviderTurnState) -> bool {
-    !state.obligations.force_campaign_file_update
-}
-
 pub fn committed_tool_resolves_player_boundary(state: &ProviderTurnState) -> bool {
     state.locals.behavior == Some(ModelToolBehavior::ResolvesPlayerIntent)
         && state.decisions.player_boundary_narration
