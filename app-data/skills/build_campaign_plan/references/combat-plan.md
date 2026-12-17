@@ -56,7 +56,7 @@ Orient the player beside the disabled wagon. Show the driver, stable ground and 
       ]
     },
     {
-      "fact": "Driver Nessa Rill stands behind the wagon with a replacement pin and hammer. One lean juvenile Rifthound watches from the treeline, thirty feet away. No attack has occurred.",
+      "fact": "Driver Nessa Rill stands behind the wagon with a replacement pin and hammer. One lean juvenile Rifthound watches from the treeline, fifty feet away. No attack has occurred.",
       "id": "opening-2",
       "known_by": [
         "player"
@@ -131,7 +131,7 @@ All linked objective conditions are required, including the named closing event.
 
 ### Prepared encounters
 
-One encounter only. Solo level-one baseline: a hungry juvenile Rifthound, AC 12, HP 9, speed 40 ft, initiative +2; bite +3 to hit, reach 5 ft, one target, 1d4+1 piercing. This is an authored weaker adaptation of the referenced creature. It has no phase-step, regeneration, resistances or multiattack. Use start_combat_encounter_entities if combat begins, then resolve_adjudicated_creature_attack for its bite with these declared inputs. The first lunge targets exposed food or whoever blocks access. It retreats at 3 HP or when it can carry food clear. For a higher-level character or multiple combatants, choose and disclose an appropriate number or stronger referenced version before engagement; preserve the one encounter and objective instead of spawning surprise waves.
+One encounter only. Solo level-one baseline: a hungry juvenile Rifthound, AC 12, HP 9, speed 40 ft, initiative +2; bite +3 to hit, reach 5 ft, one target, 1d4+1 piercing. This is an authored weaker adaptation of the referenced creature. It has no phase-step, regeneration, resistances or multiattack. Use start_combat_encounter_entities if combat begins, then resolve_adjudicated_creature_attack for its bite with these declared inputs. When combat starts, it is at least 50 feet from the nearest character: more than its 40-foot move, so everyone acts before its first lunge. The first lunge targets exposed food or whoever blocks access. It retreats at 3 HP or when it can carry food clear. For a higher-level character or multiple combatants, use at most two juvenile Rifthounds with this same profile, the second slinking in from the far treeline and also starting at least 50 feet from the nearest character, and declare them before initiative. Never use the full Setting Rifthound here: its weapon immunity and Sleep Gaze make it a different and far more dangerous creature. Preserve the one encounter and objective instead of spawning surprise waves.
 
 ### Encounter adjudication
 

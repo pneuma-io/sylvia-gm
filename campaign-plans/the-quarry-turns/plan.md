@@ -124,7 +124,7 @@ All linked objective conditions are required, including the named closing event.
 
 ### Prepared encounters
 
-One quarry. Solo level-one baseline: young Rift-touched boar, AC 11, HP 13, speed 30 ft, initiative +0; tusk +3 to hit, 1d6+1 piercing, one attack. If it traverses at least twenty clear feet toward its target before hitting, use a declared situational damage adjustment only if supported; otherwise present the charge as movement plus its ordinary tusk attack. No automatic stun, regeneration or hidden second phase. It withdraws at 4 HP if an exit exists. Add toughness or use the full referenced creature only for a stronger party after inspecting their actual state. Resolve attacks and any save using the admitted tools.
+One quarry. Solo level-one baseline: young Rift-touched boar, AC 11, HP 13, speed 30 ft, initiative +0; tusk +3 to hit, 1d6+1 piercing, one attack. If it traverses at least twenty clear feet toward its target before hitting, use a declared situational damage adjustment only if supported; otherwise present the charge as movement plus its ordinary tusk attack. No automatic stun, regeneration or hidden second phase. It withdraws at 4 HP if an exit exists. For a stronger party, add toughness (up to HP 22) after inspecting their actual state, keeping its one tusk attack. Never use the full Rifthollowed Boar stat block here: its weapon immunity, multiattack and charge make it a far deadlier creature. Resolve attacks and any save using the admitted tools.
 
 ### Encounter adjudication
 
