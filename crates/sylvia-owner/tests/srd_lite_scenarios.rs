@@ -5743,6 +5743,12 @@ fn lay_on_hands_is_a_touch_in_a_fight() {
 /// Luma Ash, the starter Sorcerer, with True Strike in place of Light.
 fn luma_with_true_strike() -> (J, J) {
     starter_with("sorcerer", "luma", |data, state| {
+        // The starter carries two daggers, but prepares a spear and only lists her arcane focus.
+        // True Strike requires the equipped weapon itself as its priced material.
+        state["weapon_sets"]["melee"]["main_hand"] = json!("dagger");
+        state["spell_materials"].as_array_mut().unwrap().push(json!({
+            "components": ["true_strike.1"], "id": "dagger", "inventory_item": "dagger",
+            "kind": "specific", "quantity": 1, "value_cp": 200}));
         for spells in [&mut data["spellcasting_grants"][0]["spells"], &mut state["prepared_spells"]] {
             for spell in spells.as_array_mut().unwrap() {
                 if spell == "light" {

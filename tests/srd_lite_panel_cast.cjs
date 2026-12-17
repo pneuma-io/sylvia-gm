@@ -216,6 +216,8 @@ async function queueRuns(page) {
   await page.waitForFunction(() => document.getElementById('queue-badge')?.hidden !== false, null, {
     timeout: 120000,
   });
+  // The badge can disappear before the saved steps have finished their follow-up narration.
+  await page.locator('.map-end-turn:enabled').waitFor({ state: 'visible', timeout: 120000 });
 }
 
 /** Brings a panel's tab to the front, as a player would. @param {import('playwright').Page} page @param {string} title */
@@ -376,7 +378,7 @@ test('casting from the Character panel and moving then attacking from the map, o
     await tab(page, 'Character');
     await card.click({ force: true });
     await map.locator(`[data-tactical-entity="${WOLF}"]`).click();
-    await queueSays(page, 'action');
+    await queueSays(page, 'Your action is spent');
     await page.waitForFunction(() =>
       Boolean(document.querySelector('.grim-spell[data-grimoire-spell="vicious_mockery"][aria-disabled="true"]')),
     );
@@ -436,7 +438,6 @@ test('casting from the Character panel and moving then attacking from the map, o
     assert.equal(await page.locator('[data-sequence-remove]').count(), 0);
     assert.equal(await page.locator('[data-sequence-reconfirm]').count(), 0);
     await queueRuns(page);
-    await map.locator('[data-panel-action-id="end-turn"]:enabled').waitFor({ state: 'visible' });
     await map.locator('[data-tactical-action="move-walk"]').click();
     await pickPoint(page, 25);
     await queueSettles(page, true);
