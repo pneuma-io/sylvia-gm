@@ -152,7 +152,9 @@ pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionR
         page_fields.insert("builder_question_messages".into(), session_messages_value(&questions)?);
         // Each player character's earned level, for the story's level-up card.
         let offers = match page.session.campaign_id() {
-            Some(campaign_id) => sylvia_app::authority::advancement::level_up_offers(&ctx.store, campaign_id)
+            Some(campaign_id) => ctx
+                .reads
+                .level_up_offers(campaign_id)
                 .await
                 .map_err(sylvia_app::authority::actions::ActionError::into_coded)?,
             None => Vec::new(),

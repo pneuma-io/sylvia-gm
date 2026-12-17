@@ -32,24 +32,24 @@ const TEXT_LIMIT: usize = 80;
 pub async fn level_up_offers(store: &StoreHandle, campaign_id: &str) -> Result<Vec<JsonMap>, ActionError> {
     let _operation = store.operation()?;
     let id = campaign_id.to_owned();
-    Ok(store.call(move |store| offers_on(store, &id)).await?)
+    Ok(store.call(move |store| offers_on(store, &id)).await?.0)
 }
 
 /// [`level_up_offers`] on an open store. An offer is the options tool's export with the campaign
 /// revision it was read at; `blocked` is empty, or `combat` while a fight runs.
-pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Vec<JsonMap>> {
+pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<(Vec<JsonMap>, bool)> {
     let state = store.campaign_head(campaign_id)?.state;
     let Some(declared) = super::content_reads::decision_scope_declaration(store, &state)? else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), true));
     };
-    let Some(Json::Object(advancement)) = declared.get("advancement") else { return Ok(Vec::new()) };
+    let Some(Json::Object(advancement)) = declared.get("advancement") else { return Ok((Vec::new(), true)) };
     let text = |key: &str| advancement.get(key).and_then(Json::as_str).map(str::to_owned);
     let (Some(options), Some(intent), Some(actor_parameter), Some(actor_state_parameter)) =
         (text("options"), text("intent"), text("actor_parameter"), text("actor_state_parameter"))
     else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), true));
     };
-    let Some(tool) = intent_tool(store, campaign_id, &intent)? else { return Ok(Vec::new()) };
+    let Some(tool) = intent_tool(store, campaign_id, &intent)? else { return Ok((Vec::new(), true)) };
     let players = crate::decision_scope::player_viewer_ids(&state, Some(&declared));
     let participants: JsonMap = state
         .participants
@@ -58,6 +58,7 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
             (participant.participant_id().to_owned(), super::actions::participant_context(participant))
         })
         .collect();
+    let mut complete = true;
     let mut offers = Vec::new();
     for participant in &state.participants {
         let id = participant.participant_id();
@@ -78,6 +79,7 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
         };
         // A read that fails offers nothing for this character; levelling through chat remains.
         let Ok(outcome) = tool.execute.run(&options, &context, Some("level_up_offers"), true) else {
+            complete = false;
             continue;
         };
         let Some(Json::Object(read)) =
@@ -92,7 +94,7 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
         offer.insert("campaign_revision".into(), Json::from(state.revision));
         offers.push(offer);
     }
-    Ok(offers)
+    Ok((offers, complete))
 }
 
 /// The campaign's primary-package tool named `intent`, whose mechanic runs the options tool.
