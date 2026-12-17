@@ -1024,17 +1024,19 @@ fn a_creature_holding_the_die_uses_it_when_it_could_succeed() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Sleep begun without naming its material focus is refused before any
+/// Sleep begun without any usable material supply is refused before any
 /// casting window opens, with the reason the completion would give, and no slot is spent. SRD
 /// Lite's begin checks already reach every refusal its completion has; the host's dry run
 /// (action_guarantee_runs.rs proves it on a synthetic runtime) keeps it so for any later gap.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_cast_that_cannot_complete_is_refused_when_it_begins() {
-    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let (bard, mut bard_state) = rift_member(0, "neri", Some("companion"));
+    // An unnamed focus now defaults to the caster's saved supply. Exercise a real shortage.
+    bard_state["spell_materials"] = json!([]);
     let scenario = json!({
         "id": "doomed-cast-refused",
-        "description": "The bard begins Sleep without naming her focus; the cast is refused at once.",
+        "description": "The bard begins Sleep without a focus or pouch and is refused at once.",
         "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
         "participants": [bard],
@@ -1055,7 +1057,7 @@ fn a_cast_that_cannot_complete_is_refused_when_it_begins() {
                     "somatic_component_available": true, "material_component_available": true,
                     "spell_arguments": {"environment_origin": [35, 0, 0]}})),
                 ends_the_fight(),
-                {"kind": "narration", "text": "Neri fumbles for her lute."}
+                {"kind": "narration", "text": "Neri reaches for her missing lute."}
             ],
             "expect": [
                 {"subject": "tool_results", "path": [2, "result", "code"], "equals": "ruleset_precondition_failed"},
