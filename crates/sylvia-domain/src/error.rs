@@ -218,6 +218,15 @@ pub fn named_inputs(reason: &str) -> Vec<String> {
     names
 }
 
+/// Whether `facts` holds a value Sylvia measured for input `name`; an entry marked `not_measured`
+/// has none.
+fn measured_input(facts: &[Json], name: &str) -> bool {
+    facts.iter().any(|fact| {
+        fact.get("input").and_then(Json::as_str) == Some(name)
+            && fact.get("value").is_some_and(|v| !v.is_null())
+    })
+}
+
 /// `reason` is model-safe: nonempty, trimmed, at most 500 code points, no control characters.
 fn model_safe(reason: &str) -> bool {
     !reason.is_empty()
@@ -298,11 +307,13 @@ impl DomainError {
     }
 
     /// This refusal with the facts Sylvia measured for the call. Only a mechanics refusal carries
-    /// them; any other error is unchanged.
+    /// them; any other error is unchanged. An input Sylvia measured is no field for the GM to
+    /// correct, so it leaves `field_paths` even when the refusal's reason names it.
     pub fn with_derived_facts(mut self, facts: &[Json]) -> Self {
         if let Self::Rejected { mechanics: Some(details), .. } = &mut self {
             if !facts.is_empty() {
                 details.derived_facts = facts.to_vec();
+                details.field_paths.retain(|path| !measured_input(facts, path));
             }
         }
         self
@@ -442,6 +453,24 @@ mod tests {
         assert_eq!(refusal.clone().with_derived_facts(&[]), refusal);
         let other = DomainError::value("not a refusal");
         assert_eq!(other.clone().with_derived_facts(&[fact]), other);
+    }
+
+    /// A refusal naming an input Sylvia measured leaves it out of `field_paths`: the GM can't
+    /// correct a measured value. An input Sylvia couldn't measure stays the GM's to give.
+    #[test]
+    fn a_measured_input_is_no_field_to_correct() {
+        let refusal = DomainError::ruleset_precondition_rejected(
+            "The Unarmed Strike target must be within 5 feet. Check input 'distance'.",
+            &[],
+        )
+        .unwrap();
+        assert_eq!(refusal.mechanics().unwrap().field_paths, vec!["distance".to_owned()]);
+        let measured = serde_json::json!({"input": "distance", "value": 35, "source": "map"});
+        let refused = refusal.clone().with_derived_facts(&[measured]);
+        assert!(refused.mechanics().unwrap().field_paths.is_empty());
+        let unmeasured = serde_json::json!({"input": "distance", "not_measured": "measurement_failed", "reason": "no map"});
+        let kept = refusal.with_derived_facts(&[unmeasured]);
+        assert_eq!(kept.mechanics().unwrap().field_paths, vec!["distance".to_owned()]);
     }
 
     #[test]

@@ -62,6 +62,13 @@ const CHANGED: &[(&str, &str, &str)] = &[
         "#1011: new, in a fight the player has seen results with no words since the GM's last",
     ),
     (
+        "player_boundary_suffix",
+        "b8d0416d8672fbd9f944647a9cec849f6c3e5bac8f45acc86f9c517337c27d02",
+        "#1033: a clear, legal declared action is carried out, even an unwise one, with its \
+         consequence narrated; an out-of-reach attack moves in, throws or shoots, or strikes unarmed; \
+         ask once at most, and only when intent is ambiguous or routes differ materially",
+    ),
+    (
         "refused_batch_words",
         "a56fd1cedeb9fc72a15971139e4a6edab39a9e9a7cba4e27a2b10f342dba0a08",
         "#956: new, a refused batch's correction says its words beside the calls were not shown; \
