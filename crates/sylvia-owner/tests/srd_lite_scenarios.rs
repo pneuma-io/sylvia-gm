@@ -5778,6 +5778,10 @@ fn true_strike_begins_against_a_creature_in_reach() {
                 "second_surprised": false, "tie_winner": "first",
                 "combat_scenes": [field(vec![body("luma", [0.0, 0.0, 0.0], "humanoid"),
                                              body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            tool("record_srd_control_held_items", json!({"target_state": "luma", "held_items": ["dagger"]})),
+            tool("record_srd_scene_hand_occupancy", json!({
+                "actor_state": "luma", "hand_capacity": 2,
+                "holdings": [{"inventory_item": "dagger", "hand_indices": [0]}]})),
             tool("begin_srd_spell_action", json!({
                 "spell": "true_strike", "caster": "luma", "caster_state": "luma", "target": "wolf-1",
                 "slot_resource": "cantrip",
@@ -5786,7 +5790,7 @@ fn true_strike_begins_against_a_creature_in_reach() {
                 "true_strike_weapon": "dagger", "true_strike_attack_mode": "melee",
                 "true_strike_damage_choice": "weapon", "true_strike_two_handed": false})),
             tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-        ], json!([committed(2), committed(3)]))]
+        ], json!([committed(2), committed(3), committed(4), committed(5)]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
