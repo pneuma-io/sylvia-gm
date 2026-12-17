@@ -1068,10 +1068,10 @@
     if (action.available === false) {
       // The catalogue can withdraw an action while its exact selection still has a refusal.
       // Use that explanation for this revision, but never let a cached check re-enable it.
-      const check = action.checks_required
-        ? state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId))
-        : null;
-      if (check?.available === false && !check.pending && check.reason) return panelPlayerReason(check.reason);
+      const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId));
+      if (check?.available === false && !check.pending && check.reason) {
+        return panelPlayerReason(check.reason) || 'Not available right now.';
+      }
       return 'Not available right now.';
     }
     const bindings = action.bindings || {};
