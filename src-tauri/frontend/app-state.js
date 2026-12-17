@@ -81,6 +81,7 @@
     panelActionChecks: new Map(),
     panelCommitPending: false,
     panelIntentPending: null,
+    queueDropNote: null, // what a refused queued step stopped, shown in the queue until the next queue change
     panelRecoveryAbsent: null,
     panelTabs: {},
     tacticalSelections: {},

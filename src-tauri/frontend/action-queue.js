@@ -116,6 +116,7 @@
     const data = {
       queue: queueView(),
       busy: Boolean(lane?.pending || state.sequencePending || selectedSessionIsWorking() || campaignDisplayPending()),
+      note: droppedNote(),
     };
     surfaces.push({
       id: ACTION_QUEUE_PANEL_ID,
@@ -305,7 +306,24 @@
       ? offer
       : null;
   }
-  /** @param {Set<string>} [previousSteps] @param {{ queue: ActionQueue | null, busy: boolean } | null} [view] */
+  // What the last refused step stopped, for the selected session only.
+  function droppedNote() {
+    const note = state.queueDropNote;
+    return note && note.sessionId === state.activeSessionId ? note.text : '';
+  }
+  // A step that hands the turn back to Sylvia: the package marks its response automatic.
+  /** @param {QueueStep} step */
+  function stepEndsTurn(step) {
+    return step.response_policy === 'automatic' && step.source?.action_id === 'end-turn';
+  }
+  /** @param {QueueStep} step */
+  function droppedStepName(step) {
+    const spell = step.selection?.spell;
+    return typeof spell === 'string' && spell
+      ? `Cast ${spell.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}`
+      : step.label || 'an action';
+  }
+  /** @param {Set<string>} [previousSteps] @param {{ queue: ActionQueue | null, busy: boolean, note?: string } | null} [view] */
   function sequenceMarkup(previousSteps = new Set(), view = null) {
     if (
       state.activeSessionRole !== 'dm' ||
@@ -384,7 +402,9 @@
       (steps.some((step) => ['pending', 'executing'].includes(step.status)) &&
         ['ready', 'running'].includes(queue?.status)) ||
       Boolean(queueResponseAction());
+    const dropNote = view ? view.note || '' : droppedNote();
     return `<section class="action-sequence" aria-label="Queued actions" tabindex="-1" data-sequence-id="${escapeHtml(queue?.sequence_id || '')}">
+      ${dropNote ? `<p class="sequence-dropped" role="status">${escapeHtml(dropNote)}</p>` : ''}
       <div class="sequence-heading"><span class="sequence-count" aria-label="${pending} queued actions">${pending}</span><span>queued</span>${
         steps.some((step) => step.status === 'executing')
           ? '<small class="sequence-note">Sending · waiting for Sylvia’s confirmation</small>'
@@ -509,7 +529,7 @@
     return result;
   }
   /** @param {QueueContext} context @param {ActionQueue | null} queue @returns {Promise<ActionQueue | null>} */
-  async function executeQueuedActions(context, queue, { describeCommittedPrefix = false } = {}) {
+  async function executeQueuedActions(context, queue, { describeCommittedPrefix = false, endingTurn = false } = {}) {
     if (!queue?.steps.some((step) => ['pending', 'executing'].includes(step.status))) return queue;
     if (!['ready', 'running'].includes(queue.status))
       throw new Error('Review the stopped sequence and resolve its saved decision before executing.');
@@ -528,6 +548,46 @@
     refreshQueuePresentation();
     await refreshSelectedCampaign();
     context.check();
+    // A refused step never blocks the turn: it and every unrun step after it leave the queue with one
+    // note, and an End turn among them still ends the turn. An uncertain send or a choice keeps its steps.
+    const dropped =
+      result.status === 'failed' && !result.steps.some((step) => ['executing', 'awaiting_choice'].includes(step.status))
+        ? result.steps.filter((step) => step.status !== 'committed')
+        : [];
+    /** @type {ActionQueue} */
+    let shown = result;
+    if (dropped.length) {
+      const [refused, ...after] = dropped;
+      // An End turn the rules refused itself is not tried again.
+      const endTurn = endingTurn ? null : after.find(stepEndsTurn);
+      const others = after.filter((step) => step !== endTurn).map(droppedStepName);
+      const reason = panelPlayerReason(refused.error || result.error) || 'The rules refused it.';
+      const earlier = endingTurn && state.queueDropNote ? `${state.queueDropNote.text} ` : '';
+      state.queueDropNote = {
+        sessionId: context.sessionId,
+        text:
+          `${earlier}Not done: ${droppedStepName(refused)}. ${/[.!?]$/.test(reason) ? reason : `${reason}.`}` +
+          (others.length ? ` Also not done: ${others.join(', ')}.` : ''),
+      };
+      shown = await composeQueuedActions(
+        context,
+        result,
+        intendedSteps(result).filter((step) => !dropped.some((item) => item.step_id === step.step_id)),
+      );
+      if (endTurn) {
+        const base = automaticQueueCommitted(shown) ? null : shown;
+        const ending = await composeQueuedActions(context, base, [
+          ...intendedSteps(base),
+          { step_id: `end-turn-${crypto.randomUUID()}`, source: endTurn.source, selection: endTurn.selection },
+        ]);
+        const finished = await executeQueuedActions(context, ending, { describeCommittedPrefix, endingTurn: true });
+        if (finished?.steps.at(-1)?.status === 'committed' && state.queueDropNote?.sessionId === context.sessionId) {
+          state.queueDropNote.text += ' Your turn still ends.';
+          refreshQueuePresentation();
+        }
+        return finished;
+      }
+    }
     // A turn boundary can pause the native executor after its final requested step.
     // A reaction, failed step or uncertain send must keep the suffix pending.
     const complete =
@@ -555,7 +615,7 @@
         },
       });
     }
-    return result;
+    return shown;
   }
   /** @param {{ operation_id: string, source: unknown, selection: unknown }} command */
   async function appendQueuedAction(command, { flush = false, current = () => true } = {}) {
@@ -564,6 +624,7 @@
       context,
       async () => {
         let queue = await readQueuedActions(context);
+        if (state.queueDropNote?.sessionId === context.sessionId) state.queueDropNote = null;
         // A detached RPC timeout does not prove failure. Its stable operation identifies the intention.
         if (!queue?.steps.some((step) => step.step_id === command.operation_id)) {
           if (queue?.status === 'completed' || automaticQueueCommitted(queue)) queue = null;

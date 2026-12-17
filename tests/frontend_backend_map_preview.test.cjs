@@ -193,7 +193,7 @@ function delayedAvailability() {
   const { api, surface, action } = setup();
   const projection = api.state.panelProjection;
   const button = { dataset: { panelActionId: action.id }, disabled: false, title: '',
-    closest: () => ({ dataset: { panelId: surface.id } }), setAttribute() {} };
+    closest: (selector) => selector === '[data-panel-id]' ? { dataset: { panelId: surface.id } } : null, setAttribute() {} };
   const container = { querySelectorAll: () => [button], querySelector: () => null };
   let complete;
   api.state.bridge = { player_action_availability: () => new Promise(resolve => { complete = resolve; }) };
