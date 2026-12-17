@@ -4282,10 +4282,11 @@ fn the_level_up_card_tracks_the_current_campaign() {
                 shown[0].clear();
                 assert_eq!(reads.level_up_offers(id).await.unwrap(), earned);
                 let revision = reads.campaign_head(id).await.unwrap().state.revision;
-                lifecycle::archive_campaign(&store, "archive", id, revision, None).await.unwrap();
+                let session = Some("scenario-session");
+                lifecycle::archive_campaign(&store, "archive", id, revision, session).await.unwrap();
                 assert!(reads.level_up_offers(id).await.unwrap().is_empty());
                 let archived = reads.campaign_head(id).await.unwrap().state.revision;
-                lifecycle::restore_archived_campaign(&store, "restore", id, archived, None).await.unwrap();
+                lifecycle::restore_archived_campaign(&store, "restore", id, archived, session).await.unwrap();
                 let restored = reads.level_up_offers(id).await.unwrap();
                 assert_eq!(restored, advancement::level_up_offers(&store, id).await.unwrap());
                 assert_eq!(restored[0]["next_level"], 2);
