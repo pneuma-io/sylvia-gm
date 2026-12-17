@@ -382,10 +382,11 @@ test('casting from the Character panel and moving then attacking from the map, o
     // Queue: not again over the bar, under Spells, or on each card.
     const reason = /** @type {string} */ (await queue.getAttribute('aria-description'));
     assert.ok((await map.locator('.map-spell-row [data-cast-spell]').count()) >= 5);
-    assert.equal(await map.locator('.map-spell-row [data-cast-spell]:not([aria-disabled="true"])').count(), 0);
-    assert.equal(await map.locator('.map-spell-row [data-grimoire-why]:not([hidden])').count(), 0);
-    const said = (await map.innerText()).split(reason).length - 1;
-    assert.equal(said, 1, `the map panel says "${reason}" once`);
+    const healing = map.locator('.map-spell-row [data-cast-spell="healing_word"]');
+    await healing.waitFor();
+    assert.notEqual(await healing.getAttribute('aria-disabled'), 'true', 'Healing Word uses the free bonus action');
+    assert.equal(await map.locator('.map-spell-row [data-cast-spell="vicious_mockery"]').getAttribute('aria-disabled'), 'true');
+    assert.equal(await map.locator('.map-commit-strip .map-commit-reason').count(), 1);
     assert.ok((await map.locator('.map-commit-strip').innerText()).includes(reason), 'beside Queue');
     await shot(page, '6-action-spent');
 
@@ -415,12 +416,11 @@ test('casting from the Character panel and moving then attacking from the map, o
     // Execute moves Neri, then refuses the attack: the wolf is still out of reach. The queue says
     // why, and the map still has Neri acting with the wolf targeted.
     await execute.click();
-    await page.waitForFunction(() => Boolean(document.querySelector('.action-sequence .sequence-issue')), null, {
+    await page.waitForFunction(() => Boolean(document.querySelector('.action-sequence .sequence-dropped')), null, {
       timeout: 120000,
     });
     await settled(page);
-    const issue = page.locator('.action-sequence .sequence-issue').first();
-    await issue.locator('summary').click();
+    const issue = page.locator('.action-sequence .sequence-dropped').first();
     const refusal = (await issue.innerText()).trim();
     assert.ok(refusal.length > 20, `the refusal says why: ${refusal}`);
     assert.doesNotMatch(refusal, /Panel action selection is invalid|Panel mechanic/);
@@ -429,15 +429,10 @@ test('casting from the Character panel and moving then attacking from the map, o
     if (shots) fs.writeFileSync(path.join(shots, 'refusal.txt'), refusal);
     assert.equal((await combat(page)).action_available, true, 'the refused attack spent nothing');
 
-    // Clear the refused step, then close in and attack.
-    // Remove is off while a response is still settling, so wait for each to come on.
-    const remove = page.locator('[data-sequence-remove]');
-    for (let tries = 0; (await remove.count()) && tries < 60; tries += 1) {
-      const ready = page.locator('[data-sequence-remove]:not([disabled])');
-      if (await ready.count()) await ready.first().click();
-      await page.waitForTimeout(500);
-    }
-    assert.equal(await remove.count(), 0, 'the refused step can be removed');
+    // The refused attack is already gone. The move stays committed and the player can try again.
+    assert.equal(await page.locator('[data-sequence-remove]').count(), 0);
+    assert.equal(await page.locator('[data-sequence-reconfirm]').count(), 0);
+    await queueRuns(page);
     await map.locator('[data-tactical-action="move-walk"]').click();
     await pickPoint(page, 25);
     await queueSettles(page, true);

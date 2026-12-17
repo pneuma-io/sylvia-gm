@@ -259,6 +259,28 @@ test('a step already queued for the creature turns off what needs the same actio
   assert.equal(api.panelActionBlockedReason(map, walk), '');
 });
 
+test('a spent action disables the right spell before targeting and after a queued move', () => {
+  const { api, map, cast, combat, sheet } = setup({ queueing: true });
+  const hero = sheet.data.entities.hero;
+  sheet.data.spell_casting_times = { healing_word: 'bonus_action', vicious_mockery: 'action' };
+  Object.assign(combat, { encounter_active: true, turn_active: true, active_actor: 'hero', action_available: false });
+  hero.bonus_action_available = true;
+  const why = (/** @type {string} */ spell) => api.spellCardBlockedReason(map, cast, 'hero', { spell }, hero);
+  assert.match(why('vicious_mockery'), /action.*spent/i);
+  assert.equal(why('healing_word'), '');
+  api.state.actionSequence = queue([step('walk', map.id, 'move-walk')]);
+  Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
+  api.state.tacticalViews[map.id] = {
+    previewActionId: 'cast',
+    castChoice: { spell: 'vicious_mockery', slot: 'cantrip' },
+  };
+  assert.match(api.panelActionBlockedReason(map, cast), /action.*spent/i);
+  combat.action_available = true;
+  hero.bonus_action_available = false;
+  assert.equal(why('vicious_mockery'), '');
+  assert.match(why('healing_word'), /bonus action.*spent/i);
+});
+
 test('a spell spends what its casting time does: a queued bonus-action spell leaves the action free', () => {
   const { api, map, cast, sheet } = setup({ queueing: true });
   sheet.data.spell_casting_times = { healing_word: 'bonus_action', vicious_mockery: 'action' };

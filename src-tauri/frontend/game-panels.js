@@ -988,11 +988,19 @@
    */
   function queuedSpendReason(actorIds, action, selection, entity = null) {
     const steps = queuedStepsFor(actorIds);
-    if (!steps.length) return '';
+    if (!steps.length && !selection?.spell) return '';
     const cost = panelActionCost(action, selection);
     const combat = state.panelProjection?.surfaces?.find(
       (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
     )?.data?.combat;
+    // Moving can change range, but never restores a spell's spent action. Check the
+    // actual turn before considering what the player has queued for it.
+    if (selection?.spell && combat?.encounter_active && combat.turn_active && actorIds.includes(combat.active_actor)) {
+      if (cost.economy === 'action' && combat.action_available === false) return 'Your action is spent.';
+      if (cost.economy === 'bonus_action' && entity?.bonus_action_available === false)
+        return 'Your bonus action is spent.';
+    }
+    if (!steps.length) return '';
     const attacking = (/** @type {JsonRecord | null} */ item) => /attack/i.test(String(item?.intent || ''));
     // An Attack action already under way may have attacks left (Extra Attack); each queued attack uses one.
     let attacksLeft = attacking(action) && Number.isInteger(combat?.attacks_remaining) ? combat.attacks_remaining : 0;
