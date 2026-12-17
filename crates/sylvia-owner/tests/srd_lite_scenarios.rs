@@ -3697,6 +3697,580 @@ fn a_refused_speaker_holds_back_only_the_words() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+// The level-up card: after an earned award, the story offers the player a level-up card
+// (`level_up_offers`, from the SRD Lite advancement tables). The card's choices reach Sylvia as
+// the player's OOC request, written by the app; she applies them with `level_up_srd_character`,
+// and the player confirms on the engine's choice card. Chat uses the same path without the card.
+
+/// Neri's bard spells at level 1 (`bard`) and her Magic Initiate cleric spells.
+const NERI_BARD: [&str; 6] =
+    ["vicious_mockery", "mage_hand", "cure_wounds", "dissonant_whispers", "sleep", "thunderwave"];
+const NERI_CLERIC: [&str; 3] = ["guidance", "light", "healing_word"];
+
+/// Neri's bard level 2 build as Sylvia proposes it: Expertise and Jack of All Trades, her bard
+/// spells `bard`, a third level 1 slot, fixed Hit Points.
+fn neri_bard_2(bard: &[&str]) -> J {
+    let prepared: Vec<&str> = bard.iter().chain(NERI_CLERIC.iter()).copied().collect();
+    tool(
+        "level_up_srd_character",
+        json!({
+            "character": "neri", "character_state": "neri", "class_id": "bard", "hp_method": "fixed",
+            "choices_summary": "Bard 2: Expertise in Performance and Persuasion, Jack of All Trades, one more bard spell and a third level 1 slot.",
+            "build": [{
+                "abilities": {"strength": 8, "dexterity": 14, "constitution": 13,
+                              "intelligence": 11, "wisdom": 12, "charisma": 17},
+                "skill_proficiencies": ["insight", "religion", "persuasion", "deception", "performance",
+                                        "perception", "acrobatics", "investigation", "stealth"],
+                "tool_proficiencies": ["calligraphers_supplies", "musical_instrument_lute",
+                                       "musical_instrument_flute", "musical_instrument_drum"],
+                "weapon_proficiencies": ["simple_weapons"],
+                "weapon_masteries": [],
+                "saving_throw_proficiencies": ["dexterity", "charisma"],
+                "armor_class": 13, "speed": 30, "feature_hp_gain": 0,
+                "mechanical_sources": "SRD 5.2.1 Bard class table, level 2.",
+                "spellcasting": [{"source": "bard", "ability": "charisma", "spells": bard},
+                                 {"source": "magic_initiate_cleric", "ability": "charisma", "spells": NERI_CLERIC}],
+                "resources": [{"id": "bardic_inspiration", "maximum": 3, "source": "bard"},
+                              {"id": "spell_slot_1", "maximum": 3, "source": "bard"}],
+                "prepared_spells": prepared,
+                "features": [{"id": "expertise", "source": "bard", "choice": "performance, persuasion"},
+                             {"id": "jack_of_all_trades", "source": "bard", "choice": "none"}]
+            }]
+        }),
+    )
+}
+
+/// The Road Refuge milestone award: Neri has earned level 2, and the story offers her a level-up
+/// card with what each class would give her (the multiclass gate shown with its reasons).
+fn the_road_refuge_award() -> J {
+    let class = |index: usize, key: &str, equals: J| json!({"subject": "level_up_offers", "path": [0, "classes", index, key], "equals": equals});
+    let expertise: Vec<J> = [
+        "insight",
+        "religion",
+        "persuasion",
+        "deception",
+        "performance",
+        "perception",
+        "acrobatics",
+        "investigation",
+        "stealth",
+    ]
+    .iter()
+    .map(|id| {
+        let mut name = (*id).to_owned();
+        name[..1].make_ascii_uppercase();
+        json!({"id": id, "name": name, "min_level": 0, "note": ""})
+    })
+    .collect();
+    let mut expect = vec![
+        json!({"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"}),
+        json!({"subject": "state", "path": [ENTITIES, "neri", "advancement_target"], "equals": 2}),
+        json!({"subject": "level_up_offers", "path": [0, "character"], "equals": "neri"}),
+        json!({"subject": "level_up_offers", "path": [0, "next_level"], "equals": 2}),
+        json!({"subject": "level_up_offers", "path": [0, "blocked"], "equals": ""}),
+        class(1, "id", json!("bard")),
+        class(1, "class_level", json!(2)),
+        class(1, "multiclass", json!(false)),
+        class(1, "hp_fixed", json!(5)),
+        // Expertise in two of her proficient skills, in the order she gained them.
+        class(
+            1,
+            "choices",
+            json!([{"id": "expertise", "label": "Expertise", "kind": "expertise", "choose": 2,
+                                     "options": expertise}]),
+        ),
+        json!({"subject": "level_up_offers", "path": [0, "classes", 1, "spells", 0, "source"], "equals": "bard"}),
+        json!({"subject": "level_up_offers", "path": [0, "classes", 1, "spells", 0, "cantrips"], "equals": 0}),
+        json!({"subject": "level_up_offers", "path": [0, "classes", 1, "spells", 0, "spells"], "equals": 1}),
+        json!({"subject": "level_up_offers", "path": [0, "classes", 1, "spells", 0, "spell_swaps"], "equals": 1}),
+    ];
+    // The multiclass gate: her Charisma 17 and Dexterity 14 open Fighter, Rogue, Sorcerer and
+    // Warlock; the rest name the score they need.
+    for (index, id, reason) in [
+        (0, "barbarian", "Needs Strength 13."),
+        (2, "cleric", "Needs Wisdom 13."),
+        (3, "druid", "Needs Wisdom 13."),
+        (5, "monk", "Needs Dexterity 13 and Wisdom 13."),
+        (6, "paladin", "Needs Strength 13 and Charisma 13."),
+        (7, "ranger", "Needs Dexterity 13 and Wisdom 13."),
+        (11, "wizard", "Needs Intelligence 13."),
+    ] {
+        expect.push(class(index, "id", json!(id)));
+        expect.push(class(index, "eligible", json!(false)));
+        expect.push(class(index, "reason", json!(reason)));
+    }
+    for (index, id) in [(1, "bard"), (4, "fighter"), (8, "rogue"), (9, "sorcerer"), (10, "warlock")] {
+        expect.push(class(index, "id", json!(id)));
+        expect.push(class(index, "eligible", json!(true)));
+    }
+    // A new Sorcerer level would bring its own cantrips and spells.
+    expect
+        .push(json!({"subject": "level_up_offers", "path": [0, "classes", 9, "multiclass"], "equals": true}));
+    expect.push(json!({"subject": "level_up_offers", "path": [0, "classes", 9, "spells", 0, "cantrips"], "equals": 4}));
+    expect.push(
+        json!({"subject": "level_up_offers", "path": [0, "classes", 9, "spells", 0, "spells"], "equals": 2}),
+    );
+    json!({"kind": "gm_turn", "message": "We reach the Road Refuge and bar the door.", "replies": [
+        tool("award_srd_advancement", json!({
+            "character": "neri", "character_state": "neri", "award_id": "ra-01-road-refuge", "xp": 0,
+            "evidence": "Neri and her companions drove off the wolves and reached the Road Refuge."})),
+        {"kind": "narration", "text": "The refuge's lamps burn low, and Neri's songs settle deeper."}
+    ], "expect": expect})
+}
+
+/// Sylvia proposes Neri's bard level 2: the engine asks the player to confirm, and the turn waits
+/// for the answer.
+fn the_level_is_proposed(step: J) -> J {
+    let mut step = step;
+    step["expect"] = json!([
+        {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"},
+        {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 9}
+    ]);
+    step
+}
+
+/// The player confirms on the engine's card: Neri is a level 2 bard with 15 HP and three level 1
+/// slots, and the story offers no level-up card after it.
+fn the_level_applies(spells: &[&str]) -> J {
+    let prepared: Vec<&str> = spells.iter().chain(NERI_CLERIC.iter()).copied().collect();
+    json!({"kind": "resolve_choice", "option": "apply", "expect": [
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 15},
+        {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 15},
+        {"subject": "state", "path": [ENTITIES, "neri", "resource_maxima", "spell_slot_1"], "equals": 3},
+        {"subject": "state", "path": [ENTITIES, "neri", "prepared_spells"], "equals": prepared},
+        {"subject": "level_up_offers", "path": [], "equals": []}
+    ]})
+}
+
+/// A Rift Awakening campaign shaped like a 0.4.1 save (its milestone advancement), Neri played by
+/// the player, with `steps` after her Road Refuge award.
+fn levelling(id: &str, description: &str, steps: Vec<J>) -> J {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut all = vec![the_road_refuge_award()];
+    all.extend(steps);
+    json!({
+        "id": id, "description": description, "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": all
+    })
+}
+
+/// The OOC text of the scenario's last player message, as the session saved it.
+fn last_player_ooc(directory: &Path) -> String {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let mut messages = connection
+        .prepare("SELECT content_json FROM agent_session_messages ORDER BY session_id, sequence")
+        .unwrap();
+    let mut last = String::new();
+    for content in messages.query_map([], |row| row.get::<_, String>(0)).unwrap() {
+        let content: J = serde_json::from_str(&content.unwrap()).unwrap();
+        if let Some(text) = content["ooc_text"].as_str() {
+            last = text.to_owned();
+        }
+    }
+    last
+}
+
+/// `step`, whose confirmation must say `prompt` to the player.
+fn offered_as(mut step: J, prompt: &str) -> J {
+    step["expect"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"subject": "receipt", "path": ["choice", "prompt"], "equals": prompt}));
+    step
+}
+
+/// The result card titles the session's story holds, in order.
+fn story_results(directory: &Path) -> Vec<String> {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let mut messages = connection
+        .prepare(
+            "SELECT content_json FROM agent_session_messages WHERE kind = 'canonical_reference' \
+             ORDER BY session_id, sequence",
+        )
+        .unwrap();
+    let mut titles = Vec::new();
+    for content in messages.query_map([], |row| row.get::<_, String>(0)).unwrap() {
+        let content: J = serde_json::from_str(&content.unwrap()).unwrap();
+        if let Some(title) = content.pointer("/safe_payload/result/result_card/title").and_then(J::as_str) {
+            titles.push(title.to_owned());
+        }
+    }
+    titles
+}
+
+/// The card's choices for Neri's bard level 2.
+fn neri_card(spells: J) -> J {
+    json!({"character": "neri", "level": 2, "class_id": "bard", "hp_method": "fixed",
+           "choices": {"expertise": ["performance", "persuasion"]}, "spells": spells})
+}
+
+/// The player sends the level-up card. The app writes its choices as her OOC request,
+/// Sylvia applies exactly them, and the player confirms the level.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_chosen_on_the_card_applies_after_the_players_confirmation() {
+    let mut bard = NERI_BARD.to_vec();
+    bard.push("bane");
+    // Empty when another `SYLVIA_SRD_SCENARIO_SHARD` plays the scenario.
+    let mut ooc = None;
+    let mut reached = Vec::new();
+    let result = play_then(
+        levelling(
+            "level-up-card",
+            "The level-up card's choices reach Sylvia and apply.",
+            vec![
+                offered_as(
+                    the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
+                    "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
+                    "replies": [neri_bard_2(&bard)]})),
+                    "Neri Vale reaches level 2 (Bard 2): +6 HP (15 total); Expertise, Jack of All Trades; new \
+                     spell: Bane.",
+                ),
+                the_level_applies(&bard),
+            ],
+        ),
+        |directory| {
+            passes_startup_check(directory);
+            ooc = Some(last_player_ooc(directory));
+            reached = story_results(directory);
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some(ooc) = ooc else { return };
+    assert!(reached.iter().any(|title| title == "Level 2 reached"), "the story's result cards: {reached:?}");
+    assert_eq!(
+        ooc,
+        "Level-up choices for Neri Vale, character level 2:\n- Class: Bard 2\n\
+         - Hit points: the fixed 5 plus Constitution modifier\n- Expertise: Performance, Persuasion\n\
+         - Bard spells: new spells Bane\nApply exactly these choices for this level."
+    );
+}
+
+/// A level raises current Hit Points by the gain, as it does the maximum: Neri, hurt at 4 of 9,
+/// is at 10 of 15 after her bard level 2.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_raises_current_hit_points_by_the_gain() {
+    let mut bard = NERI_BARD.to_vec();
+    bard.push("bane");
+    let mut scenario = levelling(
+        "level-up-hurt",
+        "A hurt character's level raises her current Hit Points by the gain.",
+        vec![
+            the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
+            "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
+            "replies": [neri_bard_2(&bard)]})),
+            json!({"kind": "resolve_choice", "option": "apply", "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 15},
+                {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 10}
+            ]}),
+        ],
+    );
+    scenario["initial_state"][0]["value"]["neri"]["hp"] = json!(4);
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The player gives her choices in chat instead. The same tool applies them, with the same
+/// confirmation, and no card text is written for her.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_chosen_in_chat_applies_after_the_players_confirmation() {
+    let mut bard = NERI_BARD.to_vec();
+    bard.push("bane");
+    // Empty when another `SYLVIA_SRD_SCENARIO_SHARD` plays the scenario.
+    let mut ooc = None;
+    let result = play_then(
+        levelling(
+            "level-up-chat",
+            "Level-up choices given in chat apply the same way.",
+            vec![
+                the_level_is_proposed(json!({"kind": "gm_turn",
+                "message": "(OOC: I'll stay a bard. Expertise in Performance and Persuasion, and I'll learn Bane.)",
+                "replies": [neri_bard_2(&bard)]})),
+                the_level_applies(&bard),
+            ],
+        ),
+        |directory| {
+            passes_startup_check(directory);
+            ooc = Some(last_player_ooc(directory));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some(ooc) = ooc else { return };
+    assert_eq!(ooc, "", "a chat message carries no card text");
+}
+
+/// A card the app can't send is refused before Sylvia's turn starts, with the reason the
+/// player sees: a locked class, a spell the card didn't offer, or a pick missing. Nothing changes,
+/// and the card is still offered.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_ineligible_level_up_card_is_refused_before_the_turn() {
+    let refused = |card: J, reason: &str| {
+        json!({"kind": "gm_turn", "message": "", "level_up_choice": card, "refused": true, "replies": [], "expect": [
+            {"subject": "receipt", "path": ["refused"], "equals": reason},
+            {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 9},
+            {"subject": "level_up_offers", "path": [0, "next_level"], "equals": 2}]})
+    };
+    let mut wizard = neri_card(json!([]));
+    wizard["class_id"] = json!("wizard");
+    wizard["choices"] = json!({});
+    let result = play(levelling(
+        "level-up-refused",
+        "Ineligible level-up cards are refused.",
+        vec![
+            refused(wizard, "Wizard isn't open to Neri Vale: Needs Intelligence 13."),
+            refused(
+                neri_card(json!([{"source": "bard", "spells": ["fireball"]}])),
+                "Choose new spells for Bard from the card",
+            ),
+            refused(neri_card(json!([])), "Choose exactly 1 for Bard's new spells"),
+        ],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The multiclass gate in chat: if Sylvia proposes a class Neri can't take, the engine
+/// refuses it (Intelligence 11 can't open Wizard), and nothing waits for the player.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_multiclass_gate_refuses_a_class_the_character_cant_take() {
+    let mut wizard = neri_bard_2(&NERI_BARD);
+    wizard["arguments"]["class_id"] = json!("wizard");
+    let result = play(levelling(
+        "level-up-gate",
+        "The multiclass gate refuses Wizard.",
+        vec![json!({"kind": "gm_turn", "message": "(OOC: Can Neri take a level of wizard?)", "replies": [
+            wizard,
+            {"kind": "narration", "text": "(OOC: Neri needs Intelligence 13 to take Wizard; her 11 isn't enough.)"}
+        ], "expect": [
+            {"subject": "tool_results", "path": [0, "result", "reason"],
+             "equals": "Each class's primary abilities must be at least 13."},
+            {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 9},
+            {"subject": "level_up_offers", "path": [0, "classes", 11, "reason"], "equals": "Needs Intelligence 13."}]})],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Spells: the card replaces a known bard spell (Sleep for Command) and learns Bane. The
+/// text names both, and the applied level prepares exactly the new list.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_up_card_replaces_a_spell_and_learns_one() {
+    let bard = [
+        "vicious_mockery",
+        "mage_hand",
+        "cure_wounds",
+        "dissonant_whispers",
+        "command",
+        "thunderwave",
+        "bane",
+    ];
+    // Empty when another `SYLVIA_SRD_SCENARIO_SHARD` plays the scenario.
+    let mut ooc = None;
+    let result = play_then(
+        levelling(
+            "level-up-spells",
+            "A level-up card's spell replacement applies.",
+            vec![
+                the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
+                "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"],
+                                                     "replace": [{"from": "sleep", "to": "command"}]}])),
+                "replies": [neri_bard_2(&bard)]})),
+                the_level_applies(&bard),
+            ],
+        ),
+        |directory| {
+            passes_startup_check(directory);
+            ooc = Some(last_player_ooc(directory));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some(ooc) = ooc else { return };
+    assert!(ooc.contains("- Bard spells: new spells Bane; replace Sleep with Command\n"), "{ooc}");
+}
+
+/// A campaign on rules without the level-up card (SRD Lite 0.3.29 as 0.4.1 shipped it:
+/// no `advancement` in its decision boundary) offers no card after an earned award, and nothing
+/// errors; levelling stays with chat. Once it takes the bundled rules update, the card appears.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn older_rules_offer_no_level_up_card_until_the_update() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut award = the_road_refuge_award();
+    award["expect"] = json!([
+        {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+        {"subject": "level_up_offers", "path": [], "equals": []}]);
+    let result = play_from_041(json!({
+        "id": "level-up-older-rules", "description": "Older rules offer no level-up card.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": [
+            award,
+            {"kind": "rules_update", "expect": [
+                {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                {"subject": "level_up_offers", "path": [0, "next_level"], "equals": 2}]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The `summary` rows of the card the `index`th tool result shows (the scenario's `tool_results`).
+fn card_summary(index: usize, rows: J) -> J {
+    json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", "summary"], "equals": rows})
+}
+
+/// A weapon attack's card names the target's Armor Class beside its roll: the wolf's AC 12.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_weapon_attack_card_shows_the_target_ac() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play(json!({
+        "id": "target-ac-weapon", "description": "The bard stabs the wolf; the card shows its AC.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
+                  {"sides": 4, "value": 3}],
+        "steps": [{"kind": "gm_turn", "message": "I go for the wolf with my dagger.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            tool("resolve_combat_attack", json!({
+                "actor": "neri", "target": "wolf-1", "attack_sequence": "primary", "use_graze_on_miss": false,
+                "attack_mode": "melee", "attack_ability": "dexterity", "mounted": false,
+                "circumstantial_modifier": 0, "advantage": false, "disadvantage": false,
+                "target_is_charmer": false, "fear_source_in_sight": false})),
+            ends_the_fight(),
+            {"kind": "narration", "text": "The dagger flashes."}
+        ], "expect": [card_summary(2, json!([
+            {"label": "Outcome", "value": "Hit", "emphasis": true},
+            {"label": "Actor", "value": "Neri Vale", "emphasis": false},
+            {"label": "Target", "value": "Wolf", "emphasis": false},
+            {"label": "Target AC", "value": 12, "emphasis": false},
+            {"label": "Damage", "value": 5, "emphasis": true}]))]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A monster's attack card names its target's Armor Class: the wolf's Bite against the bard.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monster_attack_card_shows_the_target_ac() {
+    let result = wolf_turn(
+        "target-ac-bite",
+        5.0,
+        vec![
+            wolf_bites(json!({})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ends_the_fight(),
+        ],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 20, "value": 14}),
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+        ],
+        json!([card_summary(
+            5,
+            json!([
+            {"label": "Outcome", "value": "Hit", "emphasis": false},
+            {"label": "Damage", "value": "Damage 7.", "emphasis": false},
+            {"label": "Attack roll", "value": "hit", "emphasis": false,
+             "equation": {"die_sides": 20, "roll": 14, "modifier": 4, "total": 18}},
+            {"label": "Target AC", "value": 13, "emphasis": false}])
+        )]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// An Opportunity Attack's card names its target's Armor Class, on a miss too.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_opportunity_attack_card_shows_the_target_ac() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let result = play(json!({
+        "id": "target-ac-opportunity",
+        "description": "The companion bard steps away from a wolf, which takes its Opportunity Attack.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 1}],
+        "steps": [{"kind": "gm_turn", "message": "I step back from the wolf.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            hostile("wolf-1", "neri"),
+            tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-7.0, -27.5, 0.0]})),
+            tool("prepare_srd_coordinate_opportunity", json!({
+                "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
+                "take_reaction": true, "attack_ability": "strength", "attack_modifier": 4,
+                "damage_dice_count": 2, "damage_die_size": "4", "damage_modifier": 2,
+                "damage_type": "piercing"})),
+            tool("resolve_opportunity_attack", json!({
+                "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                "disadvantage": false})),
+            tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
+            ends_the_fight(),
+            {"kind": "narration", "text": "The wolf snaps at empty air."}
+        ], "expect": [card_summary(5, json!([
+            {"label": "Outcome", "value": "Miss", "emphasis": true},
+            {"label": "Actor", "value": "Wolf", "emphasis": false},
+            {"label": "Target", "value": "Neri Vale", "emphasis": false},
+            {"label": "Target AC", "value": 13, "emphasis": false},
+            {"label": "Damage", "value": 0, "emphasis": true}]))]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A spell attack's card names its target's Armor Class: the cleric's Guiding Bolt at the wolf.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_attack_card_shows_the_target_ac() {
+    let (oren, oren_state) = ready_member("last-cart-through", 1, "oren", Some("player_character"));
+    let result = play(json!({
+        "id": "target-ac-spell", "description": "The cleric casts Guiding Bolt at the wolf.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"oren": oren_state}}],
+        "participants": [oren],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
+                  {"sides": 6, "value": 3}, {"sides": 6, "value": 3}, {"sides": 6, "value": 3},
+                  {"sides": 6, "value": 3}],
+        "steps": [{"kind": "gm_turn", "message": "I call down a bolt of light on the wolf.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "oren", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("oren", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [25.0, 0.0, 0.0], "beast")])]})),
+            tool("cast_spell", json!({
+                "spell": "guiding_bolt", "caster": "oren", "caster_state": "oren", "target": "wolf-1",
+                "slot_resource": "spell_slot_1", "verbal_component_available": true,
+                "somatic_component_available": true})),
+            ends_the_fight(),
+            {"kind": "narration", "text": "Light strikes the wolf."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 6],
+             "equals": {"label": "Wolf", "value": "Hit; damage 11", "emphasis": false}},
+            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 7],
+             "equals": {"label": "Target AC", "value": 12, "emphasis": false}}]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The continuation record's line when the player has seen results in a fight with no words since
 /// the GM's last words.
 const UNWORDED: &str = "The player has been shown results since your last words without any words from you";

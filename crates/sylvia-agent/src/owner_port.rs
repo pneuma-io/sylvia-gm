@@ -329,6 +329,19 @@ pub trait TurnOwner: OpeningReads {
         choice: &'a JsonMap,
     ) -> BoxFuture<'a, Result<String, AuthorityFailure>>;
 
+    /// The level-up card's choices as the player's OOC request, checked against the character's
+    /// current offer. An owner without level-up cards refuses them.
+    fn level_up_choice_text<'a>(
+        &'a self,
+        _session_id: &'a str,
+        _message_id: &'a str,
+        _choice: &'a JsonMap,
+    ) -> BoxFuture<'a, Result<String, AuthorityFailure>> {
+        Box::pin(async move {
+            Err(AuthorityFailure::Domain(DomainError::command_rejected("Level-up cards are unavailable")))
+        })
+    }
+
     fn player_action_response_basis<'a>(
         &'a self,
         session_id: &'a str,

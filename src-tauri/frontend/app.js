@@ -105,7 +105,7 @@ const SylviaGMFrontend = (() => {
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
   const { followStoryLatest, openCampaign } = window.SylviaSessionView;
   const { toolResultMarkup } = window.SylviaResultCards;
-  const { groupedAgentActivity, renderPlayerProjection, withActMarkers, withCampaignEnding } =
+  const { groupedAgentActivity, renderPlayerProjection, withActMarkers, withCampaignEnding, withLevelUpCards } =
     window.SylviaSessionRender;
   const {
     adaptSelectedCharacterProfile,
@@ -1098,6 +1098,7 @@ const SylviaGMFrontend = (() => {
     groupedAgentActivity,
     withActMarkers,
     withCampaignEnding,
+    withLevelUpCards,
     renderNarrationMarkdown,
     renderResponseBlocks,
     narrationProjectionIdentity,

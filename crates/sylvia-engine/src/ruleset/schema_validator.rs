@@ -187,6 +187,31 @@ mod tests {
 
     use super::*;
 
+    /// The level-up card's declaration: exactly its four tool and parameter names.
+    #[test]
+    fn the_advancement_declaration_names_its_tools_and_parameters() {
+        let ruleset = |advancement: &str| {
+            format!(
+                "meta:\n  id: ok\nmodel_decision_boundary:\n  active_actor:\n    namespace: s\n    key: a\n  \
+                 actor_entities:\n    namespace: s\n    key: e\n  participant_control:\n    field: control\n    \
+                 player_values: [player]\n  default_owner: gm\n  advancement:\n{advancement}"
+            )
+        };
+        let invalid = |advancement: &str| {
+            super::validate_ruleset(&ruleset(advancement))
+                .unwrap()
+                .iter()
+                .any(|error| error == "Model decision advancement fields are invalid")
+        };
+        let good = "    options: read_options\n    intent: level_up\n    actor_parameter: character\n    \
+                    actor_state_parameter: character_state\n";
+        assert!(!invalid(good));
+        assert!(invalid("    options: read_options\n    intent: level_up\n    actor_parameter: character\n"));
+        assert!(invalid(&format!("{good}    prompt: hi\n")));
+        assert!(invalid(&good.replace("read_options", "read options")));
+        assert!(invalid(&good.replace("level_up", "")));
+    }
+
     #[test]
     fn patterns_follow_python_re() {
         assert!(

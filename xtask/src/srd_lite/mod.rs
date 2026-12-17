@@ -178,9 +178,28 @@ fn pin_bytes(root: &Path) -> Result<Vec<u8>> {
         bundled.bundled_srd_archive().map_err(|e| error(format!("SRD archive: {}", e.message())))?;
     let admitted =
         admit_package_archive(&archive).map_err(|e| error(format!("SRD archive: {}", e.message())))?;
-    validate_admitted_package_runtimes(&admitted)
-        .map_err(|e| error(format!("the bundled SRD fails its full validation: {}", e.message())))?;
+    validate_admitted_package_runtimes(&admitted).map_err(|e| {
+        let mut text = format!("the bundled SRD fails its full validation: {}", e.message());
+        for diagnostic in e.diagnostics() {
+            text.push_str(&format!("\n  {}: {}", diagnostic.code, diagnostic.message));
+        }
+        error(text)
+    })?;
     Ok(SrdPin::of(&version, &archive).to_json().into_bytes())
+}
+
+/// The runtime parses as YAML, or the failure names the file, line and column. Package admission
+/// refuses an unparsable runtime as just "invalid", so every `srd-lite` command checks this first.
+fn runtime_parses(root: &Path) -> Result<()> {
+    match runtime_yaml_error(&read_text(&root.join(RUNTIME))?) {
+        Some(message) => fail!("{message}"),
+        None => Ok(()),
+    }
+}
+
+/// Why `text` is not YAML, with the runtime's path and the position.
+fn runtime_yaml_error(text: &str) -> Option<String> {
+    sylvia_base::yaml::safe_load_stream(text, RUNTIME).err().map(|e| e.to_string())
 }
 
 /// The runtime's tools, each with its parameter IDs expanded into copies of their pooled
@@ -651,6 +670,10 @@ fn record_files(root: &Path, check: bool) -> Result<()> {
 }
 
 pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
+    if let Err(failure) = runtime_parses(root) {
+        eprintln!("srd-lite: {failure}");
+        return 1;
+    }
     let result = match arguments.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["record"] => record_files(root, false),
         ["record", "--check"] => record_files(root, true),
@@ -681,6 +704,21 @@ pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    /// A runtime that is not YAML is named with its line before any command runs: a plain
+    /// scalar with ": " inside it, as a hand-written expression can have.
+    #[test]
+    fn a_runtime_that_is_not_yaml_names_its_line() {
+        let broken = "tools:\n  t:\n    - set:\n        value: _a + '; new spell: ' + _b\n";
+        let message = super::runtime_yaml_error(broken).unwrap();
+        assert!(message.contains(super::RUNTIME), "{message}");
+        assert!(message.contains("line 4"), "{message}");
+        let root = crate::util::root();
+        assert_eq!(
+            super::runtime_yaml_error(&crate::util::read_text(&root.join(super::RUNTIME)).unwrap()),
+            None
+        );
+    }
+
     /// The checked-in records are exactly what the sources regenerate.
     #[test]
     fn the_checked_in_srd_records_match_their_sources() {
