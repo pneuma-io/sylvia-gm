@@ -281,6 +281,27 @@ test('casting from the Character panel and moving then attacking from the map, o
     const card = page.locator('.grim-spell[data-grimoire-spell="vicious_mockery"]');
     await card.waitFor({ state: 'visible' });
     assert.equal(await card.getAttribute('aria-disabled'), null);
+    // The map's spell cards: every prepared spell shows in full, none clipped at the panel's edge.
+    const mapSpells = await map.locator('.map-spell-row [data-cast-spell]').evaluateAll((cards) =>
+      cards.map((card) => {
+        const row = /** @type {HTMLElement} */ (card.closest('.map-spell-row')).getBoundingClientRect();
+        const box = card.getBoundingClientRect();
+        const name = /** @type {HTMLElement | null} */ (card.querySelector('b'));
+        return {
+          name: name?.textContent || '',
+          inside: box.left >= row.left - 0.5 && box.right <= row.right + 0.5 && box.bottom <= row.bottom + 0.5,
+          clipped:
+            Boolean(name) &&
+            /** @type {HTMLElement} */ (name).scrollWidth > /** @type {HTMLElement} */ (name).clientWidth + 0.5,
+        };
+      }),
+    );
+    assert.ok(mapSpells.length >= 5, `the map shows Neri's spells: ${JSON.stringify(mapSpells)}`);
+    assert.deepEqual(
+      mapSpells.filter((spell) => !spell.inside || spell.clipped),
+      [],
+      'every map spell card is fully in view with its whole name',
+    );
     const queue = map.locator('.map-commit-strip [data-panel-action-id]');
     const execute = page.locator('[data-sequence-execute]');
 
@@ -357,6 +378,15 @@ test('casting from the Character panel and moving then attacking from the map, o
       Boolean(document.querySelector('.grim-spell[data-grimoire-spell="vicious_mockery"][aria-disabled="true"]')),
     );
     assert.match(await card.getAttribute('aria-description'), /action/i);
+    // The map's spell cards are off too. The map panel says why once, in the commit strip beside
+    // Queue: not again over the bar, under Spells, or on each card.
+    const reason = /** @type {string} */ (await queue.getAttribute('aria-description'));
+    assert.ok((await map.locator('.map-spell-row [data-cast-spell]').count()) >= 5);
+    assert.equal(await map.locator('.map-spell-row [data-cast-spell]:not([aria-disabled="true"])').count(), 0);
+    assert.equal(await map.locator('.map-spell-row [data-grimoire-why]:not([hidden])').count(), 0);
+    const said = (await map.innerText()).split(reason).length - 1;
+    assert.equal(said, 1, `the map panel says "${reason}" once`);
+    assert.ok((await map.locator('.map-commit-strip').innerText()).includes(reason), 'beside Queue');
     await shot(page, '6-action-spent');
 
     // Neri's next turn: move, then attack from the map bar. The first move stops short of the wolf.

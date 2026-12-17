@@ -14,9 +14,11 @@
     mapLegendMarkup,
     mapStatusMarkup,
     mapTokenDecorations,
+    panelActionBlockedReason,
     panelActionCheckKey,
     panelPlayerReason,
     panelRenderScope,
+    panelStatus,
     renderRulesetPanelProjection,
     selectedMapActorMarkup,
     shotControlsMarkup,
@@ -442,17 +444,20 @@
             ? 'Preview only · queuing adds an unvalidated intent; Sylvia’s rules recheck it on Execute.'
             : 'Preview only · Sylvia’s rules recheck it when you commit.'
         }</div>`;
+    const reason = panelPlayerReason(selected.check.reason) || 'This action is unavailable.';
+    // With nothing drawn on the map, a refused preview would only repeat the commit strip beside
+    // Queue, which says why the action is off; a drawn preview keeps its reason with the drawing.
+    const repeated =
+      !preview && !selected.check.available && reason === panelActionBlockedReason(surface, selected.action);
     const unavailable = !selected.check.available
-      ? `<div class="tactical-preview-unavailable">${escapeHtml(
-          panelPlayerReason(selected.check.reason) || 'This action is unavailable.',
-        )}</div>`
+      ? `<div class="tactical-preview-unavailable">${escapeHtml(reason)}</div>`
       : '';
     if (!preview)
-      return (
-        (unavailable ||
-          rulesetCardMarkup(selected.check.preview, '') ||
-          'Cost preview unavailable. Committing spends the action’s normal resources.') + previewOnly
-      );
+      return repeated
+        ? ''
+        : (unavailable ||
+            rulesetCardMarkup(selected.check.preview, '') ||
+            'Cost preview unavailable. Committing spends the action’s normal resources.') + previewOnly;
     if (
       preview.map_revision !== surface.data.map_revision ||
       (surface.data.map.id && preview.map_id !== surface.data.map.id)
@@ -1478,6 +1483,11 @@
           const actionId = button.dataset.tacticalAction;
           if (!tacticalPreviewActions(surface).some((/** @type {JsonRecord} */ action) => action.id === actionId))
             return;
+          // A spell card that is off says why instead of readying its spell.
+          if (button.getAttribute('aria-disabled') === 'true') {
+            panelStatus(button.getAttribute('aria-description') || '');
+            return;
+          }
           view.previewActionId = actionId;
           if (button.dataset.castSpell)
             view.castChoice = { spell: button.dataset.castSpell, slot: button.dataset.castSlot };

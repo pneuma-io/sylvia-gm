@@ -28,6 +28,8 @@
     readySlot,
     resourcePipsMarkup,
     spellCardBlockedReason,
+    spellCardMarkup,
+    spellLevelLabel,
     suiteActionIcon,
     suiteBar,
     suiteIcon,
@@ -598,13 +600,6 @@
         .flat()
         .map((item) => item[2]),
     );
-    const resourceCost = (/** @type {string} */ resource) => {
-      const count = entity.resources?.[resource];
-      if (!resource) return '';
-      return Number.isInteger(count)
-        ? `<span class="grim-crystals">${'<i class="on"></i>'.repeat(Math.max(0, Math.min(count, 6)))}</span><small>${escapeHtml(count)} left</small>`
-        : '';
-    };
     // A cast template becomes one card per spell this actor can cast (the map projects the list per actor);
     // a fixed cast is one card for its declared spell.
     const body = (map?.data?.entities || []).find(
@@ -630,37 +625,27 @@
     const spellCard = (action, choice = null) => {
       const resource = choice ? choice.slot : action.params?.slot_resource;
       const spell = choice ? choice.spell : action.params?.spell;
-      const reason = spellReason(action, choice);
-      const available = !reason;
       const label = choice ? choice.label : action.label || panelIdentifierLabel(action.id);
       const category = typeof categories[spell] === 'string' ? categories[spell].trim() : '';
-      // The fantasy sheet reads level first, as the reel does: "Cantrip · Evocation".
-      const subline = (
-        fantasy
-          ? [resource ? word(resource) : '', category ? word(category) : '']
-          : [category ? word(category) : '', resource ? word(resource) : '']
-      )
-        .filter(Boolean)
-        .join(' · ');
-      return (
-        `<button type="button" class="grim-spell${available ? '' : ' is-off'}" data-grimoire-cast="${escapeHtml(action.id)}" data-grimoire-map="${escapeHtml(map.id)}" ` +
-        (body ? `data-grimoire-actor="${escapeHtml(body.id)}" ` : '') +
-        (choice
-          ? `data-grimoire-spell="${escapeHtml(choice.spell)}" data-grimoire-slot="${escapeHtml(choice.slot)}" `
-          : '') +
-        (category ? `data-spell-category="${escapeHtml(category)}" ` : '') +
-        `aria-label="Ready ${escapeHtml(label)}: choose a target on ${escapeHtml(map.title || 'the map')}" ` +
-        (available
-          ? ''
-          : `aria-disabled="true" title="${escapeHtml(reason)}" aria-description="${escapeHtml(reason)}" `) +
-        `>${suiteIcon(suiteActionIcon(action) || 'burstarea')}` +
-        `<span class="grim-spell-main"><b>${escapeHtml(label)}</b>${subline ? `<small>${escapeHtml(subline)}</small>` : ''}` +
-        (typeof summaries[spell] === 'string' && summaries[spell].trim()
-          ? `<small class="grim-spell-summary">${escapeHtml(summaries[spell].trim())}</small>`
-          : '') +
-        `<small class="grim-spell-why" data-grimoire-why ${reason && reason !== sharedReason ? '' : 'hidden'}>${escapeHtml(reason)}</small></span>` +
-        `<span class="grim-spell-cost">${resourceCost(resource)}</span></button>`
-      );
+      const count = resource ? entity.resources?.[resource] : undefined;
+      return spellCardMarkup({
+        attributes:
+          `data-grimoire-cast="${escapeHtml(action.id)}" data-grimoire-map="${escapeHtml(map.id)}" ` +
+          (body ? `data-grimoire-actor="${escapeHtml(body.id)}" ` : '') +
+          (choice
+            ? `data-grimoire-spell="${escapeHtml(choice.spell)}" data-grimoire-slot="${escapeHtml(choice.slot)}" `
+            : '') +
+          (category ? `data-spell-category="${escapeHtml(category)}" ` : '') +
+          `aria-label="Ready ${escapeHtml(label)}: choose a target on ${escapeHtml(map.title || 'the map')}"`,
+        icon: suiteIcon(suiteActionIcon(action) || 'burstarea'),
+        label,
+        level: spellLevelLabel(resource),
+        summary: typeof summaries[spell] === 'string' ? summaries[spell].trim() : '',
+        school: category ? word(category) : '',
+        left: Number.isInteger(count) ? count : null,
+        reason: spellReason(action, choice),
+        sharedReason,
+      });
     };
     // A reason every card shares (another character's turn, Sylvia responding) is said once.
     /** @type {string[]} */

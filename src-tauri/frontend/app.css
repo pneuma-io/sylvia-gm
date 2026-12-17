@@ -11308,6 +11308,52 @@ dialog.app-dialog .tutorial-entry {
   width: 50px;
   border-style: dashed;
 }
+/* The acting character's spells: the Character panel's spell cards, compact, apart from movement
+   and attacks. Cards wrap onto further rows so every spell shows; past three rows the list scrolls. */
+.ruleset-map-panel .map-spell-group {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 6px;
+}
+.ruleset-map-panel .map-spell-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 4px 6px;
+  max-height: 148px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.grim-spell.grim-spell-compact {
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 7px;
+  width: auto;
+  min-width: 0;
+  padding: 5px 9px 5px 7px;
+  border-radius: 9px;
+}
+.grim-spell.grim-spell-compact .suite-ico {
+  width: 26px;
+  height: 26px;
+}
+.grim-spell.grim-spell-compact .suite-ico svg {
+  width: 14px;
+  height: 14px;
+}
+.grim-spell.grim-spell-compact .grim-spell-main b {
+  font-size: 13px;
+}
+.grim-spell.grim-spell-compact .grim-spell-main small {
+  font-size: 10.5px;
+}
+.grim-spell.active {
+  border-color: var(--intent);
+  border-left-color: var(--intent);
+  background: var(--intent-soft);
+  box-shadow: 0 0 0 1px var(--intent) inset;
+}
+.grim-spell.active .suite-ico {
+  color: var(--intent);
+}
 .ruleset-map-panel .map-commit-strip {
   min-height: 52px;
   margin-top: 8px;
@@ -11357,6 +11403,9 @@ dialog.app-dialog .tutorial-entry {
 .ruleset-map-panel .map-commit-strip .map-commit-reason {
   color: var(--text-bright);
   font-weight: 600;
+}
+.ruleset-map-panel .tactical-preview:empty {
+  display: none;
 }
 .ruleset-map-panel .tactical-preview {
   margin: 6px 10px 0;
