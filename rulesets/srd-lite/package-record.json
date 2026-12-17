@@ -53367,6 +53367,8 @@
               "focus_point",
               "hit_die",
               "indomitable",
+              "lay_on_hands",
+              "rage",
               "second_wind",
               "wholeness_of_body",
               "spell_slot_1",
@@ -54056,6 +54058,8 @@
               "focus_point",
               "hit_die",
               "indomitable",
+              "lay_on_hands",
+              "rage",
               "second_wind",
               "wholeness_of_body",
               "spell_slot_1",
@@ -56310,6 +56314,118 @@
         }
       },
       "name": "use_srd_second_wind",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.resources",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "type": "string",
+            "x-sylvia-gm-model-required": true,
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "time_stop_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          }
+        },
+        "required": [],
+        "type": "object",
+        "x-sylvia-gm-exposure": {
+          "any_of": [
+            {
+              "entity_field": "resources.rage",
+              "op": "not_null"
+            }
+          ]
+        }
+      },
+      "name": "use_srd_rage",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.resources",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "type": "string",
+            "x-sylvia-gm-model-required": true,
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "cure_poison": {
+            "description": "Spend 5 Hit Points from the pool to remove the Poisoned condition; they don't also restore Hit Points.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "choice"
+          },
+          "healing": {
+            "description": "Hit Points to restore from the pool, up to what is left in it.",
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "target_state": {
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "time_stop_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          }
+        },
+        "required": [
+          "target_state"
+        ],
+        "type": "object",
+        "x-sylvia-gm-exposure": {
+          "any_of": [
+            {
+              "entity_field": "resources.lay_on_hands",
+              "op": "not_null"
+            }
+          ]
+        }
+      },
+      "name": "use_srd_lay_on_hands",
       "state_predicates": [],
       "turn_statuses": [
         "open"

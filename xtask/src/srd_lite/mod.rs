@@ -421,6 +421,8 @@ fn rebind(root: &Path, check: bool) -> Result<()> {
 pub(crate) fn check(root: &Path) -> Result<()> {
     no_dot_less_writes(root)?;
     println!("SRD Lite's runtime writes no field without a '.' outside a '_' variable");
+    no_unparsed_expressions(root)?;
+    println!("SRD Lite's runtime expressions all parse");
     refusal_inputs(root)?;
     println!("SRD Lite refusals name only inputs their tools declare");
     let shown = engine_fields_on_cards(&runtime_tools(root)?);
@@ -497,6 +499,26 @@ fn engine_fields_on_cards(tools: &Map<String, Value>) -> Vec<String> {
         }
     }
     found
+}
+
+/// Every expression in SRD Lite's runtime parses: each string in a field the executor evaluates
+/// (a `set` or `list_push` value, `publish` fields and the rest of `EVALUATED_VALUE_FIELDS`), which
+/// it would otherwise keep as its own text so that a broken expression plays on as a string, and
+/// each condition, which would otherwise fail the call wherever it's reached.
+fn no_unparsed_expressions(root: &Path) -> Result<()> {
+    let found = unparsed_expressions(&read(&root.join(RUNTIME))?);
+    if !found.is_empty() {
+        fail!("{RUNTIME} has expressions that don't parse:\n  {}", found.join("\n  "));
+    }
+    Ok(())
+}
+
+/// Each unparsed expression's path and message.
+fn unparsed_expressions(runtime: &[u8]) -> Vec<String> {
+    sylvia_app::package_runtime::runtime_unparsed_expression_diagnostics(PRIMARY_ID, runtime)
+        .into_iter()
+        .map(|diagnostic| format!("{}: {}", diagnostic.path.unwrap_or_default(), diagnostic.message))
+        .collect()
 }
 
 /// Every input a public tool's own refusal texts name ("input 'x'", which the refusal turns into
@@ -780,6 +802,36 @@ mod tests {
         assert_eq!(found.len(), 2, "{found:?}");
         assert!(found[0].starts_with("$.tools.t.effects[0].set.field: "), "{found:?}");
         assert!(found[1].starts_with("$.tools.t.effects[2].on_true[0].increment.field: "), "{found:?}");
+    }
+
+    /// The shipped runtime's expressions all parse, and the check finds each one that doesn't: in
+    /// an evaluated value at any depth, and in a pre-condition, a `require` and an effect's
+    /// condition. Quoted text, bare words, `true`/`false`/`null` and log text are left alone.
+    #[test]
+    fn unparsed_expressions_are_found_and_the_shipped_runtime_has_none() {
+        let root = crate::util::root();
+        assert_eq!(
+            super::unparsed_expressions(&crate::util::read(&root.join(super::RUNTIME)).unwrap()),
+            Vec::<String>::new()
+        );
+        let runtime = b"tools:\n  t:\n    pre_conditions:\n    - {condition: 'actor.hp >', error: Hurt.}\n    - {condition: actor.hp > 0, error: Down.}\n    effects:\n    - set: {field: _a, value: '''Rage ended'''}\n    - set: {field: _b, value: Rage ended}\n    - set: {field: _c, value: fire}\n    - condition: x\n      on_true:\n      - list_push: {list: _d, value: [a.b, 'c[', 'null']}\n      - publish:\n          fields: {summary: {label: x +, value: 1}}\n      - require: {condition: 'a ==', error: Too far.}\n    - set: {field: _e, value: 1}\n      condition: y and\n    - log: {level: combat, message: Rage ended}\n";
+        let found = super::unparsed_expressions(runtime);
+        let paths: Vec<&str> = found.iter().map(|line| line.split(": ").next().unwrap()).collect();
+        assert_eq!(
+            paths,
+            [
+                "$.tools.t.pre_conditions[0].condition",
+                "$.tools.t.effects[1].set.value",
+                "$.tools.t.effects[3].on_true[0].list_push.value[1]",
+                "$.tools.t.effects[3].on_true[1].publish.fields.summary.label",
+                "$.tools.t.effects[3].on_true[2].require.condition",
+                "$.tools.t.effects[4].condition",
+            ],
+            "{found:?}"
+        );
+        assert!(found[1].contains("\"Rage ended\" doesn't parse as an expression"), "{found:?}");
+        assert!(found[1].contains("the rules would use the text itself"), "{found:?}");
+        assert!(found[5].contains("the call fails wherever this condition is reached"), "{found:?}");
     }
 
     /// A refusal naming an input its tool lacks is found; the shipped package's refusals name
