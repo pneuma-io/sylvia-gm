@@ -59613,6 +59613,13 @@ tools:
           value:
             path: parameters.attack_name
           optional: true
+        - label: Attack
+          value:
+            path: parameters.attack_mode
+            labels:
+              melee: Melee
+              ranged: Ranged
+              thrown: Thrown
         - label: Damage
           value:
             path: context._damage_applied
@@ -61118,6 +61125,13 @@ tools:
           value:
             path: parameters.attack_name
           optional: true
+        - label: Attack
+          value:
+            path: parameters.attack_mode
+            labels:
+              melee: Melee
+              ranged: Ranged
+              thrown: Thrown
         - label: Damage
           value:
             path: context._damage_applied
@@ -102534,6 +102548,13 @@ tools:
           value:
             path: parameters.attack_name
           optional: true
+        - label: Attack
+          value:
+            path: parameters.attack_mode
+            labels:
+              melee: Melee
+              ranged: Ranged
+              thrown: Thrown
         - label: Damage
           value:
             path: context._damage_applied
@@ -300756,6 +300777,13 @@ tools:
           value:
             path: parameters.attack_name
           optional: true
+        - label: Attack
+          value:
+            path: parameters.attack_mode
+            labels:
+              melee: Melee
+              ranged: Ranged
+              thrown: Thrown
         - label: Damage
           value:
             path: context._damage_applied

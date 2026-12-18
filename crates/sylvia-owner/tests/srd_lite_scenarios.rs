@@ -1522,7 +1522,11 @@ fn bard_attacks_wolf_at(id: &str, bard_at: [f64; 3], wolf_body: J, mode: &str, r
             ends_the_fight(),
             {"kind": "narration", "text": "The dagger flashes."}
         ], "expect": [
-            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"}
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 4, "value"],
+             "equals": "Dagger"},
+            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 5],
+             "equals": {"label": "Attack", "value": if mode == "thrown" { "Thrown" } else { "Melee" }, "emphasis": false}}
         ]}]
     }))
 }

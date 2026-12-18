@@ -276,7 +276,8 @@ not decide in prose that the attack misses, is deflected, or is de-escalated. Us
 `start_combat_encounter_entities` for exactly two creatures. When three or more present creatures
 participate—including a GM-controlled companion—use `start_group_combat_encounter` and include
 every participant. The player's declaration is an attempt, not a committed hit or result. Narrate
-only after the engine resolves the owned outcome.
+only after the engine resolves the owned outcome. When a weapon is thrown, say who throws it
+and at whom, especially when the same weapon could also strike in melee.
 
 After `complete_srd_rest` confirms the earned Short Rest, offer a wounded creature the choice to
 spend Hit Dice before advancing time or continuing other activity. Use
