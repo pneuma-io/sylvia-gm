@@ -2488,20 +2488,21 @@ fn map_cast(spell: &str, slot: &str) -> J {
            "selection": {"map_revision": 1, "actor": "oren", "target": "wolf-1", "spell": spell, "slot": slot}})
 }
 
-/// The combat map lists the acting character's own single-target spells, each with the slots it
-/// can use (Bless, Command, Light and Mending have other recipients, and no spell the character
+/// The combat map lists the acting character's own prepared spells, each with the slots it
+/// can use (Command, Light and Mending have other recipients, and no spell the character
 /// lacks is offered), and its cast template casts the one the player picks. The wolf fails Sacred Flame's save and takes 6 Radiant damage.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_map_casts_the_clerics_own_spell() {
     let castable = json!([
-        {"spell": "guidance", "label": "Guidance", "slots": ["cantrip"]},
-        {"spell": "sacred_flame", "label": "Sacred Flame", "slots": ["cantrip"]},
-        {"spell": "cure_wounds", "label": "Cure Wounds", "slots": ["spell_slot_1"]},
-        {"spell": "guiding_bolt", "label": "Guiding Bolt", "slots": ["spell_slot_1"]},
-        {"spell": "healing_word", "label": "Healing Word", "slots": ["spell_slot_1"]},
-        {"spell": "spare_the_dying", "label": "Spare the Dying", "slots": ["cantrip"]},
-        {"spell": "shield_of_faith", "label": "Shield of Faith", "slots": ["spell_slot_1"]},
+        {"spell": "guidance", "label": "Guidance", "slots": ["cantrip"], "targeting": {"action":"cast-spell"}},
+        {"spell": "sacred_flame", "label": "Sacred Flame", "slots": ["cantrip"], "targeting": {"action":"cast-spell"}},
+        {"spell": "bless", "label": "Bless", "slots": ["spell_slot_1"], "targeting": {"action":"cast-group", "limits":{"spell_slot_1":3,"spell_slot_2":4,"spell_slot_3":5,"spell_slot_4":6,"spell_slot_5":7,"spell_slot_6":8,"spell_slot_7":9,"spell_slot_8":10,"spell_slot_9":11}}},
+        {"spell": "cure_wounds", "label": "Cure Wounds", "slots": ["spell_slot_1"], "targeting": {"action":"cast-spell"}},
+        {"spell": "guiding_bolt", "label": "Guiding Bolt", "slots": ["spell_slot_1"], "targeting": {"action":"cast-spell"}},
+        {"spell": "healing_word", "label": "Healing Word", "slots": ["spell_slot_1"], "targeting": {"action":"cast-spell"}},
+        {"spell": "spare_the_dying", "label": "Spare the Dying", "slots": ["cantrip"], "targeting": {"action":"cast-spell"}},
+        {"spell": "shield_of_faith", "label": "Shield of Faith", "slots": ["spell_slot_1"], "targeting": {"action":"cast-spell"}},
     ]);
     let mut cast = map_cast("sacred_flame", "cantrip");
     cast["confirm"] = json!(true);
@@ -2517,6 +2518,67 @@ fn the_map_casts_the_clerics_own_spell() {
         "map-casts-own-spell",
         vec![json!({"sides": 20, "value": 3}), json!({"sides": 8, "value": 6})],
         vec![listed, cast],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Exercise actual player panel bindings against the bundled party and the saved scene.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_group_cast_uses_the_selected_recipients() {
+    let result = cleric_fight(
+        "group-bless",
+        vec![],
+        vec![json!({
+            "kind":"player_action", "confirm":true,
+            "source":{"kind":"panel","surface_id":"srd-coordinate-map","action_id":"cast-group"},
+            "selection":{"map_revision":1,"actor":"oren","targets":["oren","wolf-1"],"spell":"bless","slot":"spell_slot_1"},
+            "expect":[{"subject":"receipt","path":["status"],"equals":"committed"}]
+        })],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+fn bard_map_cast(spell: &str, action: &str, aim: J, mut dice: Vec<J>) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut selection = json!({"map_revision":1,"actor":"neri","spell":spell,"slot":"spell_slot_1"});
+    selection.as_object_mut().unwrap().extend(aim.as_object().unwrap().clone());
+    let mut rolls = vec![json!({"sides":20,"value":15}), json!({"sides":20,"value":5})];
+    rolls.append(&mut dice);
+    play(json!({"id":format!("mapped-{spell}"),"description":"A bard aims from a spell card.","covers":[],
+        "initial_state":[{"key":"entities","value":{"neri":bard_state}}],"participants":[bard],"rolls":rolls,
+        "steps":[{"kind":"gm_turn","message":"I face the wolf.","replies":[wolf(),
+            tool("start_combat_encounter_entities",json!({"first_actor":"neri","second_actor":"wolf-1",
+                "first_surprised":false,"second_surprised":false,"tie_winner":"first",
+                "combat_scenes":[field(vec![body("neri",[0.0,0.0,0.0],"humanoid"),body("wolf-1",[10.0,0.0,0.0],"beast")])]})),
+            {"kind":"narration","text":"The wolf snarls."}]},
+            {"kind":"player_action","confirm":true,
+             "source":{"kind":"panel","surface_id":"srd-coordinate-map","action_id":action},
+             "selection":selection,
+             "expect":[{"subject":"receipt","path":["status"],"equals":"committed"},
+                       {"subject":"state","path":[ENTITIES,"neri","resources","spell_slot_1"],"equals":1}]}]}))
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_point_cast_uses_the_saved_scene() {
+    let result = bard_map_cast(
+        "sleep",
+        "cast-point",
+        json!({"aim_point":[10,0,0]}),
+        vec![json!({"sides":20,"value":3})],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_direction_cast_uses_the_saved_scene() {
+    let result = bard_map_cast(
+        "thunderwave",
+        "cast-direction",
+        json!({"orientation":[1,0]}),
+        vec![json!({"sides":8,"value":3}), json!({"sides":8,"value":4}), json!({"sides":20,"value":15})],
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

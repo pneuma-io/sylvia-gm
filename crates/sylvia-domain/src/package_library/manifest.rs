@@ -89,7 +89,16 @@ impl Renderer {
             Self::PieceTable => &["piece"],
             Self::Party | Self::UnitList => &["actor"],
             Self::Inventory => &["actor", "declared_action"],
-            Self::CoordinateMap => &["actor", "target", "aim_point", "declared_action", "spell", "slot"],
+            Self::CoordinateMap => &[
+                "actor",
+                "target",
+                "targets",
+                "aim_point",
+                "orientation",
+                "declared_action",
+                "spell",
+                "slot",
+            ],
             Self::TacticalGrid => TACTICAL_UI_DYNAMIC_SELECTIONS,
             Self::NetworkGraph => NETWORK_UI_DYNAMIC_SELECTIONS,
             Self::Encounter | Self::Objectives | Self::KeyValue | Self::Text => return None,
@@ -672,7 +681,7 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
                 == action.get("actor_reference").unwrap_or(&Json::Null);
             if renderer != Renderer::CoordinateMap
                 || binding_values.is_none()
-                || !bound("target")
+                || !(bound("target") || bound("targets"))
                 || !same_reference
             {
                 return Err(self::value("Target references require the coordinate map actor reference"));
@@ -680,6 +689,9 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
         }
         if (bound("spell") || bound("slot")) && !(bound("spell") && bound("slot") && bound("actor")) {
             return Err(self::value("A cast choice binds its spell, its slot and the acting actor"));
+        }
+        if bound("targets") && (!bound("spell") || bound("target")) {
+            return Err(self::value("A recipient list requires a cast choice without a single target"));
         }
         if action.contains_key("spatial_preview") {
             action_fields.push("spatial_preview");

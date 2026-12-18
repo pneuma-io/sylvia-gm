@@ -59365,6 +59365,79 @@
         {
           "actor_reference": "participant_ref",
           "bindings": {
+            "caster": "actor",
+            "caster_state": "actor",
+            "slot_resource": "slot",
+            "spell": "spell"
+          },
+          "id": "cast-self",
+          "intent": "cast_spell",
+          "label": "Cast on self",
+          "params": {
+            "material_component_available": true,
+            "somatic_component_available": true,
+            "verbal_component_available": true
+          }
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "caster": "actor",
+            "caster_state": "actor",
+            "slot_resource": "slot",
+            "spell": "spell",
+            "targets": "targets"
+          },
+          "id": "cast-group",
+          "intent": "cast_spell",
+          "label": "Cast on selected creatures",
+          "params": {
+            "material_component_available": true,
+            "somatic_component_available": true,
+            "verbal_component_available": true
+          },
+          "target_reference": "participant_ref"
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "caster": "actor",
+            "caster_state": "actor",
+            "environment_origin": "aim_point",
+            "slot_resource": "slot",
+            "spell": "spell"
+          },
+          "id": "cast-point",
+          "intent": "cast_spell",
+          "label": "Cast at a point",
+          "params": {
+            "material_component_available": true,
+            "somatic_component_available": true,
+            "verbal_component_available": true
+          },
+          "spatial_preview": "segment"
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "caster": "actor",
+            "caster_state": "actor",
+            "instant_area_direction": "orientation",
+            "slot_resource": "slot",
+            "spell": "spell"
+          },
+          "id": "cast-direction",
+          "intent": "cast_spell",
+          "label": "Cast in a direction",
+          "params": {
+            "material_component_available": true,
+            "somatic_component_available": true,
+            "verbal_component_available": true
+          }
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
             "actor": "actor",
             "actor_state": "actor"
           },

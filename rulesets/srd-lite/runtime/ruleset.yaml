@@ -37185,6 +37185,29 @@ definitions:
   - starry_wisp
   - stoneskin
   - suggestion
+  # Panel cast choices that need something other than one creature.
+  srd_map_cast_choices:
+    acid_splash: {"action": "cast-point", "shape": "sphere", "size": 5}
+    aid: {"action": "cast-group", "limits": {"spell_slot_2": 3, "spell_slot_3": 3, "spell_slot_4": 3, "spell_slot_5": 3, "spell_slot_6": 3, "spell_slot_7": 3, "spell_slot_8": 3, "spell_slot_9": 3}}
+    aura_of_life: {"action": "cast-self"}
+    bane: {"action": "cast-group", "limits": {"spell_slot_1": 3, "spell_slot_2": 4, "spell_slot_3": 5, "spell_slot_4": 6, "spell_slot_5": 7, "spell_slot_6": 8, "spell_slot_7": 9, "spell_slot_8": 10, "spell_slot_9": 11}}
+    bless: {"action": "cast-group", "limits": {"spell_slot_1": 3, "spell_slot_2": 4, "spell_slot_3": 5, "spell_slot_4": 6, "spell_slot_5": 7, "spell_slot_6": 8, "spell_slot_7": 9, "spell_slot_8": 10, "spell_slot_9": 11}}
+    blur: {"action": "cast-self"}
+    burning_hands: {"action": "cast-direction", "shape": "cone", "size": 15}
+    charm_monster: {"action": "cast-group", "limits": {"spell_slot_4": 1, "spell_slot_5": 2, "spell_slot_6": 3, "spell_slot_7": 4, "spell_slot_8": 5, "spell_slot_9": 6}}
+    circle_of_death: {"action": "cast-point", "shape": "sphere", "size": 60}
+    cone_of_cold: {"action": "cast-direction", "shape": "cone", "size": 60}
+    false_life: {"action": "cast-self"}
+    fear: {"action": "cast-direction", "shape": "cone", "size": 30}
+    fireball: {"action": "cast-point", "shape": "sphere", "size": 20}
+    hold_monster: {"action": "cast-group", "limits": {"spell_slot_5": 1, "spell_slot_6": 2, "spell_slot_7": 3, "spell_slot_8": 4, "spell_slot_9": 5}}
+    hold_person: {"action": "cast-group", "limits": {"spell_slot_2": 1, "spell_slot_3": 2, "spell_slot_4": 3, "spell_slot_5": 4, "spell_slot_6": 5, "spell_slot_7": 6, "spell_slot_8": 7, "spell_slot_9": 8}}
+    longstrider: {"action": "cast-group", "limits": {"spell_slot_1": 1, "spell_slot_2": 2, "spell_slot_3": 3, "spell_slot_4": 4, "spell_slot_5": 5, "spell_slot_6": 6, "spell_slot_7": 7, "spell_slot_8": 8, "spell_slot_9": 9}}
+    mass_healing_word: {"action": "cast-group", "limits": {"spell_slot_3": 6, "spell_slot_4": 6, "spell_slot_5": 6, "spell_slot_6": 6, "spell_slot_7": 6, "spell_slot_8": 6, "spell_slot_9": 6}}
+    shatter: {"action": "cast-point", "shape": "sphere", "size": 10}
+    sleep: {"action": "cast-point", "shape": "sphere", "size": 5}
+    speak_with_animals: {"action": "cast-self"}
+    thunderwave: {"action": "cast-direction", "shape": "cube", "size": 15}
   srd_lite_recipient_contracts:
     r0:
       in_combat: false
@@ -75035,7 +75058,9 @@ tools:
           field: _instant_cast_origin_distance
           value: _flame_dispatch_origin_distance
     - condition: combat.encounter_active == true and (spell == 'acid_splash' or spell == 'burning_hands'
-        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt')
+        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt'
+        or (spell == 'shatter' and len(environment_origin) == 3)
+        or ((spell == 'thunderwave' or spell == 'cone_of_cold') and len(instant_area_direction) > 0))
       on_true:
       - call: qualify_srd_lite_instant_combat_area
         params:
@@ -81444,7 +81469,9 @@ tools:
           field: _instant_cast_origin_distance
           value: origin_distance
     - condition: combat.encounter_active == true and (spell == 'acid_splash' or spell == 'burning_hands'
-        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt')
+        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt'
+        or (spell == 'shatter' and len(environment_origin) == 3)
+        or ((spell == 'thunderwave' or spell == 'cone_of_cold') and len(instant_area_direction) > 0))
       on_true:
       - call: qualify_srd_lite_instant_combat_area
         params:
@@ -107804,7 +107831,9 @@ tools:
           field: _instant_cast_origin_distance
           value: _flame_dispatch_origin_distance
     - condition: combat.encounter_active == true and (spell == 'acid_splash' or spell == 'burning_hands'
-        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt')
+        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt'
+        or (spell == 'shatter' and len(environment_origin) == 3)
+        or ((spell == 'thunderwave' or spell == 'cone_of_cold') and len(instant_area_direction) > 0))
       on_true:
       - call: qualify_srd_lite_instant_combat_area
         params:
@@ -350195,9 +350224,8 @@ tools:
       required: true
       type: string
   record_srd_castable_spells:
-    description: Engine-owned turn-start list (_castable_list) of the spells a character can cast at one
-      creature from the combat map, for the map's cast choice. Each is a prepared spell whose recipient is one target, with
-      the slots it can use; a slot with no use left is refused when the cast is checked.
+    description: Prepared spells whose recipients the map can express. Each choice selects its
+      own action and lists the slots to check when the player queues it.
     effects:
     - set:
         field: _castable_list
@@ -350219,7 +350247,8 @@ tools:
               key: _castable_spell
               required: false
             store_as: _castable_definition
-          - condition: _castable_definition != null and (_castable_spell in definitions.srd_lite_recipient_contracts.r6.spells
+          - condition: _castable_definition != null and (_castable_spell in definitions.srd_map_cast_choices
+              or _castable_spell in definitions.srd_lite_recipient_contracts.r6.spells
               or _castable_spell in definitions.srd_lite_recipient_contracts.r7.spells or _castable_spell
               in definitions.srd_lite_recipient_contracts.r8.spells or _castable_spell in definitions.srd_lite_recipient_contracts.r9.spells)
             on_true:
@@ -350277,6 +350306,15 @@ tools:
                         list: _castable_slots
                         value: _castable_slot.id
                       store_as: _castable_slots
+            - set:
+                field: _castable_targeting
+                value:
+                  action: '''cast-spell'''
+            - condition: _castable_spell in definitions.srd_map_cast_choices
+              on_true:
+              - set:
+                  field: _castable_targeting
+                  value: definitions.srd_map_cast_choices[_castable_spell]
             - condition: len(_castable_slots) > 0
               on_true:
               - list_push:
@@ -350285,6 +350323,7 @@ tools:
                     spell: _castable_spell
                     label: _castable_label
                     slots: _castable_slots
+                    targeting: _castable_targeting
                 store_as: _castable_list
     metadata:
       category: internal
@@ -354405,7 +354444,8 @@ tools:
       store_as: _info_snapshot
     - require:
         condition: spell == 'acid_splash' or spell == 'burning_hands' or spell == 'circle_of_death' or
-          spell == 'fireball' or spell == 'lightning_bolt'
+          spell == 'fireball' or spell == 'lightning_bolt' or spell == 'thunderwave' or spell == 'cone_of_cold'
+          or spell == 'shatter'
         error: Use this owner for the selected immediate area spells.
     - set:
         field: _instant_profile
@@ -354413,21 +354453,36 @@ tools:
     - require:
         condition: _instant_profile.family == 'instantaneous_area_save_damage'
         error: Use the approved immediate area profile.
-    - condition: spell == 'burning_hands' or spell == 'lightning_bolt'
+    - condition: spell == 'burning_hands' or spell == 'lightning_bolt' or spell == 'cone_of_cold'
+        or spell == 'thunderwave'
       on_true:
       - set:
           field: _instant_rectangle
-          value: spell == 'lightning_bolt'
+          value: spell == 'lightning_bolt' or spell == 'thunderwave'
+      - set:
+          field: _instant_width
+          value: _instant_profile.area_width_feet
+      - set:
+          field: _instant_height
+          value: instant_area_height
+      - condition: spell == 'thunderwave'
+        on_true:
+        - set:
+            field: _instant_width
+            value: _instant_profile.area_size_feet
+        - set:
+            field: _instant_height
+            value: _instant_profile.area_size_feet
       - call: collect_srd_cone_creature_targets
         params:
           source_state: '{_caster_state_id}'
           length_feet: '{_instant_profile.area_size_feet}'
-          width_feet: '{_instant_profile.area_width_feet}'
+          width_feet: '{_instant_width}'
           apex: '{instant_area_apex}'
           direction: '{instant_area_direction}'
           rectangular: '{_instant_rectangle}'
           up: '{instant_area_up}'
-          height_feet: '{instant_area_height}'
+          height_feet: '{_instant_height}'
           include_origin: '{instant_area_include_origin}'
         export_context:
           _srd_cone_targets: _srd_cone_targets
