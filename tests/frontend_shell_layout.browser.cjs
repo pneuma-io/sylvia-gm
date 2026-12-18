@@ -206,19 +206,22 @@ const readingCard = (page) => page.evaluate(() => {
   const start = cards.find((child) => child.getBoundingClientRect().top >= top - 0.5);
   const inView = cards.filter((child) => child.getBoundingClientRect().bottom > top + 1 &&
     child.getBoundingClientRect().top < bottom - 1).map((child) => child.dataset.chronologyKey);
+  const places = Object.fromEntries(cards.map((child) =>
+    [child.dataset.chronologyKey, child.getBoundingClientRect().top - top]));
   return { key: card.dataset.chronologyKey, inView, start: start.dataset.chronologyKey,
-    offset: start.getBoundingClientRect().top - top };
+    offset: start.getBoundingClientRect().top - top, places };
 });
 
-// The card at the top of the reader's view stays in view, and the text from the first card that
-// starts in view stays in the same place, to within the whole-pixel snapping of a scroll position
-// in a re-laid-out column. A card shown only in part at the top may rewrap to a new height, and
-// the card before it may then come into view above it. Offsets are compared unrounded.
+// The card at the top of the reader's view stays in view, and the text from the card that first
+// started in view stays in the same place, to within the whole-pixel snapping of a scroll position
+// in a re-laid-out column. A card shown only in part at the top may rewrap to a new height and
+// move wholly into view, and the card before it may come into view above it. Offsets are compared
+// unrounded.
 function assertSameCard(now, reading, message) {
   assert.ok(now.inView.includes(reading.key), `${message}: ${reading.key} in ${now.inView.join(', ')}`);
-  assert.equal(now.start, reading.start, message);
-  assert.ok(Math.abs(now.offset - reading.offset) <= 1.5,
-    `${message}: ${now.offset.toFixed(2)} vs ${reading.offset.toFixed(2)}`);
+  const offset = now.places[reading.start];
+  assert.ok(Math.abs(offset - reading.offset) <= 1.5,
+    `${message}: ${reading.start} at ${offset.toFixed(2)} vs ${reading.offset.toFixed(2)}`);
 }
 
 // The player's own mouse wheel over Story.
