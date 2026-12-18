@@ -432,7 +432,8 @@ test('GM activity appearing and leaving does not replay the visible Story replie
       const before = [...story.children];
       const activity = '<details class="agent-activity" data-chronology-key="activity-turn"><summary>GM activity</summary></details>';
       const observations = [];
-      for (const html of [activity + replies, replies]) {
+      const loader = '<div data-chronology-key="older-history">Load older messages</div>';
+      for (const html of [activity + replies, replies + activity, loader + replies, replies]) {
         window.layoutTest.updateChronology(story, html, () => {});
         await new Promise(requestAnimationFrame);
         observations.push({
@@ -443,7 +444,7 @@ test('GM activity appearing and leaving does not replay the visible Story replie
       }
       return observations;
     });
-    assert.deepEqual(frames, Array(2).fill({ retained: true, fading: false, gap: 0 }));
+    assert.deepEqual(frames, Array(4).fill({ retained: true, fading: false, gap: 0 }));
     assert.deepEqual(errors, []);
     await page.close();
   } finally { await browser.close(); }

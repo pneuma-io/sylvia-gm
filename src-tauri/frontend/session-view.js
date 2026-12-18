@@ -620,15 +620,35 @@
     template.innerHTML = html;
     const nextCards = Array.from(template.content.children);
 
+    // A history page or a GM activity row can change the index of every reply below it.
+    // Remove departed rows first and insert new rows around the retained cards. Replacing
+    // those cards would replay their entrance animation, blanking the visible story.
+    const nextKeys = new Set(nextCards.map((card) => card.dataset.chronologyKey));
+    const retained = new Map();
+    for (const card of Array.from(container.children)) {
+      const key = card.dataset.chronologyKey;
+      if (!key) continue;
+      if (!nextKeys.has(key)) card.remove();
+      else {
+        // Multiple narration beats can share an attempt key. Match them in story order.
+        if (!retained.has(key)) retained.set(key, []);
+        retained.get(key).push(card);
+      }
+    }
     nextCards.forEach((nextCard, index) => {
-      const currentCard = container.children[index];
+      const nextKey = nextCard.dataset.chronologyKey;
+      const atIndex = container.children[index];
+      const currentCard = nextKey ? retained.get(nextKey)?.shift() : atIndex;
       if (!currentCard) {
-        container.appendChild(nextCard);
+        if (atIndex) container.insertBefore(nextCard, atIndex);
+        else container.appendChild(nextCard);
         return;
       }
-      const currentKey = currentCard.dataset.chronologyKey || '';
-      const nextKey = nextCard.dataset.chronologyKey || '';
-      if (currentKey && currentKey === nextKey) {
+      if (currentCard !== atIndex) {
+        if (container.moveBefore) container.moveBefore(currentCard, atIndex);
+        else container.insertBefore(currentCard, atIndex);
+      }
+      if (nextKey) {
         if (currentCard.classList.contains('agent-activity') && syncActivityRow(currentCard, nextCard)) return;
         if (currentCard.innerHTML !== nextCard.innerHTML) {
           currentCard.className = nextCard.className;
