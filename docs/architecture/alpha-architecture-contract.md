@@ -1813,6 +1813,10 @@ the ledger resets. Builder and participant requests do not use it.
   Ranged or Thrown from the resolved attack mode, including follow-up attacks and attacks
   completed after a reaction. The GM guide asks for an explicit throw in the narration.
   Saved cards keep their original wording.
+- **Waking from rest (SRD Lite 0.3.39).** Waking a living creature with positive HP removes
+  unconsciousness caused by that rest and clears its source. Refreshing a timed condition
+  later must not put the creature back to sleep. A separate cause of unconsciousness retains
+  its own rules.
 - **ChatGPT runtime thread.** On `codex_app_server` the provider keeps the Codex runtime process
   and thread between the requests of a GM turn and between turns. At a Sylvia tool call the turn
   is left waiting, and the next request, which brings the call's result, answers the call inside
