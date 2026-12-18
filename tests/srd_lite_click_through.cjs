@@ -317,12 +317,20 @@ test('click-through basic play: a caster and a martial character each play a who
     await settled(page);
     await shot(page, 'caster-cast');
 
-    await page.locator('[data-grimoire-spell="dissonant_whispers"]').first().click();
-    await token(page, WOLF).click();
-    const spentReason = await stripReady(page, true);
-    assert.match(await mapPanel(page).locator('.map-commit-strip').innerText(), /Dissonant Whispers/, 'the strip names the second spell');
+    // A second action spell is off, on the Character panel and on the map's spell cards, and says why.
+    await page.waitForFunction(
+      () =>
+        document.querySelector('.grim-spell[data-grimoire-spell="dissonant_whispers"]')?.getAttribute('aria-disabled') ===
+        'true',
+      null,
+      { timeout: 120000 },
+    );
+    const whispers = page.locator('.grim-spell[data-grimoire-spell="dissonant_whispers"]').first();
+    const spentReason = (await whispers.getAttribute('aria-description')) || (await whispers.getAttribute('title')) || '';
     assert.match(spentReason, /\baction\b/i, 'a second cast is off because the action is spent');
     assert.doesNotMatch(spentReason, /responding/, 'the reason is the rules, not a busy GM');
+    const mapWhispers = mapPanel(page).locator('.map-spell-row [data-cast-spell="dissonant_whispers"]');
+    if (await mapWhispers.count()) assert.equal(await mapWhispers.first().getAttribute('aria-disabled'), 'true');
     await shot(page, 'caster-action-spent');
 
     await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
@@ -391,8 +399,11 @@ test('click-through basic play: a caster and a martial character each play a who
     await settled(page);
     await shot(page, 'martial-attacked');
 
-    await melee.click();
-    await token(page, WOLF).click();
+    // The attack stays chosen on the map; with the action spent its button is off with the reason.
+    if (!(await strip(page).count())) {
+      await melee.click();
+      await token(page, WOLF).click();
+    }
     assert.match(await stripReady(page, true), /action|attack/i, 'a second attack is off with its reason');
     await shot(page, 'martial-action-spent');
     await endTurn(page, martial);
