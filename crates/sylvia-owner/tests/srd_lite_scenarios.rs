@@ -1523,9 +1523,7 @@ fn bard_attacks_wolf_at(id: &str, bard_at: [f64; 3], wolf_body: J, mode: &str, r
             {"kind": "narration", "text": "The dagger flashes."}
         ], "expect": [
             {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
-            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 4, "value"],
-             "equals": "Dagger"},
-            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 5],
+            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 4],
              "equals": {"label": "Attack", "value": if mode == "thrown" { "Thrown" } else { "Melee" }, "emphasis": false}}
         ]}]
     }))
@@ -1561,6 +1559,20 @@ fn a_dagger_reaches_the_edge_of_a_circle_footprint() {
         wolf_body,
         "melee",
         vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A throw from 15 ft away needs to read as a throw even with the weapon inferred from the loadout.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_dagger_thrown_from_fifteen_feet_is_named_as_a_throw() {
+    let result = bard_attacks_wolf_at(
+        "dagger-throw",
+        [0.0, 0.0, 0.0],
+        body("wolf-1", [15.0, 0.0, 0.0], "beast"),
+        "thrown",
+        vec![json!({"sides": 20, "value": 17}), json!({"sides": 4, "value": 2})],
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
