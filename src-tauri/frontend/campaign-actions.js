@@ -33,6 +33,7 @@
   const {
     campaignPartySelectionProblem,
     hideConstructionPanel,
+    newCampaignChatStart,
     selectedCampaignPlan,
     showConstructionStepId,
     updateCampaignPartyActionAvailability,
@@ -224,13 +225,16 @@
     }
     if (state.campaignConfirmationPending) return;
     // The Game Master's opening follows this confirmation, so its settings are chosen
-    // first. Cancelling here leaves the Interview exactly as it was.
-    const gameMasterStart = await chooseChatStart({
-      role: 'dm',
-      title: 'Start Game Master',
-      action: 'Begin adventure',
-      model: selected,
-    });
+    // first, unless this Draft's Builder chat already asked. Cancelling here leaves the
+    // Interview exactly as it was.
+    const gameMasterStart =
+      newCampaignChatStart(state.constructionDraftId) ||
+      (await chooseChatStart({
+        role: 'dm',
+        title: 'Start Game Master',
+        action: 'Begin adventure',
+        model: selected,
+      }));
     if (!gameMasterStart) {
       setInlineStatus('Not started. Nothing was sent to the model.', 'construction');
       return;

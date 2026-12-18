@@ -73,6 +73,9 @@
     characterCardBusy: false,
     hasDerivedCampaignPlan: false,
     activeCreationSubflow: null,
+    builderCampaignReturn: null, // the Interview an open Builder chat was started from, and what it saved
+    pendingPartyChoice: null, // that saved character, chosen when its party step next lists it
+    newCampaignChatStart: null, // a Draft's model, effort and speed, chosen once for New Campaign
     builderLaunchPending: new Set(),
     constructionPanelHome: null,
     constructionPanelNext: null,

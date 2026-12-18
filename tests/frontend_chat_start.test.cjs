@@ -251,6 +251,32 @@ test('cancelling a character Builder chat creates nothing and can be started aga
   assert.equal(h.calls[0].purpose, 'player_character');
 });
 
+test('a Draft asks for its model once: its later Builder chats reuse the first choice', async () => {
+  const h = subflowContext(chosen);
+  h.state.modelChoices = [fastModel];
+  await h.startCreationSubflow('player_character', 'Create New Player Character');
+  await h.startCreationSubflow('companion', 'Create New Companion');
+  assert.equal(h.asked.length, 1, 'the second Builder chat must not ask again');
+  const starts = h.calls.filter((call) => call.purpose);
+  assert.equal(starts.length, 2);
+  assert.equal(starts[1].provider_id, 'chatgpt');
+  assert.equal(starts[1].reasoning_effort, 'xhigh');
+  assert.equal(starts[1].speed, 'priority');
+  // Another Draft asks for its own.
+  h.state.constructionDraftId = 'other-draft';
+  await h.startCreationSubflow('companion', 'Create New Companion');
+  assert.equal(h.asked.length, 2);
+});
+
+test('a remembered model that is no longer configured is asked for again', async () => {
+  const h = subflowContext(chosen);
+  h.state.modelChoices = [fastModel];
+  await h.startCreationSubflow('player_character', 'Create New Player Character');
+  h.state.modelChoices = [];
+  await h.startCreationSubflow('companion', 'Create New Companion');
+  assert.equal(h.asked.length, 2);
+});
+
 test('a linked Builder chat waits for a message, so it starts without asking', async () => {
   const h = subflowContext(chosen);
   await h.startCreationSubflow('campaign_customization', 'Keep Building');
@@ -281,6 +307,7 @@ function constructionContext(answer) {
     openCampaign: async () => {}, updateCampaignPartyActionAvailability() {},
     finalizeSelectedConstruction: async (...args) => calls.push({ finalize: args }),
     chooseChatStart: chooseStub(answer, asked), friendlyCommandError: (_label, error) => error.message,
+    newCampaignChatStart: () => null,
   };
   vm.runInNewContext(slice('  async function beginConstruction() {', '  async function finalizeSelectedConstruction('), context);
   return context;
@@ -301,6 +328,15 @@ test('Ready to Begin asks for the Game Master start before anything is committed
   assert.equal(started.calls[0].display_name, 'Start settings');
   assert.deepEqual(started.calls[1], { finalize: [chosen] });
   assert.equal(started.nodes['begin-construction-btn'].disabled, false);
+});
+
+test('Ready to Begin uses the model this Draft\'s Builder chat chose, without asking again', async () => {
+  const h = constructionContext(null);
+  h.newCampaignChatStart = (campaignId) => (campaignId === 'draft' ? chosen : null);
+  await h.beginConstruction();
+  assert.equal(h.asked.length, 0);
+  assert.equal(h.calls.length, 2);
+  assert.deepEqual(h.calls[1], { finalize: [chosen] });
 });
 
 function handoffContext({ answer }) {

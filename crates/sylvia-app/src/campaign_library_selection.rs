@@ -216,7 +216,8 @@ impl<O: LibraryOwner> CampaignLibrarySelection<'_, O> {
         let row_for = |item: &ReusableParticipant| -> JsonMap {
             let mut row = participant_choice(item, self.entity_reference.as_ref());
             row.insert("label".into(), Json::from(item.name.as_str()));
-            if item.builtin_starter {
+            // The player's own Player Characters show the same preview as the built-in starters.
+            if item.builtin_starter || item.role == "player_character" {
                 row.insert(
                     "starter_preview".into(),
                     json!({
@@ -590,10 +591,10 @@ pub fn resolve_campaign_library_selection<'a, O: SelectionOwner>(
                 None,
             )?);
         }
-        // A Plan whose party needs companions also offers the built-in starters as companions,
+        // A Plan whose party takes companions also offers the built-in starters as companions,
         // after the player's own.
         let policy = parse_starting_party_policy(&selection.plan.plan.payload["starting_party"])?;
-        if policy.custom_companion_minimum > 0 {
+        if policy.custom_companion_maximum > 0 {
             for declaration in &declarations {
                 participants.extend(bundled_starter_companions(
                     storage_root,

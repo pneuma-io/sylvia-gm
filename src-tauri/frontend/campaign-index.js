@@ -37,7 +37,10 @@
    * @typedef {{ display_name?: string, session?: IndexSession }} BuilderChat
    * @typedef {HTMLElement & { dataset: Record<string, string> }} DataButton
    */
-  const { hideConstructionPanel } = lateBound('SylviaCampaignConstruction', ['hideConstructionPanel']);
+  const { hideConstructionPanel, updateCampaignReturnControl } = lateBound('SylviaCampaignConstruction', [
+    'hideConstructionPanel',
+    'updateCampaignReturnControl',
+  ]);
   const { refreshSessionInputAdmission } = lateBound('SylviaCampaignActions', ['refreshSessionInputAdmission']);
   const {
     persistDisconnectedActivities,
@@ -883,6 +886,7 @@
     const button = $('open-campaign-setup-btn');
     button.hidden = !available;
     button.disabled = !available || selectedSessionIsWorking();
+    updateCampaignReturnControl();
   }
   // Callers that need the saved list must also wait for a newer refresh that supersedes theirs.
   async function refreshCampaignIndex() {

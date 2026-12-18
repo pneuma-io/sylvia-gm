@@ -394,7 +394,7 @@
               : 'A saved Player Character or companion is unavailable for the current content. ' +
                 'The selected content may have changed. ') +
             'Your saved answers and character files are kept. ' +
-            'Choose Reselect party to select compatible characters or adapt a Universal character card.',
+            'Choose Reselect party to select compatible characters or bring in a character card.',
         };
       }
       renderCampaignPartyOptions(options, selection);
@@ -417,12 +417,12 @@
       (/** @type {JsonRecord} */ item) => item.kind === 'character_profile',
     );
     select.innerHTML =
-      '<option value="">Choose a Universal character card</option>' +
+      '<option value="">Choose a character card</option>' +
       profiles
         .map(
           (/** @type {JsonRecord} */ item) =>
             `<option value="${escapeHtml(item.id)}">` +
-            `${escapeHtml(item.name)} · ${escapeHtml(item.id.slice(-8))} — Needs adaptation</option>`,
+            `${escapeHtml(item.name)} · ${escapeHtml(item.id.slice(-8))} — needs game stats</option>`,
         )
         .join('');
     select.value = profiles.some((/** @type {JsonRecord} */ item) => item.id === previous) ? previous : '';
@@ -449,10 +449,10 @@
     button.disabled = !allowed || busy || !profile;
     $('rift-create-companion').disabled = busy;
     summary.textContent = profile
-      ? `${profile.summary} — Needs adaptation to this campaign.`
+      ? `${profile.summary} Builder gives them game stats for this adventure; the card stays as it is.`
       : profiles.length
-        ? 'Choose a source to adapt; the original will stay unchanged.'
-        : 'Import a character card or create and save one in a Builder chat first.';
+        ? 'Choose a card to bring in as a companion; the card stays as it is.'
+        : 'Import a character card in Settings, or save one in a Builder chat, to bring them in here.';
   }
   async function adaptSelectedCharacterProfile() {
     updateCharacterProfileControls();
@@ -1284,6 +1284,63 @@
       }
     }
   }
+  // A Builder chat opened from an Interview offers the way back to it, with the character it
+  // saved already chosen.
+  function updateCampaignReturnControl() {
+    const button = $('back-to-campaign-setup-btn');
+    if (!button) return;
+    const back = state.builderCampaignReturn;
+    const draft =
+      back && state.campaigns.find((/** @type {JsonRecord} */ entry) => entry.campaign_id === back.campaignId);
+    const available =
+      Boolean(back) &&
+      back.sessionId === state.activeSessionId &&
+      state.activeSessionRole === 'builder' &&
+      !state.activeCampaignId &&
+      draft?.availability === 'draft';
+    button.hidden = !available;
+    if (!available) return;
+    button.textContent = back.character
+      ? `Back to campaign setup with ${back.character.name}`
+      : 'Back to campaign setup';
+  }
+  async function returnToCampaignSetup() {
+    const back = state.builderCampaignReturn;
+    if (!back || back.sessionId !== state.activeSessionId) return;
+    state.pendingPartyChoice = back.character ? { campaignId: back.campaignId, ...back.character } : null;
+    await openCampaign(back.campaignId, back.parentSessionId);
+  }
+  /**
+   * The character a Builder chat saved, chosen once the party step lists it. Returns whether the
+   * pending choice was settled by these options.
+   * @param {JsonRecord | null} template
+   */
+  function applyPendingPartyChoice(template) {
+    const pending = state.pendingPartyChoice;
+    if (!pending || !template || pending.campaignId !== state.activeCampaignId) return false;
+    state.pendingPartyChoice = null;
+    const companion = pending.kind === 'companion';
+    const item = (companion ? template.companions : template.player_archetypes)?.find(
+      (/** @type {JsonRecord} */ row) => row.id === pending.id && row.campaign_ready !== false,
+    );
+    if (!item) {
+      setInlineStatus(
+        `${pending.name} is saved, but doesn’t fit this adventure’s rules and world. Choose another character.`,
+        'construction',
+      );
+      return true;
+    }
+    if (companion) {
+      const input = /** @type {HTMLInputElement[]} */ ([
+        ...$('rift-companions').querySelectorAll('input[type="checkbox"]'),
+      ]).find((candidate) => candidate.value === pending.id);
+      if (input) input.checked = true;
+    } else {
+      $('rift-archetype').value = pending.id;
+    }
+    setInlineStatus(`${pending.name} is in your party. Check it, then Continue.`, 'construction');
+    return true;
+  }
   /**
    * @param {string} purpose
    * @param {string} visibleAnswer
@@ -1314,16 +1371,19 @@
       // itself, so its settings are chosen first. Other Builder chats wait for a message.
       let start = null;
       if (['ruleset', 'setting', 'plan', 'player_character', 'companion'].includes(purpose)) {
-        start = await chooseChatStart({
-          role: 'builder',
-          title: 'Start Builder chat',
-          action: 'Start Builder',
-          model: selectedModelChoice() || newChatModelChoice(),
-        });
+        start =
+          newCampaignChatStart(state.constructionDraftId) ||
+          (await chooseChatStart({
+            role: 'builder',
+            title: 'Start Builder chat',
+            action: 'Start Builder',
+            model: selectedModelChoice() || newChatModelChoice(),
+          }));
         if (!start) {
           setInlineStatus('Builder chat not started. Nothing was sent to the model.', 'construction');
           return;
         }
+        rememberNewCampaignChatStart(state.constructionDraftId, start);
       }
       setInlineStatus('Opening Builder chat…', 'construction');
       const result = await state.bridge.start_guided_creation_subflow({
@@ -1371,6 +1431,29 @@
       state.builderLaunchPending.delete(parentSessionId);
       updateCharacterProfileControls();
     }
+  }
+  // New Campaign asks for a model, effort and speed once: the first Builder chat a Draft opens
+  // remembers its choice for the Draft's later Builder chats and its Game Master.
+  /**
+   * @param {string | null} campaignId
+   * @param {JsonRecord} start
+   */
+  function rememberNewCampaignChatStart(campaignId, start) {
+    if (campaignId && start?.provider_id) state.newCampaignChatStart = { campaignId, start };
+  }
+  /**
+   * The Draft's remembered choice, while its model is still configured.
+   * @param {string | null} campaignId
+   * @returns {JsonRecord | null}
+   */
+  function newCampaignChatStart(campaignId) {
+    const remembered = state.newCampaignChatStart;
+    if (!campaignId || remembered?.campaignId !== campaignId) return null;
+    const { provider_id: providerId, model_id: modelId } = remembered.start;
+    const configured = state.modelChoices.some(
+      (/** @type {JsonRecord} */ choice) => choice.provider_id === providerId && choice.model_id === modelId,
+    );
+    return configured ? remembered.start : null;
   }
   /** @param {boolean} useResult */
   async function returnCreationSubflow(useResult) {
@@ -1559,7 +1642,7 @@
     $('rift-description').textContent = template?.description || fallbackDescription;
     $('rift-archetype').innerHTML =
       '<option value="">Choose a Player Character</option>' +
-      (template?.player_archetypes || [])
+      ownCharactersFirst(template?.player_archetypes || [])
         .map((/** @type {JsonRecord} */ item) => {
           const profileRequired = item.campaign_ready === false;
           const status = profileRequired
@@ -1567,12 +1650,12 @@
             : '';
           return (
             `<option value="${escapeHtml(item.id)}"${profileRequired ? ' disabled' : ''}>` +
-            `${escapeHtml(item.label || item.name)} - ${escapeHtml(item.summary)}${status}` +
+            `${escapeHtml(partyCharacterLabel(item))}${status}` +
             `${reusableCharacterTargetLabel(item) ? ` · ${escapeHtml(reusableCharacterTargetLabel(item))}` : ''}</option>`
           );
         })
         .join('');
-    $('rift-companions').innerHTML = (template?.companions || [])
+    $('rift-companions').innerHTML = ownCharactersFirst(template?.companions || [])
       .map((/** @type {JsonRecord} */ item, /** @type {number} */ index) => {
         const profileRequired = item.campaign_ready === false;
         const status = profileRequired
@@ -1621,29 +1704,81 @@
       .forEach((/** @type {HTMLInputElement} */ input) => {
         input.checked = companionIds.has(input.value) && input.dataset.profileRequired !== 'true';
       });
+    const chosen = applyPendingPartyChoice(template);
     applyStartingPartyPolicy();
     updateReusableLibraryDeleteControls();
     renderSelectedStarterCharacter();
+    if (chosen) persistSelectedPendingParty();
+  }
+  /**
+   * The player's own saved characters, then the built-in and the adventure's own, each in order.
+   * @param {JsonRecord[]} rows
+   */
+  function ownCharactersFirst(rows) {
+    const own = (/** @type {JsonRecord} */ row) => row.reusable === true && !row.builtin_starter && !row.source_ref;
+    return [...rows.filter(own), ...rows.filter((row) => !own(row))];
+  }
+  /** @param {unknown} value */
+  function capitalised(value) {
+    const text = String(value || '');
+    return text ? text[0].toUpperCase() + text.slice(1) : '';
+  }
+  /**
+   * Text without a leading repeat of `prefix` and the separator after it.
+   * @param {unknown} text
+   * @param {string} prefix
+   */
+  function withoutLeading(text, prefix) {
+    const value = String(text || '');
+    return prefix && value.startsWith(prefix) ? value.slice(prefix.length).replace(/^[\s·.,:;—–-]+/, '') : value;
+  }
+  /**
+   * A character's class and level from its preview, such as "Ranger · Level 1".
+   * @param {JsonRecord} item
+   */
+  function characterClassLevel(item) {
+    const character = item.starter_preview?.participant;
+    const className = character?.classes?.[0]?.id;
+    return className ? `${capitalised(className)} · Level ${character.level}` : '';
+  }
+  /**
+   * A character's line in the party list: the name once, then the class and level, or the summary.
+   * @param {JsonRecord} item
+   */
+  function partyCharacterLabel(item) {
+    const name = String(item.label || item.name || '');
+    const detail = characterClassLevel(item) || withoutLeading(item.summary, String(item.name || ''));
+    return detail ? `${name} · ${detail}` : name;
   }
   function renderSelectedStarterCharacter() {
     const panel = $('starter-character-preview');
     if (!panel) return;
     const item = (state.campaignPartyOptions?.player_archetypes || []).find(
-      (/** @type {JsonRecord} */ candidate) => candidate.id === $('rift-archetype').value && candidate.builtin_starter,
+      (/** @type {JsonRecord} */ candidate) => candidate.id === $('rift-archetype').value,
     );
     const preview = item?.starter_preview;
-    panel.hidden = !preview;
-    if (!preview) return;
-    const character = preview.participant;
-    const actor = preview.entity_state;
-    const className = character.classes[0].id;
-    $('starter-character-heading').textContent =
-      `${item.name} · ${className[0].toUpperCase() + className.slice(1)} · Level ${character.level}`;
-    $('starter-character-guidance').textContent = item.summary;
-    $('starter-character-stats').textContent = `HP ${actor.max_hp} · AC ${actor.armor_class} · Speed ${actor.speed} ft`;
-    $('starter-character-profile').textContent = preview.authored_profile;
+    const character = preview?.participant;
+    const actor = preview?.entity_state;
+    panel.hidden = !character || !actor;
+    if (!character || !actor) return;
+    const classLevel = characterClassLevel(item);
+    $('starter-character-heading').textContent = [item.name, classLevel].filter(Boolean).join(' · ');
+    $('starter-character-guidance').textContent = withoutLeading(
+      withoutLeading(item.summary, String(item.name || '')),
+      classLevel,
+    );
+    // Each figure shows only when the saved character has it.
+    $('starter-character-stats').textContent = [
+      Number.isFinite(actor.max_hp) ? `HP ${actor.max_hp}` : '',
+      Number.isFinite(actor.armor_class) ? `AC ${actor.armor_class}` : '',
+      Number.isFinite(actor.speed) ? `Speed ${actor.speed} ft` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    $('starter-character-profile').textContent = preview.authored_profile || '';
     const label = (/** @type {unknown} */ value) => String(value).replaceAll('_', ' ');
-    const equipment = actor.inventory.map((/** @type {string} */ item) => {
+    const list = (/** @type {unknown} */ value) => (Array.isArray(value) ? value : []);
+    const equipment = list(actor.inventory).map((/** @type {string} */ item) => {
       const quantity = actor.inventory_quantities?.[item] || 1;
       return `${label(item)}${quantity > 1 ? ` ×${quantity}` : ''}`;
     });
@@ -1651,16 +1786,17 @@
       .filter(([, maximum]) => maximum > 0)
       .map(([name, maximum]) => `${label(name)} ${maximum}`);
     $('starter-character-data').textContent = [
-      `Ability scores: ${Object.entries(character.abilities)
+      `Ability scores: ${Object.entries(character.abilities || {})
         .map(([name, score]) => `${label(name)} ${score}`)
         .join(', ')}`,
-      `Saving throws: ${character.saving_throw_proficiencies.map(label).join(', ')}`,
-      `Skills: ${(character.skill_proficiencies || []).map(label).join(', ')}`,
+      `Saving throws: ${list(character.saving_throw_proficiencies).map(label).join(', ')}`,
+      `Skills: ${list(character.skill_proficiencies).map(label).join(', ')}`,
       `Equipment: ${equipment.join(', ')}`,
-      `Spells: ${actor.prepared_spells.map(label).join(', ') || 'None'}`,
+      `Spells: ${list(actor.prepared_spells).map(label).join(', ') || 'None'}`,
       `Resources: ${resources.join(', ')}`,
     ].join('\n\n');
-    $('starter-edit-copy').hidden = selectedStartingPartyPolicy().player_character?.mode === 'fixed';
+    $('starter-edit-copy-group').hidden =
+      !item.builtin_starter || selectedStartingPartyPolicy().player_character?.mode === 'fixed';
   }
   function initStarterCharacterControls() {
     $('rift-archetype').addEventListener('change', renderSelectedStarterCharacter);
@@ -2225,6 +2361,7 @@
   window.SylviaCampaignConstruction = {
     adaptSelectedCharacterProfile,
     advanceConstructionInterview,
+    newCampaignChatStart,
     applyStartingPartyPolicy,
     campaignPartySelectionProblem,
     initNoRulesetPartyControls,
@@ -2248,6 +2385,7 @@
     resumeGuidedCampaignDraft,
     retreatConstructionInterview,
     returnCreationSubflow,
+    returnToCampaignSetup,
     saveReusableCampaignPlan,
     savedPlanCopyLabel,
     selectedCampaignPlan,
@@ -2255,6 +2393,7 @@
     showConstructionStepId,
     startCreationSubflow,
     updateCampaignPartyActionAvailability,
+    updateCampaignReturnControl,
     updateCharacterProfileControls,
     updateConstructionCompatibility,
     updateConstructionMode,

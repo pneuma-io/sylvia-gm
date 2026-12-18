@@ -42,7 +42,10 @@
     wireResultCardActions,
   } = window.SylviaResultCards;
   // Defined in scripts that load after this one: looked up when called.
-  const { returnCreationSubflow } = lateBound('SylviaCampaignConstruction', ['returnCreationSubflow']);
+  const { returnCreationSubflow, updateCampaignReturnControl } = lateBound('SylviaCampaignConstruction', [
+    'returnCreationSubflow',
+    'updateCampaignReturnControl',
+  ]);
   const { refreshSessionInputAdmission } = lateBound('SylviaCampaignActions', ['refreshSessionInputAdmission']);
   const { clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
     'SylviaPlayLoop',
@@ -743,6 +746,39 @@
         );
     }
   }
+  const PARTICIPANT_PUBLISH_TOOLS = ['publish_participant_artifact', 'publish_participant_artifact_file'];
+  /**
+   * The Interview a campaign-free Builder chat was started from, and the newest character it saved
+   * for that Interview's party; null for any other chat.
+   * @param {string} sessionId
+   * @param {JsonRecord[]} launchMessages
+   * @param {JsonRecord[]} messages
+   * @param {JsonRecord | null} context
+   */
+  function interviewReturn(sessionId, launchMessages, messages, context) {
+    if (context?.session?.campaign_id != null) return null;
+    const launch = launchMessages.find(
+      (message) => message.kind === 'evidence' && message.content?.kind === 'builder_launch_context',
+    )?.content;
+    const request = launch?.launch_request;
+    if (!request?.campaign_id || !request.parent_session_id) return null;
+    const saved = [...messages]
+      .reverse()
+      .map((message) => message.content || {})
+      .find(
+        (content) =>
+          PARTICIPANT_PUBLISH_TOOLS.includes(String(content.tool_name || '')) &&
+          content.result?.status === 'published' &&
+          content.result.kind === launch.purpose &&
+          typeof content.result.id === 'string',
+      )?.result;
+    return {
+      sessionId,
+      campaignId: String(request.campaign_id),
+      parentSessionId: String(request.parent_session_id),
+      character: saved ? { id: saved.id, name: String(saved.name || saved.title || ''), kind: saved.kind } : null,
+    };
+  }
   /** @param {JsonRecord} activity @param {JsonRecord} context */
   function renderBuilderHistory(activity, context) {
     const sessionId = activity.sessionId;
@@ -791,6 +827,8 @@
         message.kind === 'evidence' && message.content && message.content.kind === 'builder_launch_context',
     );
     const hasActiveCampaignLink = context?.session?.campaign_id != null || !hasIndependentLaunch;
+    state.builderCampaignReturn = interviewReturn(sessionId, launchMessages, messages, context);
+    updateCampaignReturnControl();
     state.activeCreationSubflow =
       subflowLink && hasActiveCampaignLink
         ? {
@@ -959,10 +997,10 @@
     });
     const subflowActions = state.activeCreationSubflow
       ? `<div class="story-card creation-subflow-card" data-chronology-key="creation-subflow-actions">` +
-        `<div class="story-header">Linked Creation Subflow</div>` +
-        `<div class="story-text">Build and validate this ${escapeHtml(
+        `<div class="story-header">Campaign setup is waiting</div>` +
+        `<div class="story-text">Build and check this ${escapeHtml(
           String(state.activeCreationSubflow.purpose || '').replaceAll('_', ' '),
-        )}, then choose what returns to the Campaign Interview.</div>` +
+        )}, then choose what goes back to campaign setup.</div>` +
         `<div class="result-actions">` +
         `<button type="button" class="btn btn-primary btn-sm" data-subflow-return="use">Use in Campaign &amp; Return</button>` +
         `<button type="button" class="btn btn-secondary btn-sm" data-subflow-return="discard">Return Without Using</button>` +
@@ -992,11 +1030,12 @@
       container,
       [
         historyLoaderMarkup(),
-        subflowActions,
         ...groupedAgentActivity(messages, committed, context, 'builder', activity),
         questionForm,
         ...live,
         unfinished,
+        // Last, where a long build can't scroll it out of sight.
+        subflowActions,
       ]
         .filter(Boolean)
         .join(''),

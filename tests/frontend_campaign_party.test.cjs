@@ -676,13 +676,14 @@ test('general profiles require explicit selection and respect Companion capacity
   await h.refreshCampaignPartyOptions();
   h.renderCharacterProfiles();
   assert.equal(h.node('adapt-character-profile-btn').disabled, true);
-  assert.match(h.node('character-profile-summary').textContent, /Builder chat first/);
+  assert.match(h.node('character-profile-summary').textContent, /Import a character card in Settings/);
   h.state.campaignCreationCatalog.push({kind: 'character_profile', id: 'profile-12345678',
     name: '<Vela>', summary: '<A traveller>', content_sha256: 'a'.repeat(64)});
   h.renderCharacterProfiles();
   assert.equal(h.node('character-profile-select').value, '');
   assert.match(h.node('character-profile-select').innerHTML, /&lt;Vela&gt;/);
-  assert.match(h.node('character-profile-select').innerHTML, /Needs adaptation/);
+  assert.match(h.node('character-profile-select').innerHTML, /needs game stats/);
+  assert.doesNotMatch(h.node('character-profile-select').innerHTML, /Universal/);
   h.node('character-profile-select').value = 'profile-12345678';
   h.updateCharacterProfileControls();
   assert.equal(h.node('adapt-character-profile-btn').disabled, false);

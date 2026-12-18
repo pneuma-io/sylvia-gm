@@ -189,9 +189,7 @@ pub fn rift_public_template(
     for participant in reusable_participants {
         let mut row = participant.catalog_payload();
         if participant.role == "player_character" {
-            if participant.builtin_starter {
-                row.insert("starter_preview".into(), Json::Object(participant.rift_source()));
-            }
+            row.insert("starter_preview".into(), Json::Object(participant.rift_source()));
             local_players.push(row);
         } else if participant.role == "companion" {
             local_companions.push(row);
@@ -211,9 +209,11 @@ pub fn rift_public_template(
             "campaign_ready".into(),
             Json::Bool(same_value(&item["profile_status"], &json!("authored"))),
         );
+        if player {
+            row.insert("starter_preview".into(), item["starter_preview"].clone());
+        }
         if player && item.get("builtin_starter").is_some_and(is_set) {
             row.insert("builtin_starter".into(), Json::Bool(true));
-            row.insert("starter_preview".into(), item["starter_preview"].clone());
             row.insert("content_sha256".into(), item["content_sha256"].clone());
         }
         if let Some(profile) = item.get("source_profile").filter(|profile| is_set(profile)) {

@@ -122,6 +122,7 @@ const SylviaGMFrontend = (() => {
     reselectCampaignParty,
     resolveCampaignCreationOptions,
     retreatConstructionInterview,
+    returnToCampaignSetup,
     saveReusableCampaignPlan,
     showConstructionPanel,
     startCreationSubflow,
@@ -781,6 +782,9 @@ const SylviaGMFrontend = (() => {
     });
     $('open-campaign-setup-btn').addEventListener('click', () => {
       void showConstructionPanel();
+    });
+    $('back-to-campaign-setup-btn').addEventListener('click', () => {
+      void returnToCampaignSetup();
     });
     $('construction-template').addEventListener('change', updateConstructionMode);
     $('construction-reselect-party-btn').addEventListener('click', reselectCampaignParty);
