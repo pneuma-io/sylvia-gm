@@ -1,6 +1,6 @@
 # Windows release checklist
 
-From 0.4.2 the release ships the Rust desktop host and the Rust owner; nothing Python ships. The
+From 0.5.0 the release ships the Rust desktop host and the Rust owner; nothing Python ships. The
 Linux app has its own [Linux release checklist](linux-release-checklist.md). The commands, the
 release layout and what each check covers are in
 [The Rust release build](../rust-port/release-build.md); this page is the order to do them in.

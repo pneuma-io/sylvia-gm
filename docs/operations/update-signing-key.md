@@ -1,6 +1,6 @@
 # The update signing key
 
-From 0.4.2, Sylvia GM on Windows can find, check and install a newer release from inside the app
+From 0.5.0, Sylvia GM on Windows can find, check and install a newer release from inside the app
 (Settings, **Application updates**). It installs only a release whose update manifest is signed
 by a key the running build trusts. This page covers that key: making it, keeping it, signing a
 release with it, and replacing it. The design is in issue #615.
@@ -14,7 +14,7 @@ release with it, and replacing it. The design is in issue #615.
 - **Each release** publishes two signed manifests,
   `sylvia-gm-<version>-windows-x86_64-installed-update.json` and `...-portable-update.json`.
   An installed copy also reads its own version's manifest before it updates, to keep its
-  installer for recovery, so every release from 0.4.2 on is signed, including 0.4.2 itself.
+  installer for recovery, so every public release starting with 0.5.0 must be signed.
 
 Linux AppImages do not update in the app; a new AppImage replaces the old one.
 
