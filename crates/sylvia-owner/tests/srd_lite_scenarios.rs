@@ -4659,6 +4659,7 @@ fn a_weapon_attack_card_shows_the_target_ac() {
             {"label": "Actor", "value": "Neri Vale", "emphasis": false},
             {"label": "Target", "value": "Wolf", "emphasis": false},
             {"label": "Target AC", "value": 12, "emphasis": false},
+            {"label": "Attack", "value": "Melee", "emphasis": false},
             {"label": "Damage", "value": 5, "emphasis": true}]))]}]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
