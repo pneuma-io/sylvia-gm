@@ -3556,6 +3556,29 @@ test('the GM poll reads again only what a change reaches, and nothing while idle
   await running;
 });
 
+test('refreshing the current GM after a map action keeps the visible replies across a page boundary', async () => {
+  const h = harness();
+  configureGM(h);
+  const message = sequence => ({ sequence, message_id: 'm' + sequence, kind: 'canonical_reference',
+    canonical_sequence: sequence, content: { event_type: 'talk', safe_payload: { text: 'Reply ' + sequence } } });
+  let latest = 2;
+  const reads = [];
+  h.state.bridge.session_history_page = async (id, before) => {
+    reads.push([id, before ?? null]);
+    return { latest_sequence: latest, next_before_sequence: latest > 2 ? latest - 1 : null,
+      messages: [message(latest - 1), message(latest)] };
+  };
+  h.state.bridge.player_projection_page = async () => [];
+  await h.openCampaign('campaign', 'gm');
+  const story = h.node('chronology');
+  assert.match(story.dataset.chronologyHtml, /Reply 1/);
+  latest = 3;
+  await h.openCampaign('campaign', 'gm');
+  assert.match(story.dataset.chronologyHtml, /Reply 1[\s\S]*Reply 2[\s\S]*Reply 3/);
+  assert.doesNotMatch(story.dataset.chronologyHtml, /Load older messages/);
+  assert.deepEqual(reads, [['gm', null], ['gm', null]]);
+});
+
 test('live GM history reads a short tail, fills large gaps and restores full pages on close', async () => {
   const h = harness();
   configureGM(h);

@@ -96,7 +96,6 @@
   // ---- Open a campaign session and render its authoritative projection ----
   /** @param {string} campaignId @param {string | null} [sessionId] */
   async function openCampaign(campaignId, sessionId = null, { restoreOnly = false } = {}) {
-    state.displayHistory = null;
     const retryDisplay = campaignDisplayPending();
     cancelCampaignOpening();
     const previousView = state.view;
@@ -131,6 +130,17 @@
     }
     const openingSelection =
       previousView !== 'session' || previousCampaignId !== campaignId || previousSessionId !== state.activeSessionId;
+    // A map action refreshes this same chat. Invalidate any pending read but keep the
+    // loaded pages, or replies falling off the newest page vanish until loaded again.
+    const history = state.displayHistory;
+    if (
+      openingSelection ||
+      retryDisplay ||
+      state.activeSessionRole !== 'dm' ||
+      history?.sessionId !== state.activeSessionId
+    )
+      state.displayHistory = null;
+    else if (history) history.generation++;
     /** @type {CampaignOpening | null} */
     const opening =
       openingSelection || retryDisplay
