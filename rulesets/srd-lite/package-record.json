@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "6a2b8a953075cfdb288d3192046e549b5ebc678b4fed9931bb89dff49443f4d1",
+  "content_sha256": "12f66129163d76ff2af6a0d2443981eb424d528484323d592168ebc48da4b6d2",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -159,7 +159,7 @@
     {
       "bytes": 93734,
       "path": "content/spell-catalogue.json",
-      "sha256": "eaeb9b108e3ba484c2656d8ae3d1c50334155b4c19b2d1b698721051d8b3ac0c"
+      "sha256": "49535aac5c04ce805b1d01165bd3a7e505e6335d0e9295c8ac10c0d47c1b9567"
     },
     {
       "bytes": 5865,
@@ -189,7 +189,7 @@
     {
       "bytes": 1640,
       "path": "package-identity.json",
-      "sha256": "ce51f4262378014b668ba70d6ea2c0f131adbfdd3bae2f72df8e5230c4f6ffdc"
+      "sha256": "ef8ccb4c72863e35a6ad6bce8bf8da7712afcaaa03bdc5c93e5f706d2ed2ffb1"
     },
     {
       "bytes": 28192,
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14950713,
+      "bytes": 14950838,
       "path": "runtime/ruleset.yaml",
-      "sha256": "fd13aabac83d153c84e895c65d321f8b74c2035146c4ee8116a942d60edbdec6"
+      "sha256": "0464cc6030fe7db59efd6f31ebdf86842b26315407eb5a15e29d26983a579117"
     },
     {
       "bytes": 59661,
@@ -59842,5 +59842,5 @@
       "title": "Character"
     }
   ],
-  "version": "0.3.36"
+  "version": "0.3.37"
 }
