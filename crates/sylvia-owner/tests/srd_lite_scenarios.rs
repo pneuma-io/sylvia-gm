@@ -4236,6 +4236,150 @@ fn a_refused_speaker_holds_back_only_the_words() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The closing scene the GM shows first, on its own, once its decisions are done.
+const CLOSING: &str = "The wolf sits at the hunter's heel, and the trees go quiet.";
+
+/// A `narrate` call on its own showing [`CLOSING`].
+fn closing_scene() -> J {
+    tool("narrate", json!({"blocks": [{"kind": "narration", "text": CLOSING}]}))
+}
+
+/// The Campaign File disposition after the closing scene: no words of its own.
+fn wordless_disposition() -> J {
+    tool(
+        "update_campaign_file",
+        json!({"state_change": "unchanged", "state_change_summary": "The scenario adds no durable narrative facts."}),
+    )
+}
+
+/// The cards the fight round shows before its close: the wolf, the fight, the bard's turn (her
+/// Dodge), then the wolf's (its move), and the bard's next turn beginning.
+const FIGHT_CARDS: [&str; 11] = [
+    "card: prepare_srd_creature",
+    "card: start_combat_encounter_entities",
+    "card: begin_combat_turn",
+    "card: take_dodge_action",
+    "card: end_combat_turn",
+    "card: advance_combat_encounter_turn",
+    "card: begin_combat_turn",
+    "card: move_srd_scene_creature",
+    "card: end_combat_turn",
+    "card: advance_combat_encounter_turn",
+    "card: begin_combat_turn",
+];
+
+/// [`FIGHT_CARDS`], then the closing scene.
+fn fight_then_closing() -> J {
+    let mut shown: Vec<J> = FIGHT_CARDS.iter().map(|card| json!(card)).collect();
+    shown.push(json!(CLOSING));
+    J::Array(shown)
+}
+
+/// A fight round: the wolf is prepared, the fight starts, the bard dodges (the player's action)
+/// and the wolf takes its turn, so the decision is back with the player; the GM shows [`CLOSING`]
+/// on its own, then `after` in the same response. `steps` follow it.
+fn closing_shown_first(id: &str, after: Vec<J>, expect: J, stopped: bool, steps: Vec<J>) -> J {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut replies = vec![
+        wolf(),
+        the_fight_starts(),
+        tool("take_dodge_action", json!({"actor": "neri"})),
+        tool("end_combat_turn", json!({})),
+        wolf_moves_to(30.0),
+        tool("end_combat_turn", json!({})),
+        when_shown(closing_scene(), json!(FIGHT_CARDS)),
+    ];
+    replies.extend(after);
+    let mut first = json!({"kind": "gm_turn", "message": "I dodge and wait for the wolf.", "replies": replies,
+                           "expect": expect});
+    if stopped {
+        first["stopped"] = json!(true);
+    }
+    let mut all = vec![first];
+    all.extend(steps);
+    json!({
+        "id": id, "description": "The closing scene is shown before the Campaign File disposition.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})],
+        "steps": all
+    })
+}
+
+/// The next turn: the story shows the closing scene once, where it was shown.
+fn the_closing_scene_stays() -> J {
+    json!({"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [
+        when_shown(json!({"kind": "narration", "text": "The hunter nods to you."}),
+                   fight_then_closing())]})
+}
+
+/// The closing scene is shown while the GM writes the Campaign File: the player reads it before
+/// the disposition is asked for, and the settled disposition ends the turn with no more words.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_closing_scene_is_shown_before_its_disposition() {
+    let result = play(closing_shown_first(
+        "closing-first",
+        vec![when_shown(wordless_disposition(), fight_then_closing())],
+        json!([
+            {"subject": "tool_results", "path": [6, "result", "status"], "equals": "accepted"},
+            {"subject": "tool_results", "path": [7, "result", "status"], "equals": "campaign_file_unchanged"}
+        ]),
+        false,
+        vec![the_closing_scene_stays()],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A disposition that would replace the shown closing scene is refused, nothing is shown in its
+/// place, and the turn stays open until the corrected disposition settles.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_disposition_cannot_replace_the_shown_closing_scene() {
+    let mut revising = wordless_disposition();
+    revising["arguments"]["revised_player_facing_response"] =
+        json!([{"kind": "narration", "text": "The wolf bolts into the trees."}]);
+    let result = play(closing_shown_first(
+        "closing-first-refused",
+        vec![
+            when_shown(revising, fight_then_closing()),
+            when_shown(wordless_disposition(), fight_then_closing()),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [7, "result", "code"], "equals": "campaign_file_scene_already_shown"},
+            {"subject": "tool_results", "path": [8, "result", "status"], "equals": "campaign_file_unchanged"}
+        ]),
+        false,
+        vec![the_closing_scene_stays()],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Stop Session while the disposition is written leaves the closing scene in the story; after
+/// Resume, the next response is told the scene as unsettled, and its disposition records it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_stop_during_the_disposition_leaves_the_closing_scene() {
+    let unsettled = json!({"kind": "narration", "text": "The hunter whistles, and the wolf rises.",
+        "expect_request": {"new_contains": [UNSETTLED], "contains": [CLOSING],
+                           "shown": fight_then_closing()}});
+    let result = play(closing_shown_first(
+        "closing-first-stopped",
+        Vec::new(),
+        json!([{"subject": "receipt", "path": ["retry_offered"], "equals": false}]),
+        true,
+        vec![
+            json!({"kind": "resume", "expect": []}),
+            json!({"kind": "gm_turn", "message": "I follow them.", "expect": [], "replies": [unsettled]}),
+            json!({"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [
+                json!({"kind": "narration", "text": "The trail runs north.",
+                       "expect_request": {"new_omits": [UNSETTLED]}})]}),
+        ],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 // The level-up card: after an earned award, the story offers the player a level-up card
 // (`level_up_offers`, from the SRD Lite advancement tables). The card's choices reach Sylvia as
 // the player's OOC request, written by the app; she applies them with `level_up_srd_character`,

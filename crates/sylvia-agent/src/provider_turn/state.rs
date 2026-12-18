@@ -113,6 +113,10 @@ pub struct TurnLocals {
     /// Whether the player's last presentation showed results with no words from the GM since its
     /// last words shown.
     pub shown_without_words: bool,
+    /// Whether the closing scene is shown: `narrate` words shown on their own in the response's
+    /// closing round, with nothing carried out since. The Campaign File update then records only
+    /// the file's changes, and can't revise them.
+    pub closing_words_shown: bool,
     pub facts: Option<JsonMap>,
     pub finish_reason: String,
     /// The campaign's head as a mechanic call is prepared: its parameters are derived and its
