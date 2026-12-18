@@ -1340,6 +1340,7 @@
           "slot",
           "spell",
           "target",
+          "targets",
           "zone"
          ]
         }
@@ -1411,7 +1412,9 @@
              "enum": [
               "actor",
               "target",
+              "targets",
               "aim_point",
+              "orientation",
               "declared_action",
               "spell",
               "slot"
