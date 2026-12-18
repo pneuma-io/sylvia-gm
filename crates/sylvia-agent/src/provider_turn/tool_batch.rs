@@ -143,8 +143,8 @@ pub async fn prepare_tool_batch(
                 && resolve_provider_tool_alias(&unwrapped.name, &state.locals.aliases)
                     .is_some_and(|(_, tool)| tool.category == "mechanic")
             {
-                if let Ok(Json::Object(mut wrapper)) = load_arguments(&assembly.arguments)? {
-                    if let Some(words) = wrapper.remove("narrate") {
+                if let Ok(wrapper) = load_arguments(&assembly.arguments)? {
+                    if let Some(words) = wrapper.get("narrate").cloned() {
                         state.locals.mechanic_narration.insert(position, words);
                     }
                 }
@@ -627,7 +627,7 @@ pub async fn execute_tool_batch(
                             .then(|| function.get("parameters").cloned().unwrap_or(Json::Null))
                     })
                 })
-                .unwrap_or_else(|| Json::Object(JsonMap::new()));
+                .unwrap_or_else(|| json!({}));
             let issues = crate::fixed_tool_projection::unavailable_values(
                 &Json::Object(state.locals.parameters.clone()),
                 &Json::Object(tool.input_schema.clone()),

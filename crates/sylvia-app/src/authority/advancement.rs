@@ -28,8 +28,11 @@ const OPTIONS_EXPORT: &str = "_advancement_options";
 /// The longest free-text answer (a language, or a feat's spells) the card may send.
 const TEXT_LIMIT: usize = 80;
 
+/// Choices the rules currently offer for the party, in participant order.
+pub type LevelUpOffers = Vec<JsonMap>;
+
 /// Each player character's next earned level, as the card shows it, in participant order.
-pub async fn level_up_offers(store: &StoreHandle, campaign_id: &str) -> Result<Vec<JsonMap>, ActionError> {
+pub async fn level_up_offers(store: &StoreHandle, campaign_id: &str) -> Result<LevelUpOffers, ActionError> {
     let _operation = store.operation()?;
     let id = campaign_id.to_owned();
     Ok(store.call(move |store| offers_on(store, &id)).await?.0)
@@ -37,7 +40,7 @@ pub async fn level_up_offers(store: &StoreHandle, campaign_id: &str) -> Result<V
 
 /// [`level_up_offers`] on an open store. An offer is the options tool's export with the campaign
 /// revision it was read at; `blocked` is empty, or `combat` while a fight runs.
-pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<(Vec<JsonMap>, bool)> {
+pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<(LevelUpOffers, bool)> {
     let state = store.campaign_head(campaign_id)?.state;
     let Some(declared) = super::content_reads::decision_scope_declaration(store, &state)? else {
         return Ok((Vec::new(), true));

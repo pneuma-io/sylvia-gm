@@ -5,7 +5,6 @@
 
 use super::{advancement, snapshots};
 use std::sync::{Arc, Mutex, PoisonError};
-use sylvia_base::JsonMap;
 use sylvia_domain::authority::{CampaignDisplaySnapshot, CampaignHead, ModelDecisionBoundary};
 use sylvia_store::display_changes::{display_changes, DisplayChanges};
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
@@ -17,7 +16,7 @@ struct Last {
     key: Option<(String, DisplayChanges)>,
     head: Option<CampaignHead>,
     visible: Option<Visible>,
-    offers: Option<Vec<JsonMap>>,
+    offers: Option<advancement::LevelUpOffers>,
 }
 
 impl Last {
@@ -93,7 +92,7 @@ impl CampaignReads {
     pub async fn level_up_offers(
         &self,
         campaign_id: &str,
-    ) -> Result<Vec<JsonMap>, super::actions::ActionError> {
+    ) -> Result<advancement::LevelUpOffers, super::actions::ActionError> {
         Ok(self
             .read(campaign_id, |store, id, last| {
                 if let Some(offers) = &last.offers {
