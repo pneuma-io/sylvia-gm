@@ -1809,6 +1809,10 @@ the ledger resets. Builder and participant requests do not use it.
   refused as any spell is (#948). `cargo xtask srd-lite rebind` brings a shipped Plan's owned
   Setting up to its sources (a Character File under `setting-files/`, and a Rift party
   template's missing weapon sets and encounter-creature sizes); saved campaigns are not migrated.
+- **Weapon attack cards (SRD Lite 0.3.38).** The character attack summary shows Melee,
+  Ranged or Thrown from the resolved attack mode, including follow-up attacks and attacks
+  completed after a reaction. The GM guide asks for an explicit throw in the narration.
+  Saved cards keep their original wording.
 - **ChatGPT runtime thread.** On `codex_app_server` the provider keeps the Codex runtime process
   and thread between the requests of a GM turn and between turns. At a Sylvia tool call the turn
   is left waiting, and the next request, which brings the call's result, answers the call inside
