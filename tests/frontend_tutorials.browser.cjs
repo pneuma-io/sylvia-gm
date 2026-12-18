@@ -109,6 +109,30 @@ async function session(page, { role = 'dm', ruleset = '', interview = false } = 
     refreshSessionInputAdmission();
   }, { role, ruleset, interview });
 }
+// Readable text the guide's card or Sylvia sits on, outside Story and the guide itself.
+function textUnderGuide(page) {
+  return page.evaluate(() => {
+    const overlay = document.getElementById('home-tutorial');
+    const parts = [document.getElementById('tutorial-sylvia'), document.querySelector('.tutorial-card')]
+      .map(part => part.getBoundingClientRect());
+    const scope = overlay.parentElement.matches('dialog[open]') ? overlay.parentElement : document.body;
+    const story = document.getElementById('chronology');
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const covered = [];
+    for (let item = walker.nextNode(); item; item = walker.nextNode()) {
+      if (!item.nodeValue.trim() || overlay.contains(item) || story.contains(item)) continue;
+      range.selectNodeContents(item);
+      for (const line of range.getClientRects())
+        if (parts.some(part => Math.min(part.right, line.right) - Math.max(part.left, line.left) > 1 &&
+          Math.min(part.bottom, line.bottom) - Math.max(part.top, line.top) > 1)) {
+          covered.push(item.nodeValue.trim().slice(0, 40));
+          break;
+        }
+    }
+    return covered;
+  });
+}
 async function screenshot(page, name) {
   if (!process.env.SYLVIA_TUTORIAL_SCREENSHOTS) return;
   fs.mkdirSync(process.env.SYLVIA_TUTORIAL_SCREENSHOTS, { recursive: true });
@@ -162,6 +186,7 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       assert.equal(await page.locator('#ready-campaign-dialog').isVisible(), true);
       assert.equal(await page.locator('#home-tutorial').evaluate(el => el.parentElement.id), 'ready-campaign-dialog');
       await screenshot(page, 'ready-campaign-guide');
+      assert.deepEqual(await textUnderGuide(page), [], 'Sylvia and the card leave the dialog text readable');
       await next(page); await next(page); await next(page);
       assert.equal(await page.locator('#tutorial-next-btn').isDisabled(), true);
       assert.deepEqual(await page.evaluate(() => window.commandCalls), []);

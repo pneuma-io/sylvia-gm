@@ -830,6 +830,25 @@
             bottom: storyBox.bottom,
           }
         : null;
+      // Readable text on screen, line by line, outside Story (its newest half is weighed above).
+      /** @type {Box[]} */
+      const text = [];
+      const walker = doc.createTreeWalker(scope, 0x1 | 0x4, {
+        acceptNode: (/** @type {Node} */ item) => {
+          if (item.nodeType === 3) return /\S/.test(item.nodeValue || '') ? 1 : 3;
+          const element = /** @type {Element} */ (item);
+          return element === overlay || element === story || element.hasAttribute('hidden') || !element.getClientRects().length
+            ? 2
+            : 3;
+        },
+      });
+      const range = doc.createRange();
+      for (let item = walker.nextNode(); item; item = walker.nextNode()) {
+        range.selectNodeContents(item);
+        for (const line of range.getClientRects())
+          if (line.width > 0 && line.height > 0 && line.bottom > 0 && line.top < height && line.right > 0 && line.left < width)
+            text.push({ left: line.left, top: line.top, right: line.right, bottom: line.bottom });
+      }
       const overlap = (/** @type {Box} */ a, /** @type {Box} */ b) =>
         Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
         Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
@@ -888,6 +907,7 @@
           if (rect) score += overlap(part, rect) * 100;
           for (const control of controls) if (overlap(part, control) > 0) score += 20000;
           if (newest) score += overlap(part, newest);
+          for (const line of text) score += overlap(part, line) * 0.5;
         }
         if (middle) {
           const shape = shapes[candidate.layout];
