@@ -200,6 +200,19 @@ pub fn round_closes_the_response(state: &ProviderTurnState) -> bool {
         || campaign_file_needs_narration(state)
 }
 
+/// The closing scene is shown and the Campaign File disposition has settled with no words of its
+/// own, so the response is complete: nothing more is shown.
+pub fn shown_closing_completes_the_turn(state: &ProviderTurnState) -> bool {
+    state.locals.closing_words_shown
+        && state.progress.campaign_file_disposition_in_exchange
+        && !state.obligations.force_campaign_file_update
+        && !state.obligations.campaign_file_narration_pending
+        && !state.obligations.buffered_narration_needs_disposition
+        && !state.obligations.pending_failed_tool_call
+        && state.locals.buffered_narration.is_none()
+        && state.locals.buffered_raw_response_blocks.is_none()
+}
+
 pub fn committed_tool_resolves_player_boundary(state: &ProviderTurnState) -> bool {
     state.locals.behavior == Some(ModelToolBehavior::ResolvesPlayerIntent)
         && state.decisions.player_boundary_narration

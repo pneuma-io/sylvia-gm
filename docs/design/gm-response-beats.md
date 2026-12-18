@@ -247,6 +247,28 @@ after the disposition still has the beat in the story but no control):
   with the road as established fact to resolve the message from, and the road stays in the story.
   What a real model then writes is checked in the live run, not by a scripted reply)
 
+### The closing scene first
+
+Once the GM's decisions are done and the engine has handed the decision back to the player (in a
+fight, when the player's turn comes round), the GM shows its closing
+scene first, in a `narrate` call on its own: it is shown at once, as any beat is, and the player
+reads it while the GM writes the Campaign File. The disposition that follows records the lasting
+truth of the whole response, this scene included, with no words of its own: it is offered without
+`revised_player_facing_response`, and one that supplies it anyway is refused
+(`campaign_file_scene_already_shown`) with nothing changed. Three rules hold:
+
+- The turn ends only when the disposition settles, so a refused disposition is corrected before
+  any message the player queued meanwhile runs.
+- The disposition can't revise the scene the player has read.
+- Stop during the disposition leaves the scene in the story; it is an unsettled beat, and the next
+  response's disposition records it as above.
+
+A call carried out after the scene, or beside its words, makes the words an ordinary beat again,
+and the response closes as before. Tests: `the_closing_scene_is_shown_before_its_disposition`,
+`a_disposition_cannot_replace_the_shown_closing_scene` and
+`a_stop_during_the_disposition_leaves_the_closing_scene` in the same scenarios, and
+`crates/sylvia-agent/tests/story_first.rs`.
+
 ## 8. How the GM produces a beat
 
 No new model request and no new tool. The GM already writes prose around its tool calls; today

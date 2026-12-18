@@ -27,11 +27,14 @@ pub(crate) fn current_combat_state(state: &JsonMap) -> JsonMap {
         .unwrap_or_default()
 }
 
-/// The GM's one settled response becomes part of its final Campaign File decision.
-pub(crate) fn require_checked_campaign_file_narration(
+/// The GM's one settled response becomes part of its final Campaign File decision. Once the
+/// closing scene is shown (`closing_words_shown`), the update is offered without the narration
+/// argument: it records the file's changes and can't revise what the player has read.
+pub fn require_checked_campaign_file_narration(
     tools: &mut [Json],
     aliases: &ToolAliases,
     narration_held: bool,
+    closing_words_shown: bool,
 ) {
     for provider_tool in tools.iter_mut() {
         let Some(Json::Object(function)) = provider_tool.get_mut("function") else { continue };
@@ -43,10 +46,15 @@ pub(crate) fn require_checked_campaign_file_narration(
             continue;
         }
         let Some(Json::Object(parameters)) = function.get_mut("parameters") else { continue };
+        if closing_words_shown {
+            if let Some(Json::Object(properties)) = parameters.get_mut("properties") {
+                properties.shift_remove(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT);
+            }
+        }
         let required = parameters.entry("required").or_insert_with(|| Json::Array(Vec::new()));
         if let Json::Array(required) = required {
             required.retain(|name| name.as_str() != Some(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT));
-            if !narration_held {
+            if !narration_held && !closing_words_shown {
                 required.push(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT.into());
             }
         }
@@ -303,7 +311,8 @@ pub async fn prepare_provider_round(
         let aliases = state.locals.aliases.clone();
         let tools = &mut state.locals.tools;
         let mut as_json: Vec<Json> = tools.drain(..).map(Json::Object).collect();
-        require_checked_campaign_file_narration(&mut as_json, &aliases, narration_held);
+        let closing_words_shown = state.locals.closing_words_shown;
+        require_checked_campaign_file_narration(&mut as_json, &aliases, narration_held, closing_words_shown);
         tools.extend(as_json.into_iter().filter_map(|tool| match tool {
             Json::Object(map) => Some(map),
             _ => None,

@@ -21,19 +21,20 @@ const SHIPPED: &str = include_str!("../src/provider_session/gm_texts.json");
 const CHANGED: &[(&str, &str, &str)] = &[
     (
         "gm_system_contract_version",
-        "8c1f1046219ddd216a023f792356ddf127fce372a72ec9b4cdac989ee5b0b455",
+        "ad57366865126e55649ecb23ae1d48887544976efea46a48eb5d85a6eeb4d306",
         "#952: GM contract 97 to 98 for the paragraph below; #1029: 98 to 99, words beside calls \
-         are never shown",
+         are never shown; #1044: 99 to 100 for the closing scene",
     ),
     (
         "gm_system_prompt",
-        "8e0ea500a76e7b0b85dd6bfbaef6525ed5d727f4461c847dda390589e6ebda49",
+        "bab61492abd539edc63eb1845f7c6db13a95b63f21c59a84dc19338b9873d1e9",
         "#952: the paragraph against out-of-character notes the player didn't ask for; #956: the \
          response is shown in beats as it is played; #976: a fight is against the creatures \
          established before it began; #952: words beside calls are shown as narration, so no \
          plans there, and each result is shown as it is carried out; #1029: narrate carries the \
          words between calls, or the disposition's response where it is not offered, and text \
-         beside a call outside narrate is never shown",
+         beside a call outside narrate is never shown; #1044: the closing scene is shown first in a \
+         narrate call where it is offered, and the Campaign File disposition follows with no words",
     ),
     (
         "campaign_file_disposition_prefix",

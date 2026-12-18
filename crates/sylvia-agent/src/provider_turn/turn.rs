@@ -21,8 +21,8 @@ use super::decisions::{
     narration_needs_private_correction, narration_repeats_previous_player_response,
     required_tool_call_is_missing, required_tool_correction_was_abandoned, required_transition_can_run,
     round_closes_the_response, round_needs_gm_decision, round_needs_player_intent_resolution,
-    settled_disposition_still_owes_ooc_acknowledgement, tool_round_can_release_narration,
-    tool_round_needs_correction,
+    settled_disposition_still_owes_ooc_acknowledgement, shown_closing_completes_the_turn,
+    tool_round_can_release_narration, tool_round_needs_correction,
 };
 use super::mistakes::{ask_player, AfterMistake, Mistake, CORRECTIONS};
 use super::narration;
@@ -839,12 +839,18 @@ async fn provider_events(
             continue;
         }
         state.mistakes.clear();
+        // Every call of this batch was carried out, so a correction an earlier round owed is made.
+        state.obligations.pending_failed_tool_call = false;
         beats::after_carried_out_batch(adapter, state, events).await?;
         if tool_round_can_release_narration(state) {
             let text = state.locals.buffered_narration.clone().unwrap_or_default();
             let response_blocks = state.locals.buffered_response_blocks.clone();
             return events.emit(ProviderEvent::Talk { text, response_blocks, response_id: None }).await;
         }
-        state.obligations.pending_failed_tool_call = false;
+        if shown_closing_completes_the_turn(state) {
+            // The player has read the closing scene since it was shown; the disposition only
+            // recorded the file's changes.
+            return Ok(());
+        }
     }
 }
