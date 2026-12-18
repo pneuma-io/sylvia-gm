@@ -418,6 +418,37 @@ test('Story never moves under a player selecting text (#1014)', { timeout: TEST_
   } finally { await browser.close(); }
 });
 
+test('GM activity appearing and leaving does not replay the visible Story replies', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1600, height: 1000 });
+    await page.locator('[data-view-mode="story"]').click();
+    await showReplies(page, 30);
+    await settled(page);
+    const frames = await page.evaluate(async () => {
+      const story = document.getElementById('chronology');
+      const replies = story.innerHTML;
+      const before = [...story.children];
+      const activity = '<details class="agent-activity" data-chronology-key="activity-turn"><summary>GM activity</summary></details>';
+      const observations = [];
+      for (const html of [activity + replies, replies]) {
+        window.layoutTest.updateChronology(story, html, () => {});
+        await new Promise(requestAnimationFrame);
+        observations.push({
+          retained: before.every(card => card.parentNode === story),
+          fading: [...story.querySelectorAll('.story-card')].some(card => Number(getComputedStyle(card).opacity) < 1),
+          gap: Math.round(story.scrollHeight - story.clientHeight - story.scrollTop),
+        });
+      }
+      return observations;
+    });
+    assert.deepEqual(frames, Array(2).fill({ retained: true, fading: false, gap: 0 }));
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
 test('a poll keeps unchanged chronology cards, expanded cards and open disclosures', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
