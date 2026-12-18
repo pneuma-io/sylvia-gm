@@ -512,6 +512,7 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
                     }
                 }
             };
+            crate::ready_campaigns::profile_lap(if retained.package_snapshot.as_ref().is_some_and(|s| !s.is_empty()) { "sel.snapshot(retained)" } else { "sel.snapshot(built)" }, &mut lap);
             let install_id = format!("plan-snapshot-{}", &sha256_hex(&snapshot)[..24]);
             owner.install_package_archive(&snapshot, &install_id)?
         }

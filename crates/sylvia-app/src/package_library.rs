@@ -220,7 +220,10 @@ pub fn install_package_archive<S: PackageStorePort>(
     source: &[u8],
     install_id: &str,
 ) -> Result<PackageCandidate, S::Error> {
+    let mut lap = std::time::Instant::now();
+    crate::ready_campaigns::profile_lap(&format!("install.bytes {}", source.len()), &mut lap);
     let admitted = admit_package_archive(source)?;
+    crate::ready_campaigns::profile_lap("install.admit", &mut lap);
     // A Plan's world snapshot usually repeats an installed Ruleset, whose runtime already passed
     // these checks; checking it again costs seconds on the player's first adventure answer.
     let mut published = Vec::new();
@@ -229,9 +232,14 @@ pub fn install_package_archive<S: PackageStorePort>(
             published.push(manifest.identity());
         }
     }
+    crate::ready_campaigns::profile_lap(&format!("install.held {}/{}", published.len(), admitted.manifests.len()), &mut lap);
     validate_admitted_package_runtimes_except(&admitted, |identity| published.contains(&identity))?;
+    crate::ready_campaigns::profile_lap("install.validate_runtimes", &mut lap);
     store.stage_package_archive(&admitted, install_id)?;
-    store.publish_package_archive(&admitted, install_id)
+    crate::ready_campaigns::profile_lap("install.stage", &mut lap);
+    let published = store.publish_package_archive(&admitted, install_id);
+    crate::ready_campaigns::profile_lap("install.publish", &mut lap);
+    published
 }
 
 /// Give deterministic code an owned snapshot and recapture its result.
