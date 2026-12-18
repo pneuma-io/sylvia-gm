@@ -196,25 +196,29 @@ const storyScroll = (page) => page.evaluate(() => {
     jump: !document.getElementById('story-jump-btn').hidden };
 });
 
-// The card at the top of a reader's view and where it sits on screen.
+// The card at the top of a reader's view, the cards in view, and the first card that starts in
+// view with where it sits on screen.
 const readingCard = (page) => page.evaluate(() => {
   const story = document.getElementById('chronology');
-  const top = story.getBoundingClientRect().top;
-  const card = [...story.children].find((child) => child.getBoundingClientRect().bottom > top + 1);
-  const rect = card.getBoundingClientRect();
-  return { key: card.dataset.chronologyKey, offset: rect.top - top, height: rect.height };
+  const { top, bottom } = story.getBoundingClientRect();
+  const cards = [...story.children];
+  const card = cards.find((child) => child.getBoundingClientRect().bottom > top + 1);
+  const start = cards.find((child) => child.getBoundingClientRect().top >= top - 0.5);
+  const inView = cards.filter((child) => child.getBoundingClientRect().bottom > top + 1 &&
+    child.getBoundingClientRect().top < bottom - 1).map((child) => child.dataset.chronologyKey);
+  return { key: card.dataset.chronologyKey, inView, start: start.dataset.chronologyKey,
+    offset: start.getBoundingClientRect().top - top };
 });
 
-// The reader keeps the same card at the top of Story, in the same place to within the whole-pixel
-// snapping of a scroll position in a re-laid-out column. Offsets are compared unrounded.
+// The card at the top of the reader's view stays in view, and the text from the first card that
+// starts in view stays in the same place, to within the whole-pixel snapping of a scroll position
+// in a re-laid-out column. A card shown only in part at the top may rewrap to a new height, and
+// the card before it may then come into view above it. Offsets are compared unrounded.
 function assertSameCard(now, reading, message) {
-  assert.equal(now.key, reading.key, message);
-  // A wider column can rewrap a card to fewer lines than the reader has already scrolled past.
-  // Keep their relative place in that case. Otherwise the exact pixel offset still fits.
-  const expected = now.height + reading.offset <= 1
-    ? reading.offset * now.height / reading.height : reading.offset;
-  assert.ok(Math.abs(now.offset - expected) <= 1.5,
-    `${message}: ${now.offset.toFixed(2)} vs ${expected.toFixed(2)}`);
+  assert.ok(now.inView.includes(reading.key), `${message}: ${reading.key} in ${now.inView.join(', ')}`);
+  assert.equal(now.start, reading.start, message);
+  assert.ok(Math.abs(now.offset - reading.offset) <= 1.5,
+    `${message}: ${now.offset.toFixed(2)} vs ${reading.offset.toFixed(2)}`);
 }
 
 // The player's own mouse wheel over Story.
