@@ -330,6 +330,33 @@ test('Ready to Begin asks for the Game Master start before anything is committed
   assert.equal(started.nodes['begin-construction-btn'].disabled, false);
 });
 
+test('Ready to Begin shows progress and starts directly from the existing draft', async () => {
+  const h = constructionContext(chosen);
+  h.state.activeCampaignId = 'draft';
+  h.chooseChatStart = async () => {
+    assert.match(h.status.at(-1), /Preparing your adventure/);
+    return chosen;
+  };
+  h.state.bridge.start_guided_campaign = async () => {
+    assert.match(h.status.at(-1), /Saving your party/);
+    return { campaign_id: 'draft', builder_session_id: 'interview' };
+  };
+  h.openCampaign = async () => h.calls.push('reopened');
+  await h.beginConstruction();
+  assert.deepEqual(h.calls, [{ finalize: [chosen] }]);
+});
+
+test('a delayed confirmation cannot hand a different campaign to the GM', async () => {
+  const h = constructionContext(chosen);
+  h.state.bridge.start_guided_campaign = async () => {
+    h.state.activeSessionId = 'another-chat';
+    return { campaign_id: 'draft', builder_session_id: 'interview' };
+  };
+  await h.beginConstruction();
+  assert.deepEqual(h.calls, []);
+  assert.equal(h.state.campaignConfirmationPending, false);
+});
+
 test('Ready to Begin uses the model this Draft\'s Builder chat chose, without asking again', async () => {
   const h = constructionContext(null);
   h.newCampaignChatStart = (campaignId) => (campaignId === 'draft' ? chosen : null);

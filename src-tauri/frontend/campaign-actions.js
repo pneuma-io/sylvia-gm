@@ -227,6 +227,10 @@
     // The Game Master's opening follows this confirmation, so its settings are chosen
     // first, unless this Draft's Builder chat already asked. Cancelling here leaves the
     // Interview exactly as it was.
+    const draftId = state.constructionDraftId;
+    const interviewId = state.activeSessionId;
+    const stillSelected = () => state.constructionDraftId === draftId && state.activeSessionId === interviewId;
+    setInlineStatus('Preparing your adventure…', 'construction');
     const gameMasterStart =
       newCampaignChatStart(state.constructionDraftId) ||
       (await chooseChatStart({
@@ -235,6 +239,7 @@
         action: 'Begin adventure',
         model: selected,
       }));
+    if (!stillSelected()) return;
     if (!gameMasterStart) {
       setInlineStatus('Not started. Nothing was sent to the model.', 'construction');
       return;
@@ -277,7 +282,7 @@
           )
         : {},
     };
-    setInlineStatus('Confirming campaign…', 'construction');
+    setInlineStatus('Saving your party and adventure…', 'construction');
     try {
       let begun;
       if (hasRuleset && usesBundledCampaignSetup() && !playerCharacterId) {
@@ -298,10 +303,15 @@
         companion_ids: companionIds,
         construction_intent: constructionIntent,
       });
-      hideConstructionPanel();
-      await refreshCampaignIndex();
-      await openCampaign(begun.campaign_id, begun.builder_session_id || null);
-      setInlineStatus('Guided campaign construction started · Builder active', 'construction');
+      // A saved Interview is already open. Reloading it here would put the review
+      // screen back while the GM starts, and could take focus from another chat.
+      if (!stillSelected()) return;
+      if (state.activeCampaignId !== begun.campaign_id || interviewId !== begun.builder_session_id) {
+        await refreshCampaignIndex();
+        if (!stillSelected()) return;
+        hideConstructionPanel();
+        await openCampaign(begun.campaign_id, begun.builder_session_id || null);
+      }
       await finalizeSelectedConstruction(gameMasterStart);
     } catch (e) {
       setInlineStatus(friendlyCommandError('Construction could not start', e), 'construction');
@@ -354,7 +364,7 @@
             choice.provider_id === start.provider_id && choice.model_id === start.model_id,
         ) || { provider_id: start.provider_id, model_id: start.model_id };
       }
-      setInlineStatus('Admitting plan and handing off…', 'construction');
+      setInlineStatus('Starting the Game Master…', 'construction');
       let handoffCommitted = false;
       try {
         const result = await state.bridge.finalize_campaign_construction(
@@ -371,6 +381,7 @@
           saveSelectedSessionDraft();
           state.activeSessionId = result.handoff.dm_session_id;
           state.activeSessionRole = 'dm';
+          $('builder-input-options').hidden = true;
           restoreSelectedSessionDraft();
         }
         if (state.bridge.start_dm_session) {
@@ -392,7 +403,8 @@
           try {
             const opening = state.bridge.start_dm_session(openingCampaignId, openingSessionId, result.dm_turn_id);
             startStreamHeartbeat(openingActivity, true);
-            await opening;
+            const opened = await opening;
+            if (opened?.interruption) throw new Error('The opening response was interrupted.');
             finishSessionActivity(openingActivity, 'completed', 'Completed');
           } catch (e) {
             finishSessionActivity(openingActivity, 'interrupted', 'Generation was interrupted');
@@ -403,13 +415,8 @@
             refreshActivityControls(openingActivity);
           }
         }
-        await refreshCampaignIndex();
         if (selectedActivityMatches(openingActivity)) await refreshSelectedCampaign();
-        selectedStatus(
-          openingActivity,
-          `Plan ${result.plan.plan_revision} admitted · DM started · Builder remains available · revision ` +
-            result.handoff.resulting_campaign_revision,
-        );
+        else await refreshCampaignIndex();
       } catch (e) {
         // Before handoff, the Ready panel is still the player's durable recovery surface. Re-rendering
         // the session here resets the visible interview cursor even though preflight correctly left the
