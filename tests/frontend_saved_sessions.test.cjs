@@ -2512,12 +2512,14 @@ test('a campaign opening with no narration yet shows the Game Master starting, n
   await h.openCampaign('campaign', 'interview');
   const starting = h.finalizeSelectedConstruction();
   await h.flush();
+  assert.equal(h.node('builder-input-options').hidden, true);
   await h.renderDMSession('campaign', 'gm');
   const html = h.node('chronology').dataset.chronologyHtml;
   assert.match(html, /<summary>GM activity[^]*>Starting<\/span>/);
   assert.doesNotMatch(html, /The DM is ready/);
   opening.resolve({ status: 'completed' });
   await starting;
+  assert.doesNotMatch(h.node('session-status-text').textContent, /admitted|revision/);
 });
 
 test('an interrupted campaign opening says the campaign is saved and offers a retry', () => {
