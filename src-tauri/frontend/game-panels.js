@@ -2091,17 +2091,18 @@
       active && Number.isFinite(combat.movement_remaining)
         ? // On a map in feet the budget reads in whole feet, rounded down: a diagonal measured at its
           // true length leaves a fraction no square can use, and the shown budget never promises more.
+          // It stays short enough for the narrowest panel column.
           mapFeet()
-          ? `Move remaining ${Math.floor(combat.movement_remaining + 1e-6)} ft`
+          ? `${Math.floor(combat.movement_remaining + 1e-6)} ft to move`
           : `Move remaining ${presentBudget(combat.movement_remaining)}`
         : '',
     ].filter(Boolean);
     return `<span class="panel-unit-meta" data-action-readiness="${escapeHtml(actorId)}">${fields
       .map(
         (field) =>
-          `<span class="panel-tag" data-tone="${/ready|remaining/i.test(field) ? 'good' : 'neutral'}" ` +
-          `data-econ="${/^Action/.test(field) ? 'action' : /^Bonus/.test(field) ? 'bonus' : /^Reaction/.test(field) ? 'reaction' : /^Move/.test(field) ? 'move' : 'wait'}" ` +
-          `data-econ-state="${/ready|remaining/i.test(field) ? 'on' : 'off'}">${escapeHtml(field)}</span>`,
+          `<span class="panel-tag" data-tone="${/ready|remaining|to move$/i.test(field) ? 'good' : 'neutral'}" ` +
+          `data-econ="${/^Action/.test(field) ? 'action' : /^Bonus/.test(field) ? 'bonus' : /^Reaction/.test(field) ? 'reaction' : /^Move|to move$/.test(field) ? 'move' : 'wait'}" ` +
+          `data-econ-state="${/ready|remaining|to move$/i.test(field) ? 'on' : 'off'}">${escapeHtml(field)}</span>`,
       )
       .join(' ')}</span>`;
   }
