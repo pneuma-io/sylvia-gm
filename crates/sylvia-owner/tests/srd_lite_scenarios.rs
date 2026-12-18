@@ -5857,7 +5857,8 @@ fn lay_on_hands_heals_from_the_pool() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Curing poison costs 5 from the pool and restores no Hit Points; an empty pool then refuses.
+/// Curing poison costs 5 from the pool and restores no Hit Points, so its card has no "HP restored"
+/// row; an empty pool then refuses.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn lay_on_hands_cures_poison_and_keeps_to_its_pool() {
@@ -5875,6 +5876,11 @@ fn lay_on_hands_cures_poison_and_keeps_to_its_pool() {
                 tess(&["conditions"], json!([])),
                 tess(&["hp"], json!(5)),
                 tess(&["resources", "lay_on_hands"], json!(0)),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary"], "equals": [
+                    {"label": "Paladin", "value": "Tess Rowan", "emphasis": false},
+                    {"label": "Creature", "value": "Tess Rowan", "emphasis": false},
+                    {"label": "Condition", "value": "Poisoned removed", "emphasis": false},
+                    {"label": "Pool left", "value": 0, "emphasis": false}]},
                 {"subject": "tool_results", "path": [1, "result", "reason"], "equals":
                  "The Lay on Hands pool doesn't hold that many Hit Points; its remaining Hit Points are in the \
                   Paladin's resources (lay_on_hands). Check input 'healing'."}

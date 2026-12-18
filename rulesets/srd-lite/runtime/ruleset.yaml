@@ -64564,6 +64564,7 @@ tools:
         - label: HP restored
           value:
             path: context._loh_hp_restored
+          omit_zero: true
           emphasis: true
         - label: Condition
           value:
