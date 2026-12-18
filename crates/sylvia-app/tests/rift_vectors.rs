@@ -186,12 +186,19 @@ fn rift_matches_python() {
         let participants = library(&vectors, &case["reusable"]);
         let template = case["template"].as_str().map(|name| &templates[name]);
         let actual = outcome(rift_public_template(&bundled, &participants, template), Json::Object);
-        check(
-            &mut failures,
-            format!("public {} {}", case["template"], case["reusable"]),
-            actual,
-            &case["outcome"],
-        );
+        // D73 adds saved character previews to the existing setup choices. Check every
+        // preview against its own file and keep the rest of the 0.4.1 catalogue exact.
+        let mut expected = case["outcome"].clone();
+        if let Some(rows) = expected[1].get_mut("player_archetypes").and_then(Json::as_array_mut) {
+            for row in rows {
+                if let Some(file) =
+                    participants.iter().find(|p| p.role == "player_character" && row["id"] == p.artifact_id)
+                {
+                    row["starter_preview"] = Json::Object(file.rift_source());
+                }
+            }
+        }
+        check(&mut failures, format!("public {} {}", case["template"], case["reusable"]), actual, &expected);
     }
 
     let package_record = &vectors["package"];
