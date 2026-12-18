@@ -1984,6 +1984,45 @@ fn a_level_five_bard_regains_bardic_inspiration_on_a_short_rest() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Sleeping at the inn must not make the bard collapse on a later turn at full HP.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_completed_long_rest_does_not_knock_out_the_bard_at_turn_end() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play(json!({
+        "id": "rest-before-combat", "description": "Sleep, wake, then dodge in a fight.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [
+            {"kind": "gm_turn", "message": "I sleep at the inn.", "replies": [
+                tool("begin_srd_rest", json!({"target_state": "neri", "kind": "long", "activity": "sleep"})),
+                tool("advance_srd_lasting_time", json!({"elapsed_rounds": 4800})),
+                tool("complete_srd_rest", json!({"target_state": "neri", "target_character": "neri"})),
+                {"kind": "narration", "text": "Neri wakes at the inn."}
+            ], "expect": [
+                {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+                {"subject": "state", "path": [ENTITIES, "neri", "conditions"], "equals": []}
+            ]},
+            {"kind": "gm_turn", "message": "I dodge the wolf.", "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+                tool("take_dodge_action", json!({"actor": "neri"})),
+                tool("end_combat_turn", json!({})),
+                ends_the_fight(),
+                {"kind": "narration", "text": "The wolf retreats."}
+            ], "expect": [
+                {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+                {"subject": "state", "path": [ENTITIES, "neri", "conditions"], "equals": []}
+            ]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The player queues a Combat map attack that sends no distance or sight,
 /// and runs the queue. Composing it doesn't check required inputs (it binds the step without
 /// simulating it) and its warning check sees the measured facts; the step's run measures them as a
