@@ -3342,6 +3342,7 @@ html[data-host-platform='linux']
   font-size: 12px;
 }
 
+.builder-input-options .btn[hidden],
 .builder-input-options[hidden] {
   display: none;
 }

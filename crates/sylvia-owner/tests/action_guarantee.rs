@@ -209,6 +209,7 @@ enum Answer {
         code: String,
         message: String,
         paths: Vec<String>,
+        facts: Vec<J>,
     },
     Committed {
         result: JsonMap,
@@ -225,7 +226,7 @@ enum Answer {
 impl Answer {
     fn describe(&self) -> String {
         match self {
-            Answer::Refused { code, message, paths } => {
+            Answer::Refused { code, message, paths, .. } => {
                 format!("refused {code} {paths:?}: {}", message.chars().take(200).collect::<String>())
             }
             Answer::Committed { .. } => "committed".into(),
@@ -241,10 +242,14 @@ fn refused(error: ActionError) -> Answer {
             code: error.code().unwrap_or_default().to_owned(),
             message: error.message().to_owned(),
             paths: error.mechanics().map(|details| details.field_paths.clone()).unwrap_or_default(),
+            facts: error.mechanics().map(|details| details.derived_facts.clone()).unwrap_or_default(),
         },
-        ActionError::Store(error) => {
-            Answer::Refused { code: "store".into(), message: error.to_string(), paths: Vec::new() }
-        }
+        ActionError::Store(error) => Answer::Refused {
+            code: "store".into(),
+            message: error.to_string(),
+            paths: Vec::new(),
+            facts: Vec::new(),
+        },
     }
 }
 
@@ -560,7 +565,7 @@ fn judge(tool: &str, step: usize, answer: &Answer, moved: bool, schema: &J, prob
     let mut problem =
         |kind, text: String| problems.push(Problem { kind, text: format!("{tool} step {step}: {text}") });
     match answer {
-        Answer::Refused { code, message, paths } => {
+        Answer::Refused { code, message, paths, facts } => {
             if moved {
                 problem("refusal_saved", format!("refused ({code}) but the revision moved"));
             }
@@ -579,7 +584,15 @@ fn judge(tool: &str, step: usize, answer: &Answer, moved: bool, schema: &J, prob
                         || path.starts_with(&format!("{name}."))
                         || path.starts_with(&format!("{name}["))
                 });
-                if !named {
+                // Map measurements are returned as facts. Only arguments the caller can
+                // correct belong in field_paths. A failed measurement still needs a path.
+                let measured = facts
+                    .iter()
+                    .any(|fact| fact["input"].as_str() == Some(name.as_str()) && !fact["value"].is_null());
+                if measured && named {
+                    problem("measured_field", format!("asks for a correction to measured input '{name}'"));
+                }
+                if !measured && !named {
                     problem(
                         "refusal_without_path",
                         format!("blames input '{name}' but its field paths are {paths:?}: {message}"),
