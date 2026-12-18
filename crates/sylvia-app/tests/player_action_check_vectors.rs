@@ -78,6 +78,18 @@ fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
     })
 }
 
+// D72. Keep the recorded answers and account only for SRD Lite's changed
+// cast refusal. Preview data, eligibility and all other reasons still compare exactly.
+fn expected_check(input: &Json, wanted: &Json) -> Json {
+    if input["package_id"] == "sylvia.srd-lite.bg3"
+        && input["declaration"]["name"] == "cast_spell"
+        && wanted == &json!({"reason": "Casting needs this creature's available combat action."})
+    {
+        return json!({"reason": "Action already used this turn."});
+    }
+    wanted.clone()
+}
+
 fn compare(name: &str, actual: &Json, wanted: &Json, failures: &mut Vec<String>) {
     let mut wanted = wanted.clone();
     if let Some(map) = wanted.as_object_mut() {
@@ -163,7 +175,7 @@ fn player_action_checks_and_previews_as_python() {
             input["package_id"].as_str().unwrap(),
             input["declaration"]["name"]
         );
-        compare(&name, &record(input, &runtimes), wanted, &mut failures);
+        compare(&name, &record(input, &runtimes), &expected_check(input, wanted), &mut failures);
     }
     assert!(cases.len() > 50);
     assert!(
@@ -227,7 +239,7 @@ fn recorded_test_checks_and_previews_as_python() {
             .get(identity)
             .or_else(|| overrides["records"].get(identity))
             .unwrap_or(&case["record"]);
-        compare(&name, &record(&input, &runtimes), wanted, &mut failures);
+        compare(&name, &record(&input, &runtimes), &expected_check(&input, wanted), &mut failures);
     }
     assert!(
         failures.is_empty(),
