@@ -13,7 +13,7 @@ const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-li
 const MAP = 'srd-coordinate-map';
 
 // refuse: { [action_id]: reason } for the owner's run; unavailable: { [action_id]: reason } for its checks.
-async function open(browser, { queued = [], refuse = {}, unavailable = {} } = {}) {
+async function open(browser, { queued = [], refuse = {}, unavailable = {}, projection = fixture } = {}) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   loadTolerant(page);
   const errors = [];
@@ -81,7 +81,7 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {} } = {}
     api.updateTacticalSelection(api.state.panelProjection.surfaces.find((item) => item.id === MAP), { actor: 'hero' });
     api.renderRulesetPanelProjection(api.state.panelProjection);
     api.renderSidebarState();
-  }, { projection: fixture, queued, refuse, unavailable, MAP });
+  }, { projection, queued, refuse, unavailable, MAP });
   return { page, errors };
 }
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
@@ -91,6 +91,53 @@ const step = (id, action, selection = {}) => ({ step_id: id, source: { kind: 'pa
 // The queue is a tab in the panel suite: open it as a player does.
 const queuePanel = (page) => page.locator('.action-sequence').first();
 const openQueue = (page) => page.getByRole('tab', { name: /Queued actions/ }).click();
+
+test('cast cards switch aim modes and queue the exact group, including the caster', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const projection = structuredClone(fixture);
+  const surface = projection.surfaces.find((item) => item.id === MAP);
+  const record = JSON.parse(fs.readFileSync(path.join(__dirname, '../rulesets/srd-lite/package-record.json'), 'utf8'));
+  const casts = record.ui_surfaces.find((item) => item.id === MAP).actions.filter((a) => a.bindings?.spell);
+  surface.actions.push(...casts.map((action) => ({ ...action, actor_parameter: 'caster_state', response_policy: 'on_request',
+    available: true, checks_required: true, map_preview_enabled: true })));
+  const hero = surface.data.entities.find((body) => body.id === 'hero');
+  hero.castable_spells = [
+    { spell: 'bless', label: 'Bless', targeting: { action: 'cast-group', limits: { spell_slot_1: 3 } } },
+    { spell: 'sleep', label: 'Sleep', targeting: { action: 'cast-point', shape: 'sphere', size: 5 } },
+    { spell: 'thunderwave', label: 'Thunderwave', targeting: { action: 'cast-direction', shape: 'cube', size: 15 } },
+    { spell: 'speak_with_animals', label: 'Speak with Animals', targeting: { action: 'cast-self' } },
+  ].map((choice) => ({ ...choice, slots: ['spell_slot_1'] }));
+  const browser = await launch();
+  try {
+    const { page, errors } = await open(browser, { projection });
+    const map = page.locator(`[data-panel-id="${MAP}"]`);
+    const queue = map.locator('.map-commit-strip .ruleset-panel-action');
+    const ready = (spell) => map.locator(`[data-cast-spell="${spell}"]`).click({ timeout: 5000 });
+    const click = (id) => map.locator(`[data-tactical-entity="${id}"]`).click({ timeout: 5000 });
+    await ready('speak_with_animals');
+    assert.ok(await queue.isEnabled());
+    for (const [spell, shape] of [['sleep', 'sphere'], ['thunderwave', 'cube']]) {
+      await ready(spell);
+      assert.ok(await queue.isDisabled());
+      await click('guard');
+      assert.ok(await map.locator(`[data-cast-area="${shape}"]`).isVisible());
+      assert.ok(await queue.isEnabled());
+    }
+    await ready('bless');
+    assert.ok(await queue.isDisabled());
+    await click('hero');
+    await click('guard');
+    assert.match(await map.locator('.tactical-selection-summary').innerText(), /2 of 3/);
+    await queue.click({ timeout: 5000 });
+    await page.waitForFunction(() => window.refusalCalls.compose.length, null, { timeout: 5000 });
+    const saved = await page.evaluate(() => window.refusalCalls.compose.at(-1).steps[0]);
+    assert.equal(saved.source.action_id, 'cast-group');
+    assert.deepEqual(saved.selection.targets, ['hero', 'guard']);
+    assert.equal(saved.selection.spell, 'bless');
+    assert.equal(saved.selection.slot, 'spell_slot_1');
+    assert.equal('aim_point' in saved.selection, false);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
 
 test('a refused cast with a move and End turn queued behind it drops both and the turn still ends', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();

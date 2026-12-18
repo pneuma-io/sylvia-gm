@@ -40,6 +40,8 @@ function setup({ queueing = false } = {}) {
         'spellCardBlockedReason',
         'selectionCheckKey',
         'spellCardSelection',
+        'tacticalActionSelection',
+        'tacticalSelectionGuidance',
         'panelActionCheckKey',
         'characterInspection',
       ],
@@ -94,6 +96,51 @@ function setup({ queueing = false } = {}) {
     cast: map.actions.find((/** @type {any} */ a) => a.id === 'cast'),
   };
 }
+
+test('a group cast lists one card, toggles recipients, and drops the list after a map change', () => {
+  const {api,map,cast}=setup({queueing:true});
+  const group={...cast,id:'group',bindings:{caster:'actor',targets:'targets',spell:'spell',slot_resource:'slot'}};
+  map.actions.push(group);
+  const actor=map.data.entities.find((/** @type {any} */ item)=>item.id==='hero');
+  actor.castable_spells=[{spell:'ward',label:'Ward',slots:['cantrip'],targeting:{action:'group',limits:{cantrip:2}}}];
+  api.state.tacticalViews[map.id]={previewActionId:'group',castChoice:{spell:'ward',slot:'cantrip'}};
+  assert.equal((api.panelMarkup(map).match(/data-cast-spell="ward"/g)||[]).length,1);
+  assert.match(api.panelActionBlockedReason(map,group),/target/i);
+  const other=map.data.entities.find((/** @type {any} */ e)=>e.id!=='hero').id;
+  const toggle=(/** @type {string} */ id)=>Object.assign(api.tacticalSelection(map),api.tacticalTargetSelection(map,id));
+  toggle('hero');toggle(other);
+  const queued=api.tacticalActionSelection(map,group);
+  assert.deepEqual(Array.from(queued.targets),['hero',other]);
+  assert.match(api.panelMarkup(map),/2 of 2/);
+  toggle('hero');
+  assert.deepEqual(Array.from(api.tacticalActionSelection(map,group).targets),[other]);
+  assert.deepEqual(Array.from(queued.targets),['hero',other]);
+  map.data.map_revision++;
+  assert.match(api.tacticalSelectionGuidance(map,group),/target/i);
+});
+
+test('self, point and directional casts bind only their declared inputs and preview the selected area', () => {
+  const {api,map,cast}=setup({queueing:true});
+  const hero=map.data.entities.find((/** @type {any} */ item)=>item.id==='hero');
+  const {target,...bindings}=cast.bindings;
+  const own={...cast,id:'self',bindings};
+  const area={...cast,id:'area',bindings:{...bindings,origin:'aim_point'}};
+  const wave={...cast,id:'wave',bindings:{...bindings,direction:'orientation'}};
+  map.actions.push(own,area,wave);
+  hero.castable_spells=[own,area,wave].map((a)=>({spell:a.id,label:a.id,slots:['cantrip'],
+    targeting:{action:a.id,shape:a===wave?'cube':a===area?'sphere':undefined,size:10}}));
+  const choose=(/** @type {any} */ action)=>{api.state.tacticalViews[map.id]={previewActionId:action.id,castChoice:{spell:action.id,slot:'cantrip'}};};
+  choose(own);
+  assert.equal(api.tacticalSelectionGuidance(map,own),null);
+  assert.equal('target' in api.tacticalActionSelection(map,own),false);
+  choose(area);
+  assert.match(api.tacticalSelectionGuidance(map,area),/point/i);
+  api.tacticalSelection(map).aim_point=[hero.position[0]+5,hero.position[1],0];
+  assert.match(api.panelMarkup(map),/data-cast-area="sphere"/);
+  choose(wave);
+  assert.deepEqual(Array.from(api.tacticalActionSelection(map,wave).orientation),[1,0]);
+  assert.match(api.panelMarkup(map),/data-cast-area="cube"/);
+});
 
 test('the acting character starts on the player’s creature whose turn it is, with no token click', () => {
   const { api, map } = setup();

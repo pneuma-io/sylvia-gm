@@ -685,7 +685,7 @@
       }
       if ('actor' in shared && typeof patch.actor_turn === 'string') shared.actor_turn = patch.actor_turn;
       if (map.id === surfaceId) {
-        for (const key of ['destination', 'aim_point', 'area', 'orientation']) {
+        for (const key of ['destination', 'aim_point', 'area', 'orientation', 'targets']) {
           if (key in patch) shared[key] = patch[key];
         }
         for (const [key, records] of [
@@ -1045,7 +1045,7 @@
   /** @param {JsonRecord} surface @param {JsonRecord} action */
   function mapSelectionNeeded(surface, action) {
     const sources = Object.values(action.bindings || {});
-    if (sources.includes('spell')) return '';
+    if (sources.includes('spell')) return tacticalSelectionGuidance(surface, action) || '';
     const selection = tacticalSelection(surface);
     if (sources.includes('target') && !selection.target) return 'Choose a target on the map.';
     if (sources.includes('aim_point') && !Array.isArray(selection.aim_point))
@@ -1168,6 +1168,13 @@
     if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) {
       if (command.selection?.map_revision !== surface.data.map_revision) return false;
       if (
+        command.selection?.targets?.some(
+          (/** @type {string} */ id) =>
+            !surface.data.entities?.some((/** @type {JsonRecord} */ item) => item.id === id),
+        )
+      )
+        return false;
+      if (
         command.selection?.target &&
         !surface.data.entities?.some((/** @type {JsonRecord} */ item) => item.id === command.selection.target)
       )
@@ -1240,10 +1247,26 @@
     const selection = tacticalActionSelection(map, action);
     if (!selection) return null;
     const sources = Object.values(action.bindings || {});
+    if (
+      sources.some((key) => ['targets', 'aim_point', 'orientation'].includes(key)) &&
+      (selection.actor !== bodyId || selection.spell !== choice?.spell)
+    )
+      return null;
     if (sources.includes('actor')) selection.actor = bodyId || null;
     if (choice?.spell && sources.includes('spell')) selection.spell = choice.spell;
     if (choice?.slot && sources.includes('slot')) selection.slot = choice.slot;
     return selection;
+  }
+  /**
+   * @param {JsonRecord} action @param {JsonRecord | null} selection
+   */
+  function spellSelectionReady(action, selection) {
+    return (
+      selection &&
+      Object.values(action.bindings || {}).every(
+        (key) => key === 'path' || (selection[key] != null && (key !== 'targets' || selection.targets.length)),
+      )
+    );
   }
   /**
    * Why a Character panel spell card can't ready its spell now, or ''. The card readies the spell
@@ -1286,7 +1309,9 @@
     if (spent) return spent;
     if (action.checks_required) {
       const selection = spellCardSelection(map, action, bodyId, choice);
-      const check = selection?.target ? state.panelActionChecks.get(selectionCheckKey(map, action, selection)) : null;
+      const check = spellSelectionReady(action, selection)
+        ? state.panelActionChecks.get(selectionCheckKey(map, action, selection))
+        : null;
       if (
         check &&
         !check.pending &&
@@ -1480,7 +1505,7 @@
       applyCards();
     };
     const cardRequests = currentCards().filter(
-      ({ action, selection }) => action.checks_required && selection?.target && !panelGateReason(),
+      ({ action, selection }) => action.checks_required && spellSelectionReady(action, selection) && !panelGateReason(),
     );
     /** @type {{ key: string, surface: JsonRecord, action: JsonRecord, selection: JsonRecord | null }[]} */
     const pending = [];
@@ -1750,7 +1775,7 @@
       )?.data.spell_categories || {};
     /** @type {Parameters<typeof spellCardMarkup>[0][]} */
     const spellChoices = selected.actions.filter(castTemplate).flatMap((/** @type {JsonRecord} */ action) =>
-      tacticalCastChoices(surface, actor).map((/** @type {JsonRecord} */ choice) => {
+      tacticalCastChoices(surface, actor, action).map((/** @type {JsonRecord} */ choice) => {
         const active = action.id === selected.action?.id && chosen?.spell === choice.spell;
         const slot = readySlot(choice, entity);
         const count = entity.resources?.[slot];
@@ -2471,12 +2496,14 @@
       .join('');
     const commitDetail =
       mapSurface && selectedAction
-        ? tacticalSelection(surface).target
-          ? 'Target: ' +
-            (surface.data.entities.find(
-              (/** @type {JsonRecord} */ entity) => entity.id === tacticalSelection(surface).target,
-            )?.display?.label || tacticalSelection(surface).target)
-          : tacticalSelectionGuidance(surface, selectedAction) || 'Review the preview before committing.'
+        ? Object.values(selectedAction.bindings || {}).includes('targets') && tacticalSelection(surface).targets?.length
+          ? String(tacticalSelection(surface).targets.length) + ' selected'
+          : tacticalSelection(surface).target
+            ? 'Target: ' +
+              (surface.data.entities.find(
+                (/** @type {JsonRecord} */ entity) => entity.id === tacticalSelection(surface).target,
+              )?.display?.label || tacticalSelection(surface).target)
+            : tacticalSelectionGuidance(surface, selectedAction) || 'Review the preview before committing.'
         : '';
     // An off Queue or Commit button carries its reason in the strip itself, beside the button.
     const commitReason = mapSurface && selectedAction ? stripReason(surface, selectedAction) : '';
@@ -2762,10 +2789,14 @@
           panelStatus(reason);
           return;
         }
-        // Ready the spell for this card's character: they act, the spell is chosen, and the
-        // target already picked stays.
-        Object.assign(tacticalSelection(surface), tacticalActorChoice(surface, bodyId));
-        gamePanels().choose(surface.id, tacticalActorChoice(surface, bodyId));
+        // Preserve a chosen creature only for single-recipient casts.
+        const next = {
+          ...tacticalActorChoice(surface, bodyId),
+          targets: [],
+          ...(Object.values(action.bindings || {}).includes('target') ? {} : { target: null, aim_point: null }),
+        };
+        Object.assign(tacticalSelection(surface), next);
+        gamePanels().choose(surface.id, next);
         view.previewActionId = button.dataset.grimoireCast;
         if (choice) view.castChoice = choice;
         renderRulesetPanelProjection(projection);

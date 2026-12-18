@@ -92,7 +92,7 @@
           map_revision: surface.data.map_revision,
         };
     if (!sameRevision) {
-      for (const key of ['destination', 'aim_point', 'area', 'orientation', 'path']) {
+      for (const key of ['destination', 'aim_point', 'area', 'orientation', 'path', 'targets']) {
         delete selection[key];
       }
     }
@@ -112,6 +112,8 @@
       delete selection.actor_turn;
       if (turn.actor && selection.actor !== turn.actor && (turn.fight || !selection.actor)) {
         selection.actor = turn.actor;
+        delete selection.targets;
+        delete selection.aim_point;
         delete selection.path;
       }
     }
@@ -123,7 +125,7 @@
       delete selection.aim_point;
     }
     if (!sameRevision && selection.target && !current?.destination && (!current || Array.isArray(current.aim_point))) {
-      const targetAim = tacticalTargetSelection(surface, selection.target).aim_point;
+      const targetAim = tacticalTargetSelection(surface, selection.target, true).aim_point;
       if (targetAim) selection.aim_point = targetAim;
     }
     if (selection.zone && !surface.data.zones?.some((/** @type {JsonRecord} */ zone) => zone.id === selection.zone)) {
@@ -267,10 +269,64 @@
   function castTemplate(action) {
     return Boolean(action?.bindings) && Object.values(action.bindings).includes('spell');
   }
-  /** @param {JsonRecord} surface @param {string | null} actorId */
-  function tacticalCastChoices(surface, actorId) {
+  /** @param {JsonRecord} surface @param {string | null} actorId @param {JsonRecord} [action] */
+  function tacticalCastChoices(surface, actorId, action) {
     const entity = (surface?.data?.entities || []).find((/** @type {JsonRecord} */ item) => item.id === actorId);
-    return Array.isArray(entity?.castable_spells) ? entity.castable_spells : [];
+    return Array.isArray(entity?.castable_spells)
+      ? entity.castable_spells.filter(
+          (/** @type {JsonRecord} */ item) => !action || !item.targeting || item.targeting.action === action.id,
+        )
+      : [];
+  }
+  /** @param {JsonRecord} surface */
+  function selectedCastAim(surface) {
+    const view = state.tacticalViews[surface.id];
+    const choice = tacticalCastChoice(surface);
+    if (!choice) return null;
+    const { actor } = tacticalSelection(surface);
+    const aim = tacticalCastChoices(surface, actor).find(
+      (/** @type {JsonRecord} */ item) => item.spell === choice.spell,
+    )?.targeting;
+    return aim && aim.action === view?.previewActionId ? aim : null;
+  }
+  /** @param {JsonRecord} surface @param {JsonRecord} selection */
+  function castDirection(surface, selection) {
+    const actor = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
+    if (!actor?.position || !selection.aim_point) return null;
+    const x = selection.aim_point[0] - actor.position[0],
+      y = selection.aim_point[1] - actor.position[1];
+    const length = Math.hypot(x, y);
+    return length > 0 && Number.isFinite(length) ? [x / length, y / length] : null;
+  }
+  // The overlay describes the intended footprint. Only the saved scene can establish hits and cover.
+  /** @param {JsonRecord} surface @param {JsonRecord} selection @param {Dimensions} dimensions */
+  function castAreaOverlay(surface, selection, dimensions) {
+    const aim = selectedCastAim(surface);
+    if (!aim?.shape || !selection.aim_point || !(aim.size > 0)) return '';
+    const scale = 32 / dimensions.cellSize;
+    const size = aim.size * scale;
+    const style =
+      'fill="rgba(90, 205, 239, .21)" stroke="#83e4ff" stroke-width="2" stroke-dasharray="6 3" pointer-events="none"';
+    if (aim.shape === 'sphere') {
+      const x = (selection.aim_point[0] - dimensions.lower[0]) * scale;
+      const y = (selection.aim_point[1] - dimensions.lower[1]) * scale;
+      return `<circle data-cast-area="sphere" cx="${x}" cy="${y}" r="${size}" ${style}/>`;
+    }
+    const dir = castDirection(surface, selection);
+    if (!dir || !['cube', 'cone'].includes(aim.shape)) return '';
+    const actor = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
+    const body = actor.footprint;
+    const edge =
+      body?.kind === 'circle'
+        ? body.radius
+        : body?.half_extents
+          ? Math.min(...dir.map((v, i) => (v ? body.half_extents[i] / Math.abs(v) : Infinity)))
+          : 0;
+    const x = (actor.position[0] + dir[0] * edge - dimensions.lower[0]) * scale;
+    const y = (actor.position[1] + dir[1] * edge - dimensions.lower[1]) * scale;
+    const angle = (Math.atan2(dir[1], dir[0]) * 180) / Math.PI;
+    const start = aim.shape === 'cube' ? `0,${-size / 2} 0,${size / 2}` : '0,0';
+    return `<polygon data-cast-area="${aim.shape}" transform="translate(${x} ${y}) rotate(${angle})" points="${start} ${size},${size / 2} ${size},${-size / 2}" ${style}/>`;
   }
   /** @param {JsonRecord} surface */
   function tacticalCastChoice(surface) {
@@ -306,21 +362,25 @@
   function tacticalSelectionGuidance(surface, action) {
     const bindings = action?.bindings;
     if (!bindings || typeof bindings !== 'object') return null;
-    const selection = { ...tacticalSelection(surface), ...(tacticalCastChoice(surface) || {}) };
+    const selection = tacticalActionSelection(surface, action) || {};
     const missing = new Set(
       Object.values(bindings).filter(
-        (source) => !['path', 'declared_action'].includes(source) && selection[source] == null,
+        (source) =>
+          !['path', 'declared_action'].includes(source) &&
+          (selection[source] == null || (source === 'targets' && !selection.targets.length)),
       ),
     );
     if (!missing.size) return null;
     const prompts = [];
     if (missing.has('actor')) prompts.push('Choose an acting character');
     if (missing.has('target')) prompts.push('Select a target');
+    if (missing.has('targets')) prompts.push('Choose one or more targets');
+    if (missing.has('orientation')) prompts.push('Choose a direction from the caster');
     if (missing.has('zone')) prompts.push('Select a zone');
     if (missing.has('device')) prompts.push('Select a device');
     if (missing.has('spell') || missing.has('slot')) prompts.push('Choose a spell the character can cast');
     if (
-      ['destination', 'area', 'orientation'].some((source) => missing.has(source)) ||
+      ['destination', 'area'].some((source) => missing.has(source)) ||
       (missing.has('aim_point') && !missing.has('target'))
     )
       prompts.push(surface.renderer === 'coordinate_map' ? 'Select a map point' : 'Select a map cell');
@@ -808,11 +868,14 @@
           )
           .join('')
       : '';
+    const aim = selectedCastAim(surface);
+    const limit = aim?.limits?.[view.castChoice?.slot];
+    const chosenTargets = limit ? selection.targets || [] : [];
     const entities = Array.isArray(data.entities)
       ? data.entities
           .map((item) => {
             const actor = selection.actor === item.id;
-            const target = selection.target === item.id;
+            const target = limit ? chosenTargets.includes(item.id) : selection.target === item.id;
             const crossFocused =
               state.crossSurfaceFocus &&
               state.crossSurfaceFocus.surfaceId === surfaceId &&
@@ -976,9 +1039,13 @@
       '<!--map-tools-->' +
       '</div>' +
       (usesZone || usesDevice ? `<div class="map-action-inputs">${zonePicker}${devicePicker}</div>` : '') +
-      (selectedText
-        ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml('Target: ' + entityLabel(selection.target))}</div>`
-        : '') +
+      (limit
+        ? `<div class="tactical-selection-summary" aria-live="polite">Targets · ${chosenTargets.length} of ${limit} · ${escapeHtml(chosenTargets.map(entityLabel).join(', ') || 'Choose creatures on the map')}. Select again to remove.</div>`
+        : aim?.shape
+          ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml(aim.shape === 'sphere' ? 'Choose a center' : 'Choose a direction')} · ${escapeHtml(aim.size)} ${escapeHtml(data.map.grid.unit)} ${escapeHtml(aim.shape)} preview</div>`
+          : selectedText
+            ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml('Target: ' + entityLabel(selection.target))}</div>`
+            : '') +
       `<div class="map-stage">${mapLegendMarkup(data, continuous)}<div class="tactical-scroll" tabindex="0" ` +
       `aria-label="${continuous ? 'Coordinate map; click to select a point, drag to pan' : 'Tactical grid; drag to pan, arrow keys move cell focus'}">` +
       tacticalOverviewMarkup(data, dimensions) +
@@ -995,9 +1062,10 @@
         ? `<span class="coordinate-point-marker" ` +
           `style="${tacticalPositionStyle(selection.aim_point, dimensions, 0.35)}" aria-hidden="true">+</span>`
         : '') +
-      `<svg class="tactical-map-preview-overlay" data-tactical-map-preview-overlay ` +
+      `<svg class="tactical-map-preview-overlay" ` +
       `viewBox="0 0 ${dimensions.width * 32} ${dimensions.height * 32}" ` +
-      `aria-hidden="true">${previewDetails.svg}</svg>` +
+      `aria-hidden="true">${continuous ? castAreaOverlay(surface, selection, dimensions) : ''}` +
+      `<g data-tactical-map-preview-overlay>${previewDetails.svg}</g></svg>` +
       `<svg class="tactical-shot-overlay" data-shot-overlay ` +
       `viewBox="0 0 ${dimensions.width * 32} ${dimensions.height * 32}" ` +
       `aria-hidden="true"></svg></div></div></div>` +
@@ -1060,8 +1128,22 @@
     gamePanels().choose(surface.id, patch);
   }
   // Use the visible body's center for ordinary targeting; a later cell click can aim elsewhere.
-  /** @param {JsonRecord} surface @param {string | null} targetId */
-  function tacticalTargetSelection(surface, targetId) {
+  /** @param {JsonRecord} surface @param {string | null} targetId @param {boolean} [single] */
+  function tacticalTargetSelection(surface, targetId, single = false) {
+    const limit = single ? null : selectedCastAim(surface)?.limits?.[state.tacticalViews[surface.id]?.castChoice?.slot];
+    if (limit) {
+      const ids = tacticalSelection(surface).targets || [];
+      if (targetId && !ids.includes(targetId) && ids.length >= limit)
+        panelStatus('Select a chosen creature again to remove it before adding another.');
+      const targets = !targetId
+        ? []
+        : ids.includes(targetId)
+          ? ids.filter((/** @type {string} */ id) => id !== targetId)
+          : ids.length < limit
+            ? [...ids, targetId]
+            : ids;
+      return { targets, target: null, aim_point: null };
+    }
     /** @type {JsonRecord} */
     const patch = {
       target: targetId || null,
@@ -1463,8 +1545,12 @@
           const selection = tacticalSelection(surface);
           const entityId = button.dataset.tacticalEntity;
           const hasScope = Boolean(projection.player_control);
+          const aim = selectedCastAim(surface);
           const chooseActor =
-            tacticalControlsActor(surface, entityId) && (hasScope || !selection.actor || selection.actor === entityId);
+            !aim?.limits &&
+            !aim?.shape &&
+            tacticalControlsActor(surface, entityId) &&
+            (hasScope || !selection.actor || selection.actor === entityId);
           // Choosing the actor keeps the target: a creature can still be targeted by another, or itself.
           updateTacticalSelection(
             surface,
@@ -1489,8 +1575,18 @@
             return;
           }
           view.previewActionId = actionId;
-          if (button.dataset.castSpell)
+          if (button.dataset.castSpell) {
+            updateTacticalSelection(surface, { targets: [] });
             view.castChoice = { spell: button.dataset.castSpell, slot: button.dataset.castSlot };
+            const aim = selectedCastAim(surface);
+            if (
+              aim &&
+              !Object.values(
+                surface.actions.find((/** @type {JsonRecord} */ a) => a.id === actionId)?.bindings || {},
+              ).includes('target')
+            )
+              updateTacticalSelection(surface, { target: null, aim_point: null });
+          }
           renderRulesetPanelProjection(projection);
         }),
       );
@@ -1630,7 +1726,9 @@
     const selected = { map_revision: surface.data.map_revision };
     Object.values(bindings).forEach((source) => {
       if (source === 'path') return;
-      selected[source] = source === 'declared_action' ? action.id : current[source];
+      if (source === 'orientation' && castTemplate(action)) selected.orientation = castDirection(surface, current);
+      else if (source === 'targets') selected.targets = [...(current.targets || [])];
+      else selected[source] = source === 'declared_action' ? action.id : current[source];
     });
     return selected;
   }

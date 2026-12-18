@@ -605,9 +605,13 @@
     const body = (map?.data?.entities || []).find(
       (/** @type {JsonRecord} */ item) => item.actor_ref === actorId || item.id === actorId,
     );
+    const choicesFor = (/** @type {JsonRecord} */ action) =>
+      (Array.isArray(body?.castable_spells) ? body.castable_spells : []).filter(
+        (/** @type {JsonRecord} */ item) => !item.targeting || item.targeting.action === action.id,
+      );
     const castCards = (/** @type {JsonRecord} */ action) => {
       if (!Object.values(action.bindings || {}).includes('spell')) return [spellCard(action)];
-      const choices = Array.isArray(body?.castable_spells) ? body.castable_spells : [];
+      const choices = choicesFor(action);
       return choices.map((/** @type {JsonRecord} */ choice) =>
         spellCard(action, { spell: choice.spell, slot: readySlot(choice, entity), label: choice.label }),
       );
@@ -628,6 +632,16 @@
       const label = choice ? choice.label : action.label || panelIdentifierLabel(action.id);
       const category = typeof categories[spell] === 'string' ? categories[spell].trim() : '';
       const count = resource ? entity.resources?.[resource] : undefined;
+      const inputs = Object.values(action.bindings || {});
+      const instruction = inputs.includes('targets')
+        ? 'choose creatures'
+        : inputs.includes('orientation')
+          ? 'choose a direction'
+          : inputs.includes('aim_point')
+            ? 'choose a point'
+            : inputs.includes('target')
+              ? 'choose a target'
+              : 'cast on yourself';
       return spellCardMarkup({
         attributes:
           `data-grimoire-cast="${escapeHtml(action.id)}" data-grimoire-map="${escapeHtml(map.id)}" ` +
@@ -636,7 +650,7 @@
             ? `data-grimoire-spell="${escapeHtml(choice.spell)}" data-grimoire-slot="${escapeHtml(choice.slot)}" `
             : '') +
           (category ? `data-spell-category="${escapeHtml(category)}" ` : '') +
-          `aria-label="Ready ${escapeHtml(label)}: choose a target on ${escapeHtml(map.title || 'the map')}"`,
+          `aria-label="Ready ${escapeHtml(label)}: ${instruction} on ${escapeHtml(map.title || 'the map')}"`,
         icon: suiteIcon(suiteActionIcon(action) || 'burstarea'),
         label,
         level: spellLevelLabel(resource),
@@ -651,7 +665,7 @@
     /** @type {string[]} */
     const cardReasons = casts.flatMap((/** @type {JsonRecord} */ action) =>
       Object.values(action.bindings || {}).includes('spell')
-        ? (Array.isArray(body?.castable_spells) ? body.castable_spells : []).map((/** @type {JsonRecord} */ choice) =>
+        ? choicesFor(action).map((/** @type {JsonRecord} */ choice) =>
             spellReason(action, { spell: choice.spell, slot: readySlot(choice, entity), label: choice.label }),
           )
         : [spellReason(action)],
@@ -679,9 +693,7 @@
     const mapSpells = new Set(
       casts.flatMap((/** @type {JsonRecord} */ action) =>
         Object.values(action.bindings || {}).includes('spell')
-          ? (Array.isArray(body?.castable_spells) ? body.castable_spells : []).map(
-              (/** @type {JsonRecord} */ choice) => choice.spell,
-            )
+          ? choicesFor(action).map((/** @type {JsonRecord} */ choice) => choice.spell)
           : [action.params?.spell],
       ),
     );

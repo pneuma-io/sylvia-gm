@@ -2540,7 +2540,16 @@ fn map_group_cast_uses_the_selected_recipients() {
 }
 
 fn bard_map_cast(spell: &str, action: &str, aim: J, mut dice: Vec<J>) -> JsonMap {
-    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (mut bard, mut bard_state) = rift_member(0, "neri", None);
+    if spell == "speak_with_animals" {
+        // Prepare the self spell in place of Cure Wounds, keeping the normal bard's spell count.
+        for list in
+            [&mut bard["data"]["spellcasting_grants"][0]["spells"], &mut bard_state["prepared_spells"]]
+        {
+            let prepared = list.as_array_mut().unwrap().iter_mut().find(|s| **s == "cure_wounds").unwrap();
+            *prepared = json!(spell);
+        }
+    }
     let mut selection = json!({"map_revision":1,"actor":"neri","spell":spell,"slot":"spell_slot_1"});
     selection.as_object_mut().unwrap().extend(aim.as_object().unwrap().clone());
     let mut rolls = vec![json!({"sides":20,"value":15}), json!({"sides":20,"value":5})];
@@ -2557,6 +2566,13 @@ fn bard_map_cast(spell: &str, action: &str, aim: J, mut dice: Vec<J>) -> JsonMap
              "selection":selection,
              "expect":[{"subject":"receipt","path":["status"],"equals":"committed"},
                        {"subject":"state","path":[ENTITIES,"neri","resources","spell_slot_1"],"equals":1}]}]}))
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_self_cast_needs_no_other_creature() {
+    let result = bard_map_cast("speak_with_animals", "cast-self", json!({}), vec![]);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 #[test]

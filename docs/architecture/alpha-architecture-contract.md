@@ -1779,7 +1779,7 @@ the ledger resets. Builder and participant requests do not use it.
   spells: at each turn start SRD Lite lists, per character, the prepared spells whose recipient
   is one creature, with the slots each can use (`state.castable_spells`), and the map's one cast
   template binds the spell and slot the player picks; the owner accepts only a listed spell and
-  slot for the acting character. Area and multi-target spells are cast through the GM.
+  slot for the acting character. At that version, area and multi-target spells went through the GM.
   `prepare_srd_creature` requires the six ability scores (the host refuses a call without them,
   naming the fields), so every save has a modifier; a creature saved without scores gets its
   missing saves at turn start, at +0 with a note on the creature when it has no scores. Saved
@@ -1813,6 +1813,12 @@ the ledger resets. Builder and participant requests do not use it.
   Ranged or Thrown from the resolved attack mode, including follow-up attacks and attacks
   completed after a reaction. The GM guide asks for an explicit throw in the narration.
   Saved cards keep their original wording.
+- **Map spell targeting (SRD Lite 0.3.40).** A projected spell can name its cast action in
+  `targeting.action`. The owner checks this alongside the actor, spell and slot. Self casts
+  need no target. Group casts take distinct visible recipients up to the selected slot's
+  limit. A point or direction places the footprint preview. The saved scene and the spell's
+  rules decide who is affected. Spells needing other choices still open a message to the GM.
+  Older single-target casts without this field retain their existing inputs.
 - **Waking from rest (SRD Lite 0.3.39).** Waking a living creature with positive HP removes
   unconsciousness caused by that rest and clears its source. Refreshing a timed condition
   later must not put the creature back to sleep. A separate cause of unconsciousness retains
