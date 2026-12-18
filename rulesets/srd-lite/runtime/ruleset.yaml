@@ -297771,7 +297771,7 @@ tools:
         value: lasting_state.pending_srd_actions[_hit_rider_event_id]
     - require:
         condition: _hit_packet.stage == 'attack_hit_settling' and _hit_packet.rider_marks_captured ==
-          true and _hit_packet.rider_packet_settled != true and _hit_packet.actor_state_id == source_state_id
+          true and _hit_packet.rider_packet_settled != true and _hit_packet.actor_state_id == _source_state_id_id
           and _hit_packet.target_state_id == _target_id
         error: Settle only this authenticated original attack's unused final packet.
     - set:
@@ -298414,10 +298414,10 @@ tools:
             _concentration_save_roll: _concentration_save_roll
         - call: end_srd_sanctuary_damage_source
           params:
-            source_state: '{source_state_id}'
+            source_state: '{_source_state_id_id}'
             lasting_state: state
-          condition: _effective_damage > 0 and lasting_state.has_sanctuary == true and source_state_id
-            != null and source_state_id != ''
+          condition: _effective_damage > 0 and lasting_state.has_sanctuary == true and _source_state_id_id
+            != null and _source_state_id_id != ''
         - call: resolve_srd_calm_after_damage
           params:
             victim_state: '{_target_id}'
@@ -298433,7 +298433,7 @@ tools:
       - call: resolve_srd_control_after_damage
         params:
           target_state: '{_target_id}'
-          source_state_id: '{source_state_id}'
+          source_state_id: '{_source_state_id_id}'
         condition: _effective_damage > 0 and target.timed_condition_source_ids != null and len(target.timed_condition_source_ids)
           > 0
     - set:
@@ -298497,7 +298497,7 @@ tools:
     - set:
         field: _effective_damage_lifecycle_needed
         value: false
-    - condition: (((_effective_damage > 0 and source_state_id != null and len(source_state_id) > 0 and
+    - condition: (((_effective_damage > 0 and _source_state_id_id != null and len(_source_state_id_id) > 0 and
         (lasting_state.has_illumination_spells == true or lasting_state.has_illusion_spells == true))
         or (lasting_state.has_spell_wards == true and target.hp == 0)) or (_effective_damage > 0 and lasting_state.has_spell_wards
         == true)) or (_effective_damage>0 and target.has_contingency == true)
@@ -298519,21 +298519,21 @@ tools:
           reason: damage
         condition: _effective_damage > 0 and (target.spell_preparation_open == true or target.short_rest_hit_dice_available
           == true or target.rest_phase == 'active' or target.rest_added_unconscious == true)
-      - condition: ((_effective_damage > 0 and source_state_id != null and len(source_state_id) > 0 and
+      - condition: ((_effective_damage > 0 and _source_state_id_id != null and len(_source_state_id_id) > 0 and
           (lasting_state.has_illumination_spells == true or lasting_state.has_illusion_spells == true))
           or (lasting_state.has_spell_wards == true and target.hp == 0)) or (_effective_damage > 0 and
           lasting_state.has_spell_wards == true)
         on_true:
-        - condition: _effective_damage > 0 and source_state_id != null and len(source_state_id) > 0 and
+        - condition: _effective_damage > 0 and _source_state_id_id != null and len(_source_state_id_id) > 0 and
             (lasting_state.has_illumination_spells == true or lasting_state.has_illusion_spells == true)
           on_true:
           - call: end_srd_invisibility_damage_source
             params:
-              source_state: '{source_state_id}'
+              source_state: '{_source_state_id_id}'
             condition: lasting_state.has_illumination_spells == true
           - call: end_srd_mislead_damage_source
             params:
-              caster_state: '{source_state_id}'
+              caster_state: '{_source_state_id_id}'
             condition: lasting_state.has_illusion_spells == true
         - call: refresh_srd_spell_wards
           condition: lasting_state.has_spell_wards == true and target.hp == 0
@@ -298560,10 +298560,10 @@ tools:
     - call: observe_srd_time_stop_creature_effect
       params:
         target_state: '{_target_id}'
-        source_state: '{source_state_id}'
+        source_state: '{_source_state_id_id}'
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and source_state_id !=
-        null and len(source_state_id) > 0 and _effective_damage > 0
+        == true and time_stop_state.time_stop_source.spell_action_active == true and _source_state_id_id !=
+        null and len(_source_state_id_id) > 0 and _effective_damage > 0
     - set:
         field: lasting_state.pending_srd_actions.{_hit_rider_event_id}.rider_packet_settled
         value: true
@@ -298589,7 +298589,9 @@ tools:
     - param_component_1_damage_type_3938305262becd86
     - param_component_2_amount_82d17d022166ee7f
     - param_component_2_damage_type_350f41c75a970e12
-    - param_source_state_id_565a8b9e227b2551
+    - name: source_state_id
+      resolve: entity
+      description: The attacker that owns this saved hit.
     - param_witness_state_ids_1dc147c145211b0d
     - param_lasting_state_f791c68f01bb49c8
     - param_critical_hit_c66e922090478bac
@@ -298622,7 +298624,7 @@ tools:
         value: lasting_state.pending_srd_actions[_hit_rider_event_id]
     - require:
         condition: _hit_packet.stage == 'attack_hit_settling' and _hit_packet.rider_marks_captured ==
-          true and _hit_packet.rider_packet_settled != true and _hit_packet.actor_state_id == source_state_id
+          true and _hit_packet.rider_packet_settled != true and _hit_packet.actor_state_id == _source_state_id_id
           and _hit_packet.target_state_id == _target_id
         error: Settle only this authenticated original attack's unused final packet.
     - set:
@@ -299070,7 +299072,7 @@ tools:
               value: _source_base_effective_damage
             condition: observe_base_damage == true or ((_incoming_damage > 0 or unallocated_roll_penalty
               > 0 or game_damage_roll == true) and lasting_state.has_affliction_damage_curses == true
-              and source_state_id != null and len(source_state_id) > 0) or actual_attack_hit == true or
+              and _source_state_id_id != null and len(_source_state_id_id) > 0) or actual_attack_hit == true or
               observe_attack_components == true or lasting_state.has_spell_wards == true
           - set:
               field: _divination_argument_3
@@ -299093,7 +299095,7 @@ tools:
               value: _source_base_effective_damage
             condition: observe_base_damage == true or ((_incoming_damage > 0 or unallocated_roll_penalty
               > 0 or game_damage_roll == true) and lasting_state.has_affliction_damage_curses == true
-              and source_state_id != null and len(source_state_id) > 0) or actual_attack_hit == true or
+              and _source_state_id_id != null and len(_source_state_id_id) > 0) or actual_attack_hit == true or
               observe_attack_components == true or lasting_state.has_spell_wards == true or observe_damage_type
               != 'none'
           - set:
@@ -299117,7 +299119,7 @@ tools:
               value: _source_base_effective_damage
             condition: observe_base_damage == true or ((_incoming_damage > 0 or unallocated_roll_penalty
               > 0 or game_damage_roll == true) and lasting_state.has_affliction_damage_curses == true
-              and source_state_id != null and len(source_state_id) > 0) or actual_attack_hit == true or
+              and _source_state_id_id != null and len(_source_state_id_id) > 0) or actual_attack_hit == true or
               observe_attack_components == true or lasting_state.has_spell_wards == true or observe_damage_type
               != 'none'
           - set:
@@ -299140,7 +299142,7 @@ tools:
           - call: disintegrate_srd_physical_body
             params:
               target_state: '{_target_id}'
-              source_state_id: '{source_state_id}'
+              source_state_id: '{_source_state_id_id}'
             condition: disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0
           - call: record_srd_actual_death
             params:
@@ -299185,7 +299187,7 @@ tools:
         - call: disintegrate_srd_physical_body
           params:
             target_state: '{_target_id}'
-            source_state_id: '{source_state_id}'
+            source_state_id: '{_source_state_id_id}'
           condition: disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0
         - call: record_srd_actual_death
           params:
@@ -299216,7 +299218,7 @@ tools:
         - call: disintegrate_srd_physical_body
           params:
             target_state: '{_target_id}'
-            source_state_id: '{source_state_id}'
+            source_state_id: '{_source_state_id_id}'
           condition: disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0
         - call: record_srd_actual_death
           params:
@@ -299277,7 +299279,7 @@ tools:
           - call: disintegrate_srd_physical_body
             params:
               target_state: '{_target_id}'
-              source_state_id: '{source_state_id}'
+              source_state_id: '{_source_state_id_id}'
             condition: disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0
           - call: record_srd_actual_death
             params:
@@ -299316,15 +299318,15 @@ tools:
         - call: resolve_srd_control_after_damage
           params:
             target_state: '{_target_id}'
-            source_state_id: '{source_state_id}'
+            source_state_id: '{_source_state_id_id}'
           condition: _effective_damage > 0 and target.timed_condition_source_ids != null and len(target.timed_condition_source_ids)
             > 0
         - call: end_srd_sanctuary_damage_source
           params:
-            source_state: '{source_state_id}'
+            source_state: '{_source_state_id_id}'
             lasting_state: state
-          condition: _effective_damage > 0 and lasting_state.has_sanctuary == true and source_state_id
-            != null and source_state_id != ''
+          condition: _effective_damage > 0 and lasting_state.has_sanctuary == true and _source_state_id_id
+            != null and _source_state_id_id != ''
         - call: resolve_srd_calm_after_damage
           params:
             victim_state: '{_target_id}'
@@ -299405,26 +299407,26 @@ tools:
         reason: damage
       condition: _effective_damage > 0 and (target.spell_preparation_open == true or target.short_rest_hit_dice_available
         == true or target.rest_phase == 'active' or target.rest_added_unconscious == true)
-    - condition: (((_effective_damage > 0 and source_state_id != null and len(source_state_id) > 0 and
+    - condition: (((_effective_damage > 0 and _source_state_id_id != null and len(_source_state_id_id) > 0 and
         (lasting_state.has_illumination_spells == true or lasting_state.has_illusion_spells == true))
         or (lasting_state.has_spell_wards == true and target.hp == 0)) or (_effective_damage > 0 and lasting_state.has_spell_wards
         == true)) or (_effective_damage>0 and target.has_contingency == true)
       on_true:
-      - condition: ((_effective_damage > 0 and source_state_id != null and len(source_state_id) > 0 and
+      - condition: ((_effective_damage > 0 and _source_state_id_id != null and len(_source_state_id_id) > 0 and
           (lasting_state.has_illumination_spells == true or lasting_state.has_illusion_spells == true))
           or (lasting_state.has_spell_wards == true and target.hp == 0)) or (_effective_damage > 0 and
           lasting_state.has_spell_wards == true)
         on_true:
-        - condition: _effective_damage > 0 and source_state_id != null and len(source_state_id) > 0 and
+        - condition: _effective_damage > 0 and _source_state_id_id != null and len(_source_state_id_id) > 0 and
             (lasting_state.has_illumination_spells == true or lasting_state.has_illusion_spells == true)
           on_true:
           - call: end_srd_invisibility_damage_source
             params:
-              source_state: '{source_state_id}'
+              source_state: '{_source_state_id_id}'
             condition: lasting_state.has_illumination_spells == true
           - call: end_srd_mislead_damage_source
             params:
-              caster_state: '{source_state_id}'
+              caster_state: '{_source_state_id_id}'
             condition: lasting_state.has_illusion_spells == true
         - call: refresh_srd_spell_wards
           condition: lasting_state.has_spell_wards == true and target.hp == 0
@@ -299455,10 +299457,10 @@ tools:
     - call: observe_srd_time_stop_creature_effect
       params:
         target_state: '{_target_id}'
-        source_state: '{source_state_id}'
+        source_state: '{_source_state_id_id}'
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and source_state_id !=
-        null and len(source_state_id) > 0 and _effective_damage > 0
+        == true and time_stop_state.time_stop_source.spell_action_active == true and _source_state_id_id !=
+        null and len(_source_state_id_id) > 0 and _effective_damage > 0
     - call: drain_srd_dream_wakes
       condition: lasting_state.has_dream_spells == true
     - set:
@@ -299508,9 +299510,8 @@ tools:
       required: false
       default: false
     - name: source_state_id
-      required: false
-      description: Creature responsible for damage; empty string explicitly denotes environmental damage.
-        Required when a source-sensitive Charm is active.
+      resolve: entity
+      description: The attacker that owns this saved hit.
     - name: witness_state_ids
       type: array
       items:
