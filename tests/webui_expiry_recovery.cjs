@@ -48,6 +48,7 @@ test('expired sessions recover active interview and Builder drafts without repla
         if (kind === 'interview') {
           await page.locator('#home-new-campaign-btn').click();
           await page.locator('#construction-package').waitFor({ state: 'visible', timeout: 30000 });
+          await page.locator('#construction-package').selectOption(''); // Choose narrative play explicitly.
           await page.locator('#construction-next-btn').click(); // Commit No Ruleset exactly once.
           // The structured No Ruleset Interview asks for its Plan before the name.
           await page.locator('#construction-template').selectOption('open-story');
