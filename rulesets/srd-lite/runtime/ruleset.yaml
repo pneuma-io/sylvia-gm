@@ -44513,10 +44513,16 @@ tools:
     - param_equipment_4860d957649ea6f2
   wake_srd_rest_sleeper:
     effects:
-    - remove_condition:
-        target: target_state
-        condition: unconscious
-      condition: target_state.rest_added_unconscious == true and target_state.hp > 0
+    # Rest applied both the visible condition and its source. A later timed effect
+    # would otherwise restore unconsciousness when it refreshes the target.
+    - condition: target_state.rest_added_unconscious == true and target_state.hp > 0
+      on_true:
+      - set:
+          field: target_state.timed_condition_unowned_unconscious
+          value: false
+      - remove_condition:
+          target: target_state
+          condition: unconscious
     - set:
         field: target_state.rest_added_unconscious
         value: false
