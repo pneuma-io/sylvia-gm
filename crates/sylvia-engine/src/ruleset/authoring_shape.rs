@@ -258,6 +258,22 @@ impl Collector {
         }
     }
 
+    /// An `aoe` filter that doesn't parse as an expression: the executor reads such a filter as
+    /// false, so every creature in the area is left out.
+    fn unparsed_filter(&mut self, value: &Data, path: &str) {
+        let Data::Str(text) = value else { return };
+        if let Err(error) = parse_expression(text) {
+            self.unparsed.push((
+                path.to_owned(),
+                format!(
+                    "{text:?} doesn't parse as an expression ({}), so the area would leave out every \
+                     creature: correct the expression",
+                    error.message
+                ),
+            ));
+        }
+    }
+
     fn effects(&mut self, value: Option<&Data>, path: &str) -> EngineResult<()> {
         let Some(value) = value.filter(|v| is_sequence(v)) else { return Ok(()) };
         let (Data::List(items) | Data::Tuple(items)) = value else { unreachable!() };
@@ -375,6 +391,11 @@ impl Collector {
                             self.unparsed_condition(text, &format!("{item_path}.require.condition"));
                         }
                     }
+                    if *handler == "aoe" {
+                        if let Some(filter) = body.get_str("aoe").and_then(|area| area.get_str("filter")) {
+                            self.unparsed_filter(filter, &format!("{item_path}.aoe.aoe.filter"));
+                        }
+                    }
                     if let Some((_, fields)) = EVALUATED_VALUE_FIELDS.iter().find(|(name, _)| name == handler)
                     {
                         for field in *fields {
@@ -431,7 +452,8 @@ pub fn runtime_dot_less_writes(raw: &Data) -> EngineResult<Vec<(String, String)>
 /// `(path, message)` for every expression that doesn't parse: each string in an evaluated field
 /// ([`EVALUATED_VALUE_FIELDS`]), which the executor would keep as its own text so that a broken
 /// expression plays on as a string, and each condition (an effect's, a `require`'s, a tool's
-/// pre-condition, a procedure's), which would fail the call wherever it's reached. Package
+/// pre-condition, a procedure's), which would fail the call wherever it's reached, and each `aoe`
+/// filter, which would leave every creature out of the area. Package
 /// admission doesn't refuse them; `cargo xtask srd-lite check` does.
 pub fn runtime_unparsed_expressions(raw: &Data) -> EngineResult<Vec<(String, String)>> {
     Ok(collect(raw)?.unparsed)
