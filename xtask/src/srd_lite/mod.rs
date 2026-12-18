@@ -805,8 +805,8 @@ mod tests {
     }
 
     /// The shipped runtime's expressions all parse, and the check finds each one that doesn't: in
-    /// an evaluated value at any depth, and in a pre-condition, a `require` and an effect's
-    /// condition. Quoted text, bare words, `true`/`false`/`null` and log text are left alone.
+    /// an evaluated value at any depth, and in a pre-condition, a `require`, an `aoe` filter and an
+    /// effect's condition. Quoted text, bare words, `true`/`false`/`null` and log text are left alone.
     #[test]
     fn unparsed_expressions_are_found_and_the_shipped_runtime_has_none() {
         let root = crate::util::root();
@@ -814,7 +814,7 @@ mod tests {
             super::unparsed_expressions(&crate::util::read(&root.join(super::RUNTIME)).unwrap()),
             Vec::<String>::new()
         );
-        let runtime = b"tools:\n  t:\n    pre_conditions:\n    - {condition: 'actor.hp >', error: Hurt.}\n    - {condition: actor.hp > 0, error: Down.}\n    effects:\n    - set: {field: _a, value: '''Rage ended'''}\n    - set: {field: _b, value: Rage ended}\n    - set: {field: _c, value: fire}\n    - condition: x\n      on_true:\n      - list_push: {list: _d, value: [a.b, 'c[', 'null']}\n      - publish:\n          fields: {summary: {label: x +, value: 1}}\n      - require: {condition: 'a ==', error: Too far.}\n    - set: {field: _e, value: 1}\n      condition: y and\n    - log: {level: combat, message: Rage ended}\n";
+        let runtime = b"tools:\n  t:\n    pre_conditions:\n    - {condition: 'actor.hp >', error: Hurt.}\n    - {condition: actor.hp > 0, error: Down.}\n    effects:\n    - set: {field: _a, value: '''Rage ended'''}\n    - set: {field: _b, value: Rage ended}\n    - set: {field: _c, value: fire}\n    - condition: x\n      on_true:\n      - list_push: {list: _d, value: [a.b, 'c[', 'null']}\n      - publish:\n          fields: {summary: {label: x +, value: 1}}\n      - require: {condition: 'a ==', error: Too far.}\n      - aoe: {aoe: {shape: sphere, size: 10, filter: 'hp >'}, do: []}\n    - set: {field: _e, value: 1}\n      condition: y and\n    - log: {level: combat, message: Rage ended}\n";
         let found = super::unparsed_expressions(runtime);
         let paths: Vec<&str> = found.iter().map(|line| line.split(": ").next().unwrap()).collect();
         assert_eq!(
@@ -825,13 +825,15 @@ mod tests {
                 "$.tools.t.effects[3].on_true[0].list_push.value[1]",
                 "$.tools.t.effects[3].on_true[1].publish.fields.summary.label",
                 "$.tools.t.effects[3].on_true[2].require.condition",
+                "$.tools.t.effects[3].on_true[3].aoe.aoe.filter",
                 "$.tools.t.effects[4].condition",
             ],
             "{found:?}"
         );
         assert!(found[1].contains("\"Rage ended\" doesn't parse as an expression"), "{found:?}");
         assert!(found[1].contains("the rules would use the text itself"), "{found:?}");
-        assert!(found[5].contains("the call fails wherever this condition is reached"), "{found:?}");
+        assert!(found[5].contains("the area would leave out every creature"), "{found:?}");
+        assert!(found[6].contains("the call fails wherever this condition is reached"), "{found:?}");
     }
 
     /// A refusal naming an input its tool lacks is found; the shipped package's refusals name
