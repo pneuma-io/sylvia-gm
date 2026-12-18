@@ -132,23 +132,23 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "33a00644e7264962b6720543f92e6d92ab865b4cb4f48d5606e064e83eae96f9",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+            "d009147a9112b331943b75e0b0861aae0c87a6681b73dc887ae4db76e1781ada",
+            "VD12, VD13: spell, slot, recipients and direction on a coordinate map (#607, #1089)",
         ),
         (
             "package_draft_record",
-            "c1d76d5e22c3048a0bdf3a1bb4a46e4c2db84905e7debae34f9088087a2cc411",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+            "4b7f864e64d5b6ad133f4d82b4e6b2a68720b1792a214effe15aea6909a2d842",
+            "VD12, VD13: spell, slot, recipients and direction on a coordinate map (#607, #1089)",
         ),
         (
             "panel_declaration",
-            "3da24deba71f688a05bc4729aca31aaae339f803977fca2467bf2af2425e195e",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+            "4ed118fa2d3988c85abe394d0b10a4e1f97f6c825fc5a0a7a58325b47114d28e",
+            "VD12, VD13: spell, slot, recipients and direction on a coordinate map (#607, #1089)",
         ),
         (
             "ruleset_source",
-            "5d30948157db5e05b91d3124a256952902b52d6532378b35b47a3dc7b1ad0161",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+            "b8cfe08599a8df5389c94bc8f36c84db1b034732822182f25116f8fdac9aec73",
+            "VD12, VD13: spell, slot, recipients and direction on a coordinate map (#607, #1089)",
         ),
     ];
     for (name, expected) in hashes {
