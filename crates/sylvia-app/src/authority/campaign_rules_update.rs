@@ -980,6 +980,50 @@ fn panel_source_adds_fields(prior: &Option<JsonMap>, incoming: &Option<JsonMap>)
     }
 }
 
+/// Compare saved actions against the single-recipient template as before. Sibling cast
+/// modes with fresh IDs cannot be referenced by an old pin or queue. Never filter an
+/// existing ID, a different tool, or an action with different fixed inputs.
+fn without_added_cast_modes(
+    old: &SurfaceDeclaration,
+    new: &SurfaceDeclaration,
+) -> Option<SurfaceDeclaration> {
+    if new.renderer.as_deref() != Some("coordinate_map") {
+        return None;
+    }
+    let anchor = new.actions.iter().find(|action| {
+        action.get("bindings").and_then(Json::as_object).is_some_and(|bindings| {
+            ["actor", "spell", "slot", "target"]
+                .iter()
+                .all(|key| bindings.values().any(|v| v.as_str() == Some(*key)))
+        })
+    })?;
+    let original = anchor.get("bindings")?.as_object()?;
+    let mut comparable = new.clone();
+    comparable.actions.retain(|action| {
+        if old.actions.iter().any(|saved| saved.get("id") == action.get("id"))
+            || ["intent", "params", "actor_reference"]
+                .iter()
+                .any(|field| action.get(*field) != anchor.get(*field))
+        {
+            return true;
+        }
+        let Some(bindings) = action.get("bindings").and_then(Json::as_object) else { return true };
+        let mut aim = 0;
+        for (param, source) in bindings {
+            match source.as_str() {
+                Some("actor" | "spell" | "slot") if original.get(param) == Some(source) => (),
+                Some("targets" | "aim_point" | "orientation") => aim += 1,
+                _ => return true,
+            }
+        }
+        aim > 1
+            || original
+                .iter()
+                .any(|(param, source)| source != "target" && bindings.get(param) != Some(source))
+    });
+    (comparable.actions.len() < new.actions.len()).then_some(comparable)
+}
+
 /// The old panel with its fixed casts replaced by the new panel's cast template, when that is the
 /// change: every action that cast a fixed spell (`params.spell`) is gone, and in the first one's
 /// place is an action with the same intent that binds the spell and slot from the player's choice.
@@ -1166,6 +1210,11 @@ fn compare(
     for surface in &old.ui_surfaces {
         let other = new.ui_surfaces.iter().rev().find(|item| item.identity == surface.identity);
         if let Some(other) = other {
+            let comparable = without_added_cast_modes(surface, other);
+            if comparable.is_some() {
+                reviewed.push("additional_cast_modes");
+            }
+            let other = comparable.as_ref().unwrap_or(other);
             // Fixed casts that became one cast template are compared as that template.
             let templated = casts_become_template(surface, other);
             if templated.is_some() {
@@ -1523,6 +1572,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if flag("added_panel_data") {
         notice.push_str("Panels show additional information. ");
     }
+    if flag("additional_cast_modes") {
+        notice.push_str("The combat map offers more ways to aim spells. ");
+    }
     if flag("panel_inputs_measured") {
         notice.push_str("Panel actions leave inputs that Sylvia now measures for itself. ");
     }
@@ -1851,6 +1903,28 @@ mod tests {
                 .unwrap()
                 .clone()],
         }
+    }
+
+    #[test]
+    fn only_new_cast_modes_can_be_set_aside_when_comparing_saved_buttons() {
+        let mut old = panel(json!({}));
+        let mut single = json!({"id":"cast","intent":"cast_spell","params":{},
+            "bindings":{"caster":"actor","spell":"spell","resource":"slot","target":"target"}});
+        old.actions.push(single.as_object().unwrap().clone());
+        let mut new = old.clone();
+        single["id"] = json!("group");
+        single["bindings"].as_object_mut().unwrap().shift_remove("target");
+        single["bindings"]["targets"] = json!("targets");
+        new.actions.push(single.as_object().unwrap().clone());
+        let comparable = super::without_added_cast_modes(&old, &new).unwrap();
+        assert!(super::surface_presentation_equal(&old, &comparable));
+        assert!(super::without_added_cast_modes(&new, &new).is_none());
+        let added = new.actions.last_mut().unwrap();
+        added.insert("intent".into(), json!("other"));
+        assert!(super::without_added_cast_modes(&old, &new).is_none());
+        new.actions.last_mut().unwrap().insert("intent".into(), json!("cast_spell"));
+        new.actions.last_mut().unwrap().insert("params".into(), json!({"changed":true}));
+        assert!(super::without_added_cast_modes(&old, &new).is_none());
     }
 
     /// A panel action may leave out fixed inputs its tool now measures; leaving out any
