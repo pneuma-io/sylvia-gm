@@ -2047,6 +2047,18 @@ html[data-host-platform='linux']
   font: 0.8rem/1.4 var(--font-sans);
   cursor: pointer;
 }
+.level-up-card .lu-chips.lu-described {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+.level-up-card .lu-described .lu-chip {
+  text-align: left;
+}
+.level-up-card .lu-chip small {
+  display: block;
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
 .level-up-card .lu-chip.selected {
   border-color: var(--lu-accent);
   background: var(--lu-accent-soft);

@@ -1474,6 +1474,7 @@
   window.SylviaPanelCards = {
     inventoryEquipmentSelection,
     personalResourceMarkup,
+    projectedSpellSummaries,
     renderCharacterPanel,
     renderEncounterPanel,
     renderGenericInventoryPanel,

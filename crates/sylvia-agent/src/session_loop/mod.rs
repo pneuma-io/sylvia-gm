@@ -75,6 +75,9 @@ pub struct SessionRunRequest {
     pub campaign_ending_choice: Option<JsonMap>,
     /// The level-up card's choices, which the owner writes as the player's OOC request.
     pub level_up_choice: Option<JsonMap>,
+    /// A campaign start's level-up card choices and their checked request, which the opening's
+    /// application event carries to the GM; never player speech.
+    pub starting_level_choice: Option<(JsonMap, String)>,
     pub builder_question_answers: Option<Vec<JsonMap>>,
 }
 
@@ -101,6 +104,7 @@ impl SessionRunRequest {
             discard_interruption: false,
             campaign_ending_choice: None,
             level_up_choice: None,
+            starting_level_choice: None,
             builder_question_answers: None,
         }
     }

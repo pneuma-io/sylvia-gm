@@ -56,6 +56,32 @@ fn no_facts(_query: &str, references: &[KnowledgeReference]) -> CodedResult<Vec<
 /// Assemble one case's request in one mode and compare the reads, the messages and the tags.
 fn check(case: &J, recorded: &J, environment: &Environment) {
     let name = format!("{} (ledger)", case["name"].as_str().unwrap());
+    let (actual, tags) = assemble(case, recorded, environment, &name);
+    for (what, ours, theirs) in
+        [("message", &actual, &recorded["messages"]), ("tags of message", &tags, &recorded["tags"])]
+    {
+        if text(ours) == text(theirs) {
+            continue;
+        }
+        let rows = |value: &J| value.as_array().unwrap().iter().map(text).collect::<Vec<_>>();
+        let (ours, theirs) = (rows(ours), rows(theirs));
+        for index in 0..ours.len().max(theirs.len()) {
+            let (a, b) = (ours.get(index), theirs.get(index));
+            if a != b {
+                panic!(
+                    "{name}: {what} {index} differs
+  expected {}
+  got      {}",
+                    b.map_or("<none>", |text| &text[..text.len().min(1500)]),
+                    a.map_or("<none>", |text| &text[..text.len().min(1500)])
+                );
+            }
+        }
+    }
+}
+
+/// One case's request messages and their tags, with the reads checked against the recording.
+fn assemble(case: &J, recorded: &J, environment: &Environment, name: &str) -> (J, J) {
     let reads = Arc::new(Recorded::from_reads(recorded["reads"].as_array().unwrap().clone()));
     let adapter_args = &case["adapter"];
     let adapter = ProviderSessionAdapter::new(
@@ -102,27 +128,7 @@ fn check(case: &J, recorded: &J, environment: &Environment) {
     assert!(reads.reads.lock().unwrap().is_empty(), "{name}: Rust made fewer reads than Python");
     let tags = J::Array(messages.iter().map(|message| J::Object(message.tags.clone())).collect());
     let actual = J::Array(messages.into_iter().map(|message| J::Object(message.message)).collect());
-    for (what, ours, theirs) in
-        [("message", &actual, &recorded["messages"]), ("tags of message", &tags, &recorded["tags"])]
-    {
-        if text(ours) == text(theirs) {
-            continue;
-        }
-        let rows = |value: &J| value.as_array().unwrap().iter().map(text).collect::<Vec<_>>();
-        let (ours, theirs) = (rows(ours), rows(theirs));
-        for index in 0..ours.len().max(theirs.len()) {
-            let (a, b) = (ours.get(index), theirs.get(index));
-            if a != b {
-                panic!(
-                    "{name}: {what} {index} differs
-  expected {}
-  got      {}",
-                    b.map_or("<none>", |text| &text[..text.len().min(1500)]),
-                    a.map_or("<none>", |text| &text[..text.len().min(1500)])
-                );
-            }
-        }
-    }
+    (actual, tags)
 }
 
 #[test]
@@ -131,5 +137,56 @@ fn opening_messages_match_python() {
     let vectors = vectors();
     for case in vectors["cases"].as_array().unwrap() {
         check(case, &case["ledger"], &Environment::default());
+    }
+}
+
+/// The level-up card's choices sent with the start reach the GM in the opening's application
+/// event, and nowhere as player speech; every other message and tag is the recorded opening's.
+#[test]
+fn starting_level_choices_ride_the_opening_event_not_player_speech() {
+    common::use_041_gm_texts();
+    let vectors = vectors();
+    let request = "Level-up choices for Wren, character level 2:\n- Class: Ranger 2";
+    for case in vectors["cases"].as_array().unwrap() {
+        let mut case = case.clone();
+        let start = case["input"]["history"]["messages"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|message| message["content"]["kind"] == "campaign_start")
+            .expect("each opening has its start event");
+        let content = start["content"].as_object_mut().unwrap();
+        content.insert("level_up_choice".into(), serde_json::json!({"character": "wren", "level": 2}));
+        content.insert("starting_level_text".into(), J::String(request.into()));
+        let recorded = &case["ledger"];
+        let name = format!("{} with starting level choices", case["name"].as_str().unwrap());
+        let (actual, tags) = assemble(&case, recorded, &Environment::default(), &name);
+        assert_eq!(text(&tags), text(&recorded["tags"]), "{name}: tags");
+        let (ours, theirs) = (actual.as_array().unwrap(), recorded["messages"].as_array().unwrap());
+        assert_eq!(ours.len(), theirs.len(), "{name}: message count");
+        let mut events = 0;
+        for (index, (ours, theirs)) in ours.iter().zip(theirs).enumerate() {
+            let said = ours["content"].as_str().unwrap_or_default();
+            if ours["role"] == "user" {
+                assert!(!said.contains("Level-up choices"), "{name}: message {index} gives the choices as speech");
+            }
+            if ours == theirs {
+                continue;
+            }
+            let prefix = "SYLVIA_GM_LIFECYCLE_EVENT (application-owned, not player speech):\n";
+            let event = |message: &J| -> J {
+                let body = message["content"].as_str().and_then(|text| text.strip_prefix(prefix));
+                serde_json::from_str(body.unwrap_or_else(|| panic!("{name}: message {index} changed"))).unwrap()
+            };
+            let (mut ours, theirs) = (event(ours), event(theirs));
+            assert_eq!(
+                ours.as_object_mut().unwrap().remove("player_starting_level_choices"),
+                Some(J::String(request.into())),
+                "{name}: the event carries the choices"
+            );
+            assert_eq!(ours, theirs, "{name}: the event is otherwise the recorded one");
+            events += 1;
+        }
+        assert_eq!(events, 1, "{name}: only the start event changes");
     }
 }

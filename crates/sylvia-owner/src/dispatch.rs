@@ -30,7 +30,7 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
             return character_chat::handle_send_character_chat_message(context, parse(params)?).await
         }
         M::StartDmSession => {
-            return sessions::run_control::handle_start_dm_session(context, parse(params)?).await
+            return sessions::run_control::handle_start_dm_session(context, parse(params)?, params).await
         }
         M::ManualRetrySession => {
             return sessions::run_control::handle_manual_retry_session(context, parse(params)?).await

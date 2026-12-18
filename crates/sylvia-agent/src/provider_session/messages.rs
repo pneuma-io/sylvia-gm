@@ -693,7 +693,13 @@ impl ProviderSessionAdapter {
                 && kind_of(message) == Some("campaign_start")
                 && opening_request
             {
-                let event = json!({"event": "campaign_start", "opening_footing": self.opening_footing_payload(input).await?});
+                let mut event = json!({"event": "campaign_start", "opening_footing": self.opening_footing_payload(input).await?});
+                // The player's choices from the level-up card before the start, already checked.
+                if let (Some(text @ Json::String(_)), Json::Object(event)) =
+                    (content.get("starting_level_text"), &mut event)
+                {
+                    event.insert("player_starting_level_choices".into(), text.clone());
+                }
                 lifecycle_controls.push(system(format!(
                     "SYLVIA_GM_LIFECYCLE_EVENT (application-owned, not player speech):\n{}",
                     json::dumps(&event, Dump::CANONICAL)
