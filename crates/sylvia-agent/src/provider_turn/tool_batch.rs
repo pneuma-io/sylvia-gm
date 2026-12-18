@@ -34,10 +34,12 @@ use crate::provider_session::control_texts::preparation_keeps_intent_pending;
 use crate::provider_session::narration_facts::{action_sequence_narration_facts, mechanics_narration_facts};
 use crate::provider_session::tagged::{Tagged, LEDGER_ENTRY_KEY};
 use crate::provider_session::tools::{
-    resolve_provider_tool_alias, NARRATE_BLOCKS_ARGUMENT, PREPARATION_INTENT_ARGUMENT,
+    resolve_provider_tool_alias, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT, NARRATE_BLOCKS_ARGUMENT,
+    PREPARATION_INTENT_ARGUMENT,
 };
 use crate::provider_turn::decisions::{
-    committed_tool_resolves_player_boundary, is_narrate, tool_call_needs_fresh_catalog,
+    committed_tool_resolves_player_boundary, is_narrate, round_closes_the_response,
+    tool_call_needs_fresh_catalog,
 };
 use crate::provider_turn::round::current_combat_state;
 use crate::session_loop::{ProviderActionFeedback, ProviderEvent, SessionProviderInput};
@@ -372,6 +374,15 @@ async fn run_campaign_file_tool(
     // Words written beside the call are the GM's own notes, never the response: the
     // response is the call's blocks, or narration held from a reply without calls.
     prepare_campaign_file_revision(adapter, state).await?;
+    if state.locals.closing_words_shown && state.locals.revised_narration_supplied {
+        // The closing scene is already the player's story: the disposition records it and can't
+        // replace it.
+        return refuse(
+            state,
+            "campaign_file_scene_already_shown",
+            vec![("field_paths", json!([CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT]))],
+        );
+    }
     let preparing =
         state.locals.pending_boundary.as_ref().is_some_and(|boundary| boundary.preparation.is_some());
     if preparing {
@@ -513,6 +524,8 @@ async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnS
     }
     let key = if state.locals.presented.is_none() {
         "narrate_not_shown_here"
+    } else if !state.locals.round_has_non_narrative_call && round_closes_the_response(state) {
+        "narrate_shown_closing"
     } else if state.locals.ordered.len() > 1 {
         "narrate_shown_with_batch"
     } else {

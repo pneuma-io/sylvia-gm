@@ -494,6 +494,17 @@ commits the update through its single writer. The adapter releases the exact res
 successful disposition. Ruleset results already committed remain immutable input; this note
 update cannot replace an engine-owned outcome.
 
+Once Ruleset control is back with the player after committed work, the GM may show the closing
+scene first: `narrate` blocks in a reply with no other call are shown at once as the closing scene.
+The Campaign File interface then submits only the durable note changes, or an unchanged
+disposition, without a player-facing response; its narration argument is no longer offered, and one
+that supplies it is refused with nothing changed, so the update cannot revise what the player has
+read. Anything carried out after those words makes
+them an ordinary beat again, and the close is owed as before. The turn stays open until that
+disposition succeeds: a refused update is corrected inside the turn, so a message the player
+queued meanwhile runs only after the corrected disposition. Stop during the update leaves the
+shown scene in the story, and the next exchange's disposition records what this one did not.
+
 The same Campaign File interface accepts structured character bookkeeping separately from narrative
 attributes. A Ruleset may declare one internal mechanic using the input-schema annotation
 `x-sylvia-gm-character-update` (its owned entity-state namespace/key) and an `updates` array of

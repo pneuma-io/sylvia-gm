@@ -372,7 +372,13 @@ fn settled_result(state: &ProviderTurnState, status: &str, prefix: &str) -> Code
         }
         result.insert("response_blocks".into(), Json::Array(blocks));
     }
-    let key = if settled.is_some() { format!("{prefix}_settled") } else { format!("{prefix}_unsettled") };
+    let key = if settled.is_some() {
+        format!("{prefix}_settled")
+    } else if state.locals.closing_words_shown {
+        format!("{prefix}_shown")
+    } else {
+        format!("{prefix}_unsettled")
+    };
     result.insert("instruction".into(), json!(instruction(&key)));
     Ok(result)
 }
@@ -386,6 +392,8 @@ fn settle_obligations(state: &mut ProviderTurnState) -> CodedResult<()> {
             state.obligations.buffered_narration_needs_disposition = false;
             state.obligations.campaign_file_narration_pending = false;
         }
+        // The closing scene was already shown, so nothing more is owed.
+        None if state.locals.closing_words_shown => state.obligations.campaign_file_narration_pending = false,
         None => state.obligations.campaign_file_narration_pending = true,
     }
     state.obligations.force_campaign_file_update = false;

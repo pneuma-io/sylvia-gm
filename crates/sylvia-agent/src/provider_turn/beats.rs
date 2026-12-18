@@ -176,6 +176,10 @@ async fn present(
     events.emit(ProviderEvent::Present).await?;
     state.locals.presented = Some(current(adapter, state).await?);
     state.locals.shown_without_words = !worded;
+    if !worded {
+        // Something new was carried out after the closing words.
+        state.locals.closing_words_shown = false;
+    }
     Ok(())
 }
 
@@ -193,7 +197,14 @@ pub async fn after_carried_out_batch(
         let listed = Json::from(blocks.clone());
         let text = response_blocks_text(&listed).map_err(domain_error)?;
         events.emit(ProviderEvent::Talk { text, response_blocks: Some(blocks), response_id: None }).await?;
+        // Words on their own once the GM's decisions are done are the closing scene; words beside
+        // other calls describe those calls.
+        state.locals.closing_words_shown =
+            !state.locals.round_has_non_narrative_call && super::decisions::round_closes_the_response(state);
         return present(adapter, state, events, true).await;
+    }
+    if state.locals.round_has_non_narrative_call {
+        state.locals.closing_words_shown = false;
     }
     if !state.locals.round_has_non_narrative_call {
         return Ok(());
