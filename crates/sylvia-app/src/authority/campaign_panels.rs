@@ -189,6 +189,16 @@ fn project_control(
     actions_available: bool,
     control_scope: Option<&JsonMap>,
 ) -> Result<JsonMap, ActionError> {
+    // A message action runs nothing: the panels put its words in the player's message box.
+    if action.contains_key("say") && !action.contains_key("intent") {
+        let mut projected = action.clone();
+        projected.insert("available".into(), true.into());
+        projected.insert("actor_parameter".into(), Json::Null);
+        projected.insert("response_policy".into(), Json::Null);
+        projected.insert("checks_required".into(), false.into());
+        projected.insert("map_preview_enabled".into(), false.into());
+        return Ok(owned_payload(&Json::Object(projected))?);
+    }
     let intent = action.get("intent").unwrap_or(&Json::Null);
     let tools: Vec<&CatalogTool> =
         available_tools.iter().filter(|tool| same_value(&Json::from(tool.name.as_str()), intent)).collect();
