@@ -1989,10 +1989,13 @@ fn a_level_five_bard_regains_bardic_inspiration_on_a_short_rest() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_completed_long_rest_does_not_knock_out_the_bard_at_turn_end() {
     let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    rolls.extend(failed_save([2, 3, 4]));
+    let [cast, complete] = <[J; 2]>::try_from(whispers_cast()).unwrap();
     let result = play(json!({
-        "id": "rest-before-combat", "description": "Sleep, wake, then dodge in a fight.", "covers": [],
+        "id": "rest-before-combat", "description": "Sleep, wake, cast Dissonant Whispers and end the turn.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
-        "participants": [bard], "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "participants": [bard], "rolls": rolls,
         "steps": [
             {"kind": "gm_turn", "message": "I sleep at the inn.", "replies": [
                 tool("begin_srd_rest", json!({"target_state": "neri", "kind": "long", "activity": "sleep"})),
@@ -2003,20 +2006,24 @@ fn a_completed_long_rest_does_not_knock_out_the_bard_at_turn_end() {
                 {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
                 {"subject": "state", "path": [ENTITIES, "neri", "conditions"], "equals": []}
             ]},
-            {"kind": "gm_turn", "message": "I dodge the wolf.", "replies": [
+            {"kind": "gm_turn", "message": "I drive the wolf away with Dissonant Whispers.", "replies": [
                 wolf(),
                 tool("start_combat_encounter_entities", json!({
                     "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
                     "second_surprised": false, "tie_winner": "first",
                     "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
-                                                 body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
-                tool("take_dodge_action", json!({"actor": "neri"})),
+                                                 body("wolf-1", [10.0, 0.0, 0.0], "beast")])]})),
+                cast, complete,
+                retreat("begin_srd_reaction_retreat"),
+                wolf_moves_to(50.0),
+                retreat("finish_srd_reaction_retreat"),
                 tool("end_combat_turn", json!({})),
                 ends_the_fight(),
                 {"kind": "narration", "text": "The wolf retreats."}
             ], "expect": [
-                {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
-                {"subject": "state", "path": [ENTITIES, "neri", "conditions"], "equals": []}
+                {"subject": "tool_results", "path": [7, "result", "status"], "equals": "action_committed"},
+                {"subject": "state", "path": [ENTITIES, "neri", "conditions"], "equals": []},
+                {"subject": "state", "path": [ENTITIES, "neri", "timed_condition_unowned_unconscious"], "equals": false}
             ]}
         ]
     }));
