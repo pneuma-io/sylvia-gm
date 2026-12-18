@@ -297,6 +297,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
                         store,
                         &tool,
                         &parameters,
+                        false,
                         &snapshot,
                         &source,
                         &selection,

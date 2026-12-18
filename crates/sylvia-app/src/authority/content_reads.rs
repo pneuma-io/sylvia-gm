@@ -118,6 +118,21 @@ pub(super) fn catalog_on(
     include_character_updates: bool,
     include_unexposed: bool,
 ) -> StoreResult<Vec<CatalogTool>> {
+    catalog_where(store, campaign_id, include_character_updates, include_unexposed, |_, _| true)
+}
+
+/// The catalog's tools that `wanted` keeps, by lock entry and declaration: the same tools
+/// [`catalog_on`] lists, without materializing any other.
+pub(super) fn catalog_where(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    include_character_updates: bool,
+    include_unexposed: bool,
+    wanted: impl Fn(
+        &sylvia_domain::authority::PackageLockEntry,
+        &sylvia_domain::package_library::ToolDeclaration,
+    ) -> bool,
+) -> StoreResult<Vec<CatalogTool>> {
     let basis = store.package_catalog_basis(campaign_id)?;
     if basis.lifecycle != "active" {
         return Ok(Vec::new());
@@ -131,6 +146,9 @@ pub(super) fn catalog_on(
         .collect();
     let mut available = Vec::new();
     for (entry, declaration) in &basis.declarations {
+        if !wanted(entry, declaration) {
+            continue;
+        }
         let character_update = declaration.input_schema.contains_key("x-sylvia-gm-character-update");
         if character_update && !include_character_updates {
             continue;

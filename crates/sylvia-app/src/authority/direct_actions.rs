@@ -12,6 +12,7 @@ use super::actions::{execute_action_in_work, ActionError, ActionExecution, Execu
 use crate::common::{rejected, rejected_with};
 use crate::player_actions::{Confirmation, ResponsePolicy};
 use serde_json::json;
+use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -276,6 +277,7 @@ fn prepare(
             store,
             &control.tool,
             &shown_parameters,
+            true,
             &snapshot,
             &request.source,
             &request.selection,
@@ -359,14 +361,17 @@ pub(super) fn resolve_card_control(
     let Some(Json::Object(action)) = actions.get(index) else { return Err(unavailable()) };
     let Some(Json::Object(parameters)) = action.get("parameters") else { return Err(unavailable()) };
     let original = original.expect("a card came from a saved action");
-    let tools: Vec<super::content_reads::CatalogTool> =
-        super::content_reads::catalog_on(store, &snapshot.state.campaign_id, false, false)?
-            .into_iter()
-            .filter(|tool| {
-                same_value(&Json::from(tool.name.as_str()), action.get("tool").unwrap_or(&Json::Null))
-                    && tool.package_id == original.package_id
-            })
-            .collect();
+    let wanted_tool = action.get("tool").unwrap_or(&Json::Null);
+    let tools: Vec<super::content_reads::CatalogTool> = super::content_reads::catalog_where(
+        store,
+        &snapshot.state.campaign_id,
+        false,
+        false,
+        |entry, declaration| {
+            same_value(&Json::from(declaration.name.as_str()), wanted_tool)
+                && entry.package_id() == original.package_id
+        },
+    )?;
     let [tool] = <[_; 1]>::try_from(tools)
         .map_err(|_| rejected::<DomainError>("The saved card mechanic is currently unavailable"))?;
     let label = match action.get("label") {
@@ -482,14 +487,20 @@ pub(super) fn check_player_action(
     }
 }
 
-/// The current lock's player UI surfaces, projected with the lock's capabilities.
-fn player_surfaces(store: &AuthorityStore, campaign_id: &str) -> Result<Vec<JsonMap>, Failure> {
+/// The current lock's player UI surfaces, projected with the lock's capabilities, and kept for
+/// the exact lock ([`sylvia_store::tool_cache`]).
+fn player_surfaces(store: &AuthorityStore, campaign_id: &str) -> Result<Arc<Vec<JsonMap>>, Failure> {
     let lock = store.current_package_lock(campaign_id)?.package_lock;
+    if let Some(kept) = store.tool_cache().with(|cache| cache.kept_player_surfaces(&lock)) {
+        return Ok(kept);
+    }
     let capabilities: Vec<String> =
         lock.entries().iter().flat_map(|entry| entry.capabilities().iter().cloned()).collect();
     let (prompts, ui) = store.package_surfaces_for_current_lock(campaign_id)?;
     let surfaces = crate::package_library::project_surfaces(&prompts, &ui, &capabilities)?.ui_surfaces;
-    Ok(crate::launch_compatibility::player_ui_surfaces(&surfaces, &lock)?)
+    let surfaces = Arc::new(crate::launch_compatibility::player_ui_surfaces(&surfaces, &lock)?);
+    store.tool_cache().with(|cache| cache.keep_player_surfaces(lock, Arc::clone(&surfaces)));
+    Ok(surfaces)
 }
 
 /// The first mapping in a list whose `id` is `wanted`.
@@ -561,10 +572,13 @@ pub(super) fn resolve_panel_control(
     };
     let Some(Json::String(intent)) = action.get("intent") else { return Err(invalid()) };
     let named = |include_unexposed: bool| -> Result<Vec<super::content_reads::CatalogTool>, Failure> {
-        Ok(super::content_reads::catalog_on(store, campaign_id, false, include_unexposed)?
-            .into_iter()
-            .filter(|tool| tool.name == *intent)
-            .collect())
+        Ok(super::content_reads::catalog_where(
+            store,
+            campaign_id,
+            false,
+            include_unexposed,
+            |_, declaration| declaration.name == *intent,
+        )?)
     };
     // A rule the game can't use right now still binds the selection, so the refusal can name why.
     let (tool, callable_now) = match <[_; 1]>::try_from(named(false)?) {
@@ -751,11 +765,14 @@ fn not_callable_reason(
 }
 
 /// Display-only paths bound to the known geometry (a panel's segment preview), then the package's
-/// own preview; commitment keeps the full-scene parameters.
+/// own preview; commitment keeps the full-scene parameters. A panel's preview takes the parameters
+/// its selection binds on the known map: `parameters` when `known_map` says they are those, else
+/// the control resolved again.
 pub(super) fn player_action_preview(
     store: &AuthorityStore,
     tool: &super::content_reads::CatalogTool,
     parameters: &JsonMap,
+    known_map: bool,
     snapshot: &CampaignSnapshot,
     source: &Json,
     selection: &Json,
@@ -796,7 +813,7 @@ pub(super) fn player_action_preview(
     }
     let Some(previewer) = &tool.preview_player_action else { return Ok(None) };
     // A refusal, type, value or key error gives no preview.
-    let parameters = if panel {
+    let parameters = if panel && !known_map {
         match resolve_panel_control(store, snapshot, source, selection, true) {
             Ok(control) => control.parameters,
             Err(Failure::Domain(error))
@@ -1019,15 +1036,29 @@ fn check_one(
     )?;
     let mut presentation = JsonMap::new();
     if controls.map_preview.is_some() {
-        presentation =
-            player_action_preview(store, &control.tool, &shown_parameters, snapshot, source, selection)?
-                .unwrap_or_default();
+        presentation = player_action_preview(
+            store,
+            &control.tool,
+            &shown_parameters,
+            true,
+            snapshot,
+            source,
+            selection,
+        )?
+        .unwrap_or_default();
     }
     check_player_action(&control.tool, &control.parameters, &snapshot.state, true)?;
     if controls.map_preview.is_none() {
-        presentation =
-            player_action_preview(store, &control.tool, &shown_parameters, snapshot, source, selection)?
-                .unwrap_or_default();
+        presentation = player_action_preview(
+            store,
+            &control.tool,
+            &shown_parameters,
+            true,
+            snapshot,
+            source,
+            selection,
+        )?
+        .unwrap_or_default();
     }
     Ok(presentation)
 }

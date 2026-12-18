@@ -10,11 +10,14 @@
 //!
 //! The parsed tool declarations and manifests of the last 16 package identities read are kept
 //! the same way: an identity's stored rows never change, so a kept read is the one a fresh read
-//! would give.
+//! would give. So are the player UI surfaces of the last 16 exact package locks: they are worked
+//! out from the lock's packages and capabilities alone.
 
 use std::any::Any;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
+use sylvia_base::JsonMap;
+use sylvia_domain::authority::PackageLock;
 use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 
 /// A tool's exact identity.
@@ -39,6 +42,8 @@ pub struct ToolCacheInner {
     pub declarations: VecDeque<(PackageIdentity, Arc<Vec<Arc<ToolDeclaration>>>)>,
     /// Parsed manifests by package identity, oldest first.
     pub manifests: VecDeque<(PackageIdentity, Arc<PackageManifest>)>,
+    /// Each exact package lock's player UI surfaces, oldest first.
+    pub player_surfaces: VecDeque<(PackageLock, Arc<Vec<JsonMap>>)>,
 }
 
 /// The kept value for `identity`, if any.
@@ -65,6 +70,7 @@ impl std::fmt::Debug for ToolCacheInner {
             .field("runtime_payloads", &self.runtime_payloads.len())
             .field("declarations", &self.declarations.len())
             .field("manifests", &self.manifests.len())
+            .field("player_surfaces", &self.player_surfaces.len())
             .finish()
     }
 }
@@ -100,6 +106,21 @@ impl ToolCacheInner {
 
     pub fn keep_manifest(&mut self, identity: PackageIdentity, manifest: Arc<PackageManifest>) {
         keep(&mut self.manifests, identity, manifest);
+    }
+
+    pub fn kept_player_surfaces(&self, lock: &PackageLock) -> Option<Arc<Vec<JsonMap>>> {
+        self.player_surfaces.iter().find(|(known, _)| known == lock).map(|(_, surfaces)| Arc::clone(surfaces))
+    }
+
+    /// Keep one lock's player UI surfaces, dropping the oldest when `PACKAGE_READS_KEPT` are kept.
+    pub fn keep_player_surfaces(&mut self, lock: PackageLock, surfaces: Arc<Vec<JsonMap>>) {
+        if self.player_surfaces.iter().any(|(known, _)| *known == lock) {
+            return;
+        }
+        if self.player_surfaces.len() >= PACKAGE_READS_KEPT {
+            self.player_surfaces.pop_front();
+        }
+        self.player_surfaces.push_back((lock, surfaces));
     }
 }
 
