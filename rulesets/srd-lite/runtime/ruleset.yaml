@@ -45573,6 +45573,220 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
     - param_target_character_115ee703de5226a5
     - param_known_spell_effect_c456f907323fe8b9
+  qualify_srd_party_rest_member:
+    effects:
+    - set:
+        field: _rest_member_name
+        value: target_state.name
+    - set:
+        field: _rest_member_reason
+        value: null
+    - set:
+        field: _rest_member_reason
+        value: '''0 Hit Points'''
+      condition: target_state.hp < 1
+    - set:
+        field: _rest_member_reason
+        value: '''dead'''
+      condition: target_state.is_alive != true
+    - set:
+        field: _rest_member_character
+        value: target_state.creature_kind == 'character'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+  take_srd_party_rest:
+    description: Rest the party together in one action, outside combat. Name every resting party character
+      in members. A Short Rest is one hour of light activity; right after it each member may spend Hit
+      Dice with take_srd_short_rest_hit_die. A Long Rest is eight hours with six asleep; it restores Hit
+      Points, Hit Dice and class resources. Members who cannot rest now (dead or at 0 Hit Points) are left
+      out and named on the card. Use this instead of separate begin_srd_rest, advance_srd_lasting_time
+      and complete_srd_rest calls when the party rests together without interruption.
+    pre_conditions:
+    - condition: combat.encounter_active != true
+      error: Not during a fight.
+    effects:
+    - set:
+        field: _party_rest_members
+        value: []
+    - set:
+        field: _party_rest_characters
+        value: []
+    - set:
+        field: _party_rest_left_out
+        value: []
+    - set:
+        field: _party_rest_rows
+        value: []
+    - for_each:
+        collection: members
+        as: _party_rest_member
+        do:
+        - require:
+            condition: _party_rest_member not in _party_rest_members and _party_rest_member not in _party_rest_left_out
+            error: Name each resting party member once.
+        - call: qualify_srd_party_rest_member
+          params:
+            target_state: '{_party_rest_member}'
+          export_context:
+            _rest_member_name: _rest_member_name
+            _rest_member_reason: _rest_member_reason
+            _rest_member_character: _rest_member_character
+        - condition: _rest_member_reason == null
+          on_true:
+          - list_push:
+              list: _party_rest_members
+              value: _party_rest_member
+          - list_push:
+              list: _party_rest_characters
+              value: _party_rest_member
+            condition: _rest_member_character == true
+          on_false:
+          - list_push:
+              list: _party_rest_left_out
+              value: _party_rest_member
+          - list_push:
+              list: _party_rest_rows
+              value:
+                label: _rest_member_name
+                value: '''Not resting: '' + _rest_member_reason'
+    - require:
+        condition: len(_party_rest_members) > 0
+        error: No one in the party can rest now.
+    - set:
+        field: _party_rest_activity
+        value: '''light'''
+    - set:
+        field: _party_rest_activity
+        value: '''sleep'''
+      condition: kind == 'long'
+    - set:
+        field: _party_rest_rounds
+        value: 600
+    - set:
+        field: _party_rest_rounds
+        value: 4800
+      condition: kind == 'long'
+    - for_each:
+        collection: _party_rest_members
+        as: _party_rest_member
+        do:
+        - call: begin_srd_rest
+          params:
+            target_state: '{_party_rest_member}'
+            kind: '{kind}'
+            activity: '{_party_rest_activity}'
+            known_spell_effect: '{known_spell_effect}'
+    - call: advance_srd_lasting_time
+      params:
+        elapsed_rounds: '{_party_rest_rounds}'
+        known_spell_effect: '{known_spell_effect}'
+    - for_each:
+        collection: _party_rest_members
+        as: _party_rest_member
+        do:
+        - condition: _party_rest_member in _party_rest_characters
+          on_true:
+          - call: complete_srd_rest
+            params:
+              target_state: '{_party_rest_member}'
+              target_character: '{_party_rest_member}'
+              known_spell_effect: '{known_spell_effect}'
+            export_context:
+              _rest_hp_restored: _rest_hp_restored
+              _rest_resource_rows: _rest_resource_rows
+          on_false:
+          - call: complete_srd_rest
+            params:
+              target_state: '{_party_rest_member}'
+              known_spell_effect: '{known_spell_effect}'
+            export_context:
+              _rest_hp_restored: _rest_hp_restored
+          - set:
+              field: _rest_resource_rows
+              value: []
+        - call: qualify_srd_party_rest_member
+          params:
+            target_state: '{_party_rest_member}'
+          export_context:
+            _rest_member_name: _rest_member_name
+        - set:
+            field: _party_rest_row_value
+            value: ''''''
+        - set:
+            field: _party_rest_row_value
+            value: '''+'' + text(_rest_hp_restored) + '' HP'''
+          condition: _rest_hp_restored > 0
+        - for_each:
+            collection: _rest_resource_rows
+            as: _party_rest_recovered
+            do:
+            - set:
+                field: _party_rest_row_value
+                value: _party_rest_recovered.label
+              condition: _party_rest_row_value == ''
+            - set:
+                field: _party_rest_row_value
+                value: _party_rest_row_value + ' · ' + _party_rest_recovered.label
+              condition: _party_rest_row_value != '' and _party_rest_recovered.label not in _party_rest_row_value
+        - set:
+            field: _party_rest_row_value
+            value: '''Rested'''
+          condition: _party_rest_row_value == ''
+        - list_push:
+            list: _party_rest_rows
+            value:
+              label: _rest_member_name
+              value: _party_rest_row_value
+    - set:
+        field: _party_rest_title
+        value: '''Short rest'''
+    - set:
+        field: _party_rest_title
+        value: '''Long rest'''
+      condition: kind == 'long'
+    - set:
+        field: _party_rest_duration
+        value: '''1 hour'''
+    - set:
+        field: _party_rest_duration
+        value: '''8 hours'''
+      condition: kind == 'long'
+    - log:
+        message: The party rested together.
+    narrative:
+      on_success: The party's rest is complete and its recovery is applied.
+      on_failure: The party cannot rest now.
+    metadata:
+      category: resources
+      model_behavior: resolves_player_intent
+      player_controls:
+        confirmation: required
+        response: automatic
+      result_card:
+        version: 1
+        footprint: compact
+        title:
+          path: context._party_rest_title
+        summary:
+        - label: Time passed
+          value:
+            path: context._party_rest_duration
+        details_label: Party
+        details:
+          path: context._party_rest_rows
+    parameters:
+    - param_kind_d0dd2320d75b5500
+    - name: members
+      type: entity_id_list
+      resolve: entity_list
+      min_items: 1
+      max_items: 12
+      description: Every party character who rests, by entity ID.
+    - param_lasting_state_f791c68f01bb49c8
+    - param_known_spell_effect_c456f907323fe8b9
   offer_srd_superior_defense:
     effects:
     - set:
@@ -57463,7 +57677,9 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
     - param_known_spell_effect_c456f907323fe8b9
   help_srd_attack_action:
-    description: Spend the creature's Action to Help an ally's next attack against a nearby target.
+    description: Spend the creature's Action to Help an attack against an enemy within 5 feet of the
+      helper. Name ally_state to give the benefit to that ally's next attack; leave it out to give it to
+      the next attack roll against that enemy.
     pre_conditions:
     - condition: combat.turn_active == true
       error: Help requires this creature's active combat turn.
@@ -57505,7 +57721,7 @@ tools:
       params:
         helper_state: '{ally_state.help_source}'
         recipient_state: '{_ally_state_id}'
-      condition: ally_state.help_source != null
+      condition: ally_state != null and ally_state.help_source != null
     - call: spend_srd_action
       params:
         magic_action: false
@@ -57513,23 +57729,46 @@ tools:
         field: combat.action_taken
         value: '''help_attack'''
     - set:
-        field: ally_state.help_ability_skill
-        value: null
-    - set:
-        field: ally_state.help_ability_tool
-        value: null
-    - set:
-        field: ally_state.help_attack_target
-        value: _target_state_id
-    - set:
-        field: ally_state.help_source
-        value: _actor_state_id
-    - set:
-        field: actor_state.helped_ally_state_id
-        value: _ally_state_id
-    - set:
-        field: actor_state.help_mode
-        value: '''attack'''
+        field: _help_ally_name
+        value: '''whoever attacks it next'''
+    - condition: ally_state != null
+      on_true:
+      - set:
+          field: _help_ally_name
+          value: ally_state.name
+      - set:
+          field: ally_state.help_ability_skill
+          value: null
+      - set:
+          field: ally_state.help_ability_tool
+          value: null
+      - set:
+          field: ally_state.help_attack_target
+          value: _target_state_id
+      - set:
+          field: ally_state.help_source
+          value: _actor_state_id
+      - set:
+          field: actor_state.helped_ally_state_id
+          value: _ally_state_id
+      - set:
+          field: actor_state.help_mode
+          value: '''attack'''
+      on_false:
+      - call: install_srd_turn_effect
+        params:
+          caster_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+          lasting_state: state
+          spell: help
+          effect_label: Help
+          kind: next_attack_advantage
+          expiry_owner: caster
+          expiry_phase: start
+          magnitude: 0
+          dice_count: 0
+          damage_die: d4
+          damage_type: bludgeoning
     - set:
         field: time_stop_state.time_stop_source.spell_action_active
         value: false
@@ -57543,7 +57782,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     narrative:
-      template: '{actor.name} Helps {ally_state.name} attack {target_state.name}.'
+      template: '{actor.name} Helps {_help_ally_name} attack {target_state.name}.'
       result_fields:
         target: _target_state_id
       directives:
@@ -57565,7 +57804,7 @@ tools:
           optional: true
         - label: Ally
           value:
-            path: context.ally_state.name
+            path: context._help_ally_name
           optional: true
         - label: Against
           value:
@@ -57579,7 +57818,11 @@ tools:
     parameters:
     - param_actor_b9101c0b733d24e3
     - param_actor_state_2caa955d2fa500f3
-    - param_ally_state_7b09b09f619ccaab
+    - name: ally_state
+      required: false
+      resolve: entity
+      description: The ally whose next attack against the target gains Advantage. Leave it out to give
+        Advantage to the next attack roll against the target.
     - param_target_state_cb03a83d0b3e524f
     - name: target_distance
       type: number
@@ -59270,6 +59513,7 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: state
+        attacker_id: '{_actor_state_id}'
       export_context:
         _turn_effect_attack_advantage: _turn_effect_attack_advantage
     - set:
@@ -70858,6 +71102,7 @@ tools:
         - set:
             field: _consumed_attack_effect
             value: _attack_effect.kind == 'next_attack_advantage' and _attack_effect.target == _target_state_id
+              and not (_attack_effect.spell == 'help' and attacker_id != null and _attack_effect.caster == attacker_id)
         - set:
             field: _turn_effect_attack_advantage
             value: true
@@ -70875,6 +71120,10 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_a0a632fef1e150e2
+    - name: attacker_id
+      required: false
+      description: The attacking creature's entity ID. Help's Advantage serves the helper's allies, not
+        the helper.
   consume_srd_next_attack_disadvantage:
     effects:
     - set:
@@ -85698,6 +85947,7 @@ tools:
         params:
           target_state: '{_target_id}'
           lasting_state: state
+          attacker_id: '{_caster_state_id}'
         export_context:
           _turn_effect_attack_advantage: _turn_effect_attack_advantage
       - set:
@@ -87460,6 +87710,7 @@ tools:
         params:
           target_state: '{_target_id}'
           lasting_state: state
+          attacker_id: '{_caster_state_id}'
         export_context:
           _turn_effect_attack_advantage: _turn_effect_attack_advantage
       - set:
@@ -311824,6 +312075,7 @@ tools:
         params:
           target_state: '{_target_id}'
           lasting_state: state
+          attacker_id: '{_caster_state_id}'
         export_context:
           _turn_effect_attack_advantage: _turn_effect_attack_advantage
       - set:
@@ -373653,6 +373905,84 @@ tools:
     - param_medicine_modifier_89a6dbed198f0099
     - param_advantage_179f1d21dba1a0aa
     - param_disadvantage_fe58ae9892929990
+  use_srd_healers_kit:
+    description: Expend one use of a carried Healer's Kit (ten uses per kit) to stabilize a living creature
+      at 0 Hit Points within reach, with no Wisdom (Medicine) check. In combat this is the helper's Utilize
+      action on their own turn. Stabilization grants no Hit Points.
+    pre_conditions:
+    - condition: actor_state.is_alive == true and actor_state.hp > 0
+      error: A dead or unconscious creature cannot use a Healer's Kit.
+    - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
+        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
+        in actor_state.conditions)
+      error: A creature unable to take actions cannot use a Healer's Kit.
+    - condition: actor_state.inventory_quantities != null and actor_state.inventory_quantities.healers_kit
+        != null and actor_state.inventory_quantities.healers_kit >= 1
+      error: No Healer's Kit carried.
+    - condition: actor_state.healers_kit_uses == null or actor_state.healers_kit_uses >= 1
+      error: No uses left.
+    - condition: combat.encounter_active != true or (combat.turn_active == true and combat.active_actor
+        == _actor_state_id)
+      error: Not your turn.
+    - condition: combat.encounter_active != true or combat.action_available == true
+      error: Action used.
+    - condition: _actor_state_id != _target_state_id
+      error: A creature cannot stabilize itself.
+    - condition: target_state.is_alive == true and target_state.hp == 0 and target_state.stable == false
+      error: Only a dying creature at 0 Hit Points can be stabilized.
+    - condition: target_distance == null or target_distance <= 5
+      error: The creature must be within 5 feet.
+    effects:
+    - set:
+        field: actor_state.healers_kit_uses
+        value: 10 * actor_state.inventory_quantities.healers_kit
+      condition: actor_state.healers_kit_uses == null
+    - condition: combat.encounter_active == true
+      on_true:
+      - call: spend_srd_action
+        params:
+          magic_action: false
+          control_action_kind: utilize
+    - decrement:
+        field: actor_state.healers_kit_uses
+        amount: 1
+    - call: make_srd_creature_stable
+      params:
+        target: '{_target_state_id}'
+    - set:
+        field: _healers_kit_uses_left
+        value: actor_state.healers_kit_uses
+    - log:
+        message: One Healer's Kit use was spent and the creature is Stable.
+    narrative:
+      on_success: The creature is Stable at 0 Hit Points.
+      on_failure: The Healer's Kit cannot be used.
+    metadata:
+      category: recovery
+      costs_action: true
+      model_behavior: resolves_player_intent
+      result_card:
+        version: 1
+        footprint: compact
+        title: Healer's Kit
+        summary:
+        - label: Helper
+          value:
+            path: context.actor_state.name
+        - label: Patient
+          value:
+            path: context.target_state.name
+        - label: Outcome
+          value: Stable
+          emphasis: true
+        - label: Kit uses left
+          value:
+            path: context._healers_kit_uses_left
+    parameters:
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
+    - param_target_state_cb03a83d0b3e524f
+    - param_target_distance_f5cc225f2c0c2e8b
   move_srd_scene_creature_before_opportunity:
     description: Combat only. Move an admitted scene creature along a clear segment and consume actual
       route terrain cost.

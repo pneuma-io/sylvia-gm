@@ -59172,6 +59172,10 @@
             "actor_state": "actor",
             "destination": "aim_point"
           },
+          "cost": {
+            "economy": "movement",
+            "when": "own_turn"
+          },
           "id": "move-walk",
           "intent": "move_srd_scene_creature",
           "label": "Move",
@@ -59185,6 +59189,10 @@
           "bindings": {
             "actor_state": "actor",
             "destination": "aim_point"
+          },
+          "cost": {
+            "economy": "movement",
+            "when": "own_turn"
           },
           "id": "move-fly",
           "intent": "move_srd_scene_creature",
@@ -59200,6 +59208,10 @@
             "actor_state": "actor",
             "destination": "aim_point"
           },
+          "cost": {
+            "economy": "movement",
+            "when": "own_turn"
+          },
           "id": "move-climb",
           "intent": "move_srd_scene_creature",
           "label": "Climb",
@@ -59213,6 +59225,10 @@
           "bindings": {
             "actor_state": "actor",
             "destination": "aim_point"
+          },
+          "cost": {
+            "economy": "movement",
+            "when": "own_turn"
           },
           "id": "move-swim",
           "intent": "move_srd_scene_creature",
@@ -59441,12 +59457,114 @@
             "actor": "actor",
             "actor_state": "actor"
           },
+          "cost": {
+            "economy": "action",
+            "when": "own_turn"
+          },
           "id": "dash",
           "intent": "dash_combat_action",
           "label": "Dash",
           "params": {}
         },
         {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor"
+          },
+          "cost": {
+            "economy": "action",
+            "when": "own_turn"
+          },
+          "id": "dodge",
+          "intent": "take_dodge_action",
+          "label": "Dodge",
+          "params": {}
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor"
+          },
+          "cost": {
+            "economy": "action",
+            "when": "own_turn"
+          },
+          "id": "disengage",
+          "intent": "take_disengage_action",
+          "label": "Disengage",
+          "params": {}
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor",
+            "target_state": "target"
+          },
+          "cost": {
+            "economy": "action",
+            "when": "own_turn"
+          },
+          "id": "help",
+          "intent": "help_srd_attack_action",
+          "label": "Help",
+          "params": {},
+          "target_reference": "participant_ref"
+        },
+        {
+          "cost": {
+            "economy": "action",
+            "when": "own_turn"
+          },
+          "id": "hide",
+          "label": "Hide",
+          "say": "I take the Hide action."
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor",
+            "ally_state": "target"
+          },
+          "cost": {
+            "economy": "bonus_action",
+            "resource": "bardic_inspiration",
+            "when": "any"
+          },
+          "id": "bardic-inspiration",
+          "intent": "use_srd_bardic_inspiration",
+          "label": "Bardic Inspiration",
+          "params": {},
+          "say": "I give Bardic Inspiration to ",
+          "target_reference": "participant_ref"
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor",
+            "target_state": "target"
+          },
+          "cost": {
+            "economy": "action",
+            "item": "healers_kit",
+            "when": "any"
+          },
+          "id": "healers-kit",
+          "intent": "use_srd_healers_kit",
+          "label": "Healer's Kit",
+          "params": {},
+          "say": "I use my Healer's Kit on ",
+          "target_reference": "participant_ref"
+        },
+        {
+          "cost": {
+            "economy": "none",
+            "when": "own_turn"
+          },
           "id": "end-turn",
           "intent": "end_combat_turn",
           "label": "End combat turn",
@@ -59515,7 +59633,175 @@
       "title": "Combat map"
     },
     {
-      "actions": [],
+      "actions": [
+        {
+          "bindings": {
+            "actor": "actor"
+          },
+          "cost": {
+            "economy": "bonus_action",
+            "resource": "second_wind",
+            "when": "any"
+          },
+          "id": "second-wind",
+          "intent": "use_srd_second_wind",
+          "label": "Second Wind",
+          "params": {}
+        },
+        {
+          "bindings": {
+            "actor": "actor"
+          },
+          "cost": {
+            "economy": "none",
+            "resource": "action_surge",
+            "when": "own_turn"
+          },
+          "id": "action-surge",
+          "intent": "use_srd_action_surge",
+          "label": "Action Surge",
+          "params": {}
+        },
+        {
+          "bindings": {
+            "target_state": "actor"
+          },
+          "cost": {
+            "resource": "hit_die",
+            "when": "outside_combat"
+          },
+          "id": "spend-hit-die",
+          "intent": "take_srd_short_rest_hit_die",
+          "label": "Spend a Hit Die",
+          "params": {}
+        },
+        {
+          "bindings": {
+            "members": "party"
+          },
+          "cost": {
+            "when": "outside_combat"
+          },
+          "id": "short-rest",
+          "intent": "take_srd_party_rest",
+          "label": "Short Rest",
+          "params": {
+            "kind": "short"
+          }
+        },
+        {
+          "bindings": {
+            "members": "party"
+          },
+          "cost": {
+            "when": "outside_combat"
+          },
+          "id": "long-rest",
+          "intent": "take_srd_party_rest",
+          "label": "Long Rest",
+          "params": {
+            "kind": "long"
+          }
+        },
+        {
+          "cost": {
+            "resource": "rage"
+          },
+          "id": "rage",
+          "label": "Rage",
+          "say": "I use Rage."
+        },
+        {
+          "cost": {
+            "resource": "channel_divinity"
+          },
+          "id": "channel-divinity",
+          "label": "Channel Divinity",
+          "say": "I use Channel Divinity."
+        },
+        {
+          "cost": {
+            "resource": "arcane_recovery",
+            "when": "outside_combat"
+          },
+          "id": "arcane-recovery",
+          "label": "Arcane Recovery",
+          "say": "I use Arcane Recovery."
+        },
+        {
+          "cost": {
+            "resource": "wild_shape"
+          },
+          "id": "wild-shape",
+          "label": "Wild Shape",
+          "say": "I use Wild Shape to become "
+        },
+        {
+          "cost": {
+            "resource": "focus_point"
+          },
+          "id": "focus-point",
+          "label": "Focus Points",
+          "say": "I spend a Focus Point to "
+        },
+        {
+          "cost": {
+            "resource": "sorcery_point"
+          },
+          "id": "sorcery-point",
+          "label": "Sorcery Points",
+          "say": "I spend Sorcery Points to "
+        },
+        {
+          "cost": {
+            "resource": "indomitable"
+          },
+          "id": "indomitable",
+          "label": "Indomitable",
+          "say": "I use Indomitable to reroll the saving throw."
+        },
+        {
+          "bindings": {
+            "actor": "actor"
+          },
+          "cost": {
+            "economy": "bonus_action",
+            "resource": "wholeness_of_body",
+            "when": "any"
+          },
+          "id": "wholeness-of-body",
+          "intent": "use_monk_wholeness_of_body",
+          "label": "Wholeness of Body",
+          "params": {}
+        },
+        {
+          "cost": {
+            "class": "paladin"
+          },
+          "id": "lay-on-hands",
+          "label": "Lay on Hands",
+          "say": "I use Lay on Hands on "
+        },
+        {
+          "cost": {
+            "class": "sorcerer",
+            "economy": "bonus_action"
+          },
+          "id": "innate-sorcery",
+          "label": "Innate Sorcery",
+          "say": "I use Innate Sorcery."
+        },
+        {
+          "cost": {
+            "class": "rogue",
+            "economy": "bonus_action",
+            "when": "own_turn"
+          },
+          "id": "cunning-action",
+          "label": "Cunning Action",
+          "say": "I use Cunning Action to "
+        }
+      ],
       "allowed_placements": [
         "docked",
         "floating",

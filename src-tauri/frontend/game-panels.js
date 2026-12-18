@@ -1065,6 +1065,9 @@
   function panelActionBlockedReason(surface, action, partyActorId = null, pieceId = null) {
     const gate = panelGateReason();
     if (gate) return gate;
+    const costReason = () => panelActionCostReason(action, panelCostActorId(surface, partyActorId));
+    // A message action runs no rules: its declared cost alone says when it makes sense.
+    if (messageAction(action)) return costReason();
     if (action.available === false) {
       // The catalogue can withdraw an action while its exact selection still has a refusal.
       // Use that explanation for this revision, but never let a cached check re-enable it.
@@ -1072,7 +1075,7 @@
       if (check?.available === false && !check.pending && check.reason) {
         return panelPlayerReason(check.reason) || 'Not available right now.';
       }
-      return 'Not available right now.';
+      return costReason() || 'Not available right now.';
     }
     const bindings = action.bindings || {};
     if (
@@ -1126,9 +1129,110 @@
       if (!queueing && !check) return 'Checking whether this action is available…';
       if (!queueing && check?.pending) return panelPlayerReason(check.reason) || 'Checking…';
       if (check && !check.pending && check.available === false && !ahead)
-        return panelPlayerReason(check.reason) || 'Sylvia’s rules don’t allow this action now.';
+        return costReason() || panelPlayerReason(check.reason) || 'Sylvia’s rules don’t allow this action now.';
     }
     return '';
+  }
+  // An action that only offers the player words for the GM: it runs no rules of its own.
+  /** @param {JsonRecord | null | undefined} action */
+  function messageAction(action) {
+    return Boolean(action && typeof action.say === 'string' && !action.intent);
+  }
+  // The character a declared cost is read for: the map's acting creature, or the panel's character.
+  /** @param {JsonRecord} surface @param {string | null} partyActorId */
+  function panelCostActorId(surface, partyActorId) {
+    if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) {
+      const body = tacticalSelection(surface).actor;
+      return body ? tacticalActorId(surface, body) : null;
+    }
+    return partyActorId || null;
+  }
+  /**
+   * Why the action's declared cost rules it out now, in the player's words, or ''. The cost only
+   * words a refusal the rules make; it turns off nothing by itself, except a message action.
+   * @param {JsonRecord} action @param {string | null} actorId
+   */
+  function panelActionCostReason(action, actorId) {
+    const cost = action.cost;
+    if (!cost || typeof cost !== 'object') return '';
+    const combat =
+      state.panelProjection?.surfaces?.find((/** @type {JsonRecord} */ item) => item.renderer === 'encounter')?.data
+        ?.combat || {};
+    const fighting = combat.encounter_active === true;
+    const when = cost.when || 'any';
+    if (when === 'outside_combat' && fighting) return 'Not during a fight.';
+    if ((when === 'own_turn' || when === 'in_combat') && !fighting) return 'Only in a fight.';
+    const entity = actorId ? projectedActorEntity(actorId) : {};
+    const uses = cost.resource ? entity.resources?.[cost.resource] : null;
+    if (Number.isFinite(uses) && uses <= 0) return 'No uses left.';
+    if (cost.item && actorId) {
+      const carried = entity.inventory_quantities?.[cost.item];
+      if (!(Number.isFinite(carried) && carried >= 1))
+        return `No ${action.label || panelIdentifierLabel(cost.item)} carried.`;
+      if (entity[`${cost.item}_uses`] === 0) return 'No uses left.';
+    }
+    const economy = cost.economy || 'none';
+    if (fighting && actorId && (when === 'own_turn' || ['action', 'bonus_action', 'movement'].includes(economy))) {
+      if (!(combat.turn_active && combat.active_actor === actorId)) return 'Not your turn.';
+      if (economy === 'action' && combat.action_available === false) return 'Action used.';
+      if (economy === 'bonus_action' && entity.bonus_action_available === false) return 'Bonus action used.';
+      if (economy === 'movement' && Number.isFinite(combat.movement_remaining) && combat.movement_remaining <= 0)
+        return 'No movement left.';
+    }
+    if (fighting && actorId && economy === 'reaction' && entity.reaction_available === false) return 'Reaction used.';
+    return '';
+  }
+  /**
+   * Why a feature tile on a character's sheet can't start its action for that character now, or ''.
+   * The tile names its character, so this reads the cost for them, not for the map's selection.
+   * @param {JsonRecord} action @param {string} actorId
+   */
+  function panelFeatureReason(action, actorId) {
+    const gate = panelGateReason();
+    if (gate) return gate;
+    if (!playerControlsActor(actorId)) return 'You don’t control this character.';
+    const cost = panelActionCostReason(action, actorId);
+    if (cost) return cost;
+    if (!messageAction(action) && action.available === false) return 'Not available right now.';
+    return '';
+  }
+  /**
+   * Ready a map action for one map body, as choosing it on the map would: that body acts and the
+   * action waits for its target there.
+   * @param {JsonRecord} surface @param {string | null} bodyId @param {string} actionId
+   * @param {{ castChoice?: JsonRecord }} [extra]
+   */
+  function readyMapAction(surface, bodyId, actionId, extra = {}) {
+    const view = (state.tacticalViews[surface.id] ||= {
+      zoom: 1,
+      scrollLeft: 0,
+      scrollTop: 0,
+      coverInfo: false,
+      selectedGeometry: null,
+      initialFocus: true,
+    });
+    Object.assign(tacticalSelection(surface), tacticalActorChoice(surface, bodyId));
+    gamePanels().choose(surface.id, tacticalActorChoice(surface, bodyId));
+    view.previewActionId = actionId;
+    if (extra.castChoice) view.castChoice = extra.castChoice;
+  }
+  /**
+   * Put a message action's words in the player's message box for the GM, without sending it.
+   * @param {string} text
+   */
+  function sayToGm(text) {
+    const input = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('player-input'));
+    const activity = selectedActivity();
+    if (!input || input.disabled) {
+      selectedStatus(activity, 'Open the play chat to tell the GM.', 'panels');
+      return;
+    }
+    const current = input.value.replace(/\s+$/, '');
+    input.value = current ? `${current} ${text}` : text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    selectedStatus(activity, 'Added to your message for the GM. Finish it and send when ready.', 'panels');
   }
   /**
    * @param {JsonRecord} surface @param {JsonRecord} action
@@ -1451,6 +1555,13 @@
         button.disabled = Boolean(reason);
         button.title = reason;
         button.setAttribute('aria-description', reason);
+        // A feature button says why in words on the button itself.
+        const why = button.querySelector?.('[data-action-why]');
+        if (why) {
+          why.textContent = reason || /** @type {HTMLElement} */ (why).dataset.actionWhy || '';
+          button.classList.toggle('is-off', Boolean(reason));
+          return;
+        }
         const strip = button.closest('.map-commit-strip');
         if (strip) showStripReason(strip, stripReason(surface, action));
         // Show only a current owner-derived price; keep native no-confirmation policy unchanged.
@@ -1729,6 +1840,19 @@
       `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" title="${escapeHtml(mapActionLabel(surface, action))}">` +
       `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(action.id === 'end-turn' ? 'End turn' : action.label || action.id)}</span>` +
       `<span class="visually-hidden">${escapeHtml(mapActionLabel(surface, action))}</span></button>`;
+    // A message action (Hide) puts its words in the message box for the GM rather than running rules.
+    const sayButton = (/** @type {JsonRecord} */ action) => {
+      const reason = panelActionBlockedReason(surface, action);
+      const label = `${action.label || action.id}: tell the GM`;
+      return (
+        `<button type="button" class="map-action-choice map-action-say" data-say-action="${escapeHtml(action.id)}" ` +
+        `data-say-surface="${escapeHtml(surface.id)}" title="${escapeHtml(reason || label)}" ` +
+        (reason ? `disabled aria-description="${escapeHtml(reason)}" ` : '') +
+        `>${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(action.label || action.id)}</span>` +
+        `<span class="visually-hidden">${escapeHtml(label)}</span></button>`
+      );
+    };
+    const sayActions = (surface.actions || []).filter(messageAction);
     const groups = [
       ['self', 'Self'],
       ['move', 'Move'],
@@ -1742,16 +1866,18 @@
         selected.actions.filter(
           (/** @type {JsonRecord} */ action) => mapActionGroup(action) === id && !castTemplate(action),
         ),
+        id === 'self' ? sayActions : [],
       ])
-      .filter(([, , actions]) => actions.length);
+      .filter(([, , actions, said]) => actions.length || said.length);
     return (
       `<div class="map-action-palette" aria-label="Choose an action">` +
       groups
         .map(
-          ([id, label, actions]) =>
+          ([id, label, actions, said]) =>
             `<div class="map-action-group" role="group" aria-label="${label} actions" data-action-group="${id}">` +
             `<span class="map-action-group-label" aria-hidden="true">${label}</span><div class="map-action-group-buttons">` +
             actions.map(single).join('') +
+            said.map(sayButton).join('') +
             '</div></div>',
         )
         .join('') +
@@ -2829,6 +2955,48 @@
         input.setSelectionRange(input.value.length, input.value.length);
       });
     });
+    // A message action fills the player's message box; it never sends anything by itself.
+    container.querySelectorAll('[data-say-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const surface = projection?.surfaces.find(
+          (/** @type {JsonRecord} */ item) => item.id === button.dataset.saySurface,
+        );
+        const action = surface?.actions?.find((/** @type {JsonRecord} */ item) => item.id === button.dataset.sayAction);
+        if (!surface || typeof action?.say !== 'string') return;
+        const actorId = button.dataset.sayActor;
+        const reason = actorId ? panelFeatureReason(action, actorId) : panelActionBlockedReason(surface, action);
+        if (reason) {
+          selectedStatus(selectedActivity(), reason, 'panels');
+          return;
+        }
+        sayToGm(action.say);
+      });
+    });
+    // A feature tile whose action needs a target readies it on the map for its character.
+    container.querySelectorAll('[data-ready-map-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const surface = projection?.surfaces.find(
+          (/** @type {JsonRecord} */ item) => item.id === button.dataset.readyMap,
+        );
+        const action = surface?.actions?.find(
+          (/** @type {JsonRecord} */ item) => item.id === button.dataset.readyMapAction,
+        );
+        const actorId = button.dataset.readyActor || '';
+        const reason = surface && action ? panelFeatureReason(action, actorId) : 'This action is no longer offered.';
+        if (reason || !surface || !action) {
+          selectedStatus(selectedActivity(), reason, 'panels');
+          return;
+        }
+        readyMapAction(surface, mapBodyForActor(actorId)?.id || null, action.id);
+        void gamePanels().reveal(surface.id);
+        renderRulesetPanelProjection(projection);
+        document
+          .querySelector(
+            `[data-panel-id="${CSS.escape(surface.id)}"] [data-tactical-action="${CSS.escape(action.id)}"]`,
+          )
+          ?.focus({ preventScroll: true });
+      });
+    });
     container.querySelectorAll('[data-operator-pick]').forEach((button) => {
       button.addEventListener('click', () => {
         const surfaceId = button.closest('[data-panel-id]')?.dataset.panelId;
@@ -3133,11 +3301,13 @@
     mapLegendMarkup,
     mapStatusMarkup,
     mapTokenDecorations,
+    messageAction,
     panelActionAvailable,
     panelActionBlockedReason,
     panelActionCost,
     panelActionCheckKey,
     panelActionState,
+    panelFeatureReason,
     panelGateReason,
     panelStatus,
     queuedSpendReason,

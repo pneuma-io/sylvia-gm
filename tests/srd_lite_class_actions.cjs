@@ -1,0 +1,496 @@
+// Class features, standard actions, rests and the Healer's Kit from the panels in real SRD Lite
+// play: real rendered UI, the Rust host and owner, and a stand-in model whose call markers make the
+// GM start fights and end the wolf's turns. The browser session
+// crates/sylvia-compare/browser/srd-lite-class-actions.session.json starts two ready campaigns and
+// names them here: The Cartographer's Wake (a fighter, a rogue and a cleric) and Rift Awakening
+// (Neri Vale, a bard, with a fighter and a cleric).
+//
+// Each control is clicked as a player would, and each one that can't be used now is shown off with
+// its reason in words: a used-up Second Wind, a spent Bonus Action or Action, a rest in a fight,
+// Cunning Action outside one, a Healer's Kit on a creature that isn't dying.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
+const wakeId = process.env.SYLVIA_TEST_WAKE_CAMPAIGN_ID;
+const riftId = process.env.SYLVIA_TEST_RIFT_CAMPAIGN_ID;
+const shots = process.env.SYLVIA_WEBUI_QA_OUTPUT;
+const WOLF = 'rift-wolf';
+
+const wolfMarker =
+  '[call:prepare_srd_creature ' +
+  JSON.stringify({
+    creature_id: WOLF,
+    name: 'Rift Wolf',
+    source: 'A test wolf for the class actions journey.',
+    armor_class: 11,
+    hit_points: 40,
+    speed: 40,
+    initiative_modifier: -5,
+    size_rank: 2,
+    strength_score: 12,
+    dexterity_score: 1,
+    constitution_score: 12,
+    intelligence_score: 3,
+    wisdom_score: 12,
+    charisma_score: 6,
+  }) +
+  ']';
+/** @param {string} id @param {string} label @param {number[]} position */
+const body = (id, label, position) => ({
+  id,
+  map_id: 'clearing',
+  position,
+  footprint: { kind: 'box', half_extents: [0.4, 0.4] },
+  height: 6,
+  facing: [1, 0],
+  active: true,
+  movement: 'blocking',
+  visibility: 'opaque',
+  metadata: {
+    participant_ref: id,
+    plane: 'material',
+    lighting: 'bright',
+    creature_type: id === WOLF ? 'beast' : 'humanoid',
+    player: { label, kind: 'creature' },
+  },
+});
+const scene = (/** @type {object[]} */ entities) => [
+  {
+    format: 1,
+    map: {
+      id: 'clearing',
+      revision: 1,
+      bounds: { min: [-20, -20, 0], max: [30, 30, 20] },
+      grid: { cell_size: 5, unit: 'ft', origin: [-20, -20] },
+      layers: [{ id: 'ground', min_elevation: 0, max_elevation: 20 }],
+    },
+    entities,
+    geometry: [],
+    zones: [],
+    terrain: [],
+  },
+];
+const endTurnMarker = '[call:end_combat_turn {}]';
+
+/** @param {import('playwright').Page} page @param {string} method @param {object} params */
+async function command(page, method, params) {
+  return page.evaluate(
+    async ({ method, params }) => {
+      const response = await fetch('/api/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Sylvia-WebUI': '1' },
+        body: JSON.stringify({ id: `journey-${Date.now()}`, method, params }),
+      });
+      return response.json();
+    },
+    { method, params },
+  );
+}
+
+/** The campaign's panels now. @param {import('playwright').Page} page @param {string} campaignId */
+async function panels(page, campaignId) {
+  return (await command(page, 'campaign_panels', { campaign_id: campaignId })).result;
+}
+
+/** @param {any} projection */
+function combatOf(projection) {
+  return (projection?.surfaces || []).find((surface) => surface.renderer === 'encounter')?.data?.combat || {};
+}
+
+/** @param {any} projection @param {string} id */
+function entityOf(projection, id) {
+  return (projection?.surfaces || []).find((surface) => surface.id === 'dnd-character')?.data?.entities?.[id] || {};
+}
+
+/** The player characters by class: the first class each one lists. @param {any} projection */
+function charactersByClass(projection) {
+  const character = projection.surfaces.find((surface) => surface.id === 'dnd-character');
+  /** @type {Record<string, string>} */
+  const found = {};
+  for (const participant of character.data.participants || []) {
+    const classes = participant.data?.classes || [];
+    const id = classes[0]?.id || participant.data?.class_id;
+    if (id && !found[id]) found[id] = participant.id;
+  }
+  return found;
+}
+
+/** Waits until `check` holds for the campaign's panels. */
+async function untilPanels(
+  /** @type {import('playwright').Page} */ page,
+  /** @type {string} */ campaignId,
+  /** @type {(projection: any) => boolean} */ check,
+  /** @type {string} */ what,
+) {
+  for (let tries = 0; tries < 120; tries += 1) {
+    const projection = await panels(page, campaignId);
+    if (check(projection)) return projection;
+    await page.waitForTimeout(1000);
+  }
+  assert.fail(`never: ${what}`);
+}
+
+/** @param {import('playwright').Page} page @param {string} text */
+async function say(page, text) {
+  await page.waitForFunction(() => !document.getElementById('player-input').disabled);
+  await page.locator('#player-input').fill(text);
+  const done = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/command' &&
+      response.request().postDataJSON()?.method === 'submit_session_input',
+    { timeout: 120000 },
+  );
+  await page.locator('#send-btn').click();
+  const answer = await (await done).json();
+  assert.equal(answer.ok, true, JSON.stringify(answer).slice(0, 600));
+  await settled(page);
+}
+
+// The reply has ended and the page has drawn the panels it reads afterwards.
+/** @param {import('playwright').Page} page */
+async function settled(page) {
+  await page.waitForFunction(() => !document.getElementById('player-input').disabled, null, { timeout: 60000 });
+  await page.waitForTimeout(1500);
+}
+
+/** @param {import('playwright').Page} page @param {string} name */
+async function shot(page, name) {
+  if (!shots) return;
+  fs.mkdirSync(shots, { recursive: true });
+  await page.screenshot({ path: path.join(shots, `${name}.png`) });
+}
+
+/** Confirms the action if Sylvia asks, then runs the queued step if one waits. @param {import('playwright').Page} page */
+async function confirmAndRun(page) {
+  const dialog = page.locator('dialog.player-action-dialog');
+  if (
+    await dialog
+      .waitFor({ state: 'visible', timeout: 4000 })
+      .then(() => true)
+      .catch(() => false)
+  )
+    await dialog.locator('button[value="confirm"]').click();
+  const ready = await page
+    .waitForFunction(
+      () => {
+        const button = document.querySelector('[data-sequence-execute]');
+        return button && !button.disabled;
+      },
+      null,
+      { timeout: 6000 },
+    )
+    .then(() => true)
+    .catch(() => false);
+  if (ready) await page.locator('[data-sequence-execute]').click();
+}
+
+/** Opens a ready campaign in the Balanced view. @param {import('playwright').Page} page @param {string} campaignId */
+async function open(page, campaignId) {
+  await page.goto(origin + '/app.html');
+  await page.locator('#home-view').waitFor({ state: 'visible' });
+  await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
+  await page.locator('#home-tutorial').waitFor({ state: 'hidden' });
+  await page.locator(`#home-recent [data-home-campaign-id="${campaignId}"]`).click();
+  await page.locator('#home-view').waitFor({ state: 'hidden' });
+  await page.locator('#player-input').waitFor({ state: 'visible' });
+  await page.locator('[data-view-mode="balanced"]').click();
+  await settled(page);
+}
+
+/** Shows one character on the Character panel, chosen from the party panel. */
+async function inspect(/** @type {import('playwright').Page} */ page, /** @type {string} */ id) {
+  await page.locator(`[data-party-select-actor="${id}"]`).first().click();
+  await page.locator(`.ruleset-character-panel [data-character-details="${id}"]`).waitFor({ state: 'visible' });
+}
+
+/** The Character panel's button for a feature, by its action. @param {import('playwright').Page} page @param {string} id */
+function feature(page, id) {
+  return page.locator(
+    `.ruleset-character-panel :is([data-panel-action-id="${id}"], [data-say-action="${id}"], [data-ready-map-action="${id}"])`,
+  );
+}
+
+/** A feature button is off, with this reason on the button in words. */
+async function offWith(
+  /** @type {import('playwright').Page} */ page,
+  /** @type {string} */ id,
+  /** @type {RegExp} */ reason,
+) {
+  const button = feature(page, id).first();
+  await page.waitForFunction(
+    (selector) => {
+      const element = document.querySelector(selector);
+      return element && element.disabled && element.querySelector('[data-action-why]')?.textContent;
+    },
+    `.ruleset-character-panel :is([data-panel-action-id="${id}"], [data-say-action="${id}"], [data-ready-map-action="${id}"])`,
+    { timeout: 30000 },
+  );
+  assert.match(await button.locator('[data-action-why]').innerText(), reason);
+}
+
+/** The message box gets these words for the GM, unsent; then it is cleared. */
+async function composed(/** @type {import('playwright').Page} */ page, /** @type {string} */ words) {
+  await page.waitForFunction((words) => document.getElementById('player-input').value.includes(words), words);
+  await page.locator('#player-input').fill('');
+}
+
+/** It's this character's turn: the wolf's turns are ended by the GM. */
+async function turnOf(
+  /** @type {import('playwright').Page} */ page,
+  /** @type {string} */ campaignId,
+  /** @type {string} */ id,
+) {
+  for (let tries = 0; tries < 6; tries += 1) {
+    const combat = combatOf(await panels(page, campaignId));
+    assert.ok(combat.encounter_active, 'the fight is on');
+    if ((combat.current_actor || combat.active_actor) === id) return;
+    await say(page, `The wolf circles. ${endTurnMarker}`);
+  }
+  assert.fail(`${id} never got the turn`);
+}
+
+/** Readies a map action from the map's action bar and queues it, with a target when one is given. */
+async function mapAction(
+  /** @type {import('playwright').Page} */ page,
+  /** @type {string} */ actionId,
+  /** @type {string | null} */ target,
+) {
+  const map = page.locator('.ruleset-map-panel');
+  await map.locator(`[data-tactical-action="${actionId}"]`).first().click();
+  if (target) await map.locator(`[data-tactical-entity="${target}"]`).click();
+}
+
+/** The map's commit button turns on, is clicked, and the step runs. @param {import('playwright').Page} page */
+async function commitMapAction(page) {
+  await page.waitForFunction(() => {
+    const button = document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
+    return button && !button.disabled;
+  });
+  await page.locator('.ruleset-map-panel .map-commit-strip [data-panel-action-id]').click();
+  await confirmAndRun(page);
+}
+
+/** The map's commit button stays off and says why. @param {import('playwright').Page} page @param {RegExp} reason */
+async function commitRefused(page, reason) {
+  await page.waitForFunction(
+    () => {
+      const button = document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
+      return button && button.disabled && button.getAttribute('aria-description');
+    },
+    null,
+    { timeout: 30000 },
+  );
+  assert.match(
+    await page.locator('.ruleset-map-panel .map-commit-strip [data-panel-action-id]').getAttribute('aria-description'),
+    reason,
+  );
+}
+
+async function launch() {
+  return chromium.launch({
+    headless: true,
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
+  });
+}
+
+test("a fighter's, a rogue's and a cleric's features, the rests and the standard actions", async () => {
+  const browser = await launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1032 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await open(page, wakeId);
+    const start = await panels(page, wakeId);
+    const party = charactersByClass(start);
+    const { fighter, rogue, cleric } = party;
+    assert.ok(fighter && rogue && cleric, `the party: ${JSON.stringify(party)}`);
+    const secondWind = async () => entityOf(await panels(page, wakeId), fighter).resources?.second_wind;
+
+    // Second Wind from its tile, twice; then the tile is off: no uses left.
+    await inspect(page, fighter);
+    const uses = await secondWind();
+    assert.equal(uses, 2, 'a level-2 fighter has two uses of Second Wind');
+    await shot(page, 'wake-1-fighter-sheet');
+    await feature(page, 'second-wind').click();
+    await confirmAndRun(page);
+    await untilPanels(page, wakeId, (p) => entityOf(p, fighter).resources?.second_wind === 1, 'Second Wind used once');
+    await settled(page);
+    await feature(page, 'second-wind').click();
+    await confirmAndRun(page);
+    await untilPanels(page, wakeId, (p) => entityOf(p, fighter).resources?.second_wind === 0, 'Second Wind used twice');
+    await settled(page);
+    await offWith(page, 'second-wind', /No uses left/);
+    // Action Surge needs a turn in a fight.
+    await offWith(page, 'action-surge', /Only in a fight/);
+    await shot(page, 'wake-2-second-wind-spent');
+
+    // A Short Rest brings one use back, for the whole party in one step.
+    await feature(page, 'short-rest').click();
+    await confirmAndRun(page);
+    await untilPanels(page, wakeId, (p) => entityOf(p, fighter).resources?.second_wind === 1, 'the Short Rest');
+    await settled(page);
+    await page.getByText('Short rest', { exact: false }).first().waitFor({ state: 'visible' });
+    await shot(page, 'wake-3-short-rest');
+
+    // The rogue's Cunning Action is a turn's Bonus Action: off outside a fight, with the reason.
+    await inspect(page, rogue);
+    await offWith(page, 'cunning-action', /Only in a fight/);
+    await shot(page, 'wake-4-rogue-cunning-action-off');
+
+    // The cleric's Channel Divinity has no rules of its own here: the tile puts the words in the message box.
+    await inspect(page, cleric);
+    await feature(page, 'channel-divinity').click();
+    await composed(page, 'I use Channel Divinity.');
+
+    // A Long Rest brings both uses back.
+    await inspect(page, fighter);
+    await feature(page, 'long-rest').click();
+    await confirmAndRun(page);
+    await untilPanels(page, wakeId, (p) => entityOf(p, fighter).resources?.second_wind === 2, 'the Long Rest');
+    await settled(page);
+
+    // A fight: the fighter beside the wolf.
+    const fight =
+      '[call:start_combat_encounter_entities ' +
+      JSON.stringify({
+        first_actor: fighter,
+        second_actor: WOLF,
+        first_surprised: false,
+        second_surprised: false,
+        tie_winner: 'first',
+        combat_scenes: scene([body(fighter, 'Fighter', [0, 0, 0]), body(WOLF, 'Rift Wolf', [5, 0, 0])]),
+      }) +
+      ']';
+    await say(page, `The wolf bursts out of the brush. ${wolfMarker} ${fight}`);
+    await turnOf(page, wakeId, fighter);
+    await inspect(page, fighter);
+    await shot(page, 'wake-5-fighter-turn');
+
+    // No rest in a fight.
+    await offWith(page, 'long-rest', /Not during a fight/);
+    await offWith(page, 'short-rest', /Not during a fight/);
+
+    // Hide asks the GM: the words go in the message box.
+    await page.locator('.ruleset-map-panel [data-say-action="hide"]').click();
+    await composed(page, 'I take the Hide action.');
+
+    // Second Wind as the Bonus Action; then the tile is off: the Bonus Action is spent.
+    await feature(page, 'second-wind').click();
+    await confirmAndRun(page);
+    await untilPanels(
+      page,
+      wakeId,
+      (p) => entityOf(p, fighter).resources?.second_wind === 1,
+      'Second Wind in the fight',
+    );
+    await settled(page);
+    await offWith(page, 'second-wind', /Bonus action used/);
+
+    // Dodge spends the Action; Disengage then can't be committed, and says why.
+    await mapAction(page, 'dodge', null);
+    await commitMapAction(page);
+    await untilPanels(page, wakeId, (p) => combatOf(p).action_available === false, 'the Dodge');
+    await settled(page);
+    await mapAction(page, 'disengage', null);
+    await commitRefused(page, /action/i);
+    await shot(page, 'wake-6-action-spent');
+
+    // Action Surge gives another Action; Disengage goes through.
+    await feature(page, 'action-surge').click();
+    await confirmAndRun(page);
+    await untilPanels(page, wakeId, (p) => combatOf(p).action_available === true, 'the Action Surge');
+    await settled(page);
+    await mapAction(page, 'disengage', null);
+    await commitMapAction(page);
+    await untilPanels(page, wakeId, (p) => combatOf(p).action_available === false, 'the Disengage');
+    await settled(page);
+    await shot(page, 'wake-7-surge-and-disengage');
+
+    // The Healer's Kit readies on the map; the wolf isn't dying, so the commit says why.
+    await turnOf(page, wakeId, fighter);
+    await say(page, `I end my turn. ${endTurnMarker}`);
+    await turnOf(page, wakeId, fighter);
+    await inspect(page, fighter);
+    await feature(page, 'healers-kit').click();
+    await page.locator(`.ruleset-map-panel [data-tactical-entity="${WOLF}"]`).click();
+    await commitRefused(page, /dying/i);
+    await shot(page, 'wake-8-healers-kit-refused');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a bard's Bardic Inspiration on an ally, and Help against the wolf", async () => {
+  const browser = await launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1032 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await open(page, riftId);
+    const start = await panels(page, riftId);
+    const { bard, fighter } = charactersByClass(start);
+    assert.ok(bard && fighter, 'the Rift party has a bard and a fighter');
+    const inspiration = async () => entityOf(await panels(page, riftId), bard).resources?.bardic_inspiration;
+
+    // Outside a fight the tile puts the words in the message box.
+    await inspect(page, bard);
+    await feature(page, 'bardic-inspiration').click();
+    await composed(page, 'I give Bardic Inspiration to ');
+
+    const fight =
+      '[call:start_combat_encounter_entities ' +
+      JSON.stringify({
+        first_actor: bard,
+        second_actor: WOLF,
+        first_surprised: false,
+        second_surprised: false,
+        tie_winner: 'first',
+        combat_scenes: scene([
+          body(bard, 'Neri Vale', [0, 0, 0]),
+          body(fighter, 'Fighter', [0, 5, 0]),
+          body(WOLF, 'Rift Wolf', [5, 0, 0]),
+        ]),
+      }) +
+      ']';
+    await say(page, `The wolf steps out of the rift. ${wolfMarker} ${fight}`);
+    await turnOf(page, riftId, bard);
+    await inspect(page, bard);
+    const before = await inspiration();
+
+    // In the fight the tile readies the feature on the map; the fighter is chosen there.
+    await feature(page, 'bardic-inspiration').click();
+    await page.locator(`.ruleset-map-panel [data-tactical-entity="${fighter}"]`).click();
+    await shot(page, 'rift-1-inspiration-ready');
+    await commitMapAction(page);
+    await untilPanels(
+      page,
+      riftId,
+      (p) => entityOf(p, bard).resources?.bardic_inspiration === before - 1,
+      'the inspiration',
+    );
+    await settled(page);
+    await offWith(page, 'bardic-inspiration', /Bonus action used/);
+    await shot(page, 'rift-2-bonus-action-spent');
+
+    // Help against the wolf, no ally named: the Action is spent.
+    await mapAction(page, 'help', WOLF);
+    await commitMapAction(page);
+    await untilPanels(page, riftId, (p) => combatOf(p).action_available === false, 'the Help');
+    await settled(page);
+    await mapAction(page, 'help', WOLF);
+    await commitRefused(page, /action/i);
+    await shot(page, 'rift-3-help-given');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

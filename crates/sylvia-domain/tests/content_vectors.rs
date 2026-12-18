@@ -132,23 +132,23 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "d009147a9112b331943b75e0b0861aae0c87a6681b73dc887ae4db76e1781ada",
-            "VD12, VD13: spell, slot, recipients and direction on a coordinate map (#607, #1089)",
+            "44f2006e037fe53ac2a836383377d53bdee0b2da2eaf896bbed0cabab970464f",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message",
         ),
         (
             "package_draft_record",
-            "4b7f864e64d5b6ad133f4d82b4e6b2a68720b1792a214effe15aea6909a2d842",
-            "VD12, VD13: spell, slot, recipients and direction on a coordinate map (#607, #1089)",
+            "b4bc3f1030009f3eddd70d66bc6555799b048e2dfe4e27fffe68049d58e7d6e9",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message",
         ),
         (
             "panel_declaration",
-            "4ed118fa2d3988c85abe394d0b10a4e1f97f6c825fc5a0a7a58325b47114d28e",
-            "VD12, VD13: spell, slot, recipients and direction on a coordinate map (#607, #1089)",
+            "7ab5df3fd1e7159734b60ac04bad1bf0b0d44e79ab765564530f4aa66402475a",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message",
         ),
         (
             "ruleset_source",
-            "b8cfe08599a8df5389c94bc8f36c84db1b034732822182f25116f8fdac9aec73",
-            "VD12, VD13: spell, slot, recipients and direction on a coordinate map (#607, #1089)",
+            "dff616c3d9b5c642144d01aa960dc3649ce5c6a8dbac3c56a79980970025dd03",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message",
         ),
     ];
     for (name, expected) in hashes {

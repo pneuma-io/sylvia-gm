@@ -1077,12 +1077,31 @@ fn tool_equal(a: &ToolDeclaration, b: &ToolDeclaration) -> bool {
         && same_value(&Json::Object(a.input_schema.clone()), &Json::Object(b.input_schema.clone()))
 }
 
+/// An action as saved buttons, pins and queued steps depend on it: without its declared cost,
+/// which only words the reason the panels give when it can't be taken.
+fn action_contract(action: &JsonMap) -> Json {
+    let mut contract = action.clone();
+    contract.shift_remove("cost");
+    Json::Object(contract)
+}
+
 fn surface_presentation_equal(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> bool {
-    let actions = |surface: &SurfaceDeclaration| {
-        Json::Array(surface.actions.iter().cloned().map(Json::Object).collect())
-    };
+    let actions =
+        |surface: &SurfaceDeclaration| Json::Array(surface.actions.iter().map(action_contract).collect());
     (&a.title, &a.renderer, &a.capability) == (&b.title, &b.renderer, &b.capability)
         && same_value(&actions(a), &actions(b))
+}
+
+/// The same panel with more actions: every old action is still there, unchanged but for its cost
+/// and in the same order. A saved button, pin or queued step names an old action, so each still finds the same one.
+fn actions_added(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> bool {
+    if (&a.title, &a.renderer, &a.capability) != (&b.title, &b.renderer, &b.capability)
+        || b.actions.len() <= a.actions.len()
+    {
+        return false;
+    }
+    let mut kept = b.actions.iter();
+    a.actions.iter().all(|old| kept.by_ref().any(|new| same_value(&action_contract(old), &action_contract(new))))
 }
 
 /// The same panel whose actions now leave out fixed inputs their tool measures: each
@@ -1226,7 +1245,11 @@ fn compare(
             if measured {
                 reviewed.push("panel_inputs_measured");
             }
-            if (measured || surface_presentation_equal(surface, other))
+            let added = !measured && !surface_presentation_equal(surface, other) && actions_added(surface, other);
+            if added {
+                reviewed.push("added_panel_actions");
+            }
+            if (measured || added || surface_presentation_equal(surface, other))
                 && surface
                     .allowed_placements
                     .iter()
@@ -1578,6 +1601,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if flag("panel_inputs_measured") {
         notice.push_str("Panel actions leave inputs that Sylvia now measures for itself. ");
     }
+    if flag("added_panel_actions") {
+        notice.push_str("Panels offer more actions. ");
+    }
     let compatible = report.0.is_empty();
     let mut result = JsonMap::new();
     result.insert("campaign_id".into(), campaign_id.into());
@@ -1676,8 +1702,9 @@ pub async fn adopt_campaign_rules_update(
 #[cfg(test)]
 mod tests {
     use super::{
-        actions_leave_out_measured_inputs, panel_source_adds_fields, runtime_removals, tool_input_change,
-        Conflicts, ModelToolBehavior, StatePredicate, SurfaceDeclaration, ToolBehaviors, ToolDeclaration,
+        actions_added, actions_leave_out_measured_inputs, panel_source_adds_fields, runtime_removals,
+        surface_presentation_equal, tool_input_change, Conflicts, ModelToolBehavior, StatePredicate,
+        SurfaceDeclaration, ToolBehaviors, ToolDeclaration,
     };
     use serde_json::json;
     use std::collections::BTreeSet;
@@ -1989,5 +2016,39 @@ mod tests {
         assert_eq!(removals(before, tool_removed), ["pkg.runtime.tools.look"]);
         let controls_removed = "tools:\n  rest:\n    effects: []\n    metadata:\n      activity_label: Start rest\n  look:\n    effects: []\n";
         assert_eq!(removals(before, controls_removed), ["pkg.runtime.tools.rest.metadata.player_controls"]);
+    }
+
+    /// A panel's actions as a list of `(id, cost)`.
+    fn costed(actions: &[(&str, Option<serde_json::Value>)]) -> SurfaceDeclaration {
+        let mut surface = panel(json!({}));
+        surface.actions = actions
+            .iter()
+            .map(|(id, cost)| {
+                let mut action = json!({"id": id, "intent": "cast", "label": id, "params": {}});
+                if let Some(cost) = cost {
+                    action["cost"] = cost.clone();
+                }
+                action.as_object().unwrap().clone()
+            })
+            .collect();
+        surface
+    }
+
+    /// A declared cost only words a refusal, so adding or changing one leaves the panel as it was;
+    /// new actions after or between the old ones are a reviewed change. Removing, renaming or
+    /// reordering an old action is not.
+    #[test]
+    fn a_panel_may_gain_actions_and_costs() {
+        let before = costed(&[("attack", None), ("end", None)]);
+        let costs = costed(&[("attack", Some(json!({"economy": "action"}))), ("end", None)]);
+        assert!(surface_presentation_equal(&before, &costs));
+        let more = costed(&[("attack", None), ("dodge", Some(json!({"economy": "action"}))), ("end", None)]);
+        assert!(!surface_presentation_equal(&before, &more));
+        assert!(actions_added(&before, &more));
+        assert!(!actions_added(&more, &before));
+        let reordered = costed(&[("end", None), ("attack", None), ("dodge", None)]);
+        assert!(!actions_added(&before, &reordered));
+        let renamed = costed(&[("strike", None), ("dodge", None), ("end", None)]);
+        assert!(!actions_added(&before, &renamed));
     }
 }
