@@ -1223,13 +1223,21 @@
   function sayToGm(text) {
     const input = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('player-input'));
     const activity = selectedActivity();
-    if (!input || input.disabled) {
+    if (!input) {
       selectedStatus(activity, 'Open the play chat to tell the GM.', 'panels');
       return;
     }
     const current = input.value.replace(/\s+$/, '');
     input.value = current ? `${current} ${text}` : text;
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    if (input.disabled) {
+      selectedStatus(
+        activity,
+        `“${text.trim()}” is waiting in the message box; finish it once Sylvia has replied.`,
+        'panels',
+      );
+      return;
+    }
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
     selectedStatus(activity, 'Added to your message for the GM. Finish it and send when ready.', 'panels');
