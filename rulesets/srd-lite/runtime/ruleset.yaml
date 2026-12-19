@@ -75096,6 +75096,16 @@ tools:
       type: integer
       minimum: 1
       maximum: 20
+  qualify_srd_party_spell_recipient:
+    effects:
+    - set:
+        field: _party_spell_recipient
+        value: target_state.creature_kind == 'character'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
   cast_spell:
     description: 'Cast one of the package''s executable prepared spells using its admitted spell definition
       and reusable resolution family.
@@ -75211,6 +75221,53 @@ tools:
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
     effects:
+    - set:
+        field: _cast_recipient_ids
+        value: []
+    - list_push:
+        list: _cast_recipient_ids
+        value: _target_id
+      condition: _target_id != null
+    - for_each:
+        collection: targets
+        as: _cast_listed_recipient
+        do:
+        - list_push:
+            list: _cast_recipient_ids
+            value: _cast_listed_recipient
+      condition: targets != null
+    - set:
+        field: _cast_party_recipients
+        value: true
+    - for_each:
+        collection: _cast_recipient_ids
+        as: _cast_recipient
+        do:
+        - condition: _cast_recipient != _caster_state_id
+          on_true:
+          - call: qualify_srd_party_spell_recipient
+            params:
+              target_state: '{_cast_recipient}'
+            export_context:
+              _party_spell_recipient: _party_spell_recipient
+          - set:
+              field: _cast_party_recipients
+              value: false
+            condition: caster_state.creature_kind != 'character' or _party_spell_recipient != true
+    - set:
+        field: _cast_all_willing
+        value: all_targets_willing
+    - set:
+        field: _cast_all_willing
+        value: _cast_party_recipients
+      condition: all_targets_willing == null
+    - set:
+        field: _cast_target_willing
+        value: target_willing
+    - set:
+        field: _cast_target_willing
+        value: true
+      condition: target_willing == null and _cast_party_recipients == true
     - set:
         field: _web_cast_layer
         value: environment_web_layer
@@ -76542,12 +76599,12 @@ tools:
             field: _revised_darkvision_target
             value: _instant_cast_targets[0]
         - require:
-            condition: all_targets_willing == true
+            condition: _cast_all_willing == true
             error: The Darkvision recipient must be willing.
       - condition: _instant_cast_targets == null or len(_instant_cast_targets) == 0
         on_true:
         - require:
-            condition: target_willing == true
+            condition: _cast_target_willing == true
             error: The Darkvision recipient must be willing.
       - call: validate_revised_srd_darkvision_touch
         params:
@@ -77351,7 +77408,7 @@ tools:
         teleport_object_subject: '{teleport_object_subject}'
         teleport_holder_willing: '{teleport_holder_willing}'
         targets: '{_fire_dispatch_retained_ice_dispatch_targets}'
-        all_targets_willing: '{all_targets_willing}'
+        all_targets_willing: '{_cast_all_willing}'
       condition: _ms == 'teleport'
     - call: validate_srd_demiplane_cast
       params:
@@ -77392,7 +77449,7 @@ tools:
         subject: '{levitate_subject}'
         rise: '{levitate_rise}'
         targets: '{_fire_dispatch_retained_ice_dispatch_targets}'
-        all_targets_willing: '{all_targets_willing}'
+        all_targets_willing: '{_cast_all_willing}'
       condition: _ms == 'levitate'
     - condition: _ms == 'magnificent_mansion'
       on_true:
@@ -77487,7 +77544,7 @@ tools:
         params:
           caster_state: '{_caster_state_id}'
           astral_companions: '{astral_companions}'
-          companions_willing: '{all_targets_willing}'
+          companions_willing: '{_cast_all_willing}'
         export_context:
           _astral_material_target_count: _astral_material_target_count
       - set:
@@ -78147,8 +78204,8 @@ tools:
                 caster_can_see_all_targets: '{_multi_fact_caster_can_see_all_targets}'
                 caster_can_touch_target: '{_coord_fact_caster_can_touch_target}'
                 caster_can_touch_all_targets: '{_multi_fact_caster_can_touch_all_targets}'
-                target_willing: '{target_willing}'
-                all_targets_willing: '{all_targets_willing}'
+                target_willing: '{_cast_target_willing}'
+                all_targets_willing: '{_cast_all_willing}'
                 forego_save_targets: '{_forego_save_targets}'
               export_context:
                 _spell_summary_rows: _spell_summary_rows
@@ -78183,7 +78240,7 @@ tools:
                 object_id: '{_tp_object_parameter}'
                 save_dc: '{_casting_profile.save_dc}'
                 concentration_modifier: '{_casting_profile.concentration_save_modifier}'
-                willing: '{target_willing}'
+                willing: '{_cast_target_willing}'
                 forego_save: '{_divination_argument_1}'
                 target_distance: '{_cantrip_fact_target_distance}'
                 can_see: '{_caster_can_see_target}'
@@ -78217,7 +78274,7 @@ tools:
             value: _multi_fact_targets_max_distance
         - set:
             field: _modifier_dispatch_willing
-            value: all_targets_willing
+            value: _cast_all_willing
         - set:
             field: _modifier_dispatch_touch
             value: _multi_fact_caster_can_touch_all_targets
@@ -78238,7 +78295,7 @@ tools:
               value: _cantrip_fact_target_distance
           - set:
               field: _modifier_dispatch_willing
-              value: target_willing
+              value: _cast_target_willing
           - set:
               field: _modifier_dispatch_touch
               value: _caster_can_touch_target
@@ -78461,13 +78518,8 @@ tools:
             value: false
         - set:
             field: _mobility_willing
-            value: all_targets_willing
-          condition: all_targets_willing != null
-        - set:
-            field: _mobility_willing
-            value: true
-          condition: all_targets_willing != true and _mobility_targets != null and len(_mobility_targets) == 1
-            and _mobility_targets[0] == _caster_state_id
+            value: _cast_all_willing
+          condition: _cast_all_willing != null
         - set:
             field: _mobility_touch
             value: _multi_fact_caster_can_touch_all_targets
@@ -78489,8 +78541,8 @@ tools:
               - _instant_cast__target_id
           - set:
               field: _mobility_willing
-              value: target_willing
-            condition: target_willing != null
+              value: _cast_target_willing
+            condition: _cast_target_willing != null
           - set:
               field: _mobility_touch
               value: _coord_fact_caster_can_touch_target
@@ -79931,7 +79983,7 @@ tools:
             resists_thunder: '{_spell_definition.resists_thunder}'
             operation: '{_spell_definition.operation}'
             selected_damage_type: '{selected_damage_type}'
-            target_willing: '{target_willing}'
+            target_willing: '{_cast_target_willing}'
             caster_can_touch_target: '{_caster_can_touch_target}'
             casting_ability: '{_casting_profile.ability}'
             casting_modifier: '{_casting_profile.modifier}'
@@ -80355,7 +80407,7 @@ tools:
             modifier_die: '{_spell_definition.modifier_die}'
             uses_per_turn: '{_spell_definition.uses_per_turn}'
             selected_skill: '{selected_skill}'
-            target_willing: '{target_willing}'
+            target_willing: '{_cast_target_willing}'
             caster_can_touch_target: '{_caster_can_touch_target}'
             casting_ability: '{_casting_profile.ability}'
             casting_modifier: '{_casting_profile.modifier}'
@@ -80512,9 +80564,9 @@ tools:
             spellcasting_modifier: '{_casting_profile.modifier}'
             concentration_save_modifier: '{_casting_profile.concentration_save_modifier}'
             targets: '{_defense_dispatch_targets}'
-            target_willing: '{target_willing}'
+            target_willing: '{_cast_target_willing}'
             caster_can_touch_target: '{_caster_can_touch_target}'
-            all_targets_willing: '{all_targets_willing}'
+            all_targets_willing: '{_cast_all_willing}'
             caster_can_touch_all_targets: '{_defense_touch_fact}'
             actual_spell_level: '{_slot_level}'
             spell_cast_id: '{_spell_source_cast_id}'
@@ -80669,7 +80721,7 @@ tools:
       params:
         caster_state: '{_caster_state_id}'
         target: '{_instant_cast__target_id}'
-        target_willing: '{target_willing}'
+        target_willing: '{_cast_target_willing}'
         slot_level: '{_slot_level}'
         save_dc: '{_casting_profile.save_dc}'
         damage_type: '{selected_damage_type}'
@@ -80907,7 +80959,7 @@ tools:
           selection: '{_spell_definition.selection}'
           operation: '{_spell_definition.operation}'
           caster_can_touch_all_targets: '{caster_can_touch_all_targets}'
-          all_targets_willing: '{all_targets_willing}'
+          all_targets_willing: '{_cast_all_willing}'
           all_targets_have_clear_path: '{all_targets_have_clear_path}'
           casting_ability: '{_casting_profile.ability}'
           casting_modifier: '{_casting_profile.modifier}'
@@ -81612,9 +81664,9 @@ tools:
           caster_can_see_origin: '{caster_can_see_origin}'
           targets_max_distance: '{_multi_fact_targets_max_distance}'
           caster_can_touch_all_targets: '{_multi_fact_caster_can_touch_all_targets}'
-          all_targets_willing: '{all_targets_willing}'
+          all_targets_willing: '{_cast_all_willing}'
           selected_damage_type: '{selected_damage_type}'
-          target_willing: '{target_willing}'
+          target_willing: '{_cast_target_willing}'
           lasting_state: '{_lasting_state_id}'
           information_lighting: '{information_lighting}'
           force_target: '{_force_target_id}'
@@ -81938,12 +81990,12 @@ tools:
     - param_caster_can_see_all_targets_d0603a0ca0d88b89
     - param_all_targets_have_clear_path_001914e364924812
     - param_caster_can_touch_all_targets_9001cd080b33f9ff
-    - param_all_targets_willing_345b9e5f185ae828
+    - param_all_targets_willing_6f2d0b8c41e3a957
     - param_all_attack_targets_have_clear_path_1ac5f90ca55151c6
     - param_selected_restoration_condition_9f46b5d91a9597d2
     - param_selected_skill_d824e50f20254b45
     - param_selected_damage_type_01a6a8dd9c5d9414
-    - param_target_willing_5a4af9bd09257240
+    - param_target_willing_9a41c7e05d2b6f38
     - param_use_prone_reaction_to_stand_fe24cb0994c7c245
     - param_caster_can_see_target_6be67dbb977ac28a
     - param_caster_can_hear_target_fce8ac4b557eb022
@@ -85694,7 +85746,8 @@ tools:
       on_false:
       - require:
           condition: all_targets_willing == true
-          error: Every selected mobility target must be willing.
+          error: Every creature this spell is cast on must accept it. One outside the party needs the Game
+            Master to say it is willing, and one who refuses won't take it.
       - require:
           condition: len(targets) <= _mobility_definition.base_targets + (slot_level - _mobility_definition.base_level)
             * _mobility_definition.targets_per_slot_level
@@ -91061,8 +91114,8 @@ tools:
       error: Every affected target needs an authoritative saving-throw modifier.
     - condition: target.conditions != null and target.exhaustion_level != null
       error: Every affected target needs authoritative condition and Exhaustion state.
-    - condition: save_ability != 'dexterity' or (target.dodging != null and target.speed != null)
-      error: Every Dexterity-save target needs authoritative Dodge and Speed state.
+    - condition: save_ability != 'dexterity' or target.speed != null
+      error: Every Dexterity-save target needs authoritative Speed state.
     - condition: target.hp != null and target.max_hp != null and target.temp_hp != null
       error: Every affected target needs authoritative Hit Point state.
     - condition: target.damage_immunities != null and target.damage_resistances != null and target.damage_vulnerabilities
@@ -155044,6 +155097,9 @@ tools:
     - param_candidate_feb413ee4bb019ca
   qualify_srd_spell_area_target_cover:
     effects:
+    - set:
+        field: _breath_blocked_samples
+        value: 0
     - require:
         condition: target_scene.footprint.kind == 'box'
         error: Area physical qualification requires actual target boxes.
@@ -155095,7 +155151,10 @@ tools:
           collection: _breath_sample_points
           as: _breath_sample
           do:
-          - condition: _breath_path_obstructed != true
+          - set:
+              field: _breath_sample_blocked
+              value: false
+          - condition: _breath_sample != null
             on_true:
             - spatial_query:
                 scene: state.spatial_scene
@@ -155124,13 +155183,31 @@ tools:
                     != target_scene.id
                   on_true:
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'geometry' and _breath_path_hit.id in geometry_blockers
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'entity' and _breath_path_hit.id in entity_blockers
+            - set:
+                field: _breath_blocked_samples
+                value: _breath_blocked_samples + 1
+              condition: _breath_sample_blocked == true
+    - condition: _breath_blocked_samples > 0
+      on_true:
+      - set:
+          field: _breath_target_cover
+          value: '''half'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 2 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''three_quarters'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 4 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''total'''
+        condition: _breath_blocked_samples == len(_breath_sample_points)
     - set:
         field: _breath_target_cover
         value: target_scene.metadata.cover_from[source_id]
@@ -155139,9 +155216,6 @@ tools:
         condition: _breath_target_cover == 'none' or _breath_target_cover == 'half' or _breath_target_cover
           == 'three_quarters' or _breath_target_cover == 'total'
         error: Admit categorical Cover from the actual area source.
-    - require:
-        condition: _breath_path_obstructed != true or _breath_target_cover != 'none'
-        error: Physical obstruction needs admitted categorical Cover from the actual area source.
     - set:
         field: _breath_target_affected
         value: _breath_target_cover != 'total' and target_state.is_alive != false
@@ -171261,33 +171335,35 @@ tools:
         collection: _breath_entities
         as: _breath_body
         do:
-        - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-            == _breath_source_plane and _breath_body.id != _breath_source_scene_id
+        - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
           on_true:
-          - list_push:
-              list: _breath_entity_blockers
-              value: _breath_body.id
-          - call: derive_srd_spell_area_blocker_bounds
-            params:
-              candidate: '{_breath_body}'
-            export_context:
-              _area_blocker_bounds: _area_blocker_bounds
-          - set:
-              field: _breath_nearest_positive_x
-              value: _area_blocker_bounds[0]
-            condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
-          - set:
-              field: _breath_nearest_negative_x
-              value: _area_blocker_bounds[1]
-            condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
-          - set:
-              field: _breath_nearest_positive_y
-              value: _area_blocker_bounds[2]
-            condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
-          - set:
-              field: _breath_nearest_negative_y
-              value: _area_blocker_bounds[3]
-            condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
+          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+              == _breath_source_plane and _breath_body.id != _breath_source_scene_id
+            on_true:
+            - list_push:
+                list: _breath_entity_blockers
+                value: _breath_body.id
+            - call: derive_srd_spell_area_blocker_bounds
+              params:
+                candidate: '{_breath_body}'
+              export_context:
+                _area_blocker_bounds: _area_blocker_bounds
+            - set:
+                field: _breath_nearest_positive_x
+                value: _area_blocker_bounds[0]
+              condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
+            - set:
+                field: _breath_nearest_negative_x
+                value: _area_blocker_bounds[1]
+              condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
+            - set:
+                field: _breath_nearest_positive_y
+                value: _area_blocker_bounds[2]
+              condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
+            - set:
+                field: _breath_nearest_negative_y
+                value: _area_blocker_bounds[3]
+              condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
     - call: initialize_srd_lite_constants_9189f2c285db
       export_context: '*'
     - set:
@@ -252921,73 +252997,77 @@ tools:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
-              - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
-              - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
-              and origin[2] <= _breath_body.position[2] + _breath_body.height))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
+                - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
+                - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
+                and origin[2] <= _breath_body.position[2] + _breath_body.height))
               on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+                on_true:
+                - set:
+                    field: _area_axis_bounds
+                    value:
+                      min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                      max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                on_false:
+                - call: derive_srd_spell_area_axis_bounds
+                  params:
+                    candidate: '{_breath_body}'
+                    origin: '{origin}'
+                    axis: '{_sunburst_cover_axis}'
+                  export_context:
+                    _area_axis_bounds: _area_axis_bounds
               - set:
-                  field: _area_axis_bounds
-                  value:
-                    min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-                    max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-              on_false:
-              - call: derive_srd_spell_area_axis_bounds
-                params:
-                  candidate: '{_breath_body}'
-                  origin: '{origin}'
-                  axis: '{_sunburst_cover_axis}'
-                export_context:
-                  _area_axis_bounds: _area_axis_bounds
-            - set:
-                field: _breath_axis_nearest
-                value: _area_axis_bounds.min
-              condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
+                  field: _breath_axis_nearest
+                  value: _area_axis_bounds.min
+                condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
       on_false:
       - for_each:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
-              - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
-              - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
-              and origin[2] <= _breath_body.position[2] + _breath_body.height))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - call: derive_srd_spell_area_blocker_bounds
-              params:
-                candidate: '{_breath_body}'
-              export_context:
-                _area_blocker_bounds: _area_blocker_bounds
-            - set:
-                field: _breath_nearest_positive_x
-                value: _area_blocker_bounds[0]
-              condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
-            - set:
-                field: _breath_nearest_negative_x
-                value: _area_blocker_bounds[1]
-              condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
-            - set:
-                field: _breath_nearest_positive_y
-                value: _area_blocker_bounds[2]
-              condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
-            - set:
-                field: _breath_nearest_negative_y
-                value: _area_blocker_bounds[3]
-              condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
+                - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
+                - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
+                and origin[2] <= _breath_body.position[2] + _breath_body.height))
+              on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - call: derive_srd_spell_area_blocker_bounds
+                params:
+                  candidate: '{_breath_body}'
+                export_context:
+                  _area_blocker_bounds: _area_blocker_bounds
+              - set:
+                  field: _breath_nearest_positive_x
+                  value: _area_blocker_bounds[0]
+                condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
+              - set:
+                  field: _breath_nearest_negative_x
+                  value: _area_blocker_bounds[1]
+                condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
+              - set:
+                  field: _breath_nearest_positive_y
+                  value: _area_blocker_bounds[2]
+                condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
+              - set:
+                  field: _breath_nearest_negative_y
+                  value: _area_blocker_bounds[3]
+                condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
     - call: initialize_srd_lite_constants_9189f2c285db
       export_context: '*'
     - set:
@@ -253200,6 +253280,9 @@ tools:
     - condition: source_frame.id == source_id and source_frame.footprint.kind == 'box'
       error: Delayed Blast Fireball Cover needs this action's actual caster scene frame.
     effects:
+    - set:
+        field: _breath_blocked_samples
+        value: 0
     - require:
         condition: target_scene.footprint.kind == 'box'
         error: Area physical qualification requires actual target boxes.
@@ -253251,7 +253334,10 @@ tools:
           collection: _breath_sample_points
           as: _breath_sample
           do:
-          - condition: _breath_path_obstructed != true
+          - set:
+              field: _breath_sample_blocked
+              value: false
+          - condition: _breath_sample != null
             on_true:
             - spatial_query:
                 scene: state.spatial_scene
@@ -253283,13 +253369,31 @@ tools:
                     and _breath_path_hit.id != target_scene.id
                   on_true:
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'geometry' and _breath_path_hit.id in geometry_blockers
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'entity' and _breath_path_hit.id in entity_blockers
+            - set:
+                field: _breath_blocked_samples
+                value: _breath_blocked_samples + 1
+              condition: _breath_sample_blocked == true
+    - condition: _breath_blocked_samples > 0
+      on_true:
+      - set:
+          field: _breath_target_cover
+          value: '''half'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 2 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''three_quarters'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 4 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''total'''
+        condition: _breath_blocked_samples == len(_breath_sample_points)
     - set:
         field: _breath_target_cover
         value: target_scene.metadata.cover_from[source_id]
@@ -253298,9 +253402,6 @@ tools:
         condition: _breath_target_cover == 'none' or _breath_target_cover == 'half' or _breath_target_cover
           == 'three_quarters' or _breath_target_cover == 'total'
         error: Admit categorical Cover from the actual area source.
-    - require:
-        condition: _breath_path_obstructed != true or _breath_target_cover != 'none'
-        error: Physical obstruction needs admitted categorical Cover from the actual area source.
     - set:
         field: _breath_target_affected
         value: _breath_target_cover != 'total' and target_state.is_alive != false
@@ -265676,67 +265777,71 @@ tools:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (_point_origin_inside_source))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (_point_origin_inside_source))
               on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+                on_true:
+                - set:
+                    field: _area_axis_bounds
+                    value:
+                      min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                      max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                on_false:
+                - call: derive_srd_spell_area_axis_bounds
+                  params:
+                    candidate: '{_breath_body}'
+                    origin: '{origin}'
+                    axis: '{_sunburst_cover_axis}'
+                  export_context:
+                    _area_axis_bounds: _area_axis_bounds
               - set:
-                  field: _area_axis_bounds
-                  value:
-                    min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-                    max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-              on_false:
-              - call: derive_srd_spell_area_axis_bounds
-                params:
-                  candidate: '{_breath_body}'
-                  origin: '{origin}'
-                  axis: '{_sunburst_cover_axis}'
-                export_context:
-                  _area_axis_bounds: _area_axis_bounds
-            - set:
-                field: _breath_axis_nearest
-                value: _area_axis_bounds.min
-              condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
+                  field: _breath_axis_nearest
+                  value: _area_axis_bounds.min
+                condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
       on_false:
       - for_each:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (_point_origin_inside_source))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - call: derive_srd_spell_area_blocker_bounds
-              params:
-                candidate: '{_breath_body}'
-              export_context:
-                _area_blocker_bounds: _area_blocker_bounds
-            - set:
-                field: _breath_nearest_positive_x
-                value: _area_blocker_bounds[0]
-              condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
-            - set:
-                field: _breath_nearest_negative_x
-                value: _area_blocker_bounds[1]
-              condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
-            - set:
-                field: _breath_nearest_positive_y
-                value: _area_blocker_bounds[2]
-              condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
-            - set:
-                field: _breath_nearest_negative_y
-                value: _area_blocker_bounds[3]
-              condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (_point_origin_inside_source))
+              on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - call: derive_srd_spell_area_blocker_bounds
+                params:
+                  candidate: '{_breath_body}'
+                export_context:
+                  _area_blocker_bounds: _area_blocker_bounds
+              - set:
+                  field: _breath_nearest_positive_x
+                  value: _area_blocker_bounds[0]
+                condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
+              - set:
+                  field: _breath_nearest_negative_x
+                  value: _area_blocker_bounds[1]
+                condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
+              - set:
+                  field: _breath_nearest_positive_y
+                  value: _area_blocker_bounds[2]
+                condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
+              - set:
+                  field: _breath_nearest_negative_y
+                  value: _area_blocker_bounds[3]
+                condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
     - call: initialize_srd_lite_constants_9189f2c285db
       export_context: '*'
     - set:
@@ -265922,6 +266027,9 @@ tools:
   qualify_srd_sunburst_target_cover:
     effects:
     - set:
+        field: _breath_blocked_samples
+        value: 0
+    - set:
         field: _area_body
         value: source_frame
     - set:
@@ -266000,7 +266108,10 @@ tools:
           collection: _breath_sample_points
           as: _breath_sample
           do:
-          - condition: _breath_path_obstructed != true
+          - set:
+              field: _breath_sample_blocked
+              value: false
+          - condition: _breath_sample != null
             on_true:
             - spatial_query:
                 scene: state.spatial_scene
@@ -266041,12 +266152,30 @@ tools:
                     - condition: _area_solid_crossed == true
                       on_true:
                       - set:
-                          field: _breath_path_obstructed
+                          field: _breath_sample_blocked
                           value: true
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'entity' and _breath_path_hit.id in entity_blockers
+            - set:
+                field: _breath_blocked_samples
+                value: _breath_blocked_samples + 1
+              condition: _breath_sample_blocked == true
+    - condition: _breath_blocked_samples > 0
+      on_true:
+      - set:
+          field: _breath_target_cover
+          value: '''half'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 2 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''three_quarters'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 4 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''total'''
+        condition: _breath_blocked_samples == len(_breath_sample_points)
     - set:
         field: _breath_target_cover
         value: target_scene.metadata.cover_from[source_id.id]
@@ -266090,9 +266219,6 @@ tools:
         condition: _breath_target_cover == 'none' or _breath_target_cover == 'half' or _breath_target_cover
           == 'three_quarters' or _breath_target_cover == 'total'
         error: Admit categorical Cover from the actual area source.
-    - require:
-        condition: _breath_path_obstructed != true or _breath_target_cover != 'none'
-        error: Physical obstruction needs admitted categorical Cover from the actual area source.
     - set:
         field: _breath_target_affected
         value: _breath_target_cover != 'total' and target_state.is_alive != false
@@ -277284,73 +277410,77 @@ tools:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
-              - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
-              - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
-              and origin[2] <= _breath_body.position[2] + _breath_body.height))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
+                - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
+                - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
+                and origin[2] <= _breath_body.position[2] + _breath_body.height))
               on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+                on_true:
+                - set:
+                    field: _area_axis_bounds
+                    value:
+                      min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                      max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                on_false:
+                - call: derive_srd_spell_area_axis_bounds
+                  params:
+                    candidate: '{_breath_body}'
+                    origin: '{origin}'
+                    axis: '{_sunburst_cover_axis}'
+                  export_context:
+                    _area_axis_bounds: _area_axis_bounds
               - set:
-                  field: _area_axis_bounds
-                  value:
-                    min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-                    max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-              on_false:
-              - call: derive_srd_spell_area_axis_bounds
-                params:
-                  candidate: '{_breath_body}'
-                  origin: '{origin}'
-                  axis: '{_sunburst_cover_axis}'
-                export_context:
-                  _area_axis_bounds: _area_axis_bounds
-            - set:
-                field: _breath_axis_nearest
-                value: _area_axis_bounds.min
-              condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
+                  field: _breath_axis_nearest
+                  value: _area_axis_bounds.min
+                condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
       on_false:
       - for_each:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
-              - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
-              - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
-              and origin[2] <= _breath_body.position[2] + _breath_body.height))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - call: derive_srd_spell_area_blocker_bounds
-              params:
-                candidate: '{_breath_body}'
-              export_context:
-                _area_blocker_bounds: _area_blocker_bounds
-            - set:
-                field: _breath_nearest_positive_x
-                value: _area_blocker_bounds[0]
-              condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
-            - set:
-                field: _breath_nearest_negative_x
-                value: _area_blocker_bounds[1]
-              condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
-            - set:
-                field: _breath_nearest_positive_y
-                value: _area_blocker_bounds[2]
-              condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
-            - set:
-                field: _breath_nearest_negative_y
-                value: _area_blocker_bounds[3]
-              condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
+                - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
+                - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
+                and origin[2] <= _breath_body.position[2] + _breath_body.height))
+              on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - call: derive_srd_spell_area_blocker_bounds
+                params:
+                  candidate: '{_breath_body}'
+                export_context:
+                  _area_blocker_bounds: _area_blocker_bounds
+              - set:
+                  field: _breath_nearest_positive_x
+                  value: _area_blocker_bounds[0]
+                condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
+              - set:
+                  field: _breath_nearest_negative_x
+                  value: _area_blocker_bounds[1]
+                condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
+              - set:
+                  field: _breath_nearest_positive_y
+                  value: _area_blocker_bounds[2]
+                condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
+              - set:
+                  field: _breath_nearest_negative_y
+                  value: _area_blocker_bounds[3]
+                condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
     - call: initialize_srd_lite_constants_9189f2c285db
       export_context: '*'
     - set:
@@ -277522,6 +277652,9 @@ tools:
     - condition: source_frame.id == source_id and source_frame.footprint.kind == 'box'
       error: Sunburst Cover needs this action's actual caster scene frame.
     effects:
+    - set:
+        field: _breath_blocked_samples
+        value: 0
     - require:
         condition: target_scene.footprint.kind == 'box'
         error: Area physical qualification requires actual target boxes.
@@ -277573,7 +277706,10 @@ tools:
           collection: _breath_sample_points
           as: _breath_sample
           do:
-          - condition: _breath_path_obstructed != true
+          - set:
+              field: _breath_sample_blocked
+              value: false
+          - condition: _breath_sample != null
             on_true:
             - spatial_query:
                 scene: state.spatial_scene
@@ -277605,13 +277741,31 @@ tools:
                     and _breath_path_hit.id != target_scene.id
                   on_true:
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'geometry' and _breath_path_hit.id in geometry_blockers
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'entity' and _breath_path_hit.id in entity_blockers
+            - set:
+                field: _breath_blocked_samples
+                value: _breath_blocked_samples + 1
+              condition: _breath_sample_blocked == true
+    - condition: _breath_blocked_samples > 0
+      on_true:
+      - set:
+          field: _breath_target_cover
+          value: '''half'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 2 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''three_quarters'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 4 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''total'''
+        condition: _breath_blocked_samples == len(_breath_sample_points)
     - set:
         field: _breath_target_cover
         value: target_scene.metadata.cover_from[source_id]
@@ -277620,9 +277774,6 @@ tools:
         condition: _breath_target_cover == 'none' or _breath_target_cover == 'half' or _breath_target_cover
           == 'three_quarters' or _breath_target_cover == 'total'
         error: Admit categorical Cover from the actual area source.
-    - require:
-        condition: _breath_path_obstructed != true or _breath_target_cover != 'none'
-        error: Physical obstruction needs admitted categorical Cover from the actual area source.
     - set:
         field: _breath_target_affected
         value: _breath_target_cover != 'total' and target_state.is_alive != false
@@ -278351,73 +278502,77 @@ tools:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
-              - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
-              - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
-              and origin[2] <= _breath_body.position[2] + _breath_body.height))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
+                - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
+                - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
+                and origin[2] <= _breath_body.position[2] + _breath_body.height))
               on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+                on_true:
+                - set:
+                    field: _area_axis_bounds
+                    value:
+                      min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                      max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                on_false:
+                - call: derive_srd_spell_area_axis_bounds
+                  params:
+                    candidate: '{_breath_body}'
+                    origin: '{origin}'
+                    axis: '{_sunburst_cover_axis}'
+                  export_context:
+                    _area_axis_bounds: _area_axis_bounds
               - set:
-                  field: _area_axis_bounds
-                  value:
-                    min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-                    max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-              on_false:
-              - call: derive_srd_spell_area_axis_bounds
-                params:
-                  candidate: '{_breath_body}'
-                  origin: '{origin}'
-                  axis: '{_sunburst_cover_axis}'
-                export_context:
-                  _area_axis_bounds: _area_axis_bounds
-            - set:
-                field: _breath_axis_nearest
-                value: _area_axis_bounds.min
-              condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
+                  field: _breath_axis_nearest
+                  value: _area_axis_bounds.min
+                condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
       on_false:
       - for_each:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
-              - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
-              - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
-              and origin[2] <= _breath_body.position[2] + _breath_body.height))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - call: derive_srd_spell_area_blocker_bounds
-              params:
-                candidate: '{_breath_body}'
-              export_context:
-                _area_blocker_bounds: _area_blocker_bounds
-            - set:
-                field: _breath_nearest_positive_x
-                value: _area_blocker_bounds[0]
-              condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
-            - set:
-                field: _breath_nearest_negative_x
-                value: _area_blocker_bounds[1]
-              condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
-            - set:
-                field: _breath_nearest_positive_y
-                value: _area_blocker_bounds[2]
-              condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
-            - set:
-                field: _breath_nearest_negative_y
-                value: _area_blocker_bounds[3]
-              condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
+                - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
+                - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
+                and origin[2] <= _breath_body.position[2] + _breath_body.height))
+              on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - call: derive_srd_spell_area_blocker_bounds
+                params:
+                  candidate: '{_breath_body}'
+                export_context:
+                  _area_blocker_bounds: _area_blocker_bounds
+              - set:
+                  field: _breath_nearest_positive_x
+                  value: _area_blocker_bounds[0]
+                condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
+              - set:
+                  field: _breath_nearest_negative_x
+                  value: _area_blocker_bounds[1]
+                condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
+              - set:
+                  field: _breath_nearest_positive_y
+                  value: _area_blocker_bounds[2]
+                condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
+              - set:
+                  field: _breath_nearest_negative_y
+                  value: _area_blocker_bounds[3]
+                condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
     - call: initialize_srd_lite_constants_9189f2c285db
       export_context: '*'
     - set:
@@ -278592,6 +278747,9 @@ tools:
     - condition: source_frame.id == source_id and source_frame.footprint.kind == 'box'
       error: Sunburst Cover needs this action's actual caster scene frame.
     effects:
+    - set:
+        field: _breath_blocked_samples
+        value: 0
     - require:
         condition: target_scene.footprint.kind == 'box'
         error: Area physical qualification requires actual target boxes.
@@ -278643,7 +278801,10 @@ tools:
           collection: _breath_sample_points
           as: _breath_sample
           do:
-          - condition: _breath_path_obstructed != true
+          - set:
+              field: _breath_sample_blocked
+              value: false
+          - condition: _breath_sample != null
             on_true:
             - spatial_query:
                 scene: state.spatial_scene
@@ -278675,13 +278836,31 @@ tools:
                     and _breath_path_hit.id != target_scene.id
                   on_true:
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'geometry' and _breath_path_hit.id in geometry_blockers
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'entity' and _breath_path_hit.id in entity_blockers
+            - set:
+                field: _breath_blocked_samples
+                value: _breath_blocked_samples + 1
+              condition: _breath_sample_blocked == true
+    - condition: _breath_blocked_samples > 0
+      on_true:
+      - set:
+          field: _breath_target_cover
+          value: '''half'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 2 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''three_quarters'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 4 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''total'''
+        condition: _breath_blocked_samples == len(_breath_sample_points)
     - set:
         field: _breath_target_cover
         value: target_scene.metadata.cover_from[source_id]
@@ -278690,9 +278869,6 @@ tools:
         condition: _breath_target_cover == 'none' or _breath_target_cover == 'half' or _breath_target_cover
           == 'three_quarters' or _breath_target_cover == 'total'
         error: Admit categorical Cover from the actual area source.
-    - require:
-        condition: _breath_path_obstructed != true or _breath_target_cover != 'none'
-        error: Physical obstruction needs admitted categorical Cover from the actual area source.
     - set:
         field: _breath_target_affected
         value: _breath_target_cover != 'total'
@@ -278717,6 +278893,9 @@ tools:
     - condition: source_frame.id == source_id and source_frame.footprint.kind == 'box'
       error: Delayed Blast Fireball Cover needs this action's actual caster scene frame.
     effects:
+    - set:
+        field: _breath_blocked_samples
+        value: 0
     - require:
         condition: target_scene.footprint.kind == 'box'
         error: Area physical qualification requires actual target boxes.
@@ -278768,7 +278947,10 @@ tools:
           collection: _breath_sample_points
           as: _breath_sample
           do:
-          - condition: _breath_path_obstructed != true
+          - set:
+              field: _breath_sample_blocked
+              value: false
+          - condition: _breath_sample != null
             on_true:
             - spatial_query:
                 scene: state.spatial_scene
@@ -278800,13 +278982,31 @@ tools:
                     and _breath_path_hit.id != target_scene.id
                   on_true:
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'geometry' and _breath_path_hit.id in geometry_blockers
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'entity' and _breath_path_hit.id in entity_blockers
+            - set:
+                field: _breath_blocked_samples
+                value: _breath_blocked_samples + 1
+              condition: _breath_sample_blocked == true
+    - condition: _breath_blocked_samples > 0
+      on_true:
+      - set:
+          field: _breath_target_cover
+          value: '''half'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 2 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''three_quarters'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 4 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''total'''
+        condition: _breath_blocked_samples == len(_breath_sample_points)
     - set:
         field: _breath_target_cover
         value: target_scene.metadata.cover_from[source_id]
@@ -278815,9 +279015,6 @@ tools:
         condition: _breath_target_cover == 'none' or _breath_target_cover == 'half' or _breath_target_cover
           == 'three_quarters' or _breath_target_cover == 'total'
         error: Admit categorical Cover from the actual area source.
-    - require:
-        condition: _breath_path_obstructed != true or _breath_target_cover != 'none'
-        error: Physical obstruction needs admitted categorical Cover from the actual area source.
     - set:
         field: _breath_target_affected
         value: _breath_target_cover != 'total'
@@ -383965,6 +384162,11 @@ parameter_declarations:
     type: boolean
     required: false
     default: false
+  param_all_targets_willing_6f2d0b8c41e3a957:
+    name: all_targets_willing
+    type: boolean
+    required: false
+    description: 'Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it. Left out, a party character casting on itself or other party characters treats them as willing; give false when one of them refuses.'
   param_all_targets_willing_345b9e5f185ae828:
     name: all_targets_willing
     type: boolean
@@ -388880,6 +389082,11 @@ parameter_declarations:
     resolve: entity
   param_target_subject_01705c6ba72e7946:
     name: target_subject
+  param_target_willing_9a41c7e05d2b6f38:
+    name: target_willing
+    type: boolean
+    required: false
+    description: 'Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it. Left out, a party character casting on itself or other party characters treats them as willing; give false when one of them refuses.'
   param_target_willing_5a4af9bd09257240:
     name: target_willing
     type: boolean
