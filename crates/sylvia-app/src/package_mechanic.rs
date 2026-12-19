@@ -19,7 +19,7 @@ use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
-use sylvia_engine::exec::tool::{prepare_tool_context, Prepared};
+use sylvia_engine::exec::tool::{prepare_tool_context, Prepared, ToolResult};
 use sylvia_engine::exec::ExecutionContext;
 use sylvia_engine::exec::{
     execute_tool, Combat, ExecError, ExecTool, MemoryStateBridge, StateBridge, ToolHost,
@@ -1108,9 +1108,7 @@ impl PlayerActionChecker {
                 NestedMode::Preflight,
             )?;
             let mut ctx = match prepared {
-                Prepared::Result(_) => {
-                    return Ok(Some("This action's prerequisites are not currently met".into()))
-                }
+                Prepared::Result(result) => return Ok(Some(unmet_reason(&result, &tool.pre_conditions))),
                 Prepared::Context(ctx) => ctx,
             };
             prepare_player_control_values(&inner.policy, &mut ctx)?;
@@ -1124,6 +1122,49 @@ impl PlayerActionChecker {
         player_preflight(&host, &inner.policy, &bound, &mut bridge, false)?;
         Ok(None)
     }
+}
+
+/// Why a control is off when its tool refuses before running: the first failed pre-condition's
+/// words, without the hint that names the GM's input. Only a rule's fixed words reach the player;
+/// a reason filled in from state, one naming an id, and any other failure (an input the player
+/// didn't choose, an unavailable tool) give general words instead, since those can carry what the
+/// player isn't meant to see.
+fn unmet_reason(result: &ToolResult, conditions: &Value) -> String {
+    const GENERAL: &str = "This action's prerequisites are not currently met";
+    let reason = match (result.failure_kind.as_deref(), result.error.as_deref()) {
+        (Some("precondition"), Some(reason)) => without_input_hint(reason),
+        _ => return GENERAL.into(),
+    };
+    let fixed = match conditions {
+        Value::List(items) | Value::Tuple(items) => items.iter().any(|condition| match condition {
+            Value::Dict(map) => map.get("error").map(Value::to_str).is_some_and(|template| {
+                !template.contains(['{', '}']) && without_input_hint(&template) == reason
+            }),
+            _ => false,
+        }),
+        _ => false,
+    };
+    if !fixed || reason.is_empty() || names_an_internal_id(reason) {
+        GENERAL.into()
+    } else {
+        reason.into()
+    }
+}
+
+fn without_input_hint(reason: &str) -> &str {
+    let reason = match reason.rfind(" Check input '") {
+        Some(at) if reason[at..].ends_with("'.") => &reason[..at],
+        _ if reason.starts_with("Check input '") && reason.ends_with("'.") => "",
+        _ => reason,
+    };
+    reason.trim()
+}
+
+/// Whether text carries a snake_case name (`begin_srd_reaction_retreat`), which a player's
+/// reason shouldn't show.
+fn names_an_internal_id(text: &str) -> bool {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .any(|word| word.trim_matches('_').contains('_'))
 }
 
 /// A preview's public value as card JSON. Preflight scalars may be non-finite floats, which
@@ -1238,5 +1279,62 @@ impl PlayerActionPreviewer {
         preview.insert("preview".into(), card.map_or(Json::Null, Json::Object));
         preview.insert("map_preview".into(), map_preview);
         Ok(Some(preview))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    const GENERAL: &str = "This action's prerequisites are not currently met";
+
+    fn rules(errors: &[&str]) -> Value {
+        Value::List(Arc::new(
+            errors
+                .iter()
+                .map(|error| {
+                    let mut map = Dict::new();
+                    map.insert("condition".into(), Value::Str("false".into()));
+                    map.insert("error".into(), Value::Str((*error).into()));
+                    Value::Dict(Arc::new(map))
+                })
+                .collect(),
+        ))
+    }
+
+    fn refused(kind: Option<&str>, error: &str, templates: &[&str]) -> String {
+        let result = ToolResult {
+            success: false,
+            error: Some(error.into()),
+            failure_kind: kind.map(Into::into),
+            ..ToolResult::default()
+        };
+        unmet_reason(&result, &rules(templates))
+    }
+
+    #[test]
+    fn a_rules_fixed_words_reach_the_player_without_the_input_hint() {
+        let stabilize = "Only a dying creature at 0 Hit Points can be stabilized. Check input 'target'.";
+        assert_eq!(
+            refused(Some("precondition"), stabilize, &["Action used.", stabilize]),
+            "Only a dying creature at 0 Hit Points can be stabilized."
+        );
+        assert_eq!(refused(Some("precondition"), "Action used.", &["Action used."]), "Action used.");
+    }
+
+    #[test]
+    fn filled_in_reasons_ids_and_other_failures_give_general_words() {
+        assert_eq!(refused(Some("validation"), "Missing input 'target'.", &[]), GENERAL);
+        assert_eq!(
+            refused(Some("precondition"), "Check input 'target'.", &["Check input 'target'."]),
+            GENERAL
+        );
+        assert_eq!(
+            refused(Some("precondition"), "Grey Wolf is out of reach.", &["{target_name} is out of reach."]),
+            GENERAL
+        );
+        let retreat = "Finish the forced retreat (begin_srd_reaction_retreat) before ending the turn.";
+        assert_eq!(refused(Some("precondition"), retreat, &[retreat]), GENERAL);
     }
 }

@@ -1,7 +1,8 @@
 {
-  "purpose": "Port difference row 112: SRD Lite's refusal of a willing move that ends in another creature's occupied space names the input that chose it (\"Check input 'destination'.\"). Each record here replaces 0.4.1's recorded one for its identity, on every platform.",
+  "purpose": "Port difference rows 112 and 263. Row 112: SRD Lite's refusal of a willing move that ends in another creature's occupied space names the input that chose it (\"Check input 'destination'.\"). Row 263: a control its tool's own fixed pre-condition words turn off gives those words instead of the general ones. Each record here replaces 0.4.1's recorded one for its identity, on every platform.",
   "rows": [
-    112
+    112,
+    263
   ],
   "records": {
     "33e9e4337165ba82cda3f7e3bd3a875a1ef8ee54dd933570f1107f92a5bcbb53": {
@@ -9,6 +10,12 @@
     },
     "c84056898bcc748d4a38c7aba939105bcb5e22f63d77f17f6eaba1494ac8a751": {
       "reason": "A willing move cannot end in another creature's occupied space. Check input 'destination'."
+    },
+    "2b11cd5eee0cb8133d119603ddfa4329c2b49700b83db245fcf1ece985050153": {
+      "reason": "The caster does not have this spell prepared or listed in its stat block."
+    },
+    "b24ae56053b95d7d812065b9e148c2858def80ff59b8b3b25b6e31bdbb07c603": {
+      "reason": "The caster does not have this spell prepared or listed in its stat block."
     }
   }
 }
