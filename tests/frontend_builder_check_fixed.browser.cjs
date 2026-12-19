@@ -62,21 +62,32 @@ async function builderChat(browser, messages) {
   return text;
 }
 
-const evidence = (sequence, tool_name, result) => ({
+// A saved check keeps the model's arguments as JSON text; the inline draft names its character.
+const draft = (name) => JSON.stringify({ summary: name, participant: { name, level: 1 }, entity_state: '{}' });
+const evidence = (sequence, tool_name, args, result) => ({
   message_id: `check-${sequence}`,
   sequence,
   kind: 'evidence',
-  content: { kind: 'builder_tool_result', tool_name, tool_call_id: `call-${sequence}`, result },
+  content: { kind: 'builder_tool_result', tool_name, tool_call_id: `call-${sequence}`, arguments: args, result },
 });
-const refused = (sequence) =>
-  evidence(sequence, 'check_participant_draft', {
+const refused = (sequence, name = 'Ilyra') =>
+  evidence(sequence, 'check_participant_draft', draft(name), {
     success: false,
     status: 'rejected',
+    code: 'character_initial_state_rule_rejected',
     message: REFUSAL,
-    validation_errors: [],
+    validation_errors: [
+      {
+        code: 'character_initial_state_rule_rejected',
+        phase: 'character_initial_state',
+        message: REFUSAL,
+        path: 'initial_state_validation',
+        guidance: "Correct the indicated character choice or the Ruleset's validation declaration.",
+      },
+    ],
   });
-const passed = (sequence) =>
-  evidence(sequence, 'check_participant_draft', { success: true, status: 'valid_draft', published: false });
+const passed = (sequence, name = 'Ilyra') =>
+  evidence(sequence, 'check_participant_draft', draft(name), { success: true, status: 'valid_draft', published: false });
 const user = { message_id: 'ask', sequence: 1, kind: 'user', content: { text: 'Make me a wood elf druid.' } };
 
 test('the Builder chat drops a refused check once a later check passes', async () => {
@@ -88,6 +99,13 @@ test('the Builder chat drops a refused check once a later check passes', async (
   try {
     const waiting = await builderChat(browser, [user, refused(2)]);
     assert(waiting.includes(REFUSAL), 'a refusal nothing has answered yet shows');
+    // In the validator's words only: no field path, no guidance written for the Builder.
+    assert(!/initial_state_validation|Correct the indicated/.test(waiting), 'no Builder internals');
+    assert.equal(waiting.split(REFUSAL).length, 2, 'the reason shows once');
+
+    // Another character's passing check leaves this one's refusal showing.
+    const other = await builderChat(browser, [user, refused(2, 'Ilyra'), passed(3, 'Bram')]);
+    assert(other.includes(REFUSAL), "a draft the Builder left still says why");
 
     const fixed = await builderChat(browser, [user, refused(2), passed(3)]);
     assert(!fixed.includes(REFUSAL), 'the fixed refusal is gone');

@@ -186,13 +186,13 @@ test('the actual saved-card listener queues its source identity without a per-se
   assert.equal(composed[0].steps[0].selection,null);
 });
 
-test('native profile validation renders saved field/correction guidance without source values',()=>{
+test('native profile validation reads as one plain line, without field paths, guidance or source values',()=>{
   const h=harness();const presentation=h.api.toolPresentation({tool_name:'check_character_profile_draft',result:{
     success:false,validation_errors:[{path:'$.assets[0].uri',message:'Invalid asset digest.',
       correction:'Use exactly 64 lowercase hexadecimal digits.',submitted_value:'PRIVATE-SOURCE'}],
     raw_source:'PRIVATE-SOURCE',tool_arguments:{secret:'PRIVATE-SOURCE'}}});
   assert.equal(presentation.feedback,true);
-  assert.match(presentation.summary,/\$\.assets\[0\]\.uri: Invalid asset digest\./);
-  assert.match(presentation.summary,/64 lowercase hexadecimal digits/);
+  assert.match(presentation.summary,/Some of this character's details don't fit the rules yet/);
+  assert.doesNotMatch(presentation.summary,/assets|Invalid asset digest|hexadecimal/);
   assert.doesNotMatch(JSON.stringify(presentation),/PRIVATE-SOURCE|tool_arguments|raw_source/);
 });
