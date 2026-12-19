@@ -2162,13 +2162,51 @@ fn record_expertise(character: &str, skills: J) -> J {
     )
 }
 
-/// Expertise. The starter rogue's two Expertise skills are recorded once; their Stealth check then
+/// Expertise from creation. A rogue created with Expertise in Stealth and Perception, as the
+/// Builder writes it into the character's starting state, adds double their Proficiency Bonus (+4)
+/// to their first Stealth check and the card says why, with nothing recorded first; recording it
+/// again is refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_rogue_created_with_expertise_has_it_from_the_start() {
+    let (rogue, state) = starter_with("rogue", "pip", |_, state| {
+        state.insert("expertise_skills".into(), json!(["stealth", "perception"]));
+    });
+    let result = play(json!({
+        "id": "rogue-starts-with-expertise", "description": "A rogue created with Expertise doubles Stealth from the start.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"pip": state}}],
+        "participants": [rogue], "rolls": [d20(10)],
+        "steps": [
+            step("I slip past the guard.", vec![skill_check("pip", "dexterity", "stealth")], json!([
+                committed(0),
+                {"subject": "state", "path": [ENTITIES, "pip", "expertise_skills"], "equals": ["stealth", "perception"]},
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "D20 results", "value": [10], "emphasis": false},
+                    {"label": "Ability modifier", "value": 3, "emphasis": false},
+                    {"label": "Proficiency modifier", "value": 4, "emphasis": false},
+                    {"label": "Proficiency from", "value": "Expertise (double)", "emphasis": false}]}
+            ])),
+            step("(OOC: Pip's Expertise is Stealth and Perception.)", vec![
+                record_expertise("pip", json!(["stealth", "perception"]))
+            ], json!([
+                {"subject": "tool_results", "path": [0, "result", "reason"], "equals":
+                 "This character's Expertise is already recorded. A level-up adds the Expertise it grants."}
+            ]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Expertise recorded later. A rogue saved without their Expertise, as characters were before it
+/// was recorded at creation, has their two Expertise skills recorded once; their Stealth check then
 /// adds double their Proficiency Bonus (+4), and the card says why. A wrong count and a second
 /// recording are refused, each naming what to do.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_rogue_with_recorded_expertise_doubles_their_stealth() {
-    let (rogue, state) = starter("rogue", "pip");
+    let (rogue, state) = starter_with("rogue", "pip", |_, state| {
+        state.remove("expertise_skills");
+    });
     let result = play(json!({
         "id": "rogue-expertise", "description": "The starter rogue's Expertise is recorded and doubles Stealth.",
         "covers": [], "initial_state": [{"key": "entities", "value": {"pip": state}}],

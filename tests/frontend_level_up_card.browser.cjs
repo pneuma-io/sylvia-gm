@@ -156,6 +156,12 @@ const OFFER = {
   ],
 };
 
+// The one-line spell summaries a character panel carries from the Ruleset.
+const SPELL_SUMMARIES = {
+  bane: 'Up to three creatures subtract a d4 from attacks and saves.',
+  healing_word: 'A creature you can see regains hit points, as a bonus action.',
+  thunderwave: 'A wave of thunder pushes creatures away and damages them.',
+};
 const STORY = `
   <div class="story-card talk" data-chronology-key="talk-1"><div class="story-text"><p>The last wolf breaks and runs.
     Down the slope, the refuge's lamps are lit, and someone at the gate is already waving you in.</p></div></div>
@@ -192,6 +198,10 @@ async function page(browser, width) {
     };
     window.sent = [];
     const submitInput = async (text, options) => { window.sent.push(JSON.parse(JSON.stringify({ text, options }))); };
+    const projectedSpellSummaries = () => (${JSON.stringify(SPELL_SUMMARIES)});
+    // An in-play card: no campaign is waiting to start.
+    const pendingCampaignStart = () => null;
+    const startPendingCampaign = async () => {};
     const state = { activeSessionId: 'gm-1', levelUpDrafts: new Map(),
       displayHistory: { context: { level_up_offers: ${JSON.stringify([OFFER])} } } };
     ${code}
@@ -231,6 +241,8 @@ test('the player chooses the level on the card and sends only the picks', { time
     const send = card.getByRole('button', { name: 'Send to Sylvia' });
     assert.equal(await send.isDisabled(), true);
     assert.match(await card.innerText(), /2 classes Neri Vale can't take yet/);
+    // Each spell with a summary says what it does under its name.
+    assert.match(await card.getByRole('button', { name: /^Healing Word/ }).innerText(), /regains hit points/);
     if (shots) await card.screenshot({ path: path.join(shots, 'level-up-card-open.png'), animations: 'disabled' });
 
     await card.getByRole('button', { name: 'Performance' }).click();

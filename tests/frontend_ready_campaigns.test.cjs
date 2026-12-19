@@ -367,7 +367,9 @@ test('shipped page, bridge and explicit frozen inventory contain the ready path'
 });
 
 for (const navigated of [false, true]) test(`an interrupted opening preserves its campaign and selected chat: ${navigated}`, async () => {
-  const code = section('  async function openReadyCampaign(result) {', '  async function startCampaignBuilder(');
+  const code =
+    section('  async function openReadyCampaign(result) {', '  async function startCampaignBuilder(') +
+    section('  // ---- The campaign start, after the level-up card ----', '  /**\n   * @typedef {{ session_id');
   const finishes = [], statuses = [], tutorialEvents = [];
   const context = {
     controllers: { tutorials: { notify: (...args) => tutorialEvents.push(args) } },
