@@ -307,13 +307,14 @@
     const size = aim.size * scale;
     const style =
       'fill="rgba(90, 205, 239, .21)" stroke="#83e4ff" stroke-width="2" stroke-dasharray="6 3" pointer-events="none"';
-    if (aim.shape === 'sphere') {
+    // Seen from above, a cylinder's footprint is its circle.
+    if (aim.shape === 'sphere' || aim.shape === 'cylinder') {
       const x = (selection.aim_point[0] - dimensions.lower[0]) * scale;
       const y = (selection.aim_point[1] - dimensions.lower[1]) * scale;
-      return `<circle data-cast-area="sphere" cx="${x}" cy="${y}" r="${size}" ${style}/>`;
+      return `<circle data-cast-area="${aim.shape}" cx="${x}" cy="${y}" r="${size}" ${style}/>`;
     }
     const dir = castDirection(surface, selection);
-    if (!dir || !['cube', 'cone'].includes(aim.shape)) return '';
+    if (!dir || !['cube', 'cone', 'line'].includes(aim.shape)) return '';
     const actor = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
     const body = actor.footprint;
     const edge =
@@ -325,8 +326,10 @@
     const x = (actor.position[0] + dir[0] * edge - dimensions.lower[0]) * scale;
     const y = (actor.position[1] + dir[1] * edge - dimensions.lower[1]) * scale;
     const angle = (Math.atan2(dir[1], dir[0]) * 180) / Math.PI;
-    const start = aim.shape === 'cube' ? `0,${-size / 2} 0,${size / 2}` : '0,0';
-    return `<polygon data-cast-area="${aim.shape}" transform="translate(${x} ${y}) rotate(${angle})" points="${start} ${size},${size / 2} ${size},${-size / 2}" ${style}/>`;
+    // A line is as long as its size and 5 feet wide; a cube's side and a cone's far width are its size.
+    const half = aim.shape === 'line' ? (5 * scale) / 2 : size / 2;
+    const start = aim.shape === 'cone' ? '0,0' : `0,${-half} 0,${half}`;
+    return `<polygon data-cast-area="${aim.shape}" transform="translate(${x} ${y}) rotate(${angle})" points="${start} ${size},${half} ${size},${-half}" ${style}/>`;
   }
   /** @param {JsonRecord} surface */
   function tacticalCastChoice(surface) {
@@ -1042,7 +1045,7 @@
       (limit
         ? `<div class="tactical-selection-summary" aria-live="polite">Targets · ${chosenTargets.length} of ${limit} · ${escapeHtml(chosenTargets.map(entityLabel).join(', ') || 'Choose creatures on the map')}. Select again to remove.</div>`
         : aim?.shape
-          ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml(aim.shape === 'sphere' ? 'Choose a center' : 'Choose a direction')} · ${escapeHtml(aim.size)} ${escapeHtml(data.map.grid.unit)} ${escapeHtml(aim.shape)} preview</div>`
+          ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml(aim.shape === 'sphere' || aim.shape === 'cylinder' ? 'Choose a center' : 'Choose a direction')} · ${escapeHtml(aim.size)} ${escapeHtml(data.map.grid.unit)} ${escapeHtml(aim.shape)} preview</div>`
           : selectedText
             ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml('Target: ' + entityLabel(selection.target))}</div>`
             : '') +
