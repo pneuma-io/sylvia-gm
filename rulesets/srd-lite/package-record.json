@@ -47154,6 +47154,36 @@
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
+          "expertise": {
+            "description": "The skills this level gives Expertise in, exactly as many as it grants, as listed under Expertise in the level-up choices. Leave it out when the level grants no Expertise.",
+            "items": {
+              "enum": [
+                "acrobatics",
+                "animal_handling",
+                "arcana",
+                "athletics",
+                "deception",
+                "history",
+                "insight",
+                "intimidation",
+                "investigation",
+                "medicine",
+                "nature",
+                "perception",
+                "performance",
+                "persuasion",
+                "religion",
+                "sleight_of_hand",
+                "stealth",
+                "survival"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array",
+            "uniqueItems": true,
+            "x-sylvia-gm-role": "choice"
+          },
           "hp_method": {
             "enum": [
               "fixed",
@@ -48948,6 +48978,70 @@
         "type": "object"
       },
       "name": "record_srd_creature_skill_checks",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.advancement",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "type": "string",
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "character_state": {
+            "description": "The same character ID, selecting its live mechanical state.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "skills": {
+            "description": "The skills the character already has Expertise in.",
+            "items": {
+              "enum": [
+                "acrobatics",
+                "animal_handling",
+                "arcana",
+                "athletics",
+                "deception",
+                "history",
+                "insight",
+                "intimidation",
+                "investigation",
+                "medicine",
+                "nature",
+                "perception",
+                "performance",
+                "persuasion",
+                "religion",
+                "sleight_of_hand",
+                "stealth",
+                "survival"
+              ],
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true,
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "character",
+          "character_state",
+          "skills"
+        ],
+        "type": "object"
+      },
+      "name": "record_srd_expertise",
       "state_predicates": [],
       "turn_statuses": [
         "open"
