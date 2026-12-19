@@ -317,11 +317,16 @@ test('casting from the Character panel and moving then attacking from the map, o
     await queueSettles(page, false);
     probes.moveWithoutDestination = await queueState(page);
     assert.equal(probes.moveWithoutDestination.reason, 'Choose a destination on the map.');
-    await map.locator('[data-tactical-action="move-fly"]').click();
-    await pickPoint(page, 10);
-    await page.waitForTimeout(2500);
-    probes.flyWithoutFlySpeed = await queueState(page);
-    for (const id of ['attack-melee-strength', 'attack-melee-dexterity', 'attack-ranged-dexterity']) {
+    // Neri has no Fly Speed and nothing in her ranged pair: both choices are off and say why.
+    for (const [id, reason] of [
+      ['move-fly', 'No Fly Speed.'],
+      ['attack-ranged-dexterity', 'No ranged weapon ready.'],
+    ]) {
+      const choice = map.locator(`[data-tactical-action="${id}"]`);
+      assert.equal(await choice.isDisabled(), true, `${id} is off`);
+      assert.equal(await choice.getAttribute('aria-description'), reason);
+    }
+    for (const id of ['attack-melee-strength', 'attack-melee-dexterity']) {
       const choice = map.locator(`[data-tactical-action="${id}"]`);
       if (!(await choice.count())) continue;
       await choice.click();
