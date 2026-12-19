@@ -86,6 +86,7 @@
     panelCommitPending: false,
     panelIntentPending: null,
     queueDropNote: null, // what a refused queued step stopped, shown in the queue until the next queue change
+    queueNote: null, // what the last Queue press in a panel added, shown in that panel until the queue runs
     panelRecoveryAbsent: null,
     panelTabs: {},
     tacticalSelections: {},

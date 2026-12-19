@@ -37,7 +37,7 @@ for(const renderer of ['coordinate_map','tactical_grid'])for(const [width,height
    assert.ok(geometry.toolbar.bottom<=geometry.map.top+.5,`Toolbar overlaps map: ${JSON.stringify(geometry)}`);
    assert.ok(geometry.map.height>=119,`Declared120px map minimum shrank: ${JSON.stringify(geometry)}`);
    assert.ok(geometry.scrollWidth<=geometry.clientWidth+1,`Map controls overflow horizontally: ${JSON.stringify(geometry)}`);
-   assert.match(await panel.locator('[data-action-readiness]').innerText(),/Action spent.*Bonus ready.*Reaction ready.*Move remaining 30/);
+   assert.match(await panel.locator('[data-action-readiness]').innerText(),/Action spent.*Bonus ready.*Reaction ready.*30 ft to move/);
    await panel.getByRole('button',{name:'Cover info',exact:true}).click();assert.deepEqual(errors,[]);
   }finally{await browser.close()}
  });

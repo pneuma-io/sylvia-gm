@@ -250,15 +250,14 @@
     });
     const drones = cards.filter((card) => card.drone);
     // Contacts: projected opposing bodies this roster already carries, read-only (no control or inspection).
+    // Only a projected side counts; a monster coloured hostile on the map without one is not a contact.
     const contacts = Object.entries(entities)
-      .filter(
-        ([id, entity]) =>
-          entity &&
-          typeof entity === 'object' &&
-          !participants.some((member) => member.id === id) &&
-          !controlledActorIds?.has(id) &&
-          entityTone(id, mapBodyForActor(id)?.display || { side: entity.side }) === 'hostile',
-      )
+      .filter(([id, entity]) => {
+        if (!entity || typeof entity !== 'object') return false;
+        if (participants.some((member) => member.id === id) || controlledActorIds?.has(id)) return false;
+        const display = mapBodyForActor(id)?.display || { side: entity.side };
+        return Boolean(display.side) && entityTone(id, display) === 'hostile';
+      })
       .map(([id, entity]) => {
         const name = entity.name || mapBodyForActor(id)?.display?.label || displayIdentifier(id);
         return (
@@ -1076,7 +1075,7 @@
       const vitals = [
         Number.isFinite(entity.armor_class) ? `AC ${entity.armor_class}` : '',
         Number.isFinite(entity.hp) ? `${entity.hp}${Number.isFinite(entity.max_hp) ? `/${entity.max_hp}` : ''} HP` : '',
-        orderValue(id) === null ? `Order ${place(id)}` : `Order ${place(id)} · value ${orderValue(id)}`,
+        orderValue(id) === null ? `Turn order ${place(id)}` : `Turn order ${place(id)} (${orderValue(id)})`,
       ].filter(Boolean);
       const tone = entityTone(id);
       const medal = suiteMedal(id, names[id], entity, now ? 64 : 34);
@@ -1148,7 +1147,7 @@
       const savedMain = policy.weapons.find((/** @type {JsonRecord} */ item) => item.id === saved.main_hand);
       const savedSignature = JSON.stringify([saved.main_hand || '', saved.off_hand || '', refs]);
       const priorDraft = state.equipmentDrafts.get(key);
-      const draft = (priorDraft?.savedSignature === savedSignature ? priorDraft : null) || {
+      const fresh = {
         savedSignature,
         main_hand: saved.main_hand || '',
         main_copy: refs.main_hand || 1,
@@ -1157,6 +1156,7 @@
           (saved.main_hand === saved.off_hand && !savedMain?.versatile && savedMain?.hands !== 2 ? 2 : 1),
         off_hand: saved.off_hand || (set.id === policy.shield_set ? entity.worn_shield?.inventory_item || '' : ''),
       };
+      const draft = (priorDraft?.savedSignature === savedSignature ? priorDraft : null) || fresh;
       state.equipmentDrafts.set(key, draft);
       const options = policy.weapons
         .filter(
@@ -1209,14 +1209,21 @@
         '</select></label>';
       const prepareAction = surface.actions?.find((/** @type {JsonRecord} */ a) => a.id === set.prepare_action);
       const switchAction = surface.actions?.find((/** @type {JsonRecord} */ a) => a.id === set.switch_action);
+      // Equip only offers a change from what the set holds, and the set in use isn't offered again.
+      const unchanged =
+        draft.main_hand === fresh.main_hand &&
+        draft.main_copy === fresh.main_copy &&
+        draft.off_hand === fresh.off_hand &&
+        draft.off_copy === fresh.off_copy;
       const controls = [
-        [prepareAction, policy.prepare_label || 'Equip'],
-        [switchAction, 'Use this set'],
+        [unchanged ? null : prepareAction, policy.prepare_label || 'Equip', `Queued the new ${set.label} weapons`],
+        [sets.active_set === set.id ? null : switchAction, 'Use this set', `Queued a switch to the ${set.label} set`],
       ]
-        .map(([action, label]) =>
+        .map(([action, label, note]) =>
           action
             ? `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
               `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(participant.id)}" ` +
+              `data-queue-note="${escapeHtml(note)}" ` +
               `${panelActionState(surface, action, participant.id)}>${escapeHtml(label)}</button>`
             : '',
         )
