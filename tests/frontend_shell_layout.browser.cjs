@@ -484,6 +484,81 @@ test('a poll keeps unchanged chronology cards, expanded cards and open disclosur
   } finally { await browser.close(); }
 });
 
+test('a deep docked stack keeps every panel at its minimum and scrolls the rest, in each view mode', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1920, height: 1080 });
+    // Each panel below the last, so the sidebar holds one column split inside another.
+    await page.evaluate(() => {
+      const panels = window.layoutTest.gamePanels();
+      const order = ['operations.party', 'operations.status', 'operations.character', 'operations.loadout', 'operations.network'];
+      order.slice(1).forEach((panelId, index) => panels.changed({ type: 'move', panelId,
+        destination: { windowId: 'sidebar', targetPanelId: order[index], position: 'below' } }));
+    });
+    const measure = () => page.evaluate(() => {
+      const side = document.querySelector('#ruleset-panels').closest('.sidebar-body');
+      const bodies = [...document.querySelectorAll('#ruleset-panels section.ruleset-panel:not(.ruleset-map-panel)')]
+        .filter((panel) => panel.getClientRects().length)
+        .map((panel) => {
+          const body = panel.querySelector('.ruleset-panel-content');
+          // The roster keeps its compact 100px strip; every other body its declared minimum.
+          const minimum = panel.classList.contains('ruleset-roster-panel') ? 100 : parseFloat(body.style.minHeight);
+          return { id: panel.dataset.panelId, height: body.clientHeight, minimum,
+            content: body.scrollHeight, overflow: getComputedStyle(body).overflowY };
+        });
+      return { bodies, splits: document.querySelectorAll('#ruleset-panels .panel-split-column .panel-split-column').length,
+        side: { client: side.clientHeight, scroll: side.scrollHeight, overflow: getComputedStyle(side).overflowY } };
+    });
+    for (const mode of ['balanced', 'story', 'board']) {
+      await page.locator(`[data-view-mode="${mode}"]`).click();
+      await page.waitForTimeout(200);
+      const { bodies, splits, side } = await measure();
+      assert.ok(splits > 0, `${mode}: the stack nests column splits`);
+      assert.ok(bodies.length >= 4, `${mode}: the stacked panels show`);
+      for (const body of bodies) {
+        assert.ok(body.height >= body.minimum - 1, `${mode}: ${body.id} keeps its ${body.minimum}px minimum, not ${body.height}px`);
+        if (body.content > body.height + 1) assert.match(body.overflow, /auto|scroll/, `${mode}: ${body.id} scrolls what it can't show`);
+      }
+      if (side.scroll > side.client + 1) assert.match(side.overflow, /auto|scroll/, `${mode}: a stack taller than the sidebar scrolls`);
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
+test('an empty queue shows one plain line and an off Execute that does nothing, with no count', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1920, height: 1080 });
+    await page.evaluate(() => {
+      const api = window.layoutTest;
+      api.state.actionSequence = { ...api.state.actionSequence, steps: [] };
+      api.renderRulesetPanelProjection(api.state.panelProjection);
+    });
+    const panel = page.locator('.ruleset-queue-panel').first();
+    await panel.scrollIntoViewIfNeeded();
+    assert.equal((await panel.locator('.sequence-empty').innerText()).trim(),
+      'Nothing queued. Choose an action on the map or a panel.');
+    assert.equal(await panel.locator('.sequence-count').isVisible(), false, 'no count box for an empty queue');
+    const execute = panel.locator('[data-sequence-execute]');
+    assert.equal(await execute.isVisible(), true);
+    assert.equal(await execute.isDisabled(), true, 'Execute is off with nothing to run');
+    const look = await execute.evaluate((button) => {
+      const style = getComputedStyle(button);
+      return { opacity: style.opacity, border: style.borderTopStyle, width: button.getBoundingClientRect().width,
+        panel: button.closest('.ruleset-panel-content').getBoundingClientRect().width };
+    });
+    assert.deepEqual([look.opacity, look.border], ['1', 'dashed'], 'the off Execute reads as an outline, not a faint bar');
+    assert.ok(look.width < look.panel / 2, 'the off Execute is a button, not a full-width bar');
+    await execute.click({ force: true });
+    assert.equal(await page.evaluate(() => window.layoutCalls.execute), 0, 'clicking the off Execute runs nothing');
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
 test('narrow windows switch between game panels and Story without horizontal overflow', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
@@ -540,7 +615,7 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
     await setSteps(['committed']);
     assert.equal(await page.locator('#queue-badge').isVisible(), false, 'committed steps are not counted');
     await setSteps(['pending']);
-    assert.match(await page.locator('.sequence-note').innerText(), /Not yet run · each pending intent is rechecked on Execute/);
+    assert.match(await page.locator('.sequence-note').innerText(), /Not run yet\. Sylvia checks each action again when you press Execute\./);
 
     await page.evaluate(() => window.layoutTest.gamePanels().changed({ type: 'hide', panelId: 'sylvia.action-queue' }));
     await page.evaluate(() => window.layoutTest.setSidebarCollapsed('right', true));
@@ -579,7 +654,7 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
     }, map.id);
     await page.locator('.preview-only-note').waitFor();
     assert.equal(await page.locator('.preview-only-note').innerText(),
-      'Preview only · queuing adds an unvalidated intent; Sylvia’s rules recheck it on Execute.');
+      'Preview only. Sylvia checks the rules again when the queue runs.');
     assert.deepEqual(errors, []);
     await page.close();
   } finally { await browser.close(); }

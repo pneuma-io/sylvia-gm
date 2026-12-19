@@ -1027,7 +1027,8 @@ fn without_added_cast_modes(
 /// The old panel with its fixed casts replaced by the new panel's cast template, when that is the
 /// change: every action that cast a fixed spell (`params.spell`) is gone, and in the first one's
 /// place is an action with the same intent that binds the spell and slot from the player's choice.
-/// The other actions are then compared as before (equal, or leaving out measured inputs). A saved
+/// The other actions are then compared as before (equal, leaving out measured inputs, or with
+/// actions added). A saved
 /// button, pin or queued step that named a fixed cast finds no such action and is dropped as the
 /// panel's own missing actions are; the preview already requires a finished action sequence.
 fn casts_become_template(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> Option<SurfaceDeclaration> {
@@ -1051,7 +1052,7 @@ fn casts_become_template(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> Opti
         .filter(|(_, fixed)| **fixed)
         .all(|(action, _)| action.get("intent") == intent);
     if !same_intent
-        || b.actions.len() != a.actions.len() + 1 - casts
+        || b.actions.len() < a.actions.len() + 1 - casts
         || template.get("intent") != intent
         || fixed_spell(template.get("params"))
         || !binds("spell")
@@ -1077,59 +1078,87 @@ fn tool_equal(a: &ToolDeclaration, b: &ToolDeclaration) -> bool {
         && same_value(&Json::Object(a.input_schema.clone()), &Json::Object(b.input_schema.clone()))
 }
 
-fn surface_presentation_equal(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> bool {
-    let actions = |surface: &SurfaceDeclaration| {
-        Json::Array(surface.actions.iter().cloned().map(Json::Object).collect())
-    };
-    (&a.title, &a.renderer, &a.capability) == (&b.title, &b.renderer, &b.capability)
-        && same_value(&actions(a), &actions(b))
+/// A surface's actions as saved buttons, pins and queued steps depend on them: each without its
+/// declared cost, which only words the reason the panels give when it can't be taken.
+fn action_contracts(surface: &SurfaceDeclaration) -> Vec<Json> {
+    surface
+        .actions
+        .iter()
+        .map(|action| {
+            let mut contract = action.clone();
+            contract.shift_remove("cost");
+            Json::from(contract)
+        })
+        .collect()
 }
 
-/// The same panel whose actions now leave out fixed inputs their tool measures: each
-/// action unchanged but for its `params`, which keep every value they still give, and every input
-/// left out is a measured fact (`x-sylvia-gm-fact`) of the action's tool in the new package. A
-/// saved button, pin or queued step names the action and re-resolves its inputs from the current
-/// panel, and the measured value replaces any fixed one, so nothing saved depends on the value.
-fn actions_leave_out_measured_inputs(
+fn surface_presentation_equal(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> bool {
+    (&a.title, &a.renderer, &a.capability) == (&b.title, &b.renderer, &b.capability)
+        && same_value(&Json::Array(action_contracts(a)), &Json::Array(action_contracts(b)))
+}
+
+/// The same panel, its old actions kept: each still there in the same order, unchanged but for
+/// its cost or for fixed inputs its tool now measures, with any new actions between or after
+/// them. Returns whether an action leaves out a measured input and whether actions were added, or
+/// `None` when an old action is gone, moved or changed otherwise. A saved button, pin or queued
+/// step names an old action and re-resolves its inputs from the current panel, so each still
+/// finds the same one, and a measured value replaces any fixed one it gave.
+fn actions_kept(
     a: &SurfaceDeclaration,
     b: &SurfaceDeclaration,
     tools: &[ToolDeclaration],
-) -> bool {
-    if (&a.title, &a.renderer, &a.capability) != (&b.title, &b.renderer, &b.capability)
-        || a.actions.len() != b.actions.len()
-    {
+) -> Option<(bool, bool)> {
+    if (&a.title, &a.renderer, &a.capability) != (&b.title, &b.renderer, &b.capability) {
+        return None;
+    }
+    let mut kept = action_contracts(b).into_iter();
+    let mut measured = false;
+    for old in action_contracts(a) {
+        loop {
+            let new = kept.next()?;
+            if same_value(&old, &new) {
+                break;
+            }
+            if leaves_out_measured_inputs(&old, &new, tools) {
+                measured = true;
+                break;
+            }
+        }
+    }
+    Some((measured, b.actions.len() > a.actions.len()))
+}
+
+/// The same action but for its `params`, which keep every value they still give, and every input
+/// left out is a measured fact (`x-sylvia-gm-fact`) of the action's tool in the new package.
+fn leaves_out_measured_inputs(old: &Json, new: &Json, tools: &[ToolDeclaration]) -> bool {
+    let rest = |action: &Json| {
+        let mut rest = action.clone();
+        if let Some(fields) = rest.as_object_mut() {
+            fields.shift_remove("params");
+        }
+        rest
+    };
+    if !same_value(&rest(old), &rest(new)) {
         return false;
     }
-    a.actions.iter().zip(&b.actions).all(|(old, new)| {
-        let rest = |action: &JsonMap| {
-            let mut rest = action.clone();
-            rest.shift_remove("params");
-            Json::Object(rest)
-        };
-        if !same_value(&rest(old), &rest(new)) {
-            return false;
-        }
-        let (Some(Json::Object(before)), Some(Json::Object(after))) = (old.get("params"), new.get("params"))
-        else {
-            return same_value(
-                old.get("params").unwrap_or(&Json::Null),
-                new.get("params").unwrap_or(&Json::Null),
-            );
-        };
-        let intent = old.get("intent").and_then(Json::as_str).unwrap_or_default();
-        let measured = |input: &str| {
-            tools.iter().any(|tool| {
-                tool.name == intent
-                    && tool
-                        .input_schema
-                        .get("properties")
-                        .and_then(|properties| properties.get(input))
-                        .is_some_and(|property| property.get("x-sylvia-gm-fact").is_some_and(Json::is_object))
-            })
-        };
-        after.iter().all(|(key, value)| before.get(key).is_some_and(|old| same_value(old, value)))
-            && before.keys().filter(|key| !after.contains_key(*key)).all(|key| measured(key))
-    })
+    let (Some(before), Some(after)) =
+        (old.get("params").and_then(Json::as_object), new.get("params").and_then(Json::as_object))
+    else {
+        return false;
+    };
+    let intent = old.get("intent").and_then(Json::as_str).unwrap_or_default();
+    let measured = |input: &str| {
+        tools.iter().any(|tool| {
+            tool.name == intent
+                && tool
+                    .input_schema
+                    .get("properties")
+                    .and_then(|properties| properties.get(input))
+                    .is_some_and(|property| property.get("x-sylvia-gm-fact").is_some_and(Json::is_object))
+        })
+    };
+    after.iter().all(|(key, value)| before.get(key).is_some_and(|old| same_value(old, value)))
+        && before.keys().filter(|key| !after.contains_key(*key)).all(|key| measured(key))
 }
 
 fn source_equal(a: &Option<JsonMap>, b: &Option<JsonMap>) -> bool {
@@ -1221,12 +1250,15 @@ fn compare(
                 reviewed.push("cast_template_replaces_fixed_casts");
             }
             let surface = templated.as_ref().unwrap_or(surface);
-            let measured = !surface_presentation_equal(surface, other)
-                && actions_leave_out_measured_inputs(surface, other, &new.tools);
-            if measured {
+            let equal = surface_presentation_equal(surface, other);
+            let kept = if equal { None } else { actions_kept(surface, other, &new.tools) };
+            if kept.is_some_and(|(measured, _)| measured) {
                 reviewed.push("panel_inputs_measured");
             }
-            if (measured || surface_presentation_equal(surface, other))
+            if kept.is_some_and(|(_, added)| added) {
+                reviewed.push("added_panel_actions");
+            }
+            if (equal || kept.is_some())
                 && surface
                     .allowed_placements
                     .iter()
@@ -1578,6 +1610,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if flag("panel_inputs_measured") {
         notice.push_str("Panel actions leave inputs that Sylvia now measures for itself. ");
     }
+    if flag("added_panel_actions") {
+        notice.push_str("Panels offer more actions. ");
+    }
     let compatible = report.0.is_empty();
     let mut result = JsonMap::new();
     result.insert("campaign_id".into(), campaign_id.into());
@@ -1676,8 +1711,9 @@ pub async fn adopt_campaign_rules_update(
 #[cfg(test)]
 mod tests {
     use super::{
-        actions_leave_out_measured_inputs, panel_source_adds_fields, runtime_removals, tool_input_change,
-        Conflicts, ModelToolBehavior, StatePredicate, SurfaceDeclaration, ToolBehaviors, ToolDeclaration,
+        actions_kept, casts_become_template, panel_source_adds_fields, runtime_removals,
+        surface_presentation_equal, tool_input_change, Conflicts, ModelToolBehavior, StatePredicate,
+        SurfaceDeclaration, ToolBehaviors, ToolDeclaration,
     };
     use serde_json::json;
     use std::collections::BTreeSet;
@@ -1937,9 +1973,9 @@ mod tests {
             &["target", "distance", "mode"],
         )];
         let before = panel(json!({"distance": 0, "mode": "melee"}));
-        assert!(actions_leave_out_measured_inputs(&before, &panel(json!({"mode": "melee"})), &tools));
-        assert!(!actions_leave_out_measured_inputs(&before, &panel(json!({"distance": 0})), &tools));
-        assert!(!actions_leave_out_measured_inputs(&before, &panel(json!({"mode": "ranged"})), &tools));
+        assert_eq!(actions_kept(&before, &panel(json!({"mode": "melee"})), &tools), Some((true, false)));
+        assert_eq!(actions_kept(&before, &panel(json!({"distance": 0})), &tools), None);
+        assert_eq!(actions_kept(&before, &panel(json!({"mode": "ranged"})), &tools), None);
     }
 
     fn source(fields: serde_json::Value) -> Option<sylvia_base::JsonMap> {
@@ -1989,5 +2025,78 @@ mod tests {
         assert_eq!(removals(before, tool_removed), ["pkg.runtime.tools.look"]);
         let controls_removed = "tools:\n  rest:\n    effects: []\n    metadata:\n      activity_label: Start rest\n  look:\n    effects: []\n";
         assert_eq!(removals(before, controls_removed), ["pkg.runtime.tools.rest.metadata.player_controls"]);
+    }
+
+    /// A panel's actions as a list of `(id, cost)`.
+    fn costed(actions: &[(&str, Option<serde_json::Value>)]) -> SurfaceDeclaration {
+        let mut surface = panel(json!({}));
+        surface.actions = actions
+            .iter()
+            .map(|(id, cost)| {
+                let mut action = json!({"id": id, "intent": "cast", "label": id, "params": {}});
+                if let Some(cost) = cost {
+                    action["cost"] = cost.clone();
+                }
+                action.as_object().unwrap().clone()
+            })
+            .collect();
+        surface
+    }
+
+    /// A declared cost only words a refusal, so adding or changing one leaves the panel as it was;
+    /// new actions after or between the old ones are a reviewed change. Removing, renaming or
+    /// reordering an old action is not.
+    #[test]
+    fn a_panel_may_gain_actions_and_costs() {
+        let before = costed(&[("attack", None), ("end", None)]);
+        let costs = costed(&[("attack", Some(json!({"economy": "action"}))), ("end", None)]);
+        assert!(surface_presentation_equal(&before, &costs));
+        let more = costed(&[("attack", None), ("dodge", Some(json!({"economy": "action"}))), ("end", None)]);
+        assert!(!surface_presentation_equal(&before, &more));
+        assert_eq!(actions_kept(&before, &more, &[]), Some((false, true)));
+        assert_eq!(actions_kept(&more, &before, &[]), None);
+        let reordered = costed(&[("end", None), ("attack", None), ("dodge", None)]);
+        assert_eq!(actions_kept(&before, &reordered, &[]), None);
+        let renamed = costed(&[("strike", None), ("dodge", None), ("end", None)]);
+        assert_eq!(actions_kept(&before, &renamed, &[]), None);
+    }
+
+    /// The reviewed panel changes combine: fixed casts become one template while another action
+    /// leaves out a measured input and new actions with costs arrive after them.
+    #[test]
+    fn a_panel_may_take_a_cast_template_measured_inputs_and_new_actions_together() {
+        let tools = [schema(
+            json!({"target": {"type": "string"}, "distance": {"type": "number", "x-sylvia-gm-fact": {"fact": "distance"}},
+                   "spell": {"type": "string"}}),
+            &["target"],
+        )];
+        let action = |id: &str, params: serde_json::Value, bindings: serde_json::Value| {
+            json!({"id": id, "intent": "cast", "label": id, "params": params, "bindings": bindings})
+                .as_object()
+                .unwrap()
+                .clone()
+        };
+        let mut before = panel(json!({}));
+        before.actions = vec![
+            action("attack", json!({"distance": 0}), json!({"target": "target"})),
+            action("cast-a", json!({"spell": "a"}), json!({"target": "target"})),
+            action("cast-b", json!({"spell": "b"}), json!({"target": "target"})),
+            action("end", json!({}), json!({})),
+        ];
+        let mut after = panel(json!({}));
+        let mut end = action("end", json!({}), json!({}));
+        end.insert("cost".into(), json!({"economy": "free"}));
+        after.actions = vec![
+            action("attack", json!({}), json!({"target": "target"})),
+            action("cast", json!({}), json!({"target": "target", "spell": "spell", "slot": "slot"})),
+            action("dodge", json!({}), json!({})),
+            end,
+        ];
+        let templated = casts_become_template(&before, &after).expect("the casts become one template");
+        assert_eq!(actions_kept(&templated, &after, &tools), Some((true, true)));
+        let mut dropped = after.clone();
+        dropped.actions.remove(0);
+        let templated = casts_become_template(&before, &dropped);
+        assert!(templated.is_none_or(|surface| actions_kept(&surface, &dropped, &tools).is_none()));
     }
 }
