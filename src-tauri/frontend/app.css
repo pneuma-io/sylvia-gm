@@ -7449,6 +7449,28 @@ html[data-host-platform='linux']
   color: var(--text-bright);
   font-size: 0.8rem;
 }
+.map-queue-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--bg-secondary);
+  color: var(--text-bright);
+  font-size: 12.5px;
+}
+.sequence-stale {
+  margin: 0 0 6px;
+  color: var(--text-bright);
+  font-size: 0.78rem;
+}
+.sequence-empty {
+  margin: 0.25rem 0.15rem;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
 .map-commit-strip span {
   min-width: 0;
 }
@@ -7643,6 +7665,23 @@ html[data-host-platform='linux']
     grid-template-columns: minmax(0, 1fr);
   }
   .panel-split-row > .panel-split-handle {
+    display: none;
+  }
+}
+/* Each side of a side-by-side split measures itself, so a split stacks when its own share of the
+   panels is too narrow for two readable columns, and a first column never shrinks below a
+   tab strip's width (the Story layout's narrow panels kept "Party" as "Pa"). */
+.right-sidebar .panel-split-row > .panel-split-child {
+  container-type: inline-size;
+}
+.right-sidebar .panel-split-row {
+  grid-template-columns: minmax(min(210px, 100%), calc(var(--panel-ratio) * 100% - 4px)) 8px minmax(0, 1fr);
+}
+@container (max-width:640px) {
+  .right-sidebar .panel-split-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .right-sidebar .panel-split-row > .panel-split-handle {
     display: none;
   }
 }
@@ -7854,7 +7893,7 @@ html[data-host-platform='linux']
 .sequence-step {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: 1.1rem minmax(0, 1fr) 1.75rem;
+  grid-template-columns: 1.1rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 0.4rem;
   min-height: 44px;
@@ -7906,6 +7945,12 @@ html[data-host-platform='linux']
   color: var(--text-dim);
   font-size: 0.65rem;
 }
+.sequence-step-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.sequence-move,
 .sequence-remove {
   display: grid;
   place-items: center;
@@ -7919,10 +7964,12 @@ html[data-host-platform='linux']
   font-size: 1.15rem;
   cursor: pointer;
 }
+.sequence-move:hover,
 .sequence-remove:hover {
   background: var(--bg-secondary);
   color: var(--text-bright);
 }
+.sequence-move:disabled,
 .sequence-remove:disabled {
   opacity: 0.45;
   cursor: default;
@@ -7954,6 +8001,11 @@ html[data-host-platform='linux']
   flex-shrink: 0;
   width: 100%;
   margin-top: 0.45rem;
+}
+.sequence-execute:disabled {
+  align-self: flex-end;
+  width: auto;
+  min-width: 7rem;
 }
 .sequence-step:has([data-sequence-enter]) {
   animation: sequence-card-enter 0.16s ease-out both;
@@ -10035,9 +10087,16 @@ dialog.app-dialog .tutorial-entry {
   color: #241703;
   font-weight: 600;
 }
+/* Off, Execute reads like the map's off Commit: an outline, never a faint filled bar. */
 .sequence-execute.btn-primary:disabled {
-  background: var(--bg-card);
+  border: 1px dashed var(--border-color);
+  background: transparent;
   color: var(--text-muted);
+  opacity: 1;
+}
+/* The count heading carries display rules of its own; hidden must still hide it. */
+.action-sequence > .sequence-heading[hidden] {
+  display: none;
 }
 @container queue-panel (min-width: 620px) {
   /* The tray stays one compact row at the top of a tall panel. */
@@ -11096,8 +11155,9 @@ dialog.app-dialog .tutorial-entry {
   }
 }
 /* Desktop docked workspace fills the panel area the way panel windows do: column splits use their saved
-   ratio and row splits share one height, so the suite reads as one board without page scrolling. The
-   narrow stacked arrangement below 720px keeps per-panel heights. */
+   ratio and row splits share one height, so the suite reads as one board. A stack too deep for the height
+   scrolls rather than squeeze a panel below its minimum. The narrow stacked arrangement below 720px keeps
+   per-panel heights. */
 @media (min-height: 600px) {
   @container game-panels (min-width: 721px) {
     .session-frame.has-panels .sidebar-body:has(> .ruleset-panel-host:not([hidden])) {
@@ -11154,7 +11214,6 @@ dialog.app-dialog .tutorial-entry {
     .session-frame.has-panels .ruleset-panel-content {
       flex: 1;
       height: auto !important;
-      min-height: 0 !important;
       resize: none;
     }
     .session-frame.has-panels .ruleset-map-panel .ruleset-panel-content {
@@ -11532,9 +11591,10 @@ dialog.app-dialog .tutorial-entry {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  width: 56px;
+  min-width: 56px;
+  max-width: 116px;
   min-height: 46px;
-  padding: 5px 2px 3px;
+  padding: 5px 6px 3px;
   border: 1px solid var(--border-color);
   border-radius: 10px;
   background: var(--bg-secondary);
@@ -11549,6 +11609,7 @@ dialog.app-dialog .tutorial-entry {
 .ruleset-map-panel .map-action-choice .map-action-name {
   max-width: 100%;
   overflow: hidden;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -11570,7 +11631,7 @@ dialog.app-dialog .tutorial-entry {
 }
 .ruleset-map-panel .map-action-group[data-action-group='area'] .map-action-choice,
 .ruleset-map-panel .map-action-group[data-action-group='devices'] .map-action-choice {
-  width: 50px;
+  min-width: 50px;
   border-style: dashed;
 }
 /* The acting character's spells: the Character panel's spell cards, compact, apart from movement
@@ -11671,6 +11732,47 @@ dialog.app-dialog .tutorial-entry {
 }
 .ruleset-map-panel .tactical-preview:empty {
   display: none;
+}
+.tactical-geometry-name {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 2px 4px;
+  color: color-mix(in srgb, var(--text-bright) 70%, transparent);
+  font: 600 10px var(--font-sans);
+  text-align: center;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.tactical-world.show-cover-info .tactical-geometry-name {
+  display: none;
+}
+/* Bodies stack living over defeated, the acting body over the rest, and the one under the pointer on top. */
+.ruleset-map-panel .tactical-entity[data-defeated] {
+  z-index: 5;
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.ruleset-map-panel .tactical-entity[data-defeated] .map-name-label {
+  text-decoration: line-through;
+}
+.ruleset-map-panel .tactical-entity.actor {
+  z-index: 7;
+}
+.ruleset-map-panel .tactical-entity:is(:hover, :focus-visible) {
+  z-index: 8;
+}
+.ruleset-map-panel .coordinate-world .tactical-entity .map-name-label {
+  max-width: var(--name-room, 140px);
+}
+.ruleset-map-panel .coordinate-world .tactical-entity:is(:hover, :focus-visible) .map-name-label {
+  max-width: none;
+}
+.ruleset-map-panel .coordinate-world .tactical-entity[data-name-slot='above'] .map-name-label {
+  top: auto;
+  bottom: calc(100% + 3px);
 }
 .ruleset-map-panel .tactical-preview {
   margin: 6px 10px 0;
@@ -12027,6 +12129,16 @@ dialog.app-dialog .tutorial-entry {
 }
 [data-action-readiness] .panel-tag[data-econ='move']::before {
   clip-path: polygon(20% 0, 55% 0, 55% 55%, 100% 70%, 100% 100%, 0 100%, 0 80%);
+}
+/* Waiting is a state, not a resource: plain words, no pill or marker that reads as a checkbox. */
+[data-action-readiness] .panel-tag[data-econ='wait'] {
+  padding-left: 0;
+  border-color: transparent;
+  font-style: italic;
+  font-weight: 500;
+}
+[data-action-readiness] .panel-tag[data-econ='wait']::before {
+  content: none;
 }
 [data-action-readiness] .panel-tag[data-econ-state='on'] {
   color: var(--text-bright);
