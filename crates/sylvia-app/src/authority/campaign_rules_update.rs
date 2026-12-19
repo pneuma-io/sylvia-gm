@@ -1164,9 +1164,14 @@ fn leaves_out_measured_inputs(old: &Json, new: &Json, tools: &[ToolDeclaration])
 fn source_equal(a: &Option<JsonMap>, b: &Option<JsonMap>) -> bool {
     match (a, b) {
         (None, None) => true,
-        (Some(a), Some(b)) => same_value(&Json::Object(a.clone()), &Json::Object(b.clone())),
+        (Some(a), Some(b)) => same_map(a, b),
         _ => false,
     }
+}
+
+fn same_map(a: &JsonMap, b: &JsonMap) -> bool {
+    a.len() == b.len()
+        && a.iter().all(|(key, value)| b.get(key).is_some_and(|other| same_value(value, other)))
 }
 
 /// The character fields `new` adds to `old`'s saved state, by name, or `None` when anything else
@@ -1179,14 +1184,12 @@ fn added_state_fields<'a>(
     old: &ParticipantArtifactDeclaration,
     new: &'a ParticipantArtifactDeclaration,
 ) -> Option<Vec<&'a str>> {
-    let objects = |a: &[JsonMap], b: &[JsonMap]| {
-        a.len() == b.len()
-            && a.iter().zip(b).all(|(a, b)| same_value(&Json::Object(a.clone()), &Json::Object(b.clone())))
-    };
+    let calculations = (&old.initial_state_calculations, &new.initial_state_calculations);
     if old.kind != new.kind
         || old.schema_id != new.schema_id
-        || !same_value(&Json::Object(old.schema.clone()), &Json::Object(new.schema.clone()))
-        || !objects(&old.initial_state_calculations, &new.initial_state_calculations)
+        || !same_map(&old.schema, &new.schema)
+        || calculations.0.len() != calculations.1.len()
+        || !calculations.0.iter().zip(calculations.1).all(|(a, b)| same_map(a, b))
         || !source_equal(&old.initial_state_validation, &new.initial_state_validation)
     {
         return None;
@@ -1194,17 +1197,18 @@ fn added_state_fields<'a>(
     let (Some(before), Some(after)) = (&old.entity_state_schema, &new.entity_state_schema) else {
         return None;
     };
-    let rest = |schema: &JsonMap| {
-        let mut rest = schema.clone();
-        rest.shift_remove("properties");
-        Json::Object(rest)
-    };
-    if !same_value(&rest(before), &rest(after)) {
+    let same_rest = before.len() == after.len()
+        && before
+            .iter()
+            .filter(|(key, _)| key.as_str() != "properties")
+            .all(|(key, value)| after.get(key).is_some_and(|other| same_value(value, other)));
+    if !same_rest {
         return None;
     }
-    let (Some(Json::Object(saved)), Some(Json::Object(now))) =
-        (before.get("properties"), after.get("properties"))
-    else {
+    let (Some(saved), Some(now)) = (
+        before.get("properties").and_then(Json::as_object),
+        after.get("properties").and_then(Json::as_object),
+    ) else {
         return None;
     };
     if !saved.iter().all(|(name, shape)| now.get(name).is_some_and(|other| same_value(shape, other))) {
