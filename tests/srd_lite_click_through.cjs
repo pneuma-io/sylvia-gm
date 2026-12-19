@@ -346,10 +346,13 @@ test('click-through basic play: a caster and a martial character each play a who
     await shot(page, 'caster-cast');
 
     // A second action spell is off, on the Character panel and on the map's spell cards, and says why.
+    // The card is off with a busy note while the queue finishes; wait for the rules' own reason.
     await page.waitForFunction(
-      () =>
-        document.querySelector('.grim-spell[data-grimoire-spell="dissonant_whispers"]')?.getAttribute('aria-disabled') ===
-        'true',
+      () => {
+        const card = document.querySelector('.grim-spell[data-grimoire-spell="dissonant_whispers"]');
+        const reason = card?.getAttribute('aria-description') || card?.getAttribute('title') || '';
+        return card?.getAttribute('aria-disabled') === 'true' && /\baction\b/i.test(reason);
+      },
       null,
       { timeout: 120000 },
     );
