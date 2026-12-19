@@ -1305,6 +1305,10 @@
       ]
     },
     "entity_state": {
+      "expertise_skills": [
+        "stealth",
+        "perception"
+      ],
       "max_hp": 10,
       "hit_die_size": 8,
       "inventory": [
