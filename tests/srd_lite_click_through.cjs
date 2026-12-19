@@ -306,7 +306,12 @@ async function endTurn(page, hero) {
   // Any map action now is off and says it is the wolf's turn.
   await mapPanel(page).locator('[data-tactical-action^="attack-melee"]').first().click();
   await token(page, WOLF).click();
-  assert.match(await stripReady(page, true), /turn|Game Master|GM/i);
+  await stripReady(page, true);
+  assert.match(
+    await mapPanel(page).locator('.map-commit-strip').innerText(),
+    /Grey Wolf.?s turn/,
+    'the commit strip says whose turn it is',
+  );
   await settled(page);
 }
 
