@@ -2580,11 +2580,15 @@
             ? 'Make each needed choice to start.'
             : 'Make each needed choice to send.';
     const disabled = fighting || busy || !complete ? ' disabled' : '';
+    const kicker = starting
+      ? levelUpWords(offer, 'starting_level_kicker', { level: offer.next_level }) ||
+        `Starts at level ${offer.next_level}`
+      : `Level ${offer.next_level} earned`;
     return (
       `<section class="level-up-card" data-chronology-key="${escapeHtml(`level-up-${offer.character}-${offer.next_level}`)}" ` +
       `data-level-up-card="${escapeHtml(offer.character)}" data-level-up-key="${escapeHtml(levelUpDraftKey(sessionId, offer))}" ` +
       `aria-label="${escapeHtml(`Level up ${name}`)}">` +
-      `<div class="level-up-kicker">✦ ${starting ? `Starts at level ${escapeHtml(offer.next_level)}` : `Level ${escapeHtml(offer.next_level)} earned`}</div>` +
+      `<div class="level-up-kicker">✦ ${escapeHtml(kicker)}</div>` +
       `<div class="level-up-head"><h3>${escapeHtml(name)}: level ${escapeHtml(offer.level)} → ${escapeHtml(offer.next_level)}</h3>` +
       `<span>${level ? escapeHtml(`${level.name} ${level.class_level}`) : ''}</span></div>` +
       sections.join('') +

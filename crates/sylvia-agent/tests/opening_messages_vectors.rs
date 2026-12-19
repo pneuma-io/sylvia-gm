@@ -188,6 +188,16 @@ fn starting_level_choices_ride_the_opening_event_not_player_speech() {
                 Some(J::String(request.into())),
                 "{name}: the event carries the choices"
             );
+            assert_eq!(
+                ours.as_object_mut().unwrap().remove("player_starting_level_choices_note"),
+                Some(J::String(
+                    "The player chose these on the level-up card before the start. They answer that \
+                     level-up's required choices: apply exactly these, and don't ask the player for \
+                     them again."
+                        .into()
+                )),
+                "{name}: the event says what the choices are to the GM"
+            );
             assert_eq!(ours, theirs, "{name}: the event is otherwise the recorded one");
             events += 1;
         }

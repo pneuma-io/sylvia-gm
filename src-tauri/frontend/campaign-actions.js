@@ -590,8 +590,14 @@
     if (session && !configured && (!session.provider_id || !session.model_id))
       return 'Choose a model for this chat before sending.';
     if (campaignDisplayPending()) return dm ? 'Loading the campaign…' : 'Loading the chat…';
-    if (dm && pendingCampaignStart(state.activeSessionId))
-      return 'Choose the starting level on the card, then start the adventure.';
+    if (dm && pendingCampaignStart(state.activeSessionId)) {
+      // The Ruleset's words for its level-up card, when it gives them.
+      const offers = state.displayHistory?.context?.level_up_offers;
+      const prompt = (Array.isArray(offers) ? offers : [])
+        .map((offer) => offer?.labels?.starting_level_prompt)
+        .find((text) => typeof text === 'string' && text);
+      return prompt || 'Choose the starting level on the card, then start the adventure.';
+    }
     return 'Sending is unavailable right now.';
   }
   // Keep input admission derived from the authoritative session and turn lifecycle.
