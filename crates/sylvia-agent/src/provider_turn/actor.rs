@@ -36,6 +36,35 @@ fn canonical(value: &Json) -> String {
     json::dumps(value, Dump::CANONICAL)
 }
 
+/// An engine-run call with no model judgment: empty parameters, in the GM session's turn.
+struct AutomaticCall<'a> {
+    campaign_id: &'a str,
+    action_id: &'a str,
+    idempotency_key: String,
+    expected_revision: i64,
+    turn_id: &'a str,
+    package_id: &'a str,
+    tool_name: &'a str,
+}
+
+impl AutomaticCall<'_> {
+    fn command(self, adapter: &ProviderSessionAdapter, input: &SessionProviderInput) -> ActionCommand {
+        ActionCommand {
+            campaign_id: self.campaign_id.to_owned(),
+            action_id: self.action_id.to_owned(),
+            idempotency_key: self.idempotency_key,
+            owner_id: adapter.owner_id().to_owned(),
+            writer: input.session.role(),
+            expected_revision: self.expected_revision,
+            turn_id: self.turn_id.to_owned(),
+            package_id: self.package_id.to_owned(),
+            tool_name: self.tool_name.to_owned(),
+            parameters: JsonMap::new(),
+            initiating_session_id: Some(input.session.session_id().to_owned()),
+        }
+    }
+}
+
 // ── the left turn ───────────────────────────────────────────────────────────────────────────
 
 /// The player left a failed turn on a GM-controlled actor's turn in a fight (an enemy's or a
@@ -74,19 +103,16 @@ pub async fn leave_gm_actor_turn(
         ("basis_revision", json!(before.state.revision)),
     ]))?;
     let feedback = ProviderActionFeedback::new();
-    let command = ActionCommand {
-        campaign_id: campaign_id.to_owned(),
-        action_id: action_id.clone(),
+    let command = AutomaticCall {
+        campaign_id,
+        action_id: &action_id,
         idempotency_key: format!("left-turn-{}", (adapter.ids)()),
-        owner_id: adapter.owner_id().to_owned(),
-        writer: input.session.role(),
         expected_revision: before.state.revision,
-        turn_id: turn_id.to_owned(),
-        package_id: end.package_id.clone(),
-        tool_name: end.tool_name.clone(),
-        parameters: JsonMap::new(),
-        initiating_session_id: Some(session_id),
-    };
+        turn_id,
+        package_id: &end.package_id,
+        tool_name: &end.tool_name,
+    }
+    .command(adapter, input);
     events.emit(ProviderEvent::Action { command, feedback: Some(feedback.clone()) }).await?;
     let rejection = feedback.rejection();
     let code = rejection.as_ref().and_then(|rejection| rejection.get("code")).cloned().unwrap_or(Json::Null);
@@ -148,19 +174,16 @@ pub async fn execute_required_transition(
         ("tool_name", json!(transition.name)),
         ("basis_revision", json!(before.state.revision)),
     ]))?;
-    let command = ActionCommand {
-        campaign_id: campaign_id.clone(),
-        action_id: action_id.clone(),
+    let command = AutomaticCall {
+        campaign_id: &campaign_id,
+        action_id: &action_id,
         idempotency_key: format!("engine-transition-{}", (adapter.ids)()),
-        owner_id: adapter.owner_id().to_owned(),
-        writer: input.session.role(),
         expected_revision: before.state.revision,
-        turn_id: turn_id.to_owned(),
-        package_id: transition.package_id.clone(),
-        tool_name: transition.name.clone(),
-        parameters: JsonMap::new(),
-        initiating_session_id: Some(session_id.clone()),
-    };
+        turn_id,
+        package_id: &transition.package_id,
+        tool_name: &transition.name,
+    }
+    .command(adapter, input);
     events.emit(ProviderEvent::Action { command, feedback: Some(feedback.clone()) }).await?;
     if let Some(rejection) = feedback.rejection() {
         let code = rejection
