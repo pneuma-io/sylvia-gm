@@ -2861,7 +2861,10 @@
     const selectedAction = mapSurface
       ? tacticalPreviewState(surface, state.tacticalViews[surface.id] || {}).action
       : null;
-    const shownActions = mapSurface ? footerActions.filter((action) => !actionBindsActor(action)) : footerActions;
+    // The map's palette offers its message actions (Hide) as its own buttons.
+    const shownActions = mapSurface
+      ? footerActions.filter((action) => !actionBindsActor(action) && !messageAction(action))
+      : footerActions;
     const contextual = mapSurface
       ? (state.panelProjection?.surfaces || [])
           .filter(
