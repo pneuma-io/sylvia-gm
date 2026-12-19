@@ -6,7 +6,7 @@
 mod shipped;
 
 use serde_json::json;
-use sylvia_app::character_rules::{prepare_character_rules, verify_character_rules};
+use sylvia_app::character_rules::{prepare_character_rules, verify_character_rules, CharacterCheck};
 use sylvia_app::initial_character_state::{
     initialize_campaign_character_state, materialize_initial_character_state, verify_initial_character_state,
     verify_placed_character,
@@ -116,6 +116,7 @@ fn check_set(
         &calculations,
         validation.as_ref(),
         None,
+        CharacterCheck::Creating,
     );
     let materialize = outcome(materialized.map(object));
     compare("materialize".into(), materialize.clone(), &case["materialize"]);
@@ -133,7 +134,14 @@ fn check_set(
     );
     compare("verify".into(), outcome(verified.map(object)), &case["verify"]);
     let complete_json = Json::Object(complete.clone());
-    let rules = verify_character_rules(participant, &complete_json, validation.as_ref(), None, None);
+    let rules = verify_character_rules(
+        participant,
+        &complete_json,
+        validation.as_ref(),
+        None,
+        None,
+        CharacterCheck::Carried,
+    );
     compare("rules".into(), outcome(rules.map(object)), &case["rules"]);
     for (index, campaign_state) in campaign_states.iter().enumerate() {
         let initialized =
@@ -226,8 +234,13 @@ fn character_state_matches_python() {
             "prepared" => {
                 added += 1;
                 let label = format!("prepared {}", case["name"]);
-                let prepared =
-                    prepare_character_rules(&case["participant"], Some(&case["program"]), None, None);
+                let prepared = prepare_character_rules(
+                    &case["participant"],
+                    Some(&case["program"]),
+                    None,
+                    None,
+                    CharacterCheck::Carried,
+                );
                 let check = match prepared {
                     Ok(check) => {
                         if case["prepare"] != json!(["ok", null]) {
@@ -297,6 +310,7 @@ fn character_state_matches_python() {
                 &calculations,
                 validation.as_ref(),
                 None,
+                CharacterCheck::Creating,
             );
             let python_ok = case["materialize"][0] == "ok";
             let rust_missing = result.as_ref().err().and_then(DomainError::code)

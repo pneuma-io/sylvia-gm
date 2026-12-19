@@ -9,6 +9,7 @@
 
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::initial_character_state::CharacterCheck;
 use sylvia_app::reusable_participants::compatible_reusable_participants;
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 
@@ -205,6 +206,7 @@ fn a_held_library_file_restores_the_entry_for_an_exact_retry() {
         None,
         None,
         None,
+        CharacterCheck::Creating,
     )
     .unwrap();
     let entry = storage.join("participants").join(&saved.artifact_id);

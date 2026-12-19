@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::campaign_library_selection::{materialize_library_party, resolve_campaign_library_selection};
+use sylvia_app::initial_character_state::CharacterCheck;
 use sylvia_app::reusable_participants::save_reusable_participant;
 use sylvia_base::{json, Json};
 use sylvia_domain::authority::PackageRole;
@@ -77,6 +78,7 @@ fn plans_that_take_companions_offer_the_starters_once_per_party() {
         None,
         None,
         None,
+        CharacterCheck::Creating,
     )
     .unwrap()
     .artifact_id;

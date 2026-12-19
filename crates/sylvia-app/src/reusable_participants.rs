@@ -7,7 +7,9 @@
 
 use crate::character_profiles::validate_source_profile;
 use crate::common::canonical;
-use crate::initial_character_state::{materialize_initial_character_state, verify_initial_character_state};
+use crate::initial_character_state::{
+    materialize_initial_character_state, verify_initial_character_state, CharacterCheck,
+};
 use crate::reusable_library_deletion::{
     delete_exact_library_entry, validate_owned_files, validated_library_entry,
 };
@@ -183,14 +185,15 @@ fn participant_validation_error(error: &DomainError) -> DomainError {
     DomainError::Issues { error_type: "ParticipantValidationError", message: SCHEMA_MISMATCH.into(), issues }
 }
 
-/// The participant against its exact schema, then the entity state materialized (`creating`) or
-/// verified against the Ruleset's declaration.
+/// The participant against its exact schema, then the entity state materialized from authored
+/// input (`Some`, with whether the character is being made or was saved before) or verified as a
+/// complete saved state (`None`) against the Ruleset's declaration.
 fn validated_payload(
     role: &str,
     participant: &Json,
     entity_state: &Json,
     declaration: &ParticipantArtifactDeclaration,
-    creating: bool,
+    materialize: Option<CharacterCheck>,
     setting_data: Option<&JsonMap>,
 ) -> DomainResult<(JsonMap, JsonMap)> {
     validate_role(role)?;
@@ -221,17 +224,27 @@ fn validated_payload(
         let calculations: Vec<Json> =
             declaration.initial_state_calculations.iter().cloned().map(Json::Object).collect();
         let validation = declaration.initial_state_validation.clone().map(Json::Object);
-        let validate_state =
-            if creating { materialize_initial_character_state } else { verify_initial_character_state };
-        state_value = validate_state(
-            &participant_json,
-            &state_value,
-            schema,
-            &calculations,
-            validation.as_ref(),
-            setting.as_ref(),
-        )?;
-    } else if creating {
+        let (validation, setting) = (validation.as_ref(), setting.as_ref());
+        state_value = match materialize {
+            Some(check) => materialize_initial_character_state(
+                &participant_json,
+                &state_value,
+                schema,
+                &calculations,
+                validation,
+                setting,
+                check,
+            ),
+            None => verify_initial_character_state(
+                &participant_json,
+                &state_value,
+                schema,
+                &calculations,
+                validation,
+                setting,
+            ),
+        }?;
+    } else if materialize.is_some() {
         let code = "character_creation_contract_missing";
         return Err(DomainError::command_rejected_with(
             "This Ruleset has not declared complete character creation data",
@@ -387,7 +400,7 @@ pub fn parse_setting_character(
             &envelope["participant"],
             &source_state,
             legacy,
-            false,
+            None,
             Some(&setting_data),
         )?;
         let Some(validation) = &declaration.initial_state_validation else {
@@ -414,7 +427,7 @@ pub fn parse_setting_character(
         &envelope["participant"],
         &source_state,
         declaration,
-        false,
+        None,
         Some(&setting_data),
     )?;
     let name = match participant.get("name") {
@@ -476,6 +489,9 @@ pub fn parse_setting_character(
 pub type ParticipantDraft = (String, JsonMap, JsonMap, JsonMap);
 
 /// Check authored input and calculate a complete character without saving or campaign access.
+/// `check` is [`CharacterCheck::Creating`] for a character the Builder makes or edits, and
+/// [`CharacterCheck::Carried`] for a saved character saved again unchanged (a compatible copy,
+/// a shipped starter or a ready campaign's member).
 #[expect(
     clippy::too_many_arguments,
     reason = "takes each input separately; not yet grouped into a parameter struct"
@@ -489,6 +505,7 @@ pub fn validate_reusable_participant_draft(
     declaration: &ParticipantArtifactDeclaration,
     setting_data: Option<&Json>,
     setting_character_schema: Option<&JsonMap>,
+    check: CharacterCheck,
 ) -> DomainResult<ParticipantDraft> {
     if !valid_summary(summary) {
         return Err(invalid("Reusable participant metadata is invalid"));
@@ -497,7 +514,7 @@ pub fn validate_reusable_participant_draft(
     let empty = Json::Object(JsonMap::new());
     let setting = validate_setting_character_data(setting_data.unwrap_or(&empty), setting_character_schema)?;
     let (participant_value, state_value) =
-        validated_payload(role, participant, entity_state, declaration, true, Some(&setting))?;
+        validated_payload(role, participant, entity_state, declaration, Some(check), Some(&setting))?;
     let name_ok = matches!(participant_value.get("name"),
         Some(Json::String(name)) if name == text::strip(name) && !name.is_empty() && text::len(name) <= 160);
     if !name_ok {
@@ -538,7 +555,8 @@ fn insert_bindings(
     }
 }
 
-/// Validate and persist one immutable owner-local participant artifact.
+/// Validate and persist one immutable owner-local participant artifact; `check` as
+/// [`validate_reusable_participant_draft`] takes it.
 #[expect(
     clippy::too_many_arguments,
     reason = "takes each input separately; not yet grouped into a parameter struct"
@@ -557,6 +575,7 @@ pub fn save_reusable_participant(
     setting_data: Option<&Json>,
     setting_character_schema: Option<&JsonMap>,
     source_profile: Option<&Json>,
+    check: CharacterCheck,
 ) -> DomainResult<ReusableParticipant> {
     if operation_id.is_empty() {
         return Err(invalid("Reusable participant operation identity is invalid"));
@@ -570,6 +589,7 @@ pub fn save_reusable_participant(
         declaration,
         setting_data,
         setting_character_schema,
+        check,
     )?;
     let name = python_text(&participant_value["name"]);
     let source_profile = validate_source_profile(source_profile.unwrap_or(&Json::Null))?;
@@ -780,7 +800,7 @@ pub fn load_reusable_participant(
         &payload["participant"],
         &payload["entity_state"],
         declaration,
-        false,
+        None,
         Some(&setting_data),
     )?;
     let authored_profile = if format_version >= 3 {

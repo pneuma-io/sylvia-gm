@@ -2,6 +2,19 @@
 //!
 //! `validate_character_rules` admits a program through the engine's effect validation;
 //! `prepare_character_rules` and `verify_character_rules` run it with the engine's executor.
+//!
+//! The program reads five inputs:
+//! - `participant`: the Character File's participant data;
+//! - `state`: its complete starting state;
+//! - `setting_data`: its Setting-owned world choices (an empty object without any);
+//! - `campaign_state`: the campaign's starting Ruleset state while a campaign places it (an empty
+//!   object otherwise);
+//! - `creating_character`: `true` only while the character is being made, which includes saving
+//!   a Builder edit of a saved character; `false` whenever a saved character is checked, copied
+//!   into another campaign, saved again unchanged, shipped with the app, or placed in a campaign.
+//!   A creation rule a Ruleset adds later reads it, so that a character saved before the rule
+//!   keeps working while a new one is held to it. A starting-state calculation that reads the
+//!   rules' results always sees `false`, so no calculated value depends on it.
 
 use sylvia_base::text::INT_RANGE_MESSAGE;
 use sylvia_base::yaml::Data;
@@ -249,12 +262,23 @@ pub(crate) fn runtime_dict(value: &Json) -> Dict {
     }
 }
 
+/// Whether a check is of a character being made now or of one saved before: the program's
+/// `creating_character` input.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CharacterCheck {
+    /// The character is being made or edited in the Builder.
+    Creating,
+    /// The character was saved before: checked, copied, shipped or placed as it is.
+    Carried,
+}
+
 /// `prepare_character_rules(...)`'s `check`: an admitted program with its fixed inputs.
 pub struct PreparedCharacterRules {
     checked: Option<JsonMap>,
     participant: Json,
     setting_data: Json,
     campaign_state: Json,
+    creating: bool,
 }
 
 impl PreparedCharacterRules {
@@ -267,6 +291,7 @@ impl PreparedCharacterRules {
         inputs.insert("state".into(), state.clone());
         inputs.insert("setting_data".into(), self.setting_data.clone());
         inputs.insert("campaign_state".into(), self.campaign_state.clone());
+        inputs.insert("creating_character".into(), Json::Bool(self.creating));
         let inputs = Json::Object(read_back(canonical_json_bytes(&Json::Object(inputs))));
         // Local lists can alias table values or literal effects. Keep every execution owned.
         let definitions = Value::from_json(&checked["definitions"]);
@@ -315,6 +340,7 @@ pub fn prepare_character_rules(
     program: Option<&Json>,
     setting_data: Option<&Json>,
     campaign_state: Option<&Json>,
+    check: CharacterCheck,
 ) -> DomainResult<PreparedCharacterRules> {
     let empty = || Json::Object(JsonMap::new());
     Ok(PreparedCharacterRules {
@@ -322,6 +348,7 @@ pub fn prepare_character_rules(
         participant: participant.clone(),
         setting_data: setting_data.cloned().unwrap_or_else(empty),
         campaign_state: campaign_state.cloned().unwrap_or_else(empty),
+        creating: check == CharacterCheck::Creating,
     })
 }
 
@@ -332,6 +359,7 @@ pub fn verify_character_rules(
     program: Option<&Json>,
     setting_data: Option<&Json>,
     campaign_state: Option<&Json>,
+    check: CharacterCheck,
 ) -> DomainResult<JsonMap> {
-    prepare_character_rules(participant, program, setting_data, campaign_state)?.check(state)
+    prepare_character_rules(participant, program, setting_data, campaign_state, check)?.check(state)
 }
