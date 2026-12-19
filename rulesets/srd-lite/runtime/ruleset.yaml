@@ -12842,6 +12842,10 @@ definitions:
     savant_request: Evocation Savant spells
     prepare_request: newly prepared
     replace_request: replace {from} with {to}
+    starting_level_kicker: Starts at level {level}
+    starting_level_prompt: Choose the starting level on the card, then start the adventure.
+    starting_level_status: '{name} starts this adventure at level {level}. Choose what they gain, then
+      start the adventure.'
   srd_advancement_classes:
   - barbarian
   - bard
