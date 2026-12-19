@@ -315,6 +315,66 @@ async function endTurn(page, hero) {
   await settled(page);
 }
 
+// The map panel repaints a moment after the Story, so wait for its words rather than read them once.
+async function mapSays(page, words) {
+  await page.waitForFunction(
+    (source) => new RegExp(source).test(document.querySelector('.ruleset-map-panel')?.innerText || ''),
+    words.source,
+    { timeout: 20000 },
+  );
+}
+
+/**
+ * The stand-in GM is given no call for the wolf's turn, so after three mistakes the Story asks the
+ * player. Leaving the turn there (`stop`: Stop here, then a message; `end`: a message, then End its
+ * turn and send) ends the wolf's turn without a model call, and the hero's turn comes back.
+ * @param {import('playwright').Page} page @param {{id: string, name: string, campaign: string}} hero
+ * @param {'stop' | 'end'} how
+ */
+async function leaveWolfTurn(page, hero, how) {
+  const story = page.locator('#chronology');
+  const stop = page.locator('[data-action="leave-interrupted-turn"]');
+  await stop.waitFor({ state: 'visible', timeout: 180000 });
+  assert.match(await story.innerText(), /struggling with Grey Wolf.s turn/);
+  assert.match(
+    await story.innerText(),
+    /If you stop, Grey Wolf takes no new action and its turn ends when you send your next message\./,
+  );
+  // While the card waits, the map's controls point at it, not at a send in progress.
+  await mapSays(page, /The GM didn.t finish Grey Wolf.s turn\. Use Keep trying or Stop here in the Story\./);
+  assert.doesNotMatch(await mapPanel(page).innerText(), /Sending your last action/);
+  await shot(page, `${hero.name === CASTER.name ? 'caster' : 'martial'}-wolf-turn-failed`);
+  const repliesBefore = await story.locator('.story-card.talk:not(:has(.player-message-text))').count();
+  if (how === 'stop') {
+    await stop.click();
+    await page.waitForFunction(
+      () => /takes no new action, its turn ends and the game goes on/.test(document.querySelector('#chronology')?.innerText || ''),
+    );
+    await mapSays(page, /The GM didn.t finish Grey Wolf.s turn\. It ends when you send your next message\./);
+    await page.locator('#player-input').fill('I catch my breath.');
+    await page.locator('#send-btn').click();
+  } else {
+    await page.locator('#player-input').fill('I catch my breath.');
+    await page.locator('#send-btn').click();
+    const end = page.locator('[data-action="discard-and-send"]');
+    await end.waitFor({ state: 'visible' });
+    assert.equal((await end.innerText()).trim(), 'End its turn and send');
+    assert.match(await story.innerText(), /retry the turn, or end Grey Wolf.s turn here and send your message/);
+    await mapSays(page, /The GM didn.t finish Grey Wolf.s turn\. Use Retry or End its turn and send in the Story\./);
+    await end.click();
+  }
+  await until(page, hero, (state) => (state.current_actor || state.active_actor) === hero.id, `${hero.name}'s turn back`);
+  await settled(page);
+  // The hero's controls are back, and the GM answered the message.
+  await mapPanel(page).locator('.map-end-turn:enabled').first().waitFor({ state: 'visible', timeout: 60000 });
+  assert.doesNotMatch(await mapPanel(page).innerText(), /The GM didn.t finish|Sending your last action/);
+  assert.ok(
+    (await story.locator('.story-card.talk:not(:has(.player-message-text))').count()) > repliesBefore,
+    'the GM answered the message',
+  );
+  await shot(page, `${hero.name === CASTER.name ? 'caster' : 'martial'}-wolf-turn-left-${how}`);
+}
+
 test('click-through basic play: a caster and a martial character each play a whole turn from the panels', async () => {
   const browser = await chromium.launch({
     headless: true,
@@ -383,6 +443,7 @@ test('click-through basic play: a caster and a martial character each play a who
     assert.doesNotMatch(await mapPanel(page).innerText(), /remaining \d+\.\d/, 'movement left is shown in whole feet');
     await shot(page, 'caster-moved');
     await endTurn(page, caster);
+    await leaveWolfTurn(page, caster, 'end');
 
     // The martial: step in, a queued and withdrawn set switch, a greatsword attack from the map bar, a refused second attack, End turn.
     const martial = { ...MARTIAL, wolfDistance: 10 };
@@ -453,6 +514,7 @@ test('click-through basic play: a caster and a martial character each play a who
     assert.match(await stripReady(page, true), /action|attack/i, 'a second attack is off with its reason');
     await shot(page, 'martial-action-spent');
     await endTurn(page, martial);
+    await leaveWolfTurn(page, martial, 'stop');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

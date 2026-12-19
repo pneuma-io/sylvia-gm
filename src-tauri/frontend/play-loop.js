@@ -26,7 +26,7 @@
   const { refreshBuilderChats, refreshCampaignIndex, renderBuilderChatRail, renderHome, updateCampaignSetupControl } =
     window.SylviaCampaignIndex;
   const { publishPanelWorkspace } = window.SylviaGamePanels;
-  const { sequenceLanes } = window.SylviaActionQueue;
+  const { refreshQueuePresentation, sequenceLanes } = window.SylviaActionQueue;
   const {
     narrationNoticeKey,
     narrationNotices,
@@ -320,8 +320,11 @@
         // Ask on the interrupted turn's card: Retry it, or discard it and send this message.
         activity.interruptChoice = { kind: 'held', text };
         selectedStatus(activity, 'Retry the interrupted turn, or discard it and send your message.');
-        if (selectedActivityMatches(activity))
+        if (selectedActivityMatches(activity)) {
           await renderPlayerProjection(campaignId, sessionId, { loadPanels: false });
+          // The panels' reason names the held message: repaint them from what is loaded.
+          if (selectedActivityMatches(activity)) refreshQueuePresentation();
+        }
         return;
       }
       selectedStatus(activity, activity.retryBasis ? 'Retry or resolve the interrupted turn first' : 'No active turn');
@@ -499,8 +502,9 @@
     });
     state.desktopDrafts?.changed();
   }
-  /** Send a session's queued message once nothing is ahead of it: after a completed turn; after a
-   * Stop or an interruption it goes back to the message box for the player to decide.
+  /** Send a session's queued message once nothing is ahead of it: after a completed turn, or after
+   * an interruption the player chose to stop at; after any other Stop or interruption it goes back
+   * to the message box for the player to decide.
    * @param {string} sessionId
    */
   function releaseQueuedSend(sessionId) {
@@ -509,7 +513,10 @@
     if (!queued || activityIsWorking(activity)) return;
     if (sequenceLanes.get(JSON.stringify([queued.campaignId, queued.sessionId]))?.pending) return;
     activity.queuedSend = null;
-    if (['stopped', 'interrupted'].includes(activity.phase)) {
+    // Stop here already chose what the next message does to the interrupted turn: send it.
+    const choice = activity.interruptChoice;
+    const left = choice?.kind === 'left' && choice.interruptionId === activity.retryBasis?.interruption_id;
+    if (['stopped', 'interrupted'].includes(activity.phase) && !left) {
       returnQueuedSend(queued);
       selectedStatus(activity, 'Your queued message is back in the message box');
       refreshActivityControls(activity);

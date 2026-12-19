@@ -17,7 +17,8 @@
     setInlineStatus,
   } = window.SylviaSessionActivity;
   const { refreshBuilderChats } = window.SylviaCampaignIndex;
-  const { panelPlayerReason, readRulesetPanels, renderRulesetPanelProjection, renderRulesetPanels } =
+  const { refreshQueuePresentation } = window.SylviaActionQueue;
+  const { gmCreatureTurn, panelPlayerReason, readRulesetPanels, renderRulesetPanelProjection, renderRulesetPanels } =
     window.SylviaGamePanels;
   const {
     builderQuestionCardMarkup,
@@ -1935,31 +1936,45 @@
       `<button class="btn ${primary ? 'btn-primary' : 'btn-secondary'} btn-sm" data-action="${action}">${label}</button>`;
     const saved = 'Everything already saved stays saved.';
     const choice = activity?.interruptChoice;
+    // On a GM-controlled creature's turn in a fight, leaving the turn ends that creature's turn
+    // when the player's next message is sent, so the words say so before the click.
+    const creature = payload.recovery_kind === 'opening' ? null : gmCreatureTurn()?.name;
     if (interruptionId && choice?.kind === 'left' && choice.interruptionId === interruptionId)
       return {
-        message: `Stopped here. ${saved} Your next message continues the game.`,
+        message: creature
+          ? `Stopped here. When you send your next message, ${creature} takes no new action, its turn ends and the game goes on. ${saved}`
+          : `Stopped here. ${saved} Your next message continues the game.`,
         buttons: button('manual-retry', 'Retry instead'),
       };
+    const unfinished = creature ? `${creature}’s turn` : null;
     const interrupted =
       payload.recovery_kind === 'opening'
         ? 'Campaign opening narration was interrupted. The campaign is saved; retry the opening.'
         : payload.saved_changes === true
-          ? "Game changes were saved, but Sylvia couldn't finish the narration."
-          : "No game changes were saved for this turn. Sylvia couldn't finish the response.";
+          ? `Game changes were saved, but Sylvia couldn't finish ${unfinished || 'the narration'}.`
+          : `No game changes were saved for this turn. Sylvia couldn't finish ${unfinished || 'the response'}.`;
     if (choice?.kind === 'held')
-      return {
-        message: `${interrupted} Your message is waiting: retry this turn first, or discard it and send your message.`,
-        buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'Discard and send', true),
-      };
+      return creature
+        ? {
+            message: `${interrupted} Your message is waiting: retry the turn, or end ${creature}’s turn here and send your message.`,
+            buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'End its turn and send', true),
+          }
+        : {
+            message: `${interrupted} Your message is waiting: retry this turn first, or discard it and send your message.`,
+            buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'Discard and send', true),
+          };
     if (payload.failure_category === 'provider_turn_needs_player') {
       const reason = MISTAKES[payload.mistake];
       const last = reason ? `, the last time because ${reason}` : '';
       const ruleset =
         payload.mistake === 'ruleset_failure' ? ' Trying again may fail the same way, so you may prefer to stop.' : '';
+      const stop = creature
+        ? ` If you stop, ${creature} takes no new action and its turn ends when you send your next message.`
+        : '';
       return {
         message:
-          `The Game Master is struggling with this turn: the model made 3 mistakes in a row${last}.${ruleset} ` +
-          `Keep trying, or stop here? ${saved}`,
+          `The Game Master is struggling with ${unfinished || 'this turn'}: the model made 3 mistakes in a row${last}.${ruleset} ` +
+          `Keep trying, or stop here?${stop} ${saved}`,
         buttons: button('manual-retry', 'Keep trying') + button('leave-interrupted-turn', 'Stop here'),
       };
     }
@@ -1984,7 +1999,10 @@
         activity.interruptChoice = { kind: 'left', interruptionId: activity.retryBasis.interruption_id };
         refreshSessionInputAdmission();
         void renderPlayerProjection(campaignId, activity.sessionId, { loadPanels: false }).then(() => {
-          if (selectedActivityMatches(activity)) $('player-input').focus();
+          if (!selectedActivityMatches(activity)) return;
+          // The panels' reason names this choice: repaint them from what is loaded.
+          refreshQueuePresentation();
+          $('player-input').focus();
         });
       });
     });
@@ -2066,6 +2084,7 @@
           failed_attempt_id: (p.safe_payload && p.safe_payload.failed_attempt_id) || p.attempt_id,
           resolving_retry_id: payload.resolving_retry_id || null,
           can_redirect: payload.can_redirect === true,
+          needs_player: payload.failure_category === 'provider_turn_needs_player',
         };
       const interruptionId = p.safe_payload && p.safe_payload.interruption_id;
       const { message, buttons } = retryCardContent(payload, interruptionId, activity);
