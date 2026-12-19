@@ -350,6 +350,18 @@ pub fn materialize_package_mechanic(
     })))
 }
 
+/// A runtime's `action_guarantees`, if it declares any. Package admission validated the section,
+/// so a section that doesn't parse is treated as absent.
+pub(crate) fn runtime_guarantees(runtime: &RuntimeTables) -> Option<ActionGuarantees> {
+    let ruleset = Data::Dict(runtime.ruleset.clone());
+    let section = ruleset.get_str("action_guarantees").filter(|section| !matches!(section, Data::None))?;
+    let tools = match ruleset.get_str("tools") {
+        Some(Data::Dict(pairs)) => pairs.clone(),
+        _ => Vec::new(),
+    };
+    ActionGuarantees::parse(section, &tools).ok()
+}
+
 impl PackageMechanic {
     /// Run the tool once against `context`, with the host's action guarantees when its runtime
     /// declares them (`crate::action_guarantees`).
@@ -369,19 +381,7 @@ impl PackageMechanic {
     /// section, so a section that doesn't parse is treated as absent.
     pub(crate) fn guarantees(&self) -> Option<Arc<ActionGuarantees>> {
         let inner = &*self.0;
-        inner
-            .guarantees
-            .get_or_init(|| {
-                let ruleset = Data::Dict(inner.runtime.ruleset.clone());
-                let section =
-                    ruleset.get_str("action_guarantees").filter(|section| !matches!(section, Data::None))?;
-                let tools = match ruleset.get_str("tools") {
-                    Some(Data::Dict(pairs)) => pairs.clone(),
-                    _ => Vec::new(),
-                };
-                ActionGuarantees::parse(section, &tools).ok().map(Arc::new)
-            })
-            .clone()
+        inner.guarantees.get_or_init(|| runtime_guarantees(&inner.runtime).map(Arc::new)).clone()
     }
 
     /// Run one tool of this runtime once against `context`. `name` is the declared tool for an

@@ -364,6 +364,8 @@ impl CampaignSessionLoop {
             Arc::new(ProviderControl::new()),
         );
         provider_input.basis_message_id = Some(request.message_id.clone());
+        // Leaving a failed turn behind the message also ends a GM-controlled actor's turn there.
+        provider_input.leave_gm_actor_turn = redirection.is_some() && request.discard_interruption;
         let last_action_id = redirection.as_ref().and_then(|redirected| redirected.last_action_id.clone());
         if let Some(action_id) = &last_action_id {
             provider_input.recovery_kind = Some("post_mechanics_narration".into());

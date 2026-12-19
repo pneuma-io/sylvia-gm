@@ -1,5 +1,6 @@
-//! The engine's own turn work: a required automatic transition (`execute_required_transition`)
-//! and an isolated participant's decision (`run_required_actor_decision`).
+//! The engine's own turn work: a required automatic transition (`execute_required_transition`),
+//! the end of a GM-controlled actor's turn the player left (`leave_gm_actor_turn`) and an
+//! isolated participant's decision (`run_required_actor_decision`).
 //!
 //! A transition runs the package's one bookkeeping operation with no model call and reports its
 //! committed result to the GM. A participant decides in its own private model context: only
@@ -33,6 +34,71 @@ use sylvia_provider::tool_delta::parse_tool_call_delta;
 
 fn canonical(value: &Json) -> String {
     json::dumps(value, Dump::CANONICAL)
+}
+
+// ── the left turn ───────────────────────────────────────────────────────────────────────────
+
+/// The player left a failed turn on a GM-controlled actor's turn in a fight (an enemy's or a
+/// companion's): the actor does nothing more, and its turn ends through the Ruleset's turn-end
+/// tool, run with an empty command and no model call, before the GM answers. The actor's name when
+/// its turn ended; `None` when the boundary is not such a turn or the Ruleset refused, which leaves
+/// the turn as it was. A turn end that stops at a mechanics choice ends the run there, as any
+/// action does.
+pub async fn leave_gm_actor_turn(
+    adapter: &ProviderSessionAdapter,
+    input: &SessionProviderInput,
+    campaign_id: &str,
+    turn_id: &str,
+    events: &mut dyn TurnEvents,
+) -> TurnResult<Option<String>> {
+    let owner = adapter.turn_owner()?;
+    let Some(end) = owner.gm_actor_turn_end(campaign_id).await? else { return Ok(None) };
+    let before = owner.campaign_head(campaign_id).await?;
+    // Only the actor whose turn it is: a GM-controlled reaction on another creature's turn ends
+    // nothing.
+    let combat = current_combat_state(&before.state.state);
+    let active = combat.get("active_actor").or_else(|| combat.get("current_actor")).and_then(Json::as_str);
+    if active != Some(end.actor_id.as_str()) {
+        return Ok(None);
+    }
+    let action_id = format!("action-{}", (adapter.ids)());
+    let session_id = input.session.session_id().to_owned();
+    owner.record_admin_full_audit(object(vec![
+        ("kind", json!("left_gm_actor_turn_requested")),
+        ("campaign_id", json!(campaign_id)),
+        ("session_id", json!(session_id)),
+        ("turn_id", json!(turn_id)),
+        ("action_id", json!(action_id)),
+        ("actor_id", json!(end.actor_id)),
+        ("tool_name", json!(end.tool_name)),
+        ("basis_revision", json!(before.state.revision)),
+    ]))?;
+    let feedback = ProviderActionFeedback::new();
+    let command = ActionCommand {
+        campaign_id: campaign_id.to_owned(),
+        action_id: action_id.clone(),
+        idempotency_key: format!("left-turn-{}", (adapter.ids)()),
+        owner_id: adapter.owner_id().to_owned(),
+        writer: input.session.role(),
+        expected_revision: before.state.revision,
+        turn_id: turn_id.to_owned(),
+        package_id: end.package_id.clone(),
+        tool_name: end.tool_name.clone(),
+        parameters: JsonMap::new(),
+        initiating_session_id: Some(session_id),
+    };
+    events.emit(ProviderEvent::Action { command, feedback: Some(feedback.clone()) }).await?;
+    let rejection = feedback.rejection();
+    let code = rejection.as_ref().and_then(|rejection| rejection.get("code")).cloned().unwrap_or(Json::Null);
+    owner.record_admin_full_audit(object(vec![
+        ("kind", json!("left_gm_actor_turn_result")),
+        ("campaign_id", json!(campaign_id)),
+        ("action_id", json!(action_id)),
+        ("actor_id", json!(end.actor_id)),
+        ("ended", json!(rejection.is_none())),
+        ("rejection_code", code),
+    ]))?;
+    Ok(rejection.is_none().then_some(end.actor_name))
 }
 
 // ── the required transition ────────────────────────────────────────────────────────────────

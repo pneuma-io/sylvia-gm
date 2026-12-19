@@ -13,7 +13,7 @@
 //!
 //! The control texts are data in `turn_texts.json`.
 
-use super::actor::{execute_required_transition, run_required_actor_decision};
+use super::actor::{execute_required_transition, leave_gm_actor_turn, run_required_actor_decision};
 use super::beats;
 use super::decisions::{
     actor_decision_can_be_requested, buffered_narration_is_settled, campaign_file_must_be_settled,
@@ -216,6 +216,11 @@ pub async fn prepare_turn_recovery(
     if let Some(redirected) = redirected.filter(|message| {
         message.content().get("redirect_interruption_id").is_some_and(sylvia_domain::json_read::is_set)
     }) {
+        let turn_id = redirected.content().get("turn_id").and_then(Json::as_str).unwrap_or_default();
+        let left = match input.leave_gm_actor_turn && !turn_id.is_empty() {
+            true => leave_gm_actor_turn(adapter, input, &campaign_id, turn_id, events).await?,
+            false => None,
+        };
         let start = redirected.content().get("canonical_start_sequence").cloned().unwrap_or(json!(0));
         // `isinstance(start_sequence, int)`: a boolean is one too.
         let start = match start {
@@ -246,6 +251,9 @@ pub async fn prepare_turn_recovery(
         }
         let facts = json::dumps(&Json::Array(saved_results), Dump::WIRE.ascii(false));
         state.locals.messages.push(system(format!("{}{facts}", text("redirected_continuation"))));
+        if let Some(name) = left {
+            state.locals.messages.push(system(text("left_gm_actor_turn").replace("{actor_name}", &name)));
+        }
     }
     if post_mechanics {
         let Some(receipt) = &input.retry_action_receipt else {

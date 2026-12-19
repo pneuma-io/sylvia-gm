@@ -239,6 +239,16 @@ pub trait TurnOwner: OpeningReads {
         command: &'a sylvia_domain::authority::ActionCommand,
     ) -> BoxFuture<'a, Result<sylvia_app::authority::actions::ActionExecution, AuthorityFailure>>;
 
+    /// The turn end a GM-controlled actor's turn takes when the player leaves it
+    /// (`sylvia_app::authority::turn_end`). An owner without one offers none.
+    fn gm_actor_turn_end<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<sylvia_app::authority::turn_end::GmActorTurnEnd>>> {
+        let _ = campaign_id;
+        Box::pin(async { Ok(None) })
+    }
+
     /// The saved attempt facts the activity indicator reads, without the conversation.
     fn session_activity_basis<'a>(
         &'a self,
