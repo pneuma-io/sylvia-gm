@@ -85,8 +85,9 @@ const CHANGED: &[(&str, &str, &str)] = &[
     ),
     (
         "unsettled_beats_control",
-        "e40ea199555c10e54df48caa0470c5b26815b1c881d7afcff4ca7d313b629fea",
-        "#956: new, the words a stopped response already showed",
+        "8f34d3f9fb3494bc22d628415aea388575ff834438a59f90054cb1b97996f00e",
+        "#956: new, the words a stopped response already showed; #1044: also the words of a response \
+         that ended at the player's decision with its disposition left to a later one",
     ),
 ];
 

@@ -10,7 +10,7 @@
 
 use super::coverage::{checked_outcomes, is_int};
 use super::plain;
-use super::provider::{DecisionOwner, RulesetTestProvider, StoryReader};
+use super::provider::{DecisionOwner, RulesetTestProvider, ScriptedSummary, StoryReader};
 use crate::builder::is_authority_error;
 use crate::campaign_memory::KnowledgeReference;
 use crate::owner_port::{OpeningReads, TurnOwner};
@@ -49,7 +49,7 @@ use sylvia_engine::dice::{install_roll_source, RollSource};
 use sylvia_engine::error::{EngineError, EngineResult};
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::Provider;
-use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
+use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreThread};
 
 /// What a scenario raised: `ScenarioScriptError(message)`, or any other exception by its
 /// class, with the code of an `AuthorityError`.
@@ -380,25 +380,22 @@ pub async fn run_scenario_with(
         return scenario_result(scenario, "failed", steps, Some(failure_message(&error)));
     };
     let path = directory.join("campaign.sqlite3");
-    let opened = tokio::task::spawn_blocking(move || {
-        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None))
-    })
-    .await;
-    let outcome = match opened {
-        Ok(Ok((store, thread))) => {
-            let played = play(archive, scenario, &store, owner, update, &rolls, &mut steps).await;
-            // `with AuthorityOwner.open(...)`: the owner closes before the result is returned. Its
-            // `close()` interrupts every live narration attempt, releasing what the turn's work
-            // still holds; an exception from it replaces the scenario's own result.
-            let closed = close_owner(&store).await;
-            let outcome = played.and_then(|status| closed.map(|()| status).map_err(ScenarioError::from));
-            drop(store);
-            let _ = tokio::task::spawn_blocking(move || thread.join()).await;
-            outcome
+    let outcome = match open_store(&path).await {
+        Ok(opened) => {
+            let mut open = Some(opened);
+            let played = play(archive, scenario, &path, &mut open, owner, update, &rolls, &mut steps).await;
+            // `with AuthorityOwner.open(...)`: the owner closes before the result is returned; an
+            // exception from it replaces the scenario's own result. A `reopen` that failed to open
+            // the store again has nothing left to close.
+            match open {
+                Some(open) => {
+                    let closed = close_store(open).await;
+                    played.and_then(|status| closed.map(|()| status))
+                }
+                None => played,
+            }
         }
-        Ok(Err(error)) => Err(error.into()),
-        // The store panicked: the scenario fails.
-        Err(_) => Err(ScenarioError::raised("Exception")),
+        Err(error) => Err(error),
     };
     drop(dice);
     match outcome {
@@ -407,23 +404,63 @@ pub async fn run_scenario_with(
     }
 }
 
+/// The scenario's campaign database, open: its store and the thread that serves it.
+struct OpenStore {
+    store: StoreHandle,
+    thread: StoreThread,
+}
+
+/// Open the campaign database as the owner opens it.
+async fn open_store(path: &Path) -> Result<OpenStore, ScenarioError> {
+    let path = path.to_owned();
+    let opened = tokio::task::spawn_blocking(move || {
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None))
+    })
+    .await;
+    match opened {
+        Ok(Ok((store, thread))) => {
+            store.narration().set_disconnect_grace(1.0)?;
+            Ok(OpenStore { store, thread })
+        }
+        Ok(Err(error)) => Err(error.into()),
+        // The store panicked: the scenario fails.
+        Err(_) => Err(ScenarioError::raised("Exception")),
+    }
+}
+
+/// Close the owner as the app does on exit: its `close()` interrupts every live narration attempt,
+/// releasing what the turn's work still holds, and the store thread ends once its last handle is
+/// gone.
+async fn close_store(open: OpenStore) -> Result<(), ScenarioError> {
+    let OpenStore { store, thread } = open;
+    let closed = close_owner(&store).await;
+    drop(store);
+    let _ = tokio::task::spawn_blocking(move || thread.join()).await;
+    closed.map_err(ScenarioError::from)
+}
+
 /// The scenario inside its owner: the campaign, its session, then each step. `Ok` is the
-/// scenario's status (a failed step ends it); `Err` is what the scenario itself raised.
+/// scenario's status (a failed step ends it); `Err` is what the scenario itself raised. A `reopen`
+/// step (Sylvia's own scenarios) closes the owner as the app does on exit and opens the saved
+/// campaign again, with a new turn owner and session loop, as the app does on its next start.
+#[expect(clippy::too_many_arguments, reason = "the scenario's inputs, each used once")]
 async fn play(
     archive: &[u8],
     scenario: &JsonMap,
-    store: &StoreHandle,
+    path: &Path,
+    open: &mut Option<OpenStore>,
     owner: &OwnerFactory,
     update: Option<&Arc<BundledPackages>>,
     rolls: &ScenarioDice,
     steps: &mut Vec<Json>,
 ) -> Result<&'static str, ScenarioError> {
-    store.narration().set_disconnect_grace(1.0)?;
-    let mut create = prepare_campaign(store, archive, scenario).await?;
+    let mut store =
+        open.as_ref().map(|open| open.store.clone()).ok_or_else(|| ScenarioError::raised("Exception"))?;
+    let mut create = prepare_campaign(&store, archive, scenario).await?;
     create.campaign_id = Some(CAMPAIGN_ID.into());
-    create_campaign(store, &create).await?;
+    create_campaign(&store, &create).await?;
     turns::create_agent_session(
-        store,
+        &store,
         CAMPAIGN_ID,
         WriterRole::Dm,
         "ruleset-test",
@@ -433,11 +470,27 @@ async fn play(
         None,
     )
     .await?;
-    let turn_owner = owner(store.clone(), OWNER_ID);
-    let session_loop = CampaignSessionLoop::new(Arc::clone(&turn_owner), LoopHooks::default());
-    let context = StepContext { store, turn_owner: &turn_owner, session_loop: &session_loop, update };
+    let mut turn_owner = owner(store.clone(), OWNER_ID);
+    let mut session_loop = CampaignSessionLoop::new(Arc::clone(&turn_owner), LoopHooks::default());
     let mut played = Played { receipt: None, tool_results: Vec::new() };
     for (index, step) in items(required(scenario, "steps")?)?.iter().enumerate() {
+        if step.get("kind").and_then(Json::as_str) == Some("reopen") {
+            // Every handle goes before the store closes, so its thread can end.
+            drop(session_loop);
+            drop(turn_owner);
+            drop(store);
+            if let Some(closing) = open.take() {
+                close_store(closing).await?;
+            }
+            let opened = open_store(path).await?;
+            store = opened.store.clone();
+            *open = Some(opened);
+            turn_owner = owner(store.clone(), OWNER_ID);
+            session_loop = CampaignSessionLoop::new(Arc::clone(&turn_owner), LoopHooks::default());
+            played = Played { receipt: None, tool_results: Vec::new() };
+        }
+        let context =
+            StepContext { store: &store, turn_owner: &turn_owner, session_loop: &session_loop, update };
         let mut provider: Option<Arc<RulesetTestProvider>> = None;
         let entry = match play_step(&context, index, step, &mut provider, &mut played).await {
             Ok(entry) => entry,
@@ -705,7 +758,7 @@ async fn play_turn(
             }
             Err(failure) => return Err(failure.into()),
             Ok(_) => {
-                return Err(ScenarioError::Script("The turn ran; the script expected a refusal.".into()))
+                return Err(ScenarioError::Script("The turn ran; the script expected a refusal.".into()));
             }
         }
         played.tool_results = Vec::new();
@@ -765,6 +818,42 @@ async fn play_resume(context: &StepContext<'_>, played: &mut Played) -> Result<(
     played.tool_results = Vec::new();
     context.store.call(|store| store.resume_agent_session(SESSION_ID)).await?;
     played.receipt = Some(retry_offer(context.store).await?);
+    Ok(())
+}
+
+/// A `compact` step (Sylvia's own scenarios): the player's `/compact` between turns, as the owner
+/// runs it for a GM session (`dm_compact_messages` in `sylvia-owner`): the GM's request as the
+/// adapter assembles it, summarised as `summary`, the step's own.
+async fn play_compaction(
+    context: &StepContext<'_>,
+    index: usize,
+    summary: &str,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    played.receipt = None;
+    played.tool_results = Vec::new();
+    let summariser = ScriptedSummary::new(summary);
+    let adapter = Arc::new(ProviderSessionAdapter::new(
+        Arc::clone(context.turn_owner) as Arc<dyn OpeningReads>,
+        Arc::clone(&summariser) as Arc<dyn Provider>,
+        OWNER_ID,
+        None,
+        120.0,
+        None,
+        None,
+        None,
+        &crate::context_ledger::with_direct_calls(Environment::current()),
+    )?);
+    let messages: crate::working_context::CompactMessages = Arc::new(move |input| {
+        let adapter = Arc::clone(&adapter);
+        Box::pin(async move {
+            let messages = adapter.messages_with(&input, &rank_references, None).await?;
+            Ok(messages.into_iter().map(|tagged| tagged.message).collect())
+        })
+    });
+    let compact = crate::working_context::compact_provider(summariser as Arc<dyn Provider>, messages);
+    let attempt_id = format!("scenario-compact-{index}");
+    context.session_loop.run_compaction(SESSION_ID, &attempt_id, compact).await?;
     Ok(())
 }
 
@@ -1016,6 +1105,13 @@ async fn play_step(
         Some("action_sequence") => play_sequence(store, index, step, played).await?,
         Some("rules_update") => play_rules_update(context, index, played).await?,
         Some("resume") => play_resume(context, played).await?,
+        Some("compact") => {
+            let summary =
+                required(step, "summary")?.as_str().ok_or_else(|| ScenarioError::raised("TypeError"))?;
+            play_compaction(context, index, summary, played).await?
+        }
+        // `stop` (Sylvia's own scenarios): Stop Session between responses, with no turn running.
+        Some("stop") => stop_session(context, false).await?,
         Some("resolve_choice") => play_choice(store, index, step, played).await?,
         _ => {}
     }

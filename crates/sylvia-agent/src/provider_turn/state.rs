@@ -117,6 +117,12 @@ pub struct TurnLocals {
     /// closing round, with nothing carried out since. The Campaign File update then records only
     /// the file's changes, and can't revise them.
     pub closing_words_shown: bool,
+    /// Whether the closing scene was shown at the player's decision with the Campaign File
+    /// disposition left to a later response: the response ends once that scene is shown.
+    pub campaign_file_waits: bool,
+    /// Characters of words already shown to the player that no Campaign File disposition has
+    /// recorded yet, read at the start of the response.
+    pub unsettled_characters: usize,
     /// The lines the Ruleset chose for the player in calls it carried out, not yet shown: shown as
     /// their results are presented ([`super::beats::PLAYER_FACING_STYLE`]).
     pub outcome_lines: Vec<String>,

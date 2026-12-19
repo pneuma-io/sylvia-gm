@@ -68,6 +68,21 @@ async fn evidence(events: &mut dyn TurnEvents, message_id: String, payload: Json
     events.emit(ProviderEvent::Evidence { message_id, payload }).await
 }
 
+/// The `campaign_file_deferred` evidence of a response that ended at the player's decision with
+/// its Campaign File disposition left to a later response, which [`super::beats::begin`] reads to
+/// hand that response the words shown here.
+pub async fn record_campaign_file_wait(
+    state: &mut ProviderTurnState,
+    turn_id: &str,
+    events: &mut dyn TurnEvents,
+) -> TurnResult<()> {
+    let inference_id = state.locals.inference_id.clone();
+    let mut payload = object(vec![("kind", json!(super::beats::CAMPAIGN_FILE_DEFERRED))]);
+    identity(&mut payload, state, turn_id)?;
+    payload.insert("unsettled_characters_before".into(), json!(state.locals.unsettled_characters));
+    evidence(events, format!("{inference_id}-campaign-file-deferred"), payload).await
+}
+
 pub async fn record_empty_completion(
     state: &mut ProviderTurnState,
     turn_id: &str,

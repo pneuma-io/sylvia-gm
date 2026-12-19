@@ -38,7 +38,7 @@ use crate::provider_session::tools::{
     PREPARATION_INTENT_ARGUMENT,
 };
 use crate::provider_turn::decisions::{
-    committed_tool_resolves_player_boundary, is_narrate, round_closes_the_response,
+    campaign_file_can_wait, committed_tool_resolves_player_boundary, is_narrate, round_closes_the_response,
     tool_call_needs_fresh_catalog,
 };
 use crate::provider_turn::round::current_combat_state;
@@ -427,7 +427,7 @@ async fn run_campaign_file_tool(
         Ok(update) => update,
         Err(error) => match error.refusal() {
             Some(refusal) if error.is_command_rejected() => {
-                return record_campaign_file_rejection(state, refusal)
+                return record_campaign_file_rejection(state, refusal);
             }
             _ => return Err(error.into_coded()),
         },
@@ -522,9 +522,15 @@ async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnS
     if !stage_narration(adapter, state, checked).await? {
         return Ok(());
     }
+    let closing = state.locals.presented.is_some()
+        && !state.locals.round_has_non_narrative_call
+        && round_closes_the_response(state);
+    state.locals.campaign_file_waits = closing && campaign_file_can_wait(state);
     let key = if state.locals.presented.is_none() {
         "narrate_not_shown_here"
-    } else if !state.locals.round_has_non_narrative_call && round_closes_the_response(state) {
+    } else if state.locals.campaign_file_waits {
+        "narrate_shown_closing_file_waits"
+    } else if closing {
         "narrate_shown_closing"
     } else if state.locals.ordered.len() > 1 {
         "narrate_shown_with_batch"
