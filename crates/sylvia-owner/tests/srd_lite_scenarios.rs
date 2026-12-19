@@ -6331,7 +6331,7 @@ fn help_without_an_ally_serves_the_next_ally_not_the_helper() {
 }
 
 /// Bram stabilizes Neri, dying at 0 Hit Points, with his Healer's Kit: one use spent, Neri
-/// stable. A second try is refused because she is no longer dying.
+/// stable. A second try is refused because a stable creature is not dying.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_healers_kit_stabilizes_a_dying_ally() {
