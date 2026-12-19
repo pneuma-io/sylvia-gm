@@ -137,7 +137,9 @@ fn validate_action_cost(cost: &Json) -> DomainResult<()> {
 /// The words a message action puts in the player's message box: one short plain line.
 fn validate_action_say(say: &Json) -> DomainResult<()> {
     match say.as_str() {
-        Some(text) if !text.trim().is_empty() && text.chars().count() <= 200 && !text.contains(['\n', '\r']) => {
+        Some(text)
+            if !text.trim().is_empty() && text.chars().count() <= 200 && !text.contains(['\n', '\r']) =>
+        {
             Ok(())
         }
         _ => Err(self::value("UI surface action message is invalid")),
@@ -1238,10 +1240,17 @@ mod tests {
 
     /// SRD Lite's shipped Character surface, with its capabilities and tools.
     fn shipped_character() -> (Json, Vec<String>, Vec<String>) {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rulesets/srd-lite/package-record.json");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../rulesets/srd-lite/package-record.json");
         let record: Json = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-        let surface = record["ui_surfaces"].as_array().unwrap().iter().find(|s| s["id"] == "dnd-character").unwrap();
-        let tools = record["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_owned()).collect();
+        let surface =
+            record["ui_surfaces"].as_array().unwrap().iter().find(|s| s["id"] == "dnd-character").unwrap();
+        let tools = record["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_owned())
+            .collect();
         let capabilities = vec![surface["capability"].as_str().unwrap().to_owned()];
         (surface.clone(), capabilities, tools)
     }
@@ -1263,16 +1272,28 @@ mod tests {
     fn message_actions_and_costs_are_checked() {
         let (surface, capabilities, tools) = shipped_character();
         ui_surface(&surface, &capabilities, &tools).expect("the shipped Character surface");
-        assert!(admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "I use Rage.", "cost": {"resource": "rage"}}))));
+        assert!(admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I use Rage.", "cost": {"resource": "rage"}})
+        )));
         assert!(admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "I use Rage."}))));
-        assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "I use Rage.", "params": {}}))));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I use Rage.", "params": {}})
+        )));
         assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "Two\nlines"}))));
         assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": " "}))));
         assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "x".repeat(201)}))));
-        assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {"economy": "free"}}))));
-        assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {"when": "sometimes"}}))));
-        assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {"price": 1}}))));
-        assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {}}))));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {"economy": "free"}})
+        )));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {"when": "sometimes"}})
+        )));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {"price": 1}})
+        )));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {}})
+        )));
     }
 
     /// A surface may declare up to 24 actions.

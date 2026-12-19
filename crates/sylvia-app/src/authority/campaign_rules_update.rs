@@ -1101,7 +1101,9 @@ fn actions_added(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> bool {
         return false;
     }
     let mut kept = b.actions.iter();
-    a.actions.iter().all(|old| kept.by_ref().any(|new| same_value(&action_contract(old), &action_contract(new))))
+    a.actions
+        .iter()
+        .all(|old| kept.by_ref().any(|new| same_value(&action_contract(old), &action_contract(new))))
 }
 
 /// The same panel whose actions now leave out fixed inputs their tool measures: each
@@ -1245,7 +1247,8 @@ fn compare(
             if measured {
                 reviewed.push("panel_inputs_measured");
             }
-            let added = !measured && !surface_presentation_equal(surface, other) && actions_added(surface, other);
+            let added =
+                !measured && !surface_presentation_equal(surface, other) && actions_added(surface, other);
             if added {
                 reviewed.push("added_panel_actions");
             }
