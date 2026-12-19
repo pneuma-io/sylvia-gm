@@ -797,6 +797,7 @@
    * @param {JsonRecord} details @param {JsonRecord | undefined} entity @param {(value: unknown) => string} word
    */
   function proficiencyMarkup(details, entity, word) {
+    /** @type {JsonRecord} */
     const record = { ...details, expertise: entity?.expertise_skills };
     const groups = [
       ['skill_proficiencies', 'Skills'],
