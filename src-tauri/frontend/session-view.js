@@ -46,7 +46,7 @@
    * @typedef {{ session_id: string, role?: string }} ViewSession
    * @typedef {{ campaign_id: string, session_id?: string, writer?: string, display_name?: string,
    *   availability?: string, sessions?: ViewSession[] }} ViewIndexEntry
-   * @typedef {{ latest: boolean, anchor: { card: HTMLElement, key: string, offset: number, height: number } | null,
+   * @typedef {{ latest: boolean, anchor: { card: HTMLElement, key: string, offset: number } | null,
    *   written: number | null, gestureUntil: number, pointerDown: boolean, width: number, height: number,
    *   content: number, resize?: ResizeObserver }} ChronologyFollow
    * @typedef {{ value: string, label: string }} QuestionOption
@@ -519,21 +519,23 @@
     const rect = card.getBoundingClientRect();
     return { top: rect.top - view.top, bottom: rect.bottom - view.top };
   }
-  // The first card at the top of the view, and how far it sits from the view's top edge.
+  // The card the reader's view is held by, and how far it sits from the view's top edge: the
+  // first card that starts in view, so the text on screen stays put when a card above it rewraps
+  // to a new height. A card shown only in part above it keeps its visible end where it was. When
+  // one card fills the whole view, it holds the view itself.
   /** @param {Element} container @param {ChronologyFollow} follow */
   function captureStoryAnchor(container, follow) {
     if (!container.clientHeight || typeof container.getBoundingClientRect !== 'function') return;
-    for (const card of /** @type {HTMLElement[]} */ (Array.from(container.children))) {
-      const place = storyCardPlace(container, card);
-      if (place.bottom > 1) {
-        follow.anchor = {
-          card,
-          key: card.dataset?.chronologyKey || '',
-          offset: place.top,
-          height: place.bottom - place.top,
-        };
-        return;
-      }
+    const cards = /** @type {HTMLElement[]} */ (Array.from(container.children));
+    for (let index = 0; index < cards.length; index += 1) {
+      const place = storyCardPlace(container, cards[index]);
+      if (place.bottom <= 1) continue;
+      const next = place.top < 0 ? cards[index + 1] : undefined;
+      const nextPlace = next ? storyCardPlace(container, next) : null;
+      const [card, top] =
+        next && nextPlace && nextPlace.top < container.clientHeight ? [next, nextPlace.top] : [cards[index], place.top];
+      follow.anchor = { card, key: card.dataset?.chronologyKey || '', offset: top };
+      return;
     }
     follow.anchor = null;
   }
@@ -557,7 +559,7 @@
       if (container.scrollHeight - container.scrollTop - container.clientHeight > 0)
         writeStoryScroll(container, container.scrollHeight);
     } else if (follow.anchor && typeof container.getBoundingClientRect === 'function') {
-      const { key, offset, height } = follow.anchor;
+      const { key, offset } = follow.anchor;
       const card = follow.anchor.card.isConnected
         ? follow.anchor.card
         : key
@@ -568,14 +570,9 @@
             )
           : null;
       if (card) {
-        const place = storyCardPlace(container, card);
-        const newHeight = place.bottom - place.top;
-        // A wider column can shorten the entire card to less than the old scroll offset.
-        // Keep the same fraction in view then, and keep the original anchor for a fold back.
-        const target = height > 0 && newHeight + offset <= 1 ? (offset * newHeight) / height : offset;
-        const moved = place.top - target;
+        const moved = storyCardPlace(container, card).top - offset;
         if (Math.abs(moved) >= 1) writeStoryScroll(container, container.scrollTop + moved);
-        follow.anchor.card = card;
+        follow.anchor = { card, key, offset };
       }
     }
     follow.content = container.scrollHeight;
