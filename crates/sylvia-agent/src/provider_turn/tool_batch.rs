@@ -1106,7 +1106,14 @@ pub async fn reconcile_tool_batch(
             ),
             _ => result_payload.clone(),
         };
-        let model_result = without_replay_evidence(model_result);
+        let mut model_result = without_replay_evidence(model_result);
+        // In a response shown in beats, the lines the Ruleset chose for the player are shown with
+        // this result; the model is told they were shown in place of receiving them as guidance.
+        let outcome_lines = if committed && state.locals.presented.is_some() {
+            super::beats::take_player_facing_lines(&mut model_result)
+        } else {
+            Vec::new()
+        };
         adapter.turn_owner()?.record_admin_full_audit(object(vec![
             ("kind", json!("gm_mechanic_receipt")),
             ("action_id", json!(tool_result_event.action_id)),
@@ -1117,7 +1124,7 @@ pub async fn reconcile_tool_batch(
         ]))?;
         let parameters = entry(&state.locals.mechanics_parameters, &assembly.call_id)?.clone();
         let current_entities = current_referenced_entities(&parameters, &snapshot_state);
-        let round_result = object(vec![
+        let mut round_result = object(vec![
             ("status", json!(terminal_event.event_type.as_str())),
             ("action_id", json!(tool_result_event.action_id)),
             ("campaign_revision", json!(revision)),
@@ -1125,6 +1132,11 @@ pub async fn reconcile_tool_batch(
             ("result", model_result),
             ("current_entities", Json::Object(current_entities.clone())),
         ]);
+        if !outcome_lines.is_empty() {
+            round_result.insert("shown_to_player".into(), json!(outcome_lines));
+            round_result.insert("instruction".into(), json!(batch_instruction("outcome_lines_shown")));
+            state.locals.outcome_lines.extend(outcome_lines);
+        }
         if committed {
             let tool_name = entry(&state.locals.mechanics_tool_names, &assembly.call_id)?.clone();
             let transition = tool_name == "end_combat_encounter"

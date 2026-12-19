@@ -57,7 +57,8 @@
   "narrate_shown_closing": "Shown to the player as your closing scene. Now make your Campaign File disposition with no words of its own: it records the lasting truth of the whole response, this scene included, while the player reads.",
   "narrate_shown": "Shown to the player. Continue after these words; the final Campaign File update covers only the part not yet shown.",
   "narrate_not_shown_here": "Not shown on its own here: this response is shown once, at the end. Put these words in the final response.",
-  "narrate_words_beside_not_shown": "The words written beside the calls in this reply were not shown; the narrate blocks are this beat's words."
+  "narrate_words_beside_not_shown": "The words written beside the calls in this reply were not shown; the narrate blocks are this beat's words.",
+  "outcome_lines_shown": "The Ruleset chose the lines in shown_to_player for this outcome, and they are already shown to the player as its words. Continue after them; do not repeat them."
  },
  "sequence_stops": {
   "stopped": "SYLVIA_ACTION_SEQUENCE_STOP (trusted application instruction): The executable sequence stopped at an authoritative boundary. Preserve its saved committed action IDs and pending intentions. Do not execute, replace, or resume the remaining intentions in this exchange. Resolve only a currently required decision/Ruleset consequence; describe committed outcomes together through the ordinary final Campaign File disposition. Wait for fresh player direction before a further sequence execution.",
