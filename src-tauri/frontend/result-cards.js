@@ -39,6 +39,56 @@
    * @property {string} [testDetails]
    */
 
+  // A character's checks and saves, by what they check: a draft or file, or a character profile.
+  const CHARACTER_CHECKS = [
+    [
+      'check_participant_draft',
+      'check_participant_draft_file',
+      'publish_participant_artifact',
+      'publish_participant_artifact_file',
+    ],
+    ['check_character_profile_draft', 'publish_character_profile'],
+  ];
+  /**
+   * Whether a saved character check refused the draft (-1), passed it (1), or neither (0), and
+   * which kind of check it was.
+   * @param {ToolContent | null | undefined} content
+   * @returns {{ kind: number, outcome: number }}
+   */
+  function characterCheckOutcome(content) {
+    const toolName = String((content && content.tool_name) || '');
+    const kind = CHARACTER_CHECKS.findIndex((tools) => tools.includes(toolName));
+    const result = content && content.result && typeof content.result === 'object' ? content.result : content || {};
+    if (kind < 0) return { kind, outcome: 0 };
+    const status = String(result.status || (content && content.status) || '');
+    const failed = ['failed', 'error'].includes(status);
+    if (status === 'rejected' || (!failed && result.success === false)) return { kind, outcome: -1 };
+    const passed =
+      kind === 0 ? ['valid_draft', 'published'].includes(status) : result.valid === true || result.published === true;
+    return { kind, outcome: passed ? 1 : 0 };
+  }
+  /**
+   * The places of refused character checks that a later check of the same kind passed: the
+   * Builder has fixed what they asked for, so the chat no longer shows them.
+   * @param {Array<ToolContent | null | undefined>} contents
+   * @returns {Set<number>}
+   */
+  function supersededCheckFailures(contents) {
+    /** @type {Set<number>} */
+    const superseded = new Set();
+    /** @type {Map<number, number[]>} */
+    const open = new Map();
+    contents.forEach((content, index) => {
+      const { kind, outcome } = characterCheckOutcome(content);
+      if (outcome < 0) open.set(kind, [...(open.get(kind) || []), index]);
+      if (outcome > 0) {
+        (open.get(kind) || []).forEach((refused) => superseded.add(refused));
+        open.delete(kind);
+      }
+    });
+    return superseded;
+  }
+
   /**
    * @param {ToolContent | null | undefined} content
    * @returns {ResultPresentation | null}
@@ -231,7 +281,7 @@
         return {
           title: 'Character draft checked',
           summary: 'Draft is valid for the selected Ruleset',
-          detail: 'The computed starting values are ready for publication.',
+          detail: 'Its starting numbers are worked out, and it is ready to save.',
         };
       if (
         ['publish_participant_artifact', 'publish_participant_artifact_file'].includes(toolName) &&
@@ -1189,6 +1239,7 @@
     packageActivityLabel,
     resultCardGroupMember,
     rulesetCardMarkup,
+    supersededCheckFailures,
     toolResultMarkup,
     wireBuilderResultActions,
     wireResultCardActions,
