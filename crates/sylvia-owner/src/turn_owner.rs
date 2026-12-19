@@ -20,7 +20,9 @@ use sylvia_app::authority::actor_decisions as authority_actor_decisions;
 use sylvia_app::authority::narration_attempts::{self as narration, NarrationStart};
 use sylvia_app::authority::narration_attempts::{RetryNarration, RetryStream};
 use sylvia_app::authority::sequence_owner::AuthoritySequences;
-use sylvia_app::authority::{campaign_file, content_reads, knowledge, player_reads, turn_reads, turns};
+use sylvia_app::authority::{
+    campaign_file, content_reads, knowledge, player_reads, turn_end, turn_reads, turns,
+};
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::authority::ModelDecisionBoundary;
 use sylvia_domain::authority::{
@@ -294,6 +296,15 @@ impl TurnOwner for OwnerReads {
                 ActionError::Store(error) => AuthorityFailure::Coded(store_error(error)),
             })
         })
+    }
+
+    fn gm_actor_turn_end<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<turn_end::GmActorTurnEnd>>> {
+        Box::pin(
+            async move { turn_end::gm_actor_turn_end(self.store(), campaign_id).await.map_err(store_error) },
+        )
     }
 
     fn campaign_narrative_options<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<JsonMap>> {

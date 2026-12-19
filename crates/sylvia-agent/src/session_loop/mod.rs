@@ -152,6 +152,9 @@ pub struct SessionProviderInput {
     /// The whole session when `history` is cut short (a Retry's history ends at its basis): what
     /// the words still unsettled from stopped responses are read from.
     pub whole_session: Option<Arc<SessionContext>>,
+    /// The player left the failed turn behind this message ("Stop here", or "Discard and send"):
+    /// a GM-controlled actor's turn there ends before the GM answers.
+    pub leave_gm_actor_turn: bool,
 }
 
 impl std::fmt::Debug for SessionProviderInput {
@@ -168,6 +171,7 @@ impl std::fmt::Debug for SessionProviderInput {
             .field("recovery_kind", &self.recovery_kind)
             .field("retry_action_receipt", &self.retry_action_receipt)
             .field("whole_session", &self.whole_session.is_some())
+            .field("leave_gm_actor_turn", &self.leave_gm_actor_turn)
             .finish_non_exhaustive()
     }
 }
@@ -192,6 +196,7 @@ impl SessionProviderInput {
             recovery_kind: None,
             retry_action_receipt: None,
             whole_session: None,
+            leave_gm_actor_turn: false,
         }
     }
 
