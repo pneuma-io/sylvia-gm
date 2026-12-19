@@ -2606,9 +2606,49 @@ fn a_041_campaign_takes_a_new_optional_character_field() {
             schema.insert("additionalProperties".into(), J::Bool(true));
             sylvia_domain::schema_admission::validate_json_value(&entities["neri"], &schema, "Saved Neri")
                 .expect("the saved bard validates against the updated schema");
+            reads_the_updated_rules_reference(directory);
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// After the update the campaign's current lock holds the bundled 5.2.1 reference, and the owner
+/// reads its files: the shipped 0.4.1 reference and the bundled one share an id and version but
+/// not their bytes. Memberships keep every lock's rows, so the latest load order is the current one.
+fn reads_the_updated_rules_reference(directory: &Path) {
+    use sylvia_store::AuthorityStore;
+
+    let reference = "pneuma.srd.5.2.1.reference";
+    let content = |path: &str| read_json(path)["content_sha256"].as_str().unwrap().to_owned();
+    let shipped = content("tests/fixtures/shipped-0.4.1/rulesets/srd-lite/reference-package-record.json");
+    let bundled = content("rulesets/srd-lite/reference-package-record.json");
+    let database = directory.join("campaign.sqlite3");
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    let current: String = connection
+        .query_row(
+            "SELECT sha256 FROM campaign_package_memberships WHERE campaign_id = ?1 AND package_id = ?2 \
+             ORDER BY load_order DESC LIMIT 1",
+            ["scenario-campaign", reference],
+            |row| row.get(0),
+        )
+        .unwrap();
+    drop(connection);
+    assert_eq!(current, bundled, "the updated campaign's lock holds the bundled reference");
+    let store = AuthorityStore::open_for_application_owner(&database, None).unwrap();
+    let lock = store.current_package_lock("scenario-campaign").unwrap();
+    let entry = lock.package_lock.entries().iter().find(|entry| entry.package_id() == reference).cloned();
+    let entry = entry.expect("the current lock lists the reference");
+    assert_eq!(entry.sha256(), bundled, "the current lock reads the bundled reference");
+    if shipped != bundled {
+        assert_ne!(entry.sha256(), shipped, "the current lock still reads the 0.4.1 reference");
+    }
+    let (id, version, sha256) = (entry.package_id(), entry.version(), entry.sha256());
+    let paths = store.package_file_paths(id, version, sha256, 100_000).unwrap();
+    let licence =
+        paths.iter().find(|path| path.ends_with("LICENSE")).expect("the reference carries its licence");
+    let bytes = store.package_file_bytes(id, version, sha256, licence, 1 << 22).unwrap();
+    let text = String::from_utf8(bytes.expect("the reference's licence reads")).unwrap();
+    assert!(text.contains("GNU AFFERO GENERAL PUBLIC LICENSE"), "the reference carries the AGPL licence");
 }
 
 /// The starting SRD Lite state 0.4.1's Rift Awakening Plan gives a new campaign (its advancement),

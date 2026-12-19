@@ -9,28 +9,28 @@
   },
   "content_declarations": "content/reference-content-declarations.json",
   "content_kind": "support",
-  "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
+  "content_sha256": "a5af232e51e11302b02874c85a289031380c5c03ea967851f63f3f99a79d7ef3",
   "dependencies": [],
   "files": [
     {
-      "bytes": 1833,
+      "bytes": 1816,
       "path": "ATTRIBUTION.md",
-      "sha256": "ce05e62160b94330f89556f3de06111633fb1805d73aa52a3d3207b45a0048bf"
+      "sha256": "12057a4119124c1e7ad87fae1c84e0cefce2b5f44d9fb9a7c3d5ae54c91bcc5b"
     },
     {
-      "bytes": 268,
+      "bytes": 737,
       "path": "COPYRIGHT",
-      "sha256": "a98189c65a14b3272198b30922bcfcc73f1238b50fcb6ffe625ca84539f6600d"
+      "sha256": "895c2877d0e2b64c1c4e2605cc6da4f62ebf35954860f4abb92fde293b29d144"
     },
     {
-      "bytes": 4563,
+      "bytes": 34523,
       "path": "LICENSE",
-      "sha256": "ffcca38841adb694b6f380647e15f17c446a4d1656fed51a1e2041d064c94cc8"
+      "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
     },
     {
-      "bytes": 5552,
+      "bytes": 4898,
       "path": "LICENSING-STATUS.md",
-      "sha256": "bb99fa06191abd529a0f1846ebb745295d85d453084cf6fc7ff2d9a376ebb979"
+      "sha256": "4dceabcd2e0baeac281f7124bb7e1b30bfb6c907e1a15ef05fc997fe28601445"
     },
     {
       "bytes": 1066,
@@ -38,9 +38,9 @@
       "sha256": "080da975ab9c98fa80a50323554250e7ec9ec23e540d6b2a9e41ca80f9555544"
     },
     {
-      "bytes": 7385,
+      "bytes": 2412,
       "path": "SYLVIA-ADDITIONAL-PERMISSIONS.md",
-      "sha256": "1a75f6813d3d9a427e2ffac178b906f5da232a3388a7c7414df7dd441f41d4ca"
+      "sha256": "90814c9fff461ced5eeb91d19a1ff7255edc29d2a9fd1abdc719fe89d479269f"
     },
     {
       "bytes": 2993,
