@@ -6139,6 +6139,7 @@ fn the_player_dashes_on_her_turn() {
             {"subject": "state", "path": [COMBAT, "action_available"], "equals": false}
         ]),
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// Bram's greatsword swing at the wolf, measured from the map.
