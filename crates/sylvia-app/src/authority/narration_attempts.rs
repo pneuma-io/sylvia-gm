@@ -485,18 +485,21 @@ async fn complete_attempt(
                     attempt.buffer.clear();
                 })?;
             } else {
-                // Words the turn already showed (a `narrate` presented before its last action, such
-                // as the closing scene before its Campaign File disposition) are its TALK, and it
-                // resolves by the last of them. A turn that showed none resolves by its last action.
+                // A turn that committed an action of its own after showing words (a `narrate`
+                // presented before its last action, such as the closing scene before its Campaign
+                // File disposition) resolves by the last words it showed: they are its TALK. Any
+                // other turn resolves by its last action, the stopped turn's own when it added none.
                 let (campaign, retry) = (campaign_id.to_owned(), attempt_id.to_owned());
                 store
                     .call(move |store| {
+                        let stopped = store.interruption(&campaign, &interruption_id)?;
                         let snapshot = store.snapshot(&campaign)?;
                         let shown = snapshot.events.iter().rev().find(|event| {
                             event.event_type == CanonicalEventType::Talk
                                 && event.attempt_id.as_deref() == Some(retry.as_str())
                         });
-                        let resolved = match (shown, last_action_id) {
+                        let own_action = last_action_id.is_some() && last_action_id != stopped.last_action_id;
+                        let resolved = match (shown.filter(|_| own_action), last_action_id) {
                             (Some(shown), _) => shown,
                             (None, Some(last_action_id)) => snapshot
                                 .events
