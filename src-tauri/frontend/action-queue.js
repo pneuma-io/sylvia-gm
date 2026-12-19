@@ -353,14 +353,17 @@
         : '';
     // A target's name from the map, else from the campaign's creatures (after a fight the map is
     // gone), else its id in words: a player never reads a raw id.
+    // A map body answers to its own id and to the actor it stands for, however the map names it.
+    const bodyNames = (/** @type {JsonRecord} */ entity) =>
+      [entity.id, entity.actor_ref, entity.participant_ref, entity.metadata?.participant_ref].filter(
+        (/** @type {unknown} */ key) => typeof key === 'string' && key,
+      );
     const targetLabel = (/** @type {string} */ id) => {
       const surfaces = state.panelProjection?.surfaces || [];
       const bodies = surfaces.flatMap((/** @type {PanelSurface} */ surface) =>
         Array.isArray(surface.data?.entities) ? surface.data.entities : [],
       );
-      const target = bodies.find(
-        (/** @type {JsonRecord} */ entity) => entity.id === id || entity.participant_ref === id,
-      );
+      const target = bodies.find((/** @type {JsonRecord} */ entity) => bodyNames(entity).includes(id));
       const recorded = surfaces
         .map((/** @type {PanelSurface} */ surface) => surface.data?.entities)
         .find(
@@ -377,20 +380,16 @@
       ['tactical_grid', 'coordinate_map'].includes(surface.renderer),
     );
     const unit = mapSurface?.data?.map?.grid?.unit === 'ft' ? ' ft' : '';
-    // A step names its actor by map id or by participant reference; either finds the token.
+    // A step names its actor by map id or by the actor the body stands for; either finds the token.
     /** @type {Map<string, number[]>} */
     const places = new Map(
       (mapSurface?.data?.entities || [])
         .filter((/** @type {JsonRecord} */ entity) => Array.isArray(entity.position))
-        .flatMap((/** @type {JsonRecord} */ entity) =>
-          [entity.id, entity.participant_ref]
-            .filter((key) => typeof key === 'string' && key)
-            .map((key) => [key, entity.position]),
-        ),
+        .flatMap((/** @type {JsonRecord} */ entity) => bodyNames(entity).map((key) => [key, entity.position])),
     );
     const spellName = (/** @type {string} */ actor, /** @type {string} */ spell) =>
       (mapSurface?.data?.entities || [])
-        .find((/** @type {JsonRecord} */ entity) => entity.id === actor || entity.participant_ref === actor)
+        .find((/** @type {JsonRecord} */ entity) => bodyNames(entity).includes(actor))
         ?.castable_spells?.find((/** @type {JsonRecord} */ choice) => choice.spell === spell)?.label ||
       spell.replace(/[_-]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
     /** @type {Map<string, { title: string, reach: string }>} */
