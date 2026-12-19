@@ -97,9 +97,9 @@
       "sha256": "43df1803786de700f1f389d14db9a365cd3555c16516f29aa14bac2e2ac1a444"
     },
     {
-      "bytes": 130072,
+      "bytes": 130789,
       "path": "content/character-creation-state.json",
-      "sha256": "bdbd1b189be7a329299304aa81b352d2f9dfccf609aafa151518885efec94300"
+      "sha256": "016eefbb5cf6eaf3a898a74cf84aef5f7c2d4d7046cd54329766c811983316c1"
     },
     {
       "bytes": 7155,
@@ -412,6 +412,35 @@
             "maximum": 6,
             "minimum": 0,
             "type": "integer"
+          },
+          "expertise_skills": {
+            "description": "Skills this character has Expertise in, from the class features that grant it, such as a rogue's at level 1. Each is a skill the character is proficient in, and a check with it adds twice the Proficiency Bonus. Give the picks the starting levels grant here; each later level that grants Expertise adds its picks through level-up. Leave it out when the character has none.",
+            "items": {
+              "enum": [
+                "acrobatics",
+                "animal_handling",
+                "arcana",
+                "athletics",
+                "deception",
+                "history",
+                "insight",
+                "intimidation",
+                "investigation",
+                "medicine",
+                "nature",
+                "perception",
+                "performance",
+                "persuasion",
+                "religion",
+                "sleight_of_hand",
+                "stealth",
+                "survival"
+              ],
+              "type": "string"
+            },
+            "maxItems": 18,
+            "type": "array",
+            "uniqueItems": true
           },
           "fighter_level": {
             "maximum": 20,
@@ -14261,7 +14290,7 @@
         "type": "object"
       },
       "schema_id": "sylvia.srd-lite.bg3.player-character",
-      "schema_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+      "schema_sha256": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a"
     }
   ],
   "prompt_fragments": [
