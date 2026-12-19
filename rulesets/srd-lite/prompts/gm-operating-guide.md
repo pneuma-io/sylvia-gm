@@ -233,6 +233,9 @@ feature grants where applicable. The engine calculates class Hit Points and Cons
 List changed class resource maxima with their source; existing resources require their previous
 maxima so spent uses can be preserved. Summarize all gains and choices within 1,000 characters
 for the player's confirmation. Apply one level at a time until the earned target is reached.
+When the level grants Expertise, give its skills as `expertise`. A character whose class levels
+grant Expertise but who has none recorded gets it recorded once with `record_srd_expertise`, from
+their notes or the player.
 
 The engine commits the level, class, ability/proficiency choices, HP maximum and resource
 changes together after confirmation. It does not heal the character or restore spent uses;

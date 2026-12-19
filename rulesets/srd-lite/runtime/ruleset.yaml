@@ -40096,6 +40096,168 @@ tools:
       description: Allocated XP for each named character; 0 for milestones.
     - name: evidence
       description: Played event satisfying the policy, including allocation.
+  record_srd_expertise:
+    description: Record the Expertise a character already has from earlier class levels, once, when none
+      is recorded for them yet, such as a character made before Sylvia recorded Expertise. Give exactly
+      as many skills as the character's class levels grant, from the skills the character is proficient
+      in; take them from the character's notes, or ask the player. A level-up records the Expertise it
+      grants by itself.
+    pre_conditions:
+    - condition: _character_id == _character_state_id
+      error: Character profile and mechanical state must identify the same character.
+    effects:
+    - call: count_srd_expertise_grants
+      params:
+        character: '{_character_id}'
+      export_context:
+        _expertise_allowed: _expertise_allowed
+        _expertise_limited: _expertise_limited
+        _expertise_limited_skills: _expertise_limited_skills
+    - require:
+        condition: _expertise_allowed > 0
+        error: This character's class levels grant no Expertise.
+    - require:
+        condition: character_state.expertise_skills == null or len(character_state.expertise_skills) == 0
+        error: This character's Expertise is already recorded. A level-up adds the Expertise it grants.
+    - set:
+        field: _xp_proficient
+        value: []
+    - set:
+        field: _xp_proficient
+        value: character.data.skill_proficiencies
+      condition: character.data.skill_proficiencies != null
+    - set:
+        field: _xp_from
+        value: null
+    - for_each:
+        collection: _xp_proficient
+        as: _xp_proficient_skill
+        do:
+        - set:
+            field: _xp_from
+            value: _xp_from + ', ' + definitions.srd_advancement_skill_names[_xp_proficient_skill]
+          condition: _xp_from != null
+        - set:
+            field: _xp_from
+            value: definitions.srd_advancement_skill_names[_xp_proficient_skill]
+          condition: _xp_from == null
+    - set:
+        field: _xp_limited_names
+        value: null
+    - for_each:
+        collection: _expertise_limited_skills
+        as: _xp_limited_skill
+        do:
+        - set:
+            field: _xp_limited_names
+            value: _xp_limited_names + ', ' + definitions.srd_advancement_skill_names[_xp_limited_skill]
+          condition: _xp_limited_names != null
+        - set:
+            field: _xp_limited_names
+            value: definitions.srd_advancement_skill_names[_xp_limited_skill]
+          condition: _xp_limited_names == null
+    - require:
+        condition: len(skills) == _expertise_allowed or _expertise_allowed != 1
+        error: 'This character''s class levels grant Expertise in one skill. Give exactly one, chosen from:
+          {_xp_from}.'
+    - require:
+        condition: len(skills) == _expertise_allowed or _expertise_allowed == 1
+        error: 'This character''s class levels grant Expertise in {_expertise_allowed} skills. Give exactly
+          that many, chosen from: {_xp_from}.'
+    - set:
+        field: _xp_seen
+        value: []
+    - set:
+        field: _xp_limited_count
+        value: 0
+    - set:
+        field: _xp_picks
+        value: skills
+    - for_each:
+        collection: _xp_picks
+        as: _xp_pick
+        do:
+        - require:
+            condition: _xp_pick in _xp_proficient and not (_xp_pick in _xp_seen)
+            error: 'Choose each Expertise skill once, from the skills this character is proficient in: {_xp_from}.'
+        - list_push:
+            list: _xp_seen
+            value: _xp_pick
+          store_as: _xp_seen
+        - set:
+            field: _xp_limited_count
+            value: _xp_limited_count + 1
+          condition: _xp_pick in _expertise_limited_skills
+    - require:
+        condition: _xp_limited_count >= _expertise_limited
+        error: 'At least {_expertise_limited} of these skills must come from: {_xp_limited_names}.'
+    - set:
+        field: '{_character_state_id}.expertise_skills'
+        value: _xp_picks
+    - set:
+        field: _xp_names
+        value: null
+    - for_each:
+        collection: _xp_picks
+        as: _xp_named_pick
+        do:
+        - set:
+            field: _xp_names
+            value: _xp_names + ', ' + definitions.srd_advancement_skill_names[_xp_named_pick]
+          condition: _xp_names != null
+        - set:
+            field: _xp_names
+            value: definitions.srd_advancement_skill_names[_xp_named_pick]
+          condition: _xp_names == null
+    metadata:
+      activity_label: Record Expertise
+      category: advancement
+      model_behavior: optional
+      result_card:
+        version: 1
+        footprint: compact
+        title: Expertise recorded
+        summary:
+        - label: Character
+          value:
+            path: context.character.data.name
+        - label: Expertise
+          value:
+            path: context._xp_names
+        details: []
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      resolve: entity
+      description: The same character ID, selecting its live mechanical state.
+    - name: skills
+      type: array
+      min_items: 1
+      max_items: 8
+      unique_items: true
+      description: The skills the character already has Expertise in.
+      items:
+        type: string
+        enum:
+          - acrobatics
+          - animal_handling
+          - arcana
+          - athletics
+          - deception
+          - history
+          - insight
+          - intimidation
+          - investigation
+          - medicine
+          - nature
+          - perception
+          - performance
+          - persuasion
+          - religion
+          - sleight_of_hand
+          - stealth
+          - survival
   level_up_srd_character:
     description: 'Apply one earned or queued starting SRD level. Read the retained class level, subclass,
       feat and spell rules; resolve every player choice before proposing the build. Provide complete proficiency
@@ -40106,7 +40268,8 @@ tools:
       remain unchanged; initial character validation describes available choices and reports current repertoire
       shortfalls. Pending profiles cannot fill missing choices. Gameplay verification remains pending.
       Supply resulting AC and walking Speed; the engine validates both against new class features and
-      worn equipment while retaining base species Speed.'
+      worn equipment while retaining base species Speed. When the level grants Expertise, give its skills
+      as expertise.'
     pre_conditions:
     - condition: _character_id == _character_state_id
       error: Character profile and mechanical state must identify the same character.
@@ -40421,6 +40584,126 @@ tools:
     - require:
         condition: _level_row.subclass != true or _subclass_recorded == true
         error: At class level 3, include a feature with id subclass and the selected subclass.
+    - call: count_srd_expertise_grants
+      params:
+        character: '{_character_id}'
+      export_context:
+        _xp_prior_allowed: _expertise_allowed
+    - set:
+        field: _xp_recorded
+        value: []
+    - set:
+        field: _xp_recorded
+        value: character_state.expertise_skills
+      condition: character_state.expertise_skills != null
+    - require:
+        condition: _xp_prior_allowed == 0 or len(_xp_recorded) > 0
+        error: This character already has Expertise from earlier class levels that isn't recorded yet. Record
+          it with record_srd_expertise first, then apply this level.
+    - set:
+        field: _xp_needed
+        value: 0
+    - set:
+        field: _xp_limited
+        value: false
+    - set:
+        field: _xp_limited_skills
+        value: []
+    - set:
+        field: _xp_level_choices
+        value: _level_row.choices
+    - for_each:
+        collection: _xp_level_choices
+        as: _xp_level_choice
+        do:
+        - condition: _xp_level_choice.kind == 'expertise'
+          on_true:
+          - set:
+              field: _xp_needed
+              value: _xp_needed + _xp_level_choice.choose
+          - set:
+              field: _xp_limited
+              value: true
+            condition: len(_xp_level_choice.within) > 0
+          - set:
+              field: _xp_limited_skills
+              value: _xp_level_choice.within
+            condition: len(_xp_level_choice.within) > 0
+    - set:
+        field: _xp_picks
+        value: expertise
+    - set:
+        field: _xp_eligible
+        value: []
+    - set:
+        field: _xp_options
+        value: _build.skill_proficiencies
+    - for_each:
+        collection: _xp_options
+        as: _xp_option
+        do:
+        - list_push:
+            list: _xp_eligible
+            value: _xp_option
+          store_as: _xp_eligible
+          condition: not (_xp_option in _xp_recorded) and (_xp_limited == false or _xp_option in _xp_limited_skills)
+    - set:
+        field: _xp_from
+        value: null
+    - for_each:
+        collection: _xp_eligible
+        as: _xp_eligible_skill
+        do:
+        - set:
+            field: _xp_from
+            value: _xp_from + ', ' + definitions.srd_advancement_skill_names[_xp_eligible_skill]
+          condition: _xp_from != null
+        - set:
+            field: _xp_from
+            value: definitions.srd_advancement_skill_names[_xp_eligible_skill]
+          condition: _xp_from == null
+    - set:
+        field: _xp_count_text
+        value: '''one skill'''
+    - set:
+        field: _xp_count_text
+        value: '''two skills'''
+      condition: _xp_needed == 2
+    - require:
+        condition: _xp_needed == 0 or len(_xp_picks) == _xp_needed
+        error: 'This level grants Expertise in {_xp_count_text}. Give them as expertise, chosen from: {_xp_from}.'
+    - require:
+        condition: _xp_needed > 0 or len(_xp_picks) == 0
+        error: This level grants no Expertise; leave expertise out.
+    - set:
+        field: _xp_seen
+        value: []
+    - for_each:
+        collection: _xp_picks
+        as: _xp_pick
+        do:
+        - require:
+            condition: _xp_pick in _xp_eligible and not (_xp_pick in _xp_seen)
+            error: 'Choose each Expertise skill once, from: {_xp_from}.'
+        - list_push:
+            list: _xp_seen
+            value: _xp_pick
+          store_as: _xp_seen
+    - set:
+        field: _xp_names
+        value: null
+    - for_each:
+        collection: _xp_picks
+        as: _xp_named_pick
+        do:
+        - set:
+            field: _xp_names
+            value: _xp_names + ', ' + definitions.srd_advancement_skill_names[_xp_named_pick]
+          condition: _xp_names != null
+        - set:
+            field: _xp_names
+            value: definitions.srd_advancement_skill_names[_xp_named_pick]
+          condition: _xp_names == null
     - set:
         field: _old_con
         value: (_prior_character.abilities.constitution - 10) // 2
@@ -41475,6 +41758,10 @@ tools:
           field: advancements
           value: _advancements
       - set:
+          field: '{_character_state_id}.expertise_skills'
+          value: joined(_xp_recorded, _xp_picks)
+        condition: len(_xp_picks) > 0
+      - set:
           field: '{_character_state_id}.speed'
           value: _equipment_speed
       - set:
@@ -41836,6 +42123,10 @@ tools:
           value:
             path: context._level_up_new_row
           optional: true
+        - label: Expertise
+          value:
+            path: context._xp_names
+          optional: true
         details: []
     parameters:
     - name: character
@@ -41868,6 +42159,35 @@ tools:
       - roll
     - name: choices_summary
       description: Explain all gains and choices to the player; at most 1000 characters.
+    - name: expertise
+      type: array
+      required: false
+      default: []
+      max_items: 2
+      unique_items: true
+      description: The skills this level gives Expertise in, exactly as many as it grants, as listed under
+        Expertise in the level-up choices. Leave it out when the level grants no Expertise.
+      items:
+        type: string
+        enum:
+          - acrobatics
+          - animal_handling
+          - arcana
+          - athletics
+          - deception
+          - history
+          - insight
+          - intimidation
+          - investigation
+          - medicine
+          - nature
+          - perception
+          - performance
+          - persuasion
+          - religion
+          - sleight_of_hand
+          - stealth
+          - survival
     - name: build
       type: array
       min_items: 1
@@ -46766,6 +47086,15 @@ tools:
           field: _d20_proficiency_source
           value: '''jack_of_all_trades'''
         condition: _d20_proficiency_factor == 'half'
+    - condition: actor != null and kind == 'ability_check' and skill != null and proficiency_factor == 'normal'
+        and actor_state.expertise_skills != null and skill in actor_state.expertise_skills
+      on_true:
+      - set:
+          field: _d20_proficiency_factor
+          value: '''double'''
+      - set:
+          field: _d20_proficiency_source
+          value: '''expertise'''
     - set:
         field: _proficiency_modifier
         value: floor(_proficiency_bonus * _d20_proficiency_scale[_d20_proficiency_factor])
@@ -47712,6 +48041,7 @@ tools:
             path: context._d20_proficiency_source
             labels:
               jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
           optional: true
         - label: Original save total
           value:
@@ -47778,9 +48108,8 @@ tools:
       any applicable skill/tool. The engine derives ability and ordinary proficiency modifiers from the
       saved character. Relevant skill and tool proficiency together grant Advantage, never a second proficiency
       bonus. Use only for uncertain outcomes that matter. Use dedicated Hide, Search, Study, Influence
-      or combat operations when their rules apply. The engine applies Jack of All Trades itself. This
-      operation does not infer other class features such as Expertise; adjudicate their documented effects
-      explicitly.
+      or combat operations when their rules apply. The engine applies Jack of All Trades and recorded
+      Expertise itself; adjudicate other class features' documented effects explicitly.
     effects:
     - set:
         field: _skill_proficient
@@ -48087,6 +48416,7 @@ tools:
             path: context._d20_proficiency_source
             labels:
               jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
           optional: true
         - label: Circumstantial modifier
           value:
@@ -57078,6 +57408,7 @@ tools:
             path: context._d20_proficiency_source
             labels:
               jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
           optional: true
         - label: Exhaustion penalty
           value:
@@ -57986,6 +58317,7 @@ tools:
             path: context._d20_proficiency_source
             labels:
               jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
           optional: true
         - label: Circumstantial modifier
           value:
@@ -58374,6 +58706,7 @@ tools:
             path: context._d20_proficiency_source
             labels:
               jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
           optional: true
         - label: Circumstantial modifier
           value:
@@ -58795,6 +59128,7 @@ tools:
             path: context._d20_proficiency_source
             labels:
               jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
           optional: true
         - label: Circumstantial modifier
           value:
@@ -59175,6 +59509,7 @@ tools:
             path: context._d20_proficiency_source
             labels:
               jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
           optional: true
         - label: Circumstantial modifier
           value:
@@ -112631,38 +112966,90 @@ tools:
       type: string
       required: false
       default: ''
+  count_srd_expertise_grants:
+    description: How many Expertise picks a character's class levels grant. Exports _expertise_allowed,
+      _expertise_limited (how many of those picks must come from a fixed list) and _expertise_limited_skills
+      (that list).
+    effects:
+    - set:
+        field: _expertise_allowed
+        value: 0
+    - set:
+        field: _expertise_limited
+        value: 0
+    - set:
+        field: _expertise_limited_skills
+        value: []
+    - set:
+        field: _eg_classes
+        value: character.data.classes
+    - for_each:
+        collection: _eg_classes
+        as: _eg_class
+        do:
+        - set:
+            field: _eg_rows
+            value: definitions.srd_advancement_class_levels[_eg_class.id]
+        - for_each:
+            collection: _eg_rows
+            as: _eg_row
+            do:
+            - condition: _eg_row.level <= _eg_class.level
+              on_true:
+              - set:
+                  field: _eg_choices
+                  value: _eg_row.choices
+              - for_each:
+                  collection: _eg_choices
+                  as: _eg_choice
+                  do:
+                  - condition: _eg_choice.kind == 'expertise'
+                    on_true:
+                    - set:
+                        field: _expertise_allowed
+                        value: _expertise_allowed + _eg_choice.choose
+                    - condition: len(_eg_choice.within) > 0
+                      on_true:
+                      - set:
+                          field: _expertise_limited
+                          value: _expertise_limited + _eg_choice.choose
+                      - set:
+                          field: _expertise_limited_skills
+                          value: joined(_expertise_limited_skills, _eg_choice.within)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
   measure_srd_character_medicine:
     description: A character's Wisdom (Medicine) modifier, derived as an ordinary ability check derives
-      it from the saved character. Exports _mf_value, or null with _mf_reason while a form's statistics
-      replace the character's own, or when a class level can give Expertise, which the character doesn't
-      record.
+      it from the saved character, with its recorded Expertise and Jack of All Trades. Exports _mf_value,
+      or null with _mf_reason while a form's statistics replace the character's own, or while Expertise
+      its class levels grant isn't recorded yet.
     effects:
     - set:
         field: _mf_value
         value: null
+    - call: count_srd_expertise_grants
+      params:
+        character: '{_subject_id}'
+      export_context:
+        _mf_expertise_allowed: _expertise_allowed
     - set:
-        field: _mf_expertise_class
-        value: false
-    - for_each:
-        collection: subject.data.classes
-        as: _mf_class
-        do:
-        - set:
-            field: _mf_expertise_class
-            value: true
-          condition: (_mf_class.id == 'rogue' and _mf_class.level >= 1) or (_mf_class.id == 'bard' and _mf_class.level
-            >= 2) or (_mf_class.id == 'ranger' and _mf_class.level >= 2) or (_mf_class.id == 'wizard' and _mf_class.level
-            >= 2)
+        field: _mf_expertise_unrecorded
+        value: _mf_expertise_allowed > 0 and (subject_state.expertise_skills == null or len(subject_state.expertise_skills)
+          == 0)
     - set:
         field: _mf_reason
-        value: '''A class level of this character can give Expertise, which Sylvia does not record; give
-          its Medicine modifier from the character.'''
+        value: '''This character has Expertise that is not recorded yet; record it with record_srd_expertise,
+          or give its Medicine modifier from the character.'''
     - set:
         field: _mf_reason
         value: '''This character is in a form whose statistics replace its own; give its Medicine modifier
           from that form.'''
       condition: subject_state.form_statistics_replaced == true
-    - condition: subject_state.form_statistics_replaced != true and _mf_expertise_class != true
+    - condition: subject_state.form_statistics_replaced != true and _mf_expertise_unrecorded != true
       on_true:
       - set:
           field: _mf_wisdom
@@ -112672,12 +113059,33 @@ tools:
           value: subject_state.ability_scores.wisdom
         condition: subject_state.has_recovery_ability_reductions == true
       - set:
+          field: _mf_bonus
+          value: 2 + ((subject.data.level - 1) // 4)
+      - set:
           field: _mf_value
           value: (_mf_wisdom - 10) // 2
       - set:
+          field: _mf_proficient
+          value: subject.data.skill_proficiencies != null and 'medicine' in subject.data.skill_proficiencies
+      - set:
           field: _mf_value
-          value: _mf_value + 2 + ((subject.data.level - 1) // 4)
-        condition: subject.data.skill_proficiencies != null and 'medicine' in subject.data.skill_proficiencies
+          value: _mf_value + _mf_bonus
+        condition: _mf_proficient
+      - set:
+          field: _mf_value
+          value: _mf_value + _mf_bonus
+        condition: _mf_proficient and subject_state.expertise_skills != null and 'medicine' in subject_state.expertise_skills
+      - set:
+          field: _mf_classes
+          value: subject.data.classes
+      - for_each:
+          collection: _mf_classes
+          as: _mf_class
+          do:
+          - set:
+              field: _mf_value
+              value: _mf_value + _mf_bonus // 2
+            condition: not _mf_proficient and _mf_class.id == 'bard' and _mf_class.level >= 2
       - set:
           field: _mf_reason
           value: null
@@ -121876,6 +122284,11 @@ tools:
             value: _actor_perception + floor((2 + floor((actor.data.level - 1) * 0.25)) * 0.5)
           condition: _actor_bard_class.id == 'bard' and _actor_bard_class.level >= 2 and (actor.data.skill_proficiencies
             == null or 'perception' not in actor.data.skill_proficiencies)
+    - set:
+        field: _actor_perception
+        value: _actor_perception + 2 + floor((actor.data.level - 1) * 0.25)
+      condition: target_state.expertise_skills != null and 'perception' in target_state.expertise_skills and actor.data.skill_proficiencies
+        != null and 'perception' in actor.data.skill_proficiencies
     - set:
         field: target_state.base_passive_perception
         value: 10 + _actor_perception
@@ -330422,6 +330835,15 @@ tools:
           field: _d20_proficiency_source
           value: '''jack_of_all_trades'''
         condition: _d20_proficiency_factor == 'half'
+    - condition: actor != null and kind == 'ability_check' and skill != null and proficiency_factor == 'normal'
+        and actor_state.expertise_skills != null and skill in actor_state.expertise_skills
+      on_true:
+      - set:
+          field: _d20_proficiency_factor
+          value: '''double'''
+      - set:
+          field: _d20_proficiency_source
+          value: '''expertise'''
     - set:
         field: _proficiency_modifier
         value: floor(_proficiency_bonus * _d20_proficiency_scale[_d20_proficiency_factor])
