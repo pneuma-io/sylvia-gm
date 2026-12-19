@@ -7,6 +7,7 @@ use crate::commands::params::{field, params, protocol, store_error, Later, Param
 use crate::dispatch_types::DispatchContext;
 use crate::leases::StreamAttachment;
 use std::sync::Arc;
+use sylvia_agent::session_loop::StartingLevelChoice;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_provider::config::Data;
 
@@ -197,7 +198,7 @@ fn ending_choice(params: &JsonMap) -> CodedResult<Option<JsonMap>> {
 
 /// The submit shell's level-up card choices: absent, or an object naming its character. The
 /// owner checks the rest against the character's offer.
-fn level_up_choice(params: &JsonMap) -> CodedResult<Option<JsonMap>> {
+pub(crate) fn level_up_choice(params: &JsonMap) -> CodedResult<Option<JsonMap>> {
     let Some(value) = params.get("level_up_choice").filter(|value| !value.is_null()) else {
         return Ok(None);
     };
@@ -715,12 +716,11 @@ params! {
 pub(crate) async fn handle_start_dm_session(
     ctx: &DispatchContext,
     p: StartDmSession,
-    params: &JsonMap,
+    level_up: Option<Json>,
 ) -> crate::dispatch_types::DispatchResult {
     use sylvia_domain::authority::WriterRole;
     use sylvia_domain::session::SessionMessageKind;
     let StartDmSession { campaign_id, session_id, turn_id } = p;
-    let level_up = level_up_choice(params)?;
     let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
     let mismatch = || CodedError::rejected("Campaign start session authority does not match");
     if context.session.role() != WriterRole::Dm || context.session.campaign_id() != Some(campaign_id.as_str())
@@ -759,17 +759,17 @@ pub(crate) async fn handle_start_dm_session(
     let (starting_level_choice, refused) = match has_start_event {
         // A start already saved keeps the choices it was saved with.
         true => (saved_starting_level_choice(&context.messages, &message_id), None),
-        false => match level_up {
-            Some(choice) => {
+        false => match level_up.as_ref().and_then(Json::as_object) {
+            Some(fields) => {
                 let checked = sylvia_app::authority::advancement::level_up_choice_text(
                     &ctx.store,
                     &session_id,
                     &message_id,
-                    &choice,
+                    fields,
                 )
                 .await
                 .map_err(sylvia_app::authority::actions::ActionError::into_coded);
-                checked_starting_level(choice, checked)
+                checked_starting_level(level_up.clone().unwrap_or_default(), checked)
             }
             None => (None, None),
         },
@@ -784,7 +784,7 @@ pub(crate) async fn handle_start_dm_session(
     request.input_kind = sylvia_agent::session_loop::SessionInputKind::CampaignStart;
     request.starting_level_choice = starting_level_choice;
     let mut reply = session_run_reply(ctx.campaign_loop.run(request, adapter.for_turn(&turn_id)).await)?;
-    if let (Some(reason), Json::Object(fields)) = (refused, &mut reply) {
+    if let (Some(reason), Some(fields)) = (refused, reply.as_object_mut()) {
         fields.insert("level_up_choice_refused".into(), reason.into());
     }
     Ok(reply)
@@ -793,11 +793,11 @@ pub(crate) async fn handle_start_dm_session(
 /// The card's choices with their request once checked; refused, no choices and the reason the
 /// player is shown. Only a refusal's own words reach the player.
 fn checked_starting_level(
-    choice: JsonMap,
+    choice: Json,
     checked: Result<String, CodedError>,
-) -> (Option<(JsonMap, String)>, Option<String>) {
+) -> (Option<StartingLevelChoice>, Option<String>) {
     match checked {
-        Ok(text) => (Some((choice, text)), None),
+        Ok(text) => (Some(StartingLevelChoice { choice, text }), None),
         Err(error) if error.code == "command_rejected" => (None, Some(error.message)),
         Err(_) => (None, Some("The level-up choices could not be checked".to_owned())),
     }
@@ -807,10 +807,12 @@ fn checked_starting_level(
 fn saved_starting_level_choice(
     messages: &[sylvia_domain::session::SessionMessage],
     message_id: &str,
-) -> Option<(JsonMap, String)> {
+) -> Option<StartingLevelChoice> {
     let content = messages.iter().find(|message| message.message_id() == message_id)?.content();
     match (content.get("level_up_choice"), content.get("starting_level_text")) {
-        (Some(Json::Object(choice)), Some(Json::String(text))) => Some((choice.clone(), text.clone())),
+        (Some(choice), Some(Json::String(text))) if choice.is_object() => {
+            Some(StartingLevelChoice { choice: choice.clone(), text: text.clone() })
+        }
         _ => None,
     }
 }
@@ -992,11 +994,11 @@ mod tests {
 
     #[test]
     fn a_refused_starting_level_leaves_the_start_without_choices_and_says_why() {
-        let choice = json!({"character": "wren", "level": 2}).as_object().unwrap().clone();
+        let choice = json!({"character": "wren", "level": 2});
         let request = "Level-up choices for Wren, character level 2:".to_owned();
         assert_eq!(
             checked_starting_level(choice.clone(), Ok(request.clone())),
-            (Some((choice.clone(), request)), None)
+            (Some(StartingLevelChoice { choice: choice.clone(), text: request }), None)
         );
         let stale = CodedError::new("command_rejected", "This level-up card is out of date");
         assert_eq!(
@@ -1026,9 +1028,9 @@ mod tests {
         };
         let saved = message(json!({"kind": "campaign_start", "level_up_choice": {"character": "wren"},
                                    "starting_level_text": "Level-up choices for Wren"}));
-        let (choice, text) = saved_starting_level_choice(&[saved], "message-campaign-start-x").unwrap();
-        assert_eq!(Json::Object(choice), json!({"character": "wren"}));
-        assert_eq!(text, "Level-up choices for Wren");
+        let saved = saved_starting_level_choice(&[saved], "message-campaign-start-x").unwrap();
+        assert_eq!(saved.choice, json!({"character": "wren"}));
+        assert_eq!(saved.text, "Level-up choices for Wren");
         let plain = message(json!({"kind": "campaign_start"}));
         assert_eq!(saved_starting_level_choice(&[plain], "message-campaign-start-x"), None);
         assert_eq!(saved_starting_level_choice(&[], "message-campaign-start-x"), None);

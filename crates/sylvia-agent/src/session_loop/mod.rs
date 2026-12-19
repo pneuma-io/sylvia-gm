@@ -16,7 +16,7 @@ pub use control::ProviderControl;
 pub use events::{mechanics_rejection_feedback, ProviderActionFeedback, ProviderEvent, ProviderEventKind};
 pub use provider::{SessionEvents, SessionFailure, SessionProvider, SessionProviderError};
 use std::sync::Arc;
-use sylvia_base::{CodedResult, JsonMap};
+use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     ActionReceipt, CanonicalEvent, MechanicsExecutionReceipt, NarrationInterruption,
 };
@@ -57,6 +57,16 @@ impl SessionInputKind {
     }
 }
 
+/// The level-up card's choices sent with a campaign start, and the request the card's own check
+/// wrote for them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StartingLevelChoice {
+    /// The card's choices object, as the player sent it.
+    pub choice: Json,
+    /// The checked request the GM reads.
+    pub text: String,
+}
+
 /// `SessionRunRequest`, with the dataclass's defaults from [`SessionRunRequest::new`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct SessionRunRequest {
@@ -75,9 +85,9 @@ pub struct SessionRunRequest {
     pub campaign_ending_choice: Option<JsonMap>,
     /// The level-up card's choices, which the owner writes as the player's OOC request.
     pub level_up_choice: Option<JsonMap>,
-    /// A campaign start's level-up card choices and their checked request, which the opening's
-    /// application event carries to the GM; never player speech.
-    pub starting_level_choice: Option<(JsonMap, String)>,
+    /// A campaign start's level-up card choices, which the opening's application event carries
+    /// to the GM; never player speech.
+    pub starting_level_choice: Option<StartingLevelChoice>,
     pub builder_question_answers: Option<Vec<JsonMap>>,
 }
 

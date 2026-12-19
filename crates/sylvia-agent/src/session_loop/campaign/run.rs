@@ -481,9 +481,9 @@ impl CampaignSessionLoop {
                 content.insert("player_action_ids".into(), Json::Array(ids));
                 content.insert("automatic_response".into(), json!(request.automatic_response));
             }
-            if let Some((choice, text)) = &request.starting_level_choice {
-                content.insert("level_up_choice".into(), Json::Object(choice.clone()));
-                content.insert("starting_level_text".into(), json!(text));
+            if let Some(starting) = &request.starting_level_choice {
+                content.insert("level_up_choice".into(), starting.choice.clone());
+                content.insert("starting_level_text".into(), json!(starting.text));
             }
         } else {
             content.insert("text".into(), json!(request.user_text));
