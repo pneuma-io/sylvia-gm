@@ -644,7 +644,9 @@ fn run_steps(
                 None => None,
             };
             if step.background && !step.retry_while.is_empty() {
-                return Err(format!("step {index} retries a refused request, which needs a foreground request"));
+                return Err(format!(
+                    "step {index} retries a refused request, which needs a foreground request"
+                ));
             }
             owner.request(&id, method, &params)?;
             if step.background {
@@ -721,7 +723,10 @@ fn run_steps(
 /// Whether `reply` is a refusal with one of `codes`.
 fn refused_with(reply: &Json, codes: &[String]) -> bool {
     reply.get("ok") == Some(&Json::Bool(false))
-        && reply.pointer("/error/code").and_then(Json::as_str).is_some_and(|code| codes.iter().any(|c| c == code))
+        && reply
+            .pointer("/error/code")
+            .and_then(Json::as_str)
+            .is_some_and(|code| codes.iter().any(|c| c == code))
 }
 
 /// Extra launch-envelope fields with their placeholders replaced.
@@ -1202,10 +1207,9 @@ mod tests {
         assert!(!refused_with(&stale, &codes));
         assert!(!refused_with(&json!({"ok": true, "result": {}}), &codes));
         assert!(!refused_with(&busy, &[]));
-        let step: Step = serde_json::from_value(
-            json!({"method": "m", "retry_while": ["campaign_work_in_progress"]}),
-        )
-        .unwrap();
+        let step: Step =
+            serde_json::from_value(json!({"method": "m", "retry_while": ["campaign_work_in_progress"]}))
+                .unwrap();
         assert_eq!(step.retry_while, codes);
     }
 
