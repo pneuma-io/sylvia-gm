@@ -37,6 +37,7 @@
     groupedResultCardMarkup,
     packageActivityLabel,
     resultCardGroupMember,
+    supersededCheckFailures,
     toolResultMarkup,
     wireBuilderResultActions,
     wireResultCardActions,
@@ -917,6 +918,9 @@
       if (state.builderQuestionDrafts.delete(sessionId)) state.desktopDrafts?.changed();
     }
     const questionGroupId = `builder-question-form-${sessionId}`;
+    const fixedChecks = supersededCheckFailures(
+      messages.map((message) => (message.kind === 'evidence' ? message.content : null)),
+    );
     const questionBusy = selectedSessionIsWorking() || state.deletingBuilderChats.has(sessionId);
     const committed = messages.map((message, messageIndex) => {
       const content = message.content || {};
@@ -995,6 +999,7 @@
             `<div class="story-text">${escapeHtml(premise)}</div></div>`
           );
         }
+        if (fixedChecks.has(messageIndex)) return '';
         return toolResultMarkup(content, key);
       }
       return '';
