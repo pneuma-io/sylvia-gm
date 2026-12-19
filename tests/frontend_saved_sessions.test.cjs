@@ -3908,3 +3908,62 @@ test('the GM poll reads only the projection after the kept page and keeps its ca
   for (let index = 0; index < 4; index++) assert.match(html, new RegExp(line(index).replace('.', '\\.')));
   assert.match(html, disabled, 'the kept button follows the campaign');
 });
+
+test('on a GM-controlled creature’s turn the failed-turn choices say that leaving it ends that creature’s turn', async () => {
+  const h = harness();
+  configureGM(h);
+  const projection = {
+    campaign_id: 'campaign',
+    revision: 3,
+    player_control: { available: true, actors: [{ id: 'neri' }] },
+    surfaces: [
+      {
+        id: 'encounter',
+        renderer: 'encounter',
+        actions: [],
+        data: {
+          combat: { encounter_active: true, turn_active: true, current_actor: 'grey-wolf', active_actor: 'grey-wolf', round: 1 },
+          participants: [{ id: 'grey-wolf', data: { name: 'Grey Wolf' } }],
+        },
+      },
+    ],
+  };
+  h.state.bridge.campaign_panels = async () => projection;
+  h.state.bridge.player_projection = async () => [{ kind: 'retry', safe_payload: {
+    failed_attempt_id: 'failed', interruption_id: 'wolf-turn', saved_changes: true, can_redirect: false,
+    failure_category: 'provider_turn_needs_player', mistake: 'ruleset_failure',
+  } }];
+  await h.openCampaign('campaign', 'gm');
+  h.state.panelProjection = projection;
+  await h.openCampaign('campaign', 'gm');
+  h.state.panelProjection = projection;
+  const gate = () => h.window.SylviaGamePanels.panelGateReason();
+  let html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /struggling with Grey Wolf’s turn/);
+  assert.match(html, /If you stop, Grey Wolf takes no new action and its turn ends when you send your next message\./);
+  assert.match(html, /data-action="leave-interrupted-turn"[^>]*>Stop here/);
+  assert.equal(gate(), 'The GM didn’t finish Grey Wolf’s turn. Use Keep trying or Stop here in the Story.');
+  // Stop here: the card and the controls say the next message ends the wolf's turn.
+  h.state.sessionActivities.get('gm').interruptChoice = { kind: 'left', interruptionId: 'wolf-turn' };
+  await h.openCampaign('campaign', 'gm');
+  h.state.panelProjection = projection;
+  html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Stopped here\. When you send your next message, Grey Wolf takes no new action, its turn ends and the game goes on\./);
+  assert.equal(gate(), 'The GM didn’t finish Grey Wolf’s turn. It ends when you send your next message.');
+  // A held message: Retry, or end the wolf's turn and send.
+  h.state.sessionActivities.get('gm').interruptChoice = { kind: 'held', text: 'I wait' };
+  await h.openCampaign('campaign', 'gm');
+  h.state.panelProjection = projection;
+  html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Sylvia couldn&#39;t finish Grey Wolf’s turn\. Your message is waiting: retry the turn, or end Grey Wolf’s turn here and send your message\./);
+  assert.match(html, /data-action="discard-and-send"[^>]*>End its turn and send/);
+  assert.equal(gate(), 'The GM didn’t finish Grey Wolf’s turn. Use Retry or End its turn and send in the Story.');
+  // On the player's own turn the words stay as they were.
+  projection.surfaces[0].data.combat.current_actor = 'neri';
+  projection.surfaces[0].data.combat.active_actor = 'neri';
+  await h.openCampaign('campaign', 'gm');
+  h.state.panelProjection = projection;
+  html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /data-action="discard-and-send"[^>]*>Discard and send/);
+  assert.notEqual(gate().startsWith('The GM didn’t finish'), true);
+});

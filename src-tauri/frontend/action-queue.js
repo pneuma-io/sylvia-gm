@@ -905,6 +905,7 @@
     queueView,
     queueWeaponReload,
     queueWeaponReloadSteps,
+    refreshQueuePresentation,
     sequenceLanes,
     sequenceMarkup,
     sequenceModeActive,
