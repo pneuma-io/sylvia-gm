@@ -237,6 +237,34 @@ async function playerId(page, campaignId) {
   }, campaignId);
 }
 
+/** The map surface's bodies as the panels projection gives them, for a failure message. */
+async function mapBodies(page, campaignId) {
+  return page.evaluate(async (campaignId) => {
+    const response = await fetch('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Sylvia-WebUI': '1' },
+      body: JSON.stringify({ id: `journey-${Date.now()}`, method: 'campaign_panels', params: { campaign_id: campaignId } }),
+    });
+    const surfaces = (await response.json()).result?.surfaces || [];
+    return JSON.stringify(
+      surfaces
+        .filter((surface) => Array.isArray(surface.data?.entities))
+        .map((surface) => ({
+          id: surface.id,
+          renderer: surface.renderer,
+          actor_reference: surface.data.actor_reference,
+          bodies: surface.data.entities.map((body) => ({
+            id: body.id,
+            actor_ref: body.actor_ref,
+            participant_ref: body.participant_ref ?? body.metadata?.participant_ref,
+            position: body.position,
+            keys: Object.keys(body).join(','),
+          })),
+        })),
+    );
+  }, campaignId);
+}
+
 /** Open a campaign from Home. */
 async function openCampaign(page, hero) {
   await page.goto(origin + '/app.html');
@@ -338,7 +366,7 @@ test('click-through basic play: a caster and a martial character each play a who
     await stripReady(page);
     const moveRow = await commit(page);
     if (moveRow) {
-      assert.match(moveRow, /Move \d+ ft/, 'the queued move reads in whole feet');
+      assert.match(moveRow, /Move \d+ ft/, `the queued move reads in whole feet; the map has ${await mapBodies(page, caster.campaign)}`);
       assert.doesNotMatch(moveRow, /\[/, 'no raw coordinates');
     }
     await until(page, caster, (state) => state.movement_spent > 0 || state.movement_remaining < 30, 'the move');
