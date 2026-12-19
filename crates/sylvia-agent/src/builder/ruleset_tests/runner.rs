@@ -823,16 +823,15 @@ async fn play_resume(context: &StepContext<'_>, played: &mut Played) -> Result<(
 
 /// A `compact` step (Sylvia's own scenarios): the player's `/compact` between turns, as the owner
 /// runs it for a GM session (`dm_compact_messages` in `sylvia-owner`): the GM's request as the
-/// adapter assembles it, summarised as the step's `summary`.
+/// adapter assembles it, summarised as `summary`, the step's own.
 async fn play_compaction(
     context: &StepContext<'_>,
     index: usize,
-    step: &JsonMap,
+    summary: &str,
     played: &mut Played,
 ) -> Result<(), ScenarioError> {
     played.receipt = None;
     played.tool_results = Vec::new();
-    let summary = required(step, "summary")?.as_str().ok_or_else(|| ScenarioError::raised("TypeError"))?;
     let summariser = ScriptedSummary::new(summary);
     let adapter = Arc::new(ProviderSessionAdapter::new(
         Arc::clone(context.turn_owner) as Arc<dyn OpeningReads>,
@@ -1106,7 +1105,11 @@ async fn play_step(
         Some("action_sequence") => play_sequence(store, index, step, played).await?,
         Some("rules_update") => play_rules_update(context, index, played).await?,
         Some("resume") => play_resume(context, played).await?,
-        Some("compact") => play_compaction(context, index, step, played).await?,
+        Some("compact") => {
+            let summary =
+                required(step, "summary")?.as_str().ok_or_else(|| ScenarioError::raised("TypeError"))?;
+            play_compaction(context, index, summary, played).await?
+        }
         // `stop` (Sylvia's own scenarios): Stop Session between responses, with no turn running.
         Some("stop") => stop_session(context, false).await?,
         Some("resolve_choice") => play_choice(store, index, step, played).await?,
