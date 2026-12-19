@@ -488,13 +488,57 @@
       ? words.replace(/\{name\}/g, name).replace(/\{level\}/g, String(offer.next_level))
       : `${name} starts this adventure at level ${offer.next_level}. Choose what they gain, then start the adventure.`;
   }
-  /** @param {PendingStart} start */
-  function beginCampaignOpening(start) {
+  /** @param {string} sessionId */
+  function dropPendingCampaignStart(sessionId) {
     const starts = pendingCampaignStarts();
-    if (starts[start.sessionId]) {
-      delete starts[start.sessionId];
+    if (starts[sessionId]) {
+      delete starts[sessionId];
       savePendingCampaignStarts(starts);
     }
+  }
+  /**
+   * A waiting start the saved story has moved past, settled as the story draws, so the card's
+   * button never waits on a start that can't run: a chat with its start event or any story message
+   * saved has started, and the record goes; with no open level-up offer left the record goes and
+   * the opening runs without choices. The owner's bookkeeping evidence, such as a failed attempt's
+   * end, starts nothing.
+   * @param {string | null} sessionId @param {JsonRecord[]} messages
+   * @param {JsonRecord | null | undefined} context the history page's context, when it loaded
+   */
+  function settlePendingCampaignStart(sessionId, messages, context) {
+    const start = pendingCampaignStart(sessionId);
+    if (!start) return;
+    const started = messages.some(
+      (message) => message?.kind !== 'evidence' || message.content?.kind === 'campaign_start',
+    );
+    if (started) {
+      dropPendingCampaignStart(start.sessionId);
+      return;
+    }
+    const offers = context?.level_up_offers;
+    if (!Array.isArray(offers)) return;
+    if (offers.some((offer) => offer && typeof offer.character === 'string' && !offer.blocked)) return;
+    void startPendingCampaign(start.sessionId, null);
+  }
+  /**
+   * The campaign's open turn now. Stop Session and Resume open a new turn while a start waits, and
+   * the owner starts the opening only on the open one; the saved turn stands when the list is unavailable.
+   * @param {PendingStart} start @returns {Promise<string>}
+   */
+  async function openTurnOf(start) {
+    try {
+      await refreshCampaignIndex();
+    } catch {
+      return start.turnId;
+    }
+    const entry = state.campaigns.find(
+      (/** @type {CampaignSummary} */ campaign) => campaign.campaign_id === start.campaignId,
+    );
+    return typeof entry?.turn_id === 'string' && entry.turn_id ? entry.turn_id : start.turnId;
+  }
+  /** @param {PendingStart} start */
+  function beginCampaignOpening(start) {
+    dropPendingCampaignStart(start.sessionId);
     const activity = beginSessionActivity(
       ensureSessionActivity({ sessionId: start.sessionId, sessionRole: 'dm', campaignId: start.campaignId }),
       start.attemptId,
@@ -535,13 +579,16 @@
     if (reason) setInlineStatus(`${reason.replace(/\.$/, '')}. Choose again on the level-up card in the story.`);
   }
   /**
-   * The level-up card's button before the opening: start the adventure with its choices.
-   * @param {string} sessionId @param {JsonRecord} levelUpChoice
+   * The level-up card's button before the opening: start the adventure with its choices, on the
+   * campaign's open turn. A start that fails with choices waits again, so the card can send them
+   * once more; one that has saved its start event is the story's from then on.
+   * @param {string} sessionId @param {JsonRecord | null} levelUpChoice
    */
   async function startPendingCampaign(sessionId, levelUpChoice) {
-    const start = pendingCampaignStart(sessionId);
-    if (!start || !state.bridge.start_dm_session) return;
-    const activity = beginCampaignOpening(start);
+    const saved = pendingCampaignStart(sessionId);
+    if (!saved || !state.bridge.start_dm_session) return;
+    const activity = beginCampaignOpening(saved);
+    const start = { ...saved, turnId: await openTurnOf(saved) };
     try {
       const opened = await runCampaignOpening(activity, start, levelUpChoice);
       if (selectedActivityMatches(activity)) {
@@ -549,6 +596,7 @@
         reportRefusedStartingLevel(opened);
       } else await refreshCampaignIndex();
     } catch (e) {
+      if (levelUpChoice) savePendingCampaignStarts({ ...pendingCampaignStarts(), [start.sessionId]: start });
       if (selectedActivityMatches(activity)) {
         try {
           await refreshSelectedCampaign();
@@ -561,7 +609,7 @@
   }
   /**
    * @typedef {{ session_id: string, role?: string, status?: string, provider_id?: string, model_id?: string }} SessionSummary
-   * @typedef {{ campaign_id: string, display_name?: string, turn_status?: string, sessions?: SessionSummary[] }} CampaignSummary
+   * @typedef {{ campaign_id: string, display_name?: string, turn_id?: string | null, turn_status?: string, sessions?: SessionSummary[] }} CampaignSummary
    */
   /** @returns {CampaignSummary | null} */
   function selectedIndexEntry() {
@@ -1274,6 +1322,7 @@
     openCampaignSequel,
     openReadyCampaign,
     pendingCampaignStart,
+    settlePendingCampaignStart,
     previewCampaignSequel,
     purgeSelectedCampaign,
     recoverCampaignFile,
