@@ -47,10 +47,13 @@
     'returnCreationSubflow',
     'updateCampaignReturnControl',
   ]);
-  const { pendingCampaignStart, refreshSessionInputAdmission, startPendingCampaign } = lateBound(
-    'SylviaCampaignActions',
-    ['pendingCampaignStart', 'refreshSessionInputAdmission', 'startPendingCampaign'],
-  );
+  const { pendingCampaignStart, refreshSessionInputAdmission, settlePendingCampaignStart, startPendingCampaign } =
+    lateBound('SylviaCampaignActions', [
+      'pendingCampaignStart',
+      'refreshSessionInputAdmission',
+      'settlePendingCampaignStart',
+      'startPendingCampaign',
+    ]);
   const { projectedSpellSummaries } = lateBound('SylviaPanelCards', ['projectedSpellSummaries']);
   const { clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
     'SylviaPlayLoop',
@@ -1592,6 +1595,9 @@
     if (activity.pendingInput && messages.some((message) => message.message_id === activity.pendingInput.messageId)) {
       clearAcceptedInput(activity);
     }
+    // Before the message box reads it: a waiting start the saved story has moved past.
+    if (!activityIsWorking(activity) && displayStatus !== 'error')
+      settlePendingCampaignStart(activity.sessionId, messages, context);
     refreshSessionInputAdmission();
     const notice =
       displayStatus === 'error' && selectedCampaignOpening()?.history !== 'error'
