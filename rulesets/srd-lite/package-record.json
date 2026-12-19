@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "34600b923fcd20eacb3047e69e1258d455e2b8fc9b6931a122c870859fe528c5",
+  "content_sha256": "5dd0e0e70e5a06a1bf1669b9b4b7d5a8d48bdb4344632d6241403e189297acc8",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14955782,
+      "bytes": 14956919,
       "path": "runtime/ruleset.yaml",
-      "sha256": "e01abd1cc1d228acf188ebc02807fb1fe2fbaacc46862202698a925c0562e78d"
+      "sha256": "d76ff67927a68de26e526a60650b479978a10afc0b2ce9eea2f089f763c8fa90"
     },
     {
       "bytes": 59661,
@@ -53370,7 +53370,9 @@
               "lay_on_hands",
               "rage",
               "second_wind",
+              "sorcery_point",
               "wholeness_of_body",
+              "wild_shape",
               "spell_slot_1",
               "spell_slot_2",
               "spell_slot_3",
@@ -54061,7 +54063,9 @@
               "lay_on_hands",
               "rage",
               "second_wind",
+              "sorcery_point",
               "wholeness_of_body",
+              "wild_shape",
               "spell_slot_1",
               "spell_slot_2",
               "spell_slot_3",

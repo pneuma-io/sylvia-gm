@@ -43085,8 +43085,12 @@ tools:
               focus_point: Focus Point
               hit_die: Hit Die
               indomitable: Indomitable
+              lay_on_hands: Lay on Hands
+              rage: Rage
               second_wind: Second Wind
-              wholeness_of_body: Wholeness Of Body
+              sorcery_point: Sorcery Point
+              wholeness_of_body: Wholeness of Body
+              wild_shape: Wild Shape
               spell_slot_1: Level 1 spell slot
               spell_slot_2: Level 2 spell slot
               spell_slot_3: Level 3 spell slot
@@ -43261,8 +43265,12 @@ tools:
               focus_point: Focus Point
               hit_die: Hit Die
               indomitable: Indomitable
+              lay_on_hands: Lay on Hands
+              rage: Rage
               second_wind: Second Wind
-              wholeness_of_body: Wholeness Of Body
+              sorcery_point: Sorcery Point
+              wholeness_of_body: Wholeness of Body
+              wild_shape: Wild Shape
               spell_slot_1: Level 1 spell slot
               spell_slot_2: Level 2 spell slot
               spell_slot_3: Level 3 spell slot
@@ -44680,6 +44688,7 @@ tools:
           - lay_on_hands
           - rage
           - second_wind
+          - sorcery_point
           - spell_slot_1
           - spell_slot_2
           - spell_slot_3
@@ -44690,25 +44699,39 @@ tools:
           - spell_slot_8
           - spell_slot_9
           - wholeness_of_body
+          - wild_shape
+      - set:
+          field: _rest_resource_names
+          value:
+            action_surge: '''Action Surge'''
+            arcane_recovery: '''Arcane Recovery'''
+            bardic_inspiration: '''Bardic Inspiration'''
+            channel_divinity: '''Channel Divinity'''
+            focus_point: '''Focus Points'''
+            hit_die: '''Hit Dice'''
+            indomitable: '''Indomitable'''
+            lay_on_hands: '''Lay on Hands'''
+            rage: '''Rage'''
+            second_wind: '''Second Wind'''
+            sorcery_point: '''Sorcery Points'''
+            spell_slot_1: '''Level 1 spell slots'''
+            spell_slot_2: '''Level 2 spell slots'''
+            spell_slot_3: '''Level 3 spell slots'''
+            spell_slot_4: '''Level 4 spell slots'''
+            spell_slot_5: '''Level 5 spell slots'''
+            spell_slot_6: '''Level 6 spell slots'''
+            spell_slot_7: '''Level 7 spell slots'''
+            spell_slot_8: '''Level 8 spell slots'''
+            spell_slot_9: '''Level 9 spell slots'''
+            wholeness_of_body: '''Wholeness of Body'''
+            wild_shape: '''Wild Shape'''
       - for_each:
           collection: _rest_resources
           as: _resource
           do:
           - set:
               field: _rest_resource_label
-              value: _resource
-          - set:
-              field: _rest_resource_label
-              value: '''Wholeness of Body'''
-            condition: _resource == 'wholeness_of_body'
-          - set:
-              field: _rest_resource_label
-              value: '''Rage'''
-            condition: _resource == 'rage'
-          - set:
-              field: _rest_resource_label
-              value: '''Lay on Hands'''
-            condition: _resource == 'lay_on_hands'
+              value: _rest_resource_names[_resource]
           - set:
               field: _restore_amount
               value: 0
@@ -44725,7 +44748,7 @@ tools:
                 field: _restore_amount
                 value: min(1, max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource]))
               condition: kind == 'short' and (_resource == 'second_wind' or _resource == 'channel_divinity'
-                or _resource == 'rage')
+                or _resource == 'rage' or _resource == 'wild_shape')
             - condition: _restore_amount > 0
               on_true:
               - call: restore_srd_resource
@@ -383921,7 +383944,9 @@ parameter_declarations:
     - lay_on_hands
     - rage
     - second_wind
+    - sorcery_point
     - wholeness_of_body
+    - wild_shape
     - spell_slot_1
     - spell_slot_2
     - spell_slot_3

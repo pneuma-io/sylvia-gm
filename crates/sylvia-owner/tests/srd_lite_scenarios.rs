@@ -1984,6 +1984,107 @@ fn a_level_five_bard_regains_bardic_inspiration_on_a_short_rest() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A level 2 starter of `kind` with `resource` at `left` of `maximum`.
+fn level_two_with(kind: &str, id: &str, resource: &str, left: i64, maximum: i64) -> (J, J) {
+    let (mut character, mut state) = starter(kind, id);
+    character["data"]["level"] = json!(2);
+    character["data"]["classes"] = json!([{"id": kind, "level": 2}]);
+    state["resources"][resource] = json!(left);
+    state["resource_maxima"][resource] = json!(maximum);
+    (character, state)
+}
+
+fn spend(target: &str, resource: &str, amount: i64) -> J {
+    tool("spend_srd_resource", json!({"target": target, "resource": resource, "amount": amount}))
+}
+
+fn rest(target: &str, kind: &str) -> Vec<J> {
+    let (activity, rounds) = if kind == "long" { ("sleep", 4800) } else { ("light", 600) };
+    vec![
+        tool("begin_srd_rest", json!({"target_state": target, "kind": kind, "activity": activity})),
+        tool("advance_srd_lasting_time", json!({"elapsed_rounds": rounds})),
+        tool("complete_srd_rest", json!({"target_state": target, "target_character": target})),
+    ]
+}
+
+/// Wild Shape. A level 2 druid spends both uses; a Short Rest brings back one, and the rest card
+/// names it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_druid_spends_wild_shape_and_a_short_rest_returns_one_use() {
+    let (druid, state) = level_two_with("druid", "sela", "wild_shape", 2, 2);
+    let mut resting = rest("sela", "short");
+    resting.push(json!({"kind": "narration", "text": "Sela catches her breath."}));
+    let result = play(json!({
+        "id": "wild-shape-uses", "description": "The druid spends Wild Shape, then takes a Short Rest.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"sela": state}}],
+        "participants": [druid], "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I take the shape of a beast, twice today.", "replies": [
+                spend("sela", "wild_shape", 1),
+                spend("sela", "wild_shape", 1),
+                {"kind": "narration", "text": "Sela's shape shifts and settles."}
+            ], "expect": [
+                committed(1),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary"], "equals": [
+                    {"label": "Actor", "value": "Sela Moss", "emphasis": false},
+                    {"label": "Resource", "value": "Wild Shape", "emphasis": false},
+                    {"label": "Spent", "value": 1, "emphasis": false},
+                    {"label": "Remaining", "value": 1, "emphasis": false},
+                    {"label": "Effect", "value": "Resource balance updated", "emphasis": false}]},
+                {"subject": "state", "path": [ENTITIES, "sela", "resources", "wild_shape"], "equals": 0}
+            ]},
+            {"kind": "gm_turn", "message": "I rest for an hour.", "replies": resting, "expect": [
+                committed(2),
+                {"subject": "tool_results", "path": [2, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "Wild Shape", "value": 1, "emphasis": false}]},
+                {"subject": "state", "path": [ENTITIES, "sela", "resources", "wild_shape"], "equals": 1}
+            ]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Font of Magic. A level 2 sorcerer spends both Sorcery Points; a Short Rest brings none back and
+/// a Long Rest brings both, named on the rest card.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn sorcery_points_are_spent_and_come_back_on_a_long_rest() {
+    let (sorcerer, state) = level_two_with("sorcerer", "luma", "sorcery_point", 2, 2);
+    let mut short = rest("luma", "short");
+    short.push(json!({"kind": "narration", "text": "Luma rests for an hour."}));
+    let mut long = rest("luma", "long");
+    long.push(json!({"kind": "narration", "text": "Luma wakes rested."}));
+    let result = play(json!({
+        "id": "sorcery-points", "description": "The sorcerer spends Sorcery Points, then rests.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"luma": state}}],
+        "participants": [sorcerer], "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I pour two Sorcery Points into the spell.", "replies": [
+                spend("luma", "sorcery_point", 2),
+                {"kind": "narration", "text": "The magic surges."}
+            ], "expect": [
+                committed(0),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary", 1], "equals":
+                    {"label": "Resource", "value": "Sorcery Point", "emphasis": false}},
+                {"subject": "state", "path": [ENTITIES, "luma", "resources", "sorcery_point"], "equals": 0}
+            ]},
+            {"kind": "gm_turn", "message": "I rest for an hour.", "replies": short, "expect": [
+                committed(2),
+                {"subject": "tool_results", "path": [2, "result", "result", "result_card", "details"], "equals": []},
+                {"subject": "state", "path": [ENTITIES, "luma", "resources", "sorcery_point"], "equals": 0}
+            ]},
+            {"kind": "gm_turn", "message": "I sleep through the night.", "replies": long, "expect": [
+                committed(2),
+                {"subject": "tool_results", "path": [2, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "Sorcery Points", "value": 2, "emphasis": false}]},
+                {"subject": "state", "path": [ENTITIES, "luma", "resources", "sorcery_point"], "equals": 2}
+            ]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Sleeping at the inn must not make the bard collapse on a later turn at full HP.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
