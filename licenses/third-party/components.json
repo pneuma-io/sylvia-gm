@@ -103,7 +103,7 @@
       "name": "CTranslate2",
       "version": "4.8.3 (ctranslate2.dll, Windows)",
       "licence": "MIT; oneMKL: Intel Simplified Software License; oneDNN 3.1.1: Apache-2.0",
-      "about": "The Windows speech runtime loads ctranslate2.dll from the CTranslate2 4.8.3 wheel. It contains Intel oneMKL 2025.3 and oneDNN 3.1.1, linked statically.",
+      "about": "The Windows speech runtime loads ctranslate2.dll from the CTranslate2 4.8.3 wheel. It contains Intel oneMKL 2025.3 and oneDNN 3.1.1, linked statically. Sylvia GM's additional permission under AGPL-3.0 section 7 (SYLVIA-ADDITIONAL-PERMISSIONS.md) covers linking Sylvia GM with Intel oneMKL.",
       "files": [
         "licenses/dictation/CTRANSLATE2-MIT.txt",
         "licenses/third-party/native/oneMKL-2025.3.0-LICENSE.txt",
@@ -115,7 +115,7 @@
       "name": "Intel OpenMP runtime",
       "version": "2025.3.0 (libiomp5md.dll, Windows)",
       "licence": "Intel End User License Agreement for Developer Tools",
-      "about": "ctranslate2.dll loads libiomp5md.dll, the same file as intel-openmp 2025.3.0's.",
+      "about": "ctranslate2.dll loads libiomp5md.dll, the same file as intel-openmp 2025.3.0's. Sylvia GM's additional permission under AGPL-3.0 section 7 (SYLVIA-ADDITIONAL-PERMISSIONS.md) covers linking Sylvia GM with it.",
       "files": [
         "licenses/third-party/native/intel-openmp-2025.3.0-LICENSE.txt",
         "licenses/third-party/native/intel-openmp-2025.3.0-third-party-programs.txt"
