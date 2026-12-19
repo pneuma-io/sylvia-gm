@@ -87,7 +87,7 @@ impl Renderer {
     fn selections(self) -> Option<&'static [&'static str]> {
         Some(match self {
             Self::PieceTable => &["piece"],
-            Self::Party | Self::UnitList => &["actor"],
+            Self::Party | Self::UnitList => &["actor", "party"],
             Self::Inventory => &["actor", "declared_action"],
             Self::CoordinateMap => &[
                 "actor",
@@ -107,6 +107,44 @@ impl Renderer {
 }
 
 const UI_PLACEMENTS: &[&str] = &["docked", "floating", "window"];
+/// The most actions one surface may declare.
+const MAX_SURFACE_ACTIONS: usize = 24;
+/// What a panel action's declared cost may say. The panels read it to explain, in the player's
+/// words, why the action can't be taken now; the package tool's own checks still decide.
+const ACTION_COST_KEYS: &[&str] = &["economy", "resource", "item", "when", "class"];
+const ACTION_ECONOMIES: &[&str] = &["action", "bonus_action", "reaction", "movement", "none"];
+const ACTION_WHEN: &[&str] = &["own_turn", "in_combat", "outside_combat", "any"];
+
+fn validate_action_cost(cost: &Json) -> DomainResult<()> {
+    let cost = object(cost, "UI surface action cost")?;
+    let invalid = || self::value("UI surface action cost is invalid");
+    if cost.is_empty() || cost.keys().any(|key| !ACTION_COST_KEYS.contains(&key.as_str())) {
+        return Err(invalid());
+    }
+    if cost.get("economy").is_some_and(|economy| !text_in(economy, ACTION_ECONOMIES))
+        || cost.get("when").is_some_and(|when| !text_in(when, ACTION_WHEN))
+    {
+        return Err(invalid());
+    }
+    for key in ["resource", "item", "class"] {
+        if let Some(value) = cost.get(key) {
+            validate_authority_identity_value(value, "UI surface action cost", false)?;
+        }
+    }
+    Ok(())
+}
+
+/// The words a message action puts in the player's message box: one short plain line.
+fn validate_action_say(say: &Json) -> DomainResult<()> {
+    match say.as_str() {
+        Some(text)
+            if !text.trim().is_empty() && text.chars().count() <= 200 && !text.contains(['\n', '\r']) =>
+        {
+            Ok(())
+        }
+        _ => Err(self::value("UI surface action message is invalid")),
+    }
+}
 pub const TACTICAL_UI_DYNAMIC_SELECTIONS: &[&str] = &[
     "actor",
     "zone",
@@ -658,7 +696,29 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
     let mut actions: Vec<JsonMap> = Vec::new();
     for action_value in array(&item["actions"], "UI surface actions")? {
         let action = object(action_value, "UI surface action")?;
+        // A message action only offers the player words for the GM; it runs no package tool.
+        if action.contains_key("say") && !action.contains_key("intent") {
+            let mut fields = vec!["id", "label", "say"];
+            if action.contains_key("cost") {
+                fields.push("cost");
+                validate_action_cost(&action["cost"])?;
+            }
+            exact_keys(action, &fields, "UI surface action")?;
+            validate_authority_identity_value(&action["id"], "UI surface action identity", false)?;
+            safe_small_label(&action["label"], "UI surface action label")?;
+            validate_action_say(&action["say"])?;
+            actions.push(action.clone());
+            continue;
+        }
         let mut action_fields = vec!["id", "label", "intent", "params"];
+        if action.contains_key("cost") {
+            action_fields.push("cost");
+            validate_action_cost(&action["cost"])?;
+        }
+        if action.contains_key("say") {
+            action_fields.push("say");
+            validate_action_say(&action["say"])?;
+        }
         let binding_values: Option<Vec<&Json>> = match action.get("bindings") {
             Some(Json::Object(bindings)) => Some(bindings.values().collect()),
             _ => None,
@@ -737,8 +797,12 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
                 }
             }
             if !invalid && distinct(&values).len() != bindings.len() {
-                let actor_exception = renderer == Renderer::CoordinateMap
-                    && action.get("actor_reference").and_then(Json::as_str).is_some_and(|r| !r.is_empty())
+                // Only the acting character may fill several parameters (a tool that reads both the
+                // character and its state): on a map that names its actor, and on a Character panel.
+                let names_actor =
+                    action.get("actor_reference").and_then(Json::as_str).is_some_and(|r| !r.is_empty());
+                let actor_exception = (renderer == Renderer::UnitList
+                    || (renderer == Renderer::CoordinateMap && names_actor))
                     && values.iter().all(|source| {
                         source.as_str() == Some("actor")
                             || values.iter().filter(|other| *other == source).count() == 1
@@ -758,7 +822,7 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
         }
         actions.push(action.clone());
     }
-    if actions.len() > 16 {
+    if actions.len() > MAX_SURFACE_ACTIONS {
         return Err(self::value("UI surface declares too many actions"));
     }
     let mut actor_references: Vec<Json> = Vec::new();
@@ -1171,4 +1235,94 @@ fn surfaces(
         return Err(value("Package surface identities must be unique"));
     }
     Ok(values)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ui_surface;
+    use serde_json::{json, Value as Json};
+
+    /// SRD Lite's shipped Character surface, with its capabilities and tools.
+    fn shipped_character() -> (Json, Vec<String>, Vec<String>) {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../rulesets/srd-lite/package-record.json");
+        let record: Json = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let surface =
+            record["ui_surfaces"].as_array().unwrap().iter().find(|s| s["id"] == "dnd-character").unwrap();
+        let tools = record["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_owned())
+            .collect();
+        let capabilities = vec![surface["capability"].as_str().unwrap().to_owned()];
+        (surface.clone(), capabilities, tools)
+    }
+
+    fn with_action(action: Json) -> Json {
+        let (mut surface, _, _) = shipped_character();
+        surface["actions"] = json!([action]);
+        surface
+    }
+
+    fn admitted(surface: &Json) -> bool {
+        let (_, capabilities, tools) = shipped_character();
+        ui_surface(surface, &capabilities, &tools).is_ok()
+    }
+
+    /// A message action carries only its words and an optional cost; a rules action may carry a
+    /// cost and words too. Unknown cost keys or values, and words that aren't one short line, are refused.
+    #[test]
+    fn message_actions_and_costs_are_checked() {
+        let (surface, capabilities, tools) = shipped_character();
+        ui_surface(&surface, &capabilities, &tools).expect("the shipped Character surface");
+        assert!(admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I use Rage.", "cost": {"resource": "rage"}})
+        )));
+        assert!(admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "I use Rage."}))));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I use Rage.", "params": {}})
+        )));
+        assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "Two\nlines"}))));
+        assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": " "}))));
+        assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "x".repeat(201)}))));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {"economy": "free"}})
+        )));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {"when": "sometimes"}})
+        )));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {"price": 1}})
+        )));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {}})
+        )));
+    }
+
+    /// A Character panel action may give its character to several parameters; no other source
+    /// may repeat there, and a party panel still binds the actor once.
+    #[test]
+    fn a_character_panel_may_bind_its_actor_twice() {
+        let twice = json!({"id": "wind", "label": "Second Wind", "intent": "use_srd_second_wind", "params": {},
+                           "bindings": {"actor": "actor", "actor_state": "actor"}});
+        assert!(admitted(&with_action(twice.clone())));
+        let mut party = with_action(twice);
+        party["renderer"] = json!("party");
+        assert!(!admitted(&party));
+        let members = json!({"id": "rest", "label": "Rest", "intent": "use_srd_second_wind", "params": {},
+                             "bindings": {"a": "party", "b": "party"}});
+        assert!(!admitted(&with_action(members)));
+    }
+
+    /// A surface may declare up to 24 actions.
+    #[test]
+    fn a_surface_declares_at_most_24_actions() {
+        let action = |index: usize| json!({"id": format!("say-{index}"), "label": "Say", "say": "Hello."});
+        let mut surface = with_action(action(0));
+        surface["actions"] = Json::Array((0..24).map(action).collect());
+        assert!(admitted(&surface));
+        surface["actions"] = Json::Array((0..25).map(action).collect());
+        assert!(!admitted(&surface));
+    }
 }
