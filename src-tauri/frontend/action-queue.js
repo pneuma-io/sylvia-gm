@@ -396,18 +396,20 @@
     const words = new Map();
     for (const step of steps) {
       const selection = step.selection || {};
+      // The queue panel's view keeps the actor on the step, not in its selection.
+      const actor = selection.actor || step.actor;
       const point = Array.isArray(selection.aim_point) ? selection.aim_point : null;
-      const from = places.get(selection.actor);
+      const from = places.get(actor);
       const span =
         step.status !== 'committed' && point && from
           ? `${Math.round(Math.hypot(point[0] - from[0], point[1] - from[1]))}${unit}`
           : '';
       const moving = /^move(?:-|$)/.test(step.source?.action_id || '');
-      if (moving && point && step.status !== 'committed') places.set(selection.actor, point);
+      if (moving && point && step.status !== 'committed') places.set(actor, point);
       words.set(step.step_id, {
         title:
           typeof selection.spell === 'string' && selection.spell
-            ? `Cast ${spellName(selection.actor, selection.spell)}`
+            ? `Cast ${spellName(actor, selection.spell)}`
             : moving && span
               ? `${step.label} ${span}`
               : step.label,

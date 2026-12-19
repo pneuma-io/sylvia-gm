@@ -185,6 +185,25 @@ test('a step naming its actor as the map projects it (actor_ref or metadata part
     assert.doesNotMatch(html,/Map point|\[-10/);
   }
 });
+test('the queue panel view, which keeps the actor on the step, still reads a move in feet and names the spell',()=>{
+  const context = {window:{},document:{addEventListener(){}}};
+  runFrontend(context,{expose:{queueViewQA:['state','sequenceMarkup','queueView']}});
+  const api = context.window.queueViewQA;
+  const map = {id:'map',renderer:'coordinate_map',data:{actor_reference:'participant_ref',map:{grid:{cell_size:5,unit:'ft'}},entities:[
+    {id:'participant-neri',actor_ref:'participant-neri',position:[0,0,0],castable_spells:[{spell:'vicious_mockery',label:'Vicious Mockery',slots:['cantrip']}]}]}};
+  Object.assign(api.state,{activeSessionId:'gm',activeSessionRole:'dm',view:'session',
+    bridge:{compose_action_sequence(){}},panelProjection:{surfaces:[map]},actionSequence:{session_id:'gm',status:'ready',steps:[
+      {step_id:'cast',label:'Cast a spell',status:'pending',actor:'participant-neri',source:{kind:'panel',action_id:'cast-spell'},
+        selection:{actor:'participant-neri',spell:'vicious_mockery',slot:'cantrip'}},
+      {step_id:'walk',label:'Move',status:'pending',actor:'participant-neri',source:{kind:'panel',action_id:'move-walk'},
+        selection:{actor:'participant-neri',aim_point:[-10,0,0],map_revision:1}}]}});
+  const view = api.queueView();
+  assert.equal(view.steps[1].selection.actor, undefined, 'the view drops the selection actor');
+  const html = api.sequenceMarkup(new Set(), {queue: view});
+  assert.match(html,/>Cast Vicious Mockery</);
+  assert.match(html,/>Move 10 ft</);
+  assert.doesNotMatch(html,/Map point|\[-10/);
+});
 test('queued continuous-map points distinguish movement intentions without altering saved selections',()=>{
   const queue={session_id:'gm',status:'ready',steps:[
     {step_id:'first',label:'Move',status:'pending',selection:{actor:'hero',aim_point:[0,1,0],map_revision:7}},
