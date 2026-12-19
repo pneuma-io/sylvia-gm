@@ -734,7 +734,7 @@
         ? `<div class="character-resources">${otherResources.map(([key, value]) => featureTileMarkup(surface, actorId, key, value)).join('')}</div>`
         : '') +
       preparedSpellAskMarkup(entity, mapSpells, spellCards.length > 0, word, categories, summaries) +
-      proficiencyMarkup(details, word) +
+      proficiencyMarkup(details, entity, word) +
       characterActionMarkup(surface, actorId) +
       actionReadinessMarkup(entity || {}, actorId) +
       (!participant
@@ -792,10 +792,12 @@
     );
   }
   /**
-   * What the character is trained in and the feats they have, from the character's own record.
-   * @param {JsonRecord} details @param {(value: unknown) => string} word
+   * What the character is trained in and the feats they have, from the character's own record;
+   * its Expertise skills are kept with its current state.
+   * @param {JsonRecord} details @param {JsonRecord | undefined} entity @param {(value: unknown) => string} word
    */
-  function proficiencyMarkup(details, word) {
+  function proficiencyMarkup(details, entity, word) {
+    const record = { ...details, expertise: entity?.expertise_skills };
     const groups = [
       ['skill_proficiencies', 'Skills'],
       ['expertise', 'Expertise'],
@@ -806,8 +808,8 @@
       ['feats', 'Feats'],
     ]
       .map(([field, title]) => {
-        const items = Array.isArray(details[field])
-          ? details[field].filter((/** @type {unknown} */ item) => typeof item === 'string' && item)
+        const items = Array.isArray(record[field])
+          ? record[field].filter((/** @type {unknown} */ item) => typeof item === 'string' && item)
           : [];
         return items.length
           ? `<div class="grim-proficiency" data-proficiency="${escapeHtml(field)}"><small>${escapeHtml(title)}</small>` +
