@@ -1014,8 +1014,15 @@ mod tests {
     fn a_saved_start_keeps_the_choices_it_was_saved_with() {
         use sylvia_domain::session::{SessionMessage, SessionMessageKind};
         let message = |content: Json| {
-            SessionMessage::new("gm", 1, "message-campaign-start-x", SessionMessageKind::Evidence, &content, None)
-                .unwrap()
+            SessionMessage::new(
+                "gm",
+                1,
+                "message-campaign-start-x",
+                SessionMessageKind::Evidence,
+                &content,
+                None,
+            )
+            .unwrap()
         };
         let saved = message(json!({"kind": "campaign_start", "level_up_choice": {"character": "wren"},
                                    "starting_level_text": "Level-up choices for Wren"}));

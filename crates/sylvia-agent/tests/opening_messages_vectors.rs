@@ -168,7 +168,10 @@ fn starting_level_choices_ride_the_opening_event_not_player_speech() {
         for (index, (ours, theirs)) in ours.iter().zip(theirs).enumerate() {
             let said = ours["content"].as_str().unwrap_or_default();
             if ours["role"] == "user" {
-                assert!(!said.contains("Level-up choices"), "{name}: message {index} gives the choices as speech");
+                assert!(
+                    !said.contains("Level-up choices"),
+                    "{name}: message {index} gives the choices as speech"
+                );
             }
             if ours == theirs {
                 continue;
@@ -176,7 +179,8 @@ fn starting_level_choices_ride_the_opening_event_not_player_speech() {
             let prefix = "SYLVIA_GM_LIFECYCLE_EVENT (application-owned, not player speech):\n";
             let event = |message: &J| -> J {
                 let body = message["content"].as_str().and_then(|text| text.strip_prefix(prefix));
-                serde_json::from_str(body.unwrap_or_else(|| panic!("{name}: message {index} changed"))).unwrap()
+                serde_json::from_str(body.unwrap_or_else(|| panic!("{name}: message {index} changed")))
+                    .unwrap()
             };
             let (mut ours, theirs) = (event(ours), event(theirs));
             assert_eq!(
