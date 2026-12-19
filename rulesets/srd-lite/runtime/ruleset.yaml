@@ -12312,6 +12312,369 @@ definition_row_schemas:
     - creature_type
     additionalProperties: false
 definitions:
+  srd_class_resource_maxima:
+  - id: rage
+    sources:
+    - class: barbarian
+      by_level:
+      - 2
+      - 2
+      - 3
+      - 3
+      - 3
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 5
+      - 5
+      - 5
+      - 5
+      - 5
+      - 6
+      - 6
+      - 6
+      - 6
+      per_level: 0
+      from_level: 1
+      ability: ''
+      subclass: ''
+  - id: bardic_inspiration
+    sources:
+    - class: bard
+      by_level:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      per_level: 0
+      from_level: 1
+      ability: charisma
+      subclass: ''
+  - id: channel_divinity
+    sources:
+    - class: cleric
+      by_level:
+      - 0
+      - 2
+      - 2
+      - 2
+      - 2
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 4
+      - 4
+      - 4
+      per_level: 0
+      from_level: 2
+      ability: ''
+      subclass: ''
+    - class: paladin
+      by_level:
+      - 0
+      - 0
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      per_level: 0
+      from_level: 3
+      ability: ''
+      subclass: ''
+  - id: wild_shape
+    sources:
+    - class: druid
+      by_level:
+      - 0
+      - 2
+      - 2
+      - 2
+      - 2
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 4
+      - 4
+      - 4
+      - 4
+      per_level: 0
+      from_level: 2
+      ability: ''
+      subclass: ''
+  - id: second_wind
+    sources:
+    - class: fighter
+      by_level:
+      - 2
+      - 2
+      - 2
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      per_level: 0
+      from_level: 1
+      ability: ''
+      subclass: ''
+  - id: action_surge
+    sources:
+    - class: fighter
+      by_level:
+      - 0
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 2
+      - 2
+      - 2
+      - 2
+      per_level: 0
+      from_level: 2
+      ability: ''
+      subclass: ''
+  - id: indomitable
+    sources:
+    - class: fighter
+      by_level:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 1
+      - 1
+      - 1
+      - 1
+      - 2
+      - 2
+      - 2
+      - 2
+      - 3
+      - 3
+      - 3
+      - 3
+      per_level: 0
+      from_level: 9
+      ability: ''
+      subclass: ''
+  - id: focus_point
+    sources:
+    - class: monk
+      by_level:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      per_level: 1
+      from_level: 2
+      ability: ''
+      subclass: ''
+  - id: wholeness_of_body
+    sources:
+    - class: monk
+      by_level:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      per_level: 0
+      from_level: 6
+      ability: wisdom
+      subclass: warrior_of_the_open_hand
+  - id: lay_on_hands
+    sources:
+    - class: paladin
+      by_level:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      per_level: 5
+      from_level: 1
+      ability: ''
+      subclass: ''
+  - id: sorcery_point
+    sources:
+    - class: sorcerer
+      by_level:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      per_level: 1
+      from_level: 2
+      ability: ''
+      subclass: ''
+  - id: arcane_recovery
+    sources:
+    - class: wizard
+      by_level:
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      per_level: 0
+      from_level: 1
+      ability: ''
+      subclass: ''
   srd_reincarnate_native_traits:
     dragonborn:
       resistance: ''
@@ -41355,125 +41718,6 @@ tools:
         error: Proposed walking Speed must match the new class features and worn equipment. Keep the character's
           base species Speed unchanged.
     - set:
-        field: _next_focus_maximum
-        value: 0
-    - condition: 'true'
-      on_true:
-      - set:
-          field: _collection_focus_class
-          value: _classes
-      - for_each:
-          collection: _collection_focus_class
-          as: _focus_class
-          do:
-          - set:
-              field: _next_focus_maximum
-              value: _focus_class.level
-            condition: _focus_class.id == 'monk' and _focus_class.level >= 2
-      on_false: []
-    - set:
-        field: _prior_focus_maximum
-        value: 0
-    - condition: 'true'
-      on_true:
-      - set:
-          field: _collection_focus_class
-          value: _prior_character.classes
-      - for_each:
-          collection: _collection_focus_class
-          as: _focus_class
-          do:
-          - set:
-              field: _prior_focus_maximum
-              value: _focus_class.level
-            condition: _focus_class.id == 'monk' and _focus_class.level >= 2
-      on_false: []
-    - set:
-        field: _next_wholeness_maximum
-        value: 0
-    - condition: 'true'
-      on_true:
-      - set:
-          field: _collection_wholeness_class
-          value: _next_equipment_profile.classes
-      - for_each:
-          collection: _collection_wholeness_class
-          as: _wholeness_class
-          do:
-          - set:
-              field: _next_wholeness_maximum
-              value: max(1, (_next_equipment_profile.abilities.wisdom - 10) // 2)
-            condition: _wholeness_class.id == 'monk' and _wholeness_class.level >= 6 and _next_equipment_profile.subclasses.monk
-              == 'warrior_of_the_open_hand'
-      on_false: []
-    - set:
-        field: _prior_wholeness_maximum
-        value: 0
-    - condition: 'true'
-      on_true:
-      - set:
-          field: _collection_wholeness_class
-          value: _prior_character.classes
-      - for_each:
-          collection: _collection_wholeness_class
-          as: _wholeness_class
-          do:
-          - set:
-              field: _prior_wholeness_maximum
-              value: max(1, (_prior_character.abilities.wisdom - 10) // 2)
-            condition: _wholeness_class.id == 'monk' and _wholeness_class.level >= 6 and _prior_character.subclasses.monk
-              == 'warrior_of_the_open_hand'
-      on_false: []
-    - set:
-        field: _prior_wholeness_remaining
-        value: 0
-    - set:
-        field: _prior_wholeness_remaining
-        value: character_state.resources.wholeness_of_body
-      condition: character_state.resources.wholeness_of_body != null
-    - require:
-        condition: _prior_wholeness_remaining >= 0 and _prior_wholeness_remaining <= _prior_wholeness_maximum
-          and (_prior_wholeness_maximum == 0 or character_state.resource_maxima.wholeness_of_body == _prior_wholeness_maximum)
-        error: Saved Wholeness of Body uses must match the previous feature and Wisdom.
-    - condition: 'true'
-      on_true:
-      - set:
-          field: _collection_wholeness_proposal
-          value: _build.resources
-      - for_each:
-          collection: _collection_wholeness_proposal
-          as: _wholeness_proposal
-          do:
-          - require:
-              condition: _wholeness_proposal.id != 'wholeness_of_body' or _wholeness_proposal.maximum
-                == _next_wholeness_maximum
-              error: Wholeness of Body capacity is determined by the Open Hand feature and Wisdom.
-      on_false: []
-    - set:
-        field: _prior_focus_remaining
-        value: 0
-    - set:
-        field: _prior_focus_remaining
-        value: character_state.resources.focus_point
-      condition: character_state.resources.focus_point != null
-    - require:
-        condition: _prior_focus_remaining >= 0 and _prior_focus_remaining <= _prior_focus_maximum and
-          (_prior_focus_maximum == 0 or character_state.resource_maxima.focus_point == _prior_focus_maximum)
-        error: Saved Focus must match the previous Monk class capacity.
-    - condition: 'true'
-      on_true:
-      - set:
-          field: _collection_focus_proposal
-          value: _build.resources
-      - for_each:
-          collection: _collection_focus_proposal
-          as: _focus_proposal
-          do:
-          - require:
-              condition: _focus_proposal.id != 'focus_point' or _focus_proposal.maximum == _next_focus_maximum
-              error: Focus capacity is determined by Monk class level.
-      on_false: []
-    - set:
         field: _pools
         value: []
     - set:
@@ -41933,11 +42177,30 @@ tools:
             - 1) // 4
         condition: '''alert'' in _prior_character.origin_feats and character_state.initiative_modifier
           != null'
+      - call: derive_srd_class_resource_maxima
+        params:
+          character: '{_character_id}'
+        export_context:
+          _class_maxima: _class_maxima
+          _class_maxima_ids: _class_maxima_ids
       - condition: 'true'
         on_true:
         - set:
             field: _collection_resource
+            value: []
+        - set:
+            field: _proposed_resources
             value: _build.resources
+        - for_each:
+            collection: _proposed_resources
+            as: _proposed_resource
+            do:
+            - condition: _proposed_resource.id not in _class_maxima_ids
+              on_true:
+              - list_push:
+                  list: _collection_resource
+                  value: _proposed_resource
+              on_false: []
         - for_each:
             collection: _collection_resource
             as: _resource
@@ -41970,24 +42233,30 @@ tools:
                 field: '{_character_state_id}.resources.{_resource.id}'
                 value: _remaining + _resource.maximum - _old_maximum
         on_false: []
-      - condition: _next_focus_maximum > 0
-        on_true:
-        - set:
-            field: '{_character_state_id}.resource_maxima.focus_point'
-            value: _next_focus_maximum
-        - set:
-            field: '{_character_state_id}.resources.focus_point'
-            value: _prior_focus_remaining + _next_focus_maximum - _prior_focus_maximum
-        on_false: []
-      - condition: _next_wholeness_maximum > 0
-        on_true:
-        - set:
-            field: '{_character_state_id}.resource_maxima.wholeness_of_body'
-            value: _next_wholeness_maximum
-        - set:
-            field: '{_character_state_id}.resources.wholeness_of_body'
-            value: max(0, _prior_wholeness_remaining + _next_wholeness_maximum - _prior_wholeness_maximum)
-        on_false: []
+      - for_each:
+          collection: _class_maxima
+          as: _derived_resource
+          do:
+          - set:
+              field: _derived_old_maximum
+              value: 0
+          - set:
+              field: _derived_old_maximum
+              value: character_state.resource_maxima[_derived_resource.id]
+            condition: _derived_resource.id in character_state.resource_maxima
+          - set:
+              field: _derived_remaining
+              value: 0
+          - set:
+              field: _derived_remaining
+              value: character_state.resources[_derived_resource.id]
+            condition: _derived_resource.id in character_state.resources
+          - set:
+              field: '{_character_state_id}.resource_maxima.{_derived_resource.id}'
+              value: _derived_resource.maximum
+          - set:
+              field: '{_character_state_id}.resources.{_derived_resource.id}'
+              value: min(_derived_resource.maximum, max(0, _derived_remaining + _derived_resource.maximum - _derived_old_maximum))
       - set:
           field: '{_character_state_id}.resource_maxima.hit_die'
           value: _new_level
@@ -45011,6 +45280,32 @@ tools:
       - set:
           field: target_state.spell_preparation_open
           value: true
+      - condition: kind == 'long' and target_character != null and target_state.resource_maxima != null and
+          target_state.resources != null
+        on_true:
+        - call: derive_srd_class_resource_maxima
+          params:
+            character: '{_target_state_id}'
+          export_context:
+            _class_maxima: _class_maxima
+        - for_each:
+            collection: _class_maxima
+            as: _derived_resource
+            do:
+            - set:
+                field: _derived_remaining
+                value: 0
+            - set:
+                field: _derived_remaining
+                value: target_state.resources[_derived_resource.id]
+              condition: _derived_resource.id in target_state.resources
+            - set:
+                field: target_state.resource_maxima.{_derived_resource.id}
+                value: _derived_resource.maximum
+            - set:
+                field: target_state.resources.{_derived_resource.id}
+                value: min(_derived_resource.maximum, _derived_remaining)
+        on_false: []
       - set:
           field: _rest_resource_rows
           value: []
@@ -113441,6 +113736,93 @@ tools:
       type: string
       required: false
       default: ''
+  derive_srd_class_resource_maxima:
+    description: The maximum of each class resource a character's class levels, subclasses and abilities
+      give, from definitions.srd_class_resource_maxima. Exports _class_maxima, a list of {id, maximum}, and
+      _class_maxima_ids, the resources it covers.
+    effects:
+    - set:
+        field: _class_maxima
+        value: []
+    - set:
+        field: _class_maxima_ids
+        value: []
+    - set:
+        field: _rm_entries
+        value: definitions.srd_class_resource_maxima
+    - for_each:
+        collection: _rm_entries
+        as: _rm_entry
+        do:
+        - set:
+            field: _rm_total
+            value: 0
+        - set:
+            field: _rm_sources
+            value: _rm_entry.sources
+        - for_each:
+            collection: _rm_sources
+            as: _rm_source
+            do:
+            - set:
+                field: _rm_level
+                value: 0
+            - set:
+                field: _rm_classes
+                value: character.data.classes
+            - for_each:
+                collection: _rm_classes
+                as: _rm_class
+                do:
+                - set:
+                    field: _rm_level
+                    value: _rm_class.level
+                  condition: _rm_class.id == _rm_source.class
+            - set:
+                field: _rm_subclass_ok
+                value: _rm_source.subclass == ''
+            - condition: _rm_source.subclass != '' and character.data.subclasses != null
+              on_true:
+              - set:
+                  field: _rm_subclasses
+                  value: character.data.subclasses
+              - set:
+                  field: _rm_subclass_ok
+                  value: _rm_subclasses[_rm_source.class] == _rm_source.subclass
+                condition: _rm_source.class in _rm_subclasses
+              on_false: []
+            - condition: _rm_level >= _rm_source.from_level and _rm_subclass_ok == true
+              on_true:
+              - set:
+                  field: _rm_total
+                  value: _rm_total + _rm_source.by_level[_rm_level - 1] + _rm_source.per_level * _rm_level
+              - condition: _rm_source.ability != ''
+                on_true:
+                - set:
+                    field: _rm_abilities
+                    value: character.data.abilities
+                - set:
+                    field: _rm_total
+                    value: _rm_total + max(1, (_rm_abilities[_rm_source.ability] - 10) // 2)
+                on_false: []
+              on_false: []
+        - condition: _rm_total > 0
+          on_true:
+          - list_push:
+              list: _class_maxima
+              value:
+                id: _rm_entry.id
+                maximum: _rm_total
+          - list_push:
+              list: _class_maxima_ids
+              value: _rm_entry.id
+          on_false: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
   count_srd_expertise_grants:
     description: How many Expertise picks a character's class levels grant. Exports _expertise_allowed,
       _expertise_limited (how many of those picks must come from a fixed list) and _expertise_limited_skills
