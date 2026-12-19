@@ -6245,6 +6245,167 @@ fn the_player_dashes_on_her_turn() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Bram's greatsword swing at the wolf, measured from the map.
+fn bram_swings_at_wolf() -> J {
+    tool(
+        "resolve_combat_attack",
+        json!({
+        "actor": "bram", "target": "wolf-1", "attack_sequence": "primary", "use_graze_on_miss": false,
+        "attack_mode": "melee", "attack_ability": "strength", "mounted": false,
+        "circumstantial_modifier": 0, "advantage": false, "disadvantage": false,
+        "target_is_charmer": false, "fear_source_in_sight": false}),
+    )
+}
+
+/// Help with no ally named (SRD 5.2.1: Advantage on the next attack roll by one of the helper's
+/// allies against that enemy, until the start of the helper's next turn). The helper's own
+/// Opportunity Attack on the wolf's turn neither gains the Advantage nor spends it; Bram's swing
+/// on his turn after it does. The rolls tell: Neri's single d20 of 1 misses, and Bram's 2 then 19
+/// hit only because Advantage keeps the higher. The GM plays the wolf and the companion Bram
+/// until the turn is back with the player.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn help_without_an_ally_serves_the_next_ally_not_the_helper() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    let scenario = json!({
+        "id": "help-no-ally",
+        "description": "Neri Helps against the wolf; her own Opportunity Attack misses without Advantage; Bram's swing has it.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+        "participants": [bard, fighter],
+        "rolls": [{"sides": 20, "value": 20}, {"sides": 20, "value": 10}, {"sides": 20, "value": 1},
+                  {"sides": 20, "value": 1},
+                  {"sides": 20, "value": 2}, {"sides": 20, "value": 19}, {"sides": 6, "value": 3},
+                  {"sides": 6, "value": 4}],
+        "steps": [
+            {
+                "kind": "gm_turn",
+                "message": "I feint at the wolf so Bram can land a blow.",
+                "replies": [
+                    wolf(),
+                    hostile("neri", "wolf-1"),
+                    tool("start_group_combat_encounter", json!({
+                        "combatants": ["neri", "wolf-1", "bram"],
+                        "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                     body("wolf-1", [5.0, 0.0, 0.0], "beast"),
+                                                     body("bram", [10.0, 0.0, 0.0], "humanoid")])]})),
+                    tool("help_srd_attack_action", json!({
+                        "actor": "neri", "actor_state": "neri", "target_state": "wolf-1", "target_distance": 5})),
+                    tool("end_combat_turn", json!({})),
+                    tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [10, 5, 0]})),
+                    tool("prepare_srd_coordinate_opportunity", json!({
+                        "reactor_state": "neri", "actor_can_see_target": true, "target_can_see_actor": true,
+                        "take_reaction": true, "weapon": "dagger"})),
+                    tool("resolve_opportunity_attack", json!({
+                        "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                        "disadvantage": false})),
+                    tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
+                    tool("end_combat_turn", json!({})),
+                    bram_swings_at_wolf(),
+                    tool("end_combat_turn", json!({})),
+                    {"kind": "narration", "text": "Neri's dagger glances off the wolf; Bram's greatsword bites deep."}
+                ],
+                "expect": [
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                    {"subject": "state", "path": [LASTING, "turn_effects"], "equals": []}
+                ]
+            }
+        ]
+    });
+    let mut wolf_hp = None;
+    let result = play_then(scenario, |directory| {
+        passes_startup_check(directory);
+        let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+        let entities: J = connection
+            .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'entities'", [], |row| {
+                row.get::<_, String>(0)
+            })
+            .map_or(J::Null, |text| serde_json::from_str(&text).unwrap());
+        wolf_hp = entities["wolf-1"]["hp"].as_i64();
+    });
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    if let Some(hp) = wolf_hp {
+        assert!(hp < 11, "Bram's swing hit with Advantage: the wolf has {hp} HP");
+    }
+}
+
+/// Bram stabilizes Neri, dying at 0 Hit Points, with his Healer's Kit: one use spent, Neri
+/// stable. A second try is refused because a stable creature is not dying.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_healers_kit_stabilizes_a_dying_ally() {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    let (fighter, fighter_state) = rift_member(1, "bram", None);
+    bard_state["hp"] = json!(0);
+    bard_state["conditions"] = json!(["unconscious"]);
+    let scenario = json!({
+        "id": "healers-kit",
+        "description": "Out of a fight, Bram uses his Healer's Kit on Neri at 0 Hit Points.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+        "participants": [bard, fighter],
+        "rolls": [{"sides": 4, "value": 2}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "Bram kneels by Neri with his kit.",
+            "replies": [
+                tool("use_srd_healers_kit", json!({"actor": "bram", "actor_state": "bram", "target_state": "neri"})),
+                tool("use_srd_healers_kit", json!({"actor": "bram", "actor_state": "bram", "target_state": "neri"})),
+                {"kind": "narration", "text": "Bram binds the wound."}
+            ],
+            "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+                {"subject": "tool_results", "path": [1, "result", "reason"],
+                 "equals": "Only a dying creature at 0 Hit Points can be stabilized."},
+                {"subject": "state", "path": [ENTITIES, "neri", "stable"], "equals": true},
+                {"subject": "state", "path": [ENTITIES, "bram", "healers_kit_uses"], "equals": 9}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The party's Long Rest in one call: eight hours pass once, Bram's Second Wind and Neri's Hit
+/// Points come back, and a member at 0 Hit Points is left out by name. A rest during a fight is
+/// refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_party_rests_together() {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    let (fighter, mut fighter_state) = rift_member(1, "bram", None);
+    let (cleric, mut cleric_state) = rift_member(2, "ilsa", None);
+    bard_state["hp"] = json!(4);
+    fighter_state["resources"]["second_wind"] = json!(0);
+    cleric_state["hp"] = json!(0);
+    cleric_state["conditions"] = json!(["unconscious"]);
+    let scenario = json!({
+        "id": "party-rest",
+        "description": "Neri, Bram and Ilsa (at 0 HP) take a Long Rest together.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state, "ilsa": cleric_state}}],
+        "participants": [bard, fighter, cleric],
+        "rolls": [],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "We make camp for the night.",
+            "replies": [
+                tool("take_srd_party_rest", json!({"kind": "long", "members": ["neri", "bram", "ilsa"]})),
+                {"kind": "narration", "text": "The night passes quietly."}
+            ],
+            "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+                {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 9},
+                {"subject": "state", "path": [ENTITIES, "bram", "resources", "second_wind"], "equals": 2},
+                {"subject": "state", "path": [ENTITIES, "ilsa", "hp"], "equals": 0}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A whole-party milestone is one call: the two characters still owed it earn their target level,
 /// the one who already has it is named on the card and left as he was, and the same award again
 /// reaches no one and is refused.
@@ -6685,6 +6846,115 @@ fn true_strike_begins_against_a_creature_in_reach() {
         ], json!([committed(2), committed(3)]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A feature tile on the Character panel, for `actor`.
+fn sheet_action(action: &str, actor: &str) -> J {
+    json!({"kind": "player_action",
+           "source": {"kind": "panel", "surface_id": "dnd-character", "action_id": action},
+           "selection": {"actor": actor}, "confirm": true})
+}
+
+/// The player's fighter (Last Cart Through's level-2 Bram) starts Second Wind and Action Surge from
+/// the Character panel in a fight:
+/// each tile gives the tool both the character and its state. Wholeness of Body reaches its own
+/// rule (an Open Hand Monk of level 6), not a refusal for a missing binding.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_players_fighter_uses_features_from_the_character_panel() {
+    let (fighter, mut fighter_state) = ready_member("last-cart-through", 0, "bram", None);
+    fighter_state["hp"] = json!(10);
+    let wind = fighter_state["resources"]["second_wind"].as_i64().unwrap();
+    let surge = fighter_state["resources"]["action_surge"].as_i64().unwrap();
+    let mut second_wind = sheet_action("second-wind", "bram");
+    second_wind["expect"] = json!([
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "state", "path": [ENTITIES, "bram", "resources", "second_wind"], "equals": wind - 1},
+        {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": 16},
+        {"subject": "state", "path": [ENTITIES, "bram", "bonus_action_available"], "equals": false}]);
+    let mut action_surge = sheet_action("action-surge", "bram");
+    action_surge["expect"] = json!([
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "state", "path": [ENTITIES, "bram", "resources", "action_surge"], "equals": surge - 1}]);
+    let mut wholeness = sheet_action("wholeness-of-body", "bram");
+    wholeness["expect"] = json!([]);
+    let scenario = json!({
+        "id": "sheet-features",
+        "description": "The player's fighter uses Second Wind and Action Surge from the Character panel.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 10, "value": 4}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "A wolf charges Bram.",
+            "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                {"kind": "narration", "text": "The wolf comes on fast."}
+            ],
+            "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]
+        }, second_wind, action_surge, wholeness]
+    });
+    let result = play(scenario);
+    if !in_this_shard("sheet-features") {
+        return;
+    }
+    let steps = result["steps"].as_array().unwrap();
+    for step in &steps[..3] {
+        assert_eq!(step["status"], "passed", "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+    assert_eq!(
+        steps[3]["failures"][0]["message"],
+        "RulesetPreconditionRejected (ruleset_precondition_failed)"
+    );
+}
+
+/// A companion is the GM's to play: the player can't start a companion's features from the
+/// Character panel, though the companion (Last Cart Through's level-2 fighter, beside the player's
+/// bard) has a use of each. Second Wind is refused by the control check. Action Surge and Wholeness
+/// of Body need the creature's own turn in a fight, which the GM holds for a companion, so the
+/// availability check refuses them first. Each is a command refusal before any rule runs; the
+/// player's own fighter starts the same tiles in `the_players_fighter_uses_features_from_the_character_panel`.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_character_panel_refuses_a_companions_features() {
+    let first_failure = |id: &str, action: &str, actor: &str| {
+        let (bard, bard_state) = rift_member(0, "neri", None);
+        let (fighter, fighter_state) = ready_member("last-cart-through", 0, "bram", Some("companion"));
+        let participants = vec![bard, fighter];
+        let entities = json!({"neri": bard_state, "bram": fighter_state});
+        let mut step = sheet_action(action, actor);
+        step["expect"] = json!([]);
+        let result = play(json!({
+            "id": id,
+            "description": "A Character panel feature tile for one party member.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": entities}],
+            "participants": participants,
+            "rolls": [],
+            "steps": [step]
+        }));
+        let text = serde_json::to_string_pretty(&result).unwrap();
+        assert_eq!(result["steps"][0]["status"], "failed", "{text}");
+        result["steps"][0]["failures"][0]["message"].as_str().unwrap_or_default().to_owned()
+    };
+    if in_this_shard("sheet-companion-second-wind") {
+        let refused = first_failure("sheet-companion-second-wind", "second-wind", "bram");
+        assert_eq!(refused, "CommandRejected (command_rejected)");
+    }
+    if in_this_shard("sheet-companion-action-surge") {
+        let refused = first_failure("sheet-companion-action-surge", "action-surge", "bram");
+        assert!(refused.starts_with("CommandRejected ("), "{refused}");
+    }
+    if in_this_shard("sheet-companion-wholeness") {
+        let refused = first_failure("sheet-companion-wholeness", "wholeness-of-body", "bram");
+        assert!(refused.starts_with("CommandRejected ("), "{refused}");
+    }
 }
 
 /// The lines the GM writes for a wolf's attack before its roll.
