@@ -2186,6 +2186,20 @@ fn a_second_attack_names_the_spent_action() {
 /// `play`, starting from SRD Lite 0.3.29 as 0.4.1 shipped it (`tests/fixtures/shipped-0.4.1`), with
 /// the live SRD Lite as the update a `rules_update` step takes.
 fn play_from_041(scenario: J) -> JsonMap {
+    play_from_041_with(
+        scenario,
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    )
+}
+
+/// [`play_from_041`] with the SRD Lite that `sources` gives as the update, then `saved` reads the
+/// scenario's campaign database before it is deleted.
+fn play_from_041_with(
+    scenario: J,
+    sources: impl FnOnce(&Path) -> BundledSources,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
     let id = scenario["id"].as_str().unwrap();
     if !in_this_shard(id) {
         println!("{id}: played in another SYLVIA_SRD_SCENARIO_SHARD");
@@ -2196,10 +2210,10 @@ fn play_from_041(scenario: J) -> JsonMap {
         &repository().join("tests").join("fixtures").join("shipped-0.4.1"),
     ));
     let archive = shipped.bundled_srd_archive().unwrap();
-    let update =
-        std::sync::Arc::new(BundledPackages::new(BundledSources::from_repository_root(&repository())));
     let scenario = scenario.as_object().unwrap().clone();
     let name = scenario["id"].as_str().unwrap().to_owned();
+    let package = Scratch::new(&format!("{name}-package"));
+    let update = std::sync::Arc::new(BundledPackages::new(sources(&package.0)));
     let scratch = Scratch::new(&name);
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
     let result = runtime.block_on(async {
@@ -2214,8 +2228,97 @@ fn play_from_041(scenario: J) -> JsonMap {
     for line in trace(&scratch.0) {
         println!("{line}");
     }
-    passes_startup_check(&scratch.0);
+    saved(&scratch.0);
     result
+}
+
+/// SRD Lite as it ships, copied into `folder`, whose character state schema gains the optional
+/// field `field` of shape `shape`. Its package record takes the character contract's schema hash
+/// and the record's content root again.
+fn srd_lite_with_character_field(folder: &Path, field: &str, shape: J) -> BundledSources {
+    let root = folder.join("srd-lite");
+    copy_tree(&repository().join("rulesets").join("srd-lite"), &root);
+    let record_path = root.join("package-record.json");
+    let mut record: J = serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
+    let declaration = &mut record["participant_artifacts"][0];
+    declaration["entity_state_schema"]["properties"][field] = shape;
+    let calculations = declaration["initial_state_calculations"].as_array().unwrap().clone();
+    let hash = sylvia_domain::package_library::participant_schema_sha256(
+        declaration["schema"].as_object().unwrap(),
+        declaration["entity_state_schema"].as_object(),
+        &calculations,
+        declaration.get("initial_state_validation").and_then(J::as_object),
+    )
+    .unwrap();
+    declaration["schema_sha256"] = json!(hash);
+    let claim = sylvia_domain::package_library::content_root_for_record(record.as_object().unwrap());
+    record["content_sha256"] = json!(claim);
+    std::fs::write(&record_path, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
+    BundledSources { srd_root: root, ..BundledSources::from_repository_root(&repository()) }
+}
+
+/// A campaign on SRD Lite 0.3.29 (0.4.1's shipped package) takes an update whose only change to the
+/// character contract is one new optional state field. The preview has no conflict and names the
+/// field in plain words, the adoption commits, play goes on with a skill check, and the saved
+/// bard still validates against the updated character state schema, read as a placed character
+/// is checked (fields play adds, such as positions, allowed).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_041_campaign_takes_a_new_optional_character_field() {
+    let shape = json!({"type": "array", "items": {"type": "string"}, "uniqueItems": true});
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let schema = std::cell::OnceCell::new();
+    let result = play_from_041_with(
+        json!({
+            "id": "added-character-field", "description": "A 0.4.1 campaign takes a new optional character field.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [bard], "rolls": [{"sides": 20, "value": 12}],
+            "steps": [
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                    {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                    {"subject": "receipt", "path": ["preview", "tool_changes", 0, "added_character_fields"], "equals": 1},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]},
+                {"kind": "resume", "expect": []},
+                {"kind": "gm_turn", "message": "I look for tracks around the camp.", "replies": [
+                    tool("d20_test", json!({
+                        "actor": "neri", "actor_state": "neri", "kind": "ability_check", "ability": "wisdom",
+                        "skill": "survival", "target_number": 10, "circumstantial_modifier": 0,
+                        "advantage": false, "disadvantage": false})),
+                    {"kind": "narration", "text": "Neri finds the trail."}
+                ], "expect": [
+                    {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"}]}
+            ]
+        }),
+        |folder| {
+            let sources = srd_lite_with_character_field(folder, "expertise_skills", shape.clone());
+            let record: J =
+                serde_json::from_slice(&std::fs::read(sources.srd_root.join("package-record.json")).unwrap())
+                    .unwrap();
+            schema.set(record["participant_artifacts"][0]["entity_state_schema"].clone()).unwrap();
+            sources
+        },
+        |directory| {
+            passes_startup_check(directory);
+            let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+            let entities: J = connection
+                .query_row(
+                    "SELECT value_json FROM campaign_state WHERE namespace = ?1 AND state_key = 'entities'",
+                    ["sylvia.srd-lite.bg3"],
+                    |row| row.get::<_, String>(0),
+                )
+                .map(|text| serde_json::from_str(&text).unwrap())
+                .unwrap();
+            let mut schema =
+                schema.get().and_then(J::as_object).cloned().expect("the update's character state schema");
+            schema.insert("additionalProperties".into(), J::Bool(true));
+            sylvia_domain::schema_admission::validate_json_value(&entities["neri"], &schema, "Saved Neri")
+                .expect("the saved bard validates against the updated schema");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// The starting SRD Lite state 0.4.1's Rift Awakening Plan gives a new campaign (its advancement),
