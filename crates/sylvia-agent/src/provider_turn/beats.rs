@@ -16,6 +16,11 @@
 //!   harness keeps a model's commentary beside its tool calls apart from its answer (OpenAI
 //!   Harmony's `commentary` and `final` channels, Claude Code's `SendUserMessage`), never by
 //!   reading the words.
+//! - **Lines the Ruleset chose.** A carried-out call whose result has narrative directives of
+//!   style [`PLAYER_FACING_STYLE`] shows their text after the beat's words and before its results:
+//!   the Ruleset picked the line that matches what happened (a hit, a miss), so it is shown even
+//!   when another call of the reply was refused. Every other directive stays guidance for the GM,
+//!   and a result without such a directive changes nothing.
 //! - **What is carried out is shown.** Whatever the engine committed is presented as soon as its
 //!   batch, required transition or actor decision is carried out, words or not: a monster's
 //!   attack, a roll or a move reaches the player before the close, and the start of a fight shows
@@ -41,6 +46,39 @@ use sylvia_domain::authority::{
     response_blocks_text, CampaignSnapshot, CampaignState, CanonicalEvent, CanonicalEventType,
 };
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
+
+/// The narrative directive style a Ruleset gives a line written for the player, to be shown as
+/// written: `narrate: {text: ..., style: player_facing}`.
+pub const PLAYER_FACING_STYLE: &str = "player_facing";
+
+/// Take a committed result's lines for the player out of its `narrative_directives`, in order,
+/// leaving its other directives. A result without them is left as it was.
+pub fn take_player_facing_lines(result: &mut Json) -> Vec<String> {
+    let Some(Json::Array(directives)) = result.get_mut("narrative_directives") else { return Vec::new() };
+    let player_facing =
+        |directive: &Json| directive.get("style").and_then(Json::as_str) == Some(PLAYER_FACING_STYLE);
+    if !directives.iter().any(player_facing) {
+        return Vec::new();
+    }
+    let (lines, kept): (Vec<Json>, Vec<Json>) =
+        std::mem::take(directives).into_iter().partition(player_facing);
+    *directives = kept;
+    lines
+        .iter()
+        .filter_map(|directive| directive.get("text").and_then(Json::as_str))
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The lines the Ruleset chose for the player that are still to be shown, as paragraphs of one
+/// text: shown in the same words as the beat they follow, since words shown one after another
+/// read as one passage.
+fn take_outcome_text(state: &mut ProviderTurnState) -> Option<String> {
+    let lines = std::mem::take(&mut state.locals.outcome_lines);
+    (!lines.is_empty()).then(|| lines.join("\n\n"))
+}
 
 /// The point a campaign is at: its latest canonical sequence and the combat's active actor.
 fn point_of(state: &CampaignState, sequence: i64) -> PresentedPoint {
@@ -192,8 +230,11 @@ pub async fn after_carried_out_batch(
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
     let Some(presented) = state.locals.presented.clone() else { return Ok(()) };
-    let blocks = std::mem::take(&mut state.locals.beat_blocks);
+    let mut blocks = std::mem::take(&mut state.locals.beat_blocks);
     if !blocks.is_empty() {
+        if let Some(text) = take_outcome_text(state) {
+            blocks.push(object(vec![("kind", json!("narration")), ("text", json!(text))]));
+        }
         let listed = Json::from(blocks.clone());
         let text = response_blocks_text(&listed).map_err(domain_error)?;
         events.emit(ProviderEvent::Talk { text, response_blocks: Some(blocks), response_id: None }).await?;
@@ -212,11 +253,20 @@ pub async fn after_carried_out_batch(
     if current(adapter, state).await?.sequence <= presented.sequence {
         return Ok(());
     }
-    present(adapter, state, events, false).await
+    // Lines the Ruleset chose for the player are shown even when the reply had no words to show.
+    let worded = match take_outcome_text(state) {
+        Some(text) => {
+            events.emit(ProviderEvent::Talk { text, response_blocks: None, response_id: None }).await?;
+            true
+        }
+        None => false,
+    };
+    present(adapter, state, events, worded).await
 }
 
 /// Present whatever the engine committed since the player was last shown it: after a required
-/// transition, an actor's decision, or a batch with a refused call (whose words stay a draft).
+/// transition, an actor's decision, or a batch with a refused call (whose words stay a draft), with
+/// the lines the Ruleset chose for the player first.
 pub async fn show_carried_out(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -224,7 +274,14 @@ pub async fn show_carried_out(
 ) -> TurnResult<()> {
     let Some(presented) = state.locals.presented.clone() else { return Ok(()) };
     if current(adapter, state).await?.sequence > presented.sequence {
-        present(adapter, state, events, false).await?;
+        let lines = take_outcome_text(state);
+        let worded = lines.is_some();
+        if let Some(text) = lines {
+            events.emit(ProviderEvent::Talk { text, response_blocks: None, response_id: None }).await?;
+            // A Ruleset's line comes with a call carried out after any closing words.
+            state.locals.closing_words_shown = false;
+        }
+        present(adapter, state, events, worded).await?;
     }
     Ok(())
 }

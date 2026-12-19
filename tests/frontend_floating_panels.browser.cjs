@@ -108,9 +108,10 @@ test('owner journey: detach and drag the map, cover it with the game view, resto
     await map.waitFor();
     assert.equal(await page.locator(`#ruleset-panels > .panel-workspace-tree [data-panel-id="${MAP}"]`).count(), 0,
       'the map left the panel column');
+    const before = await page.evaluate((id) => window.floatingTest.state.tacticalViews[id]?.zoom ?? 1, MAP);
     await page.locator('[data-tactical-zoom="in"]').click();
     const zoom = await page.evaluate((id) => window.floatingTest.state.tacticalViews[id].zoom, MAP);
-    assert.ok(zoom > 1, 'map zoom changed inside the floating window');
+    assert.ok(zoom > before, 'map zoom changed inside the floating window');
     const size = await map.boundingBox();
     await drag(page, map, 800 - size.width / 2 + 40, 520 - size.height / 2 + 17);
     const middle = await map.boundingBox();
