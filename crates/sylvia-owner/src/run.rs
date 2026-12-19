@@ -376,6 +376,7 @@ fn warm_package_runtimes(
     store: &sylvia_store::StoreHandle,
     bundled: &Arc<sylvia_app::bundled_packages::BundledPackages>,
 ) {
+    use sylvia_app::package_runtime::WarmupPriority;
     use sylvia_app::runtime_warmup::{read_runtime, runtimes_to_warm, warm};
     let (store, bundled) = (store.clone(), Arc::clone(bundled));
     tokio::spawn(async move {
@@ -391,10 +392,33 @@ fn warm_package_runtimes(
         }
         if !runtimes.is_empty() {
             let _ = std::thread::Builder::new().name("runtime-warmup".into()).spawn(move || {
-                crate::background_priority::lower_current_thread();
-                warm(&runtimes);
+                let priority = crate::background_priority::lower_current_thread()
+                    .map(|lowered| Arc::new(lowered) as Arc<dyn WarmupPriority>);
+                warm(&runtimes, priority.as_ref());
             });
         }
+    });
+}
+
+impl sylvia_app::package_runtime::WarmupPriority for crate::background_priority::Lowered {
+    fn raise(&self) -> bool {
+        crate::background_priority::Lowered::raise(self)
+    }
+
+    fn lower(&self) {
+        crate::background_priority::Lowered::lower(self);
+    }
+}
+
+/// After `ready`, read the bundled Rulesets, Setting and Plans New Campaign lists, so the
+/// Interview's first catalog doesn't wait for them. Pure reads into the bundle's own caches, on an
+/// idle-priority thread of their own, with no store work; a catalog asked for meanwhile reads them
+/// itself and replies the same.
+fn warm_bundled_content(bundled: &Arc<sylvia_app::bundled_packages::BundledPackages>) {
+    let bundled = Arc::clone(bundled);
+    let _ = std::thread::Builder::new().name("bundled-content-warmup".into()).spawn(move || {
+        crate::background_priority::lower_current_thread();
+        let _ = bundled.bundled_campaign_content_catalog();
     });
 }
 
@@ -570,8 +594,11 @@ async fn serve(
     ready.insert("type".into(), Json::String("ready".into()));
     ready.insert("response_hex".into(), Json::String(response_hex));
     owner.diagnostics.record_startup_step("startup_total", launching.elapsed());
+    // Before any command can parse: the bundled SRD runtime's hash from the compiled-in pin.
+    crate::preinstall::trust_pinned_srd_runtime(crate::preinstall::srd_pin().as_ref());
     replies.send(Json::Object(ready));
     warm_package_runtimes(&owner.context.store, &owner.context.bundled);
+    warm_bundled_content(&owner.context.bundled);
 
     let display_reads = {
         let written = replies.clone();

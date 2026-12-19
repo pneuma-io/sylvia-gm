@@ -494,6 +494,17 @@ commits the update through its single writer. The adapter releases the exact res
 successful disposition. Ruleset results already committed remain immutable input; this note
 update cannot replace an engine-owned outcome.
 
+Once Ruleset control is back with the player after committed work, the GM may show the closing
+scene first: `narrate` blocks in a reply with no other call are shown at once as the closing scene.
+The Campaign File interface then submits only the durable note changes, or an unchanged
+disposition, without a player-facing response; its narration argument is no longer offered, and one
+that supplies it is refused with nothing changed, so the update cannot revise what the player has
+read. Anything carried out after those words makes
+them an ordinary beat again, and the close is owed as before. The turn stays open until that
+disposition succeeds: a refused update is corrected inside the turn, so a message the player
+queued meanwhile runs only after the corrected disposition. Stop during the update leaves the
+shown scene in the story, and the next exchange's disposition records what this one did not.
+
 The same Campaign File interface accepts structured character bookkeeping separately from narrative
 attributes. A Ruleset may declare one internal mechanic using the input-schema annotation
 `x-sylvia-gm-character-update` (its owned entity-state namespace/key) and an `updates` array of
@@ -1779,7 +1790,7 @@ the ledger resets. Builder and participant requests do not use it.
   spells: at each turn start SRD Lite lists, per character, the prepared spells whose recipient
   is one creature, with the slots each can use (`state.castable_spells`), and the map's one cast
   template binds the spell and slot the player picks; the owner accepts only a listed spell and
-  slot for the acting character. Area and multi-target spells are cast through the GM.
+  slot for the acting character. At that version, area and multi-target spells went through the GM.
   `prepare_srd_creature` requires the six ability scores (the host refuses a call without them,
   naming the fields), so every save has a modifier; a creature saved without scores gets its
   missing saves at turn start, at +0 with a note on the creature when it has no scores. Saved
@@ -1809,6 +1820,20 @@ the ledger resets. Builder and participant requests do not use it.
   refused as any spell is (#948). `cargo xtask srd-lite rebind` brings a shipped Plan's owned
   Setting up to its sources (a Character File under `setting-files/`, and a Rift party
   template's missing weapon sets and encounter-creature sizes); saved campaigns are not migrated.
+- **Weapon attack cards (SRD Lite 0.3.38).** The character attack summary shows Melee,
+  Ranged or Thrown from the resolved attack mode, including follow-up attacks and attacks
+  completed after a reaction. The GM guide asks for an explicit throw in the narration.
+  Saved cards keep their original wording.
+- **Map spell targeting (SRD Lite 0.3.40).** A projected spell can name its cast action in
+  `targeting.action`. The owner checks this alongside the actor, spell and slot. Self casts
+  need no target. Group casts take distinct visible recipients up to the selected slot's
+  limit. A point or direction places the footprint preview. The saved scene and the spell's
+  rules decide who is affected. Spells needing other choices still open a message to the GM.
+  Older single-target casts without this field retain their existing inputs.
+- **Waking from rest (SRD Lite 0.3.39).** Waking a living creature with positive HP removes
+  unconsciousness caused by that rest and clears its source. Refreshing a timed condition
+  later must not put the creature back to sleep. A separate cause of unconsciousness retains
+  its own rules.
 - **ChatGPT runtime thread.** On `codex_app_server` the provider keeps the Codex runtime process
   and thread between the requests of a GM turn and between turns. At a Sylvia tool call the turn
   is left waiting, and the next request, which brings the call's result, answers the call inside

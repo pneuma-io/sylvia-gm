@@ -2512,12 +2512,14 @@ test('a campaign opening with no narration yet shows the Game Master starting, n
   await h.openCampaign('campaign', 'interview');
   const starting = h.finalizeSelectedConstruction();
   await h.flush();
+  assert.equal(h.node('builder-input-options').hidden, true);
   await h.renderDMSession('campaign', 'gm');
   const html = h.node('chronology').dataset.chronologyHtml;
   assert.match(html, /<summary>GM activity[^]*>Starting<\/span>/);
   assert.doesNotMatch(html, /The DM is ready/);
   opening.resolve({ status: 'completed' });
   await starting;
+  assert.doesNotMatch(h.node('session-status-text').textContent, /admitted|revision/);
 });
 
 test('an interrupted campaign opening says the campaign is saved and offers a retry', () => {
@@ -3241,6 +3243,8 @@ for (const navigateAway of [false, true]) {
     h.state.bridge.start_dm_session = () => response.promise;
     const opening = h.openReadyCampaign({ campaign_id: 'campaign', dm_session_id: 'gm',
       dm_attempt_id: 'ready-opening', dm_turn_id: 'turn' });
+    // The start reads the level-up offers first; this campaign has none, so the opening follows.
+    await h.flush();
     await h.flush();
     // The opening has a live activity row before its provider request fails.
     await h.window.SylviaGMFrontend.renderPlayerProjection('campaign', 'gm');
@@ -3550,6 +3554,78 @@ test('the GM poll reads again only what a change reaches, and nothing while idle
   failCheck = true;
   assert.deepEqual(await count(() => {}), [1, 1, 1]);
   assert.deepEqual(await count(() => {}), [1, 1, 1]);
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
+test('refreshing the current GM after a map action keeps the visible replies across a page boundary', async () => {
+  const h = harness();
+  configureGM(h);
+  const message = sequence => ({ sequence, message_id: 'm' + sequence, kind: 'canonical_reference',
+    canonical_sequence: sequence, content: { event_type: 'talk', safe_payload: { text: 'Reply ' + sequence } } });
+  let latest = 2;
+  const reads = [];
+  h.state.bridge.session_history_page = async (id, before) => {
+    reads.push([id, before ?? null]);
+    return { latest_sequence: latest, next_before_sequence: latest > 2 ? latest - 1 : null,
+      messages: [message(latest - 1), message(latest)] };
+  };
+  h.state.bridge.player_projection_page = async () => [];
+  await h.openCampaign('campaign', 'gm');
+  const story = h.node('chronology');
+  assert.match(story.dataset.chronologyHtml, /Reply 1/);
+  latest = 3;
+  await h.openCampaign('campaign', 'gm');
+  assert.match(story.dataset.chronologyHtml, /Reply 1[\s\S]*Reply 2[\s\S]*Reply 3/);
+  assert.doesNotMatch(story.dataset.chronologyHtml, /Load older messages/);
+  assert.deepEqual(reads, [['gm', null], ['gm', null]]);
+});
+
+test('live GM history reads a short tail, fills large gaps and restores full pages on close', async () => {
+  const h = harness();
+  configureGM(h);
+  let latest = 60;
+  const reads = [];
+  const changes = { epoch: 1, messages: 0, campaign: 1, gated: 0, held: false, live: { run: { active: 'one' } } };
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  h.state.bridge.session_history_page = async (_id, before, limit = 50) => {
+    reads.push([before ?? null, limit]);
+    const last = before == null ? latest : before - 1;
+    const first = Math.max(1, last - limit + 1);
+    const messages = Array.from({ length: last - first + 1 }, (_, i) => ({
+      sequence: first + i, message_id: 'm' + (first + i), kind: 'talk', content: { text: 'Line ' + (first + i) },
+    }));
+    return { latest_sequence: latest, messages, next_before_sequence: first > 1 ? first : null };
+  };
+  h.state.bridge.player_projection_page = async () => [];
+  h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('Open the gate.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    changes.messages++;
+    reads.length = 0;
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (!n || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false);
+  };
+  await poll();
+  changes.epoch++;
+  await poll();
+  assert.deepEqual(reads, [[null, 50]]);
+  latest = 62;
+  await poll();
+  assert.deepEqual(reads, [[null, 12]]);
+  latest = 128;
+  await poll();
+  assert.deepEqual(reads, [[null, 12], [117, 50], [67, 50]]);
+  const saved = Array.from(h.state.displayHistory.context.messages, m => m.sequence);
+  assert.deepEqual(saved, Array.from({ length: 118 }, (_, i) => i + 11));
+  assert.equal(h.state.displayHistory.cursor, 11);
+  changes.live.run = 'idle';
+  await poll();
+  assert.deepEqual(reads, [[null, 50]]);
   h.pending.get(activity.attemptId).resolve({ status: 'completed' });
   await running;
 });

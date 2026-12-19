@@ -32,13 +32,13 @@ use crate::provider_session::context::{
 };
 use crate::provider_session::control_texts::preparation_keeps_intent_pending;
 use crate::provider_session::narration_facts::{action_sequence_narration_facts, mechanics_narration_facts};
-use crate::provider_session::request::contains_serialized_tool_call;
 use crate::provider_session::tagged::{Tagged, LEDGER_ENTRY_KEY};
 use crate::provider_session::tools::{
-    resolve_provider_tool_alias, NARRATE_BLOCKS_ARGUMENT, PREPARATION_INTENT_ARGUMENT,
+    resolve_provider_tool_alias, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT, NARRATE_BLOCKS_ARGUMENT,
+    PREPARATION_INTENT_ARGUMENT,
 };
 use crate::provider_turn::decisions::{
-    buffered_narration_can_be_replaced, committed_tool_resolves_player_boundary, is_narrate,
+    committed_tool_resolves_player_boundary, is_narrate, round_closes_the_response,
     tool_call_needs_fresh_catalog,
 };
 use crate::provider_turn::round::current_combat_state;
@@ -133,6 +133,7 @@ pub async fn prepare_tool_batch(
     }
     // On the loader, the calls as the model sent them: the in-turn exchange carries these with
     // the provider's native output, which a Responses or Gemini route checks against them.
+    state.locals.mechanic_narration.clear();
     let mut sent_calls = None;
     // `unwrap_loader_calls(...)`: on the loader, a `call_mechanic` call as the mechanic it names.
     if let Some(names) = loader_mechanic_names(adapter, input) {
@@ -140,6 +141,16 @@ pub async fn prepare_tool_batch(
         for (position, key) in keys.iter().enumerate() {
             let assembly = &state.locals.ordered[position].clone();
             let unwrapped = unwrap_loader_call(&names, state, assembly)?;
+            if assembly.name == crate::tool_loader::MECHANIC_TOOL_NAME
+                && resolve_provider_tool_alias(&unwrapped.name, &state.locals.aliases)
+                    .is_some_and(|(_, tool)| tool.category == "mechanic")
+            {
+                if let Ok(wrapper) = load_arguments(&assembly.arguments)? {
+                    if let Some(words) = wrapper.get("narrate").cloned() {
+                        state.locals.mechanic_narration.insert(position, words);
+                    }
+                }
+            }
             set_assembly(state, *key, position, unwrapped)?;
         }
     }
@@ -171,7 +182,15 @@ pub async fn prepare_tool_batch(
             })
             .collect()
     };
-    let raw_calls = call_list(&ordered);
+    // A narrated envelope cannot be reconstructed from mechanic inputs alone. Preserve the
+    // provider call in the journal so a continued thread sees exactly the words it supplied.
+    let mut saved = ordered.clone();
+    if let Some(sent) = &sent_calls {
+        for &position in state.locals.mechanic_narration.keys() {
+            saved[position] = sent[position].clone();
+        }
+    }
+    let raw_calls = call_list(&saved);
     let text: String = state.locals.assistant_text.concat();
     // Sylvia's copy keeps the words the model wrote beside its calls, released or not, so it sees
     // what it wrote (D53); 0.4.1 dropped them beside mechanics.
@@ -352,28 +371,18 @@ async fn run_campaign_file_tool(
         return refuse(state, "campaign_file_update_must_be_only_tool", Vec::new());
     }
     state.progress.state_changing_call_submitted = true;
-    let attached = if buffered_narration_can_be_replaced(state) {
-        state.locals.assistant_text.concat()
-    } else {
-        String::new()
-    };
-    let attached = adapter.filter_private_deliberation(&attached);
-    if !text::strip(&attached).is_empty() {
-        if contains_serialized_tool_call(&attached) {
-            let result = object(vec![
-                ("status", json!("rejected")),
-                ("code", json!("provider_serialized_tool_call")),
-                ("state_changed", json!(false)),
-            ]);
-            return leave(state, result, true);
-        }
-        state.locals.buffered_narration = Some(attached);
-        state.locals.buffered_response_blocks = None;
-        state.locals.buffered_raw_response_blocks = None;
-        state.obligations.buffered_narration_needs_disposition = true;
-        state.progress.campaign_file_disposition_in_exchange = false;
-    }
+    // Words written beside the call are the GM's own notes, never the response: the
+    // response is the call's blocks, or narration held from a reply without calls.
     prepare_campaign_file_revision(adapter, state).await?;
+    if state.locals.closing_words_shown && state.locals.revised_narration_supplied {
+        // The closing scene is already the player's story: the disposition records it and can't
+        // replace it.
+        return refuse(
+            state,
+            "campaign_file_scene_already_shown",
+            vec![("field_paths", json!([CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT]))],
+        );
+    }
     let preparing =
         state.locals.pending_boundary.as_ref().is_some_and(|boundary| boundary.preparation.is_some());
     if preparing {
@@ -449,11 +458,13 @@ async fn run_campaign_file_tool(
     record_updated_campaign_file(state)
 }
 
-/// `narrate`: check a beat's blocks and speakers now, as the close's are checked, and keep them
-/// projected for the player. [`super::beats`] shows them once the reply's calls are all carried
-/// out; a loop that shows its response once (a Retry) does not show them on their own. A refused
-/// `narrate` shows nothing, and the calls beside it stand.
-async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnState) -> CodedResult<()> {
+/// Both forms of explicit narration use the same speaker, visibility and block checks.
+/// A refusal records a failed call so neither the words nor an attached action can escape it.
+async fn stage_narration(
+    adapter: &ProviderSessionAdapter,
+    state: &mut ProviderTurnState,
+    checked: CodedResult<Vec<JsonMap>>,
+) -> CodedResult<bool> {
     let refuse = |state: &mut ProviderTurnState, code: &str, extra: Vec<(&str, Json)>| {
         let mut result = object(vec![("status", json!("rejected")), ("code", json!(code))]);
         for (key, value) in extra {
@@ -461,12 +472,8 @@ async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnS
         }
         result.insert("state_changed".into(), json!(false));
         result.insert("instruction".into(), json!(batch_instruction(code)));
-        leave(state, result, true)
-    };
-    let only_blocks = state.locals.parameters.keys().all(|key| key == NARRATE_BLOCKS_ARGUMENT);
-    let checked = match state.locals.parameters.get(NARRATE_BLOCKS_ARGUMENT) {
-        Some(blocks) if only_blocks => validated_raw_response_blocks(blocks, false),
-        _ => Err(CodedError::new("value_error", "narrate takes only blocks")),
+        leave(state, result, true)?;
+        Ok(false)
     };
     let raw = match checked {
         Ok(raw) => raw,
@@ -496,8 +503,29 @@ async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnS
             }
             Err(error) => return Err(error),
         };
+    if state.locals.presented.is_some() {
+        state.locals.beat_blocks.extend(blocks);
+    }
+    Ok(true)
+}
+
+/// `narrate`: check a beat's blocks and speakers now, as the close's are checked, and keep them
+/// projected for the player. [`super::beats`] shows them once the reply's calls are all carried
+/// out; a loop that shows its response once (a Retry) does not show them on their own. A refused
+/// `narrate` shows nothing, and the calls beside it stand.
+async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnState) -> CodedResult<()> {
+    let only_blocks = state.locals.parameters.keys().all(|key| key == NARRATE_BLOCKS_ARGUMENT);
+    let checked = match state.locals.parameters.get(NARRATE_BLOCKS_ARGUMENT) {
+        Some(blocks) if only_blocks => validated_raw_response_blocks(blocks, false),
+        _ => Err(CodedError::new("value_error", "narrate takes only blocks")),
+    };
+    if !stage_narration(adapter, state, checked).await? {
+        return Ok(());
+    }
     let key = if state.locals.presented.is_none() {
         "narrate_not_shown_here"
+    } else if !state.locals.round_has_non_narrative_call && round_closes_the_response(state) {
+        "narrate_shown_closing"
     } else if state.locals.ordered.len() > 1 {
         "narrate_shown_with_batch"
     } else {
@@ -505,10 +533,9 @@ async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnS
     };
     let mut instruction = batch_instruction(key).to_owned();
     if state.locals.presented.is_some() {
-        state.locals.beat_blocks.extend(blocks);
         // One form per beat: the blocks are the beat's words, and words beside the calls are not
         // shown.
-        if super::shown_words::releasable_words(state).is_some() {
+        if super::shown_words::words_beside_calls(state).is_some() {
             instruction = format!("{instruction} {}", batch_instruction("narrate_words_beside_not_shown"));
         }
     }
@@ -613,7 +640,7 @@ pub async fn execute_tool_batch(
                             .then(|| function.get("parameters").cloned().unwrap_or(Json::Null))
                     })
                 })
-                .unwrap_or_else(|| Json::Object(JsonMap::new()));
+                .unwrap_or_else(|| json!({}));
             let issues = crate::fixed_tool_projection::unavailable_values(
                 &Json::Object(state.locals.parameters.clone()),
                 &Json::Object(tool.input_schema.clone()),
@@ -730,6 +757,27 @@ pub async fn execute_tool_batch(
         if tool.category == "narrative_state" {
             run_campaign_file_tool(adapter, state, input).await?;
             continue;
+        }
+        if let Some(words) = state.locals.mechanic_narration.shift_remove(&position) {
+            if state.locals.presented.is_none() || !state.locals.aliases.values().any(is_narrate) {
+                let code = "mechanic_narration_unavailable";
+                leave(
+                    state,
+                    object(vec![
+                        ("status", json!("rejected")),
+                        ("code", json!(code)),
+                        ("state_changed", json!(false)),
+                        ("instruction", json!(batch_instruction(code))),
+                    ]),
+                    true,
+                )?;
+                continue;
+            }
+            let blocks = json!([{"kind": "narration", "text": words}]);
+            let checked = validated_raw_response_blocks(&blocks, false);
+            if !stage_narration(adapter, state, checked).await? {
+                continue;
+            }
         }
         submit_mechanics_call(adapter, state, input, turn_id, events).await?;
     }
@@ -1058,7 +1106,14 @@ pub async fn reconcile_tool_batch(
             ),
             _ => result_payload.clone(),
         };
-        let model_result = without_replay_evidence(model_result);
+        let mut model_result = without_replay_evidence(model_result);
+        // In a response shown in beats, the lines the Ruleset chose for the player are shown with
+        // this result; the model is told they were shown in place of receiving them as guidance.
+        let outcome_lines = if committed && state.locals.presented.is_some() {
+            super::beats::take_player_facing_lines(&mut model_result)
+        } else {
+            Vec::new()
+        };
         adapter.turn_owner()?.record_admin_full_audit(object(vec![
             ("kind", json!("gm_mechanic_receipt")),
             ("action_id", json!(tool_result_event.action_id)),
@@ -1069,7 +1124,7 @@ pub async fn reconcile_tool_batch(
         ]))?;
         let parameters = entry(&state.locals.mechanics_parameters, &assembly.call_id)?.clone();
         let current_entities = current_referenced_entities(&parameters, &snapshot_state);
-        let round_result = object(vec![
+        let mut round_result = object(vec![
             ("status", json!(terminal_event.event_type.as_str())),
             ("action_id", json!(tool_result_event.action_id)),
             ("campaign_revision", json!(revision)),
@@ -1077,6 +1132,11 @@ pub async fn reconcile_tool_batch(
             ("result", model_result),
             ("current_entities", Json::Object(current_entities.clone())),
         ]);
+        if !outcome_lines.is_empty() {
+            round_result.insert("shown_to_player".into(), json!(outcome_lines));
+            round_result.insert("instruction".into(), json!(batch_instruction("outcome_lines_shown")));
+            state.locals.outcome_lines.extend(outcome_lines);
+        }
         if committed {
             let tool_name = entry(&state.locals.mechanics_tool_names, &assembly.call_id)?.clone();
             let transition = tool_name == "end_combat_encounter"

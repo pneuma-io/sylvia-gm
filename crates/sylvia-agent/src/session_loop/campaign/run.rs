@@ -249,6 +249,20 @@ impl CampaignSessionLoop {
                 .map_err(owner_failure)?;
             request.ooc_text = Some(text);
         }
+        if let Some(choice) = request.level_up_choice.clone() {
+            let redirecting = request.redirect_interruption_id.as_deref().is_some_and(|id| !id.is_empty());
+            if request.input_kind != SessionInputKind::User
+                || redirecting
+                || request.campaign_ending_choice.is_some()
+            {
+                return Err(failure(rejected("Level-up choices require ordinary idle player input")));
+            }
+            let text = owner
+                .level_up_choice_text(&request.session_id, &request.message_id, &choice)
+                .await
+                .map_err(owner_failure)?;
+            request.ooc_text = Some(text);
+        }
         let terminal = context.messages.iter().any(|message| {
             content_is(message, "attempt_id", &request.attempt_id)
                 && ((content_is(message, "kind", "gm_turn_activity")
@@ -271,6 +285,9 @@ impl CampaignSessionLoop {
         let ooc_given = request.ooc_text.as_deref().is_some_and(|text| !text.is_empty());
         if application_event && (!request.user_text.is_empty() || ooc_given) {
             return Err(failure(rejected("Application response requests do not contain player speech")));
+        }
+        if request.starting_level_choice.is_some() && request.input_kind != SessionInputKind::CampaignStart {
+            return Err(failure(rejected("Starting level choices belong to the campaign start")));
         }
         if request.input_kind == SessionInputKind::PlayerActionResponse {
             let Some(action_id) = request.player_action_id.clone().filter(|id| !id.is_empty()) else {
@@ -464,6 +481,10 @@ impl CampaignSessionLoop {
                 content.insert("player_action_ids".into(), Json::Array(ids));
                 content.insert("automatic_response".into(), json!(request.automatic_response));
             }
+            if let Some(starting) = &request.starting_level_choice {
+                content.insert("level_up_choice".into(), starting.choice.clone());
+                content.insert("starting_level_text".into(), json!(starting.text));
+            }
         } else {
             content.insert("text".into(), json!(request.user_text));
             if let Some(ooc) = &request.ooc_text {
@@ -471,6 +492,9 @@ impl CampaignSessionLoop {
             }
             if let Some(choice) = &request.campaign_ending_choice {
                 content.insert("campaign_ending_choice".into(), Json::Object(choice.clone()));
+            }
+            if let Some(choice) = &request.level_up_choice {
+                content.insert("level_up_choice".into(), Json::Object(choice.clone()));
             }
         }
         for (key, value) in [

@@ -196,20 +196,32 @@ const storyScroll = (page) => page.evaluate(() => {
     jump: !document.getElementById('story-jump-btn').hidden };
 });
 
-// The card at the top of a reader's view and where it sits on screen.
+// The card at the top of a reader's view, the cards in view, and the first card that starts in
+// view with where it sits on screen.
 const readingCard = (page) => page.evaluate(() => {
   const story = document.getElementById('chronology');
-  const top = story.getBoundingClientRect().top;
-  const card = [...story.children].find((child) => child.getBoundingClientRect().bottom > top + 1);
-  return { key: card.dataset.chronologyKey, offset: card.getBoundingClientRect().top - top };
+  const { top, bottom } = story.getBoundingClientRect();
+  const cards = [...story.children];
+  const card = cards.find((child) => child.getBoundingClientRect().bottom > top + 1);
+  const start = cards.find((child) => child.getBoundingClientRect().top >= top - 0.5);
+  const inView = cards.filter((child) => child.getBoundingClientRect().bottom > top + 1 &&
+    child.getBoundingClientRect().top < bottom - 1).map((child) => child.dataset.chronologyKey);
+  const places = Object.fromEntries(cards.map((child) =>
+    [child.dataset.chronologyKey, child.getBoundingClientRect().top - top]));
+  return { key: card.dataset.chronologyKey, inView, start: start.dataset.chronologyKey,
+    offset: start.getBoundingClientRect().top - top, places };
 });
 
-// The reader keeps the same card at the top of Story, in the same place to within the whole-pixel
-// snapping of a scroll position in a re-laid-out column. Offsets are compared unrounded.
+// The card at the top of the reader's view stays in view, and the text from the card that first
+// started in view stays in the same place, to within the whole-pixel snapping of a scroll position
+// in a re-laid-out column. A card shown only in part at the top may rewrap to a new height and
+// move wholly into view, and the card before it may come into view above it. Offsets are compared
+// unrounded.
 function assertSameCard(now, reading, message) {
-  assert.equal(now.key, reading.key, message);
-  assert.ok(Math.abs(now.offset - reading.offset) <= 1.5,
-    `${message}: ${now.offset.toFixed(2)} vs ${reading.offset.toFixed(2)}`);
+  assert.ok(now.inView.includes(reading.key), `${message}: ${reading.key} in ${now.inView.join(', ')}`);
+  const offset = now.places[reading.start];
+  assert.ok(Math.abs(offset - reading.offset) <= 1.5,
+    `${message}: ${reading.start} at ${offset.toFixed(2)} vs ${reading.offset.toFixed(2)}`);
 }
 
 // The player's own mouse wheel over Story.
@@ -413,6 +425,38 @@ test('Story never moves under a player selecting text (#1014)', { timeout: TEST_
   } finally { await browser.close(); }
 });
 
+test('GM activity appearing and leaving does not replay the visible Story replies', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1600, height: 1000 });
+    await page.locator('[data-view-mode="story"]').click();
+    await showReplies(page, 30);
+    await settled(page);
+    const frames = await page.evaluate(async () => {
+      const story = document.getElementById('chronology');
+      const replies = story.innerHTML;
+      const before = [...story.children];
+      const activity = '<details class="agent-activity" data-chronology-key="activity-turn"><summary>GM activity</summary></details>';
+      const observations = [];
+      const loader = '<div data-chronology-key="older-history">Load older messages</div>';
+      for (const html of [activity + replies, replies + activity, loader + replies, replies]) {
+        window.layoutTest.updateChronology(story, html, () => {});
+        await new Promise(requestAnimationFrame);
+        observations.push({
+          retained: before.every(card => card.parentNode === story),
+          fading: [...story.querySelectorAll('.story-card')].some(card => Number(getComputedStyle(card).opacity) < 1),
+          gap: Math.round(story.scrollHeight - story.clientHeight - story.scrollTop),
+        });
+      }
+      return observations;
+    });
+    assert.deepEqual(frames, Array(4).fill({ retained: true, fading: false, gap: 0 }));
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
 test('a poll keeps unchanged chronology cards, expanded cards and open disclosures', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
@@ -435,6 +479,81 @@ test('a poll keeps unchanged chronology cards, expanded cards and open disclosur
         edited: story.querySelector('[data-chronology-key="b"] p').textContent, cards: story.children.length };
     });
     assert.deepEqual(kept, { repeated: false, sameNode: true, expanded: true, open: true, edited: 'Second, edited', cards: 3 });
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
+test('a deep docked stack keeps every panel at its minimum and scrolls the rest, in each view mode', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1920, height: 1080 });
+    // Each panel below the last, so the sidebar holds one column split inside another.
+    await page.evaluate(() => {
+      const panels = window.layoutTest.gamePanels();
+      const order = ['operations.party', 'operations.status', 'operations.character', 'operations.loadout', 'operations.network'];
+      order.slice(1).forEach((panelId, index) => panels.changed({ type: 'move', panelId,
+        destination: { windowId: 'sidebar', targetPanelId: order[index], position: 'below' } }));
+    });
+    const measure = () => page.evaluate(() => {
+      const side = document.querySelector('#ruleset-panels').closest('.sidebar-body');
+      const bodies = [...document.querySelectorAll('#ruleset-panels section.ruleset-panel:not(.ruleset-map-panel)')]
+        .filter((panel) => panel.getClientRects().length)
+        .map((panel) => {
+          const body = panel.querySelector('.ruleset-panel-content');
+          // The roster keeps its compact 100px strip; every other body its declared minimum.
+          const minimum = panel.classList.contains('ruleset-roster-panel') ? 100 : parseFloat(body.style.minHeight);
+          return { id: panel.dataset.panelId, height: body.clientHeight, minimum,
+            content: body.scrollHeight, overflow: getComputedStyle(body).overflowY };
+        });
+      return { bodies, splits: document.querySelectorAll('#ruleset-panels .panel-split-column .panel-split-column').length,
+        side: { client: side.clientHeight, scroll: side.scrollHeight, overflow: getComputedStyle(side).overflowY } };
+    });
+    for (const mode of ['balanced', 'story', 'board']) {
+      await page.locator(`[data-view-mode="${mode}"]`).click();
+      await page.waitForTimeout(200);
+      const { bodies, splits, side } = await measure();
+      assert.ok(splits > 0, `${mode}: the stack nests column splits`);
+      assert.ok(bodies.length >= 4, `${mode}: the stacked panels show`);
+      for (const body of bodies) {
+        assert.ok(body.height >= body.minimum - 1, `${mode}: ${body.id} keeps its ${body.minimum}px minimum, not ${body.height}px`);
+        if (body.content > body.height + 1) assert.match(body.overflow, /auto|scroll/, `${mode}: ${body.id} scrolls what it can't show`);
+      }
+      if (side.scroll > side.client + 1) assert.match(side.overflow, /auto|scroll/, `${mode}: a stack taller than the sidebar scrolls`);
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
+test('an empty queue shows one plain line and an off Execute that does nothing, with no count', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1920, height: 1080 });
+    await page.evaluate(() => {
+      const api = window.layoutTest;
+      api.state.actionSequence = { ...api.state.actionSequence, steps: [] };
+      api.renderRulesetPanelProjection(api.state.panelProjection);
+    });
+    const panel = page.locator('.ruleset-queue-panel').first();
+    await panel.scrollIntoViewIfNeeded();
+    assert.equal((await panel.locator('.sequence-empty').innerText()).trim(),
+      'Nothing queued. Choose an action on the map or a panel.');
+    assert.equal(await panel.locator('.sequence-count').isVisible(), false, 'no count box for an empty queue');
+    const execute = panel.locator('[data-sequence-execute]');
+    assert.equal(await execute.isVisible(), true);
+    assert.equal(await execute.isDisabled(), true, 'Execute is off with nothing to run');
+    const look = await execute.evaluate((button) => {
+      const style = getComputedStyle(button);
+      return { opacity: style.opacity, border: style.borderTopStyle, width: button.getBoundingClientRect().width,
+        panel: button.closest('.ruleset-panel-content').getBoundingClientRect().width };
+    });
+    assert.deepEqual([look.opacity, look.border], ['1', 'dashed'], 'the off Execute reads as an outline, not a faint bar');
+    assert.ok(look.width < look.panel / 2, 'the off Execute is a button, not a full-width bar');
+    await execute.click({ force: true });
+    assert.equal(await page.evaluate(() => window.layoutCalls.execute), 0, 'clicking the off Execute runs nothing');
     assert.deepEqual(errors, []);
     await page.close();
   } finally { await browser.close(); }
@@ -496,7 +615,7 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
     await setSteps(['committed']);
     assert.equal(await page.locator('#queue-badge').isVisible(), false, 'committed steps are not counted');
     await setSteps(['pending']);
-    assert.match(await page.locator('.sequence-note').innerText(), /Not yet run · each pending intent is rechecked on Execute/);
+    assert.match(await page.locator('.sequence-note').innerText(), /Not run yet\. Sylvia checks each action again when you press Execute\./);
 
     await page.evaluate(() => window.layoutTest.gamePanels().changed({ type: 'hide', panelId: 'sylvia.action-queue' }));
     await page.evaluate(() => window.layoutTest.setSidebarCollapsed('right', true));
@@ -535,7 +654,7 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
     }, map.id);
     await page.locator('.preview-only-note').waitFor();
     assert.equal(await page.locator('.preview-only-note').innerText(),
-      'Preview only · queuing adds an unvalidated intent; Sylvia’s rules recheck it on Execute.');
+      'Preview only. Sylvia checks the rules again when the queue runs.');
     assert.deepEqual(errors, []);
     await page.close();
   } finally { await browser.close(); }
@@ -555,7 +674,7 @@ async function shortMapWithPreview(page, ratio) {
     api.renderRulesetPanelProjection(api.state.panelProjection);
   }, ratio);
   // An available preview carries the preview-only note; a refused one shows only its reason.
-  await page.locator('.preview-only-note, .tactical-preview-unavailable').first().waitFor();
+  await page.locator('.preview-only-note, .tactical-preview-unavailable, .map-commit-reason').first().waitFor();
 }
 
 // True when the element's centre is inside the map content's visible box and not covered by another layer.
@@ -624,7 +743,9 @@ test('an unavailable preview keeps its refusal, and Queue is off with that reaso
     const { page, errors } = await open(browser, { width: 1600, height: 1000 });
     await shortMapWithPreview(page, .5);
     const card = page.locator('[data-panel-id="operations.map"] [data-tactical-preview]');
-    await card.getByText('Synthetic preview refusal', { exact: true }).waitFor();
+    const strip = page.locator('[data-panel-id="operations.map"] .map-commit-strip');
+    await strip.getByText('Synthetic preview refusal', { exact: true }).waitFor();
+    assert.equal(await card.getByText('Synthetic preview refusal', { exact: true }).count(), 0);
     assert.doesNotMatch(await card.innerText(), /queuing adds an unvalidated intent/);
     const before = await page.evaluate(() => JSON.stringify(window.layoutTest.state.panelProjection.surfaces
       .filter(surface => surface.id !== 'sylvia.action-queue')));

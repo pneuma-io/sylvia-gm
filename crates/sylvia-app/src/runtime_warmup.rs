@@ -12,7 +12,9 @@
 //! it.
 
 use crate::bundled_packages::BundledPackages;
-use crate::package_runtime::{warm_execution_parse, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH};
+use crate::package_runtime::{
+    warm_execution_parse, WarmupPriority, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
+};
 use std::sync::Arc;
 use sylvia_domain::authority::{LifecycleState, PackageRole};
 use sylvia_store::tool_cache::PackageIdentity;
@@ -92,9 +94,15 @@ pub fn read_runtime(store: &AuthorityStore, package: &PackageIdentity) -> StoreR
     })))
 }
 
-/// Parse each runtime into the process-wide cache, one after another. Off the store thread.
-pub fn warm(runtimes: &[(PackageIdentity, Arc<Vec<u8>>)]) {
+/// Parse each runtime into the process-wide cache, one after another. Off the store thread, on a
+/// thread at idle priority when `priority` is given: a read that needs a runtime while it is
+/// being warmed raises the thread through it and waits, and each runtime starts at idle priority
+/// again.
+pub fn warm(runtimes: &[(PackageIdentity, Arc<Vec<u8>>)], priority: Option<&Arc<dyn WarmupPriority>>) {
     for ((package_id, _, _), bytes) in runtimes {
-        warm_execution_parse(package_id, bytes);
+        if let Some(priority) = priority {
+            priority.lower();
+        }
+        warm_execution_parse(package_id, bytes, priority);
     }
 }

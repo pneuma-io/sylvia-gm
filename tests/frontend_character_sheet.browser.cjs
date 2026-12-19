@@ -1,8 +1,8 @@
 // The Character and Inventory panels a player opens between fights. The sheet lists what the character
-// is trained in, hides a resource the class doesn't have, shows Hit Dice with their size, and reads
-// sleep as asleep. Each prepared spell is a button: clicking it starts "I cast <spell> on " in the
-// message box with the cursor after it. Carried coins show their amount, and items read as a list,
-// not buttons. The negative cases:
+// is trained in and marks its Expertise, hides a resource the class doesn't have, shows Hit Dice with
+// their size, and reads sleep as asleep. Each prepared spell is a button: clicking it starts
+// "I cast <spell> on " in the message box with the cursor after it. Carried coins show their amount,
+// and items read as a list, not buttons. The negative cases:
 // - while Sylvia is replying, the message box stays closed, the line waits in it, and the panel says so;
 // - in a fight, a character with no spell the map can cast gets no empty spell heading.
 // Uses the SRD Lite projection in the shipped shell with a synthetic bridge at 1920x1032 in the
@@ -18,8 +18,8 @@ const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const srd = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-lite-combat-projection.json'), 'utf8'));
 const shots = process.env.SHEET_SHOTS;
 
-// A bard after a night's sleep: no map, three prepared spells, no Second Wind, one d8 Hit Die, and a
-// purse of 27 gold.
+// A bard after a night's sleep: no map, three prepared spells, Expertise in Performance and Persuasion,
+// no Second Wind, one d8 Hit Die, and a purse of 27 gold.
 function restingProjection() {
   const projection = JSON.parse(JSON.stringify(srd));
   delete projection.layout;
@@ -36,6 +36,7 @@ function restingProjection() {
         rest_added_unconscious: true,
         inventory: ['dagger', 'lute', 'gp'],
         inventory_quantities: { dagger: 2, lute: 1, gp: 27 },
+        expertise_skills: ['performance', 'persuasion'],
       });
     if (surface.id === 'dnd-character')
       surface.data.spell_summaries = {
@@ -217,9 +218,11 @@ test(
       const sheet = page.locator('.character-hero[data-character-details="hero"]');
       await sheet.waitFor();
 
-      // What they are trained in, without a feature the class doesn't have, and asleep rather than hurt.
+      // What they are trained in and have Expertise in, without a feature the class doesn't have, and
+      // asleep rather than hurt.
       const sheetText = await sheet.innerText();
       assert.match(sheetText, /Performance, Persuasion, Sleight Of Hand/);
+      assert.equal(await sheet.locator('[data-proficiency="expertise"] span').innerText(), 'Performance, Persuasion');
       assert.match(sheetText, /Lute/);
       assert.match(sheetText, /Musician/);
       assert.doesNotMatch(sheetText, /Second Wind/i);
@@ -227,6 +230,10 @@ test(
       assert.equal(await sheet.locator('.panel-condition').innerText(), 'asleep');
       assert.doesNotMatch(sheetText, /unconscious/i);
       await shot(page, 'after-1-sheet', sheet);
+      if (shots) {
+        await sheet.locator('.grim-proficiencies').scrollIntoViewIfNeeded();
+        await shot(page, 'after-1-sheet-proficiencies');
+      }
 
       // Every prepared spell is listed out of combat; clicking one starts the sentence to the GM.
       const asks = sheet.locator('[data-grimoire-ask]');

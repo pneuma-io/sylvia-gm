@@ -159,6 +159,7 @@
       'redirectInterruptionId?',
       'discardInterruption?',
       'campaignEndingChoice?',
+      'levelUpChoice?',
       'builderQuestionAnswers?',
     ],
     interrupt_stream: ['campaignId', 'attemptId'],
@@ -317,7 +318,7 @@
     confirm_new_campaign: ['operationId', 'displayName', 'candidateId?', 'turnId', 'providerId', 'modelId'],
     begin_campaign_construction: ['operationId', 'campaignId', 'lane', 'expectedRevision', 'canonicalInput'],
     finalize_campaign_construction: ['campaignId', 'dmProviderId', 'dmModelId', 'reasoningEffort?', 'speed?'],
-    start_dm_session: ['campaignId', 'sessionId', 'turnId'],
+    start_dm_session: ['campaignId', 'sessionId', 'turnId', 'levelUpChoice?'],
     catalog: ['campaignId'],
     stop_agent_session: ['sessionId'],
     resume_agent_session: ['sessionId'],
@@ -641,6 +642,7 @@
    * @property {string | null} [redirect_interruption_id]
    * @property {boolean | null} [discard_interruption]
    * @property {unknown} [campaign_ending_choice]
+   * @property {unknown} [level_up_choice]
    * @property {unknown} [builder_question_answers]
    */
 
@@ -1052,9 +1054,10 @@
       /**
        * @param {string} sessionId
        * @param {number | null} [beforeSequence]
+       * @param {number} [limit]
        */
-      session_history_page: (sessionId, beforeSequence = null) =>
-        invoke('session_history_page', { sessionId, beforeSequence, limit: 50 }),
+      session_history_page: (sessionId, beforeSequence = null, limit = 50) =>
+        invoke('session_history_page', { sessionId, beforeSequence, limit }),
       /**
        * @param {string} sessionId
        * @param {string} messageId
@@ -1346,18 +1349,21 @@
           redirectInterruptionId: command.redirect_interruption_id || null,
           discardInterruption: Boolean(command.discard_interruption),
           campaignEndingChoice: command.campaign_ending_choice || null,
+          ...(command.level_up_choice ? { levelUpChoice: command.level_up_choice } : {}),
           ...(command.builder_question_answers ? { builderQuestionAnswers: command.builder_question_answers } : {}),
         }),
       /**
        * @param {string} campaignId
        * @param {string} sessionId
        * @param {string} turnId
+       * @param {unknown} [levelUpChoice] the level-up card's choices before the start
        */
-      start_dm_session: (campaignId, sessionId, turnId) =>
+      start_dm_session: (campaignId, sessionId, turnId, levelUpChoice = null) =>
         invoke('start_dm_session', {
           campaignId,
           sessionId,
           turnId,
+          ...(levelUpChoice ? { levelUpChoice } : {}),
         }),
       /**
        * @param {string} sessionId

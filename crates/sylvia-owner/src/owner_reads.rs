@@ -26,6 +26,7 @@ fn coded(error: StoreError) -> CodedError {
 #[derive(Debug, Clone)]
 pub struct OwnerReads {
     store: StoreHandle,
+    pub(crate) reads: sylvia_app::authority::campaign_reads::CampaignReads,
     /// This owner's own identity, which `execute_action` checks a command's owner against.
     owner_id: String,
 }
@@ -33,7 +34,11 @@ pub struct OwnerReads {
 impl OwnerReads {
     /// The reads of the owner `owner_id`, which may also execute its mechanics.
     pub fn for_owner(store: StoreHandle, owner_id: impl Into<String>) -> Self {
-        Self { store, owner_id: owner_id.into() }
+        Self {
+            reads: sylvia_app::authority::campaign_reads::CampaignReads::new(store.clone()),
+            store,
+            owner_id: owner_id.into(),
+        }
     }
 
     /// This owner's own identity.
@@ -184,9 +189,7 @@ impl OpeningReads for OwnerReads {
         &'a self,
         campaign_id: &'a str,
     ) -> BoxFuture<'a, CodedResult<(CampaignDisplaySnapshot, Option<ModelDecisionBoundary>)>> {
-        Box::pin(
-            async move { snapshots::model_context_snapshot(&self.store, campaign_id).await.map_err(coded) },
-        )
+        Box::pin(async move { self.reads.model_context_snapshot(campaign_id).await.map_err(coded) })
     }
 
     fn campaign_knowledge_catalog<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<JsonMap>> {
@@ -216,7 +219,7 @@ impl OpeningReads for OwnerReads {
     }
 
     fn campaign_head<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<CampaignHead>> {
-        Box::pin(async move { snapshots::campaign_head(&self.store, campaign_id).await.map_err(coded) })
+        Box::pin(async move { self.reads.campaign_head(campaign_id).await.map_err(coded) })
     }
 
     fn campaign_action_events<'a>(

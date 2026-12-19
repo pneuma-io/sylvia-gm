@@ -84,6 +84,8 @@ pub struct TurnLocals {
     pub basis_message_id: Option<String>,
     /// This reply's `narrate` blocks, projected for the player, in call order.
     pub beat_blocks: Vec<JsonMap>,
+    /// Explicit narration on a loader mechanic, indexed by position in this reply only.
+    pub mechanic_narration: IndexMap<usize, Json>,
     pub behavior: Option<ModelToolBehavior>,
     pub buffered_narration: Option<String>,
     pub buffered_raw_response_blocks: Option<Vec<JsonMap>>,
@@ -111,6 +113,13 @@ pub struct TurnLocals {
     /// Whether the player's last presentation showed results with no words from the GM since its
     /// last words shown.
     pub shown_without_words: bool,
+    /// Whether the closing scene is shown: `narrate` words shown on their own in the response's
+    /// closing round, with nothing carried out since. The Campaign File update then records only
+    /// the file's changes, and can't revise them.
+    pub closing_words_shown: bool,
+    /// The lines the Ruleset chose for the player in calls it carried out, not yet shown: shown as
+    /// their results are presented ([`super::beats::PLAYER_FACING_STYLE`]).
+    pub outcome_lines: Vec<String>,
     pub facts: Option<JsonMap>,
     pub finish_reason: String,
     /// The campaign's head as a mechanic call is prepared: its parameters are derived and its

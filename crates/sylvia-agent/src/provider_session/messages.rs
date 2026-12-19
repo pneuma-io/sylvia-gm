@@ -14,7 +14,7 @@ use super::tagged::{Tagged, HOST_RECORD_KEY, LEDGER_KEY, STABLE_KEY};
 use super::texts::{
     campaign_opening_task_message, context_contract_update_message, dm_system_prompt,
     gm_system_contract_version, model_gm_narration_block, player_turn_text, response_format_contract_message,
-    system,
+    system, STARTING_LEVEL_CHOICES_NOTE,
 };
 use crate::campaign_memory::RankReferences;
 use crate::provider_turn::decisions::looks_like_private_deliberation;
@@ -693,7 +693,18 @@ impl ProviderSessionAdapter {
                 && kind_of(message) == Some("campaign_start")
                 && opening_request
             {
-                let event = json!({"event": "campaign_start", "opening_footing": self.opening_footing_payload(input).await?});
+                let mut event = json!({"event": "campaign_start", "opening_footing": self.opening_footing_payload(input).await?});
+                // The player's choices from the level-up card before the start, already checked, and
+                // what they are to the GM: the answers its preparation would otherwise ask for.
+                if let (Some(text @ Json::String(_)), Some(fields)) =
+                    (content.get("starting_level_text"), event.as_object_mut())
+                {
+                    fields.insert("player_starting_level_choices".into(), text.clone());
+                    fields.insert(
+                        "player_starting_level_choices_note".into(),
+                        STARTING_LEVEL_CHOICES_NOTE.into(),
+                    );
+                }
                 lifecycle_controls.push(system(format!(
                     "SYLVIA_GM_LIFECYCLE_EVENT (application-owned, not player speech):\n{}",
                     json::dumps(&event, Dump::CANONICAL)

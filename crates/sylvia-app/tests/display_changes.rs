@@ -224,6 +224,12 @@ async fn mechanics_behind_a_held_point_change_no_read() {
     assert!(store.narration().presentation(CAMPAIGN).is_some(), "the point is held");
 
     let shown = page_reads(&store).await;
+    // The GM must see the move on its next tool discovery even while the player does not.
+    let reads = sylvia_app::authority::campaign_reads::CampaignReads::new(store.clone());
+    let head = reads.campaign_head(CAMPAIGN).await.unwrap();
+    let visible = reads.model_context_snapshot(CAMPAIGN).await.unwrap();
+    assert_eq!(reads.clone().campaign_head(CAMPAIGN).await.unwrap(), head);
+    assert_eq!(reads.model_context_snapshot(CAMPAIGN).await.unwrap(), visible);
     let before = display_changes();
     let commits = commits_during(move_operator(&store, "held-move", [4, 4])).await;
     let after = display_changes();
@@ -232,6 +238,16 @@ async fn mechanics_behind_a_held_point_change_no_read() {
     }
     assert_eq!(commits.len(), 1, "one commit: {commits:?}");
     assert_eq!(moved(before, after), (0, 0, 1), "a held mechanic is a gated change only: {commits:?}");
+
+    let next = reads.campaign_head(CAMPAIGN).await.unwrap();
+    assert!(next.state.revision > head.state.revision);
+    assert_eq!(next, store.call(|s| s.campaign_head(CAMPAIGN)).await.unwrap());
+    let projected = reads.model_context_snapshot(CAMPAIGN).await.unwrap();
+    assert_ne!(visible, projected);
+    assert_eq!(
+        projected,
+        sylvia_app::authority::snapshots::model_context_snapshot(&store, CAMPAIGN).await.unwrap()
+    );
 
     // Presenting it moves the point: a campaign change, and the reads show the mechanic.
     let before = display_changes();

@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sylvia GM</title>
+    <link rel="icon" type="image/png" href="assets/sylvia-logo.png" />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="tutorials.css" />
     <link rel="stylesheet" href="tile-table.css" />
@@ -418,7 +419,9 @@
                 </section>
                 <section class="construction-fields" data-construction-step="2" data-step-id="plan" hidden>
                   <strong>Choose a Campaign Plan</strong>
-                  <p class="construction-summary">The Plan gives your Game Master the prepared story and secrets.</p>
+                  <p class="construction-summary">
+                    Your Game Master runs the adventure and keeps its secrets. You see only its premise.
+                  </p>
                   <select id="construction-template">
                     <option value="custom">Create a new Campaign Plan…</option>
                   </select>
@@ -426,12 +429,15 @@
                   <button type="button" class="btn btn-secondary btn-sm" data-start-creation-subflow="plan">
                     Create New Campaign Plan
                   </button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="delete-reusable-plan-btn" hidden>
-                    Delete Saved Campaign Plan
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="export-campaign-plan-btn" hidden>
-                    Export Campaign Plan…
-                  </button>
+                  <details class="construction-more" id="construction-plan-more" hidden>
+                    <summary>More</summary>
+                    <button type="button" class="btn btn-secondary btn-sm" id="delete-reusable-plan-btn" hidden>
+                      Delete Saved Campaign Plan
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="export-campaign-plan-btn" hidden>
+                      Export Campaign Plan…
+                    </button>
+                  </details>
                 </section>
                 <section
                   class="construction-fields"
@@ -517,12 +523,14 @@
                         <pre id="starter-character-data"></pre>
                       </details>
                     </details>
-                    <button type="button" class="btn btn-secondary btn-sm" id="starter-edit-copy">
-                      Edit a copy in Builder
-                    </button>
-                    <p class="construction-summary">
-                      This built-in stays unchanged. Builder saves your edits as a separate character.
-                    </p>
+                    <div id="starter-edit-copy-group">
+                      <button type="button" class="btn btn-secondary btn-sm" id="starter-edit-copy">
+                        Edit a copy in Builder
+                      </button>
+                      <p class="construction-summary">
+                        This built-in stays unchanged. Builder saves your edits as a separate character.
+                      </p>
+                    </div>
                   </section>
                   <button
                     type="button"
@@ -549,11 +557,11 @@
                     Create New Companion
                   </button>
                   <div class="character-profile-picker" id="character-profile-picker" hidden>
-                    <label for="character-profile-select">Universal character cards</label>
+                    <label for="character-profile-select">Bring in a character card</label>
                     <select id="character-profile-select" aria-describedby="character-profile-summary"></select>
                     <p class="construction-summary" id="character-profile-summary" aria-live="polite"></p>
                     <button type="button" class="btn btn-secondary btn-sm" id="adapt-character-profile-btn" disabled>
-                      Adapt as Companion
+                      Make them a companion
                     </button>
                   </div>
                   <button
@@ -563,7 +571,7 @@
                     hidden
                     data-start-creation-subflow="plan"
                   >
-                    Complete required characters in Plan
+                    Finish this adventure’s required characters in Builder
                   </button>
                 </section>
                 <section
@@ -914,6 +922,9 @@
                     </div>
                   </details>
                   <div class="builder-input-options" id="builder-input-options" hidden>
+                    <button class="btn btn-primary btn-sm" id="back-to-campaign-setup-btn" type="button" hidden>
+                      Back to campaign setup
+                    </button>
                     <button class="btn btn-secondary btn-sm" id="open-campaign-setup-btn" hidden>
                       Configure Campaign
                     </button>

@@ -17,8 +17,7 @@
   } = window.SylviaSessionActivity;
   const { renderChatModelPicker, renderReasoningPicker, updateModelSwitchButtons } = window.SylviaSettingsModels;
   const { renderBuilderChatRail, showSessionView, updateCampaignSetupControl } = window.SylviaCampaignIndex;
-  const { gamePanels, panelIdentifierLabel, renderRulesetPanelProjection, renderRulesetPanels } =
-    window.SylviaGamePanels;
+  const { gamePanels, renderRulesetPanelProjection, renderRulesetPanels } = window.SylviaGamePanels;
   // Defined in scripts that load after this one: looked up when called.
   const { applicationResultMarkup } = lateBound('SylviaResultCards', ['applicationResultMarkup']);
   const { renderPlayerProjection, wireThinkingInspection } = lateBound('SylviaSessionRender', [
@@ -96,7 +95,6 @@
   // ---- Open a campaign session and render its authoritative projection ----
   /** @param {string} campaignId @param {string | null} [sessionId] */
   async function openCampaign(campaignId, sessionId = null, { restoreOnly = false } = {}) {
-    state.displayHistory = null;
     const retryDisplay = campaignDisplayPending();
     cancelCampaignOpening();
     const previousView = state.view;
@@ -131,6 +129,17 @@
     }
     const openingSelection =
       previousView !== 'session' || previousCampaignId !== campaignId || previousSessionId !== state.activeSessionId;
+    // A map action refreshes this same chat. Invalidate any pending read but keep the
+    // loaded pages, or replies falling off the newest page vanish until loaded again.
+    const history = state.displayHistory;
+    if (
+      openingSelection ||
+      retryDisplay ||
+      state.activeSessionRole !== 'dm' ||
+      history?.sessionId !== state.activeSessionId
+    )
+      state.displayHistory = null;
+    else if (history) history.generation++;
     /** @type {CampaignOpening | null} */
     const opening =
       openingSelection || retryDisplay
@@ -509,16 +518,23 @@
     const rect = card.getBoundingClientRect();
     return { top: rect.top - view.top, bottom: rect.bottom - view.top };
   }
-  // The first card at the top of the view, and how far it sits from the view's top edge.
+  // The card the reader's view is held by, and how far it sits from the view's top edge: the
+  // first card that starts in view, so the text on screen stays put when a card above it rewraps
+  // to a new height. A card shown only in part above it keeps its visible end where it was. When
+  // one card fills the whole view, it holds the view itself.
   /** @param {Element} container @param {ChronologyFollow} follow */
   function captureStoryAnchor(container, follow) {
     if (!container.clientHeight || typeof container.getBoundingClientRect !== 'function') return;
-    for (const card of /** @type {HTMLElement[]} */ (Array.from(container.children))) {
-      const place = storyCardPlace(container, card);
-      if (place.bottom > 1) {
-        follow.anchor = { card, key: card.dataset?.chronologyKey || '', offset: place.top };
-        return;
-      }
+    const cards = /** @type {HTMLElement[]} */ (Array.from(container.children));
+    for (let index = 0; index < cards.length; index += 1) {
+      const place = storyCardPlace(container, cards[index]);
+      if (place.bottom <= 1) continue;
+      const next = place.top < 0 ? cards[index + 1] : undefined;
+      const nextPlace = next ? storyCardPlace(container, next) : null;
+      const [card, top] =
+        next && nextPlace && nextPlace.top < container.clientHeight ? [next, nextPlace.top] : [cards[index], place.top];
+      follow.anchor = { card, key: card.dataset?.chronologyKey || '', offset: top };
+      return;
     }
     follow.anchor = null;
   }
@@ -610,15 +626,35 @@
     template.innerHTML = html;
     const nextCards = Array.from(template.content.children);
 
+    // A history page or a GM activity row can change the index of every reply below it.
+    // Remove departed rows first and insert new rows around the retained cards. Replacing
+    // those cards would replay their entrance animation, blanking the visible story.
+    const nextKeys = new Set(nextCards.map((card) => card.dataset.chronologyKey));
+    const retained = new Map();
+    for (const card of Array.from(container.children)) {
+      const key = card.dataset.chronologyKey;
+      if (!key) continue;
+      if (!nextKeys.has(key)) card.remove();
+      else {
+        // Multiple narration beats can share an attempt key. Match them in story order.
+        if (!retained.has(key)) retained.set(key, []);
+        retained.get(key).push(card);
+      }
+    }
     nextCards.forEach((nextCard, index) => {
-      const currentCard = container.children[index];
+      const nextKey = nextCard.dataset.chronologyKey;
+      const atIndex = container.children[index];
+      const currentCard = nextKey ? retained.get(nextKey)?.shift() : atIndex;
       if (!currentCard) {
-        container.appendChild(nextCard);
+        if (atIndex) container.insertBefore(nextCard, atIndex);
+        else container.appendChild(nextCard);
         return;
       }
-      const currentKey = currentCard.dataset.chronologyKey || '';
-      const nextKey = nextCard.dataset.chronologyKey || '';
-      if (currentKey && currentKey === nextKey) {
+      if (currentCard !== atIndex) {
+        if (container.moveBefore) container.moveBefore(currentCard, atIndex);
+        else container.insertBefore(currentCard, atIndex);
+      }
+      if (nextKey) {
         if (currentCard.classList.contains('agent-activity') && syncActivityRow(currentCard, nextCard)) return;
         if (currentCard.innerHTML !== nextCard.innerHTML) {
           currentCard.className = nextCard.className;
@@ -665,30 +701,34 @@
       .replaceAll('_', ' ')
       .replace(/\b\w/g, (letter) => letter.toUpperCase());
   }
-  // Show bounded validator guidance, never submitted values, source text or tool arguments.
-  /** @param {JsonRecord} result */
+  // A refusal by one of the Ruleset's own character rules: its message is the rule's sentence.
+  const RULE_REFUSAL = 'character_initial_state_rule_rejected';
+  /**
+   * Why the character was refused, as the player sees it: the sentences of the Ruleset's character
+   * rules that refused it, without field paths or the guidance written for the Builder, which keeps
+   * the whole refusal in its context. Any other refusal reads as one plain line. Never submitted
+   * values, source text or tool arguments.
+   * @param {JsonRecord} result
+   */
   function participantRejectionDetail(result) {
     const text = (/** @type {unknown} */ value) => (typeof value === 'string' ? value.trim().slice(0, 500) : '');
     const diagnostics = Array.isArray(result.validation_errors) ? result.validation_errors : [];
-    const issues = Array.isArray(result.validation_issues) ? result.validation_issues : [];
-    const lines = [...diagnostics, ...issues]
-      .slice(0, 4)
-      .map((issue) => {
-        if (!issue || typeof issue !== 'object') return '';
-        const reason = text(issue.message) || panelIdentifierLabel(text(issue.kind));
-        const guidance =
-          text(issue.guidance) ||
-          text(issue.correction) ||
-          (text(issue.expected_type) ? `Expected ${text(issue.expected_type)}.` : '');
-        const description = [reason, guidance].filter(Boolean).join(' ');
-        return description ? [text(issue.path), description].filter(Boolean).join(': ') : '';
-      })
-      .filter(Boolean);
-    if (diagnostics.length + issues.length > 4) lines.push('Further fields also need correction.');
-    return (
-      [text(result.message), ...lines].filter(Boolean).join('\n') ||
-      'This operation did not complete. Builder can check the draft and try again.'
-    );
+    const reasons = [
+      result.code === RULE_REFUSAL ? text(result.message) : '',
+      ...diagnostics.map((issue) => (issue && issue.code === RULE_REFUSAL ? text(issue.message) : '')),
+    ].filter(Boolean);
+    /** @type {string[]} */
+    const lines = [];
+    const seen = new Set();
+    for (const reason of reasons) {
+      const key = reason.replace(/[.\s]+$/, '').toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      lines.push(reason);
+    }
+    if (!lines.length) return "Some of this character's details don't fit the rules yet. Sylvia is fixing them.";
+    if (lines.length > 3) return [...lines.slice(0, 3), 'Other choices need fixing too.'].join('\n');
+    return lines.join('\n');
   }
   // Read only the bounded display fields from a saved ask_question result.
   /** @param {any} content @param {unknown} messageKey @param {number} messageIndex @returns {BuilderQuestion | null} */

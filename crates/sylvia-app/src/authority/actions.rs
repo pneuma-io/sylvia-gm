@@ -794,7 +794,8 @@ pub async fn resolve_mechanics_choice(
         .await?;
     match replay {
         Some(sylvia_store::mechanics_choices::ResolutionReplay::Receipt(receipt)) => {
-            return Ok(ActionExecution::Receipt(receipt))
+            super::direct_actions::append_references(store, command.session_id.as_deref(), &receipt).await?;
+            return Ok(ActionExecution::Receipt(receipt));
         }
         Some(sylvia_store::mechanics_choices::ResolutionReplay::AwaitingChoice(receipt)) => {
             return Ok(ActionExecution::AwaitingChoice(receipt))
@@ -866,7 +867,11 @@ pub async fn resolve_mechanics_choice(
     match decided {
         Ok(Decided::Awaiting(receipt)) => Ok(ActionExecution::AwaitingChoice(receipt)),
         Ok(Decided::Commit(commit)) => {
-            Ok(ActionExecution::Receipt(store.call(move |store| store.commit_action(&commit)).await?))
+            let receipt = store.call(move |store| store.commit_action(&commit)).await?;
+            // The resumed mechanic's call and result join the story of the session that asked, as a
+            // direct action's do: a turn that stopped for the choice has already ended.
+            super::direct_actions::append_references(store, command.session_id.as_deref(), &receipt).await?;
+            Ok(ActionExecution::Receipt(receipt))
         }
         Err(ExecuteFailure::Domain(error)) => Err(error.into()),
         Err(ExecuteFailure::Store(error)) => Err(error.into()),

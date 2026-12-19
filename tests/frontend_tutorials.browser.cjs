@@ -399,14 +399,14 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       assert.deepEqual(errors, []);
       await context.close();
     });
-    await t.test('an Interview lesson keeps its draft and skips stages absent from No Ruleset', async () => {
+    await t.test('an Interview lesson keeps its draft and follows the Interview a page at a time', async () => {
       const { page, context, errors } = await fixture(browser, { existing: true });
       await session(page, { role: 'builder', interview: true });
       await page.evaluate(() => { document.getElementById('construction-panel').hidden = false; });
       await start(page, 'customize');
-      assert.match(await page.locator('#tutorial-title').innerText(), /Choose a Ruleset/);
+      assert.match(await page.locator('#tutorial-title').innerText(), /Choose the rules and world/);
       assert.equal(await page.evaluate(() => window.tutorialTest.state.activeCampaignId), 'synthetic');
-      // No Ruleset has a Plan step but still no Setting step.
+      // No Ruleset has an adventure page but no Setting; then the party page.
       await page.evaluate(() => {
         window.tutorialTest.state.constructionStep = 1;
         window.tutorialTest.controller().refresh();
@@ -416,7 +416,7 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
         window.tutorialTest.state.constructionStep = 2;
         window.tutorialTest.controller().refresh();
       });
-      await page.waitForFunction(() => document.getElementById('tutorial-title').textContent === 'Name your campaign');
+      await page.waitForFunction(() => document.getElementById('tutorial-title').textContent === 'Choose your character');
       assert.equal(await page.locator('#tutorial-next-btn').isDisabled(), true);
       await pause(page);
       assert.deepEqual(await page.evaluate(() => window.commandCalls), []);

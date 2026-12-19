@@ -1896,6 +1896,268 @@ html[data-host-platform='linux']
   }
 }
 
+/* The level-up card: a player character's earned level, chosen in the story. Its whole look
+   is this block; the custom properties at the top restyle it. */
+.level-up-card {
+  --lu-accent: var(--intent);
+  --lu-accent-soft: var(--intent-soft);
+  --lu-done: var(--good);
+  --lu-radius: var(--radius-md);
+  --lu-control-radius: 6px;
+  align-self: flex-start;
+  width: min(560px, 100%);
+  box-sizing: border-box;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--lu-accent);
+  border-radius: var(--lu-radius);
+  background: var(--bg-card);
+  color: var(--text-bright);
+  font: 14px/1.5 var(--font-sans);
+}
+.level-up-kicker {
+  color: var(--lu-accent);
+  font: 650 0.76rem var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.level-up-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 10px;
+}
+.level-up-head h3 {
+  margin: 0;
+  color: var(--text-bright);
+  font: 400 21px/1.25 var(--font-serif);
+}
+.level-up-head span {
+  color: var(--text-dim);
+  font: 13px var(--font-number);
+  font-variant-numeric: tabular-nums;
+}
+.level-up-card .lu-section {
+  padding: 10px 0 6px;
+  border-top: 1px solid var(--border-color);
+}
+.level-up-card .lu-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.level-up-card .lu-section-head b {
+  color: var(--text-bright);
+  font-size: 13px;
+}
+.level-up-card .lu-state {
+  padding: 2px 7px;
+  border-radius: 10px;
+  font: 600 10.5px var(--font-sans);
+}
+.level-up-card .lu-state.done {
+  color: var(--lu-done);
+  background: color-mix(in srgb, var(--lu-done) 12%, transparent);
+}
+.level-up-card .lu-state.need {
+  color: var(--lu-accent);
+  background: var(--lu-accent-soft);
+}
+.level-up-card .lu-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.level-up-card .lu-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--lu-control-radius);
+  background: var(--bg-secondary);
+  color: var(--text-bright);
+  font: 13px/1.35 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.level-up-card .lu-option small {
+  display: block;
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+.level-up-card .lu-option .lu-num {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-family: var(--font-number);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.level-up-card .lu-option .dot {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--text-muted);
+  border-radius: 50%;
+}
+.level-up-card .lu-option.selected {
+  border-color: var(--lu-accent);
+  background: var(--lu-accent-soft);
+}
+.level-up-card .lu-option.selected .dot {
+  border-color: var(--lu-accent);
+  background: radial-gradient(var(--lu-accent) 42%, transparent 48%);
+}
+.level-up-card .lu-locked {
+  margin: 6px 0 2px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.level-up-card .lu-locked summary {
+  color: var(--accent-primary-bright);
+  cursor: pointer;
+}
+.level-up-card .lu-locked ul {
+  margin: 6px 0 0;
+  padding-left: 16px;
+}
+.level-up-card .lu-locked li span {
+  color: var(--hostile);
+}
+.level-up-card .lu-note {
+  margin: 0 0 6px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.level-up-card .lu-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.level-up-card .lu-chip {
+  padding: 3px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--lu-control-radius);
+  background: var(--bg-secondary);
+  color: var(--text-narration);
+  font: 0.8rem/1.4 var(--font-sans);
+  cursor: pointer;
+}
+.level-up-card .lu-chips.lu-described {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+.level-up-card .lu-described .lu-chip {
+  text-align: left;
+}
+.level-up-card .lu-chip small {
+  display: block;
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+.level-up-card .lu-chip.selected {
+  border-color: var(--lu-accent);
+  background: var(--lu-accent-soft);
+  color: var(--text-bright);
+}
+.level-up-card .lu-option:focus-visible,
+.level-up-card .lu-chip:focus-visible {
+  outline: 2px solid var(--lu-accent);
+  outline-offset: 1px;
+}
+.level-up-card .lu-texts,
+.level-up-card .lu-swap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.level-up-card .lu-text,
+.level-up-card .lu-select {
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--lu-control-radius);
+  background: var(--bg-secondary);
+  color: var(--text-bright);
+  font: 12.5px var(--font-sans);
+}
+.level-up-card .lu-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border-color);
+}
+.level-up-card .lu-footer p {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.level-up-card .lu-footer .btn {
+  flex: none;
+}
+.level-up-marker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0;
+  color: var(--intent);
+  font: 12px/1.5 var(--font-sans);
+}
+.level-up-marker::before,
+.level-up-marker::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-color);
+}
+.level-up-jump-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  height: 0;
+  margin-bottom: -12px;
+  overflow: visible;
+}
+.level-up-jump {
+  height: max-content;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--intent);
+  color: #1b1408;
+  font: 600 12px var(--font-sans);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+.level-up-jump[hidden] {
+  display: none;
+}
+@media (max-width: 560px) {
+  .level-up-card {
+    padding: 14px 12px 12px;
+  }
+  .level-up-card .lu-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .level-up-card .lu-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 /* Saved chapter boundaries stay prominent without interrupting play. */
 .act-transition {
   align-self: center;
@@ -3092,6 +3354,7 @@ html[data-host-platform='linux']
   font-size: 12px;
 }
 
+.builder-input-options .btn[hidden],
 .builder-input-options[hidden] {
   display: none;
 }
@@ -4361,6 +4624,20 @@ html[data-host-platform='linux']
 }
 .construction-fields[hidden] {
   display: none;
+}
+/* Saved-Plan tools, folded away from the choices a new player makes. */
+.construction-more {
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+  color: var(--text-dim);
+  font-size: 0.75rem;
+}
+.construction-more[hidden] {
+  display: none;
+}
+.construction-more > summary {
+  cursor: pointer;
 }
 /* One-prompt campaigns (#722): the prompt box on the Ruleset step, then the build and setup screens. */
 .one-prompt-start {
@@ -7175,6 +7452,37 @@ html[data-host-platform='linux']
   border-radius: 7px;
   background: var(--bg-card);
 }
+.sequence-dropped {
+  margin: 0 0 6px;
+  padding: 6px 9px;
+  border-left: 3px solid var(--accent-red-bright);
+  border-radius: 4px;
+  background: var(--bg-secondary);
+  color: var(--text-bright);
+  font-size: 0.8rem;
+}
+.map-queue-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--bg-secondary);
+  color: var(--text-bright);
+  font-size: 12.5px;
+}
+.sequence-stale {
+  margin: 0 0 6px;
+  color: var(--text-bright);
+  font-size: 0.78rem;
+}
+.sequence-empty {
+  margin: 0.25rem 0.15rem;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
 .map-commit-strip span {
   min-width: 0;
 }
@@ -7369,6 +7677,23 @@ html[data-host-platform='linux']
     grid-template-columns: minmax(0, 1fr);
   }
   .panel-split-row > .panel-split-handle {
+    display: none;
+  }
+}
+/* Each side of a side-by-side split measures itself, so a split stacks when its own share of the
+   panels is too narrow for two readable columns, and a first column never shrinks below a
+   tab strip's width (the Story layout's narrow panels kept "Party" as "Pa"). */
+.right-sidebar .panel-split-row > .panel-split-child {
+  container-type: inline-size;
+}
+.right-sidebar .panel-split-row {
+  grid-template-columns: minmax(min(210px, 100%), calc(var(--panel-ratio) * 100% - 4px)) 8px minmax(0, 1fr);
+}
+@container (max-width:640px) {
+  .right-sidebar .panel-split-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .right-sidebar .panel-split-row > .panel-split-handle {
     display: none;
   }
 }
@@ -7580,7 +7905,7 @@ html[data-host-platform='linux']
 .sequence-step {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: 1.1rem minmax(0, 1fr) 1.75rem;
+  grid-template-columns: 1.1rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 0.4rem;
   min-height: 44px;
@@ -7632,6 +7957,12 @@ html[data-host-platform='linux']
   color: var(--text-dim);
   font-size: 0.65rem;
 }
+.sequence-step-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.sequence-move,
 .sequence-remove {
   display: grid;
   place-items: center;
@@ -7645,10 +7976,12 @@ html[data-host-platform='linux']
   font-size: 1.15rem;
   cursor: pointer;
 }
+.sequence-move:hover,
 .sequence-remove:hover {
   background: var(--bg-secondary);
   color: var(--text-bright);
 }
+.sequence-move:disabled,
 .sequence-remove:disabled {
   opacity: 0.45;
   cursor: default;
@@ -7680,6 +8013,11 @@ html[data-host-platform='linux']
   flex-shrink: 0;
   width: 100%;
   margin-top: 0.45rem;
+}
+.sequence-execute:disabled {
+  align-self: flex-end;
+  width: auto;
+  min-width: 7rem;
 }
 .sequence-step:has([data-sequence-enter]) {
   animation: sequence-card-enter 0.16s ease-out both;
@@ -9008,6 +9346,79 @@ dialog.app-dialog .tutorial-entry {
   color: var(--text-bright);
   font: 600 14px var(--font-number);
 }
+/* A feature tile starts its class feature; its line says what a click does, or why it can't now. */
+.character-resources .feature-tile,
+.character-features .feature-tile {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border-accent);
+  border-radius: 8px;
+  background: var(--bg-card-hover);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.character-resources .feature-tile:hover:not(:disabled),
+.character-features .feature-tile:hover:not(:disabled) {
+  border-color: var(--brand);
+}
+.character-resources .feature-tile:focus-visible,
+.character-features .feature-tile:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.feature-tile .feature-name {
+  color: var(--text-bright);
+  font-weight: 600;
+}
+.feature-tile b {
+  color: var(--text-bright);
+  font: 600 14px var(--font-number);
+}
+.feature-tile .feature-why {
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-style: italic;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.feature-tile.is-off,
+.feature-tile:disabled {
+  border-color: var(--border-color);
+  background: var(--bg-primary);
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+.character-features {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.character-features .feature-group {
+  display: grid;
+  gap: 4px;
+}
+.character-features .feature-group > span {
+  color: var(--text-dim);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.character-features .feature-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 6px;
+}
+.ruleset-character-panel .character-resources:has(.feature-tile) {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+}
+.map-action-say .map-action-name {
+  font-style: italic;
+}
 .character-stat-group {
   display: grid;
   gap: 6px;
@@ -9761,9 +10172,16 @@ dialog.app-dialog .tutorial-entry {
   color: #241703;
   font-weight: 600;
 }
+/* Off, Execute reads like the map's off Commit: an outline, never a faint filled bar. */
 .sequence-execute.btn-primary:disabled {
-  background: var(--bg-card);
+  border: 1px dashed var(--border-color);
+  background: transparent;
   color: var(--text-muted);
+  opacity: 1;
+}
+/* The count heading carries display rules of its own; hidden must still hide it. */
+.action-sequence > .sequence-heading[hidden] {
+  display: none;
 }
 @container queue-panel (min-width: 620px) {
   /* The tray stays one compact row at the top of a tall panel. */
@@ -10822,8 +11240,9 @@ dialog.app-dialog .tutorial-entry {
   }
 }
 /* Desktop docked workspace fills the panel area the way panel windows do: column splits use their saved
-   ratio and row splits share one height, so the suite reads as one board without page scrolling. The
-   narrow stacked arrangement below 720px keeps per-panel heights. */
+   ratio and row splits share one height, so the suite reads as one board. A stack too deep for the height
+   scrolls rather than squeeze a panel below its minimum. The narrow stacked arrangement below 720px keeps
+   per-panel heights. */
 @media (min-height: 600px) {
   @container game-panels (min-width: 721px) {
     .session-frame.has-panels .sidebar-body:has(> .ruleset-panel-host:not([hidden])) {
@@ -10880,7 +11299,6 @@ dialog.app-dialog .tutorial-entry {
     .session-frame.has-panels .ruleset-panel-content {
       flex: 1;
       height: auto !important;
-      min-height: 0 !important;
       resize: none;
     }
     .session-frame.has-panels .ruleset-map-panel .ruleset-panel-content {
@@ -11258,9 +11676,10 @@ dialog.app-dialog .tutorial-entry {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  width: 56px;
+  min-width: 56px;
+  max-width: 116px;
   min-height: 46px;
-  padding: 5px 2px 3px;
+  padding: 5px 6px 3px;
   border: 1px solid var(--border-color);
   border-radius: 10px;
   background: var(--bg-secondary);
@@ -11275,6 +11694,7 @@ dialog.app-dialog .tutorial-entry {
 .ruleset-map-panel .map-action-choice .map-action-name {
   max-width: 100%;
   overflow: hidden;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -11296,8 +11716,54 @@ dialog.app-dialog .tutorial-entry {
 }
 .ruleset-map-panel .map-action-group[data-action-group='area'] .map-action-choice,
 .ruleset-map-panel .map-action-group[data-action-group='devices'] .map-action-choice {
-  width: 50px;
+  min-width: 50px;
   border-style: dashed;
+}
+/* The acting character's spells: the Character panel's spell cards, compact, apart from movement
+   and attacks. Cards wrap onto further rows so every spell shows; past three rows the list scrolls. */
+.ruleset-map-panel .map-spell-group {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 6px;
+}
+.ruleset-map-panel .map-spell-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 4px 6px;
+  max-height: 148px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.grim-spell.grim-spell-compact {
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 7px;
+  width: auto;
+  min-width: 0;
+  padding: 5px 9px 5px 7px;
+  border-radius: 9px;
+}
+.grim-spell.grim-spell-compact .suite-ico {
+  width: 26px;
+  height: 26px;
+}
+.grim-spell.grim-spell-compact .suite-ico svg {
+  width: 14px;
+  height: 14px;
+}
+.grim-spell.grim-spell-compact .grim-spell-main b {
+  font-size: 13px;
+}
+.grim-spell.grim-spell-compact .grim-spell-main small {
+  font-size: 10.5px;
+}
+.grim-spell.active {
+  border-color: var(--intent);
+  border-left-color: var(--intent);
+  background: var(--intent-soft);
+  box-shadow: 0 0 0 1px var(--intent) inset;
+}
+.grim-spell.active .suite-ico {
+  color: var(--intent);
 }
 .ruleset-map-panel .map-commit-strip {
   min-height: 52px;
@@ -11348,6 +11814,50 @@ dialog.app-dialog .tutorial-entry {
 .ruleset-map-panel .map-commit-strip .map-commit-reason {
   color: var(--text-bright);
   font-weight: 600;
+}
+.ruleset-map-panel .tactical-preview:empty {
+  display: none;
+}
+.tactical-geometry-name {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 2px 4px;
+  color: color-mix(in srgb, var(--text-bright) 70%, transparent);
+  font: 600 10px var(--font-sans);
+  text-align: center;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.tactical-world.show-cover-info .tactical-geometry-name {
+  display: none;
+}
+/* Bodies stack living over defeated, the acting body over the rest, and the one under the pointer on top. */
+.ruleset-map-panel .tactical-entity[data-defeated] {
+  z-index: 5;
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.ruleset-map-panel .tactical-entity[data-defeated] .map-name-label {
+  text-decoration: line-through;
+}
+.ruleset-map-panel .tactical-entity.actor {
+  z-index: 7;
+}
+.ruleset-map-panel .tactical-entity:is(:hover, :focus-visible) {
+  z-index: 8;
+}
+.ruleset-map-panel .coordinate-world .tactical-entity .map-name-label {
+  max-width: var(--name-room, 140px);
+}
+.ruleset-map-panel .coordinate-world .tactical-entity:is(:hover, :focus-visible) .map-name-label {
+  max-width: none;
+}
+.ruleset-map-panel .coordinate-world .tactical-entity[data-name-slot='above'] .map-name-label {
+  top: auto;
+  bottom: calc(100% + 3px);
 }
 .ruleset-map-panel .tactical-preview {
   margin: 6px 10px 0;
@@ -11704,6 +12214,16 @@ dialog.app-dialog .tutorial-entry {
 }
 [data-action-readiness] .panel-tag[data-econ='move']::before {
   clip-path: polygon(20% 0, 55% 0, 55% 55%, 100% 70%, 100% 100%, 0 100%, 0 80%);
+}
+/* Waiting is a state, not a resource: plain words, no pill or marker that reads as a checkbox. */
+[data-action-readiness] .panel-tag[data-econ='wait'] {
+  padding-left: 0;
+  border-color: transparent;
+  font-style: italic;
+  font-weight: 500;
+}
+[data-action-readiness] .panel-tag[data-econ='wait']::before {
+  content: none;
 }
 [data-action-readiness] .panel-tag[data-econ-state='on'] {
   color: var(--text-bright);

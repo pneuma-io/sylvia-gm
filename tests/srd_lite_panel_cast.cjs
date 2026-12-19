@@ -216,6 +216,8 @@ async function queueRuns(page) {
   await page.waitForFunction(() => document.getElementById('queue-badge')?.hidden !== false, null, {
     timeout: 120000,
   });
+  // The badge can disappear before the saved steps have finished their follow-up narration.
+  await page.locator('.map-end-turn:enabled').waitFor({ state: 'visible', timeout: 120000 });
 }
 
 /** Brings a panel's tab to the front, as a player would. @param {import('playwright').Page} page @param {string} title */
@@ -272,6 +274,9 @@ test('casting from the Character panel and moving then attacking from the map, o
       const panels = await command(page, 'campaign_panels', { campaign_id: campaignId });
       fs.writeFileSync(path.join(shots, 'panels.json'), JSON.stringify(panels.result, null, 1));
     }
+    // An in-progress projection already shows the new actor. Wait for the post-turn controls.
+    await page.locator('.grim-spell[data-grimoire-spell="vicious_mockery"]:not([aria-disabled="true"])')
+      .waitFor({ state: 'visible', timeout: 30000 });
     await shot(page, '1-neri-turn');
 
     // The map acts as Neri at once, and the Character panel's cards are ready.
@@ -281,6 +286,27 @@ test('casting from the Character panel and moving then attacking from the map, o
     const card = page.locator('.grim-spell[data-grimoire-spell="vicious_mockery"]');
     await card.waitFor({ state: 'visible' });
     assert.equal(await card.getAttribute('aria-disabled'), null);
+    // The map's spell cards: every prepared spell shows in full, none clipped at the panel's edge.
+    const mapSpells = await map.locator('.map-spell-row [data-cast-spell]').evaluateAll((cards) =>
+      cards.map((card) => {
+        const row = /** @type {HTMLElement} */ (card.closest('.map-spell-row')).getBoundingClientRect();
+        const box = card.getBoundingClientRect();
+        const name = /** @type {HTMLElement | null} */ (card.querySelector('b'));
+        return {
+          name: name?.textContent || '',
+          inside: box.left >= row.left - 0.5 && box.right <= row.right + 0.5 && box.bottom <= row.bottom + 0.5,
+          clipped:
+            Boolean(name) &&
+            /** @type {HTMLElement} */ (name).scrollWidth > /** @type {HTMLElement} */ (name).clientWidth + 0.5,
+        };
+      }),
+    );
+    assert.ok(mapSpells.length >= 5, `the map shows Neri's spells: ${JSON.stringify(mapSpells)}`);
+    assert.deepEqual(
+      mapSpells.filter((spell) => !spell.inside || spell.clipped),
+      [],
+      'every map spell card is fully in view with its whole name',
+    );
     const queue = map.locator('.map-commit-strip [data-panel-action-id]');
     const execute = page.locator('[data-sequence-execute]');
 
@@ -352,11 +378,21 @@ test('casting from the Character panel and moving then attacking from the map, o
     await tab(page, 'Character');
     await card.click({ force: true });
     await map.locator(`[data-tactical-entity="${WOLF}"]`).click();
-    await queueSays(page, 'action');
+    await queueSays(page, 'Your action is spent');
     await page.waitForFunction(() =>
       Boolean(document.querySelector('.grim-spell[data-grimoire-spell="vicious_mockery"][aria-disabled="true"]')),
     );
     assert.match(await card.getAttribute('aria-description'), /action/i);
+    // The map's spell cards are off too. The map panel says why once, in the commit strip beside
+    // Queue: not again over the bar, under Spells, or on each card.
+    const reason = /** @type {string} */ (await queue.getAttribute('aria-description'));
+    assert.ok((await map.locator('.map-spell-row [data-cast-spell]').count()) >= 5);
+    const healing = map.locator('.map-spell-row [data-cast-spell="healing_word"]');
+    await healing.waitFor();
+    assert.notEqual(await healing.getAttribute('aria-disabled'), 'true', 'Healing Word uses the free bonus action');
+    assert.equal(await map.locator('.map-spell-row [data-cast-spell="vicious_mockery"]').getAttribute('aria-disabled'), 'true');
+    assert.equal(await map.locator('.map-commit-strip .map-commit-reason').count(), 1);
+    assert.ok((await map.locator('.map-commit-strip').innerText()).includes(reason), 'beside Queue');
     await shot(page, '6-action-spent');
 
     // Neri's next turn: move, then attack from the map bar. The first move stops short of the wolf.
@@ -385,12 +421,11 @@ test('casting from the Character panel and moving then attacking from the map, o
     // Execute moves Neri, then refuses the attack: the wolf is still out of reach. The queue says
     // why, and the map still has Neri acting with the wolf targeted.
     await execute.click();
-    await page.waitForFunction(() => Boolean(document.querySelector('.action-sequence .sequence-issue')), null, {
+    await page.waitForFunction(() => Boolean(document.querySelector('.action-sequence .sequence-dropped')), null, {
       timeout: 120000,
     });
     await settled(page);
-    const issue = page.locator('.action-sequence .sequence-issue').first();
-    await issue.locator('summary').click();
+    const issue = page.locator('.action-sequence .sequence-dropped').first();
     const refusal = (await issue.innerText()).trim();
     assert.ok(refusal.length > 20, `the refusal says why: ${refusal}`);
     assert.doesNotMatch(refusal, /Panel action selection is invalid|Panel mechanic/);
@@ -399,15 +434,10 @@ test('casting from the Character panel and moving then attacking from the map, o
     if (shots) fs.writeFileSync(path.join(shots, 'refusal.txt'), refusal);
     assert.equal((await combat(page)).action_available, true, 'the refused attack spent nothing');
 
-    // Clear the refused step, then close in and attack.
-    // Remove is off while a response is still settling, so wait for each to come on.
-    const remove = page.locator('[data-sequence-remove]');
-    for (let tries = 0; (await remove.count()) && tries < 60; tries += 1) {
-      const ready = page.locator('[data-sequence-remove]:not([disabled])');
-      if (await ready.count()) await ready.first().click();
-      await page.waitForTimeout(500);
-    }
-    assert.equal(await remove.count(), 0, 'the refused step can be removed');
+    // The refused attack is already gone. The move stays committed and the player can try again.
+    assert.equal(await page.locator('[data-sequence-remove]').count(), 0);
+    assert.equal(await page.locator('[data-sequence-reconfirm]').count(), 0);
+    await queueRuns(page);
     await map.locator('[data-tactical-action="move-walk"]').click();
     await pickPoint(page, 25);
     await queueSettles(page, true);
@@ -426,7 +456,7 @@ test('casting from the Character panel and moving then attacking from the map, o
     await settled(page);
     await shot(page, '9-attack-resolved');
     // With the action spent, the attack is off in player words, never the owner's internal wording.
-    await queueSays(page, 'available');
+    await queueSays(page, 'No attacks left|action is spent');
     assert.doesNotMatch(await page.locator('body').innerText(), /Panel (mechanic|action) is/);
     assert.deepEqual(errors, []);
   } catch (error) {

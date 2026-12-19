@@ -140,6 +140,7 @@ test('composer and sidebar controls remain usable in the shipped shell', { timeo
       document.getElementById('chat-model-picker-btn').textContent = 'An unusually long configured model label for the synthetic Builder';
       document.getElementById('chat-reasoning-btn').textContent = 'Reasoning: Extra high effort';
     });
+    assert.equal(await page.locator('#back-to-campaign-setup-btn').isVisible(), false);
     await page.setViewportSize({ width: 420, height: 430 });
     await page.locator('#composer-resize-handle').focus();
     await page.keyboard.press('End');

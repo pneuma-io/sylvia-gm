@@ -20,6 +20,7 @@ pub struct DispatchContext {
     /// The folder holding the database.
     pub storage_root: PathBuf,
     pub store: StoreHandle,
+    pub(crate) reads: sylvia_app::authority::campaign_reads::CampaignReads,
     /// Narration and provider-work leases, shared with the session loop's lifecycle hooks.
     pub leases: crate::leases::Leases,
     pub providers: Arc<dyn ProviderResolver>,
@@ -41,15 +42,15 @@ impl DispatchContext {
         bundled: Arc<BundledPackages>,
     ) -> Self {
         let leases = crate::leases::Leases::with_defaults(store.clone());
-        let campaign_loop = Arc::new(CampaignSessionLoop::new(
-            Arc::new(crate::owner_reads::OwnerReads::for_owner(store.clone(), owner_id.clone())),
-            leases.loop_hooks(),
-        ));
+        let owner = crate::owner_reads::OwnerReads::for_owner(store.clone(), owner_id.clone());
+        let reads = owner.reads.clone();
+        let campaign_loop = Arc::new(CampaignSessionLoop::new(Arc::new(owner), leases.loop_hooks()));
         Self {
             providers: Arc::new(crate::providers::OwnerProviders::new(&storage_root)),
             owner_id,
             storage_root,
             store,
+            reads,
             leases,
             campaign_loop,
             bundled,

@@ -39,6 +39,92 @@
    * @property {string} [testDetails]
    */
 
+  // A character's checks and saves, by what they check: a draft or file, or a character profile.
+  const CHARACTER_CHECKS = [
+    [
+      'check_participant_draft',
+      'check_participant_draft_file',
+      'publish_participant_artifact',
+      'publish_participant_artifact_file',
+    ],
+    ['check_character_profile_draft', 'publish_character_profile'],
+  ];
+  /**
+   * Whether a saved character check refused the draft (-1), passed it (1), or neither (0), and
+   * which kind of check it was.
+   * @param {ToolContent | null | undefined} content
+   * @returns {{ kind: number, outcome: number }}
+   */
+  function characterCheckOutcome(content) {
+    const toolName = String((content && content.tool_name) || '');
+    const kind = CHARACTER_CHECKS.findIndex((tools) => tools.includes(toolName));
+    const result = content && content.result && typeof content.result === 'object' ? content.result : content || {};
+    if (kind < 0) return { kind, outcome: 0 };
+    const status = String(result.status || (content && content.status) || '');
+    const failed = ['failed', 'error'].includes(status);
+    if (status === 'rejected' || (!failed && result.success === false)) return { kind, outcome: -1 };
+    const passed =
+      kind === 0 ? ['valid_draft', 'published'].includes(status) : result.valid === true || result.published === true;
+    return { kind, outcome: passed ? 1 : 0 };
+  }
+  /**
+   * The character draft a check names: the character's name (inside an inline draft, or as the
+   * owner reads it from a checked file) and the draft's file in the Builder workspace.
+   * @param {ToolContent | null | undefined} content
+   * @returns {{ name: string, path: string }}
+   */
+  function checkedDraft(content) {
+    let args = content && content.arguments;
+    if (typeof args === 'string') {
+      try {
+        args = JSON.parse(args);
+      } catch {
+        args = null;
+      }
+    }
+    const result = content && content.result && typeof content.result === 'object' ? content.result : {};
+    const first = (/** @type {unknown[]} */ values) =>
+      String(values.find((value) => typeof value === 'string' && value.trim()) || '').trim();
+    const participant = args && args.participant && typeof args.participant === 'object' ? args.participant : {};
+    return {
+      name: first([participant.name, result.character_name]).toLowerCase(),
+      path: first([args && args.path, result.draft_path])
+        .replace(/\\/g, '/')
+        .replace(/^(\.\/)+/, ''),
+    };
+  }
+  /**
+   * The places of refused character checks that a later check of the same kind passed for the same
+   * draft: the Builder has fixed what they asked for, so the chat hides them. A Builder chat makes
+   * several characters, so the draft is matched by its character's name when both checks name one,
+   * by its file otherwise; a refusal that names neither stays.
+   * @param {Array<ToolContent | null | undefined>} contents
+   * @returns {Set<number>}
+   */
+  function supersededCheckFailures(contents) {
+    /** @type {Set<number>} */
+    const superseded = new Set();
+    /** @type {Array<{ index: number, kind: number, name: string, path: string }>} */
+    let open = [];
+    const same = (/** @type {{ name: string, path: string }} */ a, /** @type {{ name: string, path: string }} */ b) =>
+      a.name && b.name ? a.name === b.name : Boolean(a.path && b.path && a.path === b.path);
+    contents.forEach((content, index) => {
+      const { kind, outcome } = characterCheckOutcome(content);
+      if (!outcome) return;
+      const draft = checkedDraft(content);
+      if (outcome < 0) {
+        if (draft.name || draft.path) open.push({ index, kind, ...draft });
+        return;
+      }
+      open = open.filter((refusal) => {
+        const fixed = refusal.kind === kind && same(refusal, draft);
+        if (fixed) superseded.add(refusal.index);
+        return !fixed;
+      });
+    });
+    return superseded;
+  }
+
   /**
    * @param {ToolContent | null | undefined} content
    * @returns {ResultPresentation | null}
@@ -231,7 +317,7 @@
         return {
           title: 'Character draft checked',
           summary: 'Draft is valid for the selected Ruleset',
-          detail: 'The computed starting values are ready for publication.',
+          detail: 'Its starting numbers are worked out, and it is ready to save.',
         };
       if (
         ['publish_participant_artifact', 'publish_participant_artifact_file'].includes(toolName) &&
@@ -1189,6 +1275,7 @@
     packageActivityLabel,
     resultCardGroupMember,
     rulesetCardMarkup,
+    supersededCheckFailures,
     toolResultMarkup,
     wireBuilderResultActions,
     wireResultCardActions,

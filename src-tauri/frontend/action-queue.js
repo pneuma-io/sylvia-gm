@@ -21,6 +21,7 @@
     renderRulesetPanels,
   } = window.SylviaGamePanels;
   const { weaponReloadPlan } = window.SylviaRigMotion;
+  const { tacticalBodyName } = lateBound('SylviaTacticalMap', ['tacticalBodyName']);
   // Defined in scripts that load after this one: looked up when called.
   const { campaignDisplayPending } = lateBound('SylviaSessionView', ['campaignDisplayPending']);
   const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
@@ -116,6 +117,7 @@
     const data = {
       queue: queueView(),
       busy: Boolean(lane?.pending || state.sequencePending || selectedSessionIsWorking() || campaignDisplayPending()),
+      note: droppedNote(),
     };
     surfaces.push({
       id: ACTION_QUEUE_PANEL_ID,
@@ -305,7 +307,24 @@
       ? offer
       : null;
   }
-  /** @param {Set<string>} [previousSteps] @param {{ queue: ActionQueue | null, busy: boolean } | null} [view] */
+  // What the last refused step stopped, for the selected session only.
+  function droppedNote() {
+    const note = state.queueDropNote;
+    return note && note.sessionId === state.activeSessionId ? note.text : '';
+  }
+  // A step that hands the turn back to Sylvia: the package marks its response automatic.
+  /** @param {QueueStep} step */
+  function stepEndsTurn(step) {
+    return step.response_policy === 'automatic' && step.source?.action_id === 'end-turn';
+  }
+  /** @param {QueueStep} step */
+  function droppedStepName(step) {
+    const spell = step.selection?.spell;
+    return typeof spell === 'string' && spell
+      ? `Cast ${spell.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}`
+      : step.label || 'an action';
+  }
+  /** @param {Set<string>} [previousSteps] @param {{ queue: ActionQueue | null, busy: boolean, note?: string } | null} [view] */
   function sequenceMarkup(previousSteps = new Set(), view = null) {
     if (
       state.activeSessionRole !== 'dm' ||
@@ -334,24 +353,94 @@
         : '';
     // A target's name from the map, else from the campaign's creatures (after a fight the map is
     // gone), else its id in words: a player never reads a raw id.
+    // A map body answers to its own id and to the actor it stands for, however the map names it.
+    const bodyNames = (/** @type {JsonRecord} */ entity) =>
+      [entity.id, entity.actor_ref, entity.participant_ref, entity.metadata?.participant_ref].filter(
+        (/** @type {unknown} */ key) => typeof key === 'string' && key,
+      );
     const targetLabel = (/** @type {string} */ id) => {
       const surfaces = state.panelProjection?.surfaces || [];
       const bodies = surfaces.flatMap((/** @type {PanelSurface} */ surface) =>
         Array.isArray(surface.data?.entities) ? surface.data.entities : [],
       );
-      const target = bodies.find(
-        (/** @type {JsonRecord} */ entity) => entity.id === id || entity.participant_ref === id,
-      );
+      const target = bodies.find((/** @type {JsonRecord} */ entity) => bodyNames(entity).includes(id));
       const recorded = surfaces
         .map((/** @type {PanelSurface} */ surface) => surface.data?.entities)
         .find(
           (/** @type {JsonRecord | undefined} */ entities) =>
             entities && !Array.isArray(entities) && typeof entities[id]?.name === 'string',
         )?.[id];
-      return target?.display?.label || target?.name || recorded?.name || panelIdentifierLabel(id);
+      const body = target ? tacticalBodyName(target) : '';
+      const named = body && body !== id && !/^participant-[0-9a-f]+$/i.test(body) ? body : '';
+      return named || target?.name || recorded?.name || panelIdentifierLabel(id);
+    };
+    // A pending step in the player's words: the spell it casts, or how far a move goes from where the
+    // character stands once the steps before it have run.
+    const mapSurface = (state.panelProjection?.surfaces || []).find((/** @type {PanelSurface} */ surface) =>
+      ['tactical_grid', 'coordinate_map'].includes(surface.renderer),
+    );
+    const unit = mapSurface?.data?.map?.grid?.unit === 'ft' ? ' ft' : '';
+    // A step names its actor by map id or by the actor the body stands for; either finds the token.
+    /** @type {Map<string, number[]>} */
+    const places = new Map(
+      (mapSurface?.data?.entities || [])
+        .filter((/** @type {JsonRecord} */ entity) => Array.isArray(entity.position))
+        .flatMap((/** @type {JsonRecord} */ entity) => bodyNames(entity).map((key) => [key, entity.position])),
+    );
+    const spellName = (/** @type {string} */ actor, /** @type {string} */ spell) =>
+      (mapSurface?.data?.entities || [])
+        .find((/** @type {JsonRecord} */ entity) => bodyNames(entity).includes(actor))
+        ?.castable_spells?.find((/** @type {JsonRecord} */ choice) => choice.spell === spell)?.label ||
+      spell.replace(/[_-]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    /** @type {Map<string, { title: string, reach: string }>} */
+    const words = new Map();
+    for (const step of steps) {
+      const selection = step.selection || {};
+      // The queue panel's view keeps the actor on the step, not in its selection.
+      const actor = selection.actor || step.actor;
+      const point = Array.isArray(selection.aim_point) ? selection.aim_point : null;
+      const from = places.get(actor);
+      const span =
+        step.status !== 'committed' && point && from
+          ? `${Math.round(Math.hypot(point[0] - from[0], point[1] - from[1]))}${unit}`
+          : '';
+      const moving = /^move(?:-|$)/.test(step.source?.action_id || '');
+      if (moving && point && step.status !== 'committed') places.set(actor, point);
+      words.set(step.step_id, {
+        title:
+          typeof selection.spell === 'string' && selection.spell
+            ? `Cast ${spellName(actor, selection.spell)}`
+            : moving && span
+              ? `${step.label} ${span}`
+              : step.label,
+        reach: span
+          ? moving || selection.target
+            ? ''
+            : `Aimed ${span} away`
+          : point
+            ? `Map point: ${JSON.stringify(point)}`
+            : '',
+      });
+    }
+    // Pending steps can trade places with a pending neighbour; what has run stays where it ran.
+    const pendingIds = steps.filter((step) => step.status === 'pending').map((step) => step.step_id);
+    const moveButton = (
+      /** @type {QueueStep} */ step,
+      /** @type {'up' | 'down'} */ way,
+      /** @type {string} */ title,
+    ) => {
+      const at = pendingIds.indexOf(step.step_id);
+      const edge =
+        way === 'up' ? at <= 0 || steps[steps.indexOf(step) - 1]?.status !== 'pending' : at === pendingIds.length - 1;
+      return (
+        `<button type="button" class="sequence-move" data-sequence-move="${way}" data-sequence-step-id="${escapeHtml(step.step_id)}" ` +
+        `aria-label="Move ${escapeHtml(title)} ${way === 'up' ? 'earlier' : 'later'}" title="${way === 'up' ? 'Run earlier' : 'Run later'}" ` +
+        `${busy || edge ? 'disabled' : ''}>${way === 'up' ? '↑' : '↓'}</button>`
+      );
     };
     const rows = steps
       .map((step, index) => {
+        const title = words.get(step.step_id)?.title || step.label;
         const status =
           step.status === 'committed'
             ? 'Committed'
@@ -363,8 +452,10 @@
         const detail = [
           multipleActors ? step.actor_name : null,
           step.selection?.target ? `Target: ${targetLabel(step.selection.target)}` : '',
-          step.selection?.destination ? `Destination: ${JSON.stringify(step.selection.destination)}` : '',
-          step.selection?.aim_point ? `Map point: ${JSON.stringify(step.selection.aim_point)}` : '',
+          step.selection?.destination && !step.selection?.aim_point
+            ? `Destination: ${JSON.stringify(step.selection.destination)}`
+            : '',
+          words.get(step.step_id)?.reach || '',
           ...(step.preview?.summary || [])
             .filter((/** @type {{ label?: string, value?: unknown }} */ row) => /cost|distance/i.test(row.label || ''))
             .map((/** @type {{ label?: string, value?: unknown }} */ row) => `${row.label}: ${row.value}`),
@@ -373,30 +464,64 @@
           .join(' · ');
         return `<li class="sequence-step sequence-${step.status}">
         <span class="sequence-number" aria-label="Step ${index + 1}: ${status}" data-sequence-step="${escapeHtml(step.step_id)}" ${previousSteps.has(step.step_id) ? '' : 'data-sequence-enter'}>${index + 1}</span>
-        <div class="sequence-card-copy"><div class="sequence-card-heading"><strong title="${escapeHtml(step.actor_name ? step.actor_name + ': ' + step.label : step.label)}">${escapeHtml(step.label)}</strong>${status === 'Pending' ? '' : `<span class="sequence-status">${status}</span>`}</div>
+        <div class="sequence-card-copy"><div class="sequence-card-heading"><strong title="${escapeHtml(step.actor_name ? step.actor_name + ': ' + title : title)}">${escapeHtml(title)}</strong>${status === 'Pending' ? '' : `<span class="sequence-status">${status}</span>`}</div>
           <small title="${escapeHtml(detail)}">${detail ? `<span class="sequence-detail">${escapeHtml(detail)}</span>` : status}</small></div>
-        ${step.status === 'pending' ? `<button type="button" class="sequence-remove" data-sequence-remove="${escapeHtml(step.step_id)}" aria-label="Remove ${escapeHtml(step.label)}" title="Remove pending action" ${busy ? 'disabled' : ''}>×</button>` : ''}
+        ${
+          step.status === 'pending'
+            ? `<span class="sequence-step-controls">${moveButton(step, 'up', title)}${moveButton(step, 'down', title)}` +
+              `<button type="button" class="sequence-remove" data-sequence-remove="${escapeHtml(step.step_id)}" aria-label="Remove ${escapeHtml(title)}" title="Remove pending action" ${busy ? 'disabled' : ''}>×</button></span>`
+            : ''
+        }
         ${explanation(stepReason(step), step.status === 'awaiting_choice' ? 'Resolve this choice to continue' : 'Review this action')}
       </li>`;
       })
       .join('');
+    // Actions queued on a fight's map can't run once that fight is over.
+    const surfaces = state.panelProjection?.surfaces || [];
+    const fightOn = surfaces.some(
+      (/** @type {PanelSurface} */ surface) =>
+        surface.renderer === 'encounter' && surface.data?.combat?.encounter_active === true,
+    );
+    const fightOver =
+      !fightOn &&
+      steps.some(
+        (step) =>
+          step.status === 'pending' &&
+          step.source?.kind === 'panel' &&
+          !surfaces.some(
+            (/** @type {PanelSurface} */ surface) =>
+              surface.id === step.source?.surface_id && !['tactical_grid', 'coordinate_map'].includes(surface.renderer),
+          ),
+      );
+    const clearable =
+      steps.some((step) => step.status === 'pending') &&
+      (fightOver || ['failed', 'paused', 'stale'].includes(queue?.status || ''));
     const canRun =
       (steps.some((step) => ['pending', 'executing'].includes(step.status)) &&
         ['ready', 'running'].includes(queue?.status)) ||
       Boolean(queueResponseAction());
+    const dropNote = view ? view.note || '' : droppedNote();
     return `<section class="action-sequence" aria-label="Queued actions" tabindex="-1" data-sequence-id="${escapeHtml(queue?.sequence_id || '')}">
-      <div class="sequence-heading"><span class="sequence-count" aria-label="${pending} queued actions">${pending}</span><span>queued</span>${
+      ${dropNote ? `<p class="sequence-dropped" role="status">${escapeHtml(dropNote)}</p>` : ''}
+      ${!steps.length ? '<p class="sequence-empty">Nothing queued. Choose an action on the map or a panel.</p>' : ''}
+      <div class="sequence-heading"${steps.length ? '' : ' hidden'}><span class="sequence-count" aria-label="${pending} queued actions">${pending}</span><span>queued</span>${
         steps.some((step) => step.status === 'executing')
           ? '<small class="sequence-note">Sending · waiting for Sylvia’s confirmation</small>'
           : steps.some((step) => step.status === 'pending') && queue?.status === 'ready'
-            ? '<small class="sequence-note">Not yet run · each pending intent is rechecked on Execute</small>'
+            ? '<small class="sequence-note">Not run yet. Sylvia checks each action again when you press Execute.</small>'
             : ''
       }</div>
+      ${fightOver ? '<p class="sequence-stale" role="status">The fight is over, so these queued actions can’t run.</p>' : ''}
       <ol class="sequence-cards" aria-label="Actions in execution order" ${rows ? 'tabindex="0"' : ''}>${rows}</ol>
       ${explanation(showQueueReason ? queueReason : '', queue?.status === 'paused' ? 'Resolve the decision to continue' : 'Review the stopped queue')}
       ${
         steps.some((step) => step.status === 'pending') && ['failed', 'paused', 'stale'].includes(queue?.status)
           ? `<button type="button" class="sequence-review btn btn-secondary btn-sm" data-sequence-reconfirm ${busy ? 'disabled' : ''}>Review remaining actions</button>`
+          : ''
+      }
+      ${
+        clearable
+          ? `<button type="button" class="sequence-clear btn btn-secondary btn-sm" data-sequence-clear ${busy ? 'disabled' : ''}>Clear queue</button>`
           : ''
       }
       <button type="button" class="sequence-execute btn btn-primary btn-sm" data-sequence-execute ${canRun ? 'data-sequence-run' : ''} ${busy || !canRun ? 'disabled' : ''}>Execute</button>
@@ -509,7 +634,7 @@
     return result;
   }
   /** @param {QueueContext} context @param {ActionQueue | null} queue @returns {Promise<ActionQueue | null>} */
-  async function executeQueuedActions(context, queue, { describeCommittedPrefix = false } = {}) {
+  async function executeQueuedActions(context, queue, { describeCommittedPrefix = false, endingTurn = false } = {}) {
     if (!queue?.steps.some((step) => ['pending', 'executing'].includes(step.status))) return queue;
     if (!['ready', 'running'].includes(queue.status))
       throw new Error('Review the stopped sequence and resolve its saved decision before executing.');
@@ -528,6 +653,46 @@
     refreshQueuePresentation();
     await refreshSelectedCampaign();
     context.check();
+    // A refused step never blocks the turn: it and every unrun step after it leave the queue with one
+    // note, and an End turn among them still ends the turn. An uncertain send or a choice keeps its steps.
+    const dropped =
+      result.status === 'failed' && !result.steps.some((step) => ['executing', 'awaiting_choice'].includes(step.status))
+        ? result.steps.filter((step) => step.status !== 'committed')
+        : [];
+    /** @type {ActionQueue} */
+    let shown = result;
+    if (dropped.length) {
+      const [refused, ...after] = dropped;
+      // An End turn the rules refused itself is not tried again.
+      const endTurn = endingTurn ? null : after.find(stepEndsTurn);
+      const others = after.filter((step) => step !== endTurn).map(droppedStepName);
+      const reason = panelPlayerReason(refused.error || result.error) || 'The rules refused it.';
+      const earlier = endingTurn && state.queueDropNote ? `${state.queueDropNote.text} ` : '';
+      state.queueDropNote = {
+        sessionId: context.sessionId,
+        text:
+          `${earlier}Not done: ${droppedStepName(refused)}. ${/[.!?]$/.test(reason) ? reason : `${reason}.`}` +
+          (others.length ? ` Also not done: ${others.join(', ')}.` : ''),
+      };
+      shown = await composeQueuedActions(
+        context,
+        result,
+        intendedSteps(result).filter((step) => !dropped.some((item) => item.step_id === step.step_id)),
+      );
+      if (endTurn) {
+        const base = automaticQueueCommitted(shown) ? null : shown;
+        const ending = await composeQueuedActions(context, base, [
+          ...intendedSteps(base),
+          { step_id: `end-turn-${crypto.randomUUID()}`, source: endTurn.source, selection: endTurn.selection },
+        ]);
+        const finished = await executeQueuedActions(context, ending, { describeCommittedPrefix, endingTurn: true });
+        if (finished?.steps.at(-1)?.status === 'committed' && state.queueDropNote?.sessionId === context.sessionId) {
+          state.queueDropNote.text += ' Your turn still ends.';
+          refreshQueuePresentation();
+        }
+        return finished;
+      }
+    }
     // A turn boundary can pause the native executor after its final requested step.
     // A reaction, failed step or uncertain send must keep the suffix pending.
     const complete =
@@ -555,7 +720,7 @@
         },
       });
     }
-    return result;
+    return shown;
   }
   /** @param {{ operation_id: string, source: unknown, selection: unknown }} command */
   async function appendQueuedAction(command, { flush = false, current = () => true } = {}) {
@@ -564,6 +729,7 @@
       context,
       async () => {
         let queue = await readQueuedActions(context);
+        if (state.queueDropNote?.sessionId === context.sessionId) state.queueDropNote = null;
         // A detached RPC timeout does not prove failure. Its stable operation identifies the intention.
         if (!queue?.steps.some((step) => step.step_id === command.operation_id)) {
           if (queue?.status === 'completed' || automaticQueueCommitted(queue)) queue = null;
@@ -655,6 +821,25 @@
     if (operation === 'execute') return flushQueuedActions(options);
     return editQueuedActions((steps, queue) => {
       if (operation === 'review') return steps;
+      if (operation === 'move-up' || operation === 'move-down') {
+        const pending = new Set(
+          (queue?.steps || []).filter((step) => step.status === 'pending').map((step) => step.step_id),
+        );
+        const at = steps.findIndex((step) => step.step_id === stepId);
+        const other = operation === 'move-up' ? at - 1 : at + 1;
+        if (at < 0 || !pending.has(stepId) || !pending.has(steps[other]?.step_id))
+          throw new Error('Only a pending queued action can move past another pending action.');
+        const moved = [...steps];
+        [moved[at], moved[other]] = [moved[other], moved[at]];
+        return moved;
+      }
+      if (operation === 'clear') {
+        const pending = new Set(
+          (queue?.steps || []).filter((step) => step.status === 'pending').map((step) => step.step_id),
+        );
+        if (!pending.size) throw new Error('Nothing queued is waiting to run.');
+        return steps.filter((step) => !pending.has(step.step_id));
+      }
       if (operation !== 'remove' || !queue?.steps.some((step) => step.step_id === stepId && step.status === 'pending'))
         throw new Error('Only a pending queued action can be removed.');
       return steps.filter((step) => step.step_id !== stepId);
@@ -688,7 +873,7 @@
             sequence_id: expected.sequence_id,
             expected_version: expected.version,
             ...(operation === 'execute' ? { response_action_id: responseActionId } : {}),
-            ...(operation === 'remove' ? { step_id: stepId } : {}),
+            ...(['remove', 'move-up', 'move-down'].includes(operation) ? { step_id: stepId } : {}),
           });
         } else await queueOperation(operation, stepId, { current, expected, responseActionId });
       } catch (error) {
@@ -698,7 +883,16 @@
     container
       .querySelectorAll('[data-sequence-remove]')
       .forEach((button) => button.addEventListener('click', () => void run('remove', button.dataset.sequenceRemove)));
+    container
+      .querySelectorAll('[data-sequence-move]')
+      .forEach((button) =>
+        button.addEventListener(
+          'click',
+          () => void run(`move-${button.dataset.sequenceMove}`, button.dataset.sequenceStepId),
+        ),
+      );
     container.querySelector('[data-sequence-reconfirm]')?.addEventListener('click', () => void run('review'));
+    container.querySelector('[data-sequence-clear]')?.addEventListener('click', () => void run('clear'));
     container.querySelector('[data-sequence-run]')?.addEventListener('click', () => void run('execute'));
   }
 

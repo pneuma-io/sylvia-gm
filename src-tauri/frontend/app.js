@@ -105,7 +105,7 @@ const SylviaGMFrontend = (() => {
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
   const { followStoryLatest, openCampaign } = window.SylviaSessionView;
   const { toolResultMarkup } = window.SylviaResultCards;
-  const { groupedAgentActivity, renderPlayerProjection, withActMarkers, withCampaignEnding } =
+  const { groupedAgentActivity, renderPlayerProjection, withActMarkers, withCampaignEnding, withLevelUpCards } =
     window.SylviaSessionRender;
   const {
     adaptSelectedCharacterProfile,
@@ -122,6 +122,7 @@ const SylviaGMFrontend = (() => {
     reselectCampaignParty,
     resolveCampaignCreationOptions,
     retreatConstructionInterview,
+    returnToCampaignSetup,
     saveReusableCampaignPlan,
     showConstructionPanel,
     startCreationSubflow,
@@ -782,6 +783,9 @@ const SylviaGMFrontend = (() => {
     $('open-campaign-setup-btn').addEventListener('click', () => {
       void showConstructionPanel();
     });
+    $('back-to-campaign-setup-btn').addEventListener('click', () => {
+      void returnToCampaignSetup();
+    });
     $('construction-template').addEventListener('change', updateConstructionMode);
     $('construction-reselect-party-btn').addEventListener('click', reselectCampaignParty);
     $('delete-reusable-plan-btn').addEventListener('click', () => {
@@ -1098,6 +1102,7 @@ const SylviaGMFrontend = (() => {
     groupedAgentActivity,
     withActMarkers,
     withCampaignEnding,
+    withLevelUpCards,
     renderNarrationMarkdown,
     renderResponseBlocks,
     narrationProjectionIdentity,

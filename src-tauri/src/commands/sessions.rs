@@ -148,6 +148,7 @@ pub async fn submit_session_input(
     redirect_interruption_id: Option<String>,
     discard_interruption: Option<bool>,
     campaign_ending_choice: Option<Value>,
+    level_up_choice: Option<Value>,
     builder_question_answers: Option<Value>,
 ) -> Result<Value, String> {
     owner_call_async(
@@ -167,6 +168,7 @@ pub async fn submit_session_input(
             "redirect_interruption_id": redirect_interruption_id,
             "discard_interruption": discard_interruption.unwrap_or(false),
             "campaign_ending_choice": campaign_ending_choice,
+            "level_up_choice": level_up_choice,
             "builder_question_answers": builder_question_answers,
         }),
     )
@@ -387,6 +389,7 @@ pub async fn start_dm_session(
     campaign_id: String,
     session_id: String,
     turn_id: String,
+    level_up_choice: Option<Value>,
 ) -> Result<Value, String> {
     owner_call_async(
         window.clone(),
@@ -395,6 +398,7 @@ pub async fn start_dm_session(
             "campaign_id": campaign_id,
             "session_id": session_id,
             "turn_id": turn_id,
+            "level_up_choice": level_up_choice,
         }),
     )
     .await
