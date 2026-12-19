@@ -2582,7 +2582,13 @@
     const footerActions = Array.isArray(surface.actions)
       ? surface.actions.filter(
           (action) =>
-            (!['party', 'unit_list', 'inventory'].includes(surface.renderer) || !actionBindsActor(action)) &&
+            // A character sheet offers its own actor, party and message actions as feature tiles.
+            (!['party', 'unit_list', 'inventory'].includes(surface.renderer) ||
+              !(
+                actionBindsActor(action) ||
+                messageAction(action) ||
+                Object.values(action.bindings || {}).includes('party')
+              )) &&
             !(
               mapShown &&
               ['party', 'unit_list', 'encounter'].includes(surface.renderer) &&
