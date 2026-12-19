@@ -84,6 +84,12 @@ pub fn context_contract_update_message() -> JsonMap {
     ))
 }
 
+/// Beside the level-up choices a player made on the card before the start: what they are to the
+/// GM, the answers its preparation would otherwise ask the player for.
+pub(crate) const STARTING_LEVEL_CHOICES_NOTE: &str = "The player chose these on the level-up card before \
+the start. They answer that level-up's required choices: apply exactly these, and don't ask the \
+player for them again.";
+
 /// The one-time opening task, with the footing last.
 pub fn campaign_opening_task_message(opening_footing: &Json) -> JsonMap {
     system(format!("{}{}", text("opening_task_prefix"), json::dumps(opening_footing, Dump::CANONICAL)))
