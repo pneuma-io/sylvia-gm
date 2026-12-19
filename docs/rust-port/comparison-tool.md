@@ -112,6 +112,14 @@ A session is a JSON file in `crates/sylvia-compare/sessions`:
 - `{"relaunch": true}` starts the owner again on the same data folder, for reopen. It must
   follow a `shutdown` step. The step records the previous launch's exit code and the new
   launch's ready message; the database and files are dumped once, after the last launch.
+- `"retry_while": ["<error code>", ...]` (per step, foreground owner requests only) sends the
+  request again, every 100 ms until `timeout_s` has passed, while it is refused with one of those
+  codes. Only the last reply is recorded; a step still refused that way when `timeout_s` runs
+  out fails the recording, so the retried refusal is never recorded. Use it only for a step
+  that must wait until work the owner runs after an earlier reply has finished, and whose
+  reference reply is a different refusal, so every machine records the same answer. Its one
+  use: `campaign-sequels` step 46 waits out `campaign_work_in_progress` after the ending turn,
+  then records `stale_revision`.
 - `timeout_s` (per step, default 300) and `ready_timeout_s` (default 600) bound the waits.
 - `record_stderr` (session): the owner's stderr goes to a file in the work folder instead of the
   terminal, and its lines are recorded as the recording's `stderr` (`startup-failure` checks the fixed

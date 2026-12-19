@@ -640,6 +640,7 @@
     },
     {
       "method": "append_campaign_sequel",
+      "retry_while": ["campaign_work_in_progress"],
       "params": {
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
