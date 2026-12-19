@@ -220,7 +220,7 @@ explains the checks, the comparison sessions and the extra speech-runtime checks
 For a focused check while working, run the tests of one crate, for example
 `cargo test -p sylvia-owner`.
 
-The Python reference the Rust port was compared with left the repository during development of 0.5.0; tag
+The Python reference the Rust port was compared with left the repository during development of 0.4.2; tag
 `v0.4.1` keeps it. Its recorded behaviour stays as the comparison sessions and test vectors.
 
 ## Documentation

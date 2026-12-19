@@ -1,7 +1,7 @@
 # The Rust release build
 
 How main builds, checks and stages a Sylvia GM release now that the Rust owner and desktop host
-ship (from 0.5.0). Nothing Python ships, and nothing below needs Python: the maintainer tools are
+ship (from 0.4.2). Nothing Python ships, and nothing below needs Python: the maintainer tools are
 the `xtask` crate, run as `cargo xtask <command>` ([xtask/README.md](../../xtask/README.md) has
 the whole flow).
 
@@ -63,7 +63,7 @@ Stamped in `Cargo.toml` (`[workspace.package]`), `Cargo.lock` (the workspace cra
 `User-Agent` read `CARGO_PKG_VERSION`. The channel is `RELEASE_CHANNEL` in `src-tauri/src/lib.rs`
 and `crates/sylvia-owner/src/desktop_update/manifest.rs`. `cargo xtask check-release source`
 refuses a release whose stamps disagree. The Python reference the port was recorded from is 0.4.1
-(tag `v0.4.1`); it left main during development of 0.5.0.
+(tag `v0.4.1`); it left main during development of 0.4.2.
 
 ## Notices
 
