@@ -11,6 +11,7 @@
 use crate::player_actions::{parse_player_controls, PlayerControls};
 use crate::result_card_admission::{validate_activity_label, validate_result_card_declaration};
 use std::collections::HashSet;
+use std::sync::{Mutex, OnceLock, PoisonError};
 use sylvia_base::yaml::{self, Data, Keys, Options};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::content::{validate_content_shape, ContentShapeError};
@@ -550,8 +551,47 @@ fn shape_error(message: &str, error: ContentShapeError) -> PackageRuntimeFailure
 
 // ── The whole check ────────────────────────────────────────────────────────────────────────
 
-/// The execution load (`authoring=False`) skips the content schema and the authoring shape checks.
+/// Package runtimes the build validated in full, by the SHA-256 of their bytes. The owner adds
+/// the bundled SRD's runtime when the bundled archive hashes to the pin that the build's full
+/// validation wrote (`sylvia_owner::preinstall`). An execution parse of exactly those bytes skips
+/// the acceptance checks; an authoring parse, and any other bytes, are checked in full.
+fn validated_runtimes() -> &'static Mutex<HashSet<String>> {
+    static VALIDATED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    VALIDATED.get_or_init(Mutex::default)
+}
+
+/// Trusts these exact runtime bytes as validated in full by the build ([`validated_runtimes`]).
+pub fn trust_validated_runtime(runtime_bytes: &[u8]) {
+    let digest = sylvia_base::hash::sha256_hex(runtime_bytes);
+    validated_runtimes().lock().unwrap_or_else(PoisonError::into_inner).insert(digest);
+}
+
+/// Whether these exact bytes are a runtime the build validated in full.
+fn validated_in_full(runtime_bytes: &[u8]) -> bool {
+    let validated = || validated_runtimes().lock().unwrap_or_else(PoisonError::into_inner);
+    if validated().is_empty() {
+        return false;
+    }
+    let digest = sylvia_base::hash::sha256_hex(runtime_bytes);
+    validated().contains(&digest)
+}
+
+/// The execution load (`authoring=False`) skips the content schema and the authoring shape checks,
+/// and the acceptance checks too for bytes the build validated in full ([`validated_runtimes`]).
 fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outcome<RuntimeTables> {
+    let accept = authoring || !validated_in_full(runtime_bytes);
+    load_runtime_with(package_id, runtime_bytes, authoring, accept)
+}
+
+/// [`load_runtime`], with `accept` saying whether to run the acceptance checks: the configuration
+/// schema, the executable layer's validation, the trigger links and the static call graph. They
+/// only accept or refuse; none changes what the load returns.
+fn load_runtime_with(
+    package_id: &str,
+    runtime_bytes: &[u8],
+    authoring: bool,
+    accept: bool,
+) -> Outcome<RuntimeTables> {
     if runtime_bytes.len() > PACKAGE_RUNTIME_BYTE_LIMIT {
         return reject("Package runtime exceeds the byte limit");
     }
@@ -611,13 +651,17 @@ fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outc
     if resolved_data.get_str("meta").is_some() {
         return reject("Package runtime repeats manifest-owned identity metadata");
     }
-    match check_ruleset_file(&json_of(&resolved_data)) {
-        Ok(()) => {}
-        Err(ModelRefusal::Invalid) => return reject("Package runtime configuration schema is invalid"),
-        Err(ModelRefusal::CrossReference) => return reject("Package runtime cross-references are invalid"),
-    }
-    if !validate_ruleset_data(&resolved_data)?.is_empty() {
-        return reject("Package runtime executable layer is invalid");
+    if accept {
+        match check_ruleset_file(&json_of(&resolved_data)) {
+            Ok(()) => {}
+            Err(ModelRefusal::Invalid) => return reject("Package runtime configuration schema is invalid"),
+            Err(ModelRefusal::CrossReference) => {
+                return reject("Package runtime cross-references are invalid")
+            }
+        }
+        if !validate_ruleset_data(&resolved_data)?.is_empty() {
+            return reject("Package runtime executable layer is invalid");
+        }
     }
     let runtime = match load_runtime_tables(&resolved) {
         Ok(runtime) => runtime,
@@ -628,8 +672,10 @@ fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outc
         }
         Err(error) => return Err(error.into()),
     };
-    validate_trigger_links(&runtime)?;
-    validate_static_call_graph(&runtime)?;
+    if accept {
+        validate_trigger_links(&runtime)?;
+        validate_static_call_graph(&runtime)?;
+    }
     Ok(runtime)
 }
 
@@ -824,7 +870,7 @@ fn cached_parse_with(
     warmup: Option<Option<std::sync::Arc<dyn WarmupPriority>>>,
     load: impl FnOnce() -> Outcome<RuntimeTables>,
 ) -> Outcome<std::sync::Arc<RuntimeTables>> {
-    use std::sync::{Arc, PoisonError};
+    use std::sync::Arc;
     let background = warmup.is_some();
     let raise = warmup.flatten();
     let (flights, finished) = in_flight();
@@ -1248,6 +1294,148 @@ pub use crate::package_mechanic::{
     materialize_package_mechanic, materialize_player_action_checker, materialize_player_action_previewer,
     MechanicFailure, PackageMechanic, PlayerActionChecker, PlayerActionPreviewer,
 };
+
+#[cfg(test)]
+mod trust_tests {
+    use super::*;
+    use crate::bundled_packages::{BundledPackages, BundledSources};
+
+    const SRD: &str = "sylvia.srd-lite.bg3";
+
+    /// The bundled SRD's runtime, as the bundled archive holds it.
+    fn bundled_srd_runtime() -> Vec<u8> {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+        let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+        let archive = bundled.bundled_srd_archive().unwrap();
+        let admitted = sylvia_domain::package_archive::admit_package_archive(&archive).unwrap();
+        let index = admitted.manifests.iter().position(|manifest| manifest.package_id == SRD).unwrap();
+        let runtime = admitted
+            .files
+            .iter()
+            .find(|file| file.manifest == index && file.file.path() == PACKAGE_RUNTIME_PATH)
+            .unwrap();
+        admitted.read_file(runtime).unwrap()
+    }
+
+    /// `bytes` with one byte changed: the last letter of the first static call to `tool`, so the
+    /// call names a tool that doesn't exist.
+    fn one_byte_edit(bytes: &[u8], tool: &str) -> Vec<u8> {
+        let call = format!("call: {tool}\n").into_bytes();
+        let at = bytes
+            .windows(call.len())
+            .position(|window| window == call.as_slice())
+            .expect("the call is there");
+        let mut edited = bytes.to_vec();
+        let last = at + call.len() - 2;
+        edited[last] = if edited[last] == b'z' { b'y' } else { b'z' };
+        edited
+    }
+
+    /// The static call graph: each tool's and procedure's call targets, sorted.
+    fn call_graph(runtime: &RuntimeTables) -> Vec<(Data, Vec<String>)> {
+        let mut graph = Vec::new();
+        for (name, tool) in &runtime.tools {
+            let mut targets = all_names(call_names, &tool.effects).unwrap();
+            targets.sort();
+            graph.push((name.clone(), targets));
+        }
+        for (name, procedure) in &runtime.procedures {
+            let mut targets = all_names(call_names, &procedure.steps).unwrap();
+            targets.sort();
+            graph.push((name.clone(), targets));
+        }
+        graph
+    }
+
+    fn refusal(outcome: Outcome<RuntimeTables>) -> String {
+        match outcome {
+            Err(PackageRuntimeFailure::Rejected(error)) => error.message,
+            Err(other) => panic!("another failure: {other:?}"),
+            Ok(_) => panic!("accepted"),
+        }
+    }
+
+    /// A one-tool runtime for `package_id` whose tool calls `bow`, a tool it doesn't have.
+    fn calls_a_missing_tool(package_id: &str) -> Vec<u8> {
+        format!(
+            "sylvia_gm_runtime:
+  format: 1
+  state_namespace: {package_id}
+tools:
+  wave:
+    description: Wave.
+    parameters: []
+    effects:
+    - call: bow
+"
+        )
+        .into_bytes()
+    }
+
+    /// The four acceptance checks only accept or refuse: the bundled runtime loads to the same
+    /// tables and call graph with them and without them, and through the trust.
+    #[test]
+    fn the_bundled_runtime_loads_the_same_trusted_and_in_full() {
+        let bytes = bundled_srd_runtime();
+        let full = load_runtime_with(SRD, &bytes, false, true).expect("the bundled runtime is valid");
+        let unchecked = load_runtime_with(SRD, &bytes, false, false).unwrap();
+        assert!(unchecked == full, "the checks changed the tables");
+        assert_eq!(call_graph(&unchecked), call_graph(&full));
+        assert!(!call_graph(&full).iter().all(|(_, targets)| targets.is_empty()), "no static calls");
+        trust_validated_runtime(&bytes);
+        assert!(validated_in_full(&bytes));
+        let trusted = load_runtime(SRD, &bytes, false).unwrap();
+        assert!(trusted == full, "the trusted load differs");
+        assert_eq!(call_graph(&trusted), call_graph(&full));
+    }
+
+    /// The trust covers the exact bytes: a one-byte edit of the trusted runtime, at the same
+    /// version and length, is checked in full and refused.
+    #[test]
+    fn a_one_byte_edit_of_the_trusted_runtime_is_checked_in_full() {
+        let bytes = bundled_srd_runtime();
+        trust_validated_runtime(&bytes);
+        let edited = one_byte_edit(&bytes, "qualify_srd_lite_shared_movement_body");
+        assert_eq!(edited.len(), bytes.len());
+        assert!(!validated_in_full(&edited));
+        // The edit loads when the checks are skipped, so the refusal is theirs.
+        assert!(load_runtime_with(SRD, &edited, false, false).is_ok());
+        let refused = refusal(load_runtime(SRD, &edited, false));
+        assert!(refused.starts_with("Package runtime"), "{refused}");
+        assert_eq!(refusal(load_runtime(SRD, &edited, true)), refused);
+    }
+
+    /// An authoring load is checked in full even of trusted bytes.
+    #[test]
+    fn an_authoring_load_of_trusted_bytes_is_checked_in_full() {
+        // Trusts a runtime that fails the checks, as a wrong trust would.
+        let edited = one_byte_edit(&bundled_srd_runtime(), "qualify_srd_tsunami_swim_segment");
+        trust_validated_runtime(&edited);
+        assert!(
+            load_runtime(SRD, &edited, false).is_ok(),
+            "an execution load of trusted bytes skips the checks"
+        );
+        let refused = refusal(load_runtime(SRD, &edited, true));
+        assert!(refused.starts_with("Package runtime"), "{refused}");
+    }
+
+    /// Another package's runtime is checked in full while the bundled SRD's is trusted, and the
+    /// SRD's trusted bytes don't load as another package's.
+    #[test]
+    fn another_package_is_checked_in_full() {
+        trust_validated_runtime(&bundled_srd_runtime());
+        let package = "test.trust.other";
+        let bytes = calls_a_missing_tool(package);
+        assert!(!validated_in_full(&bytes));
+        assert!(load_runtime_with(package, &bytes, false, false).is_ok());
+        let refused = refusal(load_runtime(package, &bytes, false));
+        assert!(refused.starts_with("Package runtime"), "{refused}");
+        assert_eq!(
+            refusal(load_runtime("test.trust.other", &bundled_srd_runtime(), false)),
+            "Package runtime contract does not match its manifest"
+        );
+    }
+}
 
 #[cfg(test)]
 mod parse_cache_tests {

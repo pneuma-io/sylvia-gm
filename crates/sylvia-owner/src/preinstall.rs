@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 use std::time::{Duration, Instant};
 use sylvia_app::bundled_packages::{BundledPackages, BUNDLED_RIICHI_PACKAGES};
 use sylvia_app::package_library::{install_package_archive, validate_admitted_package_runtimes};
+use sylvia_app::package_runtime::{trust_validated_runtime, PACKAGE_RUNTIME_PATH};
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::PackageCandidate;
 use sylvia_store::{AuthorityStore, StoreResult};
@@ -140,6 +141,37 @@ pub fn preinstall_bundled_srd_with(
     store.stage_package_archive(&admitted, &install_id)?;
     store.publish_package_archive(&admitted, &install_id)?;
     Ok(Some(SrdInstall { validation, validating }))
+}
+
+/// Trusts the bundled SRD's runtime bytes for execution parses
+/// (`sylvia_app::package_runtime::trust_validated_runtime`) when the bundled archive hashes to
+/// `pin`: the archive `cargo xtask srd-lite record` ran through the full validation before
+/// writing the pin, which `srd-lite record --check` and `srd-lite check` hold to the sources. A
+/// parse of exactly those bytes then skips the acceptance checks. Without a pin, with an archive
+/// that doesn't hash to it, or on any error building or reading the archive, nothing is trusted
+/// and every parse is checked in full. Returns whether the runtime is trusted.
+pub fn trust_pinned_srd_runtime(bundled: &BundledPackages, pin: Option<&SrdPin>) -> bool {
+    let Some(runtime) = pinned_srd_runtime(bundled, pin) else { return false };
+    trust_validated_runtime(&runtime);
+    true
+}
+
+/// The bundled SRD's runtime bytes, read from the bundled archive, when that archive hashes to
+/// `pin`. `None` without a pin, for an archive that doesn't hash to it, and on any error.
+pub fn pinned_srd_runtime(bundled: &BundledPackages, pin: Option<&SrdPin>) -> Option<Vec<u8>> {
+    let pin = pin?;
+    let version = bundled.bundled_srd_version().ok()?;
+    let archive = bundled.bundled_srd_archive().ok()?;
+    if *pin != SrdPin::of(&version, &archive) {
+        return None;
+    }
+    let admitted = admit_package_archive(&archive).ok()?;
+    let index = admitted.manifests.iter().position(|manifest| manifest.package_id == SRD_PACKAGE_ID)?;
+    let runtime = admitted
+        .files
+        .iter()
+        .find(|file| file.manifest == index && file.file.path() == PACKAGE_RUNTIME_PATH)?;
+    admitted.read_file(runtime).ok()
 }
 
 /// Adds the shipped Riichi closure once, unless one candidate already holds every package of it

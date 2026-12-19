@@ -18,9 +18,10 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::runtime_warmup::{read_runtime, runtimes_to_warm};
 use sylvia_owner::preinstall::{
-    preinstall_bundled, preinstall_bundled_riichi, preinstall_bundled_srd_with, SrdPin, SrdValidation,
-    SRD_PACKAGE_ID,
+    pinned_srd_runtime, preinstall_bundled, preinstall_bundled_riichi, preinstall_bundled_srd_with,
+    trust_pinned_srd_runtime, SrdPin, SrdValidation, SRD_PACKAGE_ID,
 };
 use sylvia_store::AuthorityStore;
 
@@ -306,4 +307,52 @@ fn the_built_owner_starts_a_new_profile_pinned_and_stores_the_full_result() {
     for folder in [reference, root] {
         std::fs::remove_dir_all(folder).unwrap();
     }
+}
+
+/// The runtime bytes the owner trusts for execution parses (`trust_pinned_srd_runtime`) are the
+/// installed SRD's runtime, byte for byte, as the warm-up and the first tool read take them from
+/// the store: so the parse that skips the acceptance checks is a parse of exactly the bytes the
+/// build validated in full.
+#[test]
+fn the_pinned_runtime_is_the_installed_runtime() {
+    let bundled = bundled();
+    let pin = SrdPin::of(&bundled.bundled_srd_version().unwrap(), &bundled.bundled_srd_archive().unwrap());
+    let pinned = pinned_srd_runtime(&bundled, Some(&pin)).expect("the archive matches its own pin");
+    let folder = scratch("pinned-runtime");
+    let mut store =
+        AuthorityStore::open_for_application_owner(&folder.join("authority.sqlite3"), None).unwrap();
+    store.prepare_new_campaign_storage().unwrap();
+    preinstall_bundled_srd_with(&mut store, &bundled, Some(&pin)).unwrap();
+    let packages = runtimes_to_warm(&store, &bundled).unwrap();
+    let srd: Vec<_> = packages.iter().filter(|package| package.0 == SRD_PACKAGE_ID).collect();
+    assert_eq!(srd.len(), 1, "{packages:?}");
+    let installed = read_runtime(&store, srd[0]).unwrap().expect("the SRD has a runtime");
+    assert!(*installed == pinned, "the installed runtime differs from the pinned archive's");
+    drop(store);
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+/// Nothing is trusted without the pin, for a pin of other bytes or another version, or when the
+/// bundled archive can't be built: every parse is then checked in full.
+#[test]
+fn only_the_matching_pin_trusts_the_runtime() {
+    let bundled = bundled();
+    let pin = SrdPin::of(&bundled.bundled_srd_version().unwrap(), &bundled.bundled_srd_archive().unwrap());
+    assert!(pinned_srd_runtime(&bundled, None).is_none());
+    assert!(!trust_pinned_srd_runtime(&bundled, None));
+    let stale = SrdPin { archive_sha256: "0".repeat(64), ..pin.clone() };
+    assert!(pinned_srd_runtime(&bundled, Some(&stale)).is_none());
+    assert!(!trust_pinned_srd_runtime(&bundled, Some(&stale)));
+    let other_version = SrdPin { version: format!("{}-other", pin.version), ..pin.clone() };
+    assert!(pinned_srd_runtime(&bundled, Some(&other_version)).is_none());
+    let other_package = SrdPin { package_id: "sylvia.other".into(), ..pin.clone() };
+    assert!(pinned_srd_runtime(&bundled, Some(&other_package)).is_none());
+    // An archive that can't be built: no sources.
+    let empty = scratch("no-sources");
+    let missing = BundledPackages::new(BundledSources::from_repository_root(&empty));
+    assert!(pinned_srd_runtime(&missing, Some(&pin)).is_none());
+    assert!(!trust_pinned_srd_runtime(&missing, Some(&pin)));
+    std::fs::remove_dir_all(empty).unwrap();
+    // The matching pin trusts the runtime.
+    assert!(trust_pinned_srd_runtime(&bundled, Some(&pin)));
 }
