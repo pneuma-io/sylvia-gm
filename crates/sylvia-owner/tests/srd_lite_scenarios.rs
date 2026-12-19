@@ -1836,9 +1836,9 @@ fn a_characters_medicine_modifier_is_measured_from_the_character() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// E3, no value: a level 2 bard may have Expertise in Medicine, which the character doesn't
-/// record, so nothing is measured and the GM's +7 stands: 3 + 7 stabilizes the cleric. Measured
-/// from her Wisdom (+1) the check would fail.
+/// E3, no value: a level 2 bard has Expertise that isn't recorded yet and may include Medicine,
+/// so nothing is measured and the GM's +7 stands: 3 + 7 stabilizes the cleric. Measured from her
+/// Wisdom (+1) the check would fail.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_medicine_modifier_expertise_could_change_is_left_to_the_gm() {
@@ -2139,6 +2139,106 @@ fn a_level_two_bard_adds_half_proficiency_to_an_untrained_skill() {
                 {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details"], "equals": [
                     {"label": "D20 results", "value": [10], "emphasis": false},
                     {"label": "Ability modifier", "value": -1, "emphasis": false}]}
+            ]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A skill check `skill` (`ability`) by `actor`, DC 10.
+fn skill_check(actor: &str, ability: &str, skill: &str) -> J {
+    tool(
+        "d20_test",
+        json!({"actor": actor, "actor_state": actor, "kind": "ability_check", "ability": ability,
+                            "skill": skill, "target_number": 10, "circumstantial_modifier": 0,
+                            "advantage": false, "disadvantage": false}),
+    )
+}
+
+fn record_expertise(character: &str, skills: J) -> J {
+    tool(
+        "record_srd_expertise",
+        json!({"character": character, "character_state": character, "skills": skills}),
+    )
+}
+
+/// Expertise. The starter rogue's two Expertise skills are recorded once; their Stealth check then
+/// adds double their Proficiency Bonus (+4), and the card says why. A wrong count and a second
+/// recording are refused, each naming what to do.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_rogue_with_recorded_expertise_doubles_their_stealth() {
+    let (rogue, state) = starter("rogue", "pip");
+    let result = play(json!({
+        "id": "rogue-expertise", "description": "The starter rogue's Expertise is recorded and doubles Stealth.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"pip": state}}],
+        "participants": [rogue], "rolls": [d20(10)],
+        "steps": [
+            step("(OOC: Pip's Expertise is Stealth and Perception.)", vec![
+                record_expertise("pip", json!(["stealth"])),
+                record_expertise("pip", json!(["stealth", "perception"])),
+            ], json!([
+                {"subject": "tool_results", "path": [0, "result", "reason"], "equals":
+                 "This character's class levels grant Expertise in 2 skills. Give exactly that many, chosen from: \
+                  Sleight of Hand, Stealth, Acrobatics, Investigation, Perception, Persuasion, History, Insight, \
+                  Survival, Deception."},
+                committed(1),
+                card_summary(1, json!([
+                    {"label": "Character", "value": "Pip Venn", "emphasis": false},
+                    {"label": "Expertise", "value": "Stealth, Perception", "emphasis": false}])),
+                {"subject": "state", "path": [ENTITIES, "pip", "expertise_skills"], "equals": ["stealth", "perception"]}
+            ])),
+            step("I slip past the guard.", vec![skill_check("pip", "dexterity", "stealth")], json!([
+                committed(0),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "D20 results", "value": [10], "emphasis": false},
+                    {"label": "Ability modifier", "value": 3, "emphasis": false},
+                    {"label": "Proficiency modifier", "value": 4, "emphasis": false},
+                    {"label": "Proficiency from", "value": "Expertise (double)", "emphasis": false}]}
+            ])),
+            step("(OOC: Make it Stealth and Acrobatics instead.)", vec![
+                record_expertise("pip", json!(["stealth", "acrobatics"]))
+            ], json!([
+                {"subject": "tool_results", "path": [0, "result", "reason"], "equals":
+                 "This character's Expertise is already recorded. A level-up adds the Expertise it grants."},
+                {"subject": "state", "path": [ENTITIES, "pip", "expertise_skills"], "equals": ["stealth", "perception"]}
+            ]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A level 2 bard from a 0.4.1 campaign, levelled before Sylvia recorded Expertise: after the rules
+/// update the GM records their Expertise once, and their Persuasion check doubles its bonus.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_041_bard_gets_their_expertise_recorded_after_the_update() {
+    let (mut bard, bard_state) = rift_member(0, "neri", None);
+    bard["data"]["level"] = json!(2);
+    bard["data"]["classes"] = json!([{"id": "bard", "level": 2}]);
+    let result = play_from_041(json!({
+        "id": "expertise-041", "description": "A 0.4.1 level 2 bard has their Expertise recorded.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [bard], "rolls": [d20(10)],
+        "steps": [
+            {"kind": "rules_update", "expect": [
+                {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]},
+            {"kind": "resume", "expect": []},
+            step("(OOC: Neri's Expertise is Performance and Persuasion.)", vec![
+                record_expertise("neri", json!(["performance", "persuasion"]))
+            ], json!([
+                committed(0),
+                {"subject": "state", "path": [ENTITIES, "neri", "expertise_skills"], "equals": ["performance", "persuasion"]}
+            ])),
+            step("I talk the guard round.", vec![skill_check("neri", "charisma", "persuasion")], json!([
+                committed(0),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "D20 results", "value": [10], "emphasis": false},
+                    {"label": "Ability modifier", "value": 3, "emphasis": false},
+                    {"label": "Proficiency modifier", "value": 4, "emphasis": false},
+                    {"label": "Proficiency from", "value": "Expertise (double)", "emphasis": false}]}
             ]))
         ]
     }));
@@ -4721,6 +4821,7 @@ fn neri_bard_2(bard: &[&str]) -> J {
         json!({
             "character": "neri", "character_state": "neri", "class_id": "bard", "hp_method": "fixed",
             "choices_summary": "Bard 2: Expertise in Performance and Persuasion, Jack of All Trades, one more bard spell and a third level 1 slot.",
+            "expertise": ["performance", "persuasion"],
             "build": [{
                 "abilities": {"strength": 8, "dexterity": 14, "constitution": 13,
                               "intelligence": 11, "wisdom": 12, "charisma": 17},
@@ -4844,6 +4945,7 @@ fn the_level_applies(spells: &[&str]) -> J {
         {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 15},
         {"subject": "state", "path": [ENTITIES, "neri", "resource_maxima", "spell_slot_1"], "equals": 3},
         {"subject": "state", "path": [ENTITIES, "neri", "prepared_spells"], "equals": prepared},
+        {"subject": "state", "path": [ENTITIES, "neri", "expertise_skills"], "equals": ["performance", "persuasion"]},
         {"subject": "level_up_offers", "path": [], "equals": []}
     ]})
 }
@@ -5050,6 +5152,36 @@ fn a_level_chosen_in_chat_applies_after_the_players_confirmation() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     let Some(ooc) = ooc else { return };
     assert_eq!(ooc, "", "a chat message carries no card text");
+}
+
+/// A level that grants Expertise needs its picks: Sylvia's first proposal leaves them out and is
+/// refused with how many to give and from which skills; with them, the level applies and records
+/// them.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bard_level_two_needs_its_expertise_picks() {
+    let mut bard = NERI_BARD.to_vec();
+    bard.push("bane");
+    let mut without = neri_bard_2(&bard);
+    without["arguments"].as_object_mut().unwrap().remove("expertise");
+    let result = play(levelling(
+        "level-up-expertise",
+        "A bard level 2 without its Expertise picks is refused, then applies with them.",
+        vec![
+            json!({"kind": "gm_turn", "message": "(OOC: I'll stay a bard and learn Bane.)", "replies": [
+                without,
+                {"kind": "narration", "text": "(OOC: Which two skills do you want Expertise in?)"}
+            ], "expect": [
+                {"subject": "tool_results", "path": [0, "result", "reason"], "equals":
+                 "This level grants Expertise in two skills. Give them as expertise, chosen from: Insight, \
+                  Religion, Persuasion, Deception, Performance, Perception, Acrobatics, Investigation, Stealth."},
+                {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 9}]}),
+            the_level_is_proposed(json!({"kind": "gm_turn",
+            "message": "(OOC: Performance and Persuasion.)", "replies": [neri_bard_2(&bard)]})),
+            the_level_applies(&bard),
+        ],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// A card the app can't send is refused before Sylvia's turn starts, with the reason the

@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "761d553700875a185f21fb0855f5483ed8d024b416846083ecea3dfd37373631",
+  "content_sha256": "15e786bc0a872ff2f49ac1989fa2ff91d1fb823d10d76e6e85275549fcea2ce1",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -107,9 +107,9 @@
       "sha256": "b187be2db7ca92e9197cc49765132be100e7f03f8ee3f0d57b1b00ba69ddced1"
     },
     {
-      "bytes": 12277,
+      "bytes": 12300,
       "path": "content/content-declarations.json",
-      "sha256": "64d3922d4ee65efccfb7e19407accead19915611bca08929dce03492f50688b2"
+      "sha256": "e23616110b397e624e5a961ccdb99476ed9bbc59be7fe93520b4d547e235e421"
     },
     {
       "bytes": 122286,
@@ -192,9 +192,9 @@
       "sha256": "b106d7defa5c8638ac3b7f8c14de8dfd5d3493e65ff453b548c5089906edca41"
     },
     {
-      "bytes": 28765,
+      "bytes": 28986,
       "path": "prompts/gm-operating-guide.md",
-      "sha256": "da357c6ef8f7cc5018681c2dd99b2a3b0504a8d2e7d460e04bad2309db018ac6"
+      "sha256": "0851f8e44ade6349dd79a39d676ce8f8fcaa092cf325c3ae9e1ef69a67bcc655"
     },
     {
       "bytes": 753326,
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14976366,
+      "bytes": 14990921,
       "path": "runtime/ruleset.yaml",
-      "sha256": "d012453d81effad07da1c73fd32d360eba488e879142e17546c1f6de996af192"
+      "sha256": "f67b02ced455f67339dbbae1a3ee3cbe68dc35d8b9df630753dc3b0f61757ba7"
     },
     {
       "bytes": 59661,
@@ -47154,6 +47154,36 @@
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
+          "expertise": {
+            "description": "The skills this level gives Expertise in, exactly as many as it grants, as listed under Expertise in the level-up choices. Leave it out when the level grants no Expertise.",
+            "items": {
+              "enum": [
+                "acrobatics",
+                "animal_handling",
+                "arcana",
+                "athletics",
+                "deception",
+                "history",
+                "insight",
+                "intimidation",
+                "investigation",
+                "medicine",
+                "nature",
+                "perception",
+                "performance",
+                "persuasion",
+                "religion",
+                "sleight_of_hand",
+                "stealth",
+                "survival"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array",
+            "uniqueItems": true,
+            "x-sylvia-gm-role": "choice"
+          },
           "hp_method": {
             "enum": [
               "fixed",
@@ -48948,6 +48978,70 @@
         "type": "object"
       },
       "name": "record_srd_creature_skill_checks",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.advancement",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "type": "string",
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "character_state": {
+            "description": "The same character ID, selecting its live mechanical state.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "skills": {
+            "description": "The skills the character already has Expertise in.",
+            "items": {
+              "enum": [
+                "acrobatics",
+                "animal_handling",
+                "arcana",
+                "athletics",
+                "deception",
+                "history",
+                "insight",
+                "intimidation",
+                "investigation",
+                "medicine",
+                "nature",
+                "perception",
+                "performance",
+                "persuasion",
+                "religion",
+                "sleight_of_hand",
+                "stealth",
+                "survival"
+              ],
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true,
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "character",
+          "character_state",
+          "skills"
+        ],
+        "type": "object"
+      },
+      "name": "record_srd_expertise",
       "state_predicates": [],
       "turn_statuses": [
         "open"
