@@ -2108,7 +2108,8 @@
   function levelUpSpellOrder(options) {
     const name = (/** @type {JsonRecord} */ item) => String(item.name || levelUpTitle(item.id));
     return [...options].sort(
-      (left, right) => Number(left.level || 0) - Number(right.level || 0) || name(left).localeCompare(name(right)),
+      (left, right) =>
+        Number(left.level || 0) - Number(right.level || 0) || name(left).localeCompare(name(right), 'en'),
     );
   }
   /** @param {number} value */
