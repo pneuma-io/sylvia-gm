@@ -3058,6 +3058,10 @@ struct NeriCast {
     edit: fn(&mut J),
     /// Other bodies on the map, with their saved states.
     others: Vec<(&'static str, [f64; 3], J)>,
+    /// Party members among them, as the campaign's participants.
+    members: Vec<J>,
+    /// Walls on the map.
+    walls: Vec<J>,
 }
 
 impl NeriCast {
@@ -3070,8 +3074,8 @@ impl NeriCast {
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
             "fog_cloud" => ("sorcerer", 1, "charisma"),
             "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
-            "fly" | "lightning_bolt" => ("sorcerer", 5, "charisma"),
-            "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
+            "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
+            "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
             "sunburst" => ("sorcerer", 15, "charisma"),
             _ => panic!("no class grants {spell} here"),
@@ -3086,6 +3090,8 @@ impl NeriCast {
             dice: vec![],
             edit: |_| {},
             others: vec![],
+            members: vec![],
+            walls: vec![],
         }
     }
 
@@ -3106,6 +3112,19 @@ impl NeriCast {
 
     fn with(mut self, id: &'static str, at: [f64; 3], state: J) -> Self {
         self.others.push((id, at, state));
+        self
+    }
+
+    /// Bram, Neri's companion, at `at`, outside the Initiative order.
+    fn with_bram(mut self, at: [f64; 3]) -> Self {
+        let (member, state) = rift_member(1, "bram", Some("companion"));
+        self.members.push(member);
+        self.others.push(("bram", at, state));
+        self
+    }
+
+    fn wall(mut self, wall: J) -> Self {
+        self.walls.push(wall);
         self
     }
 
@@ -3158,12 +3177,16 @@ impl NeriCast {
         }
         let mut rolls = vec![json!({"sides":20,"value":15}), json!({"sides":20,"value":5})];
         rolls.extend(self.dice.iter().cloned());
+        let mut scene = field(bodies);
+        scene["geometry"] = J::Array(self.walls.clone());
+        let mut participants = vec![bard];
+        participants.extend(self.members.iter().cloned());
         play(json!({"id":id,"description":"A bard casts from a Combat map spell card.","covers":[],
-            "initial_state":[{"key":"entities","value":entities}],"participants":[bard],"rolls":rolls,
+            "initial_state":[{"key":"entities","value":entities}],"participants":participants,"rolls":rolls,
             "steps":[{"kind":"gm_turn","message":"I face the wolf.","replies":[wolf(),
                 tool("start_combat_encounter_entities",json!({"first_actor":"neri","second_actor":"wolf-1",
                     "first_surprised":false,"second_surprised":false,"tie_winner":"first",
-                    "combat_scenes":[field(bodies)]})),
+                    "combat_scenes":[scene]})),
                 {"kind":"narration","text":"The wolf snarls."}],
                 "expect":[{"subject":"receipt","path":["status"],"equals":"committed"}]}, cast]}))
     }
@@ -3199,6 +3222,10 @@ impl NeriCast {
 
 fn wolf_hp_is(hp: i64) -> J {
     json!({"subject":"state","path":[ENTITIES,"wolf-1","hp"],"equals":hp})
+}
+
+fn bram_hp_is(hp: i64) -> J {
+    json!({"subject":"state","path":[ENTITIES,"bram","hp"],"equals":hp})
 }
 
 fn neri_hp_is(hp: i64) -> J {
@@ -3397,14 +3424,50 @@ fn map_fly_grants_flight_to_the_chosen_creatures() {
         .passes("map-cast-fly", json!([card_row(5, "Neri Vale", json!("Fly Speed 60 feet; can hover"))]));
 }
 
-/// Whether Bram is willing is the GM's call, and nobody has made it: "Every selected mobility
-/// target must be willing."
+/// Neri lifts herself and Bram from the map, and nobody has said whether either is willing:
+/// party characters count as willing.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn map_fly_is_refused_for_a_creature_nobody_called_willing() {
-    NeriCast::new("fly", "cast-group", "spell_slot_3", json!({"targets":["bram"]}))
-        .with("bram", [5.0, 0.0, 0.0], bram_wounded())
-        .is_refused_by_the_rules("map-cast-fly-unwilling");
+fn map_fly_lifts_neri_and_her_companion() {
+    NeriCast::new("fly", "cast-group", "spell_slot_4", json!({"targets":["neri","bram"]}))
+        .with_bram([5.0, 0.0, 0.0])
+        .passes(
+            "map-cast-fly-party",
+            json!([
+                card_row(5, "Neri Vale", json!("Fly Speed 60 feet; can hover")),
+                card_row(6, "Bram Alder", json!("Fly Speed 60 feet; can hover"))
+            ]),
+        );
+}
+
+/// The wolf isn't in Neri's party, so whether it is willing is the GM's call, and nobody has
+/// made it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_fly_needs_the_gm_for_a_creature_outside_the_party() {
+    NeriCast::new("fly", "cast-group", "spell_slot_3", json!({"targets":["wolf-1"]}))
+        .wolf_at(5.0)
+        .is_refused_by_the_rules("map-cast-fly-outsider");
+}
+
+/// The GM says Bram won't take Fly, and the cast is refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn fly_on_a_companion_who_refuses_is_refused() {
+    let cast = NeriCast::new("fly", "cast-group", "spell_slot_3", json!({"targets":["bram"]}))
+        .with_bram([5.0, 0.0, 0.0]);
+    let refused = json!({"kind": "gm_turn", "message": "Neri offers Bram flight.", "replies": [
+        tool("cast_spell", json!({"spell": "fly", "caster": "neri", "caster_state": "neri",
+            "slot_resource": "spell_slot_3", "targets": ["bram"], "verbal_component_available": true,
+            "somatic_component_available": true, "material_component_available": true,
+            "material_item_ids": [], "all_targets_willing": false})),
+        {"kind": "narration", "text": "Bram shakes his head."}
+    ], "expect": [
+        {"subject": "tool_results", "path": [0, "result", "status"], "equals": "rejected"},
+        {"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_3"], "equals": 2}
+    ]});
+    let result = cast.play("gm-cast-fly-refused", refused);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// A level 3 Fly takes one creature, not two.
@@ -3473,6 +3536,54 @@ fn map_freezing_sphere_bursts_at_the_chosen_point() {
             "map-cast-freezing-sphere",
             json!([wolf_hp_is(1), neri_hp_is(9), card_row(7, "Wolf", json!("Save success; damage 10"))]),
         );
+}
+
+/// Bram, the party fighter, unhurt.
+/// Fireball centred on the wolf reaches Bram beside it: the wolf's body is no wall.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_fireball_on_a_creature_reaches_the_creature_beside_it() {
+    NeriCast::new("fireball", "cast-point", "spell_slot_3", json!({"aim_point":[30,0,0]}))
+        .wolf_at(30.0)
+        .with_bram([40.0, 5.0, 0.0])
+        .dice([rolled(6, &[1; 8]), rolled(20, &[1, 1])].concat())
+        .passes("map-cast-fireball-on-a-creature", json!([wolf_hp_is(3), bram_hp_is(4)]));
+}
+
+/// The wolf stands between Fireball's point and Bram, and the flames still reach him.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_fireball_spreads_past_a_creature_in_the_way() {
+    NeriCast::new("fireball", "cast-point", "spell_slot_3", json!({"aim_point":[25,0,0]}))
+        .wolf_at(33.0)
+        .with_bram([41.0, 0.0, 0.0])
+        .dice([rolled(6, &[1; 8]), rolled(20, &[1, 1])].concat())
+        .passes("map-cast-fireball-past-a-creature", json!([wolf_hp_is(3), bram_hp_is(4)]));
+}
+
+/// A wall between Fireball's point and Bram keeps the flames off him.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_fireball_stops_at_a_wall() {
+    NeriCast::new("fireball", "cast-point", "spell_slot_3", json!({"aim_point":[25,0,0]}))
+        .wolf_at(15.0)
+        .with_bram([40.0, 0.0, 0.0])
+        .wall(yard_wall("wall-1", [34.0, -10.0, 0.0], [35.0, 10.0, 20.0]))
+        .dice([rolled(6, &[1; 8]), rolled(20, &[1])].concat())
+        .passes("map-cast-fireball-wall", json!([wolf_hp_is(3), bram_hp_is(12)]));
+}
+
+/// A wall hides part of Bram from Fireball's point: the flames still reach him, and the Half Cover
+/// turns his 12 on the Dexterity save into a 14, so he takes half damage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_fireball_partial_wall_gives_half_cover() {
+    NeriCast::new("fireball", "cast-point", "spell_slot_3", json!({"aim_point":[25,0,0]}))
+        .wolf_at(15.0)
+        .with_bram([40.0, 0.0, 0.0])
+        .wall(yard_wall("wall-1", [34.0, -10.0, 0.0], [35.0, 0.1, 20.0]))
+        .dice([rolled(6, &[1; 8]), rolled(20, &[1, 10])].concat())
+        .passes("map-cast-fireball-partial-wall", json!([wolf_hp_is(3), bram_hp_is(8)]));
 }
 
 /// The map's point is Sunburst's origin; the 60-foot Sphere stops short of Neri.

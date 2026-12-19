@@ -1,6 +1,6 @@
 {
  "name": "srd-lite-click-through",
- "description": "tests/srd_lite_click_through.cjs against the Rust host and owner: two ready SRD Lite campaigns (The Rift Awakening: Neri Vale, a level-1 Bard; Last Cart Through: Bram Alder, a level-2 Fighter) on a stand-in model whose call markers start each fight and end the wolf's turns. Each hero plays a whole turn with the panels only (cast or attack, a refused second action, a move, End turn), and the map's controls are off with a reason on the wolf's turn.",
+ "description": "tests/srd_lite_click_through.cjs against the Rust host and owner: four ready SRD Lite campaigns (The Rift Awakening three times: Neri Vale, a level-1 Bard; Last Cart Through: Bram Alder, a level-2 Fighter) on a stand-in model whose call markers start each fight and end the wolf's turns. Each hero plays a whole turn with the panels only (cast or attack, a refused second action, a move, End turn), and the map's controls are off with a reason on the wolf's turn. In the second Rift campaign Neri casts Thunderwave from the map's spell cards, aimed by clicking a wolf with a second wolf behind it, and in the third Sleep at the wolf; neither is refused for the creatures in the area.",
  "webui": true,
  "standin": true,
  "steps": [
@@ -245,6 +245,88 @@
    "timeout_s": 600
   },
   {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c-click-rift-area",
+     "method": "start_ready_campaign",
+     "params": {
+      "operation_id": "click-rift-area",
+      "template_id": "rift-awakening",
+      "expected_content_sha256": "${rift}",
+      "display_name": "The Rift Awakening (area spells)",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}",
+      "model_guidance_override": true
+     }
+    }
+   },
+   "save": {
+    "area_campaign": "/json/result/campaign_id"
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c-click-rift-sleep",
+     "method": "start_ready_campaign",
+     "params": {
+      "operation_id": "click-rift-sleep",
+      "template_id": "rift-awakening",
+      "expected_content_sha256": "${rift}",
+      "display_name": "The Rift Awakening (Sleep)",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}",
+      "model_guidance_override": true
+     }
+    }
+   },
+   "save": {
+    "sleep_campaign": "/json/result/campaign_id"
+   },
+   "timeout_s": 600
+  },
+  {
    "id": "browser",
    "run": {
     "argv": [
@@ -256,6 +338,8 @@
      "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
      "SYLVIA_TEST_CASTER_CAMPAIGN": "${caster_campaign}",
      "SYLVIA_TEST_MARTIAL_CAMPAIGN": "${martial_campaign}",
+     "SYLVIA_TEST_AREA_CAMPAIGN": "${area_campaign}",
+     "SYLVIA_TEST_SLEEP_CAMPAIGN": "${sleep_campaign}",
      "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots"
     }
    },

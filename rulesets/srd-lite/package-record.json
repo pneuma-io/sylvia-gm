@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "c9c13288614d3d33a2aa04408a9be03954c56d9fffacbb217db9ddf1bfa0ba3e",
+  "content_sha256": "e298d6f6f5d6707e7cf75c87e8926ba92a66180eb069b47ed53a413c117433df",
   "dependencies": [
     {
       "content_sha256": "a5af232e51e11302b02874c85a289031380c5c03ea967851f63f3f99a79d7ef3",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 15009168,
+      "bytes": 15017719,
       "path": "runtime/ruleset.yaml",
-      "sha256": "4dfde838e25060e1831ea0e78bdbf146366c5931aeb47cbb9d34c0da00aedf79"
+      "sha256": "37e566d775e080aab94bae07b5ea536ec4ec97ec3bf04510a3441f3e8c45c788"
     },
     {
       "bytes": 59661,
@@ -28334,7 +28334,7 @@
             "x-sylvia-gm-role": "ruling"
           },
           "all_targets_willing": {
-            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it. Left out, a party character casting on itself or other party characters treats them as willing; give false when one of them refuses.",
             "type": "boolean",
             "x-sylvia-gm-role": "choice"
           },
@@ -32022,7 +32022,7 @@
             }
           },
           "target_willing": {
-            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it. Left out, a party character casting on itself or other party characters treats them as willing; give false when one of them refuses.",
             "type": "boolean",
             "x-sylvia-gm-role": "choice"
           },
