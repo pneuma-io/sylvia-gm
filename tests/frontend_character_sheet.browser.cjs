@@ -230,6 +230,10 @@ test(
       assert.equal(await sheet.locator('.panel-condition').innerText(), 'asleep');
       assert.doesNotMatch(sheetText, /unconscious/i);
       await shot(page, 'after-1-sheet', sheet);
+      if (shots) {
+        await sheet.locator('.grim-proficiencies').scrollIntoViewIfNeeded();
+        await shot(page, 'after-1-sheet-proficiencies');
+      }
 
       // Every prepared spell is listed out of combat; clicking one starts the sentence to the GM.
       const asks = sheet.locator('[data-grimoire-ask]');
