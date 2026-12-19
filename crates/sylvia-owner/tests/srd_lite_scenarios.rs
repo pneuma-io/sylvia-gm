@@ -2612,8 +2612,9 @@ fn a_041_campaign_takes_a_new_optional_character_field() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// After the update the campaign holds the bundled 5.2.1 reference, and a rules search reads it:
-/// the shipped 0.4.1 reference and the bundled one share an id and version but not their bytes.
+/// After the update the campaign's current lock holds the bundled 5.2.1 reference, and a rules
+/// search reads it: the shipped 0.4.1 reference and the bundled one share an id and version but
+/// not their bytes. Memberships keep every lock's rows, so the latest load order is the current one.
 fn reads_the_updated_rules_reference(directory: &Path) {
     use sylvia_app::authority::knowledge::{search_campaign_knowledge, KnowledgeSearch};
     use sylvia_store::{AuthorityStore, StoreHandle};
@@ -2624,15 +2625,16 @@ fn reads_the_updated_rules_reference(directory: &Path) {
     let bundled = content("rulesets/srd-lite/reference-package-record.json");
     let database = directory.join("campaign.sqlite3");
     let connection = rusqlite::Connection::open(&database).unwrap();
-    let held: Vec<String> = connection
-        .prepare("SELECT sha256 FROM campaign_package_memberships WHERE campaign_id = ?1 AND package_id = ?2")
-        .unwrap()
-        .query_map(["scenario-campaign", reference], |row| row.get::<_, String>(0))
-        .unwrap()
-        .collect::<Result<_, _>>()
+    let current: String = connection
+        .query_row(
+            "SELECT sha256 FROM campaign_package_memberships WHERE campaign_id = ?1 AND package_id = ?2 \
+             ORDER BY load_order DESC LIMIT 1",
+            ["scenario-campaign", reference],
+            |row| row.get(0),
+        )
         .unwrap();
     drop(connection);
-    assert_eq!(held, vec![bundled.clone()], "the updated campaign holds the bundled reference");
+    assert_eq!(current, bundled, "the updated campaign's lock holds the bundled reference");
     let (store, _thread) =
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
     let search = KnowledgeSearch {
