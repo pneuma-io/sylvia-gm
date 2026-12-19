@@ -2606,9 +2606,53 @@ fn a_041_campaign_takes_a_new_optional_character_field() {
             schema.insert("additionalProperties".into(), J::Bool(true));
             sylvia_domain::schema_admission::validate_json_value(&entities["neri"], &schema, "Saved Neri")
                 .expect("the saved bard validates against the updated schema");
+            reads_the_updated_rules_reference(directory);
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// After the update the campaign holds the bundled 5.2.1 reference, and a rules search reads it:
+/// the shipped 0.4.1 reference and the bundled one share an id and version but not their bytes.
+fn reads_the_updated_rules_reference(directory: &Path) {
+    use sylvia_app::authority::knowledge::{search_campaign_knowledge, KnowledgeSearch};
+    use sylvia_store::{AuthorityStore, StoreHandle};
+
+    let reference = "pneuma.srd.5.2.1.reference";
+    let content = |path: &str| read_json(path)["content_sha256"].as_str().unwrap().to_owned();
+    let shipped = content("tests/fixtures/shipped-0.4.1/rulesets/srd-lite/reference-package-record.json");
+    let bundled = content("rulesets/srd-lite/reference-package-record.json");
+    let database = directory.join("campaign.sqlite3");
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    let held: Vec<String> = connection
+        .prepare("SELECT sha256 FROM campaign_package_memberships WHERE campaign_id = ?1 AND package_id = ?2")
+        .unwrap()
+        .query_map(["scenario-campaign", reference], |row| row.get::<_, String>(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    drop(connection);
+    assert_eq!(held, vec![bundled.clone()], "the updated campaign holds the bundled reference");
+    let (store, _thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let search = KnowledgeSearch {
+        query: json!("Sphere of Annihilation"),
+        sources: Some(json!(["ruleset"])),
+        limit: json!(8),
+        offset: json!(0),
+    };
+    let page = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(search_campaign_knowledge(&store, "scenario-campaign", &search))
+        .unwrap();
+    let page = serde_json::to_string(&page).unwrap();
+    assert!(page.contains(&format!("\"package_id\":\"{reference}\"")), "no reference match: {page}");
+    assert!(page.contains(&bundled), "the search reads another reference: {page}");
+    if shipped != bundled {
+        assert!(!page.contains(&shipped), "the search still reads the 0.4.1 reference: {page}");
+    }
 }
 
 /// The starting SRD Lite state 0.4.1's Rift Awakening Plan gives a new campaign (its advancement),
