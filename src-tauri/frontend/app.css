@@ -11714,6 +11714,14 @@ dialog.app-dialog .tutorial-entry {
 .ruleset-map-panel .map-action-choice.active .suite-ico {
   color: var(--intent);
 }
+.ruleset-map-panel .map-action-choice:disabled,
+.ruleset-map-panel .map-action-choice:disabled:hover {
+  border-style: dashed;
+  border-color: var(--border-color);
+  background: var(--bg-secondary);
+  cursor: not-allowed;
+  opacity: 0.45;
+}
 .ruleset-map-panel .map-action-group[data-action-group='area'] .map-action-choice,
 .ruleset-map-panel .map-action-group[data-action-group='devices'] .map-action-choice {
   min-width: 50px;

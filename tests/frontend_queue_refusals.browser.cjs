@@ -214,6 +214,11 @@ test('every map bar action with Queue off says why beside it, and the off Queue 
     for (const action of actions) {
       const choice = map.locator(`[data-tactical-action="${action.id}"]`).first();
       if (!(await choice.count())) continue;
+      // A mode the character can't use at all is off in the bar itself, with its reason.
+      if (await choice.isDisabled()) {
+        assert.ok(await choice.getAttribute('aria-description'), `${action.id}: the off choice says why`);
+        continue;
+      }
       await choice.click();
       const sources = Object.values(action.bindings || {});
       await page.evaluate(({ MAP, target, aim }) => {
