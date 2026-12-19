@@ -46744,8 +46744,31 @@ tools:
           normal: 1
           double: 2
     - set:
+        field: _d20_proficiency_factor
+        value: proficiency_factor
+    - set:
+        field: _d20_proficiency_source
+        value: null
+    - condition: actor != null and kind == 'ability_check' and skill != null and proficiency_factor == 'none'
+      on_true:
+      - set:
+          field: _d20_bard_classes
+          value: actor.data.classes
+      - for_each:
+          collection: _d20_bard_classes
+          as: _d20_bard_class
+          do:
+          - set:
+              field: _d20_proficiency_factor
+              value: '''half'''
+            condition: _d20_bard_class.id == 'bard' and _d20_bard_class.level >= 2
+      - set:
+          field: _d20_proficiency_source
+          value: '''jack_of_all_trades'''
+        condition: _d20_proficiency_factor == 'half'
+    - set:
         field: _proficiency_modifier
-        value: floor(_proficiency_bonus * _d20_proficiency_scale[proficiency_factor])
+        value: floor(_proficiency_bonus * _d20_proficiency_scale[_d20_proficiency_factor])
     - set:
         field: _disciplined_save_proficient
         value: false
@@ -47684,6 +47707,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Original save total
           value:
             path: context._disciplined_original_total
@@ -47749,8 +47778,9 @@ tools:
       any applicable skill/tool. The engine derives ability and ordinary proficiency modifiers from the
       saved character. Relevant skill and tool proficiency together grant Advantage, never a second proficiency
       bonus. Use only for uncertain outcomes that matter. Use dedicated Hide, Search, Study, Influence
-      or combat operations when their rules apply. This operation does not infer class features such as
-      Expertise; adjudicate their documented effects explicitly.
+      or combat operations when their rules apply. The engine applies Jack of All Trades itself. This
+      operation does not infer other class features such as Expertise; adjudicate their documented effects
+      explicitly.
     effects:
     - set:
         field: _skill_proficient
@@ -47815,6 +47845,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -48051,6 +48082,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -53216,6 +53253,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -56945,6 +56983,7 @@ tools:
         _combined_modifier: _combined_modifier
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -57034,6 +57073,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Exhaustion penalty
           value:
             path: context._exhaustion_penalty
@@ -57936,6 +57981,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -58084,6 +58135,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -58317,6 +58369,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -58490,6 +58548,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -58731,6 +58790,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -58871,6 +58936,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -59104,6 +59170,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -121755,6 +121827,18 @@ tools:
         field: _actor_perception
         value: _actor_perception + 2 + floor((actor.data.level - 1) * 0.25)
       condition: actor.data.skill_proficiencies != null and 'perception' in actor.data.skill_proficiencies
+    - set:
+        field: _actor_bard_classes
+        value: actor.data.classes
+    - for_each:
+        collection: _actor_bard_classes
+        as: _actor_bard_class
+        do:
+        - set:
+            field: _actor_perception
+            value: _actor_perception + floor((2 + floor((actor.data.level - 1) * 0.25)) * 0.5)
+          condition: _actor_bard_class.id == 'bard' and _actor_bard_class.level >= 2 and (actor.data.skill_proficiencies
+            == null or 'perception' not in actor.data.skill_proficiencies)
     - set:
         field: target_state.base_passive_perception
         value: 10 + _actor_perception
@@ -330279,8 +330363,31 @@ tools:
           normal: 1
           double: 2
     - set:
+        field: _d20_proficiency_factor
+        value: proficiency_factor
+    - set:
+        field: _d20_proficiency_source
+        value: null
+    - condition: actor != null and kind == 'ability_check' and skill != null and proficiency_factor == 'none'
+      on_true:
+      - set:
+          field: _d20_bard_classes
+          value: actor.data.classes
+      - for_each:
+          collection: _d20_bard_classes
+          as: _d20_bard_class
+          do:
+          - set:
+              field: _d20_proficiency_factor
+              value: '''half'''
+            condition: _d20_bard_class.id == 'bard' and _d20_bard_class.level >= 2
+      - set:
+          field: _d20_proficiency_source
+          value: '''jack_of_all_trades'''
+        condition: _d20_proficiency_factor == 'half'
+    - set:
         field: _proficiency_modifier
-        value: floor(_proficiency_bonus * _d20_proficiency_scale[proficiency_factor])
+        value: floor(_proficiency_bonus * _d20_proficiency_scale[_d20_proficiency_factor])
     - set:
         field: _disciplined_save_proficient
         value: false

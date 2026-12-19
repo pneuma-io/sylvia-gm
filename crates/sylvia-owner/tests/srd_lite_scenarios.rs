@@ -2094,6 +2094,56 @@ fn sorcery_points_are_spent_and_come_back_on_a_long_rest() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Jack of All Trades. A level 2 bard untrained in Arcana adds half their Proficiency Bonus (+1),
+/// and the card says why; a trained skill adds the full bonus, and a check with no skill adds none.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_two_bard_adds_half_proficiency_to_an_untrained_skill() {
+    let (mut bard, state) = starter("bard", "neri");
+    bard["data"]["level"] = json!(2);
+    bard["data"]["classes"] = json!([{"id": "bard", "level": 2}]);
+    let check = |ability: &str, skill: Option<&str>| {
+        let mut arguments = json!({"actor": "neri", "actor_state": "neri", "kind": "ability_check",
+                                   "ability": ability, "target_number": 10, "circumstantial_modifier": 0,
+                                   "advantage": false, "disadvantage": false});
+        match skill {
+            Some(skill) => {
+                arguments["skill"] = json!(skill);
+                tool("d20_test", arguments)
+            }
+            None => tool("ability_check", arguments),
+        }
+    };
+    let result = play(json!({
+        "id": "jack-of-all-trades", "description": "A level 2 bard makes checks with and without training.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"neri": state}}],
+        "participants": [bard], "rolls": [d20(10), d20(10), d20(10)],
+        "steps": [
+            step("I try to recall the lore of the old runes.", vec![check("intelligence", Some("arcana"))], json!([
+                committed(0),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "D20 results", "value": [10], "emphasis": false},
+                    {"label": "Proficiency modifier", "value": 1, "emphasis": false},
+                    {"label": "Proficiency from", "value": "Jack of All Trades (half)", "emphasis": false}]}
+            ])),
+            step("I talk the guard round.", vec![check("charisma", Some("persuasion"))], json!([
+                committed(0),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "D20 results", "value": [10], "emphasis": false},
+                    {"label": "Ability modifier", "value": 3, "emphasis": false},
+                    {"label": "Proficiency modifier", "value": 2, "emphasis": false}]}
+            ])),
+            step("I push the cart.", vec![check("strength", None)], json!([
+                committed(0),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "D20 results", "value": [10], "emphasis": false},
+                    {"label": "Ability modifier", "value": -1, "emphasis": false}]}
+            ]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Sleeping at the inn must not make the bard collapse on a later turn at full HP.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
