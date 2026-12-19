@@ -5782,6 +5782,77 @@ fn a_level_raises_current_hit_points_by_the_gain() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A level sets each class resource's maximum from the class table, not from the proposal or the
+/// saved state: Neri's level 2 proposal gives Bardic Inspiration 5 uses and her save records 4,
+/// with 1 spent; the level sets 3 (her Charisma modifier) and keeps the use she spent.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_sets_class_resource_maxima_from_the_class_table() {
+    let mut bard = NERI_BARD.to_vec();
+    bard.push("bane");
+    let mut proposal = neri_bard_2(&bard);
+    let resources = proposal["arguments"]["build"][0]["resources"].as_array_mut().unwrap();
+    let inspiration = resources.iter_mut().find(|resource| resource["id"] == "bardic_inspiration").unwrap();
+    inspiration["maximum"] = json!(5);
+    let mut scenario = levelling(
+        "level-up-maxima",
+        "A level sets Bardic Inspiration's maximum from Charisma, whatever the proposal or save says.",
+        vec![
+            the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
+            "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
+            "replies": [proposal]})),
+            json!({"kind": "resolve_choice", "option": "apply", "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "neri", "resource_maxima", "bardic_inspiration"], "equals": 3},
+                {"subject": "state", "path": [ENTITIES, "neri", "resources", "bardic_inspiration"], "equals": 2}
+            ]}),
+        ],
+    );
+    let neri = &mut scenario["initial_state"][0]["value"]["neri"];
+    neri["resource_maxima"]["bardic_inspiration"] = json!(4);
+    neri["resources"]["bardic_inspiration"] = json!(3);
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Long Rest corrects each class resource's saved maximum to the class table: a level 17 fighter
+/// saved with level 1's counters (Second Wind 2, no Action Surge or Indomitable) wakes with Second
+/// Wind 4, Action Surge 2 and Indomitable 3, all of them full.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_long_rest_corrects_class_resource_maxima() {
+    let (mut fighter, state) = starter("fighter", "bram");
+    fighter["data"]["level"] = json!(17);
+    fighter["data"]["classes"] = json!([{"id": "fighter", "level": 17}]);
+    let counter = |resource: &str, value: i64| {
+        json!([
+            {"subject": "state", "path": [ENTITIES, "bram", "resource_maxima", resource], "equals": value},
+            {"subject": "state", "path": [ENTITIES, "bram", "resources", resource], "equals": value}
+        ])
+    };
+    let mut expect = vec![
+        json!({"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"}),
+        json!({"subject": "state", "path": [ENTITIES, "bram", "resource_maxima", "second_wind"], "equals": 4}),
+    ];
+    for (resource, value) in [("second_wind", 4), ("action_surge", 2), ("indomitable", 3)] {
+        expect.extend(counter(resource, value).as_array().unwrap().iter().cloned());
+    }
+    let result = play(json!({
+        "id": "rest-corrects-maxima", "description": "A Long Rest corrects a level 17 fighter's class counters.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [fighter], "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I sleep at the inn.", "replies": [
+                tool("begin_srd_rest", json!({"target_state": "bram", "kind": "long", "activity": "sleep"})),
+                tool("advance_srd_lasting_time", json!({"elapsed_rounds": 4800})),
+                tool("complete_srd_rest", json!({"target_state": "bram", "target_character": "bram"})),
+                {"kind": "narration", "text": "Bram wakes at the inn."}
+            ], "expect": expect}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The player gives her choices in chat instead. The same tool applies them, with the same
 /// confirmation, and no card text is written for her.
 #[test]

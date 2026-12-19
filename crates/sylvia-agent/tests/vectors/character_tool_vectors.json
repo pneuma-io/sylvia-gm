@@ -21260,7 +21260,8 @@
       "status": "published",
       "artifact_id": "participant-aaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb",
       "draft_path": "drafts/rex.json",
-      "draft_version": "b6c8f65b87f8a083212e68d1fa5b35520879ea9ff4ba0736095ccf1558057e9f"
+      "draft_version": "b6c8f65b87f8a083212e68d1fa5b35520879ea9ff4ba0736095ccf1558057e9f",
+      "character_name": "Rex"
      }
     },
     {
@@ -21547,7 +21548,8 @@
       },
       "setting_data": {},
       "draft_path": "drafts/rex.json",
-      "draft_version": "b6c8f65b87f8a083212e68d1fa5b35520879ea9ff4ba0736095ccf1558057e9f"
+      "draft_version": "b6c8f65b87f8a083212e68d1fa5b35520879ea9ff4ba0736095ccf1558057e9f",
+      "character_name": "Rex"
      }
     },
     {

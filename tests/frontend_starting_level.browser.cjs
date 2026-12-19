@@ -140,12 +140,49 @@ const OPENING = 'Rain beads on the ferry rail as the far bank comes out of the f
 
 // The scripted owner, with a ready campaign whose Plan starts the party at level 2.
 class StartingLevelOwner extends ScriptedOwner {
-  constructor({ refusal = null, second = false } = {}) {
+  constructor({ refusal = null, second = false, failedStarts = 0 } = {}) {
     super(['Greyhook']);
     this.offerOpen = false;
     this.refusal = refusal;
     // A second player character, Wren, who also has a level to choose.
     this.second = second;
+    // Starts that fail before anything is saved, as a lost connection does.
+    this.failedStarts = failedStarts;
+  }
+
+  // The start event and the opening narration, as the owner saves them.
+  saveOpening(c, levelUpChoice = null) {
+    c.messages.push({
+      kind: 'evidence',
+      message_id: 'campaign-start',
+      content: {
+        kind: 'campaign_start',
+        ...(levelUpChoice
+          ? {
+              level_up_choice: levelUpChoice,
+              starting_level_text: 'Level-up choices for Neri Vale, character level 2:\n- Class: Bard 2',
+            }
+          : {}),
+      },
+    });
+    const sequence = c.canonical.length + 1;
+    const safe = { response_blocks: [{ kind: 'narration', text: OPENING }], text: OPENING };
+    c.canonical.push({
+      sequence,
+      event_type: 'talk',
+      turn_id: c.turn_id,
+      action_id: null,
+      safe_payload: safe,
+      visibility: 'player_safe',
+      attempt_id: 'attempt-open-ashfall',
+      attempt_ordinal: 0,
+    });
+    c.messages.push({
+      kind: 'canonical_reference',
+      message_id: `canonical-${sequence}`,
+      canonical_sequence: sequence,
+      content: { event_type: 'talk', safe_payload: safe, visibility: 'player_safe' },
+    });
   }
 
   async invoke(command, args = {}) {
@@ -177,41 +214,17 @@ class StartingLevelOwner extends ScriptedOwner {
           dm_attempt_id: `attempt-open-${id}`,
         };
       },
-      start_dm_session: ({ campaignId, levelUpChoice }) => {
+      start_dm_session: ({ campaignId, turnId, levelUpChoice }) => {
         const c = this.campaigns.find((entry) => entry.campaign_id === campaignId);
+        // The owner opens the adventure only on the campaign's open turn.
+        if (turnId !== c.turn_id) throw new Error('command_rejected: Campaign start session authority does not match');
+        if (this.failedStarts > 0) {
+          this.failedStarts -= 1;
+          throw new Error('provider_unavailable: The connection to the model was lost.');
+        }
         const refused = levelUpChoice && this.refusal;
         const accepted = levelUpChoice && !refused;
-        c.messages.push({
-          kind: 'evidence',
-          message_id: 'campaign-start',
-          content: {
-            kind: 'campaign_start',
-            ...(accepted
-              ? {
-                  level_up_choice: levelUpChoice,
-                  starting_level_text: 'Level-up choices for Neri Vale, character level 2:\n- Class: Bard 2',
-                }
-              : {}),
-          },
-        });
-        const sequence = c.canonical.length + 1;
-        const safe = { response_blocks: [{ kind: 'narration', text: OPENING }], text: OPENING };
-        c.canonical.push({
-          sequence,
-          event_type: 'talk',
-          turn_id: c.turn_id,
-          action_id: null,
-          safe_payload: safe,
-          visibility: 'player_safe',
-          attempt_id: 'attempt-open-ashfall',
-          attempt_ordinal: 0,
-        });
-        c.messages.push({
-          kind: 'canonical_reference',
-          message_id: `canonical-${sequence}`,
-          canonical_sequence: sequence,
-          content: { event_type: 'talk', safe_payload: safe, visibility: 'player_safe' },
-        });
+        this.saveOpening(c, accepted ? levelUpChoice : null);
         // The opening applies the accepted picks; a refused card stays open for play.
         if (accepted) this.offerOpen = false;
         return {
@@ -260,6 +273,22 @@ async function startReadyCampaign(page) {
 
 const card = (page) => page.locator('[data-level-up-card="neri"]');
 const starts = (owner) => owner.calls.filter((call) => call.command === 'start_dm_session');
+const ashfall = (owner) => owner.campaigns.find((c) => c.campaign_id === 'campaign-ashfall');
+const savedStart = (page) => page.evaluate(() => localStorage.getItem('sylvia.pendingCampaignStarts.v1'));
+
+// The setup card's picks, all made.
+async function pickAll(setup) {
+  await setup.getByRole('button', { name: 'Performance' }).click();
+  await setup.getByRole('button', { name: 'Persuasion' }).click();
+  await setup.getByRole('button', { name: 'Healing Word' }).click();
+  await setup.getByRole('button', { name: /^Fixed/ }).click();
+}
+
+// Leave the campaign and open it again, so its story draws from the saved history.
+async function reopen(page, ui) {
+  await ui.home.click();
+  await ui.campaign('Ashfall Ferry').click();
+}
 
 test(
   'the setup card waits for the picks, survives leaving, and starts the opening with them',
@@ -382,5 +411,91 @@ test('the setup card fits a narrow window in one column', { timeout: TEST_TIMEOU
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     assert.equal(sideways, false, 'no sideways scrolling');
     await shot(page, 'setup-card-540', setup);
+  });
+});
+
+test(
+  'a waiting start whose chat has already opened is dropped, and the chat plays on',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const owner = new StartingLevelOwner();
+    await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+      await startReadyCampaign(page);
+      await card(page).waitFor();
+      assert.notEqual(await savedStart(page), null, 'the start waits for the card');
+      // The opening was saved while this window waited, as another window's start saves it.
+      owner.saveOpening(ashfall(owner));
+      await reopen(page, ui);
+      await ui.story.getByText(OPENING).waitFor();
+      await card(page).getByRole('button', { name: 'Send to Sylvia' }).waitFor();
+      assert.equal(await savedStart(page), null, 'the record is dropped');
+      assert.equal(await ui.composer.isDisabled(), false, 'the message box is open for play');
+      assert.equal(starts(owner).length, 0, 'the opening is not run again');
+    });
+  },
+);
+
+test(
+  'a waiting start whose level-up offer has gone runs the opening without choices',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const owner = new StartingLevelOwner();
+    await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+      await startReadyCampaign(page);
+      await card(page).waitFor();
+      // The rules stop offering the level, as when the party's level was settled elsewhere.
+      owner.offerOpen = false;
+      await reopen(page, ui);
+      await ui.story.getByText(OPENING).waitFor();
+      assert.equal(starts(owner).length, 1, 'the opening ran once');
+      assert.equal(starts(owner)[0].args.levelUpChoice ?? null, null, 'with no choices');
+      assert.equal(await savedStart(page), null);
+      assert.equal(await card(page).count(), 0);
+    });
+  },
+);
+
+test(
+  'a waiting start opens on the open turn after Stop Session and Resume replace it',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const owner = new StartingLevelOwner();
+    await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+      await startReadyCampaign(page);
+      const setup = card(page);
+      await setup.waitFor();
+      await pickAll(setup);
+      // Stop Session and Resume open a new turn while the card waits.
+      ashfall(owner).turn_id = 'turn-dm-ashfall-resumed';
+      await setup.getByRole('button', { name: 'Start the adventure' }).click();
+      await ui.story.getByText(OPENING).waitFor();
+      const [{ args }] = starts(owner);
+      assert.equal(args.turnId, 'turn-dm-ashfall-resumed', 'the start went on the open turn');
+      assert.equal(args.levelUpChoice.character, 'neri', 'with the picks');
+      await card(page).waitFor({ state: 'detached' });
+    });
+  },
+);
+
+test('a start that fails with the picks waits on the card again', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const owner = new StartingLevelOwner({ failedStarts: 1 });
+  await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+    await startReadyCampaign(page);
+    const setup = card(page);
+    await setup.waitFor();
+    await pickAll(setup);
+    await setup.getByRole('button', { name: 'Start the adventure' }).click();
+    await page.getByText(/Opening narration was interrupted/).waitFor();
+    // The card still starts the adventure, with the picks kept, and the message box waits for it.
+    const again = card(page).getByRole('button', { name: 'Start the adventure' });
+    await again.waitFor();
+    assert.equal(await again.isEnabled(), true);
+    assert.notEqual(await savedStart(page), null);
+    assert.equal(await ui.composer.isDisabled(), true);
+    await again.click();
+    await ui.story.getByText(OPENING).waitFor();
+    assert.equal(starts(owner).length, 2, 'the second press opened the adventure');
+    assert.equal(starts(owner)[1].args.levelUpChoice.character, 'neri');
+    assert.equal(await savedStart(page), null);
   });
 });
