@@ -37,6 +37,7 @@
     groupedResultCardMarkup,
     packageActivityLabel,
     resultCardGroupMember,
+    supersededCheckFailures,
     toolResultMarkup,
     wireBuilderResultActions,
     wireResultCardActions,
@@ -46,7 +47,11 @@
     'returnCreationSubflow',
     'updateCampaignReturnControl',
   ]);
-  const { refreshSessionInputAdmission } = lateBound('SylviaCampaignActions', ['refreshSessionInputAdmission']);
+  const { pendingCampaignStart, refreshSessionInputAdmission, startPendingCampaign } = lateBound(
+    'SylviaCampaignActions',
+    ['pendingCampaignStart', 'refreshSessionInputAdmission', 'startPendingCampaign'],
+  );
+  const { projectedSpellSummaries } = lateBound('SylviaPanelCards', ['projectedSpellSummaries']);
   const { clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
     'SylviaPlayLoop',
     ['clearAcceptedInput', 'renderResponseBlocks', 'respondToPlayerAction', 'retry', 'submitInput'],
@@ -913,6 +918,9 @@
       if (state.builderQuestionDrafts.delete(sessionId)) state.desktopDrafts?.changed();
     }
     const questionGroupId = `builder-question-form-${sessionId}`;
+    const fixedChecks = supersededCheckFailures(
+      messages.map((message) => (message.kind === 'evidence' ? message.content : null)),
+    );
     const questionBusy = selectedSessionIsWorking() || state.deletingBuilderChats.has(sessionId);
     const committed = messages.map((message, messageIndex) => {
       const content = message.content || {};
@@ -991,6 +999,7 @@
             `<div class="story-text">${escapeHtml(premise)}</div></div>`
           );
         }
+        if (fixedChecks.has(messageIndex)) return '';
         return toolResultMarkup(content, key);
       }
       return '';
@@ -2100,6 +2109,14 @@
       )
       .join(' ');
   }
+  /** Spells by level, then name, so the list reads the same each time and none looks suggested. @param {JsonRecord[]} options */
+  function levelUpSpellOrder(options) {
+    const name = (/** @type {JsonRecord} */ item) => String(item.name || levelUpTitle(item.id));
+    return [...options].sort(
+      (left, right) =>
+        Number(left.level || 0) - Number(right.level || 0) || name(left).localeCompare(name(right), 'en'),
+    );
+  }
   /** @param {number} value */
   function levelUpSigned(value) {
     return value < 0 ? `− ${-value}` : `+ ${value}`;
@@ -2277,21 +2294,31 @@
       `<span>${escapeHtml(label)}${small ? `<small>${escapeHtml(small)}</small>` : ''}</span>` +
       (number ? `<span class="lu-num">${escapeHtml(number)}</span>` : '') +
       '</button>';
-    /** @param {string} path @param {JsonRecord[]} options @param {string[]} picked @param {number} limit */
-    const chips = (path, options, picked, limit) =>
-      '<div class="lu-chips">' +
-      options
-        .map((item) => {
-          const selected = picked.includes(String(item.id));
-          const note = item.note ? ` title="${escapeHtml(item.note)}"` : '';
-          return (
-            `<button type="button" class="lu-chip${selected ? ' selected' : ''}" aria-pressed="${selected}"${note} ` +
-            `data-lu-toggle="${escapeHtml(path)}" data-lu-value="${escapeHtml(item.id)}" data-lu-limit="${limit}">` +
-            `${escapeHtml(item.name || levelUpTitle(item.id))}</button>`
-          );
-        })
-        .join('') +
-      '</div>';
+    /**
+     * @param {string} path @param {JsonRecord[]} options @param {string[]} picked @param {number} limit
+     * @param {Record<string, unknown>} [lines] a one-line summary by option id, shown under its name
+     */
+    const chips = (path, options, picked, limit, lines = {}) => {
+      const described = options.some((item) => typeof lines[String(item.id)] === 'string');
+      return (
+        `<div class="lu-chips${described ? ' lu-described' : ''}">` +
+        options
+          .map((item) => {
+            const selected = picked.includes(String(item.id));
+            const note = item.note ? ` title="${escapeHtml(item.note)}"` : '';
+            const line = lines[String(item.id)];
+            return (
+              `<button type="button" class="lu-chip${selected ? ' selected' : ''}" aria-pressed="${selected}"${note} ` +
+              `data-lu-toggle="${escapeHtml(path)}" data-lu-value="${escapeHtml(item.id)}" data-lu-limit="${limit}">` +
+              `${escapeHtml(item.name || levelUpTitle(item.id))}` +
+              (typeof line === 'string' && line.trim() ? `<small>${escapeHtml(line.trim())}</small>` : '') +
+              '</button>'
+            );
+          })
+          .join('') +
+        '</div>'
+      );
+    };
     /** @param {string} path @param {JsonRecord[]} descriptors @param {JsonRecord} answers */
     const descriptorSections = (path, descriptors, answers) => {
       for (const descriptor of descriptors) {
@@ -2448,6 +2475,10 @@
 
     descriptorSections('choices', levelUpList(level.choices), draft.choices);
 
+    // The Ruleset's one-line spell summaries, from the character panel, by spell id.
+    const summaries = projectedSpellSummaries(null);
+    /** @type {Record<string, unknown>} */
+    const spellLines = summaries && typeof summaries === 'object' && !Array.isArray(summaries) ? summaries : {};
     for (const source of levelUpSources(level, draft)) {
       const id = String(source.source);
       const picks = draft.spells[id] || {};
@@ -2463,7 +2494,8 @@
         wanted += count;
         chosen += Math.min(count, picked.length);
         parts.push(
-          `<p class="lu-note">${escapeHtml(title)}: choose ${count}.</p>${chips(`spells:${id}:${key}`, options, picked, count)}`,
+          `<p class="lu-note">${escapeHtml(title)}: choose ${count}.</p>` +
+            chips(`spells:${id}:${key}`, levelUpSpellOrder(options), picked, count, spellLines),
         );
       };
       group('cantrips', say('cantrips'), levelUpList(source.cantrip_options), Number(source.cantrips || 0));
@@ -2517,7 +2549,7 @@
             '<span aria-hidden="true">→</span>' +
             select(
               'to',
-              options.map((item) => [String(item.id), String(item.name || levelUpTitle(item.id))]),
+              levelUpSpellOrder(options).map((item) => [String(item.id), String(item.name || levelUpTitle(item.id))]),
               say('choose'),
             ) +
             '</div>',
@@ -2539,28 +2571,43 @@
     const name = String(offer.name || 'This character');
     const { sections, complete } = levelUpSections(offer, draft);
     const fighting = offer.blocked === 'combat';
+    // Before the opening, the card's choices start the adventure.
+    const starting = !busy && Boolean(pendingCampaignStart(sessionId));
     const reason = fighting
       ? 'Finish the fight before choosing the new level.'
       : busy
         ? 'Sylvia is working. You can send these when the turn ends.'
         : complete
-          ? 'Sylvia applies these. You confirm the result before anything changes.'
-          : 'Make each needed choice to send.';
+          ? starting
+            ? 'Sylvia applies these as the adventure starts. You confirm the result before anything changes.'
+            : 'Sylvia applies these. You confirm the result before anything changes.'
+          : starting
+            ? 'Make each needed choice to start.'
+            : 'Make each needed choice to send.';
     const disabled = fighting || busy || !complete ? ' disabled' : '';
+    const kicker = starting
+      ? levelUpWords(offer, 'starting_level_kicker', { level: offer.next_level }) ||
+        `Starts at level ${offer.next_level}`
+      : `Level ${offer.next_level} earned`;
     return (
       `<section class="level-up-card" data-chronology-key="${escapeHtml(`level-up-${offer.character}-${offer.next_level}`)}" ` +
       `data-level-up-card="${escapeHtml(offer.character)}" data-level-up-key="${escapeHtml(levelUpDraftKey(sessionId, offer))}" ` +
       `aria-label="${escapeHtml(`Level up ${name}`)}">` +
-      `<div class="level-up-kicker">✦ Level ${escapeHtml(offer.next_level)} earned</div>` +
+      `<div class="level-up-kicker">✦ ${escapeHtml(kicker)}</div>` +
       `<div class="level-up-head"><h3>${escapeHtml(name)}: level ${escapeHtml(offer.level)} → ${escapeHtml(offer.next_level)}</h3>` +
       `<span>${level ? escapeHtml(`${level.name} ${level.class_level}`) : ''}</span></div>` +
       sections.join('') +
       `<div class="lu-footer"><p data-lu-reason>${escapeHtml(reason)}</p>` +
-      `<button type="button" class="btn btn-primary" data-level-up-send data-busy="${busy}"${disabled}>Send to Sylvia</button></div>` +
+      `<button type="button" class="btn btn-primary" data-level-up-send data-busy="${busy}"${disabled}>${starting ? 'Start the adventure' : 'Send to Sylvia'}</button></div>` +
       '</section>'
     );
   }
 
+  /** The card's choices a message sent: the player's own, or the campaign start's. @param {JsonRecord} message */
+  function levelUpSent(message) {
+    const sending = message.kind === 'user' || message.content?.kind === 'campaign_start';
+    return sending ? message.content?.level_up_choice : null;
+  }
   /** @param {JsonRecord} message */
   function levelUpResultCard(message) {
     const card = message.kind === 'evidence' ? message.content?.result?.result_card : null;
@@ -2584,10 +2631,12 @@
       (offer) => typeof offer.character === 'string' && Number.isInteger(offer.next_level),
     );
     messages.forEach((message, index) => {
-      const sent = message.kind === 'user' ? message.content?.level_up_choice : null;
+      const sent = levelUpSent(message);
       if (!sent || typeof sent !== 'object') return;
       const offer = list.find((item) => item.character === sent.character);
-      const match = /^Level-up choices for (.+), character level (\d+):/.exec(String(message.content?.ooc_text || ''));
+      const match = /^Level-up choices for (.+), character level (\d+):/.exec(
+        String(message.content?.ooc_text || message.content?.starting_level_text || ''),
+      );
       const name = String(offer?.name || match?.[1] || 'The character');
       result[index] =
         `<div class="level-up-marker" data-chronology-key="${escapeHtml(`level-up-sent-${message.message_id}`)}">` +
@@ -2596,12 +2645,15 @@
     });
     /** @type {string[]} */
     const atEnd = [];
-    for (const offer of list) {
+    // Before the opening, one card starts the adventure: the first open offer, which the start waits on.
+    // Any other character's offer stays and shows in play once the adventure has started.
+    const startCard = !busy && pendingCampaignStart(sessionId) ? list.find((offer) => !offer.blocked) : null;
+    for (const offer of startCard ? [startCard] : list) {
       const awardTitle = levelUpWords(offer, 'award_title');
       let sentAt = -1;
       let awardAt = -1;
       messages.forEach((message, index) => {
-        const sent = message.kind === 'user' ? message.content?.level_up_choice : null;
+        const sent = levelUpSent(message);
         if (sent && sent.character === offer.character && sent.level === offer.next_level) sentAt = index;
         const card = levelUpResultCard(message);
         if (card && card.title === awardTitle && levelUpRow(card, 'Character') === offer.name) awardAt = index;
@@ -2652,7 +2704,11 @@
         if (target.matches('[data-level-up-send]')) {
           const current = offer();
           const choice = current ? levelUpChoice(current, draft) : null;
-          if (choice) void submitInput('', { levelUpChoice: choice });
+          const sessionId = state.activeSessionId || '';
+          if (choice && pendingCampaignStart(sessionId)) {
+            /** @type {HTMLButtonElement} */ (/** @type {unknown} */ (target)).disabled = true;
+            void startPendingCampaign(sessionId, choice);
+          } else if (choice) void submitInput('', { levelUpChoice: choice });
           return;
         }
         if (target.dataset.luPick) {

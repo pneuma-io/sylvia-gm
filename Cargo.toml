@@ -76,7 +76,7 @@ lopdf = { version = "=0.42.0", default-features = false }
 # unlinkat/renameat/fsync on descriptors. Windows: handle identity without unsafe code, and the
 # three kernel32 calls with no safe binding (GetDriveTypeW, the delete disposition, MoveFileExW).
 # Lane 4 adds `process` for `geteuid` (the Linux credential key file checks its owner).
-rustix = { version = "1", features = ["fs", "process"] }
+rustix = { version = "1", features = ["fs", "process", "thread"] }
 # (winapi-util, for handle identity, is declared once below with the owner's use.)
 # Lane 4 adds `Win32_Security_Cryptography` and `Win32_Foundation` for current-user DPAPI
 # (`CryptProtectData`, `CryptUnprotectData`, `LocalFree`), the saved-credential protection of

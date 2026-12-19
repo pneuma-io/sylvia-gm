@@ -89,7 +89,7 @@ async fn the_owner_warms_the_bundled_srd_then_the_campaigns_rulesets() {
     assert_eq!(chosen, vec![srd.clone()]);
 
     // The parse itself, off the store thread, leaves nothing to report.
-    warm(&[(srd, bytes)]);
+    warm(&[(srd, bytes)], None);
 
     drop(store);
     thread.join();

@@ -3243,6 +3243,8 @@ for (const navigateAway of [false, true]) {
     h.state.bridge.start_dm_session = () => response.promise;
     const opening = h.openReadyCampaign({ campaign_id: 'campaign', dm_session_id: 'gm',
       dm_attempt_id: 'ready-opening', dm_turn_id: 'turn' });
+    // The start reads the level-up offers first; this campaign has none, so the opening follows.
+    await h.flush();
     await h.flush();
     // The opening has a live activity row before its provider request fails.
     await h.window.SylviaGMFrontend.renderPlayerProjection('campaign', 'gm');

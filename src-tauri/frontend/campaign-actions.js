@@ -114,6 +114,7 @@
   /** @param {{ campaign_id: string, dm_session_id: string, dm_turn_id: string, dm_attempt_id: string }} result */
   async function openReadyCampaign(result) {
     let activity = null;
+    let openingSettles = false;
     const previousSelection = [state.view, state.activeCampaignId, state.activeSessionId];
     const atPreviousSelection = () =>
       previousSelection[0] === state.view &&
@@ -125,32 +126,31 @@
       state.activeSessionId === result.dm_session_id;
     try {
       await refreshCampaignIndex();
+      /** @type {PendingStart} */
+      const start = {
+        campaignId: result.campaign_id,
+        sessionId: result.dm_session_id,
+        turnId: result.dm_turn_id,
+        attemptId: result.dm_attempt_id,
+      };
+      // Saved before the play screen opens, so its first draw shows the card as the start's.
+      const waiting = state.bridge.start_dm_session ? await startWaitsForLevelUp(start) : null;
       if (atPreviousSelection()) await openCampaign(result.campaign_id, result.dm_session_id);
       if (atReadySelection()) {
-        setInlineStatus('Campaign ready. The Game Master is preparing the opening.');
+        setInlineStatus(
+          waiting ? startingLevelStatus(waiting) : 'Campaign ready. The Game Master is preparing the opening.',
+        );
         controllers.tutorials?.notify('ready-started', result.dm_session_id);
       }
-      if (!state.bridge.start_dm_session) return;
-      activity = beginSessionActivity(
-        ensureSessionActivity({
-          sessionId: result.dm_session_id,
-          sessionRole: 'dm',
-          campaignId: result.campaign_id,
-        }),
-        result.dm_attempt_id,
-      );
+      if (!state.bridge.start_dm_session || waiting) return;
+      activity = beginCampaignOpening(start);
       selectedStatus(activity, 'Campaign ready. Game Master is opening the adventure.');
-      refreshActivityControls(activity);
-      renderActivityIndexes();
-      startProjectionPolling(activity);
-      const opening = state.bridge.start_dm_session(result.campaign_id, result.dm_session_id, result.dm_turn_id);
-      startStreamHeartbeat(activity, true);
-      const opened = await opening;
-      if (opened?.interruption) throw new Error('The opening response was interrupted.');
-      finishSessionActivity(activity, 'completed', 'Completed');
+      const opening = runCampaignOpening(activity, start, null, 'Opening interrupted');
+      openingSettles = true;
+      await opening;
       if (selectedActivityMatches(activity)) await refreshSelectedCampaign();
     } catch (error) {
-      if (activity) finishSessionActivity(activity, 'interrupted', 'Opening interrupted');
+      if (activity && !openingSettles) finishSessionActivity(activity, 'interrupted', 'Opening interrupted');
       if (activity && selectedActivityMatches(activity)) {
         try {
           await renderPlayerProjection(activity.campaignId, activity.sessionId, { loadPanels: false });
@@ -385,35 +385,17 @@
           restoreSelectedSessionDraft();
         }
         if (state.bridge.start_dm_session) {
-          const openingSessionId = result.handoff.dm_session_id;
-          const openingAttemptId = result.dm_attempt_id;
-          if (!openingAttemptId) throw new Error('Campaign opening attempt is unavailable');
-          openingActivity = beginSessionActivity(
-            ensureSessionActivity({
-              sessionId: openingSessionId,
-              sessionRole: 'dm',
-              campaignId: openingCampaignId,
-            }),
-            openingAttemptId,
-          );
-          selectedStatus(openingActivity, 'Game Master is opening the campaign…');
-          refreshActivityControls(openingActivity);
-          renderActivityIndexes();
-          startProjectionPolling(openingActivity);
-          try {
-            const opening = state.bridge.start_dm_session(openingCampaignId, openingSessionId, result.dm_turn_id);
-            startStreamHeartbeat(openingActivity, true);
-            const opened = await opening;
-            if (opened?.interruption) throw new Error('The opening response was interrupted.');
-            finishSessionActivity(openingActivity, 'completed', 'Completed');
-          } catch (e) {
-            finishSessionActivity(openingActivity, 'interrupted', 'Generation was interrupted');
-            throw e;
-          } finally {
-            stopStreamHeartbeat(openingActivity);
-            stopProjectionPolling(openingActivity);
-            refreshActivityControls(openingActivity);
-          }
+          if (!result.dm_attempt_id) throw new Error('Campaign opening attempt is unavailable');
+          /** @type {PendingStart} */
+          const start = {
+            campaignId: openingCampaignId,
+            sessionId: result.handoff.dm_session_id,
+            turnId: result.dm_turn_id,
+            attemptId: result.dm_attempt_id,
+          };
+          if (await startWaitsForLevelUp(start)) return;
+          openingActivity = beginCampaignOpening(start);
+          await runCampaignOpening(openingActivity, start);
         }
         if (selectedActivityMatches(openingActivity)) await refreshSelectedCampaign();
         else await refreshCampaignIndex();
@@ -443,6 +425,138 @@
       handoffControls.forEach((control, index) => {
         if (stillInInterview()) control.disabled = handoffControlStates[index];
       });
+    }
+  }
+  // ---- The campaign start, after the level-up card ----
+  // A Plan that starts above the party's level offers the level-up card before the Game Master's
+  // opening. The start waits, saved by Game Master chat, until the card's button sends the choices
+  // with it; nothing changes before then, so leaving and coming back shows the card again.
+  /** @typedef {{ campaignId: string, sessionId: string, turnId: string, attemptId: string }} PendingStart */
+  const PENDING_STARTS_KEY = 'sylvia.pendingCampaignStarts.v1';
+  /** @returns {Record<string, PendingStart>} */
+  function pendingCampaignStarts() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PENDING_STARTS_KEY) || '{}');
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch {
+      return {};
+    }
+  }
+  /** @param {Record<string, PendingStart>} starts */
+  function savePendingCampaignStarts(starts) {
+    try {
+      if (Object.keys(starts).length) localStorage.setItem(PENDING_STARTS_KEY, JSON.stringify(starts));
+      else localStorage.removeItem(PENDING_STARTS_KEY);
+    } catch {
+      /* The start still waits for this run of the app. */
+    }
+  }
+  /** The start waiting for the level-up card in this Game Master chat, if any. @param {string | null} sessionId */
+  function pendingCampaignStart(sessionId) {
+    const start = sessionId ? pendingCampaignStarts()[sessionId] : null;
+    return start && start.campaignId && start.turnId && start.attemptId ? start : null;
+  }
+  /**
+   * The level-up offer this start waits for, saving the start, or null: the rules offer a level for
+   * a player character now, as at a Plan's starting level. The card then shows in the empty story.
+   * @param {PendingStart} start @returns {Promise<JsonRecord | null>}
+   */
+  async function startWaitsForLevelUp(start) {
+    if (!state.bridge.session_history_page) return null;
+    let offers;
+    try {
+      const page = await state.bridge.session_history_page(start.sessionId, null, 1);
+      offers = (Array.isArray(page?.level_up_offers) ? page.level_up_offers : []).filter(
+        (/** @type {JsonRecord} */ offer) => offer && typeof offer.character === 'string' && !offer.blocked,
+      );
+    } catch {
+      return null;
+    }
+    if (!offers.length) return null;
+    savePendingCampaignStarts({ ...pendingCampaignStarts(), [start.sessionId]: start });
+    if (state.activeSessionId === start.sessionId) {
+      await refreshSelectedCampaign();
+      setInlineStatus(startingLevelStatus(offers[0]));
+    }
+    return offers[0];
+  }
+  /** What the waiting start asks of the player, in the Ruleset's words when it gives them. @param {JsonRecord} offer */
+  function startingLevelStatus(offer) {
+    const name = String(offer.name || 'Your character');
+    const words = typeof offer.labels?.starting_level_status === 'string' ? offer.labels.starting_level_status : '';
+    return words
+      ? words.replace(/\{name\}/g, name).replace(/\{level\}/g, String(offer.next_level))
+      : `${name} starts this adventure at level ${offer.next_level}. Choose what they gain, then start the adventure.`;
+  }
+  /** @param {PendingStart} start */
+  function beginCampaignOpening(start) {
+    const starts = pendingCampaignStarts();
+    if (starts[start.sessionId]) {
+      delete starts[start.sessionId];
+      savePendingCampaignStarts(starts);
+    }
+    const activity = beginSessionActivity(
+      ensureSessionActivity({ sessionId: start.sessionId, sessionRole: 'dm', campaignId: start.campaignId }),
+      start.attemptId,
+    );
+    selectedStatus(activity, 'Game Master is opening the campaign…');
+    refreshActivityControls(activity);
+    renderActivityIndexes();
+    startProjectionPolling(activity);
+    return activity;
+  }
+  /**
+   * The Game Master's opening, with the level-up card's choices when there are any.
+   * @param {JsonRecord} activity @param {PendingStart} start @param {JsonRecord | null} [levelUpChoice]
+   * @param {string} [interrupted] the activity's words when the opening fails
+   */
+  async function runCampaignOpening(activity, start, levelUpChoice = null, interrupted = 'Generation was interrupted') {
+    try {
+      const opening = levelUpChoice
+        ? state.bridge.start_dm_session(start.campaignId, start.sessionId, start.turnId, levelUpChoice)
+        : state.bridge.start_dm_session(start.campaignId, start.sessionId, start.turnId);
+      startStreamHeartbeat(activity, true);
+      const opened = await opening;
+      if (opened?.interruption) throw new Error('The opening response was interrupted.');
+      finishSessionActivity(activity, 'completed', 'Completed');
+      return opened;
+    } catch (e) {
+      finishSessionActivity(activity, 'interrupted', interrupted);
+      throw e;
+    } finally {
+      stopStreamHeartbeat(activity);
+      stopProjectionPolling(activity);
+      refreshActivityControls(activity);
+    }
+  }
+  /** A refused card leaves the opening as it was; the card waits in the story with the reason. @param {JsonRecord | null} opened */
+  function reportRefusedStartingLevel(opened) {
+    const reason = typeof opened?.level_up_choice_refused === 'string' ? opened.level_up_choice_refused : '';
+    if (reason) setInlineStatus(`${reason.replace(/\.$/, '')}. Choose again on the level-up card in the story.`);
+  }
+  /**
+   * The level-up card's button before the opening: start the adventure with its choices.
+   * @param {string} sessionId @param {JsonRecord} levelUpChoice
+   */
+  async function startPendingCampaign(sessionId, levelUpChoice) {
+    const start = pendingCampaignStart(sessionId);
+    if (!start || !state.bridge.start_dm_session) return;
+    const activity = beginCampaignOpening(start);
+    try {
+      const opened = await runCampaignOpening(activity, start, levelUpChoice);
+      if (selectedActivityMatches(activity)) {
+        await refreshSelectedCampaign();
+        reportRefusedStartingLevel(opened);
+      } else await refreshCampaignIndex();
+    } catch (e) {
+      if (selectedActivityMatches(activity)) {
+        try {
+          await refreshSelectedCampaign();
+        } catch {
+          /* The opening failure still reports. */
+        }
+        setInlineStatus(friendlyCommandError('Opening narration was interrupted', e));
+      }
     }
   }
   /**
@@ -483,6 +597,14 @@
     if (session && !configured && (!session.provider_id || !session.model_id))
       return 'Choose a model for this chat before sending.';
     if (campaignDisplayPending()) return dm ? 'Loading the campaign…' : 'Loading the chat…';
+    if (dm && pendingCampaignStart(state.activeSessionId)) {
+      // The Ruleset's words for its level-up card, when it gives them.
+      const offers = state.displayHistory?.context?.level_up_offers;
+      const prompt = (Array.isArray(offers) ? offers : [])
+        .map((offer) => offer?.labels?.starting_level_prompt)
+        .find((text) => typeof text === 'string' && text);
+      return prompt || 'Choose the starting level on the card, then start the adventure.';
+    }
     return 'Sending is unavailable right now.';
   }
   // Keep input admission derived from the authoritative session and turn lifecycle.
@@ -504,6 +626,7 @@
     const canSubmit =
       configured &&
       !campaignDisplayPending() &&
+      !pendingCampaignStart(state.activeSessionId) &&
       !state.deletingBuilderChats.has(state.activeSessionId) &&
       !state.archivingItems.has(state.activeSessionId);
     if ($('compact-context-btn'))
@@ -1150,6 +1273,7 @@
     finalizeSelectedConstruction,
     openCampaignSequel,
     openReadyCampaign,
+    pendingCampaignStart,
     previewCampaignSequel,
     purgeSelectedCampaign,
     recoverCampaignFile,
@@ -1164,6 +1288,7 @@
     selectedSessionEntry,
     startBuilderChat,
     startCampaignBuilder,
+    startPendingCampaign,
     stopSelectedSession,
     trashSelectedCampaign,
     wirePlayFocus,

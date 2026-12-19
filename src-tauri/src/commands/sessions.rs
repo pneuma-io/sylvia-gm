@@ -389,6 +389,7 @@ pub async fn start_dm_session(
     campaign_id: String,
     session_id: String,
     turn_id: String,
+    level_up_choice: Option<Value>,
 ) -> Result<Value, String> {
     owner_call_async(
         window.clone(),
@@ -397,6 +398,7 @@ pub async fn start_dm_session(
             "campaign_id": campaign_id,
             "session_id": session_id,
             "turn_id": turn_id,
+            "level_up_choice": level_up_choice,
         }),
     )
     .await

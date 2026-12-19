@@ -318,7 +318,7 @@
     confirm_new_campaign: ['operationId', 'displayName', 'candidateId?', 'turnId', 'providerId', 'modelId'],
     begin_campaign_construction: ['operationId', 'campaignId', 'lane', 'expectedRevision', 'canonicalInput'],
     finalize_campaign_construction: ['campaignId', 'dmProviderId', 'dmModelId', 'reasoningEffort?', 'speed?'],
-    start_dm_session: ['campaignId', 'sessionId', 'turnId'],
+    start_dm_session: ['campaignId', 'sessionId', 'turnId', 'levelUpChoice?'],
     catalog: ['campaignId'],
     stop_agent_session: ['sessionId'],
     resume_agent_session: ['sessionId'],
@@ -1356,12 +1356,14 @@
        * @param {string} campaignId
        * @param {string} sessionId
        * @param {string} turnId
+       * @param {unknown} [levelUpChoice] the level-up card's choices before the start
        */
-      start_dm_session: (campaignId, sessionId, turnId) =>
+      start_dm_session: (campaignId, sessionId, turnId, levelUpChoice = null) =>
         invoke('start_dm_session', {
           campaignId,
           sessionId,
           turnId,
+          ...(levelUpChoice ? { levelUpChoice } : {}),
         }),
       /**
        * @param {string} sessionId

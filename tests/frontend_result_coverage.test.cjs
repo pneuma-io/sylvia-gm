@@ -77,3 +77,30 @@ test('malformed saved cards cannot be folded into routine activity or shared-wri
     assert.match(html,/cannot be displayed/);
   }
 });
+
+test('a refused character check leaves the chat once a later check of the same kind passes', () => {
+  const sandbox = { window: {}, document: { addEventListener() {} } };
+  runFrontend(sandbox);
+  const superseded = (contents) => [...sandbox.window.SylviaResultCards.supersededCheckFailures(contents)];
+  const refused = (tool_name) => ({ tool_name, result: { success: false, status: 'rejected' } });
+  const draftPassed = { tool_name: 'check_participant_draft', result: { success: true, status: 'valid_draft' } };
+  const saved = { tool_name: 'publish_participant_artifact', result: { success: true, status: 'published' } };
+  const profilePassed = { tool_name: 'check_character_profile_draft', result: { success: true, valid: true } };
+  assert.deepEqual(superseded([refused('check_participant_draft'), null, draftPassed]), [0]);
+  assert.deepEqual(superseded([refused('check_participant_draft'), refused('check_participant_draft_file'), saved]), [0, 1]);
+  // A profile check is another kind: a passing draft check leaves its refusal showing.
+  assert.deepEqual(superseded([refused('check_character_profile_draft'), draftPassed]), []);
+  assert.deepEqual(superseded([refused('publish_character_profile'), profilePassed]), [0]);
+  // The newest refusal stays until something passes after it, and an error is not a refusal.
+  assert.deepEqual(superseded([draftPassed, refused('check_participant_draft')]), []);
+  assert.deepEqual(superseded([{ tool_name: 'check_participant_draft', result: { status: 'error' } }, draftPassed]), []);
+});
+
+test('a checked character draft says it is ready to save in plain words', () => {
+  const card = app().toolResultMarkup(
+    { tool_name: 'check_participant_draft', result: { success: true, status: 'valid_draft', published: false } },
+    '',
+  );
+  assert(card.includes('Its starting numbers are worked out, and it is ready to save.'));
+  assert.doesNotMatch(card, /computed starting values|publication/);
+});
