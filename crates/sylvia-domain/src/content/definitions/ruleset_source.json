@@ -1104,7 +1104,7 @@
      },
      "actions": {
       "type": "array",
-      "maxItems": 16,
+      "maxItems": 24,
       "items": {
        "$ref": "#/$defs/action"
       },
@@ -1287,9 +1287,7 @@
       "additionalProperties": false,
       "required": [
        "id",
-       "label",
-       "intent",
-       "params"
+       "label"
       ],
       "properties": {
        "id": {
@@ -1333,6 +1331,7 @@
           "link",
           "node",
           "orientation",
+          "party",
           "path",
           "piece",
           "remote_function",
@@ -1363,8 +1362,76 @@
         "maxLength": 64,
         "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
         "description": "Coordinate map actor binding reads this entity metadata field."
+       },
+       "say": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "pattern": "^[^\\u000a\\u000d]*$",
+        "description": "Words a message action puts in the player\u2019s message box for the GM; it runs no tool."
+       },
+       "cost": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "What taking the action costs, so the panels can say in words why it can\u2019t be taken now. The tool\u2019s own checks still decide.",
+        "properties": {
+         "economy": {
+          "enum": [
+           "action",
+           "bonus_action",
+           "reaction",
+           "movement",
+           "none"
+          ]
+         },
+         "resource": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+         },
+         "item": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+         },
+         "class": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+         },
+         "when": {
+          "enum": [
+           "own_turn",
+           "in_combat",
+           "outside_combat",
+           "any"
+          ]
+         }
+        }
        }
-      }
+      },
+      "anyOf": [
+       {
+        "required": [
+         "intent",
+         "params"
+        ]
+       },
+       {
+        "required": [
+         "say"
+        ],
+        "not": {
+         "required": [
+          "intent"
+         ]
+        }
+       }
+      ]
      }
     },
     "allOf": [
@@ -1446,7 +1513,8 @@
            "bindings": {
             "additionalProperties": {
              "enum": [
-              "actor"
+              "actor",
+              "party"
              ]
             }
            }
