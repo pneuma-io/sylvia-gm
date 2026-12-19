@@ -2211,7 +2211,9 @@
     if (!turn || !activity?.retryBasis?.interruption_id || selectedSessionIsWorking()) return '';
     const lead = `The GM didn’t finish ${turn.name}’s turn.`;
     const choice = activity.interruptChoice;
-    if (choice?.kind === 'left') return `${lead} It ends when you send your next message.`;
+    // Stop here belongs to the interruption it was chosen on, not to a later one.
+    if (choice?.kind === 'left' && choice.interruptionId === activity.retryBasis.interruption_id)
+      return `${lead} It ends when you send your next message.`;
     if (choice?.kind === 'held') return `${lead} Use Retry or End its turn and send in the Story.`;
     if (activity.retryBasis.needs_player) return `${lead} Use Keep trying or Stop here in the Story.`;
     return `${lead} Use Manual Retry in the Story.`;
