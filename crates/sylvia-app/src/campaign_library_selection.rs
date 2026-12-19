@@ -116,6 +116,11 @@ pub trait SelectionOwner: ReferenceOwner {
     ) -> Result<Vec<ParticipantArtifactDeclaration>, Self::Error>;
     /// The written archive bytes.
     fn export_package_candidate(&self, candidate_id: &str) -> Result<Vec<u8>, Self::Error>;
+    /// Whether a published candidate already holds this exact package. Every publication admits
+    /// its packages first, so the same identity's runtime passed the same checks.
+    fn holds_published_package(&self, _identity: (&str, &str, &str)) -> Result<bool, Self::Error> {
+        Ok(false)
+    }
 }
 
 impl SelectionOwner for AuthorityStore {
@@ -132,6 +137,9 @@ impl SelectionOwner for AuthorityStore {
         let mut archive = Vec::new();
         crate::authority::portable::export_package_candidate_on(self, candidate_id, &mut archive)?;
         Ok(archive)
+    }
+    fn holds_published_package(&self, identity: (&str, &str, &str)) -> Result<bool, StoreError> {
+        AuthorityStore::holds_published_package(self, identity)
     }
 }
 
