@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "e112c5bf1761a6ca9c891c9a61bb33c3b3445ac67e15b1137e003e6c986603ce",
+  "content_sha256": "24668141c4eb4093903ab6c9dd2604c6c3046fc32e8547cbbcd6a5996cc0f64b",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -192,9 +192,9 @@
       "sha256": "b106d7defa5c8638ac3b7f8c14de8dfd5d3493e65ff453b548c5089906edca41"
     },
     {
-      "bytes": 28308,
+      "bytes": 28765,
       "path": "prompts/gm-operating-guide.md",
-      "sha256": "34330f72af8cff2f2f392240f5c768695435a83cff4f85e34b39f9e9d0a9a0b3"
+      "sha256": "da357c6ef8f7cc5018681c2dd99b2a3b0504a8d2e7d460e04bad2309db018ac6"
     },
     {
       "bytes": 753326,
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14968006,
+      "bytes": 14975568,
       "path": "runtime/ruleset.yaml",
-      "sha256": "af41c25ec56086178cca07c1f4108af0f9bed35e2d8f0a44b23daf896ce8919e"
+      "sha256": "df1771529ef73162b920a78f85a6a36a8ebb69c06a916fcf8a5bff98eee42f80"
     },
     {
       "bytes": 59661,
@@ -45308,6 +45308,11 @@
             "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
+          "narration": {
+            "description": "Optional. The words the player reads as this turn ends, in the scene's voice. Leave it out when the turn's results say enough.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
           "self_restoration": {
             "description": "For a Monk of level 10 or higher, choose one condition to remove at the end of this turn. This is optional and does not spend an action.",
             "enum": [
@@ -51306,6 +51311,21 @@
             "type": "integer",
             "x-sylvia-gm-role": "ruling"
           },
+          "on_hit": {
+            "description": "Optional. The words the player reads if this attack hits, in the scene's voice. Write them with on_miss before the roll; Sylvia shows only the line that matches it, with the attack's result. Never state damage numbers or hit points.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "on_kill": {
+            "description": "Optional. The words the player reads in place of on_hit if this attack takes the target from above 0 hit points to 0.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "on_miss": {
+            "description": "Optional. The words the player reads if this attack misses, in the scene's voice. Sylvia shows only the line that matches the roll.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
           "target": {
             "description": "Exact authoritative entity ID of the living attack target; do not use its display name.",
             "type": "string",
@@ -53370,7 +53390,9 @@
               "lay_on_hands",
               "rage",
               "second_wind",
+              "sorcery_point",
               "wholeness_of_body",
+              "wild_shape",
               "spell_slot_1",
               "spell_slot_2",
               "spell_slot_3",
@@ -54061,7 +54083,9 @@
               "lay_on_hands",
               "rage",
               "second_wind",
+              "sorcery_point",
               "wholeness_of_body",
+              "wild_shape",
               "spell_slot_1",
               "spell_slot_2",
               "spell_slot_3",

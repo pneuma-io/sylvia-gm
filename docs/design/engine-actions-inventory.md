@@ -29,7 +29,7 @@ Inputs the host fills are counted, not listed.
 |---|---|
 | theatre of the mind only | 292 |
 | derived when saved | 16 |
-| always (caller) | 2430 |
+| always (caller) | 2434 |
 | always (GM rules) | 944 |
 
 ## Tools
@@ -1505,6 +1505,7 @@ Inputs the host fills are counted, not listed.
 | `celestial_light_choices` | optional | always (caller) | C1 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `lasting_state` | optional | always (caller) | C2 |
+| `narration` | optional | always (caller) | C1 |
 | `self_restoration` | optional | always (GM rules) | A3 |
 | `witness_state_ids` | optional | always (GM rules) | A3 |
 
@@ -2428,6 +2429,9 @@ Inputs the host fills are counted, not listed.
 | `long_range` | required | always (GM rules) | A3 |
 | `minor_elementals_damage_type` | optional | always (caller) | C1 |
 | `normal_range` | required | always (GM rules) | A3 |
+| `on_hit` | optional | always (caller) | C1 |
+| `on_kill` | optional | always (caller) | C1 |
+| `on_miss` | optional | always (caller) | C1 |
 | `target` | required | always (caller) | C2 |
 | `target_can_see_actor` | required | theatre of the mind only | S1 |
 | `target_is_charmer` | required | derived when saved | R3 |

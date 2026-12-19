@@ -1993,6 +1993,158 @@ fn a_level_five_bard_regains_bardic_inspiration_on_a_short_rest() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A level 2 starter of `kind` with `resource` at `left` of `maximum`.
+fn level_two_with(kind: &str, id: &str, resource: &str, left: i64, maximum: i64) -> (J, J) {
+    let (mut character, mut state) = starter(kind, id);
+    character["data"]["level"] = json!(2);
+    character["data"]["classes"] = json!([{"id": kind, "level": 2}]);
+    state["resources"][resource] = json!(left);
+    state["resource_maxima"][resource] = json!(maximum);
+    (character, state)
+}
+
+fn spend(target: &str, resource: &str, amount: i64) -> J {
+    tool("spend_srd_resource", json!({"target": target, "resource": resource, "amount": amount}))
+}
+
+fn rest(target: &str, kind: &str) -> Vec<J> {
+    let (activity, rounds) = if kind == "long" { ("sleep", 4800) } else { ("light", 600) };
+    vec![
+        tool("begin_srd_rest", json!({"target_state": target, "kind": kind, "activity": activity})),
+        tool("advance_srd_lasting_time", json!({"elapsed_rounds": rounds})),
+        tool("complete_srd_rest", json!({"target_state": target, "target_character": target})),
+    ]
+}
+
+/// Wild Shape. A level 2 druid spends both uses; a Short Rest brings back one, and the rest card
+/// names it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_druid_spends_wild_shape_and_a_short_rest_returns_one_use() {
+    let (druid, state) = level_two_with("druid", "sela", "wild_shape", 2, 2);
+    let mut resting = rest("sela", "short");
+    resting.push(json!({"kind": "narration", "text": "Sela catches her breath."}));
+    let result = play(json!({
+        "id": "wild-shape-uses", "description": "The druid spends Wild Shape, then takes a Short Rest.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"sela": state}}],
+        "participants": [druid], "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I take the shape of a beast, twice today.", "replies": [
+                spend("sela", "wild_shape", 1),
+                spend("sela", "wild_shape", 1),
+                {"kind": "narration", "text": "Sela's shape shifts and settles."}
+            ], "expect": [
+                committed(1),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary"], "equals": [
+                    {"label": "Actor", "value": "Sela Moss", "emphasis": false},
+                    {"label": "Resource", "value": "Wild Shape", "emphasis": false},
+                    {"label": "Spent", "value": 1, "emphasis": false},
+                    {"label": "Remaining", "value": 1, "emphasis": false},
+                    {"label": "Effect", "value": "Resource balance updated", "emphasis": false}]},
+                {"subject": "state", "path": [ENTITIES, "sela", "resources", "wild_shape"], "equals": 0}
+            ]},
+            {"kind": "gm_turn", "message": "I rest for an hour.", "replies": resting, "expect": [
+                committed(2),
+                {"subject": "tool_results", "path": [2, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "Wild Shape", "value": 1, "emphasis": false}]},
+                {"subject": "state", "path": [ENTITIES, "sela", "resources", "wild_shape"], "equals": 1}
+            ]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Font of Magic. A level 2 sorcerer spends both Sorcery Points; a Short Rest brings none back and
+/// a Long Rest brings both, named on the rest card.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn sorcery_points_are_spent_and_come_back_on_a_long_rest() {
+    let (sorcerer, state) = level_two_with("sorcerer", "luma", "sorcery_point", 2, 2);
+    let mut short = rest("luma", "short");
+    short.push(json!({"kind": "narration", "text": "Luma rests for an hour."}));
+    let mut long = rest("luma", "long");
+    long.push(json!({"kind": "narration", "text": "Luma wakes rested."}));
+    let result = play(json!({
+        "id": "sorcery-points", "description": "The sorcerer spends Sorcery Points, then rests.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"luma": state}}],
+        "participants": [sorcerer], "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "I pour two Sorcery Points into the spell.", "replies": [
+                spend("luma", "sorcery_point", 2),
+                {"kind": "narration", "text": "The magic surges."}
+            ], "expect": [
+                committed(0),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary", 1], "equals":
+                    {"label": "Resource", "value": "Sorcery Point", "emphasis": false}},
+                {"subject": "state", "path": [ENTITIES, "luma", "resources", "sorcery_point"], "equals": 0}
+            ]},
+            {"kind": "gm_turn", "message": "I rest for an hour.", "replies": short, "expect": [
+                committed(2),
+                {"subject": "tool_results", "path": [2, "result", "result", "result_card", "details"], "equals": []},
+                {"subject": "state", "path": [ENTITIES, "luma", "resources", "sorcery_point"], "equals": 0}
+            ]},
+            {"kind": "gm_turn", "message": "I sleep through the night.", "replies": long, "expect": [
+                committed(2),
+                {"subject": "tool_results", "path": [2, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "Sorcery Points", "value": 2, "emphasis": false}]},
+                {"subject": "state", "path": [ENTITIES, "luma", "resources", "sorcery_point"], "equals": 2}
+            ]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Jack of All Trades. A level 2 bard untrained in Arcana adds half their Proficiency Bonus (+1),
+/// and the card says why; a trained skill adds the full bonus, and a check with no skill adds none.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_two_bard_adds_half_proficiency_to_an_untrained_skill() {
+    let (mut bard, state) = starter("bard", "neri");
+    bard["data"]["level"] = json!(2);
+    bard["data"]["classes"] = json!([{"id": "bard", "level": 2}]);
+    let check = |ability: &str, skill: Option<&str>| {
+        let mut arguments = json!({"actor": "neri", "actor_state": "neri", "ability": ability,
+                                   "target_number": 10, "circumstantial_modifier": 0,
+                                   "advantage": false, "disadvantage": false});
+        match skill {
+            Some(skill) => {
+                arguments["kind"] = json!("ability_check");
+                arguments["skill"] = json!(skill);
+                tool("d20_test", arguments)
+            }
+            None => tool("ability_check", arguments),
+        }
+    };
+    let result = play(json!({
+        "id": "jack-of-all-trades", "description": "A level 2 bard makes checks with and without training.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"neri": state}}],
+        "participants": [bard], "rolls": [d20(10), d20(10), d20(10)],
+        "steps": [
+            step("I try to recall the lore of the old runes.", vec![check("intelligence", Some("arcana"))], json!([
+                committed(0),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "D20 results", "value": [10], "emphasis": false},
+                    {"label": "Proficiency modifier", "value": 1, "emphasis": false},
+                    {"label": "Proficiency from", "value": "Jack of All Trades (half)", "emphasis": false}]}
+            ])),
+            step("I talk the guard round.", vec![check("charisma", Some("persuasion"))], json!([
+                committed(0),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "D20 results", "value": [10], "emphasis": false},
+                    {"label": "Ability modifier", "value": 3, "emphasis": false},
+                    {"label": "Proficiency modifier", "value": 2, "emphasis": false}]}
+            ])),
+            step("I push the cart.", vec![check("strength", None)], json!([
+                committed(0),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details"], "equals": [
+                    {"label": "D20 results", "value": [10], "emphasis": false},
+                    {"label": "Ability modifier", "value": -1, "emphasis": false}]}
+            ]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Sleeping at the inn must not make the bard collapse on a later turn at full HP.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -6331,7 +6483,8 @@ fn lay_on_hands_heals_from_the_pool() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Curing poison costs 5 from the pool and restores no Hit Points; an empty pool then refuses.
+/// Curing poison costs 5 from the pool and restores no Hit Points, so its card has no "HP restored"
+/// row; an empty pool then refuses.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn lay_on_hands_cures_poison_and_keeps_to_its_pool() {
@@ -6349,6 +6502,11 @@ fn lay_on_hands_cures_poison_and_keeps_to_its_pool() {
                 tess(&["conditions"], json!([])),
                 tess(&["hp"], json!(5)),
                 tess(&["resources", "lay_on_hands"], json!(0)),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary"], "equals": [
+                    {"label": "Paladin", "value": "Tess Rowan", "emphasis": false},
+                    {"label": "Creature", "value": "Tess Rowan", "emphasis": false},
+                    {"label": "Condition", "value": "Poisoned removed", "emphasis": false},
+                    {"label": "Pool left", "value": 0, "emphasis": false}]},
                 {"subject": "tool_results", "path": [1, "result", "reason"], "equals":
                  "The Lay on Hands pool doesn't hold that many Hit Points; its remaining Hit Points are in the \
                   Paladin's resources (lay_on_hands). Check input 'healing'."}
@@ -6561,4 +6719,259 @@ fn the_character_panel_refuses_a_companions_features() {
         let refused = first_failure("sheet-companion-wholeness", "wholeness-of-body", "bram");
         assert!(refused.starts_with("CommandRejected ("), "{refused}");
     }
+}
+
+/// The lines the GM writes for a wolf's attack before its roll.
+const ON_HIT: &str = "The wolf's jaws close on Neri's arm.";
+const ON_MISS: &str = "The wolf snaps at empty air as Neri twists away.";
+const ON_KILL: &str = "The wolf drags Neri down, and she lies still.";
+
+/// The wolf's Bite on the bard, played with `resolve_adjudicated_creature_attack`, with `extra`
+/// arguments (its outcome lines).
+fn wolf_attacks(extra: J) -> J {
+    let mut attack = wolf_bites(extra);
+    attack["tool"] = json!("resolve_adjudicated_creature_attack");
+    attack
+}
+
+/// The wolf, 5 ft from the bard, goes first; the GM's `turn` replies play its turn, then the fight
+/// ends. `bard_hp` sets the bard's hit points; `rolls` follow the two Initiative rolls.
+fn wolf_goes_first(
+    id: &str,
+    bard_hp: i64,
+    turn: Vec<J>,
+    rolls: Vec<J>,
+    expect: J,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    bard_state["hp"] = json!(bard_hp);
+    if bard_hp == 0 {
+        bard_state["conditions"] = json!(["unconscious", "prone"]);
+    }
+    let mut replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "wolf-1", "second_actor": "neri", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    replies.extend(turn);
+    replies.push(ends_the_fight());
+    replies.push(json!({"kind": "narration", "text": "The wolf slinks back into the trees."}));
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    play_then(
+        json!({
+            "id": id, "description": "The wolf attacks the bard on its own turn.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+            "participants": [bard], "rolls": all_rolls,
+            "steps": [{"kind": "gm_turn", "message": "I watch the wolf.", "replies": replies, "expect": expect}]
+        }),
+        saved,
+    )
+}
+
+fn outcome_lines() -> J {
+    json!({"on_hit": ON_HIT, "on_miss": ON_MISS, "on_kill": ON_KILL})
+}
+
+/// The engine's lines for the player in the GM's call at `index`: its `player_facing` directives.
+fn player_lines(index: usize, lines: J) -> J {
+    json!({"subject": "tool_results", "path": [index, "result", "result", "narrative_directives"],
+           "equals": lines.as_array().unwrap().iter().map(|text| json!({
+               "priority": "normal", "source": format!("tool:{}",
+                   if index == 2 { "resolve_adjudicated_creature_attack" } else { "end_combat_turn" }),
+               "style": "player_facing", "text": text})).collect::<Vec<_>>()})
+}
+
+/// The wolf's saved attack result holds the `chosen` line and neither of the others, apart from
+/// the receipt's `context`, which echoes the GM's own call. The GM's result is a part of it.
+fn only_the_chosen_line_is_saved(directory: &Path, chosen: &str) {
+    passes_startup_check(directory);
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let mut statement = connection
+        .prepare(
+            "SELECT result_json FROM actions WHERE status = 'committed' \
+             AND tool_name = 'resolve_adjudicated_creature_attack'",
+        )
+        .unwrap();
+    let saved: Vec<String> = statement.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect();
+    assert_eq!(saved.len(), 1, "one attack");
+    let mut result: J = serde_json::from_str(&saved[0]).unwrap();
+    result.as_object_mut().unwrap().remove("context");
+    let text = serde_json::to_string(&result).unwrap();
+    for line in [ON_HIT, ON_MISS, ON_KILL] {
+        assert_eq!(text.contains(line), line == chosen, "{line:?} in the saved attack result: {text}");
+    }
+}
+
+/// A hit that leaves the bard standing writes only the GM's `on_hit` line for the player.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_hit_writes_only_its_hit_line() {
+    let result = wolf_goes_first(
+        "outcome-hit",
+        9,
+        vec![wolf_attacks(outcome_lines())],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 4, "value": 1}),
+            json!({"sides": 4, "value": 1}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+            player_lines(2, json!([ON_HIT])),
+            {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 5}
+        ]),
+        |directory| only_the_chosen_line_is_saved(directory, ON_HIT),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A miss writes only the GM's `on_miss` line, and the turn's end writes its `narration`.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_miss_writes_only_its_miss_line() {
+    let ends = "The wolf circles, waiting for an opening.";
+    let result = wolf_goes_first(
+        "outcome-miss",
+        9,
+        vec![wolf_attacks(outcome_lines()), tool("end_combat_turn", json!({"narration": ends}))],
+        vec![json!({"sides": 20, "value": 2})],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+            player_lines(2, json!([ON_MISS])),
+            {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+            player_lines(3, json!([ends])),
+            {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 9}
+        ]),
+        |directory| only_the_chosen_line_is_saved(directory, ON_MISS),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A hit that takes the bard from above 0 hit points to 0 writes the `on_kill` line, in place
+/// of the `on_hit` line.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_hit_that_drops_the_target_writes_its_kill_line() {
+    let result = wolf_goes_first(
+        "outcome-kill",
+        9,
+        vec![wolf_attacks(outcome_lines())],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 4, "value": 4}),
+            json!({"sides": 4, "value": 4}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+            player_lines(2, json!([ON_KILL])),
+            {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 0}
+        ]),
+        |directory| only_the_chosen_line_is_saved(directory, ON_KILL),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A hit on a bard already at 0 hit points didn't drop her, so it writes `on_hit`, not `on_kill`.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_hit_on_a_target_already_at_0_writes_its_hit_line() {
+    let result = wolf_goes_first(
+        "outcome-already-down",
+        0,
+        vec![wolf_attacks(outcome_lines())],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 20, "value": 14}),
+            json!({"sides": 4, "value": 1}),
+            json!({"sides": 4, "value": 1}),
+            json!({"sides": 4, "value": 1}),
+            json!({"sides": 4, "value": 1}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+            player_lines(2, json!([ON_HIT]))
+        ]),
+        |directory| only_the_chosen_line_is_saved(directory, ON_HIT),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// SRD Lite before the outcome lines: the saved engine results of a wolf's attack and the end of
+/// its turn, played without lines (`tests/vectors/outcome-lines-absent.json`).
+const ABSENT_VECTOR: &str = "crates/sylvia-owner/tests/vectors/outcome-lines-absent.json";
+
+/// The saved engine results of the calls `tools` names, in order, with the new optional inputs'
+/// echo (`null` when not given) left out of their context.
+fn saved_results(directory: &Path, tools: &[&str]) -> Vec<J> {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let mut statement = connection
+        .prepare("SELECT tool_name, result_json FROM actions WHERE status = 'committed' ORDER BY resulting_revision")
+        .unwrap();
+    let rows: Vec<(String, String)> =
+        statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap().map(Result::unwrap).collect();
+    rows.into_iter()
+        .filter(|(tool, _)| tools.contains(&tool.as_str()))
+        .map(|(tool, text)| {
+            let mut result: J = serde_json::from_str(&text).unwrap();
+            if let Some(context) = result.get_mut("context").and_then(J::as_object_mut) {
+                for input in ["on_hit", "on_miss", "on_kill", "narration"] {
+                    if let Some(echo) = context.remove(input) {
+                        assert_eq!(echo, J::Null, "{tool}: {input} was not given");
+                    }
+                }
+            }
+            json!({"tool": tool, "result": result})
+        })
+        .collect()
+}
+
+/// Without lines, a wolf's attack and the end of its turn give exactly the engine results SRD
+/// Lite gave before the lines existed (apart from the context's echo of the unset inputs), and
+/// write nothing for the player. `SYLVIA_WRITE_OUTCOME_VECTOR=1` writes the vector instead, on a
+/// checkout of the earlier SRD Lite.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_attack_without_lines_gives_todays_results() {
+    let result = wolf_goes_first(
+        "outcome-none",
+        9,
+        vec![wolf_attacks(json!({})), tool("end_combat_turn", json!({}))],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 4, "value": 2}),
+            json!({"sides": 4, "value": 3}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "result", "narrative_directives"], "equals": []},
+            {"subject": "tool_results", "path": [3, "result", "result", "narrative_directives"], "equals": []}
+        ]),
+        |directory| {
+            passes_startup_check(directory);
+            let results = J::Array(saved_results(
+                directory,
+                &["resolve_adjudicated_creature_attack", "end_combat_turn"],
+            ));
+            let path = repository().join(ABSENT_VECTOR);
+            if std::env::var_os("SYLVIA_WRITE_OUTCOME_VECTOR").is_some() {
+                std::fs::write(&path, format!("{}\n", serde_json::to_string_pretty(&results).unwrap()))
+                    .unwrap();
+                return;
+            }
+            let saved: J = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+            assert_eq!(
+                serde_json::to_string(&results).unwrap(),
+                serde_json::to_string(&saved).unwrap(),
+                "the results differ from {ABSENT_VECTOR}"
+            );
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

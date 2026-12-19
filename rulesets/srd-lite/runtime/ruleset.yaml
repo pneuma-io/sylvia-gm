@@ -43085,8 +43085,12 @@ tools:
               focus_point: Focus Point
               hit_die: Hit Die
               indomitable: Indomitable
+              lay_on_hands: Lay on Hands
+              rage: Rage
               second_wind: Second Wind
-              wholeness_of_body: Wholeness Of Body
+              sorcery_point: Sorcery Point
+              wholeness_of_body: Wholeness of Body
+              wild_shape: Wild Shape
               spell_slot_1: Level 1 spell slot
               spell_slot_2: Level 2 spell slot
               spell_slot_3: Level 3 spell slot
@@ -43261,8 +43265,12 @@ tools:
               focus_point: Focus Point
               hit_die: Hit Die
               indomitable: Indomitable
+              lay_on_hands: Lay on Hands
+              rage: Rage
               second_wind: Second Wind
-              wholeness_of_body: Wholeness Of Body
+              sorcery_point: Sorcery Point
+              wholeness_of_body: Wholeness of Body
+              wild_shape: Wild Shape
               spell_slot_1: Level 1 spell slot
               spell_slot_2: Level 2 spell slot
               spell_slot_3: Level 3 spell slot
@@ -44680,6 +44688,7 @@ tools:
           - lay_on_hands
           - rage
           - second_wind
+          - sorcery_point
           - spell_slot_1
           - spell_slot_2
           - spell_slot_3
@@ -44690,25 +44699,39 @@ tools:
           - spell_slot_8
           - spell_slot_9
           - wholeness_of_body
+          - wild_shape
+      - set:
+          field: _rest_resource_names
+          value:
+            action_surge: '''Action Surge'''
+            arcane_recovery: '''Arcane Recovery'''
+            bardic_inspiration: '''Bardic Inspiration'''
+            channel_divinity: '''Channel Divinity'''
+            focus_point: '''Focus Points'''
+            hit_die: '''Hit Dice'''
+            indomitable: '''Indomitable'''
+            lay_on_hands: '''Lay on Hands'''
+            rage: '''Rage'''
+            second_wind: '''Second Wind'''
+            sorcery_point: '''Sorcery Points'''
+            spell_slot_1: '''Level 1 spell slots'''
+            spell_slot_2: '''Level 2 spell slots'''
+            spell_slot_3: '''Level 3 spell slots'''
+            spell_slot_4: '''Level 4 spell slots'''
+            spell_slot_5: '''Level 5 spell slots'''
+            spell_slot_6: '''Level 6 spell slots'''
+            spell_slot_7: '''Level 7 spell slots'''
+            spell_slot_8: '''Level 8 spell slots'''
+            spell_slot_9: '''Level 9 spell slots'''
+            wholeness_of_body: '''Wholeness of Body'''
+            wild_shape: '''Wild Shape'''
       - for_each:
           collection: _rest_resources
           as: _resource
           do:
           - set:
               field: _rest_resource_label
-              value: _resource
-          - set:
-              field: _rest_resource_label
-              value: '''Wholeness of Body'''
-            condition: _resource == 'wholeness_of_body'
-          - set:
-              field: _rest_resource_label
-              value: '''Rage'''
-            condition: _resource == 'rage'
-          - set:
-              field: _rest_resource_label
-              value: '''Lay on Hands'''
-            condition: _resource == 'lay_on_hands'
+              value: _rest_resource_names[_resource]
           - set:
               field: _restore_amount
               value: 0
@@ -44725,7 +44748,7 @@ tools:
                 field: _restore_amount
                 value: min(1, max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource]))
               condition: kind == 'short' and (_resource == 'second_wind' or _resource == 'channel_divinity'
-                or _resource == 'rage')
+                or _resource == 'rage' or _resource == 'wild_shape')
             - condition: _restore_amount > 0
               on_true:
               - call: restore_srd_resource
@@ -46935,8 +46958,31 @@ tools:
           normal: 1
           double: 2
     - set:
+        field: _d20_proficiency_factor
+        value: proficiency_factor
+    - set:
+        field: _d20_proficiency_source
+        value: null
+    - condition: actor != null and kind == 'ability_check' and skill != null and proficiency_factor == 'none'
+      on_true:
+      - set:
+          field: _d20_bard_classes
+          value: actor.data.classes
+      - for_each:
+          collection: _d20_bard_classes
+          as: _d20_bard_class
+          do:
+          - set:
+              field: _d20_proficiency_factor
+              value: '''half'''
+            condition: _d20_bard_class.id == 'bard' and _d20_bard_class.level >= 2
+      - set:
+          field: _d20_proficiency_source
+          value: '''jack_of_all_trades'''
+        condition: _d20_proficiency_factor == 'half'
+    - set:
         field: _proficiency_modifier
-        value: floor(_proficiency_bonus * _d20_proficiency_scale[proficiency_factor])
+        value: floor(_proficiency_bonus * _d20_proficiency_scale[_d20_proficiency_factor])
     - set:
         field: _disciplined_save_proficient
         value: false
@@ -47875,6 +47921,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Original save total
           value:
             path: context._disciplined_original_total
@@ -47940,8 +47992,9 @@ tools:
       any applicable skill/tool. The engine derives ability and ordinary proficiency modifiers from the
       saved character. Relevant skill and tool proficiency together grant Advantage, never a second proficiency
       bonus. Use only for uncertain outcomes that matter. Use dedicated Hide, Search, Study, Influence
-      or combat operations when their rules apply. This operation does not infer class features such as
-      Expertise; adjudicate their documented effects explicitly.
+      or combat operations when their rules apply. The engine applies Jack of All Trades itself. This
+      operation does not infer other class features such as Expertise; adjudicate their documented effects
+      explicitly.
     effects:
     - set:
         field: _skill_proficient
@@ -48006,6 +48059,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -48242,6 +48296,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -53407,6 +53467,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -57136,6 +57197,7 @@ tools:
         _combined_modifier: _combined_modifier
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -57225,6 +57287,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Exhaustion penalty
           value:
             path: context._exhaustion_penalty
@@ -58156,6 +58224,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -58304,6 +58378,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -58537,6 +58612,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -58710,6 +58791,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -58951,6 +59033,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -59091,6 +59179,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -59324,6 +59413,12 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -61687,6 +61782,16 @@ tools:
         == 'Shortbow' and attack_mode == 'ranged' and normal_range == 80 and long_range == 320)))
       error: Use only the actual printed Skeleton weapon routine.
     effects:
+    - require:
+        condition: (on_hit == null or len(on_hit) <= 1000) and (on_miss == null or len(on_miss) <= 1000)
+          and (on_kill == null or len(on_kill) <= 1000)
+        error: Keep each outcome line to at most 1000 characters. Check inputs 'on_hit', 'on_miss' and
+          'on_kill'.
+      condition: on_hit != null or on_miss != null or on_kill != null
+    - set:
+        field: _outcome_target_hp_before
+        value: target.hp
+      condition: on_kill != null
     - call: resolve_srd_scene_relation_node
       params:
         actor_state: '{_actor_id}'
@@ -63636,6 +63741,25 @@ tools:
       - set:
           field: _steed_slam_display_modifier
           value: _damage_incoming - _steed_slam_original_roll.total
+    - condition: on_hit != null or on_miss != null or on_kill != null
+      on_true:
+      - set:
+          field: _outcome_line
+          value: on_miss
+        condition: _attack_outcome == 'miss'
+      - set:
+          field: _outcome_line
+          value: on_hit
+        condition: _attack_outcome == 'hit' or _attack_outcome == 'critical_hit'
+      - set:
+          field: _outcome_line
+          value: on_kill
+        condition: _attack_outcome != 'miss' and on_kill != null and _outcome_target_hp_before > 0 and
+          target.hp <= 0
+      - narrate:
+          text: '{_outcome_line}'
+          style: player_facing
+        condition: _outcome_line != null and _outcome_line != ''
     narrative:
       on_success: The current creature spends its action and its adjudicated attack is resolved.
       on_failure: The adjudicated creature attack is rejected.
@@ -63957,6 +64081,9 @@ tools:
     - param_minor_elementals_damage_type_9c99a3aafb5abaaa
     - param_time_stop_state_ffde41c75687f2dd
     - param_known_spell_effect_c456f907323fe8b9
+    - param_srd_attack_on_hit
+    - param_srd_attack_on_miss
+    - param_srd_attack_on_kill
   choose_srd_self_restoration:
     effects:
     - set:
@@ -64097,6 +64224,10 @@ tools:
       - call: save_srd_otherworldly_turn_budget
         params:
           actor_state: '{_actor_id}'
+    - narrate:
+        text: '{narration}'
+        style: player_facing
+      condition: narration != null and narration != ''
     narrative:
       on_success: The package combat budget is closed.
       on_failure: The combat turn cannot end.
@@ -64159,6 +64290,7 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_celestial_light_choices_c1d11cfaa85d0c5a
     - param_known_spell_effect_c456f907323fe8b9
+    - param_srd_end_turn_narration
   finish_srd_monster_turn:
     description: Automatically finish a monster turn once its action, attacks and movement are spent and
       nothing else is open. The engine supplies the active actor; no model choice is required.
@@ -64808,6 +64940,7 @@ tools:
         - label: HP restored
           value:
             path: context._loh_hp_restored
+          omit_zero: true
           emphasis: true
         - label: Condition
           value:
@@ -121982,6 +122115,18 @@ tools:
         field: _actor_perception
         value: _actor_perception + 2 + floor((actor.data.level - 1) * 0.25)
       condition: actor.data.skill_proficiencies != null and 'perception' in actor.data.skill_proficiencies
+    - set:
+        field: _actor_bard_classes
+        value: actor.data.classes
+    - for_each:
+        collection: _actor_bard_classes
+        as: _actor_bard_class
+        do:
+        - set:
+            field: _actor_perception
+            value: _actor_perception + floor((2 + floor((actor.data.level - 1) * 0.25)) * 0.5)
+          condition: _actor_bard_class.id == 'bard' and _actor_bard_class.level >= 2 and (actor.data.skill_proficiencies
+            == null or 'perception' not in actor.data.skill_proficiencies)
     - set:
         field: target_state.base_passive_perception
         value: 10 + _actor_perception
@@ -330507,8 +330652,31 @@ tools:
           normal: 1
           double: 2
     - set:
+        field: _d20_proficiency_factor
+        value: proficiency_factor
+    - set:
+        field: _d20_proficiency_source
+        value: null
+    - condition: actor != null and kind == 'ability_check' and skill != null and proficiency_factor == 'none'
+      on_true:
+      - set:
+          field: _d20_bard_classes
+          value: actor.data.classes
+      - for_each:
+          collection: _d20_bard_classes
+          as: _d20_bard_class
+          do:
+          - set:
+              field: _d20_proficiency_factor
+              value: '''half'''
+            condition: _d20_bard_class.id == 'bard' and _d20_bard_class.level >= 2
+      - set:
+          field: _d20_proficiency_source
+          value: '''jack_of_all_trades'''
+        condition: _d20_proficiency_factor == 'half'
+    - set:
         field: _proficiency_modifier
-        value: floor(_proficiency_bonus * _d20_proficiency_scale[proficiency_factor])
+        value: floor(_proficiency_bonus * _d20_proficiency_scale[_d20_proficiency_factor])
     - set:
         field: _disciplined_save_proficient
         value: false
@@ -384250,7 +384418,9 @@ parameter_declarations:
     - lay_on_hands
     - rage
     - second_wind
+    - sorcery_point
     - wholeness_of_body
+    - wild_shape
     - spell_slot_1
     - spell_slot_2
     - spell_slot_3
@@ -388249,3 +388419,28 @@ parameter_declarations:
         name:
           type: string
           minLength: 1
+  param_srd_attack_on_hit:
+    name: on_hit
+    type: string
+    required: false
+    description: Optional. The words the player reads if this attack hits, in the scene's voice. Write
+      them with on_miss before the roll; Sylvia shows only the line that matches it, with the attack's
+      result. Never state damage numbers or hit points.
+  param_srd_attack_on_miss:
+    name: on_miss
+    type: string
+    required: false
+    description: Optional. The words the player reads if this attack misses, in the scene's voice. Sylvia
+      shows only the line that matches the roll.
+  param_srd_attack_on_kill:
+    name: on_kill
+    type: string
+    required: false
+    description: Optional. The words the player reads in place of on_hit if this attack takes the target
+      from above 0 hit points to 0.
+  param_srd_end_turn_narration:
+    name: narration
+    type: string
+    required: false
+    description: Optional. The words the player reads as this turn ends, in the scene's voice. Leave it
+      out when the turn's results say enough.
