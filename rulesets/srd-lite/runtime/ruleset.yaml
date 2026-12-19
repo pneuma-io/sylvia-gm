@@ -37553,6 +37553,84 @@ definitions:
   - stoneskin
   - suggestion
   # Panel cast choices that need something other than one creature.
+  srd_weapon_names:
+    battleaxe: Battleaxe
+    blowgun: Blowgun
+    club: Club
+    dagger: Dagger
+    dart: Dart
+    flail: Flail
+    glaive: Glaive
+    greataxe: Greataxe
+    greatclub: Greatclub
+    greatsword: Greatsword
+    halberd: Halberd
+    hand_crossbow: Hand Crossbow
+    handaxe: Handaxe
+    heavy_crossbow: Heavy Crossbow
+    javelin: Javelin
+    lance: Lance
+    light_crossbow: Light Crossbow
+    light_hammer: Light Hammer
+    longbow: Longbow
+    longsword: Longsword
+    mace: Mace
+    maul: Maul
+    morningstar: Morningstar
+    musket: Musket
+    pike: Pike
+    pistol: Pistol
+    quarterstaff: Quarterstaff
+    rapier: Rapier
+    scimitar: Scimitar
+    shortbow: Shortbow
+    shortsword: Shortsword
+    sickle: Sickle
+    sling: Sling
+    spear: Spear
+    trident: Trident
+    war_pick: War Pick
+    warhammer: Warhammer
+    whip: Whip
+  srd_weapon_cost_cp:
+    battleaxe: 1000
+    blowgun: 1000
+    club: 10
+    dagger: 200
+    dart: 5
+    flail: 1000
+    glaive: 2000
+    greataxe: 3000
+    greatclub: 20
+    greatsword: 5000
+    halberd: 2000
+    hand_crossbow: 7500
+    handaxe: 500
+    heavy_crossbow: 5000
+    javelin: 50
+    lance: 1000
+    light_crossbow: 2500
+    light_hammer: 200
+    longbow: 5000
+    longsword: 1500
+    mace: 500
+    maul: 1000
+    morningstar: 1500
+    musket: 50000
+    pike: 500
+    pistol: 25000
+    quarterstaff: 20
+    rapier: 2500
+    scimitar: 2500
+    shortbow: 2500
+    shortsword: 1000
+    sickle: 100
+    sling: 10
+    spear: 100
+    trident: 500
+    war_pick: 500
+    warhammer: 1500
+    whip: 200
   srd_map_cast_labels:
     hex: Hex · curses Strength checks
   srd_map_cast_choices:
@@ -37592,6 +37670,7 @@ definitions:
     speak_with_animals: {"action": "cast-self"}
     sunburst: {"action": "cast-point", "shape": "sphere", "size": 60}
     thunderwave: {"action": "cast-direction", "shape": "cube", "size": 15}
+    true_strike: {"action": "cast-spell"}
     vitriolic_sphere: {"action": "cast-point", "shape": "sphere", "size": 20}
     web: {"action": "cast-point", "shape": "cube", "size": 20}
   srd_lite_recipient_contracts:
@@ -38651,8 +38730,7 @@ tools:
       costs_action: false
     pre_conditions:
     - condition: combat.encounter_active == true
-      error: Coordinate movement is available during combat. Outside combat, use the established fictional
-        travel without a map movement budget.
+      error: You can move on the map only during a fight. Outside one, say where you go.
     parameters:
     - name: actor_state
       resolve: entity
@@ -75269,6 +75347,26 @@ tools:
         value: true
       condition: target_willing == null and _cast_party_recipients == true
     - set:
+        field: _ts_choice_weapon
+        value: true_strike_weapon
+    - set:
+        field: _ts_choice_attack_mode
+        value: true_strike_attack_mode
+    - set:
+        field: _ts_choice_two_handed
+        value: true_strike_two_handed
+    - call: resolve_srd_true_strike_choices
+      params:
+        caster_state: '{_caster_state_id}'
+        weapon: '{true_strike_weapon}'
+        attack_mode: '{true_strike_attack_mode}'
+        two_handed: '{true_strike_two_handed}'
+      export_context:
+        _ts_choice_weapon: _ts_choice_weapon
+        _ts_choice_attack_mode: _ts_choice_attack_mode
+        _ts_choice_two_handed: _ts_choice_two_handed
+      condition: spell == 'true_strike'
+    - set:
         field: _web_cast_layer
         value: environment_web_layer
     - condition: spell == 'web' and environment_web_layer == 'floor' and lasting_state.spatial_scene != null
@@ -77312,6 +77410,10 @@ tools:
     - set:
         field: _material_waived
         value: '''material'' in _component_exemptions'
+    - set:
+        field: _material_waived
+        value: true
+      condition: _ms == 'true_strike' and len(material_item_ids) == 0
     - set:
         field: _material_focus_kinds
         value: []
@@ -80813,9 +80915,9 @@ tools:
           caster_state: '{_caster_state_id}'
           caster: '{_caster_id}'
           target: '{_instant_cast__target_id}'
-          weapon: '{true_strike_weapon}'
-          attack_mode: '{true_strike_attack_mode}'
-          wielding_two_handed: '{true_strike_two_handed}'
+          weapon: '{_ts_choice_weapon}'
+          attack_mode: '{_ts_choice_attack_mode}'
+          wielding_two_handed: '{_ts_choice_two_handed}'
           damage_choice: '{true_strike_damage_choice}'
           casting_ability: '{_casting_profile.ability}'
           spell_cast_id: '{_spell_source_cast_id}'
@@ -82450,9 +82552,9 @@ tools:
     - param_flame_blade_hand_fad835f773245f31
     - param_guards_wards_other_effect_c21b9d89864c53d9
     - param_guards_wards_mouths_3525054710f2384f
-    - param_true_strike_weapon_dfc1a32bd9972060
-    - param_true_strike_attack_mode_808875e3c5a18b62
-    - param_true_strike_two_handed_bf5f22e5e55a1724
+    - param_true_strike_weapon_choice_3e8a61c5d27f904b
+    - param_true_strike_attack_mode_choice_b7149d2e6a05c38f
+    - param_true_strike_two_handed_choice_52c0e9f81ad3b746
     - param_true_strike_damage_choice_7f4dc51b39b3efab
     - param_rider_ability_9cbb37e2344e964d
     - param_rider_pending_action_id_4f98ac6fcc315d68
@@ -122367,8 +122469,7 @@ tools:
           cost: _route_cost
     pre_conditions:
     - condition: combat.encounter_active == true
-      error: Coordinate movement is available during combat. Outside combat, use the established fictional
-        travel without a map movement budget.
+      error: You can move on the map only during a fight. Outside one, say where you go.
     parameters:
     - name: actor_state
       resolve: entity
@@ -122871,8 +122972,7 @@ tools:
   move_srd_scene_creature_node:
     pre_conditions:
     - condition: combat.encounter_active == true
-      error: Coordinate movement is available during combat. Outside combat, use the established fictional
-        travel without a map movement budget.
+      error: You can move on the map only during a fight. Outside one, say where you go.
     - condition: actor_state.meld_stone_source_id == null
       error: Leave the actual merged stone before ordinary movement.
     effects:
@@ -153721,8 +153821,7 @@ tools:
       on_false:
       - require:
           condition: combat.encounter_active == true
-          error: Coordinate movement is available during combat. Outside combat, use the established fictional
-            travel without a map movement budget.
+          error: You can move on the map only during a fight. Outside one, say where you go.
     - condition: lasting_state.has_active_symbol_auras == true
       on_true:
       - set:
@@ -283253,11 +283352,32 @@ tools:
           != null
         error: Hand anatomy needs an actual admitted creature body and plane.
     - require:
-        condition: actor_state.held_items != null and actor_state.inventory != null
+        condition: actor_state.inventory != null
         error: Record the actual held items through their existing inventory owner first.
+    - set:
+        field: _hands_active_pair
+        value: null
+    - set:
+        field: _hands_active_pair
+        value: actor_state.weapon_sets[actor_state.weapon_sets.active_set]
+      condition: actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null
     - set:
         field: _hands_held_actual
         value: actor_state.held_items
+    - condition: actor_state.held_items == null
+      on_true:
+      - set:
+          field: _hands_held_actual
+          value: []
+      - list_push:
+          list: _hands_held_actual
+          value: _hands_active_pair.main_hand
+        condition: _hands_active_pair != null and _hands_active_pair.main_hand != null
+      - list_push:
+          list: _hands_held_actual
+          value: _hands_active_pair.off_hand
+        condition: _hands_active_pair != null and _hands_active_pair.off_hand != null and _hands_active_pair.off_hand
+          != _hands_active_pair.main_hand
     - require:
         condition: len(_hands_held_actual) <= 8
         error: At most eight held items are admitted here.
@@ -283325,6 +283445,88 @@ tools:
           field: _scene_hand_record
           value: _hands_body.metadata.srd_hand_occupancy
         condition: _hands_body.metadata.srd_hand_occupancy != null
+      - condition: _scene_hand_record == null and actor_state.creature_kind == 'character' and _hands_form
+          == null
+        on_true:
+        - set:
+            field: _hands_derived
+            value: []
+        - set:
+            field: _hands_derived_items
+            value: []
+        - set:
+            field: _hands_derived_used
+            value: []
+        - condition: _hands_active_pair != null and _hands_active_pair.main_hand != null and _hands_active_pair.main_hand
+            == _hands_active_pair.off_hand and _hands_active_pair.main_hand in _hands_held_actual
+          on_true:
+          - list_push:
+              list: _hands_derived
+              value:
+                inventory_item: _hands_active_pair.main_hand
+                hand_indices:
+                - 0
+                - 1
+          - list_push:
+              list: _hands_derived_items
+              value: _hands_active_pair.main_hand
+          - list_push:
+              list: _hands_derived_used
+              value: 0
+          - list_push:
+              list: _hands_derived_used
+              value: 1
+        - set:
+            field: _hands_to_place
+            value: []
+        - for_each:
+            collection: _hands_held_actual
+            as: _hands_held_entry
+            do:
+            - list_push:
+                list: _hands_to_place
+                value: _hands_held_entry
+        - list_push:
+            list: _hands_to_place
+            value: _hands_shield_item
+          condition: _hands_shield_item != null
+        - set:
+            field: _hands_slots
+            value:
+            - 0
+            - 1
+        - for_each:
+            collection: _hands_to_place
+            as: _hands_place_item
+            do:
+            - for_each:
+                collection: _hands_slots
+                as: _hands_slot
+                do:
+                - condition: _hands_place_item not in _hands_derived_items and _hands_slot not in _hands_derived_used
+                  on_true:
+                  - list_push:
+                      list: _hands_derived
+                      value:
+                        inventory_item: _hands_place_item
+                        hand_indices:
+                        - _hands_slot
+                  - list_push:
+                      list: _hands_derived_items
+                      value: _hands_place_item
+                  - list_push:
+                      list: _hands_derived_used
+                      value: _hands_slot
+        - set:
+            field: _scene_hand_record
+            value:
+              capacity: 2
+              holdings: _hands_derived
+              footprint: _hands_body.footprint
+              height: _hands_body.height
+              form_source_id: null
+              held_items: _hands_held_actual
+              worn_shield_inventory_item: _hands_shield_item
     - require:
         condition: _scene_hand_record != null
         error: Record current anatomical hand capacity and grasps before requiring a free hand.
@@ -312751,6 +312953,63 @@ tools:
       type: boolean
     - param_witness_state_ids_1dc147c145211b0d
     - param_minor_elementals_damage_type_9c99a3aafb5abaaa
+  resolve_srd_true_strike_choices:
+    effects:
+    - set:
+        field: _ts_choice_weapon
+        value: weapon
+    - set:
+        field: _ts_choice_attack_mode
+        value: attack_mode
+    - set:
+        field: _ts_choice_two_handed
+        value: two_handed
+    - set:
+        field: _ts_active_pair
+        value: null
+    - set:
+        field: _ts_active_pair
+        value: caster_state.weapon_sets[caster_state.weapon_sets.active_set]
+      condition: caster_state.weapon_sets != null and caster_state.weapon_sets.active_set != null
+    - set:
+        field: _ts_choice_weapon
+        value: _ts_active_pair.main_hand
+      condition: weapon == null and _ts_active_pair != null and _ts_active_pair.main_hand in definitions.weapons
+    - set:
+        field: _ts_choice_weapon
+        value: _ts_active_pair.off_hand
+      condition: _ts_choice_weapon == null and _ts_active_pair != null and _ts_active_pair.off_hand in definitions.weapons
+    - require:
+        condition: _ts_choice_weapon != null
+        error: True Strike is cast through a weapon in your hand. Ready a weapon first, or name the weapon
+          to use.
+    - set:
+        field: _ts_choice_two_handed
+        value: _ts_active_pair != null and _ts_active_pair.main_hand == _ts_choice_weapon and _ts_active_pair.off_hand
+          == _ts_choice_weapon
+      condition: two_handed == null
+    - set:
+        field: _ts_choice_attack_mode
+        value: '''melee'''
+      condition: attack_mode == null
+    - set:
+        field: _ts_choice_attack_mode
+        value: '''ranged'''
+      condition: attack_mode == null and definitions.weapons[_ts_choice_weapon].kind == 'ranged'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: weapon
+      type: string
+      required: false
+    - name: attack_mode
+      type: string
+      required: false
+    - name: two_handed
+      type: boolean
+      required: false
   cast_srd_true_strike:
     effects:
     - require:
@@ -312770,12 +313029,13 @@ tools:
     - set:
         field: _true_strike_material
         value: null
-    - require:
-        condition: caster_state.spell_materials != null
-        error: True Strike needs the saved actual material weapon supply.
+    - set:
+        field: _true_strike_materials
+        value: []
     - set:
         field: _true_strike_materials
         value: caster_state.spell_materials
+      condition: caster_state.spell_materials != null
     - for_each:
         collection: _true_strike_materials
         as: _true_strike_supply
@@ -312790,9 +313050,38 @@ tools:
           - set:
               field: _true_strike_material
               value: _true_strike_supply
+    - set:
+        field: _true_strike_weapon_name
+        value: definitions.srd_weapon_names[weapon]
+    - set:
+        field: _true_strike_proficient
+        value: caster.data.weapon_proficiencies != null and (weapon in caster.data.weapon_proficiencies
+          or (definitions.weapons[weapon].category == 'simple' and 'simple_weapons' in caster.data.weapon_proficiencies)
+          or (definitions.weapons[weapon].category == 'martial' and 'martial_weapons' in caster.data.weapon_proficiencies))
+    - require:
+        condition: _true_strike_proficient == true
+        error: 'True Strike needs a weapon its caster is proficient with, and this caster isn''t proficient
+          with the {_true_strike_weapon_name}.'
+    - condition: _true_strike_material == null and len(material_item_ids) == 0
+      on_true:
+      - require:
+          condition: definitions.srd_weapon_cost_cp[weapon] >= 1
+          error: 'True Strike needs a weapon worth at least 1 cp, and the {_true_strike_weapon_name} is
+            worth less.'
+      - set:
+          field: _true_strike_material
+          value:
+            id: weapon
+            inventory_item: weapon
+            kind: '''specific'''
+            value_cp: definitions.srd_weapon_cost_cp[weapon]
+            quantity: 1
+            components:
+            - '''true_strike.1'''
     - require:
         condition: _true_strike_material != null
-        error: Attack with the same proficient weapon used as True Strike's priced material.
+        error: The material chosen for True Strike must be the weapon it attacks with, worth at least 1
+          cp.
     - call: qualify_srd_scene_hand_occupancy
       params:
         actor_state: '{_caster_state_id}'
@@ -312826,7 +313115,8 @@ tools:
     - require:
         condition: _true_strike_weapon_hands >= 1 and (wielding_two_handed != true or _true_strike_weapon_hands
           >= 2)
-        error: The actual material weapon must be held in the hands used for this attack.
+        error: 'True Strike attacks with the {_true_strike_weapon_name} in hand, and it isn''t held in
+          the hands this attack uses.'
     - call: validate_srd_charmer_harm
       params:
         actor_state: '{_caster_state_id}'
@@ -375932,8 +376222,7 @@ tools:
       visible_to_player: false
     pre_conditions:
     - condition: combat.encounter_active == true
-      error: Coordinate movement is available during combat. Outside combat, use the established fictional
-        travel without a map movement budget.
+      error: You can move on the map only during a fight. Outside one, say where you go.
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_destination_897e99fd4c074a9d
@@ -379906,6 +380195,66 @@ parameter_declarations:
     enum_values:
     - positive
     - negative
+  param_true_strike_weapon_choice_3e8a61c5d27f904b:
+    name: true_strike_weapon
+    type: enum
+    description: 'The weapon True Strike attacks with: one in the caster''s inventory, by its canonical
+      singular ID (an inventory entry of darts allows dart). Left out, the weapon in the caster''s main
+      hand.'
+    enum_values:
+    - battleaxe
+    - blowgun
+    - club
+    - dagger
+    - dart
+    - flail
+    - glaive
+    - greataxe
+    - greatclub
+    - greatsword
+    - halberd
+    - hand_crossbow
+    - handaxe
+    - heavy_crossbow
+    - javelin
+    - lance
+    - light_crossbow
+    - light_hammer
+    - longbow
+    - longsword
+    - mace
+    - maul
+    - morningstar
+    - musket
+    - pike
+    - pistol
+    - quarterstaff
+    - rapier
+    - scimitar
+    - shortbow
+    - shortsword
+    - sickle
+    - sling
+    - spear
+    - trident
+    - war_pick
+    - warhammer
+    - whip
+    required: false
+  param_true_strike_attack_mode_choice_b7149d2e6a05c38f:
+    name: true_strike_attack_mode
+    type: enum
+    description: Left out, ranged for a ranged weapon and melee otherwise.
+    required: false
+    enum_values:
+    - melee
+    - ranged
+    - thrown
+  param_true_strike_two_handed_choice_52c0e9f81ad3b746:
+    name: true_strike_two_handed
+    type: boolean
+    description: Left out, true when the caster holds the weapon in both hands.
+    required: false
   param_true_strike_weapon_dfc1a32bd9972060:
     name: true_strike_weapon
     type: enum

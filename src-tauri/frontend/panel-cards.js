@@ -184,7 +184,12 @@
   // The panel's actions a feature tile or the features block already offers.
   /** @param {JsonRecord} action */
   function shownAsFeature(action) {
-    return Boolean(action?.cost?.resource) || messageAction(action) || partyAction(action);
+    return (
+      Boolean(action?.cost?.resource) ||
+      typeof action?.cost?.class === 'string' ||
+      messageAction(action) ||
+      partyAction(action)
+    );
   }
   /** @param {JsonRecord} action */
   function partyAction(action) {

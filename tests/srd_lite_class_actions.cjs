@@ -1,9 +1,10 @@
 // Class features, standard actions, rests and the Healer's Kit from the panels in real SRD Lite
 // play: real rendered UI, the Rust host and owner, and a stand-in model whose call markers make the
 // GM start fights and end the wolf's turns. The browser session
-// crates/sylvia-compare/browser/srd-lite-class-actions.session.json starts two ready campaigns and
-// names them here: Last Cart Through (the player's fighter, Bram Alder, with a cleric companion) and
-// Rift Awakening (the player's bard, Neri Vale, with a fighter and a cleric companion).
+// crates/sylvia-compare/browser/srd-lite-class-actions.session.json starts three ready campaigns
+// and names them here: Last Cart Through (the player's fighter, Bram Alder, with a cleric companion),
+// Rift Awakening (the player's bard, Neri Vale, with a fighter and a cleric companion) and The
+// Cartographer's Wake (the player's level-2 rogue, Pip Venn).
 //
 // Each control is clicked as a player would, and each one that can't be used now is shown off with
 // its reason in words: a used-up Second Wind, a spent Bonus Action or Action, a rest in a fight, a
@@ -17,6 +18,7 @@ const { chromium } = require('playwright');
 const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
 const cartId = process.env.SYLVIA_TEST_CART_CAMPAIGN_ID;
 const riftId = process.env.SYLVIA_TEST_RIFT_CAMPAIGN_ID;
+const wakeId = process.env.SYLVIA_TEST_WAKE_CAMPAIGN_ID;
 const shots = process.env.SYLVIA_WEBUI_QA_OUTPUT;
 const WOLF = 'rift-wolf';
 
@@ -413,11 +415,11 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
     await offWith(page, 'long-rest', /Not during a fight/);
     await offWith(page, 'short-rest', /Not during a fight/);
 
-    // The Healer's Kit readies on the map; the wolf isn't dying, so the commit is off and says so
-    // in the rules check's general words (its own reason shows only when an action runs).
+    // The Healer's Kit readies on the map; the wolf isn't dying, so the commit is off and says so,
+    // in the rule's own words where the build shows them and in the general words otherwise.
     await feature(page, 'healers-kit').click();
     await page.locator(`.ruleset-map-panel [data-tactical-entity="${WOLF}"]`).click();
-    await commitRefused(page, /prerequisites are not currently met/);
+    await commitRefused(page, /Only a dying creature at 0 Hit Points can be stabilized|prerequisites are not currently met/);
     await shot(page, 'cart-6-healers-kit-refused');
 
     // Hide asks the GM: the words go in the message box.
@@ -530,6 +532,54 @@ test("a companion's features, a bard's Bardic Inspiration on an ally, and Help a
     await mapAction(page, 'help', WOLF);
     await commitRefused(page, /action/i);
     await shot(page, 'rift-3-help-given');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a rogue's Cunning Action from the Character panel", async () => {
+  const browser = await launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1032 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await open(page, wakeId);
+    const { rogue } = charactersByClass(await panels(page, wakeId));
+    assert.ok(rogue, 'the party has a rogue');
+
+    // Outside a fight Cunning Action is off, and says why.
+    await inspect(page, rogue);
+    await offWith(page, 'cunning-dash', /Only in a fight|Not your turn/);
+    await shot(page, 'wake-0-cunning-off');
+
+    const fight =
+      '[call:start_combat_encounter_entities ' +
+      JSON.stringify({
+        first_actor: rogue,
+        second_actor: WOLF,
+        first_surprised: false,
+        second_surprised: false,
+        tie_winner: 'first',
+        combat_scenes: scene([body(rogue, 'Pip Venn', [0, 0, 0]), body(WOLF, 'Rift Wolf', [25, 0, 0])]),
+      }) +
+      ']';
+    await say(page, `The wolf lopes out of the fog. ${wolfMarker} ${fight}`, true);
+    await turnOf(page, wakeId, rogue);
+    await inspect(page, rogue);
+
+    // Cunning Dash doubles the turn's movement and spends the Bonus Action. Each tile is shown once.
+    assert.equal(await feature(page, 'cunning-dash').count(), 1, 'Cunning Dash is one tile');
+    assert.equal(await feature(page, 'cunning-disengage').count(), 1, 'Cunning Disengage is one tile');
+    await feature(page, 'cunning-dash').click();
+    await confirmAndRun(page);
+    await untilPanels(page, wakeId, (p) => combatOf(p).movement_remaining === 60, 'the Dash');
+    await settled(page);
+    // With the Bonus Action spent, Disengage is off and says why.
+    await offWith(page, 'cunning-disengage', /Bonus action used/);
+    await shot(page, 'wake-1-cunning-dash');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
