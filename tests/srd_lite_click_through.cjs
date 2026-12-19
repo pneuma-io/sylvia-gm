@@ -293,8 +293,9 @@ async function characterPanelShows(page, hero) {
 
 /** End the turn from the map and check the controls are off, with a reason, while the GM plays the wolf. */
 async function endTurn(page, hero) {
-  const end = mapPanel(page).locator('.map-end-turn').filter({ hasText: /end/i }).first();
-  assert.equal(await end.isDisabled(), false, 'End combat turn is available on the hero turn');
+  // End turn comes on once Sylvia has finished narrating the last queued step.
+  const end = mapPanel(page).locator('.map-end-turn:enabled').filter({ hasText: /end/i }).first();
+  await end.waitFor({ state: 'visible', timeout: 120000 });
   await end.click();
   await until(page, hero, (state) => (state.current_actor || state.active_actor) === WOLF, "the wolf's turn");
   await page.waitForTimeout(1500);
