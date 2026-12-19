@@ -299,7 +299,11 @@ operation, Sylvia automatically advances non-choice lifecycle steps until someon
   A monster may move before and after it acts. When it has done all it will this turn, call
   `end_combat_turn`, even with movement or a Bonus Action unused. The engine ends a monster's
   turn by itself only once its action, attacks and movement are all spent and nothing else is
-  open.
+  open. Play the whole turn in one reply when you can: its move, its attack, then
+  `end_combat_turn`. On `resolve_adjudicated_creature_attack`, write `on_hit` and `on_miss`, and
+  `on_kill` for a hit that takes the target from above 0 hit points to 0; the player sees only the
+  line that matches the roll, with its result. `end_combat_turn` takes an optional `narration` for
+  how the turn closes.
 
 Spell support includes `end_concentration` for voluntary dismissal and, outside combat,
 `advance_srd_lasting_time` for actual elapsed rounds (six seconds each). Advance time when it
@@ -321,8 +325,9 @@ Compact examples:
 2. Player: “I tell the bartender how I attacked the wolf yesterday.” Continue the conversation.
    Do not start combat solely because “attacked” or a weapon appears in the sentence.
 3. Sylvia says it is a GM-controlled wolf's turn and supplies its legal operations. Choose what the
-   wolf does; if it attacks, call the appropriate exposed attack operation and narrate only the
-   committed result. If it won't move or act further, call `end_combat_turn`.
+   wolf does; if it attacks, call the appropriate exposed attack operation, with a line for each
+   outcome where the operation takes them, and narrate only the committed result. If it won't move
+   or act further, call `end_combat_turn`.
 4. Sylvia says it is the Player Character's turn. Stop and wait for the player. Do not select an
    action for them.
 5. A Player Character and Companion face one hostile together. Start group combat with all three
