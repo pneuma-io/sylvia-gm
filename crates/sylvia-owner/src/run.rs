@@ -372,15 +372,13 @@ fn update_recovery_refusal() -> Json {
 /// unused, with no store work held. A plain thread, so a parse still running when
 /// the owner exits never holds the exit up. A campaign opened during a parse waits only for the
 /// rest of it (`package_runtime`'s cache shares a parse in flight), and replies are unchanged.
-/// First, that thread trusts the bundled SRD's runtime if the bundled archive matches the pin
-/// (`preinstall::trust_pinned_srd_runtime`), so its parses skip the acceptance checks.
 fn warm_package_runtimes(
     store: &sylvia_store::StoreHandle,
     bundled: &Arc<sylvia_app::bundled_packages::BundledPackages>,
 ) {
     use sylvia_app::package_runtime::WarmupPriority;
     use sylvia_app::runtime_warmup::{read_runtime, runtimes_to_warm, warm};
-    let (store, bundled, trusted) = (store.clone(), Arc::clone(bundled), Arc::clone(bundled));
+    let (store, bundled) = (store.clone(), Arc::clone(bundled));
     tokio::spawn(async move {
         let Ok(packages) = store.call(move |store| runtimes_to_warm(store, &bundled)).await else {
             return;
@@ -392,17 +390,13 @@ fn warm_package_runtimes(
                 runtimes.push((package, bytes));
             }
         }
-        let _ = std::thread::Builder::new().name("runtime-warmup".into()).spawn(move || {
-            // Before the parses, at normal priority: a parse that starts before the bundled SRD's
-            // runtime is trusted is checked in full.
-            crate::preinstall::trust_pinned_srd_runtime(&trusted, crate::preinstall::srd_pin().as_ref());
-            if runtimes.is_empty() {
-                return;
-            }
-            let priority = crate::background_priority::lower_current_thread()
-                .map(|lowered| Arc::new(lowered) as Arc<dyn WarmupPriority>);
-            warm(&runtimes, priority.as_ref());
-        });
+        if !runtimes.is_empty() {
+            let _ = std::thread::Builder::new().name("runtime-warmup".into()).spawn(move || {
+                let priority = crate::background_priority::lower_current_thread()
+                    .map(|lowered| Arc::new(lowered) as Arc<dyn WarmupPriority>);
+                warm(&runtimes, priority.as_ref());
+            });
+        }
     });
 }
 
@@ -600,6 +594,8 @@ async fn serve(
     ready.insert("type".into(), Json::String("ready".into()));
     ready.insert("response_hex".into(), Json::String(response_hex));
     owner.diagnostics.record_startup_step("startup_total", launching.elapsed());
+    // Before any command can parse: the bundled SRD runtime's hash from the compiled-in pin.
+    crate::preinstall::trust_pinned_srd_runtime(crate::preinstall::srd_pin().as_ref());
     replies.send(Json::Object(ready));
     warm_package_runtimes(&owner.context.store, &owner.context.bundled);
     warm_bundled_content(&owner.context.bundled);

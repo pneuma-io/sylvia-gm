@@ -26,7 +26,9 @@
 //! (`crates/sylvia-owner/bundled-srd-validated.json`, `sylvia_owner::preinstall::SrdPin`): after
 //! the records, it builds the archive as the owner does (`bundled_srd_archive`), runs the full
 //! runtime validation a launch skips for a pinned archive, and writes the pin only if that
-//! passes. `--check` fails on a stale pin too.
+//! passes. The pin names the archive and the SHA-256 of its SRD runtime, which a launch trusts
+//! for execution parses. `--check` fails on a stale pin too, and names a runtime hash that is
+//! missing or isn't the bundled runtime's.
 //!
 //! `tools` rebuilds the named public tools' `input_schema` from their runtime parameters, then
 //! runs `record`. Authored
@@ -65,7 +67,7 @@ use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_base::json::{dumps, Dump};
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_archive::zipfile::ZipArchive;
-use sylvia_owner::preinstall::{SrdPin, SRD_PIN_PATH};
+use sylvia_owner::preinstall::{srd_runtime, SrdPin, SRD_PIN_PATH};
 
 /// The SRD Lite primary package and its exact SRD 5.2.1 reference dependency.
 const PRIMARY_ID: &str = "sylvia.srd-lite.bg3";
@@ -162,15 +164,37 @@ pub(crate) fn stale(root: &Path) -> Result<Vec<&'static str>> {
         }
     }
     // The pin follows the records, so it can only be judged once they are current.
-    if differ.is_empty() && read(&root.join(SRD_PIN_PATH))? != pin_bytes(root)? {
-        differ.push(SRD_PIN_PATH);
+    if differ.is_empty() {
+        let on_disk = read(&root.join(SRD_PIN_PATH))?;
+        let expected = pin(root)?;
+        let runtime =
+            expected.runtime_sha256.as_deref().ok_or_else(|| error("SRD archive: no runtime hash"))?;
+        if let Some(problem) = runtime_pin_problem(&String::from_utf8_lossy(&on_disk), runtime) {
+            fail!("{problem} (run `cargo xtask srd-lite record`)");
+        }
+        if on_disk != expected.to_json().into_bytes() {
+            differ.push(SRD_PIN_PATH);
+        }
     }
     Ok(differ)
 }
 
-/// The owner's pin of the bundled SRD archive (`SrdPin::to_json`), once the archive this checkout
+/// What is wrong with a pin file's runtime hash, given the SHA-256 of the bundled SRD runtime
+/// that passed the full validation: missing, or another runtime's. A launch trusts that hash for
+/// execution parses, so either fails the check on its own.
+fn runtime_pin_problem(pin_text: &str, runtime_sha256: &str) -> Option<String> {
+    match SrdPin::from_json(pin_text).and_then(|pin| pin.runtime_sha256) {
+        None => Some(format!("{SRD_PIN_PATH} has no runtime_sha256")),
+        Some(pinned) if pinned != runtime_sha256 => Some(format!(
+            "{SRD_PIN_PATH}'s runtime_sha256 {pinned} is not the bundled runtime's {runtime_sha256}"
+        )),
+        Some(_) => None,
+    }
+}
+
+/// The owner's pin of the bundled SRD archive and its runtime, once the archive this checkout
 /// builds has passed the full runtime validation the pin lets a launch skip.
-fn pin_bytes(root: &Path) -> Result<Vec<u8>> {
+fn pin(root: &Path) -> Result<SrdPin> {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(root));
     let version =
         bundled.bundled_srd_version().map_err(|e| error(format!("SRD version: {}", e.message())))?;
@@ -190,7 +214,8 @@ fn pin_bytes(root: &Path) -> Result<Vec<u8>> {
             .collect();
         error(format!("the bundled SRD fails its full validation: {}{details}", e.message()))
     })?;
-    Ok(SrdPin::of(&version, &archive).to_json().into_bytes())
+    let runtime = srd_runtime(&admitted).ok_or_else(|| error("SRD archive: no SRD runtime"))?;
+    Ok(SrdPin::of(&version, &archive).with_runtime(&runtime))
 }
 
 /// The runtime parses as YAML, or the failure names the file, line and column. Package admission
@@ -713,7 +738,7 @@ fn record_files(root: &Path, check: bool) -> Result<()> {
             println!("wrote {}", record.path);
         }
     }
-    let pin = pin_bytes(root)?;
+    let pin = pin(root)?.to_json().into_bytes();
     if read(&root.join(SRD_PIN_PATH))? == pin {
         println!("unchanged {SRD_PIN_PATH}");
     } else {
@@ -771,6 +796,27 @@ mod tests {
             super::runtime_yaml_error(&crate::util::read_text(&root.join(super::RUNTIME)).unwrap()),
             None
         );
+    }
+
+    /// A pin without a runtime hash (as an older `record` wrote it) or with another runtime's
+    /// fails the check by itself, naming the hash; the bundled runtime's passes.
+    #[test]
+    fn the_check_names_a_missing_or_wrong_runtime_hash() {
+        let runtime = "a".repeat(64);
+        let old = "{\n  \"package_id\": \"sylvia.srd-lite.bg3\",\n  \"version\": \"0.3.40\",\n  \"archive_sha256\": \"00\"\n}\n";
+        let missing = super::runtime_pin_problem(old, &runtime).unwrap();
+        assert!(missing.contains("has no runtime_sha256"), "{missing}");
+        let pin = |hash: &str| {
+            sylvia_owner::preinstall::SrdPin {
+                runtime_sha256: Some(hash.to_owned()),
+                ..sylvia_owner::preinstall::SrdPin::from_json(old).unwrap()
+            }
+            .to_json()
+        };
+        let wrong = super::runtime_pin_problem(&pin(&"b".repeat(64)), &runtime).unwrap();
+        assert!(wrong.contains("is not the bundled runtime's"), "{wrong}");
+        assert_eq!(super::runtime_pin_problem(&pin(&runtime), &runtime), None);
+        assert!(super::runtime_pin_problem("not a pin", &runtime).is_some());
     }
 
     /// The checked-in records are exactly what the sources regenerate.

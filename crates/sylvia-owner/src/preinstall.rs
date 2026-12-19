@@ -14,15 +14,16 @@ use sha2::{Digest, Sha256};
 use std::time::{Duration, Instant};
 use sylvia_app::bundled_packages::{BundledPackages, BUNDLED_RIICHI_PACKAGES};
 use sylvia_app::package_library::{install_package_archive, validate_admitted_package_runtimes};
-use sylvia_app::package_runtime::{trust_validated_runtime, PACKAGE_RUNTIME_PATH};
-use sylvia_domain::package_archive::admit_package_archive;
+use sylvia_app::package_runtime::{trust_validated_runtime_sha256, PACKAGE_RUNTIME_PATH};
+use sylvia_domain::package_archive::{admit_package_archive, AdmittedPackageArchive};
 use sylvia_domain::package_library::PackageCandidate;
 use sylvia_store::{AuthorityStore, StoreResult};
 
 /// `RIFT_RULESET_ID`: the bundled SRD's package id.
 pub const SRD_PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
 
-/// The pin file, compiled in: the bundled SRD archive that passed the full validation.
+/// The pin file, compiled in: the bundled SRD archive that passed the full validation, and its
+/// runtime's hash. Only a build sets it; nothing on disk at run time does.
 pub const SRD_PIN_PATH: &str = "crates/sylvia-owner/bundled-srd-validated.json";
 const SRD_PIN_JSON: &str = include_str!("../bundled-srd-validated.json");
 
@@ -35,44 +36,80 @@ pub struct SrdPin {
     pub version: String,
     /// The SHA-256 of the whole archive, as `bundled_srd_archive()` builds it.
     pub archive_sha256: String,
+    /// The SHA-256 of that archive's SRD runtime (`runtime/ruleset.yaml`), whose bytes passed the
+    /// full validation. `None` in a pin an older `record` wrote: no runtime is then trusted.
+    pub runtime_sha256: Option<String>,
 }
 
 impl SrdPin {
-    /// The pin for `archive`, the bundled SRD at `version`.
+    /// The pin for `archive`, the bundled SRD at `version`, without a runtime hash.
     pub fn of(version: &str, archive: &[u8]) -> Self {
         Self {
             package_id: SRD_PACKAGE_ID.into(),
             version: version.into(),
             archive_sha256: sha256_hex(archive),
+            runtime_sha256: None,
         }
     }
 
-    /// The pin file's exact bytes, which `cargo xtask srd-lite record` writes too: these three
-    /// keys in this order, two-space indent, lower-case hex, one final newline.
+    /// This pin with the hash of `runtime`, the archive's SRD runtime ([`srd_runtime`]).
+    pub fn with_runtime(self, runtime: &[u8]) -> Self {
+        Self { runtime_sha256: Some(sha256_hex(runtime)), ..self }
+    }
+
+    /// Whether this pin names `archive`, the bundled SRD at `version`.
+    pub fn names_archive(&self, version: &str, archive: &[u8]) -> bool {
+        self.package_id == SRD_PACKAGE_ID
+            && self.version == version
+            && self.archive_sha256 == sha256_hex(archive)
+    }
+
+    /// The pin file's exact bytes, which `cargo xtask srd-lite record` writes too: these keys in
+    /// this order (`runtime_sha256` only when there is one), two-space indent, lower-case hex, one
+    /// final newline.
     pub fn to_json(&self) -> String {
         let text = |value: &str| serde_json::Value::String(value.to_owned()).to_string();
+        let runtime = self
+            .runtime_sha256
+            .as_deref()
+            .map(|runtime| format!(",\n  \"runtime_sha256\": {}", text(runtime)))
+            .unwrap_or_default();
         format!(
-            "{{\n  \"package_id\": {},\n  \"version\": {},\n  \"archive_sha256\": {}\n}}\n",
+            "{{\n  \"package_id\": {},\n  \"version\": {},\n  \"archive_sha256\": {}{runtime}\n}}\n",
             text(&self.package_id),
             text(&self.version),
             text(&self.archive_sha256)
         )
     }
 
-    fn parse(text: &str) -> Option<Self> {
+    /// A pin file's text as a pin; `None` if it isn't one. A missing `runtime_sha256` is a pin
+    /// without a runtime hash.
+    pub fn from_json(text: &str) -> Option<Self> {
         let value: serde_json::Value = serde_json::from_str(text).ok()?;
         let field = |key: &str| value.get(key)?.as_str().map(str::to_owned);
         Some(Self {
             package_id: field("package_id")?,
             version: field("version")?,
             archive_sha256: field("archive_sha256")?,
+            runtime_sha256: field("runtime_sha256"),
         })
     }
 }
 
 /// The compiled-in pin; `None` if the file cannot be read as one (then every install validates).
 pub fn srd_pin() -> Option<SrdPin> {
-    SrdPin::parse(SRD_PIN_JSON)
+    SrdPin::from_json(SRD_PIN_JSON)
+}
+
+/// The SRD runtime's bytes in an admitted archive; `None` without an SRD manifest or runtime, or
+/// when the file can't be read.
+pub fn srd_runtime(admitted: &AdmittedPackageArchive) -> Option<Vec<u8>> {
+    let index = admitted.manifests.iter().position(|manifest| manifest.package_id == SRD_PACKAGE_ID)?;
+    let runtime = admitted
+        .files
+        .iter()
+        .find(|file| file.manifest == index && file.file.path() == PACKAGE_RUNTIME_PATH)?;
+    admitted.read_file(runtime).ok()
 }
 
 /// How a bundled SRD install was validated.
@@ -131,7 +168,7 @@ pub fn preinstall_bundled_srd_with(
     // skipped only for the pinned archive.
     let admitted = admit_package_archive(&archive)?;
     let validating = Instant::now();
-    let validation = if pin.is_some_and(|pin| *pin == SrdPin::of(&version, &archive)) {
+    let validation = if pin.is_some_and(|pin| pin.names_archive(&version, &archive)) {
         SrdValidation::Pinned
     } else {
         validate_admitted_package_runtimes(&admitted)?;
@@ -143,35 +180,17 @@ pub fn preinstall_bundled_srd_with(
     Ok(Some(SrdInstall { validation, validating }))
 }
 
-/// Trusts the bundled SRD's runtime bytes for execution parses
-/// (`sylvia_app::package_runtime::trust_validated_runtime`) when the bundled archive hashes to
-/// `pin`: the archive `cargo xtask srd-lite record` ran through the full validation before
-/// writing the pin, which `srd-lite record --check` and `srd-lite check` hold to the sources. A
-/// parse of exactly those bytes then skips the acceptance checks. Without a pin, with an archive
-/// that doesn't hash to it, or on any error building or reading the archive, nothing is trusted
-/// and every parse is checked in full. Returns whether the runtime is trusted.
-pub fn trust_pinned_srd_runtime(bundled: &BundledPackages, pin: Option<&SrdPin>) -> bool {
-    let Some(runtime) = pinned_srd_runtime(bundled, pin) else { return false };
-    trust_validated_runtime(&runtime);
-    true
-}
-
-/// The bundled SRD's runtime bytes, read from the bundled archive, when that archive hashes to
-/// `pin`. `None` without a pin, for an archive that doesn't hash to it, and on any error.
-pub fn pinned_srd_runtime(bundled: &BundledPackages, pin: Option<&SrdPin>) -> Option<Vec<u8>> {
-    let pin = pin?;
-    let version = bundled.bundled_srd_version().ok()?;
-    let archive = bundled.bundled_srd_archive().ok()?;
-    if *pin != SrdPin::of(&version, &archive) {
-        return None;
-    }
-    let admitted = admit_package_archive(&archive).ok()?;
-    let index = admitted.manifests.iter().position(|manifest| manifest.package_id == SRD_PACKAGE_ID)?;
-    let runtime = admitted
-        .files
-        .iter()
-        .find(|file| file.manifest == index && file.file.path() == PACKAGE_RUNTIME_PATH)?;
-    admitted.read_file(runtime).ok()
+/// Trusts the runtime hash in `pin` for execution parses
+/// (`sylvia_app::package_runtime::trust_validated_runtime_sha256`): `cargo xtask srd-lite record`
+/// wrote it from the bundled archive's SRD runtime after that runtime passed the full validation,
+/// and `srd-lite check` fails the build when it differs from the bundled runtime's. A parse of
+/// bytes with that hash then skips the acceptance checks. The pin is the compiled-in one
+/// ([`srd_pin`]), so only a build can trust a runtime. Without a pin, with another package's, or
+/// with no runtime hash (a pin an older `record` wrote), nothing is trusted and every parse is
+/// checked in full. Returns whether a hash was trusted.
+pub fn trust_pinned_srd_runtime(pin: Option<&SrdPin>) -> bool {
+    let Some(pin) = pin.filter(|pin| pin.package_id == SRD_PACKAGE_ID) else { return false };
+    pin.runtime_sha256.as_deref().is_some_and(trust_validated_runtime_sha256)
 }
 
 /// Adds the shipped Riichi closure once, unless one candidate already holds every package of it

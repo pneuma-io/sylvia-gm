@@ -552,22 +552,28 @@ fn shape_error(message: &str, error: ContentShapeError) -> PackageRuntimeFailure
 // ── The whole check ────────────────────────────────────────────────────────────────────────
 
 /// Package runtimes the build validated in full, by the SHA-256 of their bytes. The owner adds
-/// the bundled SRD's runtime when the bundled archive hashes to the pin that the build's full
-/// validation wrote (`sylvia_owner::preinstall`). An execution parse of exactly those bytes skips
-/// the acceptance checks; an authoring parse, and any other bytes, are checked in full.
+/// the bundled SRD runtime's hash from its compiled-in pin, which the build's full validation
+/// wrote (`sylvia_owner::preinstall`). An execution parse of bytes with that hash skips the
+/// acceptance checks; an authoring parse, and any other bytes, are checked in full.
 fn validated_runtimes() -> &'static Mutex<HashSet<String>> {
     static VALIDATED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
     VALIDATED.get_or_init(Mutex::default)
 }
 
-/// Trusts these exact runtime bytes as validated in full by the build ([`validated_runtimes`]).
-pub fn trust_validated_runtime(runtime_bytes: &[u8]) {
-    let digest = sylvia_base::hash::sha256_hex(runtime_bytes);
-    validated_runtimes().lock().unwrap_or_else(PoisonError::into_inner).insert(digest);
+/// Trusts the runtime bytes with this SHA-256 (64 lower-case hex digits) as validated in full by
+/// the build ([`validated_runtimes`]). Returns whether it was trusted: anything else is not.
+pub fn trust_validated_runtime_sha256(digest: &str) -> bool {
+    let is_digest =
+        digest.len() == 64 && digest.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+    if is_digest {
+        validated_runtimes().lock().unwrap_or_else(PoisonError::into_inner).insert(digest.to_owned());
+    }
+    is_digest
 }
 
-/// Whether these exact bytes are a runtime the build validated in full.
-fn validated_in_full(runtime_bytes: &[u8]) -> bool {
+/// Whether these exact bytes are a runtime the build validated in full, so that an execution
+/// parse of them skips the acceptance checks.
+pub fn validated_in_full(runtime_bytes: &[u8]) -> bool {
     let validated = || validated_runtimes().lock().unwrap_or_else(PoisonError::into_inner);
     if validated().is_empty() {
         return false;
@@ -835,8 +841,8 @@ pub(crate) fn parse_runtime(
 ///
 /// A background warm-up parse ([`warm_execution_parse`]) runs at idle priority. A read that
 /// needs the bytes it is parsing raises it back to normal priority and then waits for it like any
-/// parse in flight: the rest of that parse takes no longer than a whole parse of the read's own,
-/// and two parses of one runtime would compete for the CPU. A warm-up that can't be raised (an
+/// parse in flight: the rest of that parse takes at most as long as a whole parse of the read's
+/// own, and two parses of one runtime would compete for the CPU. A warm-up that can't be raised (an
 /// ordinary user on Linux can't undo a nice value) is never waited for: on a busy machine the
 /// read could wait far longer than its own parse takes, so it parses for itself. When two parses
 /// of one key both finish, the first one kept stays.
@@ -1382,7 +1388,7 @@ tools:
         assert!(unchecked == full, "the checks changed the tables");
         assert_eq!(call_graph(&unchecked), call_graph(&full));
         assert!(!call_graph(&full).iter().all(|(_, targets)| targets.is_empty()), "no static calls");
-        trust_validated_runtime(&bytes);
+        assert!(trust_validated_runtime_sha256(&sylvia_base::hash::sha256_hex(&bytes)));
         assert!(validated_in_full(&bytes));
         let trusted = load_runtime(SRD, &bytes, false).unwrap();
         assert!(trusted == full, "the trusted load differs");
@@ -1394,7 +1400,7 @@ tools:
     #[test]
     fn a_one_byte_edit_of_the_trusted_runtime_is_checked_in_full() {
         let bytes = bundled_srd_runtime();
-        trust_validated_runtime(&bytes);
+        assert!(trust_validated_runtime_sha256(&sylvia_base::hash::sha256_hex(&bytes)));
         let edited = one_byte_edit(&bytes, "qualify_srd_lite_shared_movement_body");
         assert_eq!(edited.len(), bytes.len());
         assert!(!validated_in_full(&edited));
@@ -1410,7 +1416,7 @@ tools:
     fn an_authoring_load_of_trusted_bytes_is_checked_in_full() {
         // Trusts a runtime that fails the checks, as a wrong trust would.
         let edited = one_byte_edit(&bundled_srd_runtime(), "qualify_srd_tsunami_swim_segment");
-        trust_validated_runtime(&edited);
+        assert!(trust_validated_runtime_sha256(&sylvia_base::hash::sha256_hex(&edited)));
         assert!(
             load_runtime(SRD, &edited, false).is_ok(),
             "an execution load of trusted bytes skips the checks"
@@ -1423,7 +1429,7 @@ tools:
     /// SRD's trusted bytes don't load as another package's.
     #[test]
     fn another_package_is_checked_in_full() {
-        trust_validated_runtime(&bundled_srd_runtime());
+        assert!(trust_validated_runtime_sha256(&sylvia_base::hash::sha256_hex(bundled_srd_runtime())));
         let package = "test.trust.other";
         let bytes = calls_a_missing_tool(package);
         assert!(!validated_in_full(&bytes));
