@@ -7,11 +7,11 @@ https://creativecommons.org/licenses/by/4.0/legalcode.
 
 Pneuma IO publishes this unofficial Sylvia GM implementation. Changes include conversion to
 structured reference data, declarative game mechanics and application integration. The original
-SRD material retains CC BY 4.0. The adopted software licensing arrangement for Sylvia's owned application
-and implementation code is source-available PolyForm Noncommercial 1.0.0 with separate
-Sylvia Additional Permissions, adopted on 16 October 2026 for material Daniel Young is authorised
-to license, with the stated exclusions. See LICENSE, SYLVIA-ADDITIONAL-PERMISSIONS.md and
-LICENSING-STATUS.md for the adopted terms, scope and preserved prior grants.
+SRD material retains CC BY 4.0. Sylvia's owned application and implementation code is licensed
+under the GNU Affero General Public License version 3 only (AGPL-3.0-only) from Sylvia GM 0.4.2,
+for material Daniel Young is authorised to license, with the stated exclusions and one additional
+permission under its section 7. See LICENSE, SYLVIA-ADDITIONAL-PERMISSIONS.md and
+LICENSING-STATUS.md for the terms, scope and preserved prior grants.
 This implementation is not endorsed by the source publisher.
 
 SRD Lite has a reduced spell list of 117 supported spells, without consumables.
