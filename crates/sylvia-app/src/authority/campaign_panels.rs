@@ -197,7 +197,7 @@ fn project_control(
         projected.insert("response_policy".into(), Json::Null);
         projected.insert("checks_required".into(), false.into());
         projected.insert("map_preview_enabled".into(), false.into());
-        return Ok(owned_payload(&Json::Object(projected))?);
+        return Ok(owned_payload(&Json::from(projected))?);
     }
     let intent = action.get("intent").unwrap_or(&Json::Null);
     let tools: Vec<&CatalogTool> =

@@ -1077,19 +1077,23 @@ fn tool_equal(a: &ToolDeclaration, b: &ToolDeclaration) -> bool {
         && same_value(&Json::Object(a.input_schema.clone()), &Json::Object(b.input_schema.clone()))
 }
 
-/// An action as saved buttons, pins and queued steps depend on it: without its declared cost,
-/// which only words the reason the panels give when it can't be taken.
-fn action_contract(action: &JsonMap) -> Json {
-    let mut contract = action.clone();
-    contract.shift_remove("cost");
-    Json::Object(contract)
+/// A surface's actions as saved buttons, pins and queued steps depend on them: each without its
+/// declared cost, which only words the reason the panels give when it can't be taken.
+fn action_contracts(surface: &SurfaceDeclaration) -> Vec<Json> {
+    surface
+        .actions
+        .iter()
+        .map(|action| {
+            let mut contract = action.clone();
+            contract.shift_remove("cost");
+            Json::from(contract)
+        })
+        .collect()
 }
 
 fn surface_presentation_equal(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> bool {
-    let actions =
-        |surface: &SurfaceDeclaration| Json::Array(surface.actions.iter().map(action_contract).collect());
     (&a.title, &a.renderer, &a.capability) == (&b.title, &b.renderer, &b.capability)
-        && same_value(&actions(a), &actions(b))
+        && same_value(&Json::Array(action_contracts(a)), &Json::Array(action_contracts(b)))
 }
 
 /// The same panel with more actions: every old action is still there, unchanged but for its cost
@@ -1100,10 +1104,8 @@ fn actions_added(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> bool {
     {
         return false;
     }
-    let mut kept = b.actions.iter();
-    a.actions
-        .iter()
-        .all(|old| kept.by_ref().any(|new| same_value(&action_contract(old), &action_contract(new))))
+    let mut kept = action_contracts(b).into_iter();
+    action_contracts(a).iter().all(|old| kept.by_ref().any(|new| same_value(old, &new)))
 }
 
 /// The same panel whose actions now leave out fixed inputs their tool measures: each
