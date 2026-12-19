@@ -68,23 +68,59 @@
     return { kind, outcome: passed ? 1 : 0 };
   }
   /**
-   * The places of refused character checks that a later check of the same kind passed: the
-   * Builder has fixed what they asked for, so the chat hides them.
+   * The character draft a check names: the character's name (inside an inline draft, or as the
+   * owner reads it from a checked file) and the draft's file in the Builder workspace.
+   * @param {ToolContent | null | undefined} content
+   * @returns {{ name: string, path: string }}
+   */
+  function checkedDraft(content) {
+    let args = content && content.arguments;
+    if (typeof args === 'string') {
+      try {
+        args = JSON.parse(args);
+      } catch {
+        args = null;
+      }
+    }
+    const result = content && content.result && typeof content.result === 'object' ? content.result : {};
+    const first = (/** @type {unknown[]} */ values) =>
+      String(values.find((value) => typeof value === 'string' && value.trim()) || '').trim();
+    const participant = args && args.participant && typeof args.participant === 'object' ? args.participant : {};
+    return {
+      name: first([participant.name, result.character_name]).toLowerCase(),
+      path: first([args && args.path, result.draft_path])
+        .replace(/\\/g, '/')
+        .replace(/^(\.\/)+/, ''),
+    };
+  }
+  /**
+   * The places of refused character checks that a later check of the same kind passed for the same
+   * draft: the Builder has fixed what they asked for, so the chat hides them. A Builder chat makes
+   * several characters, so the draft is matched by its character's name when both checks name one,
+   * by its file otherwise; a refusal that names neither stays.
    * @param {Array<ToolContent | null | undefined>} contents
    * @returns {Set<number>}
    */
   function supersededCheckFailures(contents) {
     /** @type {Set<number>} */
     const superseded = new Set();
-    /** @type {Map<number, number[]>} */
-    const open = new Map();
+    /** @type {Array<{ index: number, kind: number, name: string, path: string }>} */
+    let open = [];
+    const same = (/** @type {{ name: string, path: string }} */ a, /** @type {{ name: string, path: string }} */ b) =>
+      a.name && b.name ? a.name === b.name : Boolean(a.path && b.path && a.path === b.path);
     contents.forEach((content, index) => {
       const { kind, outcome } = characterCheckOutcome(content);
-      if (outcome < 0) open.set(kind, [...(open.get(kind) || []), index]);
-      if (outcome > 0) {
-        (open.get(kind) || []).forEach((refused) => superseded.add(refused));
-        open.delete(kind);
+      if (!outcome) return;
+      const draft = checkedDraft(content);
+      if (outcome < 0) {
+        if (draft.name || draft.path) open.push({ index, kind, ...draft });
+        return;
       }
+      open = open.filter((refusal) => {
+        const fixed = refusal.kind === kind && same(refusal, draft);
+        if (fixed) superseded.add(refusal.index);
+        return !fixed;
+      });
     });
     return superseded;
   }
