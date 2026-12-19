@@ -6706,3 +6706,42 @@ fn an_attack_without_lines_gives_todays_results() {
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// A kept object a combatant carries goes into the fight's arena with its holder when the GM's
+/// first scene leaves it out: the fight starts on the first call, and the object stands where its
+/// holder stands, with its saved size and the holder's plane and light.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fight_starts_with_a_carried_object_its_scene_left_out() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let dagger = tool(
+        "record_srd_lite_exploration_object",
+        json!({"object_id": "neri-dagger", "fiction": "Neri's dagger, held in hand",
+               "extent": [0.25, 0.1, 1.2], "size_rank": 0, "carried_by": "neri", "movement": "passable"}),
+    );
+    let at = |index: usize, key: &str| json!([LASTING, "spatial_scene", "entities", index, key]);
+    let result = play(json!({
+        "id": "carried-object-fight", "description": "A carried kept object joins the arena with its holder.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [
+            {"kind": "gm_turn", "message": "The wolf comes at me and I draw my dagger.", "stopped": true,
+             "replies": [wolf(), dagger, the_fight_starts()],
+             "expect": [
+                {"subject": "tool_results", "path": [1, "result", "status"], "equals": "action_committed"},
+                {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+                {"subject": "state", "path": at(2, "id"), "equals": "neri-dagger"},
+                {"subject": "state", "path": at(2, "map_id"), "equals": "field"},
+                {"subject": "state", "path": at(2, "position"), "equals": [0.0, 0.0, 0.0]},
+                {"subject": "state", "path": at(2, "height"), "equals": 1.2},
+                {"subject": "state", "path": at(2, "movement"), "equals": "passable"},
+                {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 2, "metadata", "carried_by"],
+                 "equals": "neri"},
+                {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 2, "metadata", "plane"],
+                 "equals": "material"}]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
