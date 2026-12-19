@@ -651,7 +651,8 @@ pub fn resolve_party_action_parameters(
     };
     let mut parameters = fixed.clone();
     for (key, source) in bindings {
-        let value = if source == "party" { Json::Array(party.clone()) } else { Json::String(actor_id.clone()) };
+        let value =
+            if source == "party" { Json::Array(party.clone()) } else { Json::String(actor_id.clone()) };
         parameters.insert(key.clone(), value);
     }
     Ok(parameters)

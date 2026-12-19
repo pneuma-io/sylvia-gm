@@ -104,13 +104,25 @@ fn retained_origin_is_the_owner_marker() {
 /// the chosen member's own binding; two member bindings are still refused.
 #[test]
 fn a_party_binding_gives_every_visible_member() {
-    let data = json!({"participants": [{"id": "pc.a"}, {"id": "pc.b"}, {"id": "pc.a"}, "pc.c", {"name": "no id"}]});
+    let data =
+        json!({"participants": [{"id": "pc.a"}, {"id": "pc.b"}, {"id": "pc.a"}, "pc.c", {"name": "no id"}]});
     let rest = json!({"intent": "rest", "bindings": {"members": "party"}, "params": {"kind": "long"}});
-    let resolved = resolve_party_action_parameters(object(&rest), &json!({"actor": "pc.b"}), &data, false).unwrap();
-    assert_same_json(&Json::Object(resolved), &json!({"kind": "long", "members": ["pc.a", "pc.b"]}), "a party rest");
+    let resolved =
+        resolve_party_action_parameters(object(&rest), &json!({"actor": "pc.b"}), &data, false).unwrap();
+    assert_same_json(
+        &Json::Object(resolved),
+        &json!({"kind": "long", "members": ["pc.a", "pc.b"]}),
+        "a party rest",
+    );
     let both = json!({"intent": "rest", "bindings": {"members": "party", "leader": "actor"}, "params": {}});
-    let resolved = resolve_party_action_parameters(object(&both), &json!({"actor": "pc.b"}), &data, false).unwrap();
-    assert_same_json(&Json::Object(resolved), &json!({"members": ["pc.a", "pc.b"], "leader": "pc.b"}), "party and actor");
-    let two = json!({"intent": "rest", "bindings": {"members": "party", "a": "actor", "b": "actor"}, "params": {}});
+    let resolved =
+        resolve_party_action_parameters(object(&both), &json!({"actor": "pc.b"}), &data, false).unwrap();
+    assert_same_json(
+        &Json::Object(resolved),
+        &json!({"members": ["pc.a", "pc.b"], "leader": "pc.b"}),
+        "party and actor",
+    );
+    let two =
+        json!({"intent": "rest", "bindings": {"members": "party", "a": "actor", "b": "actor"}, "params": {}});
     assert!(resolve_party_action_parameters(object(&two), &json!({"actor": "pc.b"}), &data, false).is_err());
 }
