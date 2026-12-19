@@ -220,7 +220,7 @@ explains the checks, the comparison sessions and the extra speech-runtime checks
 For a focused check while working, run the tests of one crate, for example
 `cargo test -p sylvia-owner`.
 
-The Python reference the Rust port was compared with left the repository during development of 0.5.0; tag
+The Python reference the Rust port was compared with left the repository during development of 0.4.2; tag
 `v0.4.1` keeps it. Its recorded behaviour stays as the comparison sessions and test vectors.
 
 ## Documentation
@@ -234,8 +234,9 @@ The Python reference the Rust port was compared with left the repository during 
 - [Alpha readiness and remaining release work](docs/plans/alpha-rebuild-readiness-plan.md)
 - [Website](https://pneuma-io.dev/sylvia-gm/)
 
-Sylvia GM uses [PolyForm Noncommercial 1.0.0](LICENSE) with
-[Sylvia Additional Permissions](SYLVIA-ADDITIONAL-PERMISSIONS.md); see
+Sylvia GM is open source under the [GNU Affero General Public License version 3 only](LICENSE)
+(AGPL-3.0-only), with [one additional permission](SYLVIA-ADDITIONAL-PERMISSIONS.md) under its
+section 7 for the Windows dictation libraries; see
 [licensing scope and preserved grants](LICENSING-STATUS.md). Included content retains its
 [SRD 5.2.1 attribution](rulesets/srd-lite/ATTRIBUTION.md) and
 [Severed Lands attribution](campaign-settings/severed-lands/ATTRIBUTION.md).

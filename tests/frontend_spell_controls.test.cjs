@@ -574,3 +574,48 @@ test('a queued Character panel action on its creature’s own turn says what the
   Object.assign(combat, { current_actor: 'guard', active_actor: 'guard' });
   assert.equal(api.panelActionBlockedReason(sheet, wind, 'hero'), '');
 });
+
+test('Fly and a ranged attack are off when the acting creature has no Fly Speed or no ranged weapon', () => {
+  const { api, map, projection } = setup();
+  const action = (/** @type {string} */ id) => map.actions.find((/** @type {any} */ item) => item.id === id);
+  const hero = (/** @type {Record<string, unknown>} */ fields) =>
+    projection.surfaces
+      .filter((/** @type {any} */ surface) => surface.data?.entities?.hero && !Array.isArray(surface.data.entities))
+      .forEach((/** @type {any} */ surface) => Object.assign(surface.data.entities.hero, fields));
+  assert.equal(api.tacticalSelection(map).actor, 'hero');
+  assert.equal(api.panelActionBlockedReason(map, action('move-fly')), 'No Fly Speed.');
+  assert.match(
+    api.panelMarkup(map),
+    /data-tactical-action="move-fly" aria-pressed="false" title="Fly: No Fly Speed\." disabled aria-description="No Fly Speed\."/,
+  );
+  assert.match(api.panelMarkup(map), /data-tactical-action="move-walk" aria-pressed="true" title="Move">/);
+  assert.notEqual(api.panelActionBlockedReason(map, action('move-walk')), 'No Fly Speed.');
+  // A Fly Speed of its own or from a spell makes Fly a choice again.
+  hero({ spell_flying_speed: 60 });
+  assert.notEqual(api.panelActionBlockedReason(map, action('move-fly')), 'No Fly Speed.');
+  hero({ spell_flying_speed: 0, flying_speed: 30 });
+  assert.notEqual(api.panelActionBlockedReason(map, action('move-fly')), 'No Fly Speed.');
+
+  // The hero's ranged pair holds a shortbow.
+  const ranged = action('attack-ranged-dexterity');
+  assert.notEqual(api.panelActionBlockedReason(map, ranged), 'No ranged weapon ready.');
+  hero({
+    weapon_sets: {
+      format: 1,
+      active_set: 'melee',
+      melee: { main_hand: 'spear', off_hand: null },
+      ranged: { main_hand: null, off_hand: null },
+    },
+  });
+  assert.equal(api.panelActionBlockedReason(map, ranged), 'No ranged weapon ready.');
+  assert.match(
+    api.panelMarkup(map),
+    /data-tactical-action="attack-ranged-dexterity"[^>]* disabled aria-description="No ranged weapon ready\."/,
+  );
+  assert.notEqual(api.panelActionBlockedReason(map, action('attack-melee-strength')), 'No ranged weapon ready.');
+  assert.notEqual(api.panelActionBlockedReason(map, action('attack-thrown-strength')), 'No ranged weapon ready.');
+  // A creature with no saved weapon sets or Speed is left to the rules.
+  hero({ weapon_sets: undefined, speed: undefined, flying_speed: undefined, spell_flying_speed: undefined });
+  assert.equal(api.panelActionBlockedReason(map, ranged) === 'No ranged weapon ready.', false);
+  assert.equal(api.panelActionBlockedReason(map, action('move-fly')) === 'No Fly Speed.', false);
+});

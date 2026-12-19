@@ -1179,6 +1179,10 @@
         if (cost) return cost;
       }
     }
+    if (mapActor && actorId) {
+      const means = mapActionMeansReason(action, projectedActorEntity(tacticalActorId(surface, actorId)));
+      if (means) return means;
+    }
     if (mapActor) {
       const needed = mapSelectionNeeded(surface, action);
       if (needed) return needed;
@@ -1192,6 +1196,29 @@
       if (check && !check.pending && check.available === false && !ahead)
         return costReason() || panelPlayerReason(check.reason) || 'Sylvia’s rules don’t allow this action now.';
     }
+    return '';
+  }
+  /**
+   * Why the acting creature's saved record rules out a map move or attack before anything is
+   * chosen, or ''. Only facts the record carries count: Fly with a Speed but no Fly Speed, and a
+   * ranged attack with saved weapon sets that hold nothing in the ranged pair.
+   * @param {JsonRecord} action @param {JsonRecord} entity
+   */
+  function mapActionMeansReason(action, entity) {
+    const params = action.params || {};
+    if (params.mode === 'fly' && Number.isFinite(entity.speed)) {
+      const fly = [entity.flying_speed, entity.spell_flying_speed];
+      if (!fly.some((value) => Number.isFinite(value) && value > 0)) return 'No Fly Speed.';
+    }
+    const ranged = entity.weapon_sets?.ranged;
+    if (
+      params.attack_mode === 'ranged' &&
+      ranged &&
+      typeof ranged === 'object' &&
+      !ranged.main_hand &&
+      !ranged.off_hand
+    )
+      return 'No ranged weapon ready.';
     return '';
   }
   // An action that only offers the player words for the GM: it runs no rules of its own.
@@ -1976,11 +2003,21 @@
   /** @param {JsonRecord} surface */
   function mapActionPalette(surface) {
     const selected = tacticalPreviewState(surface, state.tacticalViews[surface.id] || {});
-    const single = (/** @type {JsonRecord} */ action) =>
-      `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}" ` +
-      `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" title="${escapeHtml(mapActionLabel(surface, action))}">` +
-      `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(mapActionLabel(surface, action))}</span>` +
-      `<span class="visually-hidden">${escapeHtml(mapActionLabel(surface, action))}</span></button>`;
+    const actor = tacticalSelection(surface).actor;
+    const entity = actor ? projectedActorEntity(tacticalActorId(surface, actor)) : {};
+    const single = (/** @type {JsonRecord} */ action) => {
+      // A choice the acting creature has no means for is off, and says why.
+      const means = actor ? mapActionMeansReason(action, entity) : '';
+      const label = mapActionLabel(surface, action);
+      return (
+        `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}" ` +
+        `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" ` +
+        `title="${escapeHtml(means ? `${label}: ${means}` : label)}"` +
+        (means ? ` disabled aria-description="${escapeHtml(means)}"` : '') +
+        `>${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(label)}</span>` +
+        `<span class="visually-hidden">${escapeHtml(label)}</span></button>`
+      );
+    };
     // A message action (Hide) puts its words in the message box for the GM rather than running rules.
     const sayButton = (/** @type {JsonRecord} */ action) => {
       const reason = panelActionBlockedReason(surface, action);

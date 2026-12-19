@@ -1,9 +1,9 @@
 [package]
 name = "sylvia-gm"
-version = "0.5.0"
+version = "0.4.2"
 description = "Sylvia GM Desktop Application"
 authors = ["Daniel Young"]
-license-file = "../LICENSE"
+license = "AGPL-3.0-only"
 edition = "2021"
 
 [build-dependencies]

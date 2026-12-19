@@ -485,6 +485,15 @@ test('click-through basic play: a caster and a martial character each play a who
           ?.disabled,
     );
 
+    // Bram's ranged pair holds a shortbow, so Ranged is a choice; he has no Fly Speed, so Fly is off.
+    const ranged = mapPanel(page).locator('[data-tactical-action="attack-ranged-dexterity"]');
+    assert.equal(await ranged.isDisabled(), false, 'Ranged is a choice with a shortbow ready');
+    const fly = mapPanel(page).locator('[data-tactical-action="move-fly"]');
+    assert.equal(await fly.isDisabled(), true, 'Fly is off without a Fly Speed');
+    assert.equal(await fly.getAttribute('aria-description'), 'No Fly Speed.');
+    await fly.click({ force: true });
+    assert.equal(await fly.getAttribute('aria-pressed'), 'false', 'clicking the off Fly choice changes nothing');
+
     const melee = mapPanel(page).locator('[data-tactical-action="attack-melee-strength"]');
     assert.match(await melee.innerText(), /Greatsword/i, 'the bar names the weapon in full');
     await melee.click();
