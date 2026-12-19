@@ -166,6 +166,50 @@ async fn projected_origins_find_a_repeated_message_by_its_place() {
     assert!(wrapper.projected_origins(&changed).is_err());
 }
 
+/// The level-up choices sent with a campaign's start reach the GM in the opening's application
+/// event, a system message. Compacting the opening keeps that message as it was, and no player
+/// message carries the choices afterwards.
+#[tokio::test]
+async fn compaction_keeps_the_starting_level_choices_an_application_event() {
+    let choices = "Level-up choices for Neri Vale, character level 2:\n- Class: Bard 2";
+    let event = format!(
+        "SYLVIA_GM_LIFECYCLE_EVENT (application-owned, not player speech):\n{}",
+        serde_json::json!({"event": "campaign_start", "player_starting_level_choices": choices})
+    );
+    let messages = maps(&serde_json::json!([
+        {"role": "system", "content": "Rules"},
+        {"role": "system", "content": event},
+        {"role": "assistant", "content": "Rain beads on the ferry rail."},
+        {"role": "user", "content": "I wait."},
+        {"role": "assistant", "content": "Time passes."},
+        {"role": "user", "content": "I leave."},
+    ]));
+    let key = |message: &JsonMap| {
+        sylvia_base::hash::sha256_hex(
+            sylvia_base::json::dumps(&J::Object(safe_message(message)), sylvia_base::json::Dump::CANONICAL)
+                .as_bytes(),
+        )
+    };
+    let mut options = WorkingContextOptions::new(Arc::new(|_| Box::pin(async { Ok(()) })));
+    options.records = vec![map(&serde_json::json!({
+        "kind": "working_context_checkpoint", "version": 1, "checkpoint_id": "opening",
+        "summary": "The party crossed on the ferry.", "source_archive": "[]",
+        "covered_keys": [key(&messages[2]), key(&messages[3]), key(&messages[4])],
+    }))];
+    options.pin_first_user = false;
+    let wrapper = WorkingContextProvider::new(Arc::new(Scripted::new(None, &J::Null)), options);
+    let projected =
+        wrapper.prepare(&messages, None, CompactionMode::WhenFull, &JsonMap::new()).await.unwrap();
+    assert!(!projected.contains(&messages[2]), "the opening was compacted");
+    assert!(projected.contains(&messages[1]), "the start event is kept as it was");
+    for message in &projected {
+        let said = message.get("content").and_then(J::as_str).unwrap_or_default();
+        if message.get("role").and_then(J::as_str) == Some("user") {
+            assert!(!said.contains("Level-up choices"), "a user message carries the choices: {said}");
+        }
+    }
+}
+
 /// `extend_source`: a source appended to after the request reads back as Python's list object
 /// does, the same as a request whose list already held the appended messages.
 #[tokio::test]
