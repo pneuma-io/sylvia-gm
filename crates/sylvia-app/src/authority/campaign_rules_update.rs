@@ -981,8 +981,9 @@ fn panel_source_adds_fields(prior: &Option<JsonMap>, incoming: &Option<JsonMap>)
 }
 
 /// Compare saved actions against the single-recipient template as before. Sibling cast
-/// modes with fresh IDs cannot be referenced by an old pin or queue. Never filter an
-/// existing ID, a different tool, or an action with different fixed inputs.
+/// modes with fresh IDs cannot be referenced by an old pin or queue. A sibling keeps every
+/// fixed input of the single-recipient action and may fix more of its own. Never filter an
+/// existing ID, a different tool, or an action that drops or changes one of those fixed inputs.
 fn without_added_cast_modes(
     old: &SurfaceDeclaration,
     new: &SurfaceDeclaration,
@@ -1001,9 +1002,8 @@ fn without_added_cast_modes(
     let mut comparable = new.clone();
     comparable.actions.retain(|action| {
         if old.actions.iter().any(|saved| saved.get("id") == action.get("id"))
-            || ["intent", "params", "actor_reference"]
-                .iter()
-                .any(|field| action.get(*field) != anchor.get(*field))
+            || ["intent", "actor_reference"].iter().any(|field| action.get(*field) != anchor.get(*field))
+            || !keeps_fixed_inputs(anchor.get("params"), action.get("params"))
         {
             return true;
         }
@@ -1022,6 +1022,20 @@ fn without_added_cast_modes(
                 .any(|(param, source)| source != "target" && bindings.get(param) != Some(source))
     });
     (comparable.actions.len() < new.actions.len()).then_some(comparable)
+}
+
+/// Every fixed input of `anchor` appears in `action` with the same value; `action` may add more.
+fn keeps_fixed_inputs(anchor: Option<&Json>, action: Option<&Json>) -> bool {
+    let Some(anchor) = anchor else {
+        return true;
+    };
+    match (anchor.as_object(), action.map(Json::as_object)) {
+        (Some(fixed), Some(Some(action))) => {
+            fixed.iter().all(|(name, value)| action.get(name) == Some(value))
+        }
+        (Some(fixed), None) => fixed.is_empty(),
+        _ => Some(anchor) == action,
+    }
 }
 
 /// The old panel with its fixed casts replaced by the new panel's cast template, when that is the
@@ -2059,6 +2073,13 @@ mod tests {
         assert!(super::without_added_cast_modes(&old, &new).is_none());
         new.actions.last_mut().unwrap().insert("intent".into(), json!("cast_spell"));
         new.actions.last_mut().unwrap().insert("params".into(), json!({"changed":true}));
+        assert!(super::without_added_cast_modes(&old, &new).is_some());
+        old.actions[1].insert("params".into(), json!({"changed":false}));
+        new.actions[1].insert("params".into(), json!({"changed":false}));
+        assert!(super::without_added_cast_modes(&old, &new).is_none());
+        new.actions.last_mut().unwrap().insert("params".into(), json!({"changed":false,"more":1}));
+        assert!(super::without_added_cast_modes(&old, &new).is_some());
+        new.actions.last_mut().unwrap().insert("params".into(), json!({"more":1}));
         assert!(super::without_added_cast_modes(&old, &new).is_none());
     }
 

@@ -2964,6 +2964,523 @@ fn map_direction_cast_uses_the_saved_scene() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// One cast from a Combat map spell card, by the Rift Awakening bard on the fight's first turn.
+/// She has also taken levels in a class that grants `spell` (`class`: its id, levels and
+/// spellcasting ability), has it prepared, carries a component pouch, and `slot` holds two uses; the wolf stands at
+/// `wolf_at`; `aim` is the card's own choice (a target, recipients, a point or a direction).
+struct NeriCast {
+    spell: &'static str,
+    class: (&'static str, i64, &'static str),
+    action: &'static str,
+    slot: &'static str,
+    aim: J,
+    wolf_at: [f64; 3],
+    dice: Vec<J>,
+    /// Her saved state before the fight.
+    edit: fn(&mut J),
+    /// Other bodies on the map, with their saved states.
+    others: Vec<(&'static str, [f64; 3], J)>,
+}
+
+impl NeriCast {
+    fn new(spell: &'static str, action: &'static str, slot: &'static str, aim: J) -> Self {
+        let class = match spell {
+            "eldritch_blast" | "hex" => ("warlock", 1, "charisma"),
+            "hunters_mark" => ("ranger", 1, "wisdom"),
+            "shillelagh" => ("druid", 1, "wisdom"),
+            "revivify" => ("cleric", 5, "wisdom"),
+            "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
+            "fog_cloud" => ("sorcerer", 1, "charisma"),
+            "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
+            "fly" | "lightning_bolt" => ("sorcerer", 5, "charisma"),
+            "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
+            "freezing_sphere" => ("sorcerer", 11, "charisma"),
+            "sunburst" => ("sorcerer", 15, "charisma"),
+            _ => panic!("no class grants {spell} here"),
+        };
+        Self {
+            spell,
+            class,
+            action,
+            slot,
+            aim,
+            wolf_at: [10.0, 0.0, 0.0],
+            dice: vec![],
+            edit: |_| {},
+            others: vec![],
+        }
+    }
+
+    fn wolf_at(mut self, x: f64) -> Self {
+        self.wolf_at = [x, 0.0, 0.0];
+        self
+    }
+
+    fn dice(mut self, dice: Vec<J>) -> Self {
+        self.dice = dice;
+        self
+    }
+
+    fn edit(mut self, edit: fn(&mut J)) -> Self {
+        self.edit = edit;
+        self
+    }
+
+    fn with(mut self, id: &'static str, at: [f64; 3], state: J) -> Self {
+        self.others.push((id, at, state));
+        self
+    }
+
+    /// The cast step: it commits, a levelled spell spends one use of its slot, and `expect`
+    /// holds the spell's own results.
+    fn commits(&self, expect: J) -> J {
+        let mut checks = vec![json!({"subject":"receipt","path":["status"],"equals":"committed"})];
+        if self.slot != "cantrip" {
+            checks.push(json!({"subject":"state","path":[ENTITIES,"neri","resources",self.slot],"equals":1}));
+        }
+        checks.extend(expect.as_array().unwrap().iter().cloned());
+        self.step(J::Array(checks))
+    }
+
+    fn step(&self, expect: J) -> J {
+        let mut selection = json!({"map_revision":1,"actor":"neri","spell":self.spell,"slot":self.slot});
+        selection.as_object_mut().unwrap().extend(self.aim.as_object().unwrap().clone());
+        json!({"kind":"player_action","confirm":true,
+               "source":{"kind":"panel","surface_id":"srd-coordinate-map","action_id":self.action},
+               "selection":selection,"expect":expect})
+    }
+
+    /// Play `id`: the fight starts, then `cast`.
+    fn play(&self, id: &str, cast: J) -> JsonMap {
+        let (mut bard, mut bard_state) = rift_member(0, "neri", None);
+        let (class, levels, ability) = self.class;
+        bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
+        bard["data"]["level"] = json!(1 + levels);
+        bard["data"]["spellcasting_grants"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"ability": ability, "source": class, "spells": [self.spell]}));
+        bard_state["prepared_spells"].as_array_mut().unwrap().push(json!(self.spell));
+        bard_state["inventory"].as_array_mut().unwrap().push(json!("component_pouch"));
+        bard_state["inventory_quantities"]["component_pouch"] = json!(1);
+        bard_state["spell_materials"].as_array_mut().unwrap().push(json!({"components":[],
+            "id":"component_pouch","inventory_item":"component_pouch","kind":"component_pouch",
+            "quantity":1,"value_cp":2500}));
+        if self.slot != "cantrip" {
+            bard_state["resources"][self.slot] = json!(2);
+            bard_state["resource_maxima"][self.slot] = json!(2);
+        }
+        (self.edit)(&mut bard_state);
+        let mut entities = json!({"neri": bard_state});
+        let mut bodies =
+            vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", self.wolf_at, "beast")];
+        for (other, at, state) in &self.others {
+            entities[*other] = state.clone();
+            bodies.push(body(other, *at, "humanoid"));
+        }
+        let mut rolls = vec![json!({"sides":20,"value":15}), json!({"sides":20,"value":5})];
+        rolls.extend(self.dice.iter().cloned());
+        play(json!({"id":id,"description":"A bard casts from a Combat map spell card.","covers":[],
+            "initial_state":[{"key":"entities","value":entities}],"participants":[bard],"rolls":rolls,
+            "steps":[{"kind":"gm_turn","message":"I face the wolf.","replies":[wolf(),
+                tool("start_combat_encounter_entities",json!({"first_actor":"neri","second_actor":"wolf-1",
+                    "first_surprised":false,"second_surprised":false,"tie_winner":"first",
+                    "combat_scenes":[field(bodies)]})),
+                {"kind":"narration","text":"The wolf snarls."}],
+                "expect":[{"subject":"receipt","path":["status"],"equals":"committed"}]}, cast]}))
+    }
+
+    /// Play `id` and require the cast to commit with `expect`.
+    fn passes(&self, id: &str, expect: J) {
+        let result = self.play(id, self.commits(expect));
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+
+    /// Play `id` and require the map to refuse the cast before anything runs.
+    fn is_refused(&self, id: &str) {
+        self.is_refused_with(id, "");
+    }
+
+    /// [`Self::is_refused`] by the spell's own rules, which tell the player why; the scenario
+    /// sees only the refusal's code.
+    fn is_refused_by_the_rules(&self, id: &str) {
+        self.is_refused_with(id, "ruleset_precondition_failed");
+    }
+
+    fn is_refused_with(&self, id: &str, code: &str) {
+        let result = self.play(id, self.step(json!([])));
+        if !in_this_shard(id) {
+            return;
+        }
+        assert_eq!(result["steps"][0]["status"], "passed", "{result:?}");
+        assert_eq!(result["steps"][1]["status"], "failed", "{result:?}");
+        let told = result["steps"][1]["failures"][0]["message"].as_str().unwrap_or_default();
+        assert!(told.contains(code), "{told}");
+    }
+}
+
+fn wolf_hp_is(hp: i64) -> J {
+    json!({"subject":"state","path":[ENTITIES,"wolf-1","hp"],"equals":hp})
+}
+
+fn neri_hp_is(hp: i64) -> J {
+    json!({"subject":"state","path":[ENTITIES,"neri","hp"],"equals":hp})
+}
+
+/// Scripted rolls of one die size, in order.
+fn rolled(sides: i64, values: &[i64]) -> Vec<J> {
+    values.iter().map(|value| json!({"sides":sides,"value":value})).collect()
+}
+
+/// Summary row `row` of the cast's result card.
+fn card_row(row: usize, label: &str, value: J) -> J {
+    json!({"subject":"receipt","path":["result","context","_spell_card_summary",row],
+           "equals":{"label":label,"value":value}})
+}
+
+/// The value of detail row `row` on the cast's result card.
+fn card_detail(row: usize, value: J) -> J {
+    json!({"subject":"receipt","path":["result","context","_spell_detail_rows",row,"value"],"equals":value})
+}
+
+/// `field` of the spell area Neri keeps up by concentration.
+fn neri_area(field: &str, value: J) -> J {
+    json!({"subject":"state","path":[LASTING,"persistent_spell_areas","neri",field],"equals":value})
+}
+
+/// The attack rider from spell cast `source` names the wolf.
+fn marks_the_wolf(source: &str) -> J {
+    json!({"subject":"state","path":[LASTING,"attack_rider_sources",source,"target"],"equals":"wolf-1"})
+}
+
+/// Neri carries `item` as the material component `component`, worth `value_cp`.
+fn carries_material(neri: &mut J, item: &str, component: &str, value_cp: i64) {
+    if !neri["inventory"].as_array().unwrap().contains(&json!(item)) {
+        neri["inventory"].as_array_mut().unwrap().push(json!(item));
+        neri["inventory_quantities"][item] = json!(1);
+    }
+    neri["spell_materials"].as_array_mut().unwrap().push(json!({"components":[component],"id":item,
+        "inventory_item":item,"kind":"specific","quantity":1,"value_cp":value_cp}));
+}
+
+/// Neri holds a quarterstaff in place of her dagger, and carries mistletoe.
+fn holds_a_quarterstaff(neri: &mut J) {
+    neri["weapon_sets"]["melee"]["main_hand"] = json!("quarterstaff");
+    neri["inventory"].as_array_mut().unwrap().push(json!("quarterstaff"));
+    neri["inventory_quantities"]["quarterstaff"] = json!(1);
+    carries_mistletoe(neri);
+}
+
+fn carries_mistletoe(neri: &mut J) {
+    carries_material(neri, "mistletoe", "shillelagh.1", 0);
+}
+
+/// Neri carries a diamond worth 300 GP.
+fn carries_a_diamond(neri: &mut J) {
+    carries_material(neri, "diamond", "revivify.1", 30000);
+}
+
+/// Neri is down to 3 hit points.
+fn wounded(neri: &mut J) {
+    neri["hp"] = json!(3);
+}
+
+/// Bram, the party fighter, down to 2 hit points.
+fn bram_wounded() -> J {
+    let (_, mut bram) = rift_member(1, "bram", Some("companion"));
+    bram["hp"] = json!(2);
+    bram
+}
+
+/// Bram, the party fighter, died this round.
+fn bram_just_died() -> J {
+    let (_, mut bram) = rift_member(1, "bram", Some("companion"));
+    for (key, value) in [
+        ("hp", json!(0)),
+        ("is_alive", json!(false)),
+        ("death_tick", json!(0)),
+        ("death_protected_ticks", json!(0)),
+        ("soul_willing", json!(true)),
+        ("body_available", json!(true)),
+        ("death_old_age", json!(false)),
+        ("death_was_undead", json!(false)),
+    ] {
+        bram[key] = value;
+    }
+    bram
+}
+
+/// One beam at level 1: the wolf takes its Force damage, and the card shows the beam's own
+/// attack roll.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_eldritch_blast_hits_the_chosen_creature() {
+    NeriCast::new("eldritch_blast", "cast-spell", "cantrip", json!({"target":"wolf-1"}))
+        .dice([rolled(20, &[15]), rolled(10, &[7])].concat())
+        .passes(
+            "map-cast-eldritch-blast",
+            json!([
+                wolf_hp_is(4),
+                card_row(2, "Wolf", json!("Hit; damage 7")),
+                card_detail(1, json!("Attack roll \u{b7} AC 12 \u{b7} Hit"))
+            ]),
+        );
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_hex_curses_the_chosen_creature() {
+    NeriCast::new("hex", "cast-spell", "spell_slot_1", json!({"target":"wolf-1"})).passes(
+        "map-cast-hex",
+        json!([marks_the_wolf("srd_cast:1"), card_row(5, "Cursed", json!("Strength checks"))]),
+    );
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_hunters_mark_marks_the_chosen_creature() {
+    NeriCast::new("hunters_mark", "cast-spell", "spell_slot_1", json!({"target":"wolf-1"}))
+        .passes("map-cast-hunters-mark", json!([marks_the_wolf("srd_cast:1")]));
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_revivify_returns_the_fallen_ally() {
+    NeriCast::new("revivify", "cast-spell", "spell_slot_3", json!({"target":"bram"}))
+        .edit(carries_a_diamond)
+        .with("bram", [5.0, 0.0, 0.0], bram_just_died())
+        .passes(
+            "map-cast-revivify",
+            json!([
+            {"subject":"state","path":[ENTITIES,"bram","is_alive"],"equals":true},
+            {"subject":"state","path":[ENTITIES,"bram","hp"],"equals":1},
+            card_row(4, "Material consumed", json!("diamond: 1; 0 remaining"))]),
+        );
+}
+
+/// Without a diamond worth 300 GP, Revivify is refused and the slot is kept.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_revivify_is_refused_without_its_diamond() {
+    NeriCast::new("revivify", "cast-spell", "spell_slot_3", json!({"target":"bram"}))
+        .with("bram", [5.0, 0.0, 0.0], bram_just_died())
+        .is_refused_by_the_rules("map-refuse-revivify-diamond");
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_shillelagh_empowers_the_held_staff() {
+    NeriCast::new("shillelagh", "cast-self", "cantrip", json!({}))
+        .edit(holds_a_quarterstaff)
+        .passes("map-cast-shillelagh", json!([card_row(3, "Neri Vale", json!("shillelagh: active"))]));
+}
+
+/// Shillelagh needs a Club or Quarterstaff in hand; a dagger won't do.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_shillelagh_is_refused_without_a_staff() {
+    NeriCast::new("shillelagh", "cast-self", "cantrip", json!({}))
+        .edit(carries_mistletoe)
+        .is_refused_by_the_rules("map-refuse-shillelagh-dagger");
+}
+
+/// The Sphere centres on Bram, the first creature chosen, and Neri stands inside it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_mass_cure_wounds_heals_the_chosen_creatures() {
+    NeriCast::new("mass_cure_wounds", "cast-group", "spell_slot_5", json!({"targets":["bram","neri"]}))
+        .edit(wounded)
+        .with("bram", [10.0, 5.0, 0.0], bram_wounded())
+        .dice(rolled(8, &[1, 1, 1, 1, 1]))
+        .passes(
+            "map-cast-mass-cure-wounds",
+            json!([neri_hp_is(9),
+            {"subject":"state","path":[ENTITIES,"bram","hp"],"equals":8},
+            card_detail(0, json!([10, 5, 0]))]),
+        );
+}
+
+/// The Sphere centres on Bram, the first creature chosen, and Oren stands 40 feet from him: "Oren
+/// Reed is more than 30 ft from Bram Alder, the center of Mass Cure Wounds."
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_mass_cure_wounds_is_refused_for_a_creature_outside_its_sphere() {
+    let (_, oren) = rift_member(2, "oren", Some("companion"));
+    NeriCast::new("mass_cure_wounds", "cast-group", "spell_slot_5", json!({"targets":["bram","oren"]}))
+        .with("bram", [10.0, 5.0, 0.0], bram_wounded())
+        .with("oren", [50.0, 5.0, 0.0], oren)
+        .is_refused_by_the_rules("map-cast-mass-cure-wounds-too-far");
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_fly_grants_flight_to_the_chosen_creatures() {
+    NeriCast::new("fly", "cast-group", "spell_slot_3", json!({"targets":["neri"]}))
+        .passes("map-cast-fly", json!([card_row(5, "Neri Vale", json!("Fly Speed 60 feet; can hover"))]));
+}
+
+/// Whether Bram is willing is the GM's call, and nobody has made it: "Every selected mobility
+/// target must be willing."
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_fly_is_refused_for_a_creature_nobody_called_willing() {
+    NeriCast::new("fly", "cast-group", "spell_slot_3", json!({"targets":["bram"]}))
+        .with("bram", [5.0, 0.0, 0.0], bram_wounded())
+        .is_refused_by_the_rules("map-cast-fly-unwilling");
+}
+
+/// A level 3 Fly takes one creature, not two.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_fly_is_refused_beyond_its_creature_count() {
+    NeriCast::new("fly", "cast-group", "spell_slot_3", json!({"targets":["neri","wolf-1"]}))
+        .is_refused("map-refuse-fly-two");
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_web_fills_the_chosen_point() {
+    NeriCast::new("web", "cast-point", "spell_slot_2", json!({"aim_point":[30,0,0]}))
+        .wolf_at(30.0)
+        .passes("map-cast-web", json!([neri_area("spell", json!("web")), neri_area("active", json!(true))]));
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_cloud_of_daggers_fills_the_chosen_point() {
+    NeriCast::new("cloud_of_daggers", "cast-point", "spell_slot_2", json!({"aim_point":[30,0,0]}))
+        .wolf_at(30.0)
+        .dice(rolled(4, &[1, 2, 3, 4]))
+        .passes(
+            "map-cast-cloud-of-daggers",
+            json!([
+                wolf_hp_is(1),
+                neri_area("spell", json!("cloud_of_daggers")),
+                card_row(4, "Wolf", json!("Cloud of Daggers: 10 slashing"))
+            ]),
+        );
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_fog_cloud_fills_the_chosen_point() {
+    NeriCast::new("fog_cloud", "cast-point", "spell_slot_1", json!({"aim_point":[30,0,0]}))
+        .wolf_at(30.0)
+        .passes(
+            "map-cast-fog-cloud",
+            json!([neri_area("spell", json!("fog_cloud")), neri_area("active", json!(true))]),
+        );
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_vitriolic_sphere_bursts_at_the_chosen_point() {
+    NeriCast::new("vitriolic_sphere", "cast-point", "spell_slot_4", json!({"aim_point":[40,0,0]}))
+        .wolf_at(40.0)
+        .dice([rolled(4, &[1; 10]), rolled(20, &[1])].concat())
+        .passes(
+            "map-cast-vitriolic-sphere",
+            json!([wolf_hp_is(1), card_row(7, "Wolf", json!("Save failure; damage 10"))]),
+        );
+}
+
+/// The 60-foot Sphere reaches the wolf and stops short of Neri; the wolf saves for half.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_freezing_sphere_bursts_at_the_chosen_point() {
+    NeriCast::new("freezing_sphere", "cast-point", "spell_slot_6", json!({"aim_point":[55,55,0]}))
+        .wolf_at(55.0)
+        .dice([rolled(6, &[2; 10]), rolled(20, &[18])].concat())
+        .passes(
+            "map-cast-freezing-sphere",
+            json!([wolf_hp_is(1), neri_hp_is(9), card_row(7, "Wolf", json!("Save success; damage 10"))]),
+        );
+}
+
+/// The map's point is Sunburst's origin; the 60-foot Sphere stops short of Neri.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_sunburst_bursts_at_the_chosen_point() {
+    NeriCast::new("sunburst", "cast-point", "spell_slot_8", json!({"aim_point":[55,55,0]}))
+        .wolf_at(55.0)
+        .dice([rolled(6, &[1; 12]), rolled(20, &[18])].concat())
+        .passes(
+            "map-cast-sunburst",
+            json!([
+                wolf_hp_is(5),
+                neri_hp_is(9),
+                card_row(7, "Wolf", json!("Save success; damage 6")),
+                card_row(8, "Origin", json!("Point 55, 55, 0"))
+            ]),
+        );
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_flame_strike_falls_on_the_chosen_point() {
+    NeriCast::new("flame_strike", "cast-point", "spell_slot_5", json!({"aim_point":[40,0,0]}))
+        .wolf_at(40.0)
+        .dice([rolled(6, &[1; 10]), rolled(20, &[1])].concat())
+        .passes(
+            "map-cast-flame-strike",
+            json!([wolf_hp_is(1), card_row(9, "Wolf", json!("Save failure; damage 10"))]),
+        );
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_ice_storm_falls_on_the_chosen_point() {
+    NeriCast::new("ice_storm", "cast-point", "spell_slot_4", json!({"aim_point":[40,0,0]}))
+        .wolf_at(40.0)
+        .dice([rolled(10, &[1, 1]), rolled(6, &[1; 4]), rolled(20, &[1])].concat())
+        .passes(
+            "map-cast-ice-storm",
+            json!([wolf_hp_is(5), card_row(9, "Wolf", json!("Save failure; damage 6"))]),
+        );
+}
+
+/// A Flame Strike point beyond its 60-foot range is refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_flame_strike_is_refused_beyond_its_range() {
+    NeriCast::new("flame_strike", "cast-point", "spell_slot_5", json!({"aim_point":[-55,-55,0]}))
+        .wolf_at(40.0)
+        .is_refused_by_the_rules("map-refuse-flame-strike-range");
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_lightning_bolt_runs_along_the_chosen_direction() {
+    NeriCast::new("lightning_bolt", "cast-direction", "spell_slot_3", json!({"orientation":[1,0]}))
+        .wolf_at(30.0)
+        .dice([rolled(6, &[1; 8]), rolled(20, &[1])].concat())
+        .passes(
+            "map-cast-lightning-bolt",
+            json!([wolf_hp_is(3), card_row(7, "Wolf", json!("Save failure; damage 8"))]),
+        );
+}
+
+/// Every ray at the one chosen creature, each its own attack roll: the second misses.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_scorching_ray_fires_every_ray_at_the_chosen_creature() {
+    NeriCast::new("scorching_ray", "cast-spell", "spell_slot_2", json!({"target":"wolf-1"}))
+        .wolf_at(30.0)
+        .dice(
+            [rolled(20, &[15]), rolled(6, &[3, 3]), rolled(20, &[2]), rolled(20, &[15]), rolled(6, &[2, 2])]
+                .concat(),
+        )
+        .passes(
+            "map-cast-scorching-ray",
+            json!([
+                wolf_hp_is(1),
+                card_row(4, "Wolf", json!("Hit; damage 6")),
+                card_row(5, "Wolf", json!("Miss; damage 0")),
+                card_row(6, "Wolf", json!("Hit; damage 4"))
+            ]),
+        );
+}
+
 /// A spell the acting character can't cast is refused on the map before anything runs.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]

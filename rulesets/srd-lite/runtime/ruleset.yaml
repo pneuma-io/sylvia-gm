@@ -37186,6 +37186,8 @@ definitions:
   - stoneskin
   - suggestion
   # Panel cast choices that need something other than one creature.
+  srd_map_cast_labels:
+    hex: Hex · curses Strength checks
   srd_map_cast_choices:
     acid_splash: {"action": "cast-point", "shape": "sphere", "size": 5}
     aid: {"action": "cast-group", "limits": {"spell_slot_2": 3, "spell_slot_3": 3, "spell_slot_4": 3, "spell_slot_5": 3, "spell_slot_6": 3, "spell_slot_7": 3, "spell_slot_8": 3, "spell_slot_9": 3}}
@@ -37196,18 +37198,35 @@ definitions:
     burning_hands: {"action": "cast-direction", "shape": "cone", "size": 15}
     charm_monster: {"action": "cast-group", "limits": {"spell_slot_4": 1, "spell_slot_5": 2, "spell_slot_6": 3, "spell_slot_7": 4, "spell_slot_8": 5, "spell_slot_9": 6}}
     circle_of_death: {"action": "cast-point", "shape": "sphere", "size": 60}
+    cloud_of_daggers: {"action": "cast-point", "shape": "cube", "size": 5}
     cone_of_cold: {"action": "cast-direction", "shape": "cone", "size": 60}
+    eldritch_blast: {"action": "cast-spell"}
     false_life: {"action": "cast-self"}
     fear: {"action": "cast-direction", "shape": "cone", "size": 30}
     fireball: {"action": "cast-point", "shape": "sphere", "size": 20}
+    flame_strike: {"action": "cast-point", "shape": "cylinder", "size": 10}
+    fly: {"action": "cast-group", "limits": {"spell_slot_3": 1, "spell_slot_4": 2, "spell_slot_5": 3, "spell_slot_6": 4, "spell_slot_7": 5, "spell_slot_8": 6, "spell_slot_9": 7}}
+    fog_cloud: {"action": "cast-point", "shape": "sphere", "size": 20}
+    freezing_sphere: {"action": "cast-point", "shape": "sphere", "size": 60}
+    hex: {"action": "cast-spell"}
     hold_monster: {"action": "cast-group", "limits": {"spell_slot_5": 1, "spell_slot_6": 2, "spell_slot_7": 3, "spell_slot_8": 4, "spell_slot_9": 5}}
     hold_person: {"action": "cast-group", "limits": {"spell_slot_2": 1, "spell_slot_3": 2, "spell_slot_4": 3, "spell_slot_5": 4, "spell_slot_6": 5, "spell_slot_7": 6, "spell_slot_8": 7, "spell_slot_9": 8}}
+    hunters_mark: {"action": "cast-spell"}
+    ice_storm: {"action": "cast-point", "shape": "cylinder", "size": 20}
+    lightning_bolt: {"action": "cast-direction", "shape": "line", "size": 100}
     longstrider: {"action": "cast-group", "limits": {"spell_slot_1": 1, "spell_slot_2": 2, "spell_slot_3": 3, "spell_slot_4": 4, "spell_slot_5": 5, "spell_slot_6": 6, "spell_slot_7": 7, "spell_slot_8": 8, "spell_slot_9": 9}}
+    mass_cure_wounds: {"action": "cast-group", "limits": {"spell_slot_5": 6, "spell_slot_6": 6, "spell_slot_7": 6, "spell_slot_8": 6, "spell_slot_9": 6}}
     mass_healing_word: {"action": "cast-group", "limits": {"spell_slot_3": 6, "spell_slot_4": 6, "spell_slot_5": 6, "spell_slot_6": 6, "spell_slot_7": 6, "spell_slot_8": 6, "spell_slot_9": 6}}
+    revivify: {"action": "cast-spell"}
+    scorching_ray: {"action": "cast-spell"}
     shatter: {"action": "cast-point", "shape": "sphere", "size": 10}
+    shillelagh: {"action": "cast-self"}
     sleep: {"action": "cast-point", "shape": "sphere", "size": 5}
     speak_with_animals: {"action": "cast-self"}
+    sunburst: {"action": "cast-point", "shape": "sphere", "size": 60}
     thunderwave: {"action": "cast-direction", "shape": "cube", "size": 15}
+    vitriolic_sphere: {"action": "cast-point", "shape": "sphere", "size": 20}
+    web: {"action": "cast-point", "shape": "cube", "size": 20}
   srd_lite_recipient_contracts:
     r0:
       in_combat: false
@@ -74881,8 +74900,9 @@ tools:
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
-    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or (_target_id == _caster_state_id
-        and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or ((_target_id == null or _target_id
+        == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
+        == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
     - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
         == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
@@ -74892,6 +74912,37 @@ tools:
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
     effects:
+    - set:
+        field: _web_cast_layer
+        value: environment_web_layer
+    - condition: spell == 'web' and environment_web_layer == 'floor' and lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _web_scene_geometry
+          value: lasting_state.spatial_scene.geometry
+      - set:
+          field: _web_scene_has_ground
+          value: false
+      - for_each:
+          collection: _web_scene_geometry
+          as: _web_scene_solid
+          do:
+          - set:
+              field: _web_scene_has_ground
+              value: true
+            condition: _web_scene_solid.metadata != null and _web_scene_solid.metadata.ground == true
+      - set:
+          field: _web_cast_layer
+          value: '''cube'''
+        condition: _web_scene_has_ground == false
+    - set:
+        field: _sunburst_cast_point
+        value: sunburst_origin
+    - set:
+        field: _sunburst_cast_point
+        value: environment_origin
+      condition: spell == 'sunburst' and (sunburst_origin == null or len(sunburst_origin) == 0) and environment_origin
+        != null and len(environment_origin) == 3
     - set:
         field: _fire_object_spell
         value: spell
@@ -75295,6 +75346,94 @@ tools:
       - set:
           field: _allocation_spell
           value: definitions.srd_lite_aliases[spell]
+    - set:
+        field: _one_target_attacks_allocated
+        value: false
+    - condition: combat.encounter_active == true and caster != null and (_allocation_spell == 'scorching_ray'
+        or _allocation_spell == 'eldritch_blast') and _flame_dispatch__target_id != null and (attack_targets
+        == null or len(attack_targets) == 0)
+      on_true:
+      - set:
+          field: _one_target_profile
+          value: definitions.spells[_allocation_spell]
+      - set:
+          field: _one_target_attacks
+          value: _one_target_profile.base_attacks
+      - set:
+          field: _one_target_slot_rows
+          value:
+          - id: '''spell_slot_1'''
+            level: 1
+          - id: '''spell_slot_2'''
+            level: 2
+          - id: '''spell_slot_3'''
+            level: 3
+          - id: '''spell_slot_4'''
+            level: 4
+          - id: '''spell_slot_5'''
+            level: 5
+          - id: '''spell_slot_6'''
+            level: 6
+          - id: '''spell_slot_7'''
+            level: 7
+          - id: '''spell_slot_8'''
+            level: 8
+          - id: '''spell_slot_9'''
+            level: 9
+      - for_each:
+          collection: _one_target_slot_rows
+          as: _one_target_slot
+          do:
+          - set:
+              field: _one_target_attacks
+              value: _one_target_profile.base_attacks + _one_target_profile.attacks_per_slot_level * (_one_target_slot.level
+                - _one_target_profile.base_level)
+            condition: slot_resource == _one_target_slot.id and _one_target_slot.level > _one_target_profile.base_level
+      - set:
+          field: _one_target_upgrades
+          value:
+          - _one_target_profile.upgrade_level_1
+          - _one_target_profile.upgrade_level_2
+          - _one_target_profile.upgrade_level_3
+      - for_each:
+          collection: _one_target_upgrades
+          as: _one_target_upgrade
+          do:
+          - set:
+              field: _one_target_attacks
+              value: _one_target_attacks + _one_target_profile.cantrip_upgrade_attacks
+            condition: _one_target_upgrade != null and caster.data.level >= _one_target_upgrade
+      - set:
+          field: _one_target_indices
+          value:
+          - 1
+          - 2
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+          - 10
+      - for_each:
+          collection: _one_target_indices
+          as: _one_target_index
+          do:
+          - list_push:
+              list: attack_targets
+              value: _flame_dispatch__target_id
+            store_as: attack_targets
+            condition: _one_target_index <= _one_target_attacks
+      - set:
+          field: _flame_dispatch_target
+          value: null
+      - set:
+          field: _flame_dispatch__target_id
+          value: null
+      - set:
+          field: _one_target_attacks_allocated
+          value: true
     - condition: combat.encounter_active == true and (_allocation_spell == 'magic_missile' or _allocation_spell
         == 'scorching_ray' or _allocation_spell == 'eldritch_blast')
       on_true:
@@ -75671,6 +75810,17 @@ tools:
       - set:
           field: _coord_fact_cover
           value: null
+    - condition: _one_target_attacks_allocated == true
+      on_true:
+      - set:
+          field: _coord_fact_target_distance
+          value: null
+      - set:
+          field: _coord_fact_caster_can_see_target
+          value: null
+      - set:
+          field: _coord_fact_cover
+          value: null
     - set:
         field: _coord_spell
         value: spell
@@ -75775,7 +75925,8 @@ tools:
           field: _instant_cast_origin_distance
           value: _flame_dispatch_origin_distance
     - condition: combat.encounter_active == true and (spell == 'acid_splash' or spell == 'burning_hands'
-        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt'
+        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt' or spell == 'vitriolic_sphere'
+        or spell == 'freezing_sphere'
         or (spell == 'shatter' and len(environment_origin) == 3)
         or ((spell == 'thunderwave' or spell == 'cone_of_cold') and len(instant_area_direction) > 0))
       on_true:
@@ -75956,14 +76107,41 @@ tools:
     - condition: _ms == 'mass_cure_wounds' or (_ms in definitions.srd_lite_aliases and definitions.srd_lite_aliases[_ms]
         == 'mass_cure_wounds')
       on_true:
-      - call: qualify_srd_lite_mass_cure_sphere
-        params:
-          caster_state: '{_caster_state_id}'
-          targets: '{_instant_cast_targets}'
-          origin: '{environment_origin}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _mass_cure_distance: _mass_cure_distance
+      - set:
+          field: _mass_cure_origin
+          value: environment_origin
+      - condition: recipient_center == true and _instant_cast_targets != null and len(_instant_cast_targets)
+          > 0
+        on_true:
+        - set:
+            field: _mass_cure_center_subject
+            value: _instant_cast_targets[0]
+        - call: srd_information_scene_entity
+          params:
+            subject: '{_mass_cure_center_subject}'
+          export_context:
+            _mass_cure_center_entity: _info_scene_entity
+        - set:
+            field: _mass_cure_origin
+            value: _mass_cure_center_entity.position
+        - call: qualify_srd_lite_mass_cure_sphere
+          params:
+            caster_state: '{_caster_state_id}'
+            targets: '{_instant_cast_targets}'
+            origin: '{_mass_cure_origin}'
+            center: '{_mass_cure_center_subject}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _mass_cure_distance: _mass_cure_distance
+        on_false:
+        - call: qualify_srd_lite_mass_cure_sphere
+          params:
+            caster_state: '{_caster_state_id}'
+            targets: '{_instant_cast_targets}'
+            origin: '{environment_origin}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _mass_cure_distance: _mass_cure_distance
     - require:
         condition: _ms != 'contact_other_plane' or slot_resource != 'feature' or spell_grant != 'contact_patron'
           or divination_contact_target == 'own_patron'
@@ -77244,6 +77422,10 @@ tools:
         value: target_can_see_caster
       condition: target_can_see__casting_pc_actor == true
     - set:
+        field: _target_can_see_caster
+        value: true
+      condition: _one_target_attacks_allocated == true
+    - set:
         field: _caster_can_touch_target
         value: false
     - set:
@@ -77761,8 +77943,15 @@ tools:
           - set:
               field: _modifier_dispatch_touch
               value: _caster_can_touch_target
+        - set:
+            field: _modifier_dispatch_origin_distance
+            value: _fire_dispatch_retained_ice_dispatch_origin_distance
         - condition: _spell_definition.range_kind == 'self'
           on_true:
+          - set:
+              field: _modifier_dispatch_origin_distance
+              value: 0
+            condition: _modifier_dispatch_origin_distance == null
           - set:
               field: _modifier_dispatch_targets
               value:
@@ -77800,7 +77989,7 @@ tools:
             all_targets_willing: '{_modifier_dispatch_willing}'
             caster_can_touch_all_targets: '{_modifier_dispatch_touch}'
             all_targets_in_area: '{_fire_dispatch_all_targets_in_area}'
-            origin_distance: '{_fire_dispatch_retained_ice_dispatch_origin_distance}'
+            origin_distance: '{_modifier_dispatch_origin_distance}'
             calm_indifference_targets: '{calm_indifference_targets}'
             calm_indifferent_toward: '{calm_indifferent_toward}'
             calm_allies: '{calm_allies}'
@@ -77975,6 +78164,11 @@ tools:
             field: _mobility_willing
             value: all_targets_willing
           condition: all_targets_willing != null
+        - set:
+            field: _mobility_willing
+            value: true
+          condition: all_targets_willing != true and _mobility_targets != null and len(_mobility_targets) == 1
+            and _mobility_targets[0] == _caster_state_id
         - set:
             field: _mobility_touch
             value: _multi_fact_caster_can_touch_all_targets
@@ -78930,7 +79124,7 @@ tools:
                 spell_cast_id: '{_spell_source_cast_id}'
                 spell_cast_owner: '{_caster_state_id}'
                 actual_spell_level: '{_slot_level}'
-                sunburst_origin: '{sunburst_origin}'
+                sunburst_origin: '{_sunburst_cast_point}'
                 sunburst_plane: '{sunburst_plane}'
                 origin_unseen: '{_sunburst_cast_origin_unseen}'
               export_context:
@@ -79205,7 +79399,7 @@ tools:
               list: _spell_detail_rows
               value:
                 label: '''Healing sphere center (30 ft radius)'''
-                value: environment_origin
+                value: _mass_cure_origin
         - for_each:
             collection: _nested_spell_summary_rows
             as: _nested_spell_row
@@ -80216,6 +80410,26 @@ tools:
             rider_ability: '{rider_ability}'
           export_context:
             _rider_source_id: _rider_source_id
+        - condition: _ms == 'hex'
+          on_true:
+          - set:
+              field: _hex_curse_phrases
+              value:
+                strength: '''Strength checks'''
+                dexterity: '''Dexterity checks'''
+                constitution: '''Constitution checks'''
+                intelligence: '''Intelligence checks'''
+                wisdom: '''Wisdom checks'''
+                charisma: '''Charisma checks'''
+          - set:
+              field: _spell_summary_rows
+              value: []
+            condition: _spell_summary_rows == null
+          - list_push:
+              list: _spell_summary_rows
+              value:
+                label: '''Cursed'''
+                value: _hex_curse_phrases[rider_ability]
         on_false:
         - call: cast_srd_hit_smite
           params:
@@ -81059,7 +81273,7 @@ tools:
             guards_wards_mouths: guards_wards_mouths
             animated_bones: animated_bones
             contact_patron_free_cast: _contact_patron_free_cast == true
-            environment_web_layer: environment_web_layer
+            environment_web_layer: _web_cast_layer
             environment_web_anchor_ids: environment_web_anchor_ids
             known_area: known_area
             fire_bolt_object_facts: fire_bolt_object_facts
@@ -81507,6 +81721,7 @@ tools:
     - param_travel_origin_subject_cb3148eebb750837
     - param_travel_destination_subject_6b35ef8bdcdd2613
     - param_travel_prepare_sanctuary_42044f08b3f0cf09
+    - param_recipient_center_1209bdecf1f4eba6
     - param_environment_origin_01e3e50fd19d8279
     - param_force_id_99de47dd1a679e82
     - param_force_position_0a9236058b0e5811
@@ -101176,22 +101391,31 @@ tools:
       - call: apply_srd_active_weapon_set
         params:
           actor_state: '{_target_state_id}'
+    - set:
+        field: _modifier_weapon
+        value: weapon
+    - set:
+        field: _modifier_weapon
+        value: target_state.weapon_sets[target_state.weapon_sets.active_set].main_hand
+      condition: _modifier_target_profile.profile == 'shillelagh' and (weapon == null or weapon == '') and target_state.weapon_sets
+        != null and target_state.weapon_sets.active_set != null and target_state.weapon_sets[target_state.weapon_sets.active_set]
+        != null
     - condition: _modifier_target_profile.profile == 'magic_weapon' or _modifier_target_profile.profile
         == 'shillelagh'
       on_true:
       - call: validate_srd_inventory_spell_weapon
         params:
           actor_state: '{_target_state_id}'
-          weapon: '{weapon}'
+          weapon: '{_modifier_weapon}'
       - require:
-          condition: _target_state_id == _caster_state_id and (weapon == 'club' or weapon == 'quarterstaff')
-            and caster_state.held_items != null and weapon in caster_state.held_items
+          condition: _target_state_id == _caster_state_id and (_modifier_weapon == 'club' or _modifier_weapon == 'quarterstaff')
+            and caster_state.held_items != null and _modifier_weapon in caster_state.held_items
           error: Shillelagh requires the Club or Quarterstaff you are actually holding.
         condition: _modifier_target_profile.profile == 'shillelagh'
       - condition: _modifier_target_profile.profile == 'magic_weapon'
         on_true:
         - require:
-            condition: target_state.intrinsic_magic_weapon_ids == null or weapon not in target_state.intrinsic_magic_weapon_ids
+            condition: target_state.intrinsic_magic_weapon_ids == null or _modifier_weapon not in target_state.intrinsic_magic_weapon_ids
             error: Magic Weapon requires a nonmagical weapon.
         - set:
             field: _magic_weapon_existing_records
@@ -101207,7 +101431,7 @@ tools:
             - require:
                 condition: _magic_weapon_existing.kind != 'actor_spell_modifier' or _magic_weapon_existing.mode
                   != 'magic_weapon' or _magic_weapon_existing.target != _target_state_id or _magic_weapon_existing.weapon
-                  != weapon or _magic_weapon_existing.caster == _caster_state_id or lasting_state.lasting_tick
+                  != _modifier_weapon or _magic_weapon_existing.caster == _caster_state_id or lasting_state.lasting_tick
                   >= _magic_weapon_existing.expires_tick
                 error: Another active Magic Weapon source already makes that weapon magical.
     - set:
@@ -101333,7 +101557,7 @@ tools:
           casting_modifier: '{casting_modifier}'
           casting_ability: '{casting_ability}'
           casting_level: '{casting_level}'
-          weapon: '{weapon}'
+          weapon: '{_modifier_weapon}'
           weapon_bonus: '{weapon_bonus}'
           actual_spell_level: '{actual_spell_level}'
           known_spell_effect: '{known_spell_effect}'
@@ -322193,12 +322417,24 @@ tools:
         condition: _information_blocked != true
         error: The Ice Storm origin has no actual clear solid path.
     - set:
+        field: _retained_ice_bounds
+        value: lasting_state.spatial_scene.map.bounds
+    - require:
+        condition: origin[0] - radius_feet >= _retained_ice_bounds.min[0] and origin[0] + radius_feet <= _retained_ice_bounds.max[0]
+          and origin[1] - radius_feet >= _retained_ice_bounds.min[1] and origin[1] + radius_feet <= _retained_ice_bounds.max[1]
+          and origin[2] >= _retained_ice_bounds.min[2] and origin[2] < _retained_ice_bounds.max[2]
+        error: This spell's Cylinder must lie within the map. Choose a point at least {radius_feet} feet from
+          its edge.
+    - set:
+        field: _retained_ice_height
+        value: min(height_feet, _retained_ice_bounds.max[2] - origin[2])
+    - set:
         field: _retained_ice_cylinder
         value:
           kind: '''cylinder'''
           center: origin
           radius: radius_feet
-          height: height_feet
+          height: _retained_ice_height
     - set:
         field: _retained_ice_include
         value:
@@ -322221,7 +322457,7 @@ tools:
             kind: cylinder
             center: '{origin}'
             radius: '{radius_feet}'
-            height: '{height_feet}'
+            height: '{_retained_ice_height}'
           include: '{_retained_ice_include}'
           max_results: 4096
       store_as: _retained_ice_area
@@ -322231,7 +322467,7 @@ tools:
           kind: '''cylinder'''
           center: origin
           radius: radius_feet
-          height: height_feet
+          height: _retained_ice_height
     - set:
         field: _lite_pending_area_scene_revision
         value: lasting_state.spatial_scene.map.revision
@@ -326059,6 +326295,16 @@ tools:
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
+  name_srd_selected_creature:
+    effects:
+    - set:
+        field: _selected_creature_name
+        value: target_state.name
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
   qualify_srd_lite_mass_cure_sphere:
     effects:
     - require:
@@ -326159,17 +326405,37 @@ tools:
     - require:
         condition: _information_blocked != true
         error: A solid barrier blocks Mass Cure Wounds' chosen point.
-    - call: resolve_srd_illumination_point_sight
-      params:
-        observer_state: '{_caster_state_id}'
-        point: '{origin}'
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _illumination_point_can_see: _illumination_point_can_see
-        _illumination_point_plane: _illumination_point_plane
-    - require:
-        condition: _illumination_point_can_see == true and _illumination_point_plane == _mass_cure_plane
-        error: The caster cannot actually see Mass Cure Wounds' chosen point on the casting plane.
+    - condition: center != null
+      on_true:
+      - call: resolve_srd_scene_relation_node
+        params:
+          actor_state: '{_caster_state_id}'
+          target_state: '{center}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _mass_cure_center_seen: _scene_can_see
+          _mass_cure_center_same_plane: _scene_same_plane
+      - call: name_srd_selected_creature
+        params:
+          target_state: '{center}'
+        export_context:
+          _mass_cure_center_name: _selected_creature_name
+      - require:
+          condition: _mass_cure_center_seen == true and _mass_cure_center_same_plane == true
+          error: The caster can't see {_mass_cure_center_name}, the center of Mass Cure Wounds, on the casting
+            plane.
+      on_false:
+      - call: resolve_srd_illumination_point_sight
+        params:
+          observer_state: '{_caster_state_id}'
+          point: '{origin}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _illumination_point_can_see: _illumination_point_can_see
+          _illumination_point_plane: _illumination_point_plane
+      - require:
+          condition: _illumination_point_can_see == true and _illumination_point_plane == _mass_cure_plane
+          error: The caster cannot actually see Mass Cure Wounds' chosen point on the casting plane.
     - for_each:
         collection: targets
         as: _mass_cure_target
@@ -326242,6 +326508,17 @@ tools:
             field: _mass_cure_distance_squared
             value: (origin[0] - _mass_cure_nearest_x) ** 2 + (origin[1] - _mass_cure_nearest_y) ** 2 +
               (origin[2] - _mass_cure_nearest_z) ** 2
+        - condition: center != null and _mass_cure_distance_squared > 30 ** 2 + 0.000000001
+          on_true:
+          - call: name_srd_selected_creature
+            params:
+              target_state: '{_mass_cure_target}'
+            export_context:
+              _mass_cure_far_name: _selected_creature_name
+          - require:
+              condition: 'false'
+              error: '{_mass_cure_far_name} is more than 30 ft from {_mass_cure_center_name}, the center of
+                Mass Cure Wounds.'
         - require:
             condition: _mass_cure_distance_squared <= 30 ** 2 + 0.000000001
             error: A selected Mass Cure Wounds recipient is outside its actual 30-foot Sphere.
@@ -326313,6 +326590,10 @@ tools:
     - param_caster_state_5310b8b23a525eea
     - param_targets_abdd3f9a0141fe6d
     - param_origin_3abc77e4aefec4d4
+    - type: string
+      name: center
+      required: false
+      model_hidden: true
     - type: string
       name: lasting_state
       required: false
@@ -351105,6 +351386,11 @@ tools:
               - set:
                   field: _castable_label
                   value: definitions.srd_lite_spell_display_names[_castable_spell]
+            - condition: _castable_spell in definitions.srd_map_cast_labels
+              on_true:
+              - set:
+                  field: _castable_label
+                  value: definitions.srd_map_cast_labels[_castable_spell]
             - set:
                 field: _castable_slots
                 value: []
@@ -355287,7 +355573,7 @@ tools:
     - require:
         condition: spell == 'acid_splash' or spell == 'burning_hands' or spell == 'circle_of_death' or
           spell == 'fireball' or spell == 'lightning_bolt' or spell == 'thunderwave' or spell == 'cone_of_cold'
-          or spell == 'shatter'
+          or spell == 'shatter' or spell == 'vitriolic_sphere' or spell == 'freezing_sphere'
         error: Use this owner for the selected immediate area spells.
     - set:
         field: _instant_profile
@@ -377256,6 +377542,13 @@ parameter_declarations:
     default: ''
     description: A selected narrative occurrence tag; mechanical HP/save/hit/condition outcomes use
       native events.
+  param_recipient_center_1209bdecf1f4eba6:
+    name: recipient_center
+    type: boolean
+    required: false
+    default: false
+    description: Combat map group casts set this. Mass Cure Wounds then centers its Sphere on the first
+      selected creature's space instead of environment_origin.
   param_spell_grant_426b5e3b0c8bf436:
     name: spell_grant
     required: false
