@@ -147,8 +147,8 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "dff616c3d9b5c642144d01aa960dc3649ce5c6a8dbac3c56a79980970025dd03",
-            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message",
+            "f74b83c4fa749a55b4b181af5e103774ad5b205152e8d92e14a14969ee02ee56",
+            "VD12, VD13, VD14, VD16: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; the character validation's inputs, creating_character included",
         ),
     ];
     for (name, expected) in hashes {

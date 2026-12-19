@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use sylvia_agent::builder::ruleset_tests::{run_scenario, run_scenario_with};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::initial_character_state::{
-    materialize_initial_character_state, verify_initial_character_state,
+    materialize_initial_character_state, verify_initial_character_state, CharacterCheck,
 };
 use sylvia_base::JsonMap;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
@@ -2236,12 +2236,20 @@ fn play_from_041_with(
 /// field `field` of shape `shape`. Its package record takes the character contract's schema hash
 /// and the record's content root again.
 fn srd_lite_with_character_field(folder: &Path, field: &str, shape: J) -> BundledSources {
+    srd_lite_with_character_contract(folder, |declaration| {
+        declaration["entity_state_schema"]["properties"][field] = shape;
+    })
+}
+
+/// SRD Lite as it ships, copied into `folder`, with `edit` changing its character contract. Its
+/// package record takes the contract's schema hash and the record's content root again.
+fn srd_lite_with_character_contract(folder: &Path, edit: impl FnOnce(&mut J)) -> BundledSources {
     let root = folder.join("srd-lite");
     copy_tree(&repository().join("rulesets").join("srd-lite"), &root);
     let record_path = root.join("package-record.json");
     let mut record: J = serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
     let declaration = &mut record["participant_artifacts"][0];
-    declaration["entity_state_schema"]["properties"][field] = shape;
+    edit(declaration);
     let calculations = declaration["initial_state_calculations"].as_array().unwrap().clone();
     let hash = sylvia_domain::package_library::participant_schema_sha256(
         declaration["schema"].as_object().unwrap(),
@@ -2316,6 +2324,105 @@ fn a_041_campaign_takes_a_new_optional_character_field() {
             schema.insert("additionalProperties".into(), J::Bool(true));
             sylvia_domain::schema_admission::validate_json_value(&entities["neri"], &schema, "Saved Neri")
                 .expect("the saved bard validates against the updated schema");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A campaign on SRD Lite 0.3.29 takes an update that adds an optional character field and a
+/// creation rule its saved bard doesn't meet: a character being made must record the new field.
+/// The rule reads `creating_character`, so it holds only characters made from now on. The preview
+/// reviews both changes with no conflict, the adoption commits, play goes on with a skill check,
+/// and the saved bard still passes the updated rules as a placed character, though she would be
+/// refused if she were being made now.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_041_campaign_takes_stricter_creation_rules() {
+    let refusal = "Record the character's Expertise skills.";
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let contract = std::cell::OnceCell::new();
+    let result = play_from_041_with(
+        json!({
+            "id": "stricter-creation-rules", "description": "A 0.4.1 campaign takes stricter creation rules.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [bard], "rolls": [{"sides": 20, "value": 12}],
+            "steps": [
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                    {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                    {"subject": "receipt", "path": ["preview", "tool_changes", 0, "added_character_fields"], "equals": 1},
+                    {"subject": "receipt", "path": ["preview", "tool_changes", 0, "changed_creation_rules"], "equals": 1},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]},
+                {"kind": "resume", "expect": []},
+                {"kind": "gm_turn", "message": "I look for tracks around the camp.", "replies": [
+                    tool("d20_test", json!({
+                        "actor": "neri", "actor_state": "neri", "kind": "ability_check", "ability": "wisdom",
+                        "skill": "survival", "target_number": 10, "circumstantial_modifier": 0,
+                        "advantage": false, "disadvantage": false})),
+                    {"kind": "narration", "text": "Neri finds the trail."}
+                ], "expect": [
+                    {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"}]}
+            ]
+        }),
+        |folder| {
+            let sources = srd_lite_with_character_contract(folder, |declaration| {
+                declaration["entity_state_schema"]["properties"]["expertise_skills"] =
+                    json!({"type": "array", "items": {"type": "string"}, "uniqueItems": true});
+                let rule = json!({"condition": "creating_character", "on_true": [{"require": {
+                    "condition": "'expertise_skills' in state", "error": refusal}}]});
+                declaration["initial_state_validation"]["effects"].as_array_mut().unwrap().insert(0, rule);
+            });
+            let record: J =
+                serde_json::from_slice(&std::fs::read(sources.srd_root.join("package-record.json")).unwrap())
+                    .unwrap();
+            contract.set(record["participant_artifacts"][0].clone()).unwrap();
+            sources
+        },
+        |directory| {
+            passes_startup_check(directory);
+            let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+            let entities: J = connection
+                .query_row(
+                    "SELECT value_json FROM campaign_state WHERE namespace = ?1 AND state_key = 'entities'",
+                    ["sylvia.srd-lite.bg3"],
+                    |row| row.get::<_, String>(0),
+                )
+                .map(|text| serde_json::from_str(&text).unwrap())
+                .unwrap();
+            let contract = contract.get().expect("the update's character contract");
+            let object = |key: &str| contract[key].as_object().cloned();
+            let declaration = sylvia_domain::package_library::ParticipantArtifactDeclaration::new(
+                &contract["kind"],
+                &contract["schema_id"],
+                &contract["schema_sha256"],
+                object("schema").unwrap(),
+                object("entity_state_schema"),
+                contract["initial_state_calculations"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|item| item.as_object().unwrap().clone())
+                    .collect(),
+                object("initial_state_validation"),
+            )
+            .unwrap();
+            let neri = entities["neri"].as_object().unwrap();
+            let data = &bard["data"];
+            sylvia_app::initial_character_state::verify_placed_character(data, neri, &declaration, None)
+                .expect("the saved bard passes the updated rules as a placed character");
+            let rules = &contract["initial_state_validation"];
+            let made = sylvia_app::character_rules::verify_character_rules(
+                data,
+                &entities["neri"],
+                Some(rules),
+                None,
+                None,
+                CharacterCheck::Creating,
+            )
+            .expect_err("the rule holds a character being made");
+            assert_eq!(made.message(), refusal);
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -6065,6 +6172,7 @@ fn starter_with(kind: &str, id: &str, edit: impl FnOnce(&mut JsonMap, &mut JsonM
         &calculations,
         declaration.get("initial_state_validation"),
         character.get("setting_data"),
+        CharacterCheck::Creating,
     )
     .unwrap();
     let participant =

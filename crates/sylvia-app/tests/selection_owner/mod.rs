@@ -12,6 +12,7 @@ use std::rc::Rc;
 use sylvia_app::builder_references::ReferenceOwner;
 use sylvia_app::bundled_packages::BundledPackages;
 use sylvia_app::campaign_library_selection::SelectionOwner;
+use sylvia_app::initial_character_state::CharacterCheck;
 use sylvia_app::library_sources::LibraryOwner;
 use sylvia_app::reusable_participants::save_reusable_participant;
 use sylvia_app::reusable_plans::save_reusable_rift_plan;
@@ -341,6 +342,7 @@ pub fn storage(
             None,
             None,
             None,
+            CharacterCheck::Creating,
         )
         .unwrap();
         saved.push(item.artifact_id);

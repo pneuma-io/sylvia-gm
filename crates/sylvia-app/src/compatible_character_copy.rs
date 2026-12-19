@@ -1,7 +1,7 @@
 //! Explicitly copy one unchanged character to a compatible exact Setting binding.
 
 use crate::common::canonical;
-use crate::initial_character_state::verify_initial_character_state;
+use crate::initial_character_state::{verify_initial_character_state, CharacterCheck};
 use crate::reusable_participants::{save_reusable_participant, ReusableParticipant};
 use crate::setting_character_requirements::validate_setting_character_data;
 use std::path::Path;
@@ -208,5 +208,6 @@ pub fn copy_compatible_character(
         Some(&Json::Object(source.setting_data.clone())),
         destination.setting_character_schema,
         source.source_profile.clone().map(Json::Object).as_ref(),
+        CharacterCheck::Carried,
     )
 }

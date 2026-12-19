@@ -13,6 +13,7 @@ use crate::campaign_library_selection::{
 use crate::common::rejected_with;
 use crate::compatible_character_copy::authored_character_state;
 use crate::decision_scope::project_campaign_preparation_scope;
+use crate::initial_character_state::CharacterCheck;
 use crate::package_materializer::{reject_reparse_chain, resolve};
 use crate::package_runtime::{
     package_model_decision_boundary, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
@@ -774,6 +775,7 @@ pub fn customize_ready_campaign(
             Some(&Json::Object(item.setting_data.clone())),
             selection.sources.setting_character_schema.as_ref(),
             None,
+            CharacterCheck::Carried,
         )?;
         copies.push(Json::Object(saved.catalog_payload()));
     }

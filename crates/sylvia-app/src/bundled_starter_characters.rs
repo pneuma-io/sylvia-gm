@@ -5,6 +5,7 @@
 //! the Setting character schema.
 
 use crate::bundled_packages::BundledPackages;
+use crate::initial_character_state::CharacterCheck;
 use crate::reusable_participants::{
     compatible_reusable_participants, save_reusable_participant, InvalidHandler, ReusableParticipant,
 };
@@ -214,6 +215,7 @@ fn starter_roster(
             None,
             setting_character_schema,
             None,
+            CharacterCheck::Carried,
         )?;
         saved.builtin_starter = true;
         roster.push(saved);

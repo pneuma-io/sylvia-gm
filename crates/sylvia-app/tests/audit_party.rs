@@ -11,6 +11,7 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::campaign_library_selection::{materialize_library_party, resolve_campaign_library_selection};
+use sylvia_app::initial_character_state::CharacterCheck;
 use sylvia_app::reusable_participants::save_reusable_participant;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{json, Json};
@@ -117,6 +118,7 @@ fn audit_party_cases_match_python() {
             None,
             None,
             None,
+            CharacterCheck::Creating,
         )
         .unwrap();
         assert_eq!(saved.artifact_id, item["artifact_id"], "save {}", item["operation_id"]);

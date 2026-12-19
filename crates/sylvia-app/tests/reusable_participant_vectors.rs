@@ -3,6 +3,7 @@
 
 use serde_json::json;
 use std::path::{Path, PathBuf};
+use sylvia_app::initial_character_state::CharacterCheck;
 use sylvia_app::reusable_participants::{
     compatible_reusable_participants, delete_reusable_participant, load_reusable_participant,
     parse_setting_character, save_reusable_participant, validate_reusable_participant_draft, InvalidHandler,
@@ -213,6 +214,7 @@ impl Scenario {
                         &declaration,
                         None,
                         None,
+                        CharacterCheck::Creating,
                     );
                     return self.outcome(result, |(profile, participant, state, setting)| {
                         json!([
@@ -238,6 +240,7 @@ impl Scenario {
                     None,
                     None,
                     source_profile,
+                    CharacterCheck::Creating,
                 );
                 self.outcome(result, |item| {
                     let mut value = shape(&item);

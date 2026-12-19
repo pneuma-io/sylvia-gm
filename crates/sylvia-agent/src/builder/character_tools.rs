@@ -16,6 +16,7 @@ use indexmap::IndexMap;
 use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
+use sylvia_app::initial_character_state::CharacterCheck;
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
 use sylvia_app::reusable_participants::validate_reusable_participant_draft;
 use sylvia_app::workspace_files::{content_version, write_text};
@@ -404,6 +405,7 @@ pub fn participant_draft_check_tool(
             declaration,
             setting_data.as_ref(),
             setting_character_schema.as_ref(),
+            CharacterCheck::Creating,
         )?;
         Ok(object(vec![
             ("published", Json::Bool(false)),

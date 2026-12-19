@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::bundled_starter_characters::{available_reusable_participants, bundled_starter_participants};
+use sylvia_app::initial_character_state::CharacterCheck;
 use sylvia_app::reusable_participants::{save_reusable_participant, ReusableParticipant};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{json, Json, JsonMap};
@@ -176,6 +177,7 @@ fn starters_match_python() {
                         setting_data,
                         None,
                         None,
+                        CharacterCheck::Creating,
                     );
                     let outcome = match result {
                         Ok(saved) => json!(["ok", participant_payload(&saved)]),

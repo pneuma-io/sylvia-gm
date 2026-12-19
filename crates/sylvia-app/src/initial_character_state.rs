@@ -5,6 +5,7 @@
 //! flag: a missing key under the creation inputs is a missing field instead of null. A `merge(...)`
 //! result differs from 0.4.1's (`differences.md`, merge results in creation calculations).
 
+pub use crate::character_rules::CharacterCheck;
 use crate::character_rules::{
     prepare_character_rules, runtime_json, validate_character_rules, verify_character_rules,
 };
@@ -431,7 +432,9 @@ fn eval_error(error: EvalError, path: &str) -> DomainError {
     calculation_error(failure, path, escape)
 }
 
-/// Apply each calculation in order to a copy of the authored state.
+/// Apply each calculation in order to a copy of the authored state. A calculation that reads
+/// `rules` reads them as for a carried character (`creating_character` is `false`), so a
+/// calculated value is the same whenever the character is checked.
 fn calculate(
     participant: &Json,
     authored_state: &Json,
@@ -445,7 +448,9 @@ fn calculate(
     let empty = Json::Object(JsonMap::new());
     let setting_inputs = Value::from_json(&canonical(setting_data.unwrap_or(&empty)));
     let campaign_inputs = Value::from_json(&canonical(campaign_state.unwrap_or(&empty)));
-    let check_rules = prepare_character_rules(participant, validation, setting_data, campaign_state)?;
+    let carried = CharacterCheck::Carried;
+    let check_rules =
+        prepare_character_rules(participant, validation, setting_data, campaign_state, carried)?;
     let (vars, entities, none) = (Dict::new(), Dict::new(), Value::None);
     for (index, (field, expression, condition)) in calculations.iter().enumerate() {
         let base = format!("initial_state_calculations[{index}]");
@@ -523,7 +528,8 @@ fn program(validation: Option<&Json>) -> Option<&Json> {
     validation.filter(|value| !value.is_null())
 }
 
-/// Calculate Ruleset-owned outputs and validate one complete initial state.
+/// Calculate Ruleset-owned outputs and validate one complete initial state. `check` says whether
+/// the character is being made now or was saved before (the validation's `creating_character`).
 pub fn materialize_initial_character_state(
     participant: &Json,
     authored_state: &JsonMap,
@@ -531,6 +537,7 @@ pub fn materialize_initial_character_state(
     initial_state_calculations: &[Json],
     initial_state_validation: Option<&Json>,
     setting_data: Option<&Json>,
+    check: CharacterCheck,
 ) -> DomainResult<JsonMap> {
     let calculations = calculation_contract(entity_state_schema, initial_state_calculations)?;
     for (field, _, _) in &calculations {
@@ -549,11 +556,19 @@ pub fn materialize_initial_character_state(
     let authored = Json::Object(authored_state.clone());
     let completed = calculate(participant, &authored, &calculations, setting_data, validation, None)?;
     validate_state(&completed, entity_state_schema)?;
-    verify_character_rules(participant, &Json::Object(completed.clone()), validation, setting_data, None)?;
+    verify_character_rules(
+        participant,
+        &Json::Object(completed.clone()),
+        validation,
+        setting_data,
+        None,
+        check,
+    )?;
     Ok(completed)
 }
 
-/// Recompute calculated fields and reject a stale or inconsistent saved state.
+/// Recompute calculated fields and reject a stale or inconsistent saved state. A saved character is
+/// carried: the validation's `creating_character` is `false`.
 pub fn verify_initial_character_state(
     participant: &Json,
     complete_state: &JsonMap,
@@ -587,7 +602,14 @@ pub fn verify_initial_character_state(
         }
     }
     validate_state(&original, entity_state_schema)?;
-    verify_character_rules(participant, &Json::Object(original.clone()), validation, setting_data, None)?;
+    verify_character_rules(
+        participant,
+        &Json::Object(original.clone()),
+        validation,
+        setting_data,
+        None,
+        CharacterCheck::Carried,
+    )?;
     Ok(original)
 }
 
@@ -646,6 +668,111 @@ pub fn verify_placed_character(
         validation.as_ref(),
         setting_data,
         None,
+        CharacterCheck::Carried,
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn object(value: Json) -> JsonMap {
+        value.as_object().cloned().unwrap()
+    }
+
+    /// A declaration whose rules record what `creating_character` was and refuse a new character
+    /// with 5 hit points or fewer, and whose one calculation reads the rules' record.
+    fn declaration() -> ParticipantArtifactDeclaration {
+        let state = json!({
+            "type": "object",
+            "properties": {"hp": {"type": "integer"}, "creating_seen": {"type": "boolean"}},
+            "required": ["hp", "creating_seen"],
+            "additionalProperties": false
+        });
+        let calculation = json!({
+            "set": {"field": "creating_seen", "value": "rules._creating"},
+            "condition": "'started' not in campaign_state"
+        });
+        let rules = json!({
+            "description": "A new character needs more than 5 hit points.",
+            "definitions": {},
+            "effects": [
+                {"set": {"field": "_creating", "value": "creating_character"}},
+                {"require": {"condition": "state.hp > 5 or not creating_character",
+                             "error": "A new character needs more than 5 hit points."}}
+            ]
+        });
+        ParticipantArtifactDeclaration::new(
+            &json!("player_character"),
+            &json!("test.player-character"),
+            &json!("a".repeat(64)),
+            object(json!({"type": "object", "properties": {"name": {"type": "string"}}})),
+            Some(object(state)),
+            vec![object(calculation)],
+            Some(object(rules)),
+        )
+        .unwrap()
+    }
+
+    /// `creating_character` is `true` only for the final check of a character being made. Every
+    /// verify, placed and initialize path sees `false`, and so does a calculation that reads the
+    /// rules, so a character saved before a creation rule keeps working everywhere.
+    #[test]
+    fn only_a_character_being_made_is_creating() {
+        let declaration = declaration();
+        let participant = json!({"name": "Pip"});
+        let schema = declaration.entity_state_schema.clone().unwrap();
+        let calculations: Vec<Json> =
+            declaration.initial_state_calculations.iter().cloned().map(Json::Object).collect();
+        let rules = declaration.initial_state_validation.clone().map(Json::Object);
+        let make = |hp: i64, check: CharacterCheck| {
+            let authored = object(json!({"hp": hp}));
+            materialize_initial_character_state(
+                &participant,
+                &authored,
+                &schema,
+                &calculations,
+                rules.as_ref(),
+                None,
+                check,
+            )
+        };
+        let refused = make(3, CharacterCheck::Creating).unwrap_err();
+        assert_eq!(refused.code(), Some("character_initial_state_rule_rejected"));
+        assert_eq!(refused.message(), "A new character needs more than 5 hit points.");
+        let made = make(8, CharacterCheck::Creating).unwrap();
+        assert_eq!(made["creating_seen"], json!(false), "a calculation reads the rules as carried");
+        let weak = make(3, CharacterCheck::Carried).expect("a carried character is not held to the rule");
+        assert_eq!(weak["creating_seen"], json!(false));
+
+        let saved =
+            verify_initial_character_state(&participant, &weak, &schema, &calculations, rules.as_ref(), None)
+                .expect("verify carries the character");
+        assert_eq!(saved, weak);
+        let started = json!({});
+        let placed = initialize_campaign_character_state(&participant, &weak, &declaration, &started, None)
+            .expect("a campaign start carries the character");
+        assert_eq!(placed["creating_seen"], json!(false));
+        verify_placed_character(&participant, &placed, &declaration, None).expect("placement carries it");
+
+        let state = Json::Object(weak);
+        for (check, creating) in [(CharacterCheck::Creating, true), (CharacterCheck::Carried, false)] {
+            let results = prepare_character_rules(&participant, rules.as_ref(), None, None, check)
+                .unwrap()
+                .check(&json!({"hp": 8, "creating_seen": false}))
+                .unwrap();
+            assert_eq!(results["_creating"], json!(creating));
+        }
+        let refused = verify_character_rules(
+            &participant,
+            &state,
+            rules.as_ref(),
+            None,
+            None,
+            CharacterCheck::Creating,
+        );
+        assert!(refused.is_err(), "the same saved state would be refused if it were being made");
+    }
 }

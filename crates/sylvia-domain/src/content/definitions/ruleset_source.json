@@ -2271,7 +2271,7 @@
        }
       },
       "additionalProperties": false,
-      "description": "Read-only character requirements using bounded runtime effects."
+      "description": "Read-only character requirements using bounded runtime effects. Effects read participant, state, setting_data, campaign_state (an empty object except while a campaign places the character) and creating_character: true only while a character is made or edited in the Builder, false whenever a saved character is checked, copied, shipped or placed. Gate a rule added after characters exist on creating_character so characters saved before it keep working."
      }
     },
     "additionalProperties": false,

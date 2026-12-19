@@ -22,11 +22,13 @@ use sylvia_app::character_profiles::save_character_profile;
 use sylvia_app::compatible_character_copy::{
     authored_character_state, copy_compatible_character, CopyDestination,
 };
+use sylvia_app::initial_character_state::CharacterCheck;
 use sylvia_app::reusable_participants::save_reusable_participant;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::{PackageRole, WriterRole};
 use sylvia_domain::campaign_plan::PackageBinding;
+use sylvia_domain::package_library::participant_schema_sha256;
 use sylvia_domain::session::{
     SessionContext, SessionMessage, SessionMessageKind, SessionRecord, SessionRecordFields,
 };
@@ -203,6 +205,7 @@ fn reference_reader_matches_python() {
         None,
         None,
         None,
+        CharacterCheck::Creating,
     )
     .unwrap_or_else(|error| {
         panic!("the copied source was refused: {error:?}\nearlier differences:\n{}", failures.join("\n"))
@@ -258,6 +261,54 @@ fn reference_reader_matches_python() {
             });
         check(&mut failures, "copy", &case["name"], &case["outcome"], rust);
     }
+
+    // A creation rule the destination adds later holds a character being made to it, never a
+    // copy of one saved before the rule.
+    let mut stricter = declaration.clone();
+    let rules = stricter.initial_state_validation.as_mut().unwrap();
+    rules.get_mut("effects").and_then(Json::as_array_mut).unwrap().insert(
+        0,
+        json!({"condition": "creating_character", "on_true": [{"require": {
+            "condition": "'expertise_skills' in state", "error": "Record the character's Expertise skills."}}]}),
+    );
+    let calculations: Vec<Json> =
+        stricter.initial_state_calculations.iter().cloned().map(Json::Object).collect();
+    stricter.schema_sha256 = participant_schema_sha256(
+        &stricter.schema,
+        stricter.entity_state_schema.as_ref(),
+        &calculations,
+        stricter.initial_state_validation.as_ref(),
+    )
+    .unwrap();
+    let destination = CopyDestination {
+        operation_id: "copy-stricter",
+        package: &primary,
+        declaration: &stricter,
+        campaign_setting: &binding,
+        setting_character_schema: None,
+    };
+    let copied = copy_compatible_character(&storage, &source, &source.content_sha256, &destination)
+        .expect("a character saved before the rule copies");
+    assert_eq!(copied.entity_state, source.entity_state);
+    assert_eq!(copied.schema_sha256, stricter.schema_sha256);
+    let made = save_reusable_participant(
+        &storage,
+        "made-stricter",
+        "player_character",
+        "A new hero.",
+        &json!("A hero made under the rule."),
+        &Json::Object(starter.participant.clone()),
+        &Json::Object(authored_character_state(&starter.entity_state, &stricter).unwrap()),
+        &primary,
+        &stricter,
+        &binding,
+        None,
+        None,
+        None,
+        CharacterCheck::Creating,
+    )
+    .expect_err("a character being made is held to the rule");
+    assert_eq!(made.message(), "Record the character's Expertise skills.");
 
     let _ = std::fs::remove_dir_all(&work);
     let total: usize = ["launch", "candidate", "examples", "reader", "authored", "copy"]

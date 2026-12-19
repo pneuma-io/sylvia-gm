@@ -1275,6 +1275,7 @@ fn publish_participant(
         setting_data.as_ref(),
         destination.setting_schema.as_ref(),
         source_profile.as_ref(),
+        sylvia_app::initial_character_state::CharacterCheck::Creating,
     )?;
     if turn.campaign_id.is_none() {
         turn.rename(&chat_name(&format!("{} · {}", saved.name, character_label(&input.role))))?;

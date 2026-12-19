@@ -205,6 +205,7 @@ fn a_held_library_file_restores_the_entry_for_an_exact_retry() {
         None,
         None,
         None,
+        sylvia_app::initial_character_state::CharacterCheck::Creating,
     )
     .unwrap();
     let entry = storage.join("participants").join(&saved.artifact_id);
