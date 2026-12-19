@@ -87,7 +87,8 @@ function harness(playerControl, surface = partySurface()) {
       'renderRulesetPanelProjection', 'dispatchPanelWindowRequest', 'applyPanelSelection'] },
     // The real renderRulesetPanels stays reachable as refreshPanels before the stand-in replaces it.
     inject: [['refreshSelectedCampaign', 'refreshSelectedCampaign = async () => {};'],
-      ['renderRulesetPanels', 'window.partyTest = { refreshPanels: renderRulesetPanels }; renderRulesetPanels = async () => {};']] });
+      ['renderRulesetPanels', 'window.partyTest = { refreshPanels: renderRulesetPanels }; ' +
+        'renderRulesetPanels = async (...args) => { (window.panelRenders ||= []).push({ args, sending: Boolean(state.panelIntentPending) }); };']] });
   const api = context.window.partyTest;
   Object.assign(api.state, {
     activeCampaignId: 'campaign', activeSessionId: 'gm', activeSessionRole: 'dm',
@@ -115,6 +116,7 @@ function harness(playerControl, surface = partySurface()) {
     host: node('ruleset-panel-host'),
     markup: () => api.panelMarkup(surface),
     click: () => button.listeners.get('click')(),
+    renders: () => context.window.panelRenders || [],
   };
 }
 
@@ -685,6 +687,27 @@ test('the actual Party action listener queues by default and still rejects an un
   assert.deepEqual(JSON.parse(JSON.stringify(composed[0].steps[0].selection)),{actor:'bravo'});
   h.projection.player_control.actors=[{id:'alpha'}];h.api.renderRulesetPanelProjection(h.projection);
   await h.click();assert.equal(composed.length,1,'Displayed actors do not grant control in default queue mode');
+});
+
+// Sending an action that runs the GM's turn begins a newer activity for the same session. The
+// controls drawn off while it was sending must be drawn again once it is sent, or they stay off.
+for (const away of [false, true]) test(`a queued action that outlasts its activity redraws the controls${away ? ', but not for a session left' : ''}`, async () => {
+  const h=harness({available:true,actors:[{id:'bravo'}]});let saved=null;
+  Object.assign(h.api.state.bridge,{
+    action_sequence:async()=>saved,
+    compose_action_sequence:async command=>{
+      const state=h.api.state;
+      state.sessionActivities.set('gm',{...state.sessionActivities.get('gm')});
+      if(away)state.activeSessionId='other';
+      saved={...command,version:1,status:'ready',steps:command.steps};return saved;
+    },
+  });
+  h.api.renderRulesetPanelProjection(h.projection);await h.click();
+  assert.equal(saved.steps[0].source.action_id,'act');
+  assert.equal(h.api.state.panelIntentPending,null);
+  const after=h.renders().filter(render=>!render.sending);
+  if(away)assert.equal(after.length,0);
+  else{assert.equal(after.length,1);assert.equal(JSON.stringify(after[0].args),'["campaign",true]');}
 });
 
 test('Party inspection preserves the acting character, target, aim and camera without an action', () => {

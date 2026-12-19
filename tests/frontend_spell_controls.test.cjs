@@ -575,6 +575,40 @@ test('a queued Character panel action on its creature’s own turn says what the
   assert.equal(api.panelActionBlockedReason(sheet, wind, 'hero'), '');
 });
 
+test('a map action that spends a resource the character does not have is off, named for it', () => {
+  const { api, map, projection } = setup();
+  const inspire = {
+    id: 'bardic-inspiration',
+    label: 'Bardic Inspiration',
+    available: true,
+    bindings: { actor: 'actor', actor_state: 'actor', ally_state: 'target' },
+    cost: { economy: 'bonus_action', resource: 'bardic_inspiration', when: 'any' },
+  };
+  map.actions.push(inspire);
+  const hero = (/** @type {Record<string, unknown>} */ fields) =>
+    projection.surfaces
+      .filter((/** @type {any} */ surface) => surface.data?.entities?.hero && !Array.isArray(surface.data.entities))
+      .forEach((/** @type {any} */ surface) => Object.assign(surface.data.entities.hero, fields));
+  // A fighter's record has maxima for its own uses and none for Bardic Inspiration.
+  hero({ resource_maxima: { hit_die: 1, second_wind: 2 }, resources: { hit_die: 1, second_wind: 2 } });
+  assert.equal(api.panelActionBlockedReason(map, inspire), 'No Bardic Inspiration.');
+  assert.match(
+    api.panelMarkup(map),
+    /data-tactical-action="bardic-inspiration"[^>]* disabled aria-description="No Bardic Inspiration\."/,
+  );
+  // A bard has the resource; spent uses are the cost's own reason, not this one.
+  hero({ resource_maxima: { bardic_inspiration: 3 }, resources: { bardic_inspiration: 3 } });
+  assert.notEqual(api.panelActionBlockedReason(map, inspire), 'No Bardic Inspiration.');
+  assert.doesNotMatch(api.panelMarkup(map), /data-tactical-action="bardic-inspiration"[^>]* disabled/);
+  hero({ resources: { bardic_inspiration: 0 } });
+  assert.notEqual(api.panelActionBlockedReason(map, inspire), 'No Bardic Inspiration.');
+  // Uses the record holds without a maximum still count, and a record without maxima is left to the rules.
+  hero({ resource_maxima: {}, resources: { bardic_inspiration: 1 } });
+  assert.notEqual(api.panelActionBlockedReason(map, inspire), 'No Bardic Inspiration.');
+  hero({ resource_maxima: undefined, resources: {} });
+  assert.notEqual(api.panelActionBlockedReason(map, inspire), 'No Bardic Inspiration.');
+});
+
 test('Fly and a ranged attack are off when the acting creature has no Fly Speed or no ranged weapon', () => {
   const { api, map, projection } = setup();
   const action = (/** @type {string} */ id) => map.actions.find((/** @type {any} */ item) => item.id === id);

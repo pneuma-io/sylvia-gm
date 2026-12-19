@@ -3180,6 +3180,23 @@ test('a rules refusal shows the owner reason, saves nothing and invites no blind
   assert.doesNotMatch(html, /Action saved|could not complete|Try again|Awaiting confirmation/);
 });
 
+test('a choice outside an action’s declared limits is refused in player words, not schema words', async () => {
+  const h = harness();
+  configureGM(h);
+  // The owner's refusal for Help on a creature beyond the distance its schema allows.
+  const reason = 'Tool parameters do not match the exposed operation schema';
+  storyHistory(h, [
+    queueSnapshot('ready', [queueStep('Help', 'pending')]),
+    queueSnapshot('failed', [queueStep('Help', 'pending', { error: reason })], { error: reason }),
+    queueSnapshot('ready', []),
+  ]);
+  await h.openCampaign('campaign', 'gm');
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Vesper · Help/);
+  assert.match(html, /This action can’t be used on that target from where you are\. This step was not saved\./);
+  assert.doesNotMatch(html, /schema|Tool parameters/);
+});
+
 test('a committed prefix and a later refusal are reported once each, in owner words', async () => {
   const h = harness();
   configureGM(h);

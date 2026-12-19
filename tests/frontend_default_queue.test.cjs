@@ -12,8 +12,8 @@ function harness(){
   ctx.window.responses=[];
   runFrontend(ctx,{expose:{defaultQueueQA:['state','ensureSessionActivity','sequenceMarkup','sequenceModeActive',
     'appendQueuedAction','flushQueuedActions','editQueuedActions','dispatchPanelWindowRequest','wireSequence']},
-  inject:[['renderRulesetPanels','renderRulesetPanels=async()=>{};'],['refreshSelectedCampaign','refreshSelectedCampaign=async()=>{};'],
-    ['submitInput','submitInput=async(text,options)=>window.responses.push({text,options});']]});
+  inject:[['renderRulesetPanels','renderRulesetPanels=async(...args)=>{(window.renders||=[]).push(JSON.stringify(args));};'],['refreshSelectedCampaign','refreshSelectedCampaign=async()=>{};'],
+    ['submitInput','submitInput=async(text,options)=>{window.responses.push({text,options});window.onRespond?.();};']]});
   const api=ctx.window.defaultQueueQA,reads=[],compositions=[],executions=[];
   let saved=null,revision=3;
   Object.assign(api.state,{activeCampaignId:'campaign',activeSessionId:'gm',activeSessionRole:'dm',
@@ -42,7 +42,7 @@ function harness(){
     campaign_panels:async()=>({campaign_id:'campaign',surfaces:[]}),
   };
   const action=(id,operation=id)=>({source:{kind:'panel',surface_id:'map',action_id:id},selection:null,operation_id:operation});
-  return {api,action,reads,compositions,executions,responses:ctx.window.responses,
+  return {api,action,reads,compositions,executions,responses:ctx.window.responses,win:ctx.window,
     saved:()=>saved,setSaved:value=>saved=plain(value)};
 }
 
@@ -260,4 +260,17 @@ test('next intention starts a distinct queue after an automatic committed bounda
   assert.deepEqual(h.saved().steps.map(s=>s.source.action_id),['next-turn-move']);
   assert.equal(h.saved().expected_version,0);assert.equal(h.executions.length,1);assert.equal(h.responses.length,1);
   assert.deepEqual(previous.steps.map(s=>s.status),['committed','committed']);
+});
+// The GM's narration of a queued End turn begins a newer activity for the same session; the queue
+// still redraws that session's controls when it finishes, and never a session the player left.
+for(const away of [false,true])test(`a queued End turn redraws the controls after the GM's turn${away?', but not for a session left':''}`,async()=>{
+  const h=harness();
+  h.win.onRespond=()=>{
+    const s=h.api.state;s.sessionActivities.set('gm',{...s.sessionActivities.get('gm')});
+    if(away)s.activeSessionId='other';
+    h.win.renders=[];
+  };
+  await h.api.appendQueuedAction(h.action('end-turn'),{flush:true});
+  assert.equal(h.responses.length,1);
+  assert.equal(JSON.stringify(h.win.renders),JSON.stringify(away?[]:['["campaign",true]']));
 });

@@ -5,8 +5,14 @@
   // ---- Imports ----
   const { controllers, lateBound, state } = window.SylviaState;
   const { escapeHtml, friendlyCommandError } = window.SylviaDom;
-  const { selectedActivity, selectedActivityMatches, selectedSessionIsWorking, selectedStatus, setInlineStatus } =
-    window.SylviaSessionActivity;
+  const {
+    selectedActivity,
+    selectedActivityMatches,
+    selectedSessionIsWorking,
+    selectedStatus,
+    sessionStillOpen,
+    setInlineStatus,
+  } = window.SylviaSessionActivity;
   const {
     ACTION_QUEUE_PANEL_ID,
     existingPanelHost,
@@ -34,7 +40,7 @@
    * @typedef {JsonRecord} PanelAction
    * @typedef {{ step_id: string, source: unknown, selection: unknown }} IntendedStep
    * @typedef {{ sequence_id: string | null, version: number }} QueueExpected
-   * @typedef {{ campaignId: string, sessionId: string, current: () => boolean, check: () => void }} QueueContext
+   * @typedef {{ campaignId: string, sessionId: string, current: () => boolean, open?: () => boolean, check: () => void }} QueueContext
    * @typedef {{ tail: Promise<unknown>, flushing: boolean, operations: Map<string, Promise<any>>, pending: number,
    *   flushPromise?: Promise<any> }} SequenceLane
    * @typedef {{ current?: () => boolean, expected?: QueueExpected | null, operationId?: string | null,
@@ -258,7 +264,7 @@
       selectedStatus(activity, friendlyCommandError('Reload could not be queued', error), 'panels');
     } finally {
       weaponReloadsInFlight.delete(key);
-      if (selectedActivityMatches(activity)) await renderRulesetPanels(campaignId, true);
+      if (sessionStillOpen(campaignId, sessionId)) await renderRulesetPanels(campaignId, true);
     }
   }
   function sequenceModeActive() {
@@ -548,8 +554,14 @@
       if (selectedSessionIsWorking() || campaignDisplayPending() || state.panelCommitPending || pendingPanelCommand())
         throw new Error('Finish the current session operation before editing queued actions.');
     };
+    // Still this session's main window, though the queue's run may have begun a newer activity.
+    const open = () =>
+      sessionStillOpen(campaignId, sessionId) &&
+      state.activeSessionRole === 'dm' &&
+      !window.__sylviaPanelContext &&
+      extraCurrent();
     check();
-    return { campaignId, sessionId, current, check };
+    return { campaignId, sessionId, current, open, check };
   }
   /** @param {QueueContext} context */
   function sequenceLane(context) {
@@ -592,7 +604,7 @@
       }
       // Narration starts a new activity object; publish the selected queue's idle state anyway.
       refreshQueuePresentation();
-      if (context.current()) await renderRulesetPanels(context.campaignId, true);
+      if ((context.open || context.current)()) await renderRulesetPanels(context.campaignId, true);
       // A message the player sent while these actions saved goes now (G23).
       if (!lane.pending) releaseQueuedSend(context.sessionId);
     });
