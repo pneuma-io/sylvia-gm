@@ -57998,6 +57998,113 @@
       "writers": [
         "dm"
       ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.resources",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "short",
+              "long"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "known_spell_effect": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "members": {
+            "description": "Every party character who rests, by entity ID.",
+            "items": {
+              "type": "string",
+              "x-sylvia-gm-reference": "entity"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "kind",
+          "members"
+        ],
+        "type": "object"
+      },
+      "name": "take_srd_party_rest",
+      "state_predicates": [
+        {
+          "equals": true,
+          "key": "combat.encounter_active",
+          "namespace": "sylvia.srd-lite.bg3",
+          "negated": true
+        }
+      ],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.damage-healing-core",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
+            "type": "string",
+            "x-sylvia-gm-model-required": true,
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "target_distance": {
+            "description": "Current target distance in feet when not supplied by saved combat geometry. Supply the established scene distance; self-targeting is distance zero.",
+            "type": "number",
+            "x-sylvia-gm-fact": {
+              "fact": "distance",
+              "from": "actor_state",
+              "to": "target_state"
+            }
+          },
+          "target_state": {
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "actor",
+          "actor_state",
+          "target_state"
+        ],
+        "type": "object"
+      },
+      "name": "use_srd_healers_kit",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
     }
   ],
   "ui_surfaces": [
