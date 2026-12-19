@@ -1,0 +1,354 @@
+// The level-up card before a ready campaign's opening, played through the shipped frontend with a
+// scripted owner standing in for the desktop host (tests/stop_resume/). A Plan that starts the
+// party above its level offers the card in the empty story; the opening waits until the card's
+// "Start the adventure" sends the picks with it. Browser journeys only: not the owner's own check
+// of the picks, nor a real model's opening.
+//
+// SYLVIA_STARTING_LEVEL_SHOTS names a folder for review screenshots; the checks never depend on it.
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
+const { ScriptedOwner } = require('./stop_resume/scripted-owner.cjs');
+const { launchBrowser, hostContext, openSylvia, controls } = require('./stop_resume/journey-page.cjs');
+
+const SHOTS = process.env.SYLVIA_STARTING_LEVEL_SHOTS || null;
+async function shot(page, name, locator = null) {
+  if (!SHOTS) return;
+  await page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter(
+        (animation) => animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity,
+      )
+      .forEach((animation) => animation.finish()),
+  );
+  const file = path.join(SHOTS, `${name}.png`);
+  if (locator) await locator.screenshot({ path: file, animations: 'disabled' });
+  else await page.screenshot({ path: file });
+}
+
+// The shipped prepared catalog, as the owner projects it.
+const CATALOG = JSON.parse(
+  fs.readFileSync(
+    path.resolve(__dirname, '../crates/sylvia-app/tests/vectors/ready_campaigns/catalog_vectors.json'),
+    'utf8',
+  ),
+).cases.find((item) => item.name === 'shipped').outcome.ok;
+
+// SRD Lite's card wording (srd_advancement_card_labels), with the setup card's own words.
+const LABELS = {
+  award_title: 'Advancement earned',
+  class: 'Class',
+  multiclass: 'Multiclass',
+  locked_one: "1 class {name} can't take yet",
+  locked_many: "{count} classes {name} can't take yet",
+  hit_points: 'Hit Points',
+  hit_points_request: 'Hit points',
+  fixed: 'Fixed',
+  roll: 'Roll',
+  roll_note: 'When the level is applied',
+  bonus: 'Con',
+  fixed_request: 'the fixed {fixed} plus Constitution modifier',
+  roll_request: 'roll 1d{die} plus Constitution modifier',
+  spells: '{source} spells',
+  cantrips: 'New cantrips',
+  new_spells: 'New spells, up to level {max_level}',
+  swap_spell: 'Optional: swap a spell',
+  keep_all: 'Keep all',
+  choose: 'Choose',
+  new_spells_request: 'new spells',
+  replace_request: 'replace {from} with {to}',
+  starting_level_kicker: 'Starts at level {level}',
+  starting_level_prompt: 'Choose the starting level on the card, then start the adventure.',
+  starting_level_status:
+    '{name} starts this adventure at level {level}. Choose what they gain, then start the adventure.',
+};
+
+// The rules' offer for the party's bard at the Plan's starting level.
+const OFFER = {
+  character: 'neri',
+  name: 'Neri Vale',
+  level: 1,
+  next_level: 2,
+  blocked: '',
+  campaign_revision: 3,
+  constitution_modifier: 1,
+  labels: LABELS,
+  abilities: { strength: 8, dexterity: 14, constitution: 13, intelligence: 11, wisdom: 12, charisma: 17 },
+  classes: [
+    {
+      id: 'bard',
+      name: 'Bard',
+      class_level: 2,
+      multiclass: false,
+      eligible: true,
+      reason: '',
+      hit_die: 8,
+      hp_fixed: 5,
+      features: ['Expertise', 'Jack of All Trades'],
+      ability_budget: 0,
+      feat_slot: '',
+      feats: [],
+      subclasses: [],
+      fighting_style: null,
+      choices: [
+        {
+          id: 'expertise',
+          label: 'Expertise',
+          kind: 'expertise',
+          choose: 2,
+          options: [
+            { id: 'performance', name: 'Performance' },
+            { id: 'persuasion', name: 'Persuasion' },
+            { id: 'insight', name: 'Insight' },
+          ],
+        },
+      ],
+      spells: [
+        {
+          source: 'bard',
+          name: 'Bard',
+          choice: '',
+          book: false,
+          cantrips: 0,
+          spells: 1,
+          cantrip_swaps: 0,
+          spell_swaps: 0,
+          spellbook: 0,
+          savant: 0,
+          max_level: 1,
+          known: ['vicious_mockery', 'sleep'],
+          known_names: [{ id: 'sleep', name: 'Sleep' }],
+          cantrip_options: [],
+          prepare_options: [],
+          spell_options: [
+            { id: 'healing_word', name: 'Healing Word' },
+            { id: 'bane', name: 'Bane' },
+            { id: 'thunderwave', name: 'Thunderwave' },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+const OPENING = 'Rain beads on the ferry rail as the far bank comes out of the fog.';
+
+// The scripted owner, with a ready campaign whose Plan starts the party at level 2.
+class StartingLevelOwner extends ScriptedOwner {
+  constructor({ refusal = null } = {}) {
+    super(['Greyhook']);
+    this.offerOpen = false;
+    this.refusal = refusal;
+  }
+
+  async invoke(command, args = {}) {
+    const own = {
+      ready_campaign_catalog: () => CATALOG,
+      start_ready_campaign: () => {
+        const id = 'ashfall';
+        this.campaigns.push({
+          name: 'Ashfall Ferry',
+          campaign_id: `campaign-${id}`,
+          session_id: `session-dm-${id}`,
+          turn_id: `turn-dm-${id}`,
+          revision: 3,
+          ordinal: ++this.ordinal,
+          messages: [],
+          canonical: [],
+          interruption: null,
+          attempt: null,
+          retries: new Map(),
+          failed: new Set(),
+        });
+        this.offerOpen = true;
+        return {
+          local_ready: true,
+          campaign_id: `campaign-${id}`,
+          dm_session_id: `session-dm-${id}`,
+          dm_turn_id: `turn-dm-${id}`,
+          dm_attempt_id: `attempt-open-${id}`,
+        };
+      },
+      start_dm_session: ({ campaignId, levelUpChoice }) => {
+        const c = this.campaigns.find((entry) => entry.campaign_id === campaignId);
+        const refused = levelUpChoice && this.refusal;
+        const accepted = levelUpChoice && !refused;
+        c.messages.push({
+          kind: 'evidence',
+          message_id: 'campaign-start',
+          content: {
+            kind: 'campaign_start',
+            ...(accepted
+              ? {
+                  level_up_choice: levelUpChoice,
+                  starting_level_text: 'Level-up choices for Neri Vale, character level 2:\n- Class: Bard 2',
+                }
+              : {}),
+          },
+        });
+        const sequence = c.canonical.length + 1;
+        const safe = { response_blocks: [{ kind: 'narration', text: OPENING }], text: OPENING };
+        c.canonical.push({
+          sequence,
+          event_type: 'talk',
+          turn_id: c.turn_id,
+          action_id: null,
+          safe_payload: safe,
+          visibility: 'player_safe',
+          attempt_id: 'attempt-open-ashfall',
+          attempt_ordinal: 0,
+        });
+        c.messages.push({
+          kind: 'canonical_reference',
+          message_id: `canonical-${sequence}`,
+          canonical_sequence: sequence,
+          content: { event_type: 'talk', safe_payload: safe, visibility: 'player_safe' },
+        });
+        // The opening applies the accepted picks; a refused card stays open for play.
+        if (accepted) this.offerOpen = false;
+        return {
+          canonical: [c.canonical.at(-1)],
+          receipts: [],
+          ...(refused ? { level_up_choice_refused: this.refusal } : {}),
+        };
+      },
+    };
+    if (own[command]) {
+      this.calls.push({ command, args });
+      return structuredClone(own[command](args));
+    }
+    const result = await super.invoke(command, args);
+    if (command === 'session_history_page' && args.sessionId === 'session-dm-ashfall') {
+      result.level_up_offers = this.offerOpen ? [structuredClone(OFFER)] : [];
+    }
+    return result;
+  }
+}
+
+async function journey(owner, viewport, run) {
+  const browser = await launchBrowser();
+  try {
+    const context = await hostContext(browser, owner, { viewport });
+    const { page, errors } = await openSylvia(context);
+    await run(page, controls(page));
+    assert.deepEqual(errors, [], 'no page errors');
+    assert.deepEqual(owner.unsupported, [], 'the frontend used only commands the scripted owner implements');
+  } finally {
+    await browser.close();
+  }
+}
+
+// Start the shipped catalogue's first adventure from Home, as a player does.
+async function startReadyCampaign(page) {
+  await page.locator('#home-ready-campaign-btn').click();
+  await page.waitForFunction(() => document.getElementById('ready-campaign-choice').options.length > 0);
+  await page.locator('#ready-campaign-start').click();
+  await page.locator('#chat-start-confirm').click();
+}
+
+const card = (page) => page.locator('[data-level-up-card="neri"]');
+const starts = (owner) => owner.calls.filter((call) => call.command === 'start_dm_session');
+
+test(
+  'the setup card waits for the picks, survives leaving, and starts the opening with them',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const owner = new StartingLevelOwner();
+    await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+      await startReadyCampaign(page);
+      const setup = card(page);
+      await setup.waitFor();
+      assert.match(await setup.locator('.level-up-kicker').textContent(), /Starts at level 2/);
+      const start = setup.getByRole('button', { name: 'Start the adventure' });
+      assert.equal(await start.isDisabled(), true, 'the start waits for each needed pick');
+      assert.equal(starts(owner).length, 0, 'nothing is sent before the card');
+      assert.equal(await ui.composer.isDisabled(), true, 'the message box is closed while the card waits');
+      assert.equal(
+        await page.locator('#player-input').getAttribute('placeholder'),
+        'Choose the starting level on the card, then start the adventure.',
+      );
+      await shot(page, 'setup-card-1920');
+
+      await setup.getByRole('button', { name: 'Performance' }).click();
+      await setup.getByRole('button', { name: 'Persuasion' }).click();
+      await setup.getByRole('button', { name: 'Healing Word' }).click();
+      await setup.getByRole('button', { name: /^Fixed/ }).click();
+      assert.equal(await start.isEnabled(), true);
+
+      // Leaving and coming back finds the card again, with the picks, and still nothing sent.
+      await ui.home.click();
+      await ui.campaign('Ashfall Ferry').click();
+      await card(page).waitFor();
+      assert.equal(await card(page).getByRole('button', { name: 'Performance' }).getAttribute('aria-pressed'), 'true');
+      assert.equal(await card(page).getByRole('button', { name: 'Healing Word' }).getAttribute('aria-pressed'), 'true');
+      assert.equal(starts(owner).length, 0);
+      await shot(page, 'setup-card-ready-1920');
+
+      await card(page).getByRole('button', { name: 'Start the adventure' }).click();
+      await ui.story.getByText(OPENING).waitFor();
+      const [{ args }] = starts(owner);
+      assert.deepEqual(args.levelUpChoice, {
+        character: 'neri',
+        level: 2,
+        class_id: 'bard',
+        hp_method: 'fixed',
+        choices: { expertise: ['performance', 'persuasion'] },
+        spells: [{ source: 'bard', spells: ['healing_word'] }],
+      });
+      // The picks went as data with the start, never as the player's words.
+      assert.equal(owner.calls.filter((call) => call.command === 'submit_session_input').length, 0);
+      assert.doesNotMatch(await ui.story.innerText(), /Level-up choices/);
+      await card(page).waitFor({ state: 'detached' });
+      await shot(page, 'setup-opened-1920');
+    });
+  },
+);
+
+test(
+  'a refused card starts the opening without the picks, says why once, and stays for play',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const owner = new StartingLevelOwner({ refusal: 'This level-up card is out of date' });
+    await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+      await startReadyCampaign(page);
+      const setup = card(page);
+      await setup.waitFor();
+      await setup.getByRole('button', { name: 'Performance' }).click();
+      await setup.getByRole('button', { name: 'Persuasion' }).click();
+      await setup.getByRole('button', { name: 'Healing Word' }).click();
+      await setup.getByRole('button', { name: /^Fixed/ }).click();
+      await setup.getByRole('button', { name: 'Start the adventure' }).click();
+      await ui.story.getByText(OPENING).waitFor();
+      const reason = 'This level-up card is out of date. Choose again on the level-up card in the story.';
+      await page.getByText(reason).waitFor();
+      assert.equal(await page.getByText(reason).count(), 1, 'the reason shows once');
+      assert.equal(starts(owner).length, 1, 'the opening ran once');
+      // The card stays in the story for play, where its picks go to the Game Master as usual.
+      await card(page).getByRole('button', { name: 'Send to Sylvia' }).waitFor();
+      assert.doesNotMatch(await ui.story.innerText(), /Level-up choices/);
+      await shot(page, 'setup-refused-1920');
+    });
+  },
+);
+
+test('the setup card fits a narrow window in one column', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const owner = new StartingLevelOwner();
+  await journey(owner, { width: 540, height: 960 }, async (page) => {
+    await startReadyCampaign(page);
+    await page.locator('#view-switch').getByRole('button', { name: 'Story' }).click();
+    const setup = card(page);
+    await setup.waitFor();
+    const lefts = await setup
+      .locator('.lu-option')
+      .evaluateAll((items) => items.slice(0, 2).map((item) => Math.round(item.getBoundingClientRect().left)));
+    assert.equal(lefts[0], lefts[1], 'the options stack in one column');
+    const sideways = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+    assert.equal(sideways, false, 'no sideways scrolling');
+    await shot(page, 'setup-card-540', setup);
+  });
+});

@@ -126,12 +126,6 @@
       state.activeSessionId === result.dm_session_id;
     try {
       await refreshCampaignIndex();
-      if (atPreviousSelection()) await openCampaign(result.campaign_id, result.dm_session_id);
-      if (atReadySelection()) {
-        setInlineStatus('Campaign ready. The Game Master is preparing the opening.');
-        controllers.tutorials?.notify('ready-started', result.dm_session_id);
-      }
-      if (!state.bridge.start_dm_session) return;
       /** @type {PendingStart} */
       const start = {
         campaignId: result.campaign_id,
@@ -139,7 +133,16 @@
         turnId: result.dm_turn_id,
         attemptId: result.dm_attempt_id,
       };
-      if (await startWaitsForLevelUp(start)) return;
+      // Saved before the play screen opens, so its first draw shows the card as the start's.
+      const waiting = state.bridge.start_dm_session ? await startWaitsForLevelUp(start) : null;
+      if (atPreviousSelection()) await openCampaign(result.campaign_id, result.dm_session_id);
+      if (atReadySelection()) {
+        setInlineStatus(
+          waiting ? startingLevelStatus(waiting) : 'Campaign ready. The Game Master is preparing the opening.',
+        );
+        controllers.tutorials?.notify('ready-started', result.dm_session_id);
+      }
+      if (!state.bridge.start_dm_session || waiting) return;
       activity = beginCampaignOpening(start);
       selectedStatus(activity, 'Campaign ready. Game Master is opening the adventure.');
       const opening = runCampaignOpening(activity, start, null, 'Opening interrupted');
@@ -454,12 +457,12 @@
     return start && start.campaignId && start.turnId && start.attemptId ? start : null;
   }
   /**
-   * Whether this start waits for the level-up card: true when the rules offer a level for a player
-   * character now, as at a Plan's starting level. The card then shows in the empty story.
-   * @param {PendingStart} start
+   * The level-up offer this start waits for, saving the start, or null: the rules offer a level for
+   * a player character now, as at a Plan's starting level. The card then shows in the empty story.
+   * @param {PendingStart} start @returns {Promise<JsonRecord | null>}
    */
   async function startWaitsForLevelUp(start) {
-    if (!state.bridge.session_history_page) return false;
+    if (!state.bridge.session_history_page) return null;
     let offers;
     try {
       const page = await state.bridge.session_history_page(start.sessionId, null, 1);
@@ -467,19 +470,23 @@
         (/** @type {JsonRecord} */ offer) => offer && typeof offer.character === 'string' && !offer.blocked,
       );
     } catch {
-      return false;
+      return null;
     }
-    if (!offers.length) return false;
+    if (!offers.length) return null;
     savePendingCampaignStarts({ ...pendingCampaignStarts(), [start.sessionId]: start });
     if (state.activeSessionId === start.sessionId) {
       await refreshSelectedCampaign();
-      const offer = offers[0];
-      setInlineStatus(
-        `${offer.name || 'Your character'} starts this adventure at level ${offer.next_level}. ` +
-          'Choose what they gain, then start the adventure.',
-      );
+      setInlineStatus(startingLevelStatus(offers[0]));
     }
-    return true;
+    return offers[0];
+  }
+  /** What the waiting start asks of the player, in the Ruleset's words when it gives them. @param {JsonRecord} offer */
+  function startingLevelStatus(offer) {
+    const name = String(offer.name || 'Your character');
+    const words = typeof offer.labels?.starting_level_status === 'string' ? offer.labels.starting_level_status : '';
+    return words
+      ? words.replace(/\{name\}/g, name).replace(/\{level\}/g, String(offer.next_level))
+      : `${name} starts this adventure at level ${offer.next_level}. Choose what they gain, then start the adventure.`;
   }
   /** @param {PendingStart} start */
   function beginCampaignOpening(start) {
