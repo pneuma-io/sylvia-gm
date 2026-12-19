@@ -51,6 +51,10 @@ use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 /// written: `narrate: {text: ..., style: player_facing}`.
 pub const PLAYER_FACING_STYLE: &str = "player_facing";
 
+/// The evidence kind of a response that ended at the player's decision with its Campaign File
+/// disposition left to a later response.
+pub const CAMPAIGN_FILE_DEFERRED: &str = "campaign_file_deferred";
+
 /// Take a committed result's lines for the player out of its `narrative_directives`, in order,
 /// leaving its other directives. A result without them is left as it was.
 pub fn take_player_facing_lines(result: &mut Json) -> Vec<String> {
@@ -98,10 +102,11 @@ async fn current(adapter: &ProviderSessionAdapter, state: &ProviderTurnState) ->
     Ok(point_of(&head.state, head.last_event_sequence))
 }
 
-/// Start the response: a response after one that stopped before its Campaign File disposition is
-/// told the words that response already showed (section 7 of the design), and a loop that shows
-/// beats starts holding the response back. A Retry and the Builder release their response once,
-/// so they only get the unsettled words.
+/// Start the response: a response after ones that stopped or ended before their Campaign File
+/// disposition is told the words they already showed (section 7 of the design), and a loop that
+/// shows beats starts holding the response back. A Retry and the Builder release their response
+/// once, so they only get the unsettled words. The words are read from the saved session and the
+/// campaign's events, so a Stop, a restart or a compacted context loses none of them.
 pub async fn begin(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -109,13 +114,15 @@ pub async fn begin(
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
     let messages = &input.whole_session.as_deref().unwrap_or(&input.history).messages;
-    let interrupted = interrupted_attempts(messages);
-    if !events.shows_beats() && interrupted.is_empty() {
+    let mut unfiled = interrupted_attempts(messages);
+    unfiled.extend(deferred_attempts(messages));
+    if !events.shows_beats() && unfiled.is_empty() {
         return Ok(());
     }
     let campaign_id = state.locals.campaign_id.clone();
     let snapshot = adapter.turn_owner()?.snapshot(&campaign_id).await?;
-    let unsettled = unsettled_beats(messages, &interrupted, &snapshot);
+    let unsettled = unsettled_beats(messages, &unfiled, &snapshot);
+    state.locals.unsettled_characters = unsettled.iter().map(|text| text.chars().count()).sum();
     if !unsettled.is_empty() {
         let content = format!("{}{}", gm_text("unsettled_beats_control"), unsettled.join("\n\n"));
         state
@@ -148,6 +155,18 @@ fn interrupted_attempts(messages: &[SessionMessage]) -> BTreeSet<&str> {
         .collect()
 }
 
+/// The responses that ended at the player's decision with their Campaign File disposition left to a
+/// later response.
+fn deferred_attempts(messages: &[SessionMessage]) -> BTreeSet<&str> {
+    messages
+        .iter()
+        .filter(|message| message.kind() == SessionMessageKind::Evidence)
+        .map(SessionMessage::content)
+        .filter(|content| content.get("kind").and_then(Json::as_str) == Some(CAMPAIGN_FILE_DEFERRED))
+        .filter_map(|content| content.get("activity")?.get("attempt_id")?.as_str())
+        .collect()
+}
+
 /// The attempts whose Campaign File disposition succeeded (updated or unchanged), from their saved
 /// tool results.
 fn disposed_attempts(messages: &[SessionMessage]) -> BTreeSet<&str> {
@@ -171,13 +190,13 @@ fn disposed_attempts(messages: &[SessionMessage]) -> BTreeSet<&str> {
         .collect()
 }
 
-/// The words shown from responses that stopped before their Campaign File disposition, after the
-/// last words of a response whose disposition succeeded (section 7 of the design): each such
-/// attempt's TALK, oldest first. A disposition records the lasting truth of everything shown
+/// The words shown from responses that stopped or ended before their Campaign File disposition,
+/// after the last words of a response whose disposition succeeded (section 7 of the design): each
+/// such attempt's TALK, oldest first. A disposition records the lasting truth of everything shown
 /// before its close; a response without one (a Retry that only narrates) records nothing.
 fn unsettled_beats(
     messages: &[SessionMessage],
-    interrupted: &BTreeSet<&str>,
+    unfiled: &BTreeSet<&str>,
     snapshot: &CampaignSnapshot,
 ) -> Vec<String> {
     let disposed = disposed_attempts(messages);
@@ -197,7 +216,7 @@ fn unsettled_beats(
         .events
         .iter()
         .filter(talk)
-        .filter(|event| event.sequence > settled && of(event, interrupted))
+        .filter(|event| event.sequence > settled && of(event, unfiled))
         .filter_map(|event| event.safe_payload.get("text").and_then(Json::as_str))
         .filter(|text| !text.trim().is_empty())
         .map(str::to_owned)

@@ -852,5 +852,10 @@ async fn provider_events(
             // recorded the file's changes.
             return Ok(());
         }
+        if state.locals.campaign_file_waits && state.locals.closing_words_shown {
+            // The decision is the player's: the response ends with its closing scene, and a later
+            // response's disposition records it.
+            return narration::record_campaign_file_wait(state, turn_id, events).await;
+        }
     }
 }

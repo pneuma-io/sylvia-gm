@@ -484,26 +484,37 @@ async fn complete_attempt(
                     attempt.ordinal += 1;
                     attempt.buffer.clear();
                 })?;
-            } else if let Some(last_action_id) = last_action_id {
+            } else {
+                // Words the turn already showed (a `narrate` presented before its last action, such
+                // as the closing scene before its Campaign File disposition) are its TALK, and it
+                // resolves by the last of them. A turn that showed none resolves by its last action.
                 let (campaign, retry) = (campaign_id.to_owned(), attempt_id.to_owned());
                 store
                     .call(move |store| {
                         let snapshot = store.snapshot(&campaign)?;
-                        let Some(last) = snapshot
-                            .events
-                            .iter()
-                            .rev()
-                            .find(|event| event.action_id.as_deref() == Some(last_action_id.as_str()))
-                        else {
-                            return Err(sylvia_store::StoreError::from(DomainError::command_rejected(
-                                "Retry action result is unavailable",
-                            )));
+                        let shown = snapshot.events.iter().rev().find(|event| {
+                            event.event_type == CanonicalEventType::Talk
+                                && event.attempt_id.as_deref() == Some(retry.as_str())
+                        });
+                        let resolved = match (shown, last_action_id) {
+                            (Some(shown), _) => shown,
+                            (None, Some(last_action_id)) => snapshot
+                                .events
+                                .iter()
+                                .rev()
+                                .find(|event| event.action_id.as_deref() == Some(last_action_id.as_str()))
+                                .ok_or_else(|| {
+                                    rejected::<sylvia_store::StoreError>("Retry action result is unavailable")
+                                })?,
+                            (None, None) => {
+                                return Err(rejected(
+                                    "A successful Retry must produce TALK or an action result",
+                                ))
+                            }
                         };
-                        store.resolve_interruption(&campaign, &interruption_id, &retry, last.sequence)
+                        store.resolve_interruption(&campaign, &interruption_id, &retry, resolved.sequence)
                     })
                     .await?;
-            } else {
-                return Err(rejected("A successful Retry must produce TALK or an action result"));
             }
         }
     }

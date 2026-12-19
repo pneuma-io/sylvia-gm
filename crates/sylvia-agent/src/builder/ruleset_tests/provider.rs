@@ -424,6 +424,42 @@ impl Provider for RulesetTestProvider {
     }
 }
 
+/// The model a `compact` step summarises with (Sylvia's own scenarios): every summary piece it is
+/// asked for is the step's saved summary. Compaction asks for whole summaries, never a stream.
+pub struct ScriptedSummary {
+    model: ModelInfo,
+    summary: String,
+}
+
+impl ScriptedSummary {
+    /// A model with a 32,768-token window that answers every piece with `summary`.
+    pub fn new(summary: &str) -> Arc<Self> {
+        let mut model = ModelInfo::new("ruleset-test", "Scripted summary", "Test", "ruleset-test", "api");
+        model.context_window = Some(32_768);
+        model.max_output_tokens = Some(1_024);
+        Arc::new(Self { model, summary: summary.to_owned() })
+    }
+}
+
+impl Provider for ScriptedSummary {
+    fn model_info(&self) -> Option<&ModelInfo> {
+        Some(&self.model)
+    }
+
+    fn generate(&self, _request: ProviderRequest) -> BoxFuture<'_, ProviderResult<ProviderResponse>> {
+        let content = Some(self.summary.clone());
+        Box::pin(async move { Ok(ProviderResponse { content, ..ProviderResponse::default() }) })
+    }
+
+    fn generate_stream(&self, _request: ProviderRequest) -> ChunkStream<'_> {
+        Box::pin(stream::once(async { Err(raised("Compaction asks for whole summaries.")) }))
+    }
+
+    fn close(&self) -> BoxFuture<'_, ()> {
+        Box::pin(async {})
+    }
+}
+
 /// `observe(driver)`'s session provider.
 pub struct ObservedProvider {
     provider: Arc<RulesetTestProvider>,

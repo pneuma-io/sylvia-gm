@@ -67,9 +67,10 @@ pub const HISTORY_ONLY_MESSAGE_KINDS: [SessionMessageKind; 2] =
 /// Evidence, by its content `kind`, only the session history shows: the GM exchange's records
 /// (its request journal and native records, context checkpoints, tool calls and results, receipts,
 /// corrections and the steps of an engine turn).
-pub const HISTORY_ONLY_EVIDENCE: [&str; 20] = [
+pub const HISTORY_ONLY_EVIDENCE: [&str; 21] = [
     "automatic_engine_transition_completed",
     "automatic_engine_transition_requested",
+    "campaign_file_deferred",
     "gm_fixed_tool_refusal",
     "gm_mechanic_receipt",
     "gm_native_records",
