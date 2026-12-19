@@ -2103,11 +2103,12 @@ fn a_level_two_bard_adds_half_proficiency_to_an_untrained_skill() {
     bard["data"]["level"] = json!(2);
     bard["data"]["classes"] = json!([{"id": "bard", "level": 2}]);
     let check = |ability: &str, skill: Option<&str>| {
-        let mut arguments = json!({"actor": "neri", "actor_state": "neri", "kind": "ability_check",
-                                   "ability": ability, "target_number": 10, "circumstantial_modifier": 0,
+        let mut arguments = json!({"actor": "neri", "actor_state": "neri", "ability": ability,
+                                   "target_number": 10, "circumstantial_modifier": 0,
                                    "advantage": false, "disadvantage": false});
         match skill {
             Some(skill) => {
+                arguments["kind"] = json!("ability_check");
                 arguments["skill"] = json!(skill);
                 tool("d20_test", arguments)
             }
