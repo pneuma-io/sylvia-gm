@@ -61538,6 +61538,16 @@ tools:
         == 'Shortbow' and attack_mode == 'ranged' and normal_range == 80 and long_range == 320)))
       error: Use only the actual printed Skeleton weapon routine.
     effects:
+    - require:
+        condition: (on_hit == null or len(on_hit) <= 1000) and (on_miss == null or len(on_miss) <= 1000)
+          and (on_kill == null or len(on_kill) <= 1000)
+        error: Keep each outcome line to at most 1000 characters. Check inputs 'on_hit', 'on_miss' and
+          'on_kill'.
+      condition: on_hit != null or on_miss != null or on_kill != null
+    - set:
+        field: _outcome_target_hp_before
+        value: target.hp
+      condition: on_kill != null
     - call: resolve_srd_scene_relation_node
       params:
         actor_state: '{_actor_id}'
@@ -63487,6 +63497,25 @@ tools:
       - set:
           field: _steed_slam_display_modifier
           value: _damage_incoming - _steed_slam_original_roll.total
+    - condition: on_hit != null or on_miss != null or on_kill != null
+      on_true:
+      - set:
+          field: _outcome_line
+          value: on_miss
+        condition: _attack_outcome == 'miss'
+      - set:
+          field: _outcome_line
+          value: on_hit
+        condition: _attack_outcome == 'hit' or _attack_outcome == 'critical_hit'
+      - set:
+          field: _outcome_line
+          value: on_kill
+        condition: _attack_outcome != 'miss' and on_kill != null and _outcome_target_hp_before > 0 and
+          target.hp <= 0
+      - narrate:
+          text: '{_outcome_line}'
+          style: player_facing
+        condition: _outcome_line != null and _outcome_line != ''
     narrative:
       on_success: The current creature spends its action and its adjudicated attack is resolved.
       on_failure: The adjudicated creature attack is rejected.
@@ -63808,6 +63837,9 @@ tools:
     - param_minor_elementals_damage_type_9c99a3aafb5abaaa
     - param_time_stop_state_ffde41c75687f2dd
     - param_known_spell_effect_c456f907323fe8b9
+    - param_srd_attack_on_hit
+    - param_srd_attack_on_miss
+    - param_srd_attack_on_kill
   choose_srd_self_restoration:
     effects:
     - set:
@@ -63948,6 +63980,10 @@ tools:
       - call: save_srd_otherworldly_turn_budget
         params:
           actor_state: '{_actor_id}'
+    - narrate:
+        text: '{narration}'
+        style: player_facing
+      condition: narration != null and narration != ''
     narrative:
       on_success: The package combat budget is closed.
       on_failure: The combat turn cannot end.
@@ -64010,6 +64046,7 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_celestial_light_choices_c1d11cfaa85d0c5a
     - param_known_spell_effect_c456f907323fe8b9
+    - param_srd_end_turn_narration
   finish_srd_monster_turn:
     description: Automatically finish a monster turn once its action, attacks and movement are spent and
       nothing else is open. The engine supplies the active actor; no model choice is required.
@@ -388052,3 +388089,28 @@ parameter_declarations:
         name:
           type: string
           minLength: 1
+  param_srd_attack_on_hit:
+    name: on_hit
+    type: string
+    required: false
+    description: Optional. The words the player reads if this attack hits, in the scene's voice. Write
+      them with on_miss before the roll; Sylvia shows only the line that matches it, with the attack's
+      result. Never state damage numbers or hit points.
+  param_srd_attack_on_miss:
+    name: on_miss
+    type: string
+    required: false
+    description: Optional. The words the player reads if this attack misses, in the scene's voice. Sylvia
+      shows only the line that matches the roll.
+  param_srd_attack_on_kill:
+    name: on_kill
+    type: string
+    required: false
+    description: Optional. The words the player reads in place of on_hit if this attack takes the target
+      from above 0 hit points to 0.
+  param_srd_end_turn_narration:
+    name: narration
+    type: string
+    required: false
+    description: Optional. The words the player reads as this turn ends, in the scene's voice. Leave it
+      out when the turn's results say enough.

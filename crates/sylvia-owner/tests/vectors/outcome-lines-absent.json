@@ -1,0 +1,1428 @@
+[
+  {
+    "tool": "resolve_adjudicated_creature_attack",
+    "result": {
+      "context": {
+        "_actor_call_expression_1": 7,
+        "_actor_id": "wolf-1",
+        "_affliction_trigger_alive": true,
+        "_affliction_trigger_damage": 7,
+        "_attack_adjusted_total": 19,
+        "_attack_card_modifier": 4,
+        "_attack_exhaustion_modifier": 0,
+        "_attack_outcome": "hit",
+        "_attack_roll": {
+          "count": 1,
+          "modifier": 4,
+          "results": [
+            15
+          ],
+          "sides": 20,
+          "total": 15
+        },
+        "_attack_roll_mode": "Normal",
+        "_attack_target_fire_shield_mode": null,
+        "_attack_unallocated_roll_penalty": 0,
+        "_base_attack_modifier": 4,
+        "_condition_advantage": false,
+        "_condition_critical_hit": false,
+        "_condition_disadvantage": false,
+        "_conjure_minor_amount": 0,
+        "_conjure_minor_qualifies": false,
+        "_conjure_minor_roll": null,
+        "_conjure_minor_type": "fire",
+        "_created_attack_cover_bonus": 0,
+        "_creature_attack_bane_roll": null,
+        "_creature_attack_bless_roll": null,
+        "_creature_attack_lasting_modifier": 0,
+        "_critical_hit": false,
+        "_damage_absorbed": 0,
+        "_damage_applied": 7,
+        "_damage_expression": "2d4",
+        "_damage_hp_lost": 7,
+        "_damage_incoming": 7,
+        "_damage_modifier": 2,
+        "_damage_roll": {
+          "count": 2,
+          "modifier": 0,
+          "results": [
+            2,
+            3
+          ],
+          "sides": 4,
+          "total": 5
+        },
+        "_effective_advantage": false,
+        "_effective_disadvantage": false,
+        "_effective_target_armor_class": 13,
+        "_exhaustion_penalty": 0,
+        "_hand_attack_origin": "wolf-1",
+        "_hand_existing_cover": 0,
+        "_help_advantage": false,
+        "_hit_holy_source_ids": [],
+        "_lasting_state_id": "state",
+        "_lite_weapon_actor_sees": true,
+        "_lite_weapon_distance": 5,
+        "_lite_weapon_target_sees": true,
+        "_lo_mockery_penalty": false,
+        "_mirror_dice": [],
+        "_mirror_redirected": false,
+        "_mirror_remaining": 0,
+        "_mirror_source_id": "",
+        "_scene_can_see": true,
+        "_scene_distance": 5,
+        "_scene_line_of_sight": true,
+        "_scene_same_plane": true,
+        "_steed_slam_display_modifier": null,
+        "_steed_slam_original_roll": null,
+        "_steed_slam_target_ac": null,
+        "_target_id": "neri",
+        "_time_stop_state_id": "state",
+        "_visual_original_form_damage_roll": null,
+        "_weapon": "Bite",
+        "_weapon_damage_type": "piercing",
+        "actor": {
+          "ability_scores": {
+            "charisma": 6,
+            "constitution": 12,
+            "dexterity": 15,
+            "intelligence": 3,
+            "strength": 14,
+            "wisdom": 12
+          },
+          "armor_class": 12,
+          "available_bonus_actions": [],
+          "available_reactions": [
+            "opportunity_attack"
+          ],
+          "bloodied": false,
+          "bonus_action_available": true,
+          "challenge_rating_eighths": null,
+          "conditions": [],
+          "creature_kind": "monster",
+          "creature_type": "beast",
+          "damage_immunities": [],
+          "damage_resistances": [],
+          "damage_vulnerabilities": [],
+          "death_failures": 0,
+          "death_successes": 0,
+          "dodging": false,
+          "exhaustion_level": 0,
+          "fighting_actor_ids": [
+            "neri"
+          ],
+          "flurry_attacks_remaining": 0,
+          "flying_speed": 0,
+          "hp": 11,
+          "initiative_modifier": 2,
+          "inventory": [],
+          "is_alive": true,
+          "jump_distance_multiplier": 1,
+          "light_attack_source_weapon": null,
+          "light_attack_source_weapons": [],
+          "light_extra_attack_available": false,
+          "light_extra_attack_used": false,
+          "light_unrestricted_source_weapons": [],
+          "max_hp": 11,
+          "melee_reach": 5,
+          "multiattack": [],
+          "name": "Wolf",
+          "prepared_spells": [],
+          "proficiency_bonus": null,
+          "reaction_available": true,
+          "resource_maxima": {},
+          "resources": {},
+          "saving_throw_modifiers": {
+            "charisma": -2,
+            "constitution": 1,
+            "dexterity": 2,
+            "intelligence": -4,
+            "strength": 2,
+            "wisdom": 1
+          },
+          "saving_throw_proficiencies": null,
+          "size_rank": 2,
+          "skill_check_modifiers": {},
+          "skill_proficiencies": null,
+          "source": "SRD 5.2.1 Wolf stat block.",
+          "speed": 40,
+          "spell_definitions": {},
+          "spell_jump_used": false,
+          "spell_materials": [],
+          "spell_slot_cast_this_turn": false,
+          "spell_speed_reduction": 0,
+          "spell_uses_remaining": {},
+          "spellcasting_profile": {},
+          "stable": false,
+          "stable_recovery_hours_remaining": 0,
+          "temp_hp": 0,
+          "turns_started": 1
+        },
+        "lasting_state": {
+          "castable_spells": {
+            "actors": {
+              "neri": [
+                {
+                  "label": "Vicious Mockery",
+                  "slots": [
+                    "cantrip"
+                  ],
+                  "spell": "vicious_mockery",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Cure Wounds",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "cure_wounds",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Dissonant Whispers",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "dissonant_whispers",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Sleep",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "sleep",
+                  "targeting": {
+                    "action": "cast-point",
+                    "shape": "sphere",
+                    "size": 5
+                  }
+                },
+                {
+                  "label": "Thunderwave",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "thunderwave",
+                  "targeting": {
+                    "action": "cast-direction",
+                    "shape": "cube",
+                    "size": 15
+                  }
+                },
+                {
+                  "label": "Guidance",
+                  "slots": [
+                    "cantrip"
+                  ],
+                  "spell": "guidance",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Healing Word",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "healing_word",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                }
+              ]
+            }
+          },
+          "lite_combat_scene_admission": null,
+          "pending_srd_action_stack": [],
+          "spatial_scene": {
+            "entities": [
+              {
+                "active": true,
+                "facing": [
+                  1,
+                  0
+                ],
+                "footprint": {
+                  "half_extents": [
+                    0.4,
+                    0.4
+                  ],
+                  "kind": "box"
+                },
+                "height": 6,
+                "id": "neri",
+                "map_id": "field",
+                "metadata": {
+                  "creature_type": "humanoid",
+                  "lighting": "bright",
+                  "participant_ref": "neri",
+                  "plane": "material",
+                  "player": {
+                    "kind": "creature",
+                    "label": "neri"
+                  }
+                },
+                "movement": "blocking",
+                "position": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "visibility": "opaque"
+              },
+              {
+                "active": true,
+                "facing": [
+                  1,
+                  0
+                ],
+                "footprint": {
+                  "half_extents": [
+                    0.4,
+                    0.4
+                  ],
+                  "kind": "box"
+                },
+                "height": 6,
+                "id": "wolf-1",
+                "map_id": "field",
+                "metadata": {
+                  "creature_type": "beast",
+                  "lighting": "bright",
+                  "participant_ref": "wolf-1",
+                  "plane": "material",
+                  "player": {
+                    "kind": "creature",
+                    "label": "wolf-1"
+                  }
+                },
+                "movement": "blocking",
+                "position": [
+                  5.0,
+                  0.0,
+                  0.0
+                ],
+                "visibility": "opaque"
+              }
+            ],
+            "format": 1,
+            "geometry": [],
+            "map": {
+              "bounds": {
+                "max": [
+                  60,
+                  60,
+                  20
+                ],
+                "min": [
+                  -60,
+                  -60,
+                  0
+                ]
+              },
+              "grid": {
+                "cell_size": 5,
+                "origin": [
+                  -60,
+                  -60
+                ],
+                "unit": "ft"
+              },
+              "id": "field",
+              "layers": [
+                {
+                  "id": "ground",
+                  "max_elevation": 20,
+                  "min_elevation": 0
+                }
+              ],
+              "revision": 1
+            },
+            "terrain": [],
+            "zones": []
+          },
+          "turn_effects": []
+        },
+        "target": {
+          "armor_class": 13,
+          "armor_speed_penalty": 0,
+          "armor_stealth_disadvantage": false,
+          "armor_untrained": false,
+          "available_bonus_actions": [],
+          "bloodied": true,
+          "climb_speed": 0,
+          "conditions": [],
+          "constitution_modifier": 1,
+          "creature_kind": "character",
+          "damage_immunities": [],
+          "damage_resistances": [],
+          "damage_vulnerabilities": [],
+          "death_failures": 0,
+          "death_successes": 0,
+          "exhaustion_level": 0,
+          "fighter_level": 0,
+          "fighting_actor_ids": [
+            "wolf-1"
+          ],
+          "hit_die_size": 8,
+          "hp": 2,
+          "initiative_modifier": 2,
+          "inventory": [
+            "leather",
+            "dagger",
+            "lute",
+            "entertainers_pack",
+            "gp",
+            "calligraphers_supplies",
+            "book_prayers",
+            "parchment",
+            "robe",
+            "holy_symbol",
+            "phosphorescent_moss"
+          ],
+          "inventory_quantities": {
+            "book_prayers": 1,
+            "calligraphers_supplies": 1,
+            "dagger": 2,
+            "entertainers_pack": 1,
+            "gp": 27,
+            "holy_symbol": 1,
+            "leather": 1,
+            "lute": 1,
+            "parchment": 10,
+            "phosphorescent_moss": 1,
+            "robe": 1
+          },
+          "is_alive": true,
+          "max_hp": 9,
+          "melee_reach": 5,
+          "name": "Neri Vale",
+          "prepared_spells": [
+            "vicious_mockery",
+            "mage_hand",
+            "cure_wounds",
+            "dissonant_whispers",
+            "sleep",
+            "thunderwave",
+            "guidance",
+            "light",
+            "healing_word"
+          ],
+          "resource_maxima": {
+            "bardic_inspiration": 3,
+            "hit_die": 1,
+            "second_wind": 0,
+            "spell_slot_1": 2
+          },
+          "resources": {
+            "bardic_inspiration": 3,
+            "hit_die": 1,
+            "second_wind": 0,
+            "spell_slot_1": 2
+          },
+          "saving_throw_modifiers": {
+            "charisma": 5,
+            "constitution": 1,
+            "dexterity": 4,
+            "intelligence": 0,
+            "strength": -1,
+            "wisdom": 1
+          },
+          "size_rank": 1,
+          "speed": 30,
+          "spell_materials": [
+            {
+              "components": [],
+              "id": "lute",
+              "inventory_item": "lute",
+              "kind": "musical_instrument",
+              "quantity": 1,
+              "value_cp": 3500
+            },
+            {
+              "components": [
+                "light.1"
+              ],
+              "id": "phosphorescent_moss",
+              "inventory_item": "phosphorescent_moss",
+              "kind": "specific",
+              "quantity": 1,
+              "value_cp": 0
+            }
+          ],
+          "stable": false,
+          "stable_recovery_hours_remaining": 0,
+          "swim_speed": 0,
+          "temp_hp": 0,
+          "weapon_sets": {
+            "active_set": "melee",
+            "format": 1,
+            "melee": {
+              "main_hand": "dagger",
+              "off_hand": null
+            },
+            "ranged": {
+              "main_hand": null,
+              "off_hand": null
+            }
+          },
+          "worn_armor": {
+            "armor_type": "leather_armor",
+            "inventory_item": "leather",
+            "magic_bonus": 0
+          },
+          "worn_shield": null
+        },
+        "time_stop_state": {
+          "castable_spells": {
+            "actors": {
+              "neri": [
+                {
+                  "label": "Vicious Mockery",
+                  "slots": [
+                    "cantrip"
+                  ],
+                  "spell": "vicious_mockery",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Cure Wounds",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "cure_wounds",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Dissonant Whispers",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "dissonant_whispers",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Sleep",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "sleep",
+                  "targeting": {
+                    "action": "cast-point",
+                    "shape": "sphere",
+                    "size": 5
+                  }
+                },
+                {
+                  "label": "Thunderwave",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "thunderwave",
+                  "targeting": {
+                    "action": "cast-direction",
+                    "shape": "cube",
+                    "size": 15
+                  }
+                },
+                {
+                  "label": "Guidance",
+                  "slots": [
+                    "cantrip"
+                  ],
+                  "spell": "guidance",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Healing Word",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "healing_word",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                }
+              ]
+            }
+          },
+          "lite_combat_scene_admission": null,
+          "pending_srd_action_stack": [],
+          "spatial_scene": {
+            "entities": [
+              {
+                "active": true,
+                "facing": [
+                  1,
+                  0
+                ],
+                "footprint": {
+                  "half_extents": [
+                    0.4,
+                    0.4
+                  ],
+                  "kind": "box"
+                },
+                "height": 6,
+                "id": "neri",
+                "map_id": "field",
+                "metadata": {
+                  "creature_type": "humanoid",
+                  "lighting": "bright",
+                  "participant_ref": "neri",
+                  "plane": "material",
+                  "player": {
+                    "kind": "creature",
+                    "label": "neri"
+                  }
+                },
+                "movement": "blocking",
+                "position": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "visibility": "opaque"
+              },
+              {
+                "active": true,
+                "facing": [
+                  1,
+                  0
+                ],
+                "footprint": {
+                  "half_extents": [
+                    0.4,
+                    0.4
+                  ],
+                  "kind": "box"
+                },
+                "height": 6,
+                "id": "wolf-1",
+                "map_id": "field",
+                "metadata": {
+                  "creature_type": "beast",
+                  "lighting": "bright",
+                  "participant_ref": "wolf-1",
+                  "plane": "material",
+                  "player": {
+                    "kind": "creature",
+                    "label": "wolf-1"
+                  }
+                },
+                "movement": "blocking",
+                "position": [
+                  5.0,
+                  0.0,
+                  0.0
+                ],
+                "visibility": "opaque"
+              }
+            ],
+            "format": 1,
+            "geometry": [],
+            "map": {
+              "bounds": {
+                "max": [
+                  60,
+                  60,
+                  20
+                ],
+                "min": [
+                  -60,
+                  -60,
+                  0
+                ]
+              },
+              "grid": {
+                "cell_size": 5,
+                "origin": [
+                  -60,
+                  -60
+                ],
+                "unit": "ft"
+              },
+              "id": "field",
+              "layers": [
+                {
+                  "id": "ground",
+                  "max_elevation": 20,
+                  "min_elevation": 0
+                }
+              ],
+              "revision": 1
+            },
+            "terrain": [],
+            "zones": []
+          },
+          "turn_effects": []
+        }
+      },
+      "derived_facts": [
+        {
+          "input": "actor_can_see_target",
+          "source": "map",
+          "value": true
+        },
+        {
+          "input": "attack_distance",
+          "source": "map",
+          "value": 5
+        },
+        {
+          "input": "target_can_see_actor",
+          "source": "map",
+          "value": true
+        },
+        {
+          "input": "target_is_charmer",
+          "source": "record",
+          "value": false
+        },
+        {
+          "input": "witness_state_ids",
+          "source": "map",
+          "value": [
+            "wolf-1"
+          ]
+        }
+      ],
+      "logs": [],
+      "narrative_directives": [],
+      "narrative_hooks": {},
+      "result_card": {
+        "actions": [],
+        "details": [
+          {
+            "emphasis": false,
+            "label": "D20 results",
+            "value": [
+              15
+            ]
+          },
+          {
+            "emphasis": false,
+            "label": "Roll mode",
+            "value": "Normal"
+          },
+          {
+            "emphasis": false,
+            "label": "Stat block modifier",
+            "value": 4
+          },
+          {
+            "emphasis": false,
+            "label": "Damage dice",
+            "value": [
+              2,
+              3
+            ]
+          },
+          {
+            "emphasis": false,
+            "label": "Damage modifier",
+            "value": 2
+          },
+          {
+            "emphasis": false,
+            "label": "Damage before defenses",
+            "value": 7
+          },
+          {
+            "emphasis": false,
+            "label": "Damage type",
+            "value": "piercing"
+          },
+          {
+            "emphasis": false,
+            "label": "HP lost",
+            "value": 7
+          },
+          {
+            "emphasis": false,
+            "label": "Mirror Image diverted",
+            "value": false
+          }
+        ],
+        "details_label": "Calculation",
+        "equation": {
+          "die_sides": 20,
+          "modifier": 4,
+          "roll": 15,
+          "total": 19
+        },
+        "footprint": "compact",
+        "subtitle": "Attack roll",
+        "summary": [
+          {
+            "emphasis": true,
+            "label": "Outcome",
+            "value": "Hit"
+          },
+          {
+            "emphasis": false,
+            "label": "Actor",
+            "value": "Wolf"
+          },
+          {
+            "emphasis": false,
+            "label": "Target",
+            "value": "Neri Vale"
+          },
+          {
+            "emphasis": false,
+            "label": "Weapon",
+            "value": "Bite"
+          },
+          {
+            "emphasis": true,
+            "label": "Damage",
+            "value": 7
+          },
+          {
+            "emphasis": false,
+            "label": "Target AC",
+            "value": 13
+          }
+        ],
+        "title": "Attack",
+        "version": 1
+      },
+      "spatial_evidence": [
+        {
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "geometry_revision": 1,
+          "map_id": "field",
+          "operation": "snapshot",
+          "ordered_result_sha256": "b27223c64e623c2f5f60695b92981fe6276cec8a3dcd176f6b661eb79e54645e",
+          "query": {
+            "kind": "snapshot",
+            "map_id": "field"
+          },
+          "snapshot_id": "31318a62c152b0e5bc37f79562bca21116aee82fe3cc159870865d02bc231459"
+        },
+        {
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "geometry_revision": 1,
+          "map_id": "field",
+          "operation": "exposure",
+          "ordered_result_sha256": "5f3f609afc5754f1c0fed13a4028f465b520b88cad4e535cf24f048697e043a3",
+          "query": {
+            "include": [
+              "geometry"
+            ],
+            "kind": "exposure",
+            "map_id": "field",
+            "observer": {
+              "point": [
+                5.0,
+                0.0,
+                0.0
+              ]
+            },
+            "samples": {
+              "horizontal": 3,
+              "vertical": 3
+            },
+            "target": {
+              "entity_id": "neri"
+            }
+          },
+          "snapshot_id": "31318a62c152b0e5bc37f79562bca21116aee82fe3cc159870865d02bc231459"
+        },
+        {
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "geometry_revision": 1,
+          "map_id": "field",
+          "operation": "exposure",
+          "ordered_result_sha256": "1131ac44290e9392535e272372512fc6c6dbed2ab1833ba7edafad802d33678d",
+          "query": {
+            "include": [
+              "geometry"
+            ],
+            "kind": "exposure",
+            "map_id": "field",
+            "observer": {
+              "point": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "samples": {
+              "horizontal": 3,
+              "vertical": 3
+            },
+            "target": {
+              "entity_id": "wolf-1"
+            }
+          },
+          "snapshot_id": "31318a62c152b0e5bc37f79562bca21116aee82fe3cc159870865d02bc231459"
+        }
+      ],
+      "status": "committed",
+      "tool": "resolve_adjudicated_creature_attack"
+    }
+  },
+  {
+    "tool": "end_combat_turn",
+    "result": {
+      "activity_label": "End combat turn",
+      "context": {
+        "_actor_id": "wolf-1",
+        "_aura_life_healed": 0,
+        "_end_turn_card_title": null,
+        "_end_turn_conditions": null,
+        "_end_turn_display_conditions": "None",
+        "_end_turn_rows": [],
+        "_end_turn_save_count": 0,
+        "_ending_turn": 1,
+        "_lasting_state_id": "state",
+        "_life_bond_restored": null,
+        "_life_bond_steed_name": null,
+        "_lite_insect_applied": 0,
+        "_lite_insect_child_applied": 0,
+        "_lite_insect_child_detail_rows": [],
+        "_lite_insect_child_summary_rows": [],
+        "_lite_insect_detail_rows": [],
+        "_lite_insect_summary_rows": [],
+        "_otherworldly_end_rows": [],
+        "_self_restoration_removed": null,
+        "_space_end_conditions": [],
+        "_space_prone_applied": false,
+        "_spell_featured_equations": [],
+        "_time_stop_state_id": "state",
+        "_timed_condition_card_title": null,
+        "_timed_condition_end_turn_rolls": [],
+        "_timed_condition_save_details": [],
+        "_turn_effect_count": 0,
+        "_turn_effect_damage_applied": 0,
+        "_turn_effect_rows": [],
+        "actor": {
+          "ability_scores": {
+            "charisma": 6,
+            "constitution": 12,
+            "dexterity": 15,
+            "intelligence": 3,
+            "strength": 14,
+            "wisdom": 12
+          },
+          "armor_class": 12,
+          "available_bonus_actions": [],
+          "available_reactions": [
+            "opportunity_attack"
+          ],
+          "bloodied": false,
+          "bonus_action_available": true,
+          "challenge_rating_eighths": null,
+          "conditions": [],
+          "creature_kind": "monster",
+          "creature_type": "beast",
+          "damage_immunities": [],
+          "damage_resistances": [],
+          "damage_vulnerabilities": [],
+          "death_failures": 0,
+          "death_successes": 0,
+          "dodging": false,
+          "exhaustion_level": 0,
+          "fighting_actor_ids": [
+            "neri"
+          ],
+          "flurry_attacks_remaining": 0,
+          "flying_speed": 0,
+          "hp": 11,
+          "initiative_modifier": 2,
+          "inventory": [],
+          "is_alive": true,
+          "jump_distance_multiplier": 1,
+          "light_attack_source_weapon": null,
+          "light_attack_source_weapons": [],
+          "light_extra_attack_available": false,
+          "light_extra_attack_used": false,
+          "light_unrestricted_source_weapons": [],
+          "max_hp": 11,
+          "melee_reach": 5,
+          "multiattack": [],
+          "name": "Wolf",
+          "prepared_spells": [],
+          "proficiency_bonus": null,
+          "reaction_available": true,
+          "resource_maxima": {},
+          "resources": {},
+          "saving_throw_modifiers": {
+            "charisma": -2,
+            "constitution": 1,
+            "dexterity": 2,
+            "intelligence": -4,
+            "strength": 2,
+            "wisdom": 1
+          },
+          "saving_throw_proficiencies": null,
+          "size_rank": 2,
+          "skill_check_modifiers": {},
+          "skill_proficiencies": null,
+          "source": "SRD 5.2.1 Wolf stat block.",
+          "speed": 40,
+          "spell_definitions": {},
+          "spell_jump_used": false,
+          "spell_materials": [],
+          "spell_slot_cast_this_turn": false,
+          "spell_speed_reduction": 0,
+          "spell_uses_remaining": {},
+          "spellcasting_profile": {},
+          "stable": false,
+          "stable_recovery_hours_remaining": 0,
+          "temp_hp": 0,
+          "turns_started": 1
+        },
+        "lasting_state": {
+          "castable_spells": {
+            "actors": {
+              "neri": [
+                {
+                  "label": "Vicious Mockery",
+                  "slots": [
+                    "cantrip"
+                  ],
+                  "spell": "vicious_mockery",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Cure Wounds",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "cure_wounds",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Dissonant Whispers",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "dissonant_whispers",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Sleep",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "sleep",
+                  "targeting": {
+                    "action": "cast-point",
+                    "shape": "sphere",
+                    "size": 5
+                  }
+                },
+                {
+                  "label": "Thunderwave",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "thunderwave",
+                  "targeting": {
+                    "action": "cast-direction",
+                    "shape": "cube",
+                    "size": 15
+                  }
+                },
+                {
+                  "label": "Guidance",
+                  "slots": [
+                    "cantrip"
+                  ],
+                  "spell": "guidance",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Healing Word",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "healing_word",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                }
+              ]
+            }
+          },
+          "has_telekinesis_pending_releases": false,
+          "lite_combat_scene_admission": null,
+          "pending_srd_action_stack": [],
+          "spatial_scene": {
+            "entities": [
+              {
+                "active": true,
+                "facing": [
+                  1,
+                  0
+                ],
+                "footprint": {
+                  "half_extents": [
+                    0.4,
+                    0.4
+                  ],
+                  "kind": "box"
+                },
+                "height": 6,
+                "id": "neri",
+                "map_id": "field",
+                "metadata": {
+                  "creature_type": "humanoid",
+                  "lighting": "bright",
+                  "participant_ref": "neri",
+                  "plane": "material",
+                  "player": {
+                    "kind": "creature",
+                    "label": "neri"
+                  }
+                },
+                "movement": "blocking",
+                "position": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "visibility": "opaque"
+              },
+              {
+                "active": true,
+                "facing": [
+                  1,
+                  0
+                ],
+                "footprint": {
+                  "half_extents": [
+                    0.4,
+                    0.4
+                  ],
+                  "kind": "box"
+                },
+                "height": 6,
+                "id": "wolf-1",
+                "map_id": "field",
+                "metadata": {
+                  "creature_type": "beast",
+                  "lighting": "bright",
+                  "participant_ref": "wolf-1",
+                  "plane": "material",
+                  "player": {
+                    "kind": "creature",
+                    "label": "wolf-1"
+                  }
+                },
+                "movement": "blocking",
+                "position": [
+                  5.0,
+                  0.0,
+                  0.0
+                ],
+                "visibility": "opaque"
+              }
+            ],
+            "format": 1,
+            "geometry": [],
+            "map": {
+              "bounds": {
+                "max": [
+                  60,
+                  60,
+                  20
+                ],
+                "min": [
+                  -60,
+                  -60,
+                  0
+                ]
+              },
+              "grid": {
+                "cell_size": 5,
+                "origin": [
+                  -60,
+                  -60
+                ],
+                "unit": "ft"
+              },
+              "id": "field",
+              "layers": [
+                {
+                  "id": "ground",
+                  "max_elevation": 20,
+                  "min_elevation": 0
+                }
+              ],
+              "revision": 1
+            },
+            "terrain": [],
+            "zones": []
+          },
+          "turn_effects": []
+        },
+        "time_stop_state": {
+          "castable_spells": {
+            "actors": {
+              "neri": [
+                {
+                  "label": "Vicious Mockery",
+                  "slots": [
+                    "cantrip"
+                  ],
+                  "spell": "vicious_mockery",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Cure Wounds",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "cure_wounds",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Dissonant Whispers",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "dissonant_whispers",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Sleep",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "sleep",
+                  "targeting": {
+                    "action": "cast-point",
+                    "shape": "sphere",
+                    "size": 5
+                  }
+                },
+                {
+                  "label": "Thunderwave",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "thunderwave",
+                  "targeting": {
+                    "action": "cast-direction",
+                    "shape": "cube",
+                    "size": 15
+                  }
+                },
+                {
+                  "label": "Guidance",
+                  "slots": [
+                    "cantrip"
+                  ],
+                  "spell": "guidance",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                },
+                {
+                  "label": "Healing Word",
+                  "slots": [
+                    "spell_slot_1"
+                  ],
+                  "spell": "healing_word",
+                  "targeting": {
+                    "action": "cast-spell"
+                  }
+                }
+              ]
+            }
+          },
+          "has_telekinesis_pending_releases": false,
+          "lite_combat_scene_admission": null,
+          "pending_srd_action_stack": [],
+          "spatial_scene": {
+            "entities": [
+              {
+                "active": true,
+                "facing": [
+                  1,
+                  0
+                ],
+                "footprint": {
+                  "half_extents": [
+                    0.4,
+                    0.4
+                  ],
+                  "kind": "box"
+                },
+                "height": 6,
+                "id": "neri",
+                "map_id": "field",
+                "metadata": {
+                  "creature_type": "humanoid",
+                  "lighting": "bright",
+                  "participant_ref": "neri",
+                  "plane": "material",
+                  "player": {
+                    "kind": "creature",
+                    "label": "neri"
+                  }
+                },
+                "movement": "blocking",
+                "position": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "visibility": "opaque"
+              },
+              {
+                "active": true,
+                "facing": [
+                  1,
+                  0
+                ],
+                "footprint": {
+                  "half_extents": [
+                    0.4,
+                    0.4
+                  ],
+                  "kind": "box"
+                },
+                "height": 6,
+                "id": "wolf-1",
+                "map_id": "field",
+                "metadata": {
+                  "creature_type": "beast",
+                  "lighting": "bright",
+                  "participant_ref": "wolf-1",
+                  "plane": "material",
+                  "player": {
+                    "kind": "creature",
+                    "label": "wolf-1"
+                  }
+                },
+                "movement": "blocking",
+                "position": [
+                  5.0,
+                  0.0,
+                  0.0
+                ],
+                "visibility": "opaque"
+              }
+            ],
+            "format": 1,
+            "geometry": [],
+            "map": {
+              "bounds": {
+                "max": [
+                  60,
+                  60,
+                  20
+                ],
+                "min": [
+                  -60,
+                  -60,
+                  0
+                ]
+              },
+              "grid": {
+                "cell_size": 5,
+                "origin": [
+                  -60,
+                  -60
+                ],
+                "unit": "ft"
+              },
+              "id": "field",
+              "layers": [
+                {
+                  "id": "ground",
+                  "max_elevation": 20,
+                  "min_elevation": 0
+                }
+              ],
+              "revision": 1
+            },
+            "terrain": [],
+            "zones": []
+          },
+          "turn_effects": []
+        }
+      },
+      "logs": [],
+      "narrative_directives": [],
+      "narrative_hooks": {},
+      "result_card": null,
+      "spatial_evidence": [
+        {
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "geometry_revision": 1,
+          "map_id": "field",
+          "operation": "snapshot",
+          "ordered_result_sha256": "b27223c64e623c2f5f60695b92981fe6276cec8a3dcd176f6b661eb79e54645e",
+          "query": {
+            "kind": "snapshot",
+            "map_id": "field"
+          },
+          "snapshot_id": "31318a62c152b0e5bc37f79562bca21116aee82fe3cc159870865d02bc231459"
+        },
+        {
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "geometry_revision": 1,
+          "map_id": "field",
+          "operation": "circle_overlap",
+          "ordered_result_sha256": "a6b3cfddc0c99b7c49a9c63d018728242fdec4031f21e17ae7267d1317781293",
+          "query": {
+            "destination": [
+              5.0,
+              0.0,
+              0.0
+            ],
+            "fixed_entity_id": "neri",
+            "fixed_radius": 2.5,
+            "kind": "circle_overlap",
+            "map_id": "field",
+            "moving_entity_id": "wolf-1",
+            "moving_radius": 2.5,
+            "origin": [
+              5.0,
+              0.0,
+              0.0
+            ]
+          },
+          "snapshot_id": "31318a62c152b0e5bc37f79562bca21116aee82fe3cc159870865d02bc231459"
+        }
+      ],
+      "status": "committed",
+      "tool": "end_combat_turn"
+    }
+  }
+]

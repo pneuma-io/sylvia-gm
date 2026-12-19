@@ -6451,3 +6451,258 @@ fn true_strike_begins_against_a_creature_in_reach() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// The lines the GM writes for a wolf's attack before its roll.
+const ON_HIT: &str = "The wolf's jaws close on Neri's arm.";
+const ON_MISS: &str = "The wolf snaps at empty air as Neri twists away.";
+const ON_KILL: &str = "The wolf drags Neri down, and she lies still.";
+
+/// The wolf's Bite on the bard, played with `resolve_adjudicated_creature_attack`, with `extra`
+/// arguments (its outcome lines).
+fn wolf_attacks(extra: J) -> J {
+    let mut attack = wolf_bites(extra);
+    attack["tool"] = json!("resolve_adjudicated_creature_attack");
+    attack
+}
+
+/// The wolf, 5 ft from the bard, goes first; the GM's `turn` replies play its turn, then the fight
+/// ends. `bard_hp` sets the bard's hit points; `rolls` follow the two Initiative rolls.
+fn wolf_goes_first(
+    id: &str,
+    bard_hp: i64,
+    turn: Vec<J>,
+    rolls: Vec<J>,
+    expect: J,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    bard_state["hp"] = json!(bard_hp);
+    if bard_hp == 0 {
+        bard_state["conditions"] = json!(["unconscious", "prone"]);
+    }
+    let mut replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "wolf-1", "second_actor": "neri", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    replies.extend(turn);
+    replies.push(ends_the_fight());
+    replies.push(json!({"kind": "narration", "text": "The wolf slinks back into the trees."}));
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    play_then(
+        json!({
+            "id": id, "description": "The wolf attacks the bard on its own turn.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+            "participants": [bard], "rolls": all_rolls,
+            "steps": [{"kind": "gm_turn", "message": "I watch the wolf.", "replies": replies, "expect": expect}]
+        }),
+        saved,
+    )
+}
+
+fn outcome_lines() -> J {
+    json!({"on_hit": ON_HIT, "on_miss": ON_MISS, "on_kill": ON_KILL})
+}
+
+/// The engine's lines for the player in the GM's call at `index`: its `player_facing` directives.
+fn player_lines(index: usize, lines: J) -> J {
+    json!({"subject": "tool_results", "path": [index, "result", "result", "narrative_directives"],
+           "equals": lines.as_array().unwrap().iter().map(|text| json!({
+               "priority": "normal", "source": format!("tool:{}",
+                   if index == 2 { "resolve_adjudicated_creature_attack" } else { "end_combat_turn" }),
+               "style": "player_facing", "text": text})).collect::<Vec<_>>()})
+}
+
+/// The wolf's saved attack result holds the `chosen` line and neither of the others, apart from
+/// the receipt's `context`, which echoes the GM's own call. The GM's result is a part of it.
+fn only_the_chosen_line_is_saved(directory: &Path, chosen: &str) {
+    passes_startup_check(directory);
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let mut statement = connection
+        .prepare(
+            "SELECT result_json FROM actions WHERE status = 'committed' \
+             AND tool_name = 'resolve_adjudicated_creature_attack'",
+        )
+        .unwrap();
+    let saved: Vec<String> = statement.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect();
+    assert_eq!(saved.len(), 1, "one attack");
+    let mut result: J = serde_json::from_str(&saved[0]).unwrap();
+    result.as_object_mut().unwrap().remove("context");
+    let text = serde_json::to_string(&result).unwrap();
+    for line in [ON_HIT, ON_MISS, ON_KILL] {
+        assert_eq!(text.contains(line), line == chosen, "{line:?} in the saved attack result: {text}");
+    }
+}
+
+/// A hit that leaves the bard standing writes only the GM's `on_hit` line for the player.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_hit_writes_only_its_hit_line() {
+    let result = wolf_goes_first(
+        "outcome-hit",
+        9,
+        vec![wolf_attacks(outcome_lines())],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 4, "value": 1}),
+            json!({"sides": 4, "value": 1}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+            player_lines(2, json!([ON_HIT])),
+            {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 5}
+        ]),
+        |directory| only_the_chosen_line_is_saved(directory, ON_HIT),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A miss writes only the GM's `on_miss` line, and the turn's end writes its `narration`.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_miss_writes_only_its_miss_line() {
+    let ends = "The wolf circles, waiting for an opening.";
+    let result = wolf_goes_first(
+        "outcome-miss",
+        9,
+        vec![wolf_attacks(outcome_lines()), tool("end_combat_turn", json!({"narration": ends}))],
+        vec![json!({"sides": 20, "value": 2})],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+            player_lines(2, json!([ON_MISS])),
+            {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+            player_lines(3, json!([ends])),
+            {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 9}
+        ]),
+        |directory| only_the_chosen_line_is_saved(directory, ON_MISS),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A hit that takes the bard from above 0 hit points to 0 writes the `on_kill` line, in place
+/// of the `on_hit` line.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_hit_that_drops_the_target_writes_its_kill_line() {
+    let result = wolf_goes_first(
+        "outcome-kill",
+        9,
+        vec![wolf_attacks(outcome_lines())],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 4, "value": 4}),
+            json!({"sides": 4, "value": 4}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+            player_lines(2, json!([ON_KILL])),
+            {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 0}
+        ]),
+        |directory| only_the_chosen_line_is_saved(directory, ON_KILL),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A hit on a bard already at 0 hit points didn't drop her, so it writes `on_hit`, not `on_kill`.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_hit_on_a_target_already_at_0_writes_its_hit_line() {
+    let result = wolf_goes_first(
+        "outcome-already-down",
+        0,
+        vec![wolf_attacks(outcome_lines())],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 20, "value": 14}),
+            json!({"sides": 4, "value": 1}),
+            json!({"sides": 4, "value": 1}),
+            json!({"sides": 4, "value": 1}),
+            json!({"sides": 4, "value": 1}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+            player_lines(2, json!([ON_HIT]))
+        ]),
+        |directory| only_the_chosen_line_is_saved(directory, ON_HIT),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// SRD Lite before the outcome lines: the saved engine results of a wolf's attack and the end of
+/// its turn, played without lines (`tests/vectors/outcome-lines-absent.json`).
+const ABSENT_VECTOR: &str = "crates/sylvia-owner/tests/vectors/outcome-lines-absent.json";
+
+/// The saved engine results of the calls `tools` names, in order, with the new optional inputs'
+/// echo (`null` when not given) left out of their context.
+fn saved_results(directory: &Path, tools: &[&str]) -> Vec<J> {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let mut statement = connection
+        .prepare("SELECT tool_name, result_json FROM actions WHERE status = 'committed' ORDER BY resulting_revision")
+        .unwrap();
+    let rows: Vec<(String, String)> =
+        statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap().map(Result::unwrap).collect();
+    rows.into_iter()
+        .filter(|(tool, _)| tools.contains(&tool.as_str()))
+        .map(|(tool, text)| {
+            let mut result: J = serde_json::from_str(&text).unwrap();
+            if let Some(context) = result.get_mut("context").and_then(J::as_object_mut) {
+                for input in ["on_hit", "on_miss", "on_kill", "narration"] {
+                    if let Some(echo) = context.remove(input) {
+                        assert_eq!(echo, J::Null, "{tool}: {input} was not given");
+                    }
+                }
+            }
+            json!({"tool": tool, "result": result})
+        })
+        .collect()
+}
+
+/// Without lines, a wolf's attack and the end of its turn give exactly the engine results SRD
+/// Lite gave before the lines existed (apart from the context's echo of the unset inputs), and
+/// write nothing for the player. `SYLVIA_WRITE_OUTCOME_VECTOR=1` writes the vector instead, on a
+/// checkout of the earlier SRD Lite.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_attack_without_lines_gives_todays_results() {
+    let result = wolf_goes_first(
+        "outcome-none",
+        9,
+        vec![wolf_attacks(json!({})), tool("end_combat_turn", json!({}))],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 4, "value": 2}),
+            json!({"sides": 4, "value": 3}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "result", "narrative_directives"], "equals": []},
+            {"subject": "tool_results", "path": [3, "result", "result", "narrative_directives"], "equals": []}
+        ]),
+        |directory| {
+            passes_startup_check(directory);
+            let results = J::Array(saved_results(
+                directory,
+                &["resolve_adjudicated_creature_attack", "end_combat_turn"],
+            ));
+            let path = repository().join(ABSENT_VECTOR);
+            if std::env::var_os("SYLVIA_WRITE_OUTCOME_VECTOR").is_some() {
+                std::fs::write(&path, format!("{}\n", serde_json::to_string_pretty(&results).unwrap()))
+                    .unwrap();
+                return;
+            }
+            let saved: J = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+            assert_eq!(
+                serde_json::to_string(&results).unwrap(),
+                serde_json::to_string(&saved).unwrap(),
+                "the results differ from {ABSENT_VECTOR}"
+            );
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
