@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "a395402161c7e6f5641a479e41cc2a80dc554fd260da9b76847633410856b355",
+  "content_sha256": "e112c5bf1761a6ca9c891c9a61bb33c3b3445ac67e15b1137e003e6c986603ce",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -59743,7 +59743,8 @@
       "actions": [
         {
           "bindings": {
-            "actor": "actor"
+            "actor": "actor",
+            "actor_state": "actor"
           },
           "cost": {
             "economy": "bonus_action",
@@ -59757,7 +59758,8 @@
         },
         {
           "bindings": {
-            "actor": "actor"
+            "actor": "actor",
+            "actor_state": "actor"
           },
           "cost": {
             "economy": "none",
@@ -59869,7 +59871,8 @@
         },
         {
           "bindings": {
-            "actor": "actor"
+            "actor": "actor",
+            "actor_state": "actor"
           },
           "cost": {
             "economy": "bonus_action",

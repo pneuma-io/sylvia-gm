@@ -202,9 +202,12 @@ async function open(page, campaignId) {
   await settled(page);
 }
 
-/** Shows one character on the Character panel, chosen from the party panel. */
+/** Shows one character on the Character panel, chosen from the party panel, or in a fight from the map. */
 async function inspect(/** @type {import('playwright').Page} */ page, /** @type {string} */ id) {
-  await page.locator(`[data-party-select-actor="${id}"]`).first().click();
+  const party = page.locator(`[data-party-select-actor="${id}"]`).first();
+  const onMap = page.locator(`.ruleset-map-panel [data-tactical-entity="${id}"]`).first();
+  await party.or(onMap).first().waitFor({ state: 'visible' });
+  await ((await party.isVisible()) ? party : onMap).click();
   await page.locator(`.ruleset-character-panel [data-character-details="${id}"]`).waitFor({ state: 'visible' });
 }
 
@@ -221,16 +224,19 @@ async function offWith(
   /** @type {string} */ id,
   /** @type {RegExp} */ reason,
 ) {
-  const button = feature(page, id).first();
-  await page.waitForFunction(
-    (selector) => {
-      const element = document.querySelector(selector);
-      return element && element.disabled && element.querySelector('[data-action-why]')?.textContent;
-    },
-    `.ruleset-character-panel :is([data-panel-action-id="${id}"], [data-say-action="${id}"], [data-ready-map-action="${id}"])`,
-    { timeout: 30000 },
-  );
-  assert.match(await button.locator('[data-action-why]').innerText(), reason);
+  // The reason can first be the reply's gate ("Sylvia is responding"); wait for this one.
+  let seen = '';
+  for (const deadline = Date.now() + 30000; Date.now() < deadline; await page.waitForTimeout(250)) {
+    const buttons = await feature(page, id).evaluateAll((items) =>
+      items.map((item) => ({
+        off: /** @type {HTMLButtonElement} */ (item).disabled,
+        why: item.querySelector('[data-action-why]')?.textContent || '',
+      })),
+    );
+    seen = JSON.stringify(buttons);
+    if (buttons.length && buttons[0].off && reason.test(buttons[0].why)) return;
+  }
+  assert.fail(`${id} is not off with ${reason}: ${seen}`);
 }
 
 /** The message box gets these words for the GM, unsent; then it is cleared. */
@@ -423,7 +429,7 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
   }
 });
 
-test("a bard's Bardic Inspiration on an ally, and Help against the wolf", async () => {
+test("a companion's features, a bard's Bardic Inspiration on an ally, and Help against the wolf", async () => {
   const browser = await launch();
   try {
     const context = await browser.newContext({ viewport: { width: 1920, height: 1032 } });
@@ -437,10 +443,10 @@ test("a bard's Bardic Inspiration on an ally, and Help against the wolf", async 
     assert.ok(bard && fighter, 'the Rift party has a bard and a fighter');
     const inspiration = async () => entityOf(await panels(page, riftId), bard).resources?.bardic_inspiration;
 
-    // Outside a fight the tile puts the words in the message box.
-    await inspect(page, bard);
-    await feature(page, 'bardic-inspiration').click();
-    await composed(page, 'I give Bardic Inspiration to ');
+    // Bram is the GM's companion here: his Second Wind is off, and says why.
+    await inspect(page, fighter);
+    await offWith(page, 'second-wind', /control this character/);
+    await shot(page, 'rift-0-companion-features-off');
 
     const fight =
       '[call:start_combat_encounter_entities ' +

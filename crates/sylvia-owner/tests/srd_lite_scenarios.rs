@@ -5702,8 +5702,9 @@ fn bram_swings_at_wolf() -> J {
 /// Help with no ally named (SRD 5.2.1: Advantage on the next attack roll by one of the helper's
 /// allies against that enemy, until the start of the helper's next turn). The helper's own
 /// Opportunity Attack on the wolf's turn neither gains the Advantage nor spends it; Bram's swing
-/// after it does. The rolls tell: Neri's single d20 of 1 misses, and Bram's 2 then 19 hit only
-/// because Advantage keeps the higher.
+/// on his turn after it does. The rolls tell: Neri's single d20 of 1 misses, and Bram's 2 then 19
+/// hit only because Advantage keeps the higher. The GM plays the wolf and the companion Bram
+/// until the turn is back with the player.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn help_without_an_ally_serves_the_next_ally_not_the_helper() {
@@ -5742,23 +5743,10 @@ fn help_without_an_ally_serves_the_next_ally_not_the_helper() {
                         "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
                         "disadvantage": false})),
                     tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
-                    {"kind": "narration", "text": "Neri's dagger glances off as the wolf slips past."}
-                ],
-                "expect": [
-                    {"subject": "receipt", "path": ["status"], "equals": "committed"},
-                    {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 11},
-                    {"subject": "state", "path": [LASTING, "turn_effects", 0, "spell"], "equals": "help"},
-                    {"subject": "state", "path": [LASTING, "turn_effects", 0, "kind"], "equals": "next_attack_advantage"},
-                    {"subject": "state", "path": [LASTING, "turn_effects", 0, "target"], "equals": "wolf-1"}
-                ]
-            },
-            {
-                "kind": "gm_turn",
-                "message": "Bram, now!",
-                "replies": [
                     tool("end_combat_turn", json!({})),
                     bram_swings_at_wolf(),
-                    {"kind": "narration", "text": "Bram's greatsword bites deep."}
+                    tool("end_combat_turn", json!({})),
+                    {"kind": "narration", "text": "Neri's dagger glances off the wolf; Bram's greatsword bites deep."}
                 ],
                 "expect": [
                     {"subject": "receipt", "path": ["status"], "equals": "committed"},
@@ -6294,4 +6282,108 @@ fn true_strike_begins_against_a_creature_in_reach() {
         ], json!([committed(2), committed(3)]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A feature tile on the Character panel, for `actor`.
+fn sheet_action(action: &str, actor: &str) -> J {
+    json!({"kind": "player_action",
+           "source": {"kind": "panel", "surface_id": "dnd-character", "action_id": action},
+           "selection": {"actor": actor}, "confirm": true})
+}
+
+/// The player's fighter (Last Cart Through's level-2 Bram) starts Second Wind and Action Surge from
+/// the Character panel in a fight:
+/// each tile gives the tool both the character and its state. Wholeness of Body reaches its own
+/// rule (an Open Hand Monk of level 6), not a refusal for a missing binding.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_players_fighter_uses_features_from_the_character_panel() {
+    let (fighter, mut fighter_state) = ready_member("last-cart-through", 0, "bram", None);
+    fighter_state["hp"] = json!(10);
+    let wind = fighter_state["resources"]["second_wind"].as_i64().unwrap();
+    let surge = fighter_state["resources"]["action_surge"].as_i64().unwrap();
+    let mut second_wind = sheet_action("second-wind", "bram");
+    second_wind["expect"] = json!([
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "state", "path": [ENTITIES, "bram", "resources", "second_wind"], "equals": wind - 1},
+        {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": 16}]);
+    let mut action_surge = sheet_action("action-surge", "bram");
+    action_surge["expect"] = json!([
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "state", "path": [ENTITIES, "bram", "resources", "action_surge"], "equals": surge - 1}]);
+    let mut wholeness = sheet_action("wholeness-of-body", "bram");
+    wholeness["expect"] = json!([]);
+    let scenario = json!({
+        "id": "sheet-features",
+        "description": "The player's fighter uses Second Wind and Action Surge from the Character panel.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 10, "value": 4}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "A wolf charges Bram.",
+            "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                {"kind": "narration", "text": "The wolf comes on fast."}
+            ],
+            "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]
+        }, second_wind, action_surge, wholeness]
+    });
+    let result = play(scenario);
+    if !in_this_shard("sheet-features") {
+        return;
+    }
+    let steps = result["steps"].as_array().unwrap();
+    for step in &steps[..3] {
+        assert_eq!(step["status"], "passed", "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+    assert_eq!(
+        steps[3]["failures"][0]["message"],
+        "RulesetPreconditionRejected (ruleset_precondition_failed)"
+    );
+}
+
+/// A companion is the GM's to play: the player can't start Second Wind or Action Surge for one
+/// from the Character panel, though he has a use of each; each is refused as a command before any
+/// rule runs. The same tile for the player's own bard passes the control check and reaches Second
+/// Wind's own rule (a fighter).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_character_panel_refuses_a_companions_features() {
+    let first_failure = |id: &str, action: &str, actor: &str| {
+        let (participants, mut entities) = bard_and_fighter();
+        entities["bram"]["resources"]["action_surge"] = json!(1);
+        let mut step = sheet_action(action, actor);
+        step["expect"] = json!([]);
+        let result = play(json!({
+            "id": id,
+            "description": "A Character panel feature tile for one party member.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": entities}],
+            "participants": participants,
+            "rolls": [],
+            "steps": [step]
+        }));
+        let text = serde_json::to_string_pretty(&result).unwrap();
+        assert_eq!(result["steps"][0]["status"], "failed", "{text}");
+        result["steps"][0]["failures"][0]["message"].as_str().unwrap_or_default().to_owned()
+    };
+    if in_this_shard("sheet-companion-second-wind") {
+        let refused = first_failure("sheet-companion-second-wind", "second-wind", "bram");
+        assert_eq!(refused, "CommandRejected (command_rejected)");
+    }
+    if in_this_shard("sheet-companion-action-surge") {
+        let refused = first_failure("sheet-companion-action-surge", "action-surge", "bram");
+        assert_eq!(refused, "CommandRejected (command_rejected)");
+    }
+    if in_this_shard("sheet-own-bard-second-wind") {
+        let ruled = first_failure("sheet-own-bard-second-wind", "second-wind", "neri");
+        assert_eq!(ruled, "RulesetPreconditionRejected (ruleset_precondition_failed)");
+    }
 }
