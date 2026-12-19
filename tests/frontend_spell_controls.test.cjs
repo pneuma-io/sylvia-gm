@@ -142,6 +142,38 @@ test('self, point and directional casts bind only their declared inputs and prev
   assert.match(api.panelMarkup(map),/data-cast-area="cube"/);
 });
 
+test('a cylinder previews its circle at the chosen point, and a line runs from the caster 5 feet wide', () => {
+  const {api,map,cast}=setup({queueing:true});
+  const hero=map.data.entities.find((/** @type {any} */ item)=>item.id==='hero');
+  const {target,...bindings}=cast.bindings;
+  const ball={...cast,id:'ball',bindings:{...bindings,origin:'aim_point'}};
+  const pillar={...cast,id:'pillar',bindings:{...bindings,origin:'aim_point'}};
+  const bolt={...cast,id:'bolt',bindings:{...bindings,direction:'orientation'}};
+  map.actions.push(ball,pillar,bolt);
+  hero.castable_spells=[[ball,'sphere',10],[pillar,'cylinder',10],[bolt,'line',100]].map(([a,shape,size])=>({
+    spell:a.id,label:a.id,slots:['cantrip'],targeting:{action:a.id,shape,size}}));
+  const choose=(/** @type {any} */ action)=>{api.state.tacticalViews[map.id]={previewActionId:action.id,castChoice:{spell:action.id,slot:'cantrip'}};};
+  const radius=(/** @type {string} */ shape)=>Number(api.panelMarkup(map).match(new RegExp(`data-cast-area="${shape}"[^>]* r="([\\d.]+)"`))?.[1]);
+  choose(pillar);
+  assert.match(api.tacticalSelectionGuidance(map,pillar),/point/i);
+  api.tacticalSelection(map).aim_point=[hero.position[0]+10,hero.position[1],0];
+  choose(ball);
+  const sphere=radius('sphere');
+  choose(pillar);
+  assert.match(api.panelMarkup(map),/Choose a center · 10 \S+ cylinder preview/);
+  assert.ok(sphere>0);
+  assert.equal(radius('cylinder'),sphere,'a cylinder of the same size covers the same circle');
+  choose(bolt);
+  assert.deepEqual(Array.from(api.tacticalActionSelection(map,bolt).orientation),[1,0]);
+  assert.match(api.panelMarkup(map),/Choose a direction · 100 \S+ line preview/);
+  const points=api.panelMarkup(map).match(/data-cast-area="line"[^>]* points="([^"]+)"/)?.[1].split(' ').map((p)=>p.split(',').map(Number));
+  assert.equal(points.length,4);
+  const length=points[2][0]-points[0][0], width=points[1][1]-points[0][1];
+  assert.ok(width>0);
+  assert.equal(length/width,20,'100 feet long and 5 feet wide');
+  assert.equal(length,sphere*10,'the same scale as the sphere');
+});
+
 test('the acting character starts on the player’s creature whose turn it is, with no token click', () => {
   const { api, map } = setup();
   assert.equal(api.state.tacticalSelections[map.id], undefined);

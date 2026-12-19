@@ -415,3 +415,32 @@ Tests: `sylvia-owner` `srd_lite_scenarios` (`speech_in_a_beat_is_shown_with_its_
 `a_refused_batch_shows_none_of_its_speech`, `a_refused_speaker_holds_back_only_the_words`);
 `sylvia-domain` `saved_lines_take_current_labels_and_keep_only_shown_identities`; `sylvia-app`
 `speaker_labels`; `tests/frontend_python_hosted.test.cjs` (the portrait slot).
+
+## 13. Lines the Ruleset chose
+
+A Ruleset can write a line for the player itself, so a call's words can match its outcome without
+another model request: the GM gives a line for each outcome (a hit, a miss) and the Ruleset shows
+the one that happened. The engine's `narrate` effect already writes narrative directives into a
+call's result; a directive of style `player_facing` is such a line (`beats::PLAYER_FACING_STYLE`).
+
+**Shown with the call's result.** In a response shown in beats, the text of each `player_facing`
+directive of a carried-out call is shown as words, before the results they describe: a narration
+block after the reply's `narrate` blocks, in the same passage (words shown one after another would
+run together), or on its own when the reply has no words to show. The Ruleset chose it from what
+was carried out, so it is shown even when
+other words of the same reply were refused or held back (rule 1 holds back the GM's words, which
+were written before the outcome was known).
+
+**What the GM is told.** The call's result lists the lines in `shown_to_player`, with an
+instruction to continue after them rather than repeat them; they are taken out of its
+`narrative_directives`. Directives of any other style stay guidance for the GM in that list, as
+before: SRD Lite's fight start writes one (style `system`), which is never shown.
+
+**Where it applies.** Only a response shown in beats (the DM run). A Retry or the Builder shows its
+response once, so the directive stays in the result the GM reads, as any directive does. A Ruleset
+that writes no `player_facing` directive changes nothing.
+
+Tests: `sylvia-owner` `srd_lite_scenarios` (`a_line_the_ruleset_chose_is_shown_with_its_result`,
+`a_line_the_ruleset_chose_is_shown_beside_refused_words`,
+`a_ruleset_without_lines_for_the_player_shows_as_before`), on a copy of SRD Lite whose
+`prepare_srd_creature` writes a line for the player and one for the GM, and on SRD Lite as it ships.

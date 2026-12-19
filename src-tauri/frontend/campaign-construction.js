@@ -1310,12 +1310,15 @@
     state.pendingPartyChoice = back.character ? { campaignId: back.campaignId, ...back.character } : null;
     await openCampaign(back.campaignId, back.parentSessionId);
   }
+  /** What the last pending party choice told the player, kept so a resumed Draft says it too. */
+  let partyChoiceNotice = '';
   /**
    * The character a Builder chat saved, chosen once the party step lists it. Returns whether the
    * pending choice was settled by these options.
    * @param {JsonRecord | null} template
    */
   function applyPendingPartyChoice(template) {
+    partyChoiceNotice = '';
     const pending = state.pendingPartyChoice;
     if (!pending || !template || pending.campaignId !== state.activeCampaignId) return false;
     state.pendingPartyChoice = null;
@@ -1324,10 +1327,8 @@
       (/** @type {JsonRecord} */ row) => row.id === pending.id && row.campaign_ready !== false,
     );
     if (!item) {
-      setInlineStatus(
-        `${pending.name} is saved, but doesn’t fit this adventure’s rules and world. Choose another character.`,
-        'construction',
-      );
+      partyChoiceNotice = `${pending.name} is saved, but doesn’t fit this adventure’s rules and world. Choose another character.`;
+      setInlineStatus(partyChoiceNotice, 'construction');
       return true;
     }
     if (companion) {
@@ -1338,7 +1339,8 @@
     } else {
       $('rift-archetype').value = pending.id;
     }
-    setInlineStatus(`${pending.name} is in your party. Check it, then Continue.`, 'construction');
+    partyChoiceNotice = `${pending.name} is in your party. Check it, then Continue.`;
+    setInlineStatus(partyChoiceNotice, 'construction');
     return true;
   }
   /**
@@ -2341,7 +2343,8 @@
     }
     showConstructionStepId(resumeStep);
     $('construction-panel').hidden = false;
-    setInlineStatus('Campaign Draft resumed', 'construction');
+    setInlineStatus(partyChoiceNotice || 'Campaign Draft resumed', 'construction');
+    partyChoiceNotice = '';
     // A one-prompt build reopens on its build or setup screen.
     await resumeOnePrompt(campaignId, sessionId);
   }

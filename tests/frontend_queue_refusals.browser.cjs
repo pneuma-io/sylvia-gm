@@ -104,6 +104,8 @@ test('cast cards switch aim modes and queue the exact group, including the caste
     { spell: 'bless', label: 'Bless', targeting: { action: 'cast-group', limits: { spell_slot_1: 3 } } },
     { spell: 'sleep', label: 'Sleep', targeting: { action: 'cast-point', shape: 'sphere', size: 5 } },
     { spell: 'thunderwave', label: 'Thunderwave', targeting: { action: 'cast-direction', shape: 'cube', size: 15 } },
+    { spell: 'flame_strike', label: 'Flame Strike', targeting: { action: 'cast-point', shape: 'cylinder', size: 10 } },
+    { spell: 'lightning_bolt', label: 'Lightning Bolt', targeting: { action: 'cast-direction', shape: 'line', size: 100 } },
     { spell: 'speak_with_animals', label: 'Speak with Animals', targeting: { action: 'cast-self' } },
   ].map((choice) => ({ ...choice, slots: ['spell_slot_1'] }));
   const browser = await launch();
@@ -115,7 +117,7 @@ test('cast cards switch aim modes and queue the exact group, including the caste
     const click = (id) => map.locator(`[data-tactical-entity="${id}"]`).click({ timeout: 5000 });
     await ready('speak_with_animals');
     assert.ok(await queue.isEnabled());
-    for (const [spell, shape] of [['sleep', 'sphere'], ['thunderwave', 'cube']]) {
+    for (const [spell, shape] of [['sleep', 'sphere'], ['thunderwave', 'cube'], ['flame_strike', 'cylinder'], ['lightning_bolt', 'line']]) {
       await ready(spell);
       assert.ok(await queue.isDisabled());
       await click('guard');
