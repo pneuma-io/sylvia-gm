@@ -1,0 +1,451 @@
+// Click-through basic play: a whole player turn on SRD Lite done only with the panels, for a
+// caster and a martial character, with each control's refusal checked too. Real rendered UI, the
+// Rust host and owner, and a stand-in model whose call markers make the GM start each fight and end
+// the wolf's turns; the player's own actions are never typed.
+//
+// The browser session crates/sylvia-compare/browser/srd-lite-click-through.session.json starts two
+// ready campaigns and names them here: The Rift Awakening (Neri Vale, a level-1 Bard, with two
+// companions) and Last Cart Through (Bram Alder, a level-2 Fighter, with one companion).
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
+const shots = process.env.SYLVIA_WEBUI_QA_OUTPUT;
+const CASTER = { campaign: process.env.SYLVIA_TEST_CASTER_CAMPAIGN, id: '', name: 'Neri Vale' };
+const MARTIAL = { campaign: process.env.SYLVIA_TEST_MARTIAL_CAMPAIGN, id: '', name: 'Bram Alder' };
+const WOLF = 'grey-wolf';
+
+const wolf = {
+  creature_id: WOLF,
+  name: 'Grey Wolf',
+  source: 'A test wolf for the click-through journey.',
+  armor_class: 11,
+  hit_points: 60,
+  speed: 40,
+  initiative_modifier: -5,
+  size_rank: 2,
+  strength_score: 12,
+  dexterity_score: 1,
+  constitution_score: 12,
+  intelligence_score: 3,
+  wisdom_score: 12,
+  charisma_score: 6,
+};
+/** @param {string} id @param {string} label @param {number[]} position */
+const body = (id, label, position) => ({
+  id,
+  map_id: 'road',
+  position,
+  footprint: { kind: 'box', half_extents: [0.4, 0.4] },
+  height: 6,
+  facing: [1, 0],
+  active: true,
+  movement: 'blocking',
+  visibility: 'opaque',
+  metadata: {
+    participant_ref: id,
+    plane: 'material',
+    lighting: 'bright',
+    creature_type: id === WOLF ? 'beast' : 'humanoid',
+    player: { label, kind: 'creature' },
+  },
+});
+/** The GM's setup for a fight: the wolf `distance` ft east of the hero, the hero first. */
+const fightMarkers = (/** @type {{id: string, name: string}} */ hero, /** @type {number} */ distance) =>
+  `[call:prepare_srd_creature ${JSON.stringify(wolf)}] [call:start_combat_encounter_entities ${JSON.stringify({
+    first_actor: hero.id,
+    second_actor: WOLF,
+    first_surprised: false,
+    second_surprised: false,
+    tie_winner: 'first',
+    combat_scenes: [
+      {
+        format: 1,
+        map: {
+          id: 'road',
+          revision: 1,
+          bounds: { min: [-30, -30, 0], max: [40, 30, 20] },
+          grid: { cell_size: 5, unit: 'ft', origin: [-30, -30] },
+          layers: [{ id: 'ground', min_elevation: 0, max_elevation: 20 }],
+        },
+        entities: [body(hero.id, hero.name, [0, 0, 0]), body(WOLF, wolf.name, [distance, 0, 0])],
+        geometry: [],
+        zones: [],
+        terrain: [],
+      },
+    ],
+  })}]`;
+const endWolfTurn = 'The wolf circles. [call:end_combat_turn {}]';
+
+/** @param {import('playwright').Page} page */
+async function combat(page, campaignId) {
+  return page.evaluate(async (campaignId) => {
+    const response = await fetch('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Sylvia-WebUI': '1' },
+      body: JSON.stringify({
+        id: `journey-${Date.now()}`,
+        method: 'campaign_panels',
+        params: { campaign_id: campaignId },
+      }),
+    });
+    const surfaces = (await response.json()).result?.surfaces || [];
+    return surfaces.find((surface) => surface.renderer === 'encounter')?.data?.combat || null;
+  }, campaignId);
+}
+
+/** The reply has ended and the page has drawn the panels it read afterwards. @param {import('playwright').Page} page */
+async function settled(page) {
+  // The message box can stay open while Sylvia narrates, and a saved action is followed by its narration
+  // after a short gap, so the page must stay quiet for a while, not just for one look.
+  await page.waitForFunction(
+    () => {
+      const text = document.body.innerText;
+      const quiet =
+        !document.getElementById('player-input').disabled &&
+        !text.includes('Sylvia is responding.') &&
+        !/Streaming(?:…|\.\.\.)/.test(text);
+      const now = Date.now();
+      if (!quiet) window.__journeyQuietSince = 0;
+      else if (!window.__journeyQuietSince) window.__journeyQuietSince = now;
+      return quiet && now - window.__journeyQuietSince >= 3000;
+    },
+    null,
+    { timeout: 120000, polling: 250 },
+  );
+}
+
+/** The GM's side of the table, typed: fight setup and the wolf's turns. @param {import('playwright').Page} page */
+async function gm(page, text) {
+  const stop = page.locator('button').filter({ hasText: /^Stop here$/ });
+  if (await stop.count()) await stop.first().click();
+  await settled(page);
+  await page.locator('#player-input').fill(text);
+  const done = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/command' &&
+      response.request().postDataJSON()?.method === 'submit_session_input',
+    { timeout: 120000 },
+  );
+  await page.locator('#send-btn').click();
+  await done;
+  await settled(page);
+}
+
+/** @param {import('playwright').Page} page @param {string} name */
+async function shot(page, name) {
+  if (!shots) return;
+  fs.mkdirSync(shots, { recursive: true });
+  await page.screenshot({ path: path.join(shots, `click-through-${name}.png`) });
+}
+
+/** The hero's turn, ending the wolf's turns through the GM. */
+async function heroTurn(page, hero) {
+  for (let tries = 0; tries < 4; tries += 1) {
+    const state = await combat(page, hero.campaign);
+    assert.ok(state?.encounter_active, 'the fight is on');
+    if ((state.current_actor || state.active_actor) === hero.id) return state;
+    await gm(page, endWolfTurn);
+  }
+  assert.fail(`${hero.name} never got the turn`);
+}
+
+/** Wait until the engine's combat state passes `check`. */
+async function until(page, hero, check, what) {
+  const deadline = Date.now() + 120000;
+  for (;;) {
+    const state = await combat(page, hero.campaign);
+    if (state && check(state)) return state;
+    if (Date.now() > deadline) {
+      await shot(page, 'timed-out');
+      const queue = await page.locator('.ruleset-queue-panel').first().innerText().catch(() => '');
+      const story = (await page.locator('#chronology').innerText().catch(() => '')).slice(-600);
+      assert.fail(`timed out waiting for ${what}: ${JSON.stringify(state).slice(0, 300)}\nQueue: ${queue}\nStory: ${story}`);
+    }
+    await page.waitForTimeout(1000);
+  }
+}
+
+const strip = (page) => page.locator('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
+const mapPanel = (page) => page.locator('.ruleset-map-panel');
+const token = (page, id) => mapPanel(page).locator(`[data-tactical-entity="${id}"]`).first();
+
+/** The strip's button enabled (or, with `off`, disabled with a rule's reason once Sylvia has finished
+ * replying, not the busy notice). Returns its text or reason. */
+async function stripReady(page, off = false) {
+  await page.waitForFunction(
+    (off) => {
+      const button = document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
+      if (!button) return false;
+      const reason = button.getAttribute('aria-description') || '';
+      return off ? button.disabled && Boolean(reason) && !/Sylvia is responding/.test(reason) : !button.disabled;
+    },
+    off,
+    { timeout: 120000 },
+  );
+  return off ? strip(page).getAttribute('aria-description') : strip(page).innerText();
+}
+
+/** Queue the strip's action, then Execute it when actions queue first; the queued row's text. */
+async function commit(page) {
+  const queueing = /^Queue\b/.test((await strip(page).innerText()).trim());
+  await strip(page).click();
+  if (!queueing) return '';
+  // The queue can sit behind another tab; the map's note opens it, as a player would.
+  const show = mapPanel(page).getByRole('button', { name: 'Show queue' });
+  await show.waitFor();
+  await show.click();
+  const execute = page.locator('[data-sequence-execute]').first();
+  await execute.waitFor();
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-sequence-execute]');
+    return button && !button.disabled;
+  });
+  const row = await page.locator('.ruleset-queue-panel').first().innerText();
+  await execute.click();
+  // Back to the Character panel's tab, as a player does before choosing the next action.
+  await page.locator('[role="tab"]', { hasText: 'Character' }).first().click();
+  return row;
+}
+
+/** Click a map point `feet` ft east of the hero's token (negative: west). */
+async function clickMapEast(page, hero, feet) {
+  const own = await token(page, hero.id).boundingBox();
+  const foe = await token(page, WOLF).boundingBox();
+  assert.ok(own && foe, 'both tokens are on screen');
+  const perFoot = (foe.x - own.x) / hero.wolfDistance;
+  await page.mouse.click(own.x + own.width / 2 + perFoot * feet, own.y + own.height / 2);
+}
+
+/** The campaign's player character, read from its party panel. */
+async function playerId(page, campaignId) {
+  return page.evaluate(async (campaignId) => {
+    const response = await fetch('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Sylvia-WebUI': '1' },
+      body: JSON.stringify({
+        id: `journey-${Date.now()}`,
+        method: 'campaign_panels',
+        params: { campaign_id: campaignId },
+      }),
+    });
+    const party = ((await response.json()).result?.surfaces || []).find((surface) => surface.renderer === 'party');
+    return (party?.data?.participants || []).find((member) => member.data?.party_role === 'player_character')?.id;
+  }, campaignId);
+}
+
+/** The map surface's bodies as the panels projection gives them, for a failure message. */
+async function mapBodies(page, campaignId) {
+  return page.evaluate(async (campaignId) => {
+    const response = await fetch('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Sylvia-WebUI': '1' },
+      body: JSON.stringify({ id: `journey-${Date.now()}`, method: 'campaign_panels', params: { campaign_id: campaignId } }),
+    });
+    const surfaces = (await response.json()).result?.surfaces || [];
+    return JSON.stringify(
+      surfaces
+        .filter((surface) => Array.isArray(surface.data?.entities))
+        .map((surface) => ({
+          id: surface.id,
+          renderer: surface.renderer,
+          actor_reference: surface.data.actor_reference,
+          bodies: surface.data.entities.map((body) => ({
+            id: body.id,
+            actor_ref: body.actor_ref,
+            participant_ref: body.participant_ref ?? body.metadata?.participant_ref,
+            position: body.position,
+            keys: Object.keys(body).join(','),
+          })),
+        })),
+    );
+  }, campaignId);
+}
+
+/** Open a campaign from Home. */
+async function openCampaign(page, hero) {
+  await page.goto(origin + '/app.html');
+  await page.locator('#home-view').waitFor({ state: 'visible' });
+  await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
+  await page.locator('#home-tutorial').waitFor({ state: 'hidden' });
+  // Home lists the campaign under Recent, or as the Continue card when it was the last one played.
+  await page.locator(`[data-home-campaign-id="${hero.campaign}"]`).last().click();
+  await page.locator('#home-view').waitFor({ state: 'hidden' });
+  await page.locator('#player-input').waitFor({ state: 'visible' });
+  await settled(page);
+  hero.id = await playerId(page, hero.campaign);
+  assert.ok(hero.id, `${hero.name} is the player character`);
+}
+
+/** The Character panel shows the player's own character. */
+async function characterPanelShows(page, hero) {
+  const panel = page.locator('.ruleset-character-panel').first();
+  await panel.waitFor({ state: 'visible' });
+  await page.waitForFunction(
+    (name) => (document.querySelector('.ruleset-character-panel')?.innerText || '').includes(name),
+    hero.name,
+    { timeout: 20000 },
+  );
+}
+
+/** End the turn from the map and check the controls are off, with a reason, while the GM plays the wolf. */
+async function endTurn(page, hero) {
+  // End turn comes on once Sylvia has finished narrating the last queued step.
+  const end = mapPanel(page).locator('.map-end-turn:enabled').filter({ hasText: /end/i }).first();
+  await end.waitFor({ state: 'visible', timeout: 120000 });
+  await end.click();
+  await until(page, hero, (state) => (state.current_actor || state.active_actor) === WOLF, "the wolf's turn");
+  await page.waitForTimeout(1500);
+  const header = await mapPanel(page).innerText();
+  assert.doesNotMatch(header, /Choose an acting character/, 'the monster turn does not ask the player to act');
+  assert.match(header, /Grey Wolf.?s turn/);
+  await shot(page, `${hero.name === CASTER.name ? 'caster' : 'martial'}-wolf-turn`);
+  // Any map action now is off and says it is the wolf's turn.
+  await mapPanel(page).locator('[data-tactical-action^="attack-melee"]').first().click();
+  await token(page, WOLF).click();
+  await stripReady(page, true);
+  assert.match(
+    await mapPanel(page).locator('.map-commit-strip').innerText(),
+    /Grey Wolf.?s turn/,
+    'the commit strip says whose turn it is',
+  );
+  await settled(page);
+}
+
+test('click-through basic play: a caster and a martial character each play a whole turn from the panels', async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
+  });
+  const errors = [];
+  try {
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    // The caster: a cantrip from the Character panel, a refused second cast, a move, End turn.
+    const caster = { ...CASTER, wolfDistance: 20 };
+    await openCampaign(page, caster);
+    await characterPanelShows(page, caster);
+    await shot(page, 'caster-opened');
+    await gm(page, `A wolf steps out of the trees. ${fightMarkers(caster, caster.wolfDistance)}`);
+    await heroTurn(page, caster);
+    await characterPanelShows(page, caster);
+    assert.doesNotMatch(await mapPanel(page).innerText(), /Choose an acting character/);
+    await shot(page, 'caster-turn');
+
+    await page.locator('[data-grimoire-spell="vicious_mockery"]').first().click();
+    await token(page, WOLF).click();
+    const castLabel = await stripReady(page);
+    assert.match(castLabel, /Vicious Mockery/, 'the commit strip names the spell');
+    const castRow = await commit(page);
+    if (castRow) {
+      assert.match(castRow, /Vicious Mockery/, 'the queued row names the spell');
+      assert.match(castRow, /Grey Wolf/, 'the queued row names the target');
+    }
+    await until(page, caster, (state) => state.action_available === false, 'the cast to spend the action');
+    await settled(page);
+    await shot(page, 'caster-cast');
+
+    // A second action spell is off, on the Character panel and on the map's spell cards, and says why.
+    // The card is off with a busy note while the queue finishes; wait for the rules' own reason.
+    await page.waitForFunction(
+      () => {
+        const card = document.querySelector('.grim-spell[data-grimoire-spell="dissonant_whispers"]');
+        const reason = card?.getAttribute('aria-description') || card?.getAttribute('title') || '';
+        return card?.getAttribute('aria-disabled') === 'true' && /\baction\b/i.test(reason);
+      },
+      null,
+      { timeout: 120000 },
+    );
+    const whispers = page.locator('.grim-spell[data-grimoire-spell="dissonant_whispers"]').first();
+    const spentReason = (await whispers.getAttribute('aria-description')) || (await whispers.getAttribute('title')) || '';
+    assert.match(spentReason, /\baction\b/i, 'a second cast is off because the action is spent');
+    assert.doesNotMatch(spentReason, /responding/, 'the reason is the rules, not a busy GM');
+    const mapWhispers = mapPanel(page).locator('.map-spell-row [data-cast-spell="dissonant_whispers"]');
+    if (await mapWhispers.count()) assert.equal(await mapWhispers.first().getAttribute('aria-disabled'), 'true');
+    await shot(page, 'caster-action-spent');
+
+    await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
+    await clickMapEast(page, caster, -10);
+    await stripReady(page);
+    const moveRow = await commit(page);
+    if (moveRow) {
+      assert.match(moveRow, /Move \d+ ft/, `the queued move reads in whole feet; the map has ${await mapBodies(page, caster.campaign)}`);
+      assert.doesNotMatch(moveRow, /\[/, 'no raw coordinates');
+    }
+    await until(page, caster, (state) => state.movement_spent > 0 || state.movement_remaining < 30, 'the move');
+    await settled(page);
+    assert.doesNotMatch(await mapPanel(page).innerText(), /remaining \d+\.\d/, 'movement left is shown in whole feet');
+    await shot(page, 'caster-moved');
+    await endTurn(page, caster);
+
+    // The martial: step in, a queued and withdrawn set switch, a greatsword attack from the map bar, a refused second attack, End turn.
+    const martial = { ...MARTIAL, wolfDistance: 10 };
+    await openCampaign(page, martial);
+    await characterPanelShows(page, martial);
+    await gm(page, `A wolf blocks the cart. ${fightMarkers(martial, martial.wolfDistance)}`);
+    await heroTurn(page, martial);
+    await characterPanelShows(page, martial);
+    await shot(page, 'martial-turn');
+
+    await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
+    await clickMapEast(page, martial, 5);
+    await stripReady(page);
+    await commit(page);
+    await until(page, martial, (state) => state.movement_spent > 0 || state.movement_remaining < 30, 'the step in');
+    await settled(page);
+
+    // Inventory: the set in hand offers nothing; switching sets queues one step, says so, and can't be queued twice.
+    await page.locator('[role="tab"]', { hasText: 'Inventory' }).first().click();
+    const inventory = page.locator('[data-panel-id="dnd-inventory"]').first();
+    assert.equal(await inventory.locator('[data-equipment-row="melee"] [data-panel-action-id]').count(), 0);
+    const useRanged = inventory.locator('[data-equipment-row="ranged"] [data-panel-action-id]');
+    assert.equal(await useRanged.innerText(), 'Use this set');
+    await useRanged.click();
+    const note = inventory.locator('.map-queue-note');
+    await note.waitFor();
+    assert.match(await note.innerText(), /Queued a switch to the Ranged set · 1 waiting in the queue/);
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[data-panel-id="dnd-inventory"] [data-equipment-row="ranged"] [data-panel-action-id]')
+          ?.disabled,
+    );
+    assert.match(await useRanged.getAttribute('aria-description'), /Already in the queue/);
+    await shot(page, 'martial-set-queued');
+    await note.getByRole('button', { name: 'Show queue' }).click();
+    await page.locator('[data-sequence-remove]').first().click();
+    await note.waitFor({ state: 'detached' });
+    await page.waitForFunction(
+      () =>
+        !document.querySelector('[data-panel-id="dnd-inventory"] [data-equipment-row="ranged"] [data-panel-action-id]')
+          ?.disabled,
+    );
+
+    const melee = mapPanel(page).locator('[data-tactical-action="attack-melee-strength"]');
+    assert.match(await melee.innerText(), /Greatsword/i, 'the bar names the weapon in full');
+    await melee.click();
+    await token(page, WOLF).click();
+    assert.match(await stripReady(page), /Greatsword/i);
+    await commit(page);
+    await until(page, martial, (state) => state.action_available === false, 'the attack to spend the action');
+    await settled(page);
+    await shot(page, 'martial-attacked');
+
+    // The attack stays chosen on the map; with the action spent its button is off with the reason.
+    if (!(await strip(page).count())) {
+      await melee.click();
+      await token(page, WOLF).click();
+    }
+    assert.match(await stripReady(page, true), /action|attack/i, 'a second attack is off with its reason');
+    await shot(page, 'martial-action-spent');
+    await endTurn(page, martial);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

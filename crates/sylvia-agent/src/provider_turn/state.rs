@@ -117,6 +117,9 @@ pub struct TurnLocals {
     /// closing round, with nothing carried out since. The Campaign File update then records only
     /// the file's changes, and can't revise them.
     pub closing_words_shown: bool,
+    /// The lines the Ruleset chose for the player in calls it carried out, not yet shown: shown as
+    /// their results are presented ([`super::beats::PLAYER_FACING_STYLE`]).
+    pub outcome_lines: Vec<String>,
     pub facts: Option<JsonMap>,
     pub finish_reason: String,
     /// The campaign's head as a mechanic call is prepared: its parameters are derived and its

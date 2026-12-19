@@ -30,18 +30,33 @@ function catalog() {
   ];
 }
 
-// The built-in characters as the party step lists them.
+// The built-in characters as the party step lists them: each as a Player Character and, for a
+// Plan that takes companions, as a companion naming its Player Character form.
 function partyOptions(planId) {
   const starters = JSON.parse(fs.readFileSync(path.join(repository, 'app-data/campaign/srd-starters.json'), 'utf8'));
+  const preview = (row) => ({ authored_profile: row.authored_profile, participant: row.participant,
+    entity_state: { ...row.entity_state, armor_class: 12, speed: 30 } });
   return { template_id: planId, description: 'Choose who goes.',
     starting_party: { player_character: { mode: 'compatible' }, required_companions: [],
       custom_companions: { minimum: 0, maximum: 2 } },
     player_archetypes: starters.map((row) => ({ id: `starter-${row.id}`, name: row.participant.name,
       summary: row.summary, reusable: true, builtin_starter: true, campaign_ready: true,
-      content_sha256: '1'.repeat(64), starter_preview: { authored_profile: row.authored_profile,
-        participant: row.participant, entity_state: { ...row.entity_state, armor_class: 12, speed: 30 } } })),
-    companions: [] };
+      content_sha256: '1'.repeat(64), starter_preview: preview(row) })),
+    companions: starters.map((row) => ({ id: `starter-companion-${row.id}`, name: row.participant.name,
+      summary: row.summary, reusable: true, builtin_starter: true, campaign_ready: true,
+      starter_player_character_id: `starter-${row.id}` })) };
 }
+
+// The character the Builder chat saves: the player's own, which the owner lists after the starters.
+const WREN = {
+  id: 'builder-participant-wren', name: 'Wren', label: 'Wren', kind: 'player_character', reusable: true,
+  campaign_ready: true, profile_status: 'authored',
+  summary: 'Wren · Half-elf Ranger · Level 1, quiet and sure with a longbow.',
+  starter_preview: { authored_profile: 'Wren grew up on the ferry roads.',
+    participant: { name: 'Wren', level: 1, classes: [{ id: 'ranger', level: 1 }], abilities: { dexterity: 16 },
+      saving_throw_proficiencies: ['dexterity'], skill_proficiencies: ['stealth'] },
+    entity_state: { max_hp: 11, armor_class: 14, speed: 35, inventory: ['longbow'], prepared_spells: [] } },
+};
 
 async function openHome(browser) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1032 } });
@@ -57,7 +72,7 @@ async function openHome(browser) {
       ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });
   await page.goto('https://sylvia-new-campaign.test/app.html');
-  await page.evaluate(({ catalog, partyOptions }) => {
+  await page.evaluate(({ catalog, partyOptions, wren }) => {
     const { state, wireControls, showHome } = window.newCampaignTest;
     localStorage.setItem('sylvia-gm-home-tutorial-v1', JSON.stringify({ status: 'completed', step: 0 }));
     document.getElementById('connecting-overlay').classList.add('hidden');
@@ -65,50 +80,114 @@ async function openHome(browser) {
     const order = ['ruleset', 'setting', 'plan', 'name', 'participants', 'boundaries_preferences',
       'specific_requests', 'review'];
     window.saved = [];
+    window.calls = [];
     let revision = 0;
-    const interview = () => [{ message_id: 'state-0', sequence: 1, kind: 'evidence', content: {
-      kind: 'campaign_interview_state', phase: 'draft', construction_revision: 0, current_step: 'ruleset',
-      answers: {}, subflows: [] } }];
+    let sequence = 1;
+    // Each session's saved history. The Interview's holds its answers and, last, its current state.
+    const answers = [];
+    const interviewState = { kind: 'campaign_interview_state', phase: 'draft', construction_revision: 0,
+      current_step: 'ruleset', answers: {}, subflows: [] };
+    const chats = { 'pc-chat': [] };
+    const history = (sessionId) => sessionId === 'draft-1-interview'
+      ? [...answers, { message_id: `state-${revision}`, sequence: sequence + 1, kind: 'evidence',
+        content: { ...interviewState, construction_revision: revision } }]
+      : chats[sessionId] || [];
+    const sessionFor = (sessionId) => ({ session_id: sessionId, role: 'builder',
+      campaign_id: sessionId === 'draft-1-interview' ? 'draft-1' : null, status: 'active' });
     const draftEntry = { campaign_id: 'draft-1', display_name: 'New campaign interview', lifecycle: 'active',
       availability: 'draft', revision: 0, ruleset_label: 'Not selected', campaign_setting_label: 'Not selected',
       sessions: [{ session_id: 'draft-1-interview', role: 'builder', status: 'active' }] };
+    window.builderChats = [];
     Object.assign(state, {
       campaigns: [], builderChats: [], campaignIndexStatus: 'ready',
       modelChoices: [{ provider_id: 'synthetic', provider_name: 'Synthetic', model_id: 'synthetic-model',
-        model_name: 'Synthetic model', supported_reasoning_efforts: [], reasoning_mode_defaults: {} }],
+        model_name: 'Synthetic model', supported_reasoning_efforts: ['high', 'xhigh'],
+        reasoning_mode_defaults: { dm: 'high', builder: 'xhigh' } }],
       providerSettings: { default_model: { provider_id: 'synthetic', model_id: 'synthetic-model' } },
       bridge: {
         campaign_index: async () => state.campaigns,
-        builder_chat_index: async () => [],
+        builder_chat_index: async () => window.builderChats,
         ready_campaign_catalog: async () => [],
         snapshot: async (id) => ({ campaign_id: id, revision, lifecycle: 'active', writer: 'builder',
           display_name: draftEntry.display_name }),
-        // A new Draft's history holds its Interview State, which opens the Interview.
-        session_context: async () => ({ session: { session_id: 'draft-1-interview', role: 'builder',
-          campaign_id: 'draft-1' }, messages: interview() }),
-        session_history_page: async () => ({ messages: interview(), latest_sequence: 1 }),
+        session_context: async (sessionId) => ({ session: sessionFor(sessionId), messages: history(sessionId) }),
+        session_history_page: async (sessionId) => {
+          const messages = history(sessionId);
+          return { messages, latest_sequence: messages.at(-1)?.sequence || 0 };
+        },
         create_guided_campaign_draft: async () => {
           state.campaigns.push(draftEntry);
           return { campaign_id: 'draft-1', builder_session_id: 'draft-1-interview', construction_revision: 0 };
         },
         campaign_creation_catalog: async () => catalog,
-        campaign_party_options: async (request) => partyOptions[request.plan_id] || null,
+        campaign_party_options: async (request) => {
+          const options = structuredClone(partyOptions[request.plan_id] || null);
+          if (options && window.wrenSaved) options.player_archetypes.push(wren);
+          return options;
+        },
         advance_guided_campaign_draft: async (command) => {
           window.saved.push(command.current_step);
           if (command.current_step === 'name') draftEntry.display_name = command.answer.display_name;
           revision += 1;
-          return { construction_revision: revision, current_step: order[order.indexOf(command.current_step) + 1],
-            answer_message_id: `answer-${revision}` };
+          sequence += 1;
+          const messageId = `answer-${revision}`;
+          answers.push({ message_id: messageId, sequence, kind: 'user',
+            content: { text: command.visible_answer, interview_value: command.answer } });
+          interviewState.answers[command.current_step] = messageId;
+          interviewState.current_step = order[order.indexOf(command.current_step) + 1];
+          return { construction_revision: revision, current_step: interviewState.current_step,
+            answer_message_id: messageId };
         },
         navigate_guided_campaign_draft: async (command) => {
           revision += 1;
+          interviewState.current_step = command.target_step;
           return { construction_revision: revision, current_step: command.target_step };
+        },
+        // The party step's Create New Player Character: a campaign-free Builder chat whose launch
+        // record names the Interview it came from.
+        start_guided_creation_subflow: async (command) => {
+          window.calls.push(['launch', command.purpose, command.provider_id, command.reasoning_effort]);
+          chats['pc-chat'] = [{ message_id: 'launch', sequence: 1, kind: 'evidence', content: {
+            kind: 'builder_launch_context', purpose: command.purpose, interview_step: 'participants',
+            launch_request: { campaign_id: 'draft-1', parent_session_id: 'draft-1-interview',
+              session_id: 'pc-chat', purpose: command.purpose } } }];
+          window.builderChats = [{ session: sessionFor('pc-chat'), display_name: 'New character · Last Cart Through' }];
+          return { status: 'independent', campaign_id: 'draft-1', parent_session_id: 'draft-1-interview',
+            child_session_id: 'pc-chat', purpose: command.purpose, current_step: 'participants',
+            construction_revision: revision };
+        },
+        // Builder's first turn runs until the test saves the character.
+        submit_session_input: (command) => {
+          window.calls.push(['submit', command.session_id, command.builder_start]);
+          return new Promise((resolve) => {
+            window.saveWren = () => {
+              chats['pc-chat'].push(
+                { message_id: 'talk', sequence: 2, kind: 'talk', content: { text: 'Wren is ready for the road.' } },
+                { message_id: 'saved', sequence: 3, kind: 'evidence', content: {
+                  tool_name: 'publish_participant_artifact', result: { success: true, status: 'published',
+                    kind: 'player_character', id: wren.id, name: 'Wren', title: 'Wren', campaign_ready: true } } });
+              window.wrenSaved = true;
+              resolve({ status: 'completed' });
+            };
+          });
+        },
+        start_guided_campaign: async (command) => {
+          window.calls.push(['start', command.player_character_id, command.companion_ids]);
+          return { campaign_id: 'draft-1', builder_session_id: 'draft-1-interview' };
+        },
+        finalize_campaign_construction: async (...args) => {
+          window.calls.push(['handoff', args[1], args[2], args[3]?.reasoning_effort]);
+          throw new Error('The scripted owner stops at the handoff');
         },
       },
     });
+    const model = document.getElementById('chat-model-choice');
+    model.innerHTML = '<option value="0">Synthetic model</option>';
+    model.value = '0';
     wireControls();
     showHome();
-  }, { catalog: catalog(), partyOptions: Object.fromEntries(['last-cart-through'].map((id) => [id, partyOptions(id)])) });
+  }, { catalog: catalog(), wren: WREN,
+    partyOptions: Object.fromEntries(['last-cart-through'].map((id) => [id, partyOptions(id)])) });
   return { page, errors };
 }
 
@@ -207,6 +286,87 @@ test('New Campaign reaches Review in five pages with SRD Lite chosen and the hea
       await page.locator('#construction-back-btn').click();
       await page.waitForFunction(() => document.getElementById('construction-progress').textContent === 'Step 3 of 5');
       assert.equal(await page.locator('#rift-archetype').inputValue(), 'starter-ranger');
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+
+const visible = (page, selector) => page.locator(selector).isVisible();
+
+test('a character made in Builder from the party step comes back chosen and previewed, and Begin asks for no second model',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    const browser = await launch();
+    try {
+      const { page, errors } = await openHome(browser);
+      await page.locator('#home-new-campaign-btn').click();
+      await page.locator('#construction-panel:not([hidden])').waitFor();
+      await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+      await next(page);
+      await page.locator('[data-plan-choice="last-cart-through"]').click();
+      await next(page);
+      assert.equal(await progress(page), 'Step 3 of 5');
+      await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
+      // The built-in characters are offered as companions too, since this adventure takes two.
+      assert.ok(await page.locator('#rift-companions input[type="checkbox"]').count() >= 12);
+      await shot(page, 'b1-party-before-builder');
+
+      // Create New Player Character asks once for the model, effort and speed.
+      await page.locator('#rift-create-player').click();
+      await page.locator('#chat-start-dialog[open]').waitFor();
+      await shot(page, 'b2-model-dialog');
+      await page.locator('#chat-start-confirm').click();
+      await page.waitForFunction(() => window.calls.some((call) => call[0] === 'submit'));
+      const launched = await page.evaluate(() => window.calls.find((call) => call[0] === 'launch'));
+      assert.deepEqual(launched, ['launch', 'player_character', 'synthetic', 'mode_default']);
+
+      // Negative: before Builder saves anything, the way back is offered but names no character.
+      const back = page.locator('#back-to-campaign-setup-btn');
+      await back.waitFor({ state: 'visible' });
+      assert.equal((await back.innerText()).trim(), 'Back to campaign setup');
+      await shot(page, 'b3-builder-working');
+
+      // Builder saves Wren; the way back now names her.
+      await page.evaluate(() => window.saveWren());
+      await page.waitForFunction(() =>
+        document.getElementById('back-to-campaign-setup-btn').textContent.includes('Wren'));
+      assert.equal((await back.innerText()).trim(), 'Back to campaign setup with Wren');
+      assert.match(await page.locator('#chronology').innerText(), /Player Character saved/i);
+      await shot(page, 'b4-builder-saved');
+
+      // Back on the party step, Wren is chosen and previewed, and listed before the built-ins.
+      await back.click();
+      await page.locator('#construction-panel:not([hidden])').waitFor();
+      await page.waitForFunction(() => document.getElementById('rift-archetype').value === 'builder-participant-wren');
+      assert.equal(await progress(page), 'Step 3 of 5');
+      assert.equal(await back.isVisible(), false, 'the Interview offers no way back to itself');
+      const options = await page.locator('#rift-archetype option').allInnerTexts();
+      assert.equal(options[1], 'Wren · Ranger · Level 1', 'the player\'s own character first, named once');
+      assert.ok(options.every((text) => !/Wren\s*[-·]\s*Wren/.test(text)));
+      assert.equal(await visible(page, '#starter-character-preview'), true);
+      assert.equal(await page.locator('#starter-character-heading').innerText(), 'Wren · Ranger · Level 1');
+      assert.equal(await page.locator('#starter-character-stats').innerText(), 'HP 11 · AC 14 · Speed 35 ft');
+      assert.equal(await visible(page, '#starter-edit-copy'), false, 'only the built-ins offer Edit a copy');
+      assert.match(await page.locator('#construction-status').innerText(), /Wren is in your party/);
+      // Kest Wren's companion form stays available; choose two companions.
+      const companions = page.locator('#rift-companions input[type="checkbox"]:not([disabled])');
+      await companions.nth(0).check();
+      await companions.nth(1).check();
+      await shot(page, 'b5-party-after-builder');
+      await next(page);
+      await next(page);
+      assert.equal(await progress(page), 'Step 5 of 5');
+      assert.match(await page.locator('#construction-review').innerText(), /Player Character: Wren/);
+      await shot(page, 'b6-review');
+
+      // Ready to Begin uses the choice made for Builder: no second dialog.
+      await page.locator('#begin-construction-btn').click();
+      await page.waitForFunction(() => window.calls.some((call) => call[0] === 'handoff'));
+      assert.equal(await page.locator('#chat-start-dialog[open]').count(), 0);
+      const calls = await page.evaluate(() => window.calls.filter((call) => ['start', 'handoff'].includes(call[0])));
+      assert.equal(calls[0][1], 'builder-participant-wren');
+      assert.equal(calls[0][2].length, 2);
+      assert.deepEqual(calls[1], ['handoff', 'synthetic', 'synthetic-model', 'mode_default']);
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

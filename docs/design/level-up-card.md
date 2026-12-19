@@ -1,7 +1,7 @@
 # Level-up card (#1016)
 
-Status: built. Daniel chose a card in the story over a panel, accepted the authority split and
-approved the mockup. It targets the 0.4.2 release build, not the playtest build.
+Status: built, and carried into the 0.5.0 integration (`release-050/integration`). Daniel chose a
+card in the story over a panel, accepted the authority split and approved the mockup.
 
 ## The problem
 
@@ -19,7 +19,15 @@ those choices, so the GM runs a questionnaire.
 - It checks the multiclass gate, the ability-score budget, the subclass at class level 3, Fighting
   Styles, spell changes (`validate_srd_level_spell_changes`) and that existing grants are kept.
 - It ends with its own confirmation, a `request_choice` with "Apply level-up" and "Keep current
-  level", showing the computed HP, AC and Speed. Nothing is written until the player picks Apply.
+  level". Nothing is written until the player picks Apply. The prompt says what the level brings in
+  plain words, built from the level row's features and the new spells, for example:
+
+  ```text
+  Neri Vale reaches level 2 (Bard 2): +6 HP (15 total); Expertise, Jack of All Trades; new spell: Bane.
+  ```
+
+- Applying raises current Hit Points by the same gain as the maximum (a character at 4 of 9 who gains
+  6 goes to 10 of 15), when the character has a current HP value.
 
 It trusts the caller for the rest of the build: the list of new features, the proficiencies a
 multiclass grants, and most class resource maxima. SRD Lite holds those rules only as reference text,
@@ -58,6 +66,9 @@ So we have two ways in, with one way through.
 
 No GM tool writes into the card. The confirmation card is where the player confirms.
 
+When the player answers the confirmation, the call and its result are also added to the story of
+the session that asked, so the GM's next turn sees the level as applied without a fresh read.
+
 ## The card
 
 ### Placement
@@ -80,7 +91,7 @@ No GM tool writes into the card. The confirmation card is where the player confi
 | Open | Earned and unapplied, and nothing sent yet. | The choice sections, each marked Done or Needed. **Send to Sylvia** is disabled until every needed choice is made. |
 | Sent | The request turn exists and the level isn't applied yet. | A quiet marker, "✦ Wren's level 2 choices sent". The selections are kept in case they're needed again. |
 | Confirming | The engine's `srd-level-up` choice is pending. | The engine's existing "Choice required" card, unchanged, with Apply level-up and Keep current level. |
-| Applied | The "Level gained" result is committed. | A quiet marker, "✓ Wren reached level 2". If another level is earned, a new card opens: one level at a time. |
+| Applied | The level-up result is committed. | The result card stays in the story, titled "Level 2 reached" with a "New" row (the features and spells gained) and no HP method. If another level is earned, a new card opens: one level at a time. |
 | Kept or refused | The player picked Keep, or the engine refused the GM's call. | The card opens again with its selections. A refusal shows the Ruleset's own reason. |
 | Unavailable | Combat, no open turn, or the GM's turn is running. | The controls stay visible, and Send is disabled with the reason ("Finish combat before levelling up", from the Ruleset's precondition). |
 
@@ -196,7 +207,8 @@ with:
 > `level_up_srd_character`. If a choice the level needs is still missing, ask for only that choice, in
 > one line.
 
-The award card's "Next step" changes from "Resolve and confirm any earned level-up choices" to
+The award card's title is "Advancement earned" (`srd_advancement_card_labels.award_title`), and its
+"Next step" changes from "Resolve and confirm any earned level-up choices" to
 "Choose the new level in the level-up card below".
 
 Not changed: the starting-level preparation prompt (`model_decision_boundary.preparation`), "Ask for
@@ -235,27 +247,43 @@ emphasised), which Story Display's renderer shows as "vs AC n" beside the roll.
 
 ## Package version and rebind
 
-**SRD Lite 0.3.34.** The playtest and retest builds shipped 0.3.33, so new content under that
-version would put two different packages under one version in a player's store. The PR runs
-`cargo xtask srd-lite version 0.3.34` (which records), `inventory` and `rebind`, which rebinds
-the bundled Lite Plans and the ready campaigns, and passes `srd-lite check`. A campaign on 0.3.33
+The card first shipped in SRD Lite 0.3.34. In the 0.5.0 integration it is part of the combined
+SRD Lite rules (0.3.36, b56566a0), which later versions carry forward; the integration binds the
+bundled adventures, ready campaigns and saved sequel fixtures to each version with
+`cargo xtask srd-lite record`, `inventory`, `rebind` and `check`. A campaign on an older version
 takes the card through the bundled rules update.
+
+Two things keep that update open to saved campaigns:
+
+- **Result card labels.** The rules update refuses a version that removes a field an older card
+  had, so the level-up result card keeps `title.labels` and an empty `details` list. The title is
+  read from `context._level_up_outcome`: `apply` and `cancel` keep their older titles ("Level
+  gained", "Level-up cancelled"), and the applied level's number gives "Level 2 reached" to "Level 20
+  reached".
+- **Saved sequels.** A rebind changes each Plan's content hash, so the sequel fixtures that name a
+  source Plan are rebound with it.
+
+`cargo xtask srd-lite` parses the runtime YAML before it records and stops with the file and line of
+any error, so a quoting slip in a `value:` expression can't reach the package as an unexplained
+admission failure.
 
 ## Recordings
 
-These counts are from a grep of `crates/sylvia-compare/recordings`. The sessions part will give the
-exact list, and I'll send it to the coordinator to schedule the refresh. I won't fold it into #1011.
+The 0.5.0 recordings disposition attributes these differences to this work, per platform:
 
-- **The SRD Lite content hash:** 53 of the 101 recordings on each platform carry it. Any SRD Lite
-  change moves all 53, for the hash alone.
-- **The guide paragraph:** 19 on each platform. All 19 are already among the 53.
-- **`level_up_offers` in the display read:** only recordings that reach an earned, unapplied level.
-- **`gm_texts.json`:** unchanged.
+- **The guide paragraph:** 19 sessions.
+- **`level_up_offers` on campaign replies:** 47 sessions, empty in every recorded reply.
+- **The `Target AC` row:** 2 sessions.
+
+The SRD Lite hash and Plan rebinds reach more sessions, together with the other rules changes in the
+same versions. `gm_texts.json` is unchanged by this work.
 
 ## Tests (in the PR)
 
 - Owner scenario, **card**: earned level 2 → the app-written request → the GM's scripted
-  `level_up_srd_character` → the confirmation → Apply → level 2, with the HP gained.
+  `level_up_srd_character` → the plain-words confirmation → Apply → level 2, with the HP gained and
+  "Level 2 reached" in the story.
+- **Current HP:** a wounded character's current HP rises by the gain.
 - Owner scenario, **chat**: the same from a chat message.
 - **An ineligible choice:** the tool marks a multiclass ineligible with the Ruleset's reason, and
   the engine refuses the same choice if the GM tries it.
