@@ -8277,3 +8277,232 @@ fn a_fight_starts_with_a_carried_object_its_scene_left_out() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// Three prose replies where a GM-controlled creature's turn needs a tool call: the third mistake
+/// in a row stops the turn and asks the player whether to keep trying.
+fn three_mistakes(who: &str) -> Vec<J> {
+    ["watches", "circles", "waits"]
+        .iter()
+        .map(|verb| json!({"kind": "narration", "text": format!("{who} {verb}.")}))
+        .collect()
+}
+
+/// The GM's control when the player's message ended a GM-controlled creature's turn.
+const LEFT_TURN: &str = "SYLVIA_GM_LEFT_ACTOR_TURN";
+
+/// The bard ends her turn and the GM `before` plays some of the wolf's (`wolf_x` ft away), then
+/// can't finish it; the player then sends `then`. The GM's turn ends are counted in the saved
+/// campaign, and must be `turn_ends`.
+fn stuck_wolf_turn(id: &str, wolf_x: f64, before: Vec<J>, then: J, turn_ends: i64) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [wolf_x, 0.0, 0.0], "beast")])]}),
+        ),
+        tool("take_dodge_action", json!({"actor": "neri"})),
+        tool("end_combat_turn", json!({})),
+    ];
+    replies.extend(before);
+    replies.extend(three_mistakes("The wolf"));
+    let scenario = json!({
+        "id": id, "description": "The GM can't finish the wolf's turn, and the player stops it there.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [
+            {"kind": "gm_turn", "message": "I dodge and wait for the wolf.", "replies": replies, "fails": true,
+             "expect": [{"subject": "control", "path": ["actor_id"], "equals": "wolf-1"},
+                        {"subject": "control", "path": ["owner"], "equals": "gm"}]},
+            then
+        ]
+    });
+    play_then(scenario, |directory| {
+        passes_startup_check(directory);
+        let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+        let ended: i64 = connection
+            .query_row(
+                "SELECT count(*) FROM actions WHERE tool_name = 'end_combat_turn' AND status = 'committed'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(ended, turn_ends, "the committed turn ends");
+    })
+}
+
+/// The model makes three mistakes in a row on the wolf's turn, and the player stops there and
+/// sends their next message ("Stop here", or "Discard and send"). Sylvia ends the wolf's turn
+/// through SRD Lite's turn end, with no model call: the wolf does nothing more. The player's turn
+/// comes back, and the GM answers knowing the wolf's turn ended. Before this, every later GM turn
+/// was still asked to play the wolf, so the game could not go on.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_wolf_turn_the_player_stops_ends_when_they_send() {
+    let answer = json!({"kind": "narration", "text": "The wolf hangs back. Neri, it's your move.",
+                        "expect_request": {"contains": [LEFT_TURN, "Wolf takes no new action"],
+                                           "decision_owner": "player"}});
+    let result = stuck_wolf_turn(
+        "left-wolf-turn",
+        30.0,
+        vec![],
+        json!({"kind": "gm_turn", "message": "I keep my guard up.", "redirect": true, "discard": true,
+               "replies": [answer],
+               "expect": [{"subject": "control", "path": ["actor_id"], "equals": "neri"},
+                          {"subject": "control", "path": ["owner"], "equals": "player"}]}),
+        2,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf moved away from the bard, who could make an Opportunity Attack, so its movement is
+/// saved until that Reaction is settled, and SRD Lite refuses to end its turn first. When the
+/// player stops there, the turn stays as it was: the GM is asked to play the wolf's turn again, as
+/// before, and isn't told it ended.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_wolf_turn_the_rules_cannot_end_yet_stays_with_the_gm() {
+    let mut again = three_mistakes("The wolf");
+    // The turn end is offered, so Sylvia asked for it and SRD Lite refused it.
+    again[0]["expect_request"] =
+        json!({"omits": [LEFT_TURN], "decision_owner": "gm", "available_tools": ["end_combat_turn"]});
+    let result = stuck_wolf_turn(
+        "left-wolf-turn-refused",
+        5.0,
+        vec![hostile("neri", "wolf-1"), wolf_moves_to(40.0)],
+        json!({"kind": "gm_turn", "message": "I keep my guard up.", "redirect": true, "discard": true,
+               "replies": again, "fails": true,
+               "expect": [{"subject": "control", "path": ["actor_id"], "equals": "wolf-1"}]}),
+        1,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A GM-controlled companion's turn ends the same way: Bram fights the wolf, the model can't
+/// finish his turn, and the player stops there. The wolf's turn follows.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_companion_turn_the_player_stops_ends_when_they_send() {
+    let (participants, entities) = bard_and_fighter();
+    let mut replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    replies.extend(three_mistakes("Bram"));
+    let mut fight_ends = ends_the_fight();
+    fight_ends["expect_request"] =
+        json!({"contains": [LEFT_TURN, "takes no new action"], "decision_owner": "gm"});
+    let result = play_then(
+        json!({
+            "id": "left-companion-turn", "description": "The GM can't finish Bram's turn.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": entities}],
+            "participants": participants,
+            "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+            "steps": [
+                {"kind": "gm_turn", "message": "Bram, hold the line!", "replies": replies, "fails": true,
+                 "expect": [{"subject": "control", "path": ["actor_id"], "equals": "bram"},
+                            {"subject": "control", "path": ["owner"], "equals": "gm"}]},
+                {"kind": "gm_turn", "message": "We let it go.", "redirect": true, "discard": true,
+                 "replies": [fight_ends, {"kind": "narration", "text": "The wolf slinks off."}],
+                 "expect": [{"subject": "control", "path": [], "equals": null}]}
+            ]
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+            let ended: Vec<String> = connection
+                .prepare("SELECT status FROM actions WHERE tool_name = 'end_combat_turn'")
+                .unwrap()
+                .query_map([], |row| row.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect();
+            assert_eq!(ended, ["committed"], "Sylvia ended Bram's turn once");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// On the player's own turn in a fight, leaving a failed response ends nobody's turn: it is still
+/// the bard's turn, and the GM isn't told a turn ended.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn leaving_a_failed_response_on_the_players_turn_ends_no_turn() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+        ),
+        json!({"kind": "fail"}),
+    ];
+    let answer = json!({"kind": "narration", "text": "The wolf eyes you from across the clearing.",
+                        "expect_request": {"omits": [LEFT_TURN]}});
+    let result = play(json!({
+        "id": "left-player-turn", "description": "The response fails on the bard's own turn.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [
+            {"kind": "gm_turn", "message": "A wolf! I get ready.", "replies": replies, "fails": true,
+             "expect": [{"subject": "control", "path": ["actor_id"], "equals": "neri"}]},
+            {"kind": "gm_turn", "message": "I size it up.", "redirect": true, "discard": true,
+             "replies": [answer],
+             "expect": [{"subject": "control", "path": ["actor_id"], "equals": "neri"},
+                        {"subject": "control", "path": ["owner"], "equals": "player"}]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Outside a fight, leaving a failed response ends no turn, and the GM isn't told one ended.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn leaving_a_failed_response_outside_a_fight_ends_no_turn() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let answer = json!({"kind": "narration", "text": "The road runs on toward the city.",
+                        "expect_request": {"omits": [LEFT_TURN]}});
+    let result = play_then(
+        json!({
+            "id": "left-outside-fight", "description": "A response fails outside a fight.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+            "participants": [bard],
+            "rolls": [],
+            "steps": [
+                {"kind": "gm_turn", "message": "We set out.", "replies": [{"kind": "fail"}], "fails": true,
+                 "expect": []},
+                {"kind": "gm_turn", "message": "We keep going.", "redirect": true, "discard": true,
+                 "replies": [answer], "expect": [{"subject": "control", "path": [], "equals": null}]}
+            ]
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+            let actions: i64 =
+                connection.query_row("SELECT count(*) FROM actions", [], |row| row.get(0)).unwrap();
+            assert_eq!(actions, 0, "nothing ran");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
