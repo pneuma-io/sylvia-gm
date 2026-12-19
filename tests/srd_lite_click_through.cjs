@@ -62,13 +62,15 @@ const body = (id, label, position) => ({
   },
 });
 /** The GM's setup for a fight: the wolf `distance` ft east of the hero, the hero first; with `behind`,
- * the Briar Wolf stands that far east of the hero too, outside the initiative order. */
+ * the Briar Wolf stands that far east of the hero too, outside the initiative order; with
+ * `wolfFirst`, the wolf's initiative is the highest the rules allow, so it goes first. */
 const fightMarkers = (
   /** @type {{id: string, name: string}} */ hero,
   /** @type {number} */ distance,
   /** @type {number | undefined} */ behind = undefined,
+  wolfFirst = false,
 ) =>
-  `[call:prepare_srd_creature ${JSON.stringify(wolf)}] ${
+  `[call:prepare_srd_creature ${JSON.stringify(wolfFirst ? { ...wolf, initiative_modifier: 20 } : wolf)}] ${
     behind === undefined ? '' : `[call:prepare_srd_creature ${JSON.stringify(briar)}] `
   }[call:start_combat_encounter_entities ${JSON.stringify({
     first_actor: hero.id,
@@ -167,7 +169,10 @@ async function heroTurn(page, hero) {
     const state = await combat(page, hero.campaign);
     assert.ok(state?.encounter_active, 'the fight is on');
     if ((state.current_actor || state.active_actor) === hero.id) return state;
-    await gm(page, endWolfTurn);
+    // Initiative is rolled, so the wolf sometimes goes first. The stand-in GM has no call for its
+    // turn, so that turn stops and waits: Stop here, then a message with no call of its own, ends it.
+    const waiting = await page.locator('[data-action="leave-interrupted-turn"]').count();
+    await gm(page, waiting ? 'The wolf hangs back.' : endWolfTurn);
   }
   assert.fail(`${hero.name} never got the turn`);
 }
@@ -589,7 +594,8 @@ test('click-through basic play: a caster and a martial character each play a who
     const sleeper = { ...SLEEPER, wolfDistance: 20 };
     await openCampaign(page, sleeper);
     await characterPanelShows(page, sleeper);
-    await gm(page, `Two wolves come up the road. ${fightMarkers(sleeper, sleeper.wolfDistance, 23)}`);
+    // Here the wolf goes first: its turn stops, and the hero's turn comes after Stop here and a message.
+    await gm(page, `Two wolves come up the road. ${fightMarkers(sleeper, sleeper.wolfDistance, 23, true)}`);
     await heroTurn(page, sleeper);
     const sleep = await castAtWolf(page, sleeper, 'sleep', 'Sleep');
     assert.match(sleep, /Grey Wolf/, 'Sleep reaches the wolf it was aimed at');
