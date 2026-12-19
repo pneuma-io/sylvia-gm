@@ -893,6 +893,8 @@
   // Why no panel action can be taken now, whatever it is, or '' when the page allows actions.
   function panelGateReason() {
     if (!state.activeSessionId) return 'Open the campaign’s play chat to act.';
+    const unfinished = unfinishedCreatureTurnReason();
+    if (unfinished) return unfinished;
     if (state.panelCommitPending || panelIntentPending()) return 'Sending your last action…';
     if (pendingPanelCommand()) return 'An earlier action is still being confirmed. Retry or dismiss it first.';
     if (selectedSessionIsWorking()) return 'Sylvia is responding. Actions return when the reply ends.';
@@ -2193,6 +2195,26 @@
       encounter?.entities?.[id]?.name ||
       null;
     return { id, name };
+  }
+  // The GM-controlled creature whose turn it is in a fight (an enemy or a companion), or null.
+  function gmCreatureTurn() {
+    const holder = mapTurnHolder();
+    return holder && !playerControlsActor(holder.id) ? { id: holder.id, name: holder.name || 'this creature' } : null;
+  }
+  /**
+   * While Sylvia couldn't finish a GM-controlled creature's turn and the Story waits on the
+   * player's choice, what the panel controls say instead of a send in progress; '' otherwise.
+   */
+  function unfinishedCreatureTurnReason() {
+    const turn = gmCreatureTurn();
+    const activity = selectedActivity();
+    if (!turn || !activity?.retryBasis?.interruption_id || selectedSessionIsWorking()) return '';
+    const lead = `The GM didn’t finish ${turn.name}’s turn.`;
+    const choice = activity.interruptChoice;
+    if (choice?.kind === 'left') return `${lead} It ends when you send your next message.`;
+    if (choice?.kind === 'held') return `${lead} Use Retry or End its turn and send in the Story.`;
+    if (activity.retryBasis.needs_player) return `${lead} Use Keep trying or Stop here in the Story.`;
+    return `${lead} Use Manual Retry in the Story.`;
   }
   // Why the player has no acting character: another creature's turn, or no choice made yet.
   /** @param {boolean} mapActor */
@@ -3533,6 +3555,7 @@
   // ---- Public API ----
   window.SylviaGamePanels = {
     ACTION_QUEUE_PANEL_ID,
+    gmCreatureTurn,
     actionBindsActor,
     noActorReason,
     actionReadinessMarkup,

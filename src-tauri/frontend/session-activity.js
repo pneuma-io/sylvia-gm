@@ -7,6 +7,7 @@
  * @property {string} [failed_attempt_id]
  * @property {string | null} [resolving_retry_id]
  * @property {boolean} [can_redirect]
+ * @property {boolean} [needs_player] the model's mistakes ended the turn and the player chooses: keep trying or stop
  */
 /**
  * The player's answer to an interrupted turn: a message held until they choose, or the turn they left.
