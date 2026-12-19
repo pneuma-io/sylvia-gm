@@ -69,7 +69,7 @@
   }
   /**
    * The places of refused character checks that a later check of the same kind passed: the
-   * Builder has fixed what they asked for, so the chat no longer shows them.
+   * Builder has fixed what they asked for, so the chat hides them.
    * @param {Array<ToolContent | null | undefined>} contents
    * @returns {Set<number>}
    */
