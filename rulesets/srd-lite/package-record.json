@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "34600b923fcd20eacb3047e69e1258d455e2b8fc9b6931a122c870859fe528c5",
+  "content_sha256": "a395402161c7e6f5641a479e41cc2a80dc554fd260da9b76847633410856b355",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -107,9 +107,9 @@
       "sha256": "b187be2db7ca92e9197cc49765132be100e7f03f8ee3f0d57b1b00ba69ddced1"
     },
     {
-      "bytes": 12233,
+      "bytes": 12277,
       "path": "content/content-declarations.json",
-      "sha256": "960b8b54c2dcfac5a204e93dcd900d00394a8f1f1c704e7d3fab0180b8b94082"
+      "sha256": "64d3922d4ee65efccfb7e19407accead19915611bca08929dce03492f50688b2"
     },
     {
       "bytes": 122286,
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14955782,
+      "bytes": 14968006,
       "path": "runtime/ruleset.yaml",
-      "sha256": "e01abd1cc1d228acf188ebc02807fb1fe2fbaacc46862202698a925c0562e78d"
+      "sha256": "af41c25ec56086178cca07c1f4108af0f9bed35e2d8f0a44b23daf896ce8919e"
     },
     {
       "bytes": 59661,
@@ -45819,6 +45819,7 @@
             "x-sylvia-gm-reference": "entity"
           },
           "ally_state": {
+            "description": "The ally whose next attack against the target gains Advantage. Leave it out to give Advantage to the next attack roll against the target.",
             "type": "string",
             "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
@@ -45857,7 +45858,6 @@
         "required": [
           "actor",
           "actor_state",
-          "ally_state",
           "target_state",
           "target_distance"
         ],
