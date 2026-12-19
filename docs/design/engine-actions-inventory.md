@@ -23,14 +23,14 @@ Inputs the host fills are counted, not listed.
 
 ## Summary
 
-191 public tools. Model-visible inputs, each spell's own inputs included:
+193 public tools. Model-visible inputs, each spell's own inputs included:
 
 | After | Inputs |
 |---|---|
-| theatre of the mind only | 292 |
+| theatre of the mind only | 293 |
 | derived when saved | 16 |
-| always (caller) | 2434 |
-| always (GM rules) | 944 |
+| always (caller) | 2438 |
+| always (GM rules) | 945 |
 
 ## Tools
 
@@ -1605,7 +1605,7 @@ Inputs the host fills are counted, not listed.
 | Input | Today | After | Why |
 |---|---|---|---|
 | `actor` | required | always (caller) | C2 |
-| `ally_state` | required | always (caller) | C2 |
+| `ally_state` | optional | always (caller) | C2 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `target_distance` | required | theatre of the mind only | S2 |
 | `target_state` | required | always (caller) | C2 |
@@ -2968,6 +2968,16 @@ Inputs the host fills are counted, not listed.
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `steed_state` | required | always (caller) | C2 |
 
+### `take_srd_party_rest`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `kind` | required | always (caller) | C1 |
+| `known_spell_effect` | optional | always (GM rules) | A3 |
+| `members` | required | always (caller) | C1 |
+
+1 more filled by the host and never shown to the model.
+
 ### `take_srd_short_rest_hit_die`
 
 | Input | Today | After | Why |
@@ -3093,6 +3103,16 @@ Inputs the host fills are counted, not listed.
 | `breath_include_origin` | optional | always (caller) | C1 |
 | `breather_state` | required | always (caller) | C2 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
+
+1 more filled by the host and never shown to the model.
+
+### `use_srd_healers_kit`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `actor` | required | always (caller) | C2 |
+| `target_distance` | optional | theatre of the mind only | S2 |
+| `target_state` | required | always (caller) | C2 |
 
 1 more filled by the host and never shown to the model.
 

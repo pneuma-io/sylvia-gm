@@ -355938,6 +355938,9 @@ tools:
           - set:
               field: _rc_holder_selected
               value: false
+          - set:
+              field: _rc_holder_row
+              value: null
           - condition: _rc_record.body.metadata.carried_by != null
             on_true:
             - set:
@@ -355966,10 +355969,30 @@ tools:
                 - set:
                     field: _rc_holder_selected
                     value: true
-          - require:
-              condition: _rc_record.body.active != true or _rc_holder_selected != true or _rc_body !=
-                null
-              error: Include the actual retained object carried or worn by this arena's holder.
+                - set:
+                    field: _rc_holder_row
+                    value: _rc_row
+          - condition: _rc_body == null and _rc_record.body.active == true and _rc_holder_selected ==
+              true
+            on_true:
+            - set:
+                field: _rc_carried_spatial
+                value:
+                  plane: _rc_holder_row.metadata.plane
+                  lighting: _rc_holder_row.metadata.lighting
+            - set:
+                field: _rc_carried_patch
+                value:
+                  map_id: _rc_holder_row.map_id
+                  position: _rc_holder_row.position
+                  facing: _rc_holder_row.facing
+                  metadata: merge(_rc_record.body.metadata, _rc_carried_spatial)
+            - set:
+                field: _rc_body
+                value: merge(_rc_record.body, _rc_carried_patch)
+            - list_push:
+                list: _rc_rows
+                value: _rc_body
           - condition: _rc_body != null
             on_true:
             - require:
