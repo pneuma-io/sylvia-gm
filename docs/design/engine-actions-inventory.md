@@ -23,13 +23,13 @@ Inputs the host fills are counted, not listed.
 
 ## Summary
 
-191 public tools. Model-visible inputs, each spell's own inputs included:
+192 public tools. Model-visible inputs, each spell's own inputs included:
 
 | After | Inputs |
 |---|---|
 | theatre of the mind only | 292 |
 | derived when saved | 16 |
-| always (caller) | 2434 |
+| always (caller) | 2438 |
 | always (GM rules) | 944 |
 
 ## Tools
@@ -1658,6 +1658,7 @@ Inputs the host fills are counted, not listed.
 | `character_state` | required | always (caller) | C2 |
 | `choices_summary` | required | always (caller) | C1 |
 | `class_id` | required | always (caller) | C1 |
+| `expertise` | optional | always (caller) | C1 |
 | `hp_method` | required | always (caller) | C1 |
 
 ### `mount_srd_otherworldly_steed`
@@ -1998,6 +1999,14 @@ Inputs the host fills are counted, not listed.
 | `material` | required | always (caller) | C1 |
 
 1 more filled by the host and never shown to the model.
+
+### `record_srd_expertise`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `character` | required | always (caller) | C2 |
+| `character_state` | required | always (caller) | C2 |
+| `skills` | required | always (caller) | C1 |
 
 ### `record_srd_find_path_location`
 
