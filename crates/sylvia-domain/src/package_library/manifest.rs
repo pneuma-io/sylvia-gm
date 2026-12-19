@@ -797,8 +797,12 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
                 }
             }
             if !invalid && distinct(&values).len() != bindings.len() {
-                let actor_exception = renderer == Renderer::CoordinateMap
-                    && action.get("actor_reference").and_then(Json::as_str).is_some_and(|r| !r.is_empty())
+                // Only the acting character may fill several parameters (a tool that reads both the
+                // character and its state): on a map that names its actor, and on a Character panel.
+                let names_actor =
+                    action.get("actor_reference").and_then(Json::as_str).is_some_and(|r| !r.is_empty());
+                let actor_exception = (renderer == Renderer::UnitList
+                    || (renderer == Renderer::CoordinateMap && names_actor))
                     && values.iter().all(|source| {
                         source.as_str() == Some("actor")
                             || values.iter().filter(|other| *other == source).count() == 1
@@ -1294,6 +1298,21 @@ mod tests {
         assert!(!admitted(&with_action(
             json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {}})
         )));
+    }
+
+    /// A Character panel action may give its character to several parameters; no other source
+    /// may repeat there, and a party panel still binds the actor once.
+    #[test]
+    fn a_character_panel_may_bind_its_actor_twice() {
+        let twice = json!({"id": "wind", "label": "Second Wind", "intent": "use_srd_second_wind", "params": {},
+                           "bindings": {"actor": "actor", "actor_state": "actor"}});
+        assert!(admitted(&with_action(twice.clone())));
+        let mut party = with_action(twice);
+        party["renderer"] = json!("party");
+        assert!(!admitted(&party));
+        let members = json!({"id": "rest", "label": "Rest", "intent": "use_srd_second_wind", "params": {},
+                             "bindings": {"a": "party", "b": "party"}});
+        assert!(!admitted(&with_action(members)));
     }
 
     /// A surface may declare up to 24 actions.

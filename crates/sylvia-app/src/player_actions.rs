@@ -605,7 +605,10 @@ pub fn validate_player_control(
 }
 
 /// The chosen visible party member bound to the Ruleset's declared actor parameter, and every
-/// visible party member bound to a `party` parameter.
+/// visible party member bound to a `party` parameter. `allow_entity_ids` marks a Character panel
+/// (`unit_list`): it may also choose a projected entity, and it may give the chosen character to
+/// several parameters (a tool that reads both the character and its state), as an inventory
+/// action may. A party panel binds the chosen member to one parameter.
 pub fn resolve_party_action_parameters(
     action: &JsonMap,
     selection: &Json,
@@ -620,8 +623,9 @@ pub fn resolve_party_action_parameters(
     };
     bindings.values().try_for_each(hashable)?;
     let party_bound = bindings.values().filter(|value| *value == "party").count();
+    let actor_bound = bindings.len() - party_bound;
     if bindings.is_empty()
-        || bindings.len() - party_bound > 1
+        || (actor_bound > 1 && !allow_entity_ids)
         || bindings.values().any(|value| value != "actor" && value != "party")
     {
         return Err(invalid());
