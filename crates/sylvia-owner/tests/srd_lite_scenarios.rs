@@ -3069,6 +3069,7 @@ impl NeriCast {
         let class = match spell {
             "eldritch_blast" | "hex" => ("warlock", 1, "charisma"),
             "hunters_mark" => ("ranger", 1, "wisdom"),
+            "true_strike" => ("sorcerer", 1, "charisma"),
             "shillelagh" => ("druid", 1, "wisdom"),
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
@@ -3346,6 +3347,46 @@ fn map_hex_curses_the_chosen_creature() {
 fn map_hunters_mark_marks_the_chosen_creature() {
     NeriCast::new("hunters_mark", "cast-spell", "spell_slot_1", json!({"target":"wolf-1"}))
         .passes("map-cast-hunters-mark", json!([marks_the_wolf("srd_cast:1")]));
+}
+
+/// With nothing recorded about her hands or materials, True Strike swings the dagger in her
+/// main hand, and the dagger is its material.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_true_strike_swings_the_dagger_in_her_hand() {
+    NeriCast::new("true_strike", "cast-spell", "cantrip", json!({"target":"wolf-1"}))
+        .wolf_at(5.0)
+        .dice([rolled(20, &[15]), rolled(4, &[3])].concat())
+        .passes("map-cast-true-strike", json!([]));
+}
+
+/// Her saved held items say the dagger is put away; that record wins over her weapon set,
+/// so True Strike has nothing in hand to attack with.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_true_strike_follows_her_recorded_empty_hands() {
+    NeriCast::new("true_strike", "cast-spell", "cantrip", json!({"target":"wolf-1"}))
+        .wolf_at(5.0)
+        .edit(|neri| neri["held_items"] = json!([]))
+        .is_refused_by_the_rules("map-refuse-true-strike-sheathed");
+}
+
+/// A bard isn't proficient with a greataxe, so True Strike can't use it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn map_true_strike_refuses_a_weapon_she_is_not_proficient_with() {
+    NeriCast::new("true_strike", "cast-spell", "cantrip", json!({"target":"wolf-1"}))
+        .wolf_at(5.0)
+        .edit(holds_a_greataxe)
+        .is_refused_by_the_rules("map-refuse-true-strike-greataxe");
+}
+
+/// Neri holds a greataxe in both hands in place of her dagger.
+fn holds_a_greataxe(neri: &mut J) {
+    neri["weapon_sets"]["melee"]["main_hand"] = json!("greataxe");
+    neri["weapon_sets"]["melee"]["off_hand"] = json!("greataxe");
+    neri["inventory"].as_array_mut().unwrap().push(json!("greataxe"));
+    neri["inventory_quantities"]["greataxe"] = json!(1);
 }
 
 #[test]
@@ -7792,6 +7833,53 @@ fn sheet_action(action: &str, actor: &str) -> J {
     json!({"kind": "player_action",
            "source": {"kind": "panel", "surface_id": "dnd-character", "action_id": action},
            "selection": {"actor": actor}, "confirm": true})
+}
+
+/// The Cartographer's Wake's rogue Pip takes Cunning Action from the Character panel: Dash
+/// doubles her movement for the turn and spends her Bonus Action, so the panel then refuses
+/// Disengage before it runs.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_players_rogue_takes_cunning_action_from_the_character_panel() {
+    let (rogue, rogue_state) = pip();
+    let mut dash = sheet_action("cunning-dash", "pip");
+    dash["expect"] = json!([
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "state", "path": [COMBAT, "movement_remaining"], "equals": 60},
+        {"subject": "state", "path": [ENTITIES, "pip", "bonus_action_available"], "equals": false}]);
+    let mut disengage = sheet_action("cunning-disengage", "pip");
+    disengage["expect"] = json!([]);
+    let scenario = json!({
+        "id": "sheet-cunning-action",
+        "description": "The player's rogue takes Cunning Action from the Character panel.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"pip": rogue_state}}],
+        "participants": [rogue],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "A wolf charges Pip.",
+            "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "pip", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("pip", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                {"kind": "narration", "text": "The wolf comes on fast."}
+            ],
+            "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]
+        }, dash, disengage]
+    });
+    let result = play(scenario);
+    if !in_this_shard("sheet-cunning-action") {
+        return;
+    }
+    let steps = result["steps"].as_array().unwrap();
+    for step in &steps[..2] {
+        assert_eq!(step["status"], "passed", "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+    assert_eq!(steps[2]["failures"][0]["message"], "CommandRejected (player_action_unavailable)");
 }
 
 /// The player's fighter (Last Cart Through's level-2 Bram) starts Second Wind and Action Surge from
