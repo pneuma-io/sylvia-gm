@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "15e786bc0a872ff2f49ac1989fa2ff91d1fb823d10d76e6e85275549fcea2ce1",
+  "content_sha256": "f75867ebded17f44669659cb568c6514d6aec71898ef5bfb6fabad9def04c232",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14990921,
+      "bytes": 15002708,
       "path": "runtime/ruleset.yaml",
-      "sha256": "f67b02ced455f67339dbbae1a3ee3cbe68dc35d8b9df630753dc3b0f61757ba7"
+      "sha256": "d332923b880c180ae4e8fb6b428fad24d603b808d8aded80db0f328c73f5b6fa"
     },
     {
       "bytes": 59661,
@@ -31516,6 +31516,11 @@
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
+          "recipient_center": {
+            "description": "Combat map group casts set this. Mass Cure Wounds then centers its Sphere on the first selected creature's space instead of environment_origin.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "choice"
+          },
           "recovery_choice": {
             "type": "string",
             "x-sylvia-gm-role": "choice"
@@ -59634,6 +59639,7 @@
           "label": "Cast on selected creatures",
           "params": {
             "material_component_available": true,
+            "recipient_center": true,
             "somatic_component_available": true,
             "verbal_component_available": true
           },
@@ -59671,6 +59677,7 @@
           "intent": "cast_spell",
           "label": "Cast in a direction",
           "params": {
+            "instant_area_height": 5,
             "material_component_available": true,
             "somatic_component_available": true,
             "verbal_component_available": true
