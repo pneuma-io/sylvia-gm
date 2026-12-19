@@ -283,7 +283,17 @@ async function turnOf(
     assert.ok(combat.encounter_active, 'the fight is on');
     if ((combat.current_actor || combat.active_actor) !== id) {
       assert.ok((wolfTurns += 1) <= 6, `${id} never got the turn`);
-      await say(page, `The wolf circles. ${endTurnMarker}`);
+      // A wolf turn the GM couldn't play waits on Stop here (offered, or already chosen by `say`): the
+      // next message ends it with no call of its own, since a GM end-turn call would then end the
+      // hero's new turn. Otherwise the GM's marker ends it.
+      const waiting = await page.evaluate(
+        () =>
+          Boolean(document.querySelector('[data-action="leave-interrupted-turn"]')) ||
+          /Stopped here\. When you send your next message/.test(
+            document.getElementById('chronology')?.innerText || '',
+          ),
+      );
+      await say(page, waiting ? 'The wolf hangs back.' : `The wolf circles. ${endTurnMarker}`, true);
     } else if ((projection.player_control?.actors || []).some((/** @type {any} */ actor) => actor.id === id)) {
       // The turn is the player's to play once the GM's reply has handed it back.
       await page.waitForFunction(
