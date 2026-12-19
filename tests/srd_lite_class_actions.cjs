@@ -174,6 +174,10 @@ async function confirmAndRun(page) {
       .catch(() => false)
   )
     await dialog.locator('button[value="confirm"]').click();
+  // The queue may be a docked tab behind the Character panel: open it to run the step, then go back.
+  const queueTab = page.locator('.ruleset-panel-tab[data-workspace-panel="sylvia.action-queue"]').first();
+  const reopen = (await page.locator('[data-sequence-execute]').count()) === 0 && (await queueTab.isVisible());
+  if (reopen) await queueTab.click();
   const ready = await page
     .waitForFunction(
       () => {
@@ -186,6 +190,7 @@ async function confirmAndRun(page) {
     .then(() => true)
     .catch(() => false);
   if (ready) await page.locator('[data-sequence-execute]').click();
+  if (reopen) await page.locator('.ruleset-panel-tab[data-workspace-panel="dnd-character"]').first().click();
 }
 
 /** Opens a ready campaign in the Balanced view. @param {import('playwright').Page} page @param {string} campaignId */
