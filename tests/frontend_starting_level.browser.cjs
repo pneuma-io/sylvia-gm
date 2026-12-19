@@ -140,10 +140,12 @@ const OPENING = 'Rain beads on the ferry rail as the far bank comes out of the f
 
 // The scripted owner, with a ready campaign whose Plan starts the party at level 2.
 class StartingLevelOwner extends ScriptedOwner {
-  constructor({ refusal = null } = {}) {
+  constructor({ refusal = null, second = false } = {}) {
     super(['Greyhook']);
     this.offerOpen = false;
     this.refusal = refusal;
+    // A second player character, Wren, who also has a level to choose.
+    this.second = second;
   }
 
   async invoke(command, args = {}) {
@@ -166,6 +168,7 @@ class StartingLevelOwner extends ScriptedOwner {
           failed: new Set(),
         });
         this.offerOpen = true;
+        this.started = true;
         return {
           local_ready: true,
           campaign_id: `campaign-${id}`,
@@ -224,7 +227,11 @@ class StartingLevelOwner extends ScriptedOwner {
     }
     const result = await super.invoke(command, args);
     if (command === 'session_history_page' && args.sessionId === 'session-dm-ashfall') {
-      result.level_up_offers = this.offerOpen ? [structuredClone(OFFER)] : [];
+      const wren = { ...structuredClone(OFFER), character: 'wren', name: 'Wren' };
+      result.level_up_offers = [
+        ...(this.offerOpen ? [structuredClone(OFFER)] : []),
+        ...(this.second && this.started ? [wren] : []),
+      ];
     }
     return result;
   }
@@ -332,6 +339,31 @@ test(
       await card(page).getByRole('button', { name: 'Send to Sylvia' }).waitFor();
       assert.doesNotMatch(await ui.story.innerText(), /Level-up choices/);
       await shot(page, 'setup-refused-1920');
+    });
+  },
+);
+
+test(
+  'with two characters to level, the setup shows the first card and the other waits for play',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const owner = new StartingLevelOwner({ second: true });
+    await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+      await startReadyCampaign(page);
+      const setup = card(page);
+      await setup.waitFor();
+      const wren = page.locator('[data-level-up-card="wren"]');
+      assert.equal(await wren.count(), 0, 'one card starts the adventure');
+      await setup.getByRole('button', { name: 'Performance' }).click();
+      await setup.getByRole('button', { name: 'Persuasion' }).click();
+      await setup.getByRole('button', { name: 'Healing Word' }).click();
+      await setup.getByRole('button', { name: /^Fixed/ }).click();
+      await setup.getByRole('button', { name: 'Start the adventure' }).click();
+      await ui.story.getByText(OPENING).waitFor();
+      assert.equal(starts(owner)[0].args.levelUpChoice.character, 'neri');
+      // Wren's level is still open, now as an ordinary card in play.
+      await wren.getByRole('button', { name: 'Send to Sylvia' }).waitFor();
+      await card(page).waitFor({ state: 'detached' });
     });
   },
 );

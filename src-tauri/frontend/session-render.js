@@ -2640,7 +2640,10 @@
     });
     /** @type {string[]} */
     const atEnd = [];
-    for (const offer of list) {
+    // Before the opening, one card starts the adventure: the first open offer, which the start waits on.
+    // Any other character's offer stays and shows in play once the adventure has started.
+    const startCard = !busy && pendingCampaignStart(sessionId) ? list.find((offer) => !offer.blocked) : null;
+    for (const offer of startCard ? [startCard] : list) {
       const awardTitle = levelUpWords(offer, 'award_title');
       let sentAt = -1;
       let awardAt = -1;
