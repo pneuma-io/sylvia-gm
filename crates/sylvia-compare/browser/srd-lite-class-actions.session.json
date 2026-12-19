@@ -1,6 +1,6 @@
 {
  "name": "srd-lite-class-actions",
- "description": "tests/srd_lite_class_actions.cjs against the Rust host and owner: two ready SRD Lite campaigns, The Cartographer's Wake (a level-2 fighter, rogue and cleric) and Rift Awakening (Neri Vale, a level-1 bard, with a fighter), on a stand-in model whose call markers start fights with a wolf and end its turns. The player uses class features, the rests, Dodge, Disengage, Hide, Help, Bardic Inspiration and a Healer's Kit from the panels, and sees each one that can't be used now turned off with its reason.",
+ "description": "tests/srd_lite_class_actions.cjs against the Rust host and owner: two ready SRD Lite campaigns, Last Cart Through (the player's level-2 fighter, with a cleric companion) and Rift Awakening (the player's bard Neri Vale, with a fighter and a cleric companion), on a stand-in model whose call markers start fights with a wolf and end its turns. The player uses class features, the rests, Dodge, Disengage, Hide, Help, Bardic Inspiration and a Healer's Kit from the panels, and sees each one that can't be used now, a companion's included, turned off with its reason.",
  "webui": true,
  "standin": true,
  "steps": [
@@ -158,8 +158,8 @@
     }
    },
    "save": {
-    "wake": "/json/result/2/content_sha256",
-    "wake_id": "/json/result/2/id",
+    "cart": "/json/result/1/content_sha256",
+    "cart_id": "/json/result/1/id",
     "rift": "/json/result/3/content_sha256",
     "rift_id": "/json/result/3/id"
    }
@@ -231,10 +231,10 @@
      "id": "c36",
      "method": "start_ready_campaign",
      "params": {
-      "operation_id": "class-actions-wake",
-      "template_id": "${wake_id}",
-      "expected_content_sha256": "${wake}",
-      "display_name": "The Cartographer's Wake",
+      "operation_id": "class-actions-cart",
+      "template_id": "${cart_id}",
+      "expected_content_sha256": "${cart}",
+      "display_name": "Last Cart Through",
       "provider_id": "${provider_id}",
       "model_id": "${model_id}",
       "model_guidance_override": true
@@ -242,7 +242,7 @@
     }
    },
    "save": {
-    "wake_campaign_id": "/json/result/campaign_id"
+    "cart_campaign_id": "/json/result/campaign_id"
    },
    "timeout_s": 600
   },
@@ -256,7 +256,7 @@
     ],
     "env": {
      "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
-     "SYLVIA_TEST_WAKE_CAMPAIGN_ID": "${wake_campaign_id}",
+     "SYLVIA_TEST_CART_CAMPAIGN_ID": "${cart_campaign_id}",
      "SYLVIA_TEST_RIFT_CAMPAIGN_ID": "${rift_campaign_id}",
      "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots"
     }

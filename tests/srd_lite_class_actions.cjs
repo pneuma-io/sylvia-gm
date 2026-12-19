@@ -2,12 +2,12 @@
 // play: real rendered UI, the Rust host and owner, and a stand-in model whose call markers make the
 // GM start fights and end the wolf's turns. The browser session
 // crates/sylvia-compare/browser/srd-lite-class-actions.session.json starts two ready campaigns and
-// names them here: The Cartographer's Wake (a fighter, a rogue and a cleric) and Rift Awakening
-// (Neri Vale, a bard, with a fighter and a cleric).
+// names them here: Last Cart Through (the player's fighter, Bram Alder, with a cleric companion) and
+// Rift Awakening (the player's bard, Neri Vale, with a fighter and a cleric companion).
 //
 // Each control is clicked as a player would, and each one that can't be used now is shown off with
-// its reason in words: a used-up Second Wind, a spent Bonus Action or Action, a rest in a fight,
-// Cunning Action outside one, a Healer's Kit on a creature that isn't dying.
+// its reason in words: a used-up Second Wind, a spent Bonus Action or Action, a rest in a fight, a
+// companion's feature the player doesn't control, a Healer's Kit on a creature that isn't dying.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -15,7 +15,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
-const wakeId = process.env.SYLVIA_TEST_WAKE_CAMPAIGN_ID;
+const cartId = process.env.SYLVIA_TEST_CART_CAMPAIGN_ID;
 const riftId = process.env.SYLVIA_TEST_RIFT_CAMPAIGN_ID;
 const shots = process.env.SYLVIA_WEBUI_QA_OUTPUT;
 const WOLF = 'rift-wolf';
@@ -194,7 +194,8 @@ async function open(page, campaignId) {
   await page.locator('#home-view').waitFor({ state: 'visible' });
   await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
   await page.locator('#home-tutorial').waitFor({ state: 'hidden' });
-  await page.locator(`#home-recent [data-home-campaign-id="${campaignId}"]`).click();
+  // The latest campaign is the home page's recent card; the others are on its shelf.
+  await page.locator(`#home-view [data-home-campaign-id="${campaignId}"]`).first().click();
   await page.locator('#home-view').waitFor({ state: 'hidden' });
   await page.locator('#player-input').waitFor({ state: 'visible' });
   await page.locator('[data-view-mode="balanced"]').click();
@@ -297,7 +298,7 @@ async function launch() {
   });
 }
 
-test("a fighter's, a rogue's and a cleric's features, the rests and the standard actions", async () => {
+test("a fighter's features, the rests, the standard actions and a companion's features", async () => {
   const browser = await launch();
   try {
     const context = await browser.newContext({ viewport: { width: 1920, height: 1032 } });
@@ -305,54 +306,49 @@ test("a fighter's, a rogue's and a cleric's features, the rests and the standard
     page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await open(page, wakeId);
-    const start = await panels(page, wakeId);
+    await open(page, cartId);
+    const start = await panels(page, cartId);
     const party = charactersByClass(start);
-    const { fighter, rogue, cleric } = party;
-    assert.ok(fighter && rogue && cleric, `the party: ${JSON.stringify(party)}`);
-    const secondWind = async () => entityOf(await panels(page, wakeId), fighter).resources?.second_wind;
+    const { fighter, cleric } = party;
+    assert.ok(fighter && cleric, `the party: ${JSON.stringify(party)}`);
+    const secondWind = async () => entityOf(await panels(page, cartId), fighter).resources?.second_wind;
 
     // Second Wind from its tile, twice; then the tile is off: no uses left.
     await inspect(page, fighter);
     const uses = await secondWind();
     assert.equal(uses, 2, 'a level-2 fighter has two uses of Second Wind');
-    await shot(page, 'wake-1-fighter-sheet');
+    await shot(page, 'cart-1-fighter-sheet');
     await feature(page, 'second-wind').click();
     await confirmAndRun(page);
-    await untilPanels(page, wakeId, (p) => entityOf(p, fighter).resources?.second_wind === 1, 'Second Wind used once');
+    await untilPanels(page, cartId, (p) => entityOf(p, fighter).resources?.second_wind === 1, 'Second Wind used once');
     await settled(page);
     await feature(page, 'second-wind').click();
     await confirmAndRun(page);
-    await untilPanels(page, wakeId, (p) => entityOf(p, fighter).resources?.second_wind === 0, 'Second Wind used twice');
+    await untilPanels(page, cartId, (p) => entityOf(p, fighter).resources?.second_wind === 0, 'Second Wind used twice');
     await settled(page);
     await offWith(page, 'second-wind', /No uses left/);
     // Action Surge needs a turn in a fight.
     await offWith(page, 'action-surge', /Only in a fight/);
-    await shot(page, 'wake-2-second-wind-spent');
+    await shot(page, 'cart-2-second-wind-spent');
 
     // A Short Rest brings one use back, for the whole party in one step.
     await feature(page, 'short-rest').click();
     await confirmAndRun(page);
-    await untilPanels(page, wakeId, (p) => entityOf(p, fighter).resources?.second_wind === 1, 'the Short Rest');
+    await untilPanels(page, cartId, (p) => entityOf(p, fighter).resources?.second_wind === 1, 'the Short Rest');
     await settled(page);
     await page.getByText('Short rest', { exact: false }).first().waitFor({ state: 'visible' });
-    await shot(page, 'wake-3-short-rest');
+    await shot(page, 'cart-3-short-rest');
 
-    // The rogue's Cunning Action is a turn's Bonus Action: off outside a fight, with the reason.
-    await inspect(page, rogue);
-    await offWith(page, 'cunning-action', /Only in a fight/);
-    await shot(page, 'wake-4-rogue-cunning-action-off');
-
-    // The cleric's Channel Divinity has no rules of its own here: the tile puts the words in the message box.
+    // The cleric is the GM's companion: Channel Divinity is shown off, and says why.
     await inspect(page, cleric);
-    await feature(page, 'channel-divinity').click();
-    await composed(page, 'I use Channel Divinity.');
+    await offWith(page, 'channel-divinity', /control this character/);
+    await shot(page, 'cart-4-companion-feature-off');
 
     // A Long Rest brings both uses back.
     await inspect(page, fighter);
     await feature(page, 'long-rest').click();
     await confirmAndRun(page);
-    await untilPanels(page, wakeId, (p) => entityOf(p, fighter).resources?.second_wind === 2, 'the Long Rest');
+    await untilPanels(page, cartId, (p) => entityOf(p, fighter).resources?.second_wind === 2, 'the Long Rest');
     await settled(page);
 
     // A fight: the fighter beside the wolf.
@@ -368,9 +364,9 @@ test("a fighter's, a rogue's and a cleric's features, the rests and the standard
       }) +
       ']';
     await say(page, `The wolf bursts out of the brush. ${wolfMarker} ${fight}`);
-    await turnOf(page, wakeId, fighter);
+    await turnOf(page, cartId, fighter);
     await inspect(page, fighter);
-    await shot(page, 'wake-5-fighter-turn');
+    await shot(page, 'cart-5-fighter-turn');
 
     // No rest in a fight.
     await offWith(page, 'long-rest', /Not during a fight/);
@@ -385,7 +381,7 @@ test("a fighter's, a rogue's and a cleric's features, the rests and the standard
     await confirmAndRun(page);
     await untilPanels(
       page,
-      wakeId,
+      cartId,
       (p) => entityOf(p, fighter).resources?.second_wind === 1,
       'Second Wind in the fight',
     );
@@ -395,32 +391,32 @@ test("a fighter's, a rogue's and a cleric's features, the rests and the standard
     // Dodge spends the Action; Disengage then can't be committed, and says why.
     await mapAction(page, 'dodge', null);
     await commitMapAction(page);
-    await untilPanels(page, wakeId, (p) => combatOf(p).action_available === false, 'the Dodge');
+    await untilPanels(page, cartId, (p) => combatOf(p).action_available === false, 'the Dodge');
     await settled(page);
     await mapAction(page, 'disengage', null);
     await commitRefused(page, /action/i);
-    await shot(page, 'wake-6-action-spent');
+    await shot(page, 'cart-6-action-spent');
 
     // Action Surge gives another Action; Disengage goes through.
     await feature(page, 'action-surge').click();
     await confirmAndRun(page);
-    await untilPanels(page, wakeId, (p) => combatOf(p).action_available === true, 'the Action Surge');
+    await untilPanels(page, cartId, (p) => combatOf(p).action_available === true, 'the Action Surge');
     await settled(page);
     await mapAction(page, 'disengage', null);
     await commitMapAction(page);
-    await untilPanels(page, wakeId, (p) => combatOf(p).action_available === false, 'the Disengage');
+    await untilPanels(page, cartId, (p) => combatOf(p).action_available === false, 'the Disengage');
     await settled(page);
-    await shot(page, 'wake-7-surge-and-disengage');
+    await shot(page, 'cart-7-surge-and-disengage');
 
     // The Healer's Kit readies on the map; the wolf isn't dying, so the commit says why.
-    await turnOf(page, wakeId, fighter);
+    await turnOf(page, cartId, fighter);
     await say(page, `I end my turn. ${endTurnMarker}`);
-    await turnOf(page, wakeId, fighter);
+    await turnOf(page, cartId, fighter);
     await inspect(page, fighter);
     await feature(page, 'healers-kit').click();
     await page.locator(`.ruleset-map-panel [data-tactical-entity="${WOLF}"]`).click();
     await commitRefused(page, /dying/i);
-    await shot(page, 'wake-8-healers-kit-refused');
+    await shot(page, 'cart-8-healers-kit-refused');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
