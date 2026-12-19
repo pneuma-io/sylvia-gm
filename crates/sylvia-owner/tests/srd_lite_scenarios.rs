@@ -6476,7 +6476,8 @@ fn the_players_fighter_uses_features_from_the_character_panel() {
     second_wind["expect"] = json!([
         {"subject": "receipt", "path": ["status"], "equals": "committed"},
         {"subject": "state", "path": [ENTITIES, "bram", "resources", "second_wind"], "equals": wind - 1},
-        {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": 16}]);
+        {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": 16},
+        {"subject": "state", "path": [ENTITIES, "bram", "bonus_action_available"], "equals": false}]);
     let mut action_surge = sheet_action("action-surge", "bram");
     action_surge["expect"] = json!([
         {"subject": "receipt", "path": ["status"], "equals": "committed"},
@@ -6519,16 +6520,20 @@ fn the_players_fighter_uses_features_from_the_character_panel() {
     );
 }
 
-/// A companion is the GM's to play: the player can't start Second Wind or Action Surge for one
-/// from the Character panel, though he has a use of each; each is refused as a command before any
-/// rule runs. The same tile for the player's own bard passes the control check and reaches Second
-/// Wind's own rule (a fighter).
+/// A companion is the GM's to play: the player can't start a companion's features from the
+/// Character panel, though the companion (Last Cart Through's level-2 fighter, beside the player's
+/// bard) has a use of each. Second Wind is refused by the control check. Action Surge and Wholeness
+/// of Body need the creature's own turn in a fight, which the GM holds for a companion, so the
+/// availability check refuses them first. Each is a command refusal before any rule runs; the
+/// player's own fighter starts the same tiles in `the_players_fighter_uses_features_from_the_character_panel`.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_character_panel_refuses_a_companions_features() {
     let first_failure = |id: &str, action: &str, actor: &str| {
-        let (participants, mut entities) = bard_and_fighter();
-        entities["bram"]["resources"]["action_surge"] = json!(1);
+        let (bard, bard_state) = rift_member(0, "neri", None);
+        let (fighter, fighter_state) = ready_member("last-cart-through", 0, "bram", Some("companion"));
+        let participants = vec![bard, fighter];
+        let entities = json!({"neri": bard_state, "bram": fighter_state});
         let mut step = sheet_action(action, actor);
         step["expect"] = json!([]);
         let result = play(json!({
@@ -6550,10 +6555,10 @@ fn the_character_panel_refuses_a_companions_features() {
     }
     if in_this_shard("sheet-companion-action-surge") {
         let refused = first_failure("sheet-companion-action-surge", "action-surge", "bram");
-        assert_eq!(refused, "CommandRejected (command_rejected)");
+        assert!(refused.starts_with("CommandRejected ("), "{refused}");
     }
-    if in_this_shard("sheet-own-bard-second-wind") {
-        let ruled = first_failure("sheet-own-bard-second-wind", "second-wind", "neri");
-        assert_eq!(ruled, "RulesetPreconditionRejected (ruleset_precondition_failed)");
+    if in_this_shard("sheet-companion-wholeness") {
+        let refused = first_failure("sheet-companion-wholeness", "wholeness-of-body", "bram");
+        assert!(refused.starts_with("CommandRejected ("), "{refused}");
     }
 }

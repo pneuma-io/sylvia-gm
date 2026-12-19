@@ -134,8 +134,16 @@ async function untilPanels(
   assert.fail(`never: ${what}`);
 }
 
-/** @param {import('playwright').Page} page @param {string} text */
-async function say(page, text) {
+/**
+ * Sends the player's words; the stand-in GM acts on their call markers. Starting a fight or ending
+ * the player's turn may hand the turn to the wolf, whose move the markers can't know: `wolfMayAct`
+ * then accepts the GM's "needs the player" stop, and `turnOf` ends the wolf's turn.
+ * @param {import('playwright').Page} page @param {string} text @param {boolean} [wolfMayAct]
+ */
+async function say(page, text, wolfMayAct = false) {
+  // A turn the GM was owed and left (see wolfMayAct) offers to stop there first.
+  const stop = page.locator('button').filter({ hasText: /^Stop here$/ });
+  if (await stop.count()) await stop.first().click();
   await page.waitForFunction(() => !document.getElementById('player-input').disabled);
   await page.locator('#player-input').fill(text);
   const done = page.waitForResponse(
@@ -146,7 +154,13 @@ async function say(page, text) {
   );
   await page.locator('#send-btn').click();
   const answer = await (await done).json();
-  assert.equal(answer.ok, true, JSON.stringify(answer).slice(0, 600));
+  if (wolfMayAct && answer.error?.code === 'provider_turn_needs_player') {
+    await stop
+      .first()
+      .waitFor({ state: 'visible', timeout: 10000 })
+      .then(() => stop.first().click())
+      .catch(() => {});
+  } else assert.equal(answer.ok, true, JSON.stringify(answer).slice(0, 600));
   await settled(page);
 }
 
@@ -214,6 +228,10 @@ async function inspect(/** @type {import('playwright').Page} */ page, /** @type 
   await party.or(onMap).first().waitFor({ state: 'visible' });
   await ((await party.isVisible()) ? party : onMap).click();
   await page.locator(`.ruleset-character-panel [data-character-details="${id}"]`).waitFor({ state: 'visible' });
+  // The panels act once the GM's reply has ended.
+  await page.waitForFunction(() => !document.querySelector('[aria-description^="Sylvia is responding"]'), null, {
+    timeout: 60000,
+  });
 }
 
 /** The Character panel's button for a feature, by its action. @param {import('playwright').Page} page @param {string} id */
@@ -256,13 +274,25 @@ async function turnOf(
   /** @type {string} */ campaignId,
   /** @type {string} */ id,
 ) {
-  for (let tries = 0; tries < 6; tries += 1) {
-    const combat = combatOf(await panels(page, campaignId));
+  let wolfTurns = 0;
+  for (let tries = 0; tries < 60; tries += 1) {
+    const projection = await panels(page, campaignId);
+    const combat = combatOf(projection);
     assert.ok(combat.encounter_active, 'the fight is on');
-    if ((combat.current_actor || combat.active_actor) === id) return;
-    await say(page, `The wolf circles. ${endTurnMarker}`);
+    if ((combat.current_actor || combat.active_actor) !== id) {
+      assert.ok((wolfTurns += 1) <= 6, `${id} never got the turn`);
+      await say(page, `The wolf circles. ${endTurnMarker}`);
+    } else if ((projection.player_control?.actors || []).some((/** @type {any} */ actor) => actor.id === id)) {
+      // The turn is the player's to play once the GM's reply has handed it back.
+      await page.waitForFunction(
+        (id) => !document.querySelector(`[data-ready-actor="${id}"][aria-description^="You don"]`),
+        id,
+        { timeout: 30000 },
+      );
+      return;
+    } else await page.waitForTimeout(1000);
   }
-  assert.fail(`${id} never got the turn`);
+  assert.fail(`the player never got ${id}'s turn back`);
 }
 
 /** Readies a map action from the map's action bar and queues it, with a target when one is given. */
@@ -374,7 +404,7 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
         combat_scenes: scene([body(fighter, 'Fighter', [0, 0, 0]), body(WOLF, 'Rift Wolf', [5, 0, 0])]),
       }) +
       ']';
-    await say(page, `The wolf bursts out of the brush. ${wolfMarker} ${fight}`);
+    await say(page, `The wolf bursts out of the brush. ${wolfMarker} ${fight}`, true);
     await turnOf(page, cartId, fighter);
     await inspect(page, fighter);
     await shot(page, 'cart-5-fighter-turn');
@@ -382,6 +412,13 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
     // No rest in a fight.
     await offWith(page, 'long-rest', /Not during a fight/);
     await offWith(page, 'short-rest', /Not during a fight/);
+
+    // The Healer's Kit readies on the map; the wolf isn't dying, so the commit is off and says so
+    // in the rules check's general words (its own reason shows only when an action runs).
+    await feature(page, 'healers-kit').click();
+    await page.locator(`.ruleset-map-panel [data-tactical-entity="${WOLF}"]`).click();
+    await commitRefused(page, /prerequisites are not currently met/);
+    await shot(page, 'cart-6-healers-kit-refused');
 
     // Hide asks the GM: the words go in the message box.
     await page.locator('.ruleset-map-panel [data-say-action="hide"]').click();
@@ -397,6 +434,12 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
       'Second Wind in the fight',
     );
     await settled(page);
+    const wound = entityOf(await panels(page, cartId), fighter);
+    assert.equal(
+      wound.bonus_action_available,
+      false,
+      `Second Wind spends the Bonus Action: ${JSON.stringify({ bonus: wound.bonus_action_available, last: wound.last_bonus_action })}`,
+    );
     await offWith(page, 'second-wind', /Bonus action used/);
 
     // Dodge spends the Action; Disengage then can't be committed, and says why.
@@ -406,7 +449,7 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
     await settled(page);
     await mapAction(page, 'disengage', null);
     await commitRefused(page, /action/i);
-    await shot(page, 'cart-6-action-spent');
+    await shot(page, 'cart-7-action-spent');
 
     // Action Surge gives another Action; Disengage goes through.
     await feature(page, 'action-surge').click();
@@ -417,17 +460,8 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
     await commitMapAction(page);
     await untilPanels(page, cartId, (p) => combatOf(p).action_available === false, 'the Disengage');
     await settled(page);
-    await shot(page, 'cart-7-surge-and-disengage');
+    await shot(page, 'cart-8-surge-and-disengage');
 
-    // The Healer's Kit readies on the map; the wolf isn't dying, so the commit says why.
-    await turnOf(page, cartId, fighter);
-    await say(page, `I end my turn. ${endTurnMarker}`);
-    await turnOf(page, cartId, fighter);
-    await inspect(page, fighter);
-    await feature(page, 'healers-kit').click();
-    await page.locator(`.ruleset-map-panel [data-tactical-entity="${WOLF}"]`).click();
-    await commitRefused(page, /dying/i);
-    await shot(page, 'cart-8-healers-kit-refused');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -468,7 +502,7 @@ test("a companion's features, a bard's Bardic Inspiration on an ally, and Help a
         ]),
       }) +
       ']';
-    await say(page, `The wolf steps out of the rift. ${wolfMarker} ${fight}`);
+    await say(page, `The wolf steps out of the rift. ${wolfMarker} ${fight}`, true);
     await turnOf(page, riftId, bard);
     await inspect(page, bard);
     const before = await inspiration();
