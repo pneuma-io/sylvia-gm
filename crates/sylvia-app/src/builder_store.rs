@@ -118,6 +118,14 @@ impl SelectionOwner for BlockingStore {
             <AuthorityStore as SelectionOwner>::export_package_candidate(store, &candidate_id)
         })
     }
+
+    fn holds_published_package(&self, identity: (&str, &str, &str)) -> StoreResult<bool> {
+        let (package_id, version, sha256) =
+            (identity.0.to_owned(), identity.1.to_owned(), identity.2.to_owned());
+        self.run(move |store| {
+            AuthorityStore::holds_published_package(store, (&package_id, &version, &sha256))
+        })
+    }
 }
 
 impl PlanSnapshotOwner for BlockingStore {

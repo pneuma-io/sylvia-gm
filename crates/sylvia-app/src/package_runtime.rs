@@ -787,35 +787,63 @@ pub(crate) fn parse_runtime(
 /// second one. When that parse failed or panicked, nothing was kept, so the waiter parses for
 /// itself and gets the result it would have had without the wait.
 ///
-/// A read never waits for a background warm-up parse ([`warm_execution_parse`]): that parse runs
-/// at idle priority, and on a busy machine a read waiting for it would wait far longer than its
-/// own parse takes. When two parses of one key both finish, the first one kept stays.
+/// A background warm-up parse ([`warm_execution_parse`]) runs at idle priority. A read that
+/// needs the bytes it is parsing raises it back to normal priority and then waits for it like any
+/// parse in flight: the rest of that parse takes no longer than a whole parse of the read's own,
+/// and two parses of one runtime would compete for the CPU. A warm-up that can't be raised (an
+/// ordinary user on Linux can't undo a nice value) is never waited for: on a busy machine the
+/// read could wait far longer than its own parse takes, so it parses for itself. When two parses
+/// of one key both finish, the first one kept stays.
 fn cached_parse(
     package_id: &str,
     runtime_bytes: &(impl RuntimeBytes + ?Sized),
     authoring: bool,
 ) -> Outcome<std::sync::Arc<RuntimeTables>> {
-    cached_parse_with(package_id, runtime_bytes, authoring, false, || {
+    cached_parse_with(package_id, runtime_bytes, authoring, None, || {
         load_runtime(package_id, runtime_bytes.runtime_bytes(), authoring)
     })
 }
 
-/// [`cached_parse`] for a read (`background` false) or a warm-up (`background` true), with the
-/// parse a miss runs, which tests replace to hold a parse in flight.
+/// The priority of a background warm-up's thread, which a read that needs its parse raises.
+pub trait WarmupPriority: Send + Sync {
+    /// Raise the warm-up thread back to its normal priority, from another thread. Returns whether
+    /// it is there now.
+    fn raise(&self) -> bool;
+
+    /// Put the warm-up thread at idle priority again, from the warm-up thread itself.
+    fn lower(&self);
+}
+
+/// [`cached_parse`] for a read (`warmup` `None`) or a background warm-up (`warmup` its thread's
+/// priority, when it can be changed, or `Some(None)`), with the parse a miss runs, which tests
+/// replace to hold a parse in flight.
 fn cached_parse_with(
     package_id: &str,
     runtime_bytes: &(impl RuntimeBytes + ?Sized),
     authoring: bool,
-    background: bool,
+    warmup: Option<Option<std::sync::Arc<dyn WarmupPriority>>>,
     load: impl FnOnce() -> Outcome<RuntimeTables>,
 ) -> Outcome<std::sync::Arc<RuntimeTables>> {
     use std::sync::{Arc, PoisonError};
+    let background = warmup.is_some();
+    let raise = warmup.flatten();
     let (flights, finished) = in_flight();
     let id = loop {
         if let Some(runtime) = kept_parse(package_id, runtime_bytes, authoring) {
             return Ok(runtime);
         }
-        let parsing = flights.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut parsing = flights.lock().unwrap_or_else(PoisonError::into_inner);
+        if !background {
+            // Raised under the lock, so the warm-up's thread is still inside this parse.
+            for flight in parsing.iter_mut() {
+                if flight.background
+                    && flight.covers(package_id, runtime_bytes, authoring)
+                    && flight.raise.take().is_some_and(|priority| priority.raise())
+                {
+                    flight.background = false;
+                }
+            }
+        }
         let awaited = |flight: &Flight| {
             (background || !flight.background) && flight.covers(package_id, runtime_bytes, authoring)
         };
@@ -828,7 +856,6 @@ fn cached_parse_with(
         if let Some(runtime) = kept_parse(package_id, runtime_bytes, authoring) {
             return Ok(runtime);
         }
-        let mut parsing = parsing;
         let id = FLIGHT_IDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         parsing.push(Flight {
             id,
@@ -839,6 +866,7 @@ fn cached_parse_with(
                 .unwrap_or_else(|| Arc::new(runtime_bytes.runtime_bytes().to_vec())),
             authoring,
             background,
+            raise: raise.clone(),
         });
         break id;
     };
@@ -915,13 +943,15 @@ fn kept_in(
 }
 
 /// A parse in progress: whose bytes, whether it is the authoring parse, and whether it is a
-/// background warm-up, which only another warm-up waits for.
+/// background warm-up at idle priority, which only another warm-up waits for, with what raises
+/// it until a read has tried.
 struct Flight {
     id: u64,
     package_id: String,
     bytes: std::sync::Arc<Vec<u8>>,
     authoring: bool,
     background: bool,
+    raise: Option<std::sync::Arc<dyn WarmupPriority>>,
 }
 
 impl Flight {
@@ -976,11 +1006,16 @@ impl Drop for FlightDone {
 }
 
 /// Warm the execution parse of one package runtime into the process-wide cache, so the first
-/// read that needs it finds it parsed. No read waits for it (see `cached_parse`). The result is
-/// dropped: a runtime that fails to parse fails again, with the same error, for the read that
-/// needs it.
-pub fn warm_execution_parse(package_id: &str, runtime_bytes: &std::sync::Arc<Vec<u8>>) {
-    let _ = cached_parse_with(package_id, runtime_bytes, false, true, || {
+/// read that needs it finds it parsed. A read that needs it meanwhile raises the warm-up thread
+/// through `priority` and waits for it; without `priority`, or when the raise fails, no read
+/// waits for it (see `cached_parse`). The result is dropped: a runtime that fails to parse fails
+/// again, with the same error, for the read that needs it.
+pub fn warm_execution_parse(
+    package_id: &str,
+    runtime_bytes: &std::sync::Arc<Vec<u8>>,
+    priority: Option<&std::sync::Arc<dyn WarmupPriority>>,
+) {
+    let _ = cached_parse_with(package_id, runtime_bytes, false, Some(priority.cloned()), || {
         load_runtime(package_id, runtime_bytes, false)
     });
 }
@@ -1391,12 +1426,12 @@ procedures:
         release: std::sync::mpsc::Receiver<()>,
         finish: fn(&'static str, &[u8]) -> Outcome<RuntimeTables>,
     ) -> (std::thread::JoinHandle<Outcome<Arc<RuntimeTables>>>, std::sync::mpsc::Receiver<()>) {
-        held_parse_as(false, package, bytes, release, finish)
+        held_parse_as(None, package, bytes, release, finish)
     }
 
-    /// [`held_parse`] as a read (`background` false) or a background warm-up.
+    /// [`held_parse`] as a read (`warmup` `None`) or a background warm-up.
     fn held_parse_as(
-        background: bool,
+        warmup: Option<Option<Arc<dyn WarmupPriority>>>,
         package: &'static str,
         bytes: Arc<Vec<u8>>,
         release: std::sync::mpsc::Receiver<()>,
@@ -1404,7 +1439,7 @@ procedures:
     ) -> (std::thread::JoinHandle<Outcome<Arc<RuntimeTables>>>, std::sync::mpsc::Receiver<()>) {
         let (began, began_signal) = std::sync::mpsc::channel();
         let thread = std::thread::spawn(move || {
-            cached_parse_with(package, &bytes, false, background, || {
+            cached_parse_with(package, &bytes, false, warmup, || {
                 began.send(()).unwrap();
                 release.recv().unwrap();
                 finish(package, &bytes[..])
@@ -1505,15 +1540,85 @@ procedures:
         ));
     }
 
+    /// A warm-up thread's priority that counts the raises and answers as `raised` says.
+    struct CountedPriority {
+        raises: std::sync::atomic::AtomicUsize,
+        raised: bool,
+    }
+
+    impl WarmupPriority for CountedPriority {
+        fn raise(&self) -> bool {
+            self.raises.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.raised
+        }
+
+        fn lower(&self) {}
+    }
+
+    fn counted(raised: bool) -> Arc<CountedPriority> {
+        Arc::new(CountedPriority { raises: std::sync::atomic::AtomicUsize::new(0), raised })
+    }
+
+    fn raises(priority: &CountedPriority) -> usize {
+        priority.raises.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
     #[test]
-    fn a_read_never_waits_for_a_background_warm_up() {
+    fn a_read_raises_a_warm_up_of_its_runtime_and_waits_for_it() {
+        let package = "test.cache.flight.raised";
+        let bytes = Arc::new(runtime(package, "Wave once raised."));
+        let priority = counted(true);
+        let warmup: Arc<dyn WarmupPriority> = priority.clone();
+        let (release, released) = std::sync::mpsc::channel();
+        let (warming, began) =
+            held_parse_as(Some(Some(warmup)), package, Arc::clone(&bytes), released, |package, bytes| {
+                load_runtime(package, bytes, false)
+            });
+        began.recv_timeout(NEVER).unwrap();
+        let first = waiting_parse(package, bytes.to_vec());
+        assert!(first.recv_timeout(A_MOMENT).is_err());
+        assert_eq!(raises(&priority), 1);
+        // A second read waits for the same raised parse and raises nothing more.
+        let second = waiting_parse(package, bytes.to_vec());
+        assert!(second.recv_timeout(A_MOMENT).is_err());
+        assert_eq!(raises(&priority), 1);
+        release.send(()).unwrap();
+        let warmed = warming.join().unwrap().unwrap();
+        assert!(Arc::ptr_eq(&warmed, &first.recv_timeout(NEVER).unwrap().unwrap()));
+        assert!(Arc::ptr_eq(&warmed, &second.recv_timeout(NEVER).unwrap().unwrap()));
+    }
+
+    #[test]
+    fn a_read_whose_raise_fails_parses_for_itself() {
+        let package = "test.cache.flight.unraised";
+        let bytes = Arc::new(runtime(package, "Wave left low."));
+        let priority = counted(false);
+        let warmup: Arc<dyn WarmupPriority> = priority.clone();
+        let (release, released) = std::sync::mpsc::channel();
+        let (warming, began) =
+            held_parse_as(Some(Some(warmup)), package, Arc::clone(&bytes), released, |package, bytes| {
+                load_runtime(package, bytes, false)
+            });
+        began.recv_timeout(NEVER).unwrap();
+        let read = waiting_parse(package, bytes.to_vec()).recv_timeout(NEVER).unwrap().unwrap();
+        assert_eq!(raises(&priority), 1);
+        // The next read finds the first read's parse kept, and tries no raise.
+        assert!(Arc::ptr_eq(&read, &parse_runtime(package, &bytes[..]).unwrap()));
+        assert_eq!(raises(&priority), 1);
+        release.send(()).unwrap();
+        assert!(Arc::ptr_eq(&read, &warming.join().unwrap().unwrap()));
+    }
+
+    #[test]
+    fn a_read_never_waits_for_a_warm_up_it_cannot_raise() {
         // The warm-up runs at idle priority: a read waiting for it could wait far longer than
-        // its own parse. The read parses for itself, and the warm-up, finishing later, keeps it.
+        // its own parse takes. The read parses for itself, and the warm-up, finishing later,
+        // keeps it.
         let package = "test.cache.flight.background";
         let bytes = Arc::new(runtime(package, "Wave in the background."));
         let (release, released) = std::sync::mpsc::channel();
         let (warming, began) =
-            held_parse_as(true, package, Arc::clone(&bytes), released, |package, bytes| {
+            held_parse_as(Some(None), package, Arc::clone(&bytes), released, |package, bytes| {
                 load_runtime(package, bytes, false)
             });
         began.recv_timeout(NEVER).unwrap();
@@ -1534,7 +1639,7 @@ procedures:
         let (done, warmed) = std::sync::mpsc::channel();
         let warm_bytes = Arc::clone(&bytes);
         std::thread::spawn(move || {
-            warm_execution_parse(package, &warm_bytes);
+            warm_execution_parse(package, &warm_bytes, None);
             done.send(()).unwrap();
         });
         assert!(warmed.recv_timeout(A_MOMENT).is_err());
