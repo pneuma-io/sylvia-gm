@@ -13,7 +13,12 @@
  * The player's answer to an interrupted turn: a message held until they choose, or the turn they left.
  * @typedef {null | { kind: 'held', text: string } | { kind: 'left', interruptionId: string }} InterruptChoice
  */
-/** @typedef {{ sessionId: string, campaignId: string | null, text: string, oocText: string }} QueuedSend */
+/**
+ * A message waiting to be sent; `interruptionId` names the interrupted turn whose card was already on
+ * screen when it was queued, or is null when it was queued before any interruption.
+ * @typedef {{ sessionId: string, campaignId: string | null, text: string, oocText: string,
+ *   interruptionId: string | null }} QueuedSend
+ */
 /**
  * One session's model turn. A `stopping` turn is still working: its Stop request is in flight.
  * @typedef {object} SessionActivity

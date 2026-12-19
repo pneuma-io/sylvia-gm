@@ -3427,6 +3427,50 @@ test('a GM message sent while queued actions save is sent when they finish (G23)
   await h.flush();
 });
 
+// A message queued after an interrupted turn's card was already showing, while the saved action that
+// ended in it still finishes, asks Retry or send like a message sent then. One queued before the
+// interruption comes back to the message box (the test above, for a turn that ends interrupted).
+test('a GM message queued behind a finishing saved action after its interruption showed asks Retry or send', async () => {
+  const h = harness();
+  configureGM(h);
+  h.state.bridge.player_projection = async () => [{ kind: 'retry', safe_payload: {
+    failed_attempt_id: 'failed', interruption_id: 'wolf-turn', saved_changes: true, can_redirect: false,
+    failure_category: 'provider_turn_needs_player', mistake: 'ruleset_failure',
+  } }];
+  await h.openCampaign('campaign', 'gm');
+  const activity = h.state.sessionActivities.get('gm');
+  assert.equal(activity.retryBasis?.interruption_id, 'wolf-turn');
+  // The failed narration left the activity interrupted; the saved End turn's lane still finishes.
+  activity.phase = 'interrupted';
+  const lane = { tail: Promise.resolve(), flushing: false, operations: new Map(), pending: 1 };
+  h.window.SylviaActionQueue.sequenceLanes.set(JSON.stringify(['campaign', 'gm']), lane);
+  h.node('player-input').value = 'I catch my breath.';
+  await h.submitInput('I catch my breath.');
+  assert.equal(h.calls.submissions.length, 0);
+  assert.equal(h.node('session-status-text').textContent, 'Message queued · it is sent when the queued actions finish');
+  lane.pending = 0;
+  h.window.SylviaPlayLoop.releaseQueuedSend('gm');
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 0, 'nothing is sent before the player chooses');
+  assert.deepEqual({ ...activity.interruptChoice }, { kind: 'held', text: 'I catch my breath.' });
+  assert.equal(h.node('session-status-text').textContent, 'Retry the interrupted turn, or discard it and send your message.');
+  assert.match(h.node('chronology').dataset.chronologyHtml, /data-action="discard-and-send"/);
+  assert.equal(h.node('player-input').value, '', 'the message is not handed back');
+  // A message queued before any interruption still comes back after one.
+  activity.interruptChoice = null;
+  lane.pending = 1;
+  activity.retryBasis = null;
+  h.node('player-input').value = 'Then I rest';
+  await h.submitInput('Then I rest');
+  activity.retryBasis = { interruption_id: 'wolf-turn', can_redirect: false };
+  lane.pending = 0;
+  h.window.SylviaPlayLoop.releaseQueuedSend('gm');
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 0);
+  assert.equal(h.node('player-input').value, 'Then I rest');
+  assert.equal(h.node('session-status-text').textContent, 'Your queued message is back in the message box');
+});
+
 // The read gate keeps only the newest projection read: a read that started earlier and resolves
 // after a newer one never replaces the newer page, so the idle polls after it redraw the newer one.
 test('an older projection read resolving last does not replace the newer page', async () => {
@@ -3942,6 +3986,9 @@ test('on a GM-controlled creature’s turn the failed-turn choices say that leav
   assert.match(html, /struggling with Grey Wolf’s turn/);
   assert.match(html, /If you stop, Grey Wolf takes no new action and its turn ends when you send your next message\./);
   assert.match(html, /data-action="leave-interrupted-turn"[^>]*>Stop here/);
+  assert.equal(gate(), 'The GM didn’t finish Grey Wolf’s turn. Use Keep trying or Stop here in the Story.');
+  // A Stop here chosen on an earlier interruption does not speak for this one.
+  h.state.sessionActivities.get('gm').interruptChoice = { kind: 'left', interruptionId: 'earlier-wolf-turn' };
   assert.equal(gate(), 'The GM didn’t finish Grey Wolf’s turn. Use Keep trying or Stop here in the Story.');
   // Stop here: the card and the controls say the next message ends the wolf's turn.
   h.state.sessionActivities.get('gm').interruptChoice = { kind: 'left', interruptionId: 'wolf-turn' };

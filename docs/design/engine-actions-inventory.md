@@ -4,7 +4,7 @@
 > `rulesets/srd-lite/package-record.json`. Don't edit it by hand: change an annotation and
 > run the command. `cargo xtask srd-lite check` fails when this file is stale.
 
-Every input the Game Master can give each public SRD Lite 0.3.40 tool, and where its value comes
+Every input the Game Master can give each public SRD Lite 0.3.41 tool, and where its value comes
 from ([Engine actions](engine-actions.md)).
 
 ## How to read it
@@ -23,14 +23,14 @@ Inputs the host fills are counted, not listed.
 
 ## Summary
 
-191 public tools. Model-visible inputs, each spell's own inputs included:
+194 public tools. Model-visible inputs, each spell's own inputs included:
 
 | After | Inputs |
 |---|---|
-| theatre of the mind only | 292 |
+| theatre of the mind only | 293 |
 | derived when saved | 16 |
-| always (caller) | 2430 |
-| always (GM rules) | 944 |
+| always (caller) | 2442 |
+| always (GM rules) | 945 |
 
 ## Tools
 
@@ -1505,6 +1505,7 @@ Inputs the host fills are counted, not listed.
 | `celestial_light_choices` | optional | always (caller) | C1 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `lasting_state` | optional | always (caller) | C2 |
+| `narration` | optional | always (caller) | C1 |
 | `self_restoration` | optional | always (GM rules) | A3 |
 | `witness_state_ids` | optional | always (GM rules) | A3 |
 
@@ -1604,7 +1605,7 @@ Inputs the host fills are counted, not listed.
 | Input | Today | After | Why |
 |---|---|---|---|
 | `actor` | required | always (caller) | C2 |
-| `ally_state` | required | always (caller) | C2 |
+| `ally_state` | optional | always (caller) | C2 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `target_distance` | required | theatre of the mind only | S2 |
 | `target_state` | required | always (caller) | C2 |
@@ -1657,6 +1658,7 @@ Inputs the host fills are counted, not listed.
 | `character_state` | required | always (caller) | C2 |
 | `choices_summary` | required | always (caller) | C1 |
 | `class_id` | required | always (caller) | C1 |
+| `expertise` | optional | always (caller) | C1 |
 | `hp_method` | required | always (caller) | C1 |
 
 ### `mount_srd_otherworldly_steed`
@@ -1997,6 +1999,14 @@ Inputs the host fills are counted, not listed.
 | `material` | required | always (caller) | C1 |
 
 1 more filled by the host and never shown to the model.
+
+### `record_srd_expertise`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `character` | required | always (caller) | C2 |
+| `character_state` | required | always (caller) | C2 |
+| `skills` | required | always (caller) | C1 |
 
 ### `record_srd_find_path_location`
 
@@ -2428,6 +2438,9 @@ Inputs the host fills are counted, not listed.
 | `long_range` | required | always (GM rules) | A3 |
 | `minor_elementals_damage_type` | optional | always (caller) | C1 |
 | `normal_range` | required | always (GM rules) | A3 |
+| `on_hit` | optional | always (caller) | C1 |
+| `on_kill` | optional | always (caller) | C1 |
+| `on_miss` | optional | always (caller) | C1 |
 | `target` | required | always (caller) | C2 |
 | `target_can_see_actor` | required | theatre of the mind only | S1 |
 | `target_is_charmer` | required | derived when saved | R3 |
@@ -2964,6 +2977,16 @@ Inputs the host fills are counted, not listed.
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `steed_state` | required | always (caller) | C2 |
 
+### `take_srd_party_rest`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `kind` | required | always (caller) | C1 |
+| `known_spell_effect` | optional | always (GM rules) | A3 |
+| `members` | required | always (caller) | C1 |
+
+1 more filled by the host and never shown to the model.
+
 ### `take_srd_short_rest_hit_die`
 
 | Input | Today | After | Why |
@@ -3089,6 +3112,16 @@ Inputs the host fills are counted, not listed.
 | `breath_include_origin` | optional | always (caller) | C1 |
 | `breather_state` | required | always (caller) | C2 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
+
+1 more filled by the host and never shown to the model.
+
+### `use_srd_healers_kit`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `actor` | required | always (caller) | C2 |
+| `target_distance` | optional | theatre of the mind only | S2 |
+| `target_state` | required | always (caller) | C2 |
 
 1 more filled by the host and never shown to the model.
 

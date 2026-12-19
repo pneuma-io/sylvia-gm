@@ -457,11 +457,15 @@
    */
   function queueSend(activity, text, oocText, behindActions) {
     const queued = activity.queuedSend;
+    // Queued while an interrupted turn's card is already showing (its last saved action still
+    // finishing): the player has seen that interruption, so the message is not handed back for it.
+    const seen = !activityIsWorking(activity) ? activity.retryBasis?.interruption_id || null : null;
     activity.queuedSend = {
       sessionId: activity.sessionId,
       campaignId: activity.campaignId,
       text: joinedText(queued?.text, text),
       oocText: joinedText(queued?.oocText, oocText),
+      interruptionId: queued ? queued.interruptionId : seen,
     };
     if (state.activeSessionId === activity.sessionId) {
       currentDictation()?.cancel('', { announce: false });
@@ -502,9 +506,11 @@
     });
     state.desktopDrafts?.changed();
   }
-  /** Send a session's queued message once nothing is ahead of it: after a completed turn, or after
-   * an interruption the player chose to stop at; after any other Stop or interruption it goes back
-   * to the message box for the player to decide.
+  /** Send a session's queued message once nothing is ahead of it: after a completed turn, after
+   * an interruption the player chose to stop at, or after one whose card was already showing when
+   * the message was queued (it then asks Retry or End its turn and send, as a message sent then
+   * would); after any other Stop or interruption it goes back to the message box for the player
+   * to decide.
    * @param {string} sessionId
    */
   function releaseQueuedSend(sessionId) {
@@ -516,7 +522,8 @@
     // Stop here already chose what the next message does to the interrupted turn: send it.
     const choice = activity.interruptChoice;
     const left = choice?.kind === 'left' && choice.interruptionId === activity.retryBasis?.interruption_id;
-    if (['stopped', 'interrupted'].includes(activity.phase) && !left) {
+    const seen = Boolean(queued.interruptionId) && queued.interruptionId === activity.retryBasis?.interruption_id;
+    if (['stopped', 'interrupted'].includes(activity.phase) && !left && !seen) {
       returnQueuedSend(queued);
       selectedStatus(activity, 'Your queued message is back in the message box');
       refreshActivityControls(activity);

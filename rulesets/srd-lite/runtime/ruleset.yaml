@@ -12312,6 +12312,369 @@ definition_row_schemas:
     - creature_type
     additionalProperties: false
 definitions:
+  srd_class_resource_maxima:
+  - id: rage
+    sources:
+    - class: barbarian
+      by_level:
+      - 2
+      - 2
+      - 3
+      - 3
+      - 3
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 5
+      - 5
+      - 5
+      - 5
+      - 5
+      - 6
+      - 6
+      - 6
+      - 6
+      per_level: 0
+      from_level: 1
+      ability: ''
+      subclass: ''
+  - id: bardic_inspiration
+    sources:
+    - class: bard
+      by_level:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      per_level: 0
+      from_level: 1
+      ability: charisma
+      subclass: ''
+  - id: channel_divinity
+    sources:
+    - class: cleric
+      by_level:
+      - 0
+      - 2
+      - 2
+      - 2
+      - 2
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 4
+      - 4
+      - 4
+      per_level: 0
+      from_level: 2
+      ability: ''
+      subclass: ''
+    - class: paladin
+      by_level:
+      - 0
+      - 0
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      per_level: 0
+      from_level: 3
+      ability: ''
+      subclass: ''
+  - id: wild_shape
+    sources:
+    - class: druid
+      by_level:
+      - 0
+      - 2
+      - 2
+      - 2
+      - 2
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 4
+      - 4
+      - 4
+      - 4
+      per_level: 0
+      from_level: 2
+      ability: ''
+      subclass: ''
+  - id: second_wind
+    sources:
+    - class: fighter
+      by_level:
+      - 2
+      - 2
+      - 2
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 3
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      - 4
+      per_level: 0
+      from_level: 1
+      ability: ''
+      subclass: ''
+  - id: action_surge
+    sources:
+    - class: fighter
+      by_level:
+      - 0
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 2
+      - 2
+      - 2
+      - 2
+      per_level: 0
+      from_level: 2
+      ability: ''
+      subclass: ''
+  - id: indomitable
+    sources:
+    - class: fighter
+      by_level:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 1
+      - 1
+      - 1
+      - 1
+      - 2
+      - 2
+      - 2
+      - 2
+      - 3
+      - 3
+      - 3
+      - 3
+      per_level: 0
+      from_level: 9
+      ability: ''
+      subclass: ''
+  - id: focus_point
+    sources:
+    - class: monk
+      by_level:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      per_level: 1
+      from_level: 2
+      ability: ''
+      subclass: ''
+  - id: wholeness_of_body
+    sources:
+    - class: monk
+      by_level:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      per_level: 0
+      from_level: 6
+      ability: wisdom
+      subclass: warrior_of_the_open_hand
+  - id: lay_on_hands
+    sources:
+    - class: paladin
+      by_level:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      per_level: 5
+      from_level: 1
+      ability: ''
+      subclass: ''
+  - id: sorcery_point
+    sources:
+    - class: sorcerer
+      by_level:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      per_level: 1
+      from_level: 2
+      ability: ''
+      subclass: ''
+  - id: arcane_recovery
+    sources:
+    - class: wizard
+      by_level:
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      - 1
+      per_level: 0
+      from_level: 1
+      ability: ''
+      subclass: ''
   srd_reincarnate_native_traits:
     dragonborn:
       resistance: ''
@@ -12479,6 +12842,10 @@ definitions:
     savant_request: Evocation Savant spells
     prepare_request: newly prepared
     replace_request: replace {from} with {to}
+    starting_level_kicker: Starts at level {level}
+    starting_level_prompt: Choose the starting level on the card, then start the adventure.
+    starting_level_status: '{name} starts this adventure at level {level}. Choose what they gain, then
+      start the adventure.'
   srd_advancement_classes:
   - barbarian
   - bard
@@ -37186,6 +37553,86 @@ definitions:
   - stoneskin
   - suggestion
   # Panel cast choices that need something other than one creature.
+  srd_weapon_names:
+    battleaxe: Battleaxe
+    blowgun: Blowgun
+    club: Club
+    dagger: Dagger
+    dart: Dart
+    flail: Flail
+    glaive: Glaive
+    greataxe: Greataxe
+    greatclub: Greatclub
+    greatsword: Greatsword
+    halberd: Halberd
+    hand_crossbow: Hand Crossbow
+    handaxe: Handaxe
+    heavy_crossbow: Heavy Crossbow
+    javelin: Javelin
+    lance: Lance
+    light_crossbow: Light Crossbow
+    light_hammer: Light Hammer
+    longbow: Longbow
+    longsword: Longsword
+    mace: Mace
+    maul: Maul
+    morningstar: Morningstar
+    musket: Musket
+    pike: Pike
+    pistol: Pistol
+    quarterstaff: Quarterstaff
+    rapier: Rapier
+    scimitar: Scimitar
+    shortbow: Shortbow
+    shortsword: Shortsword
+    sickle: Sickle
+    sling: Sling
+    spear: Spear
+    trident: Trident
+    war_pick: War Pick
+    warhammer: Warhammer
+    whip: Whip
+  srd_weapon_cost_cp:
+    battleaxe: 1000
+    blowgun: 1000
+    club: 10
+    dagger: 200
+    dart: 5
+    flail: 1000
+    glaive: 2000
+    greataxe: 3000
+    greatclub: 20
+    greatsword: 5000
+    halberd: 2000
+    hand_crossbow: 7500
+    handaxe: 500
+    heavy_crossbow: 5000
+    javelin: 50
+    lance: 1000
+    light_crossbow: 2500
+    light_hammer: 200
+    longbow: 5000
+    longsword: 1500
+    mace: 500
+    maul: 1000
+    morningstar: 1500
+    musket: 50000
+    pike: 500
+    pistol: 25000
+    quarterstaff: 20
+    rapier: 2500
+    scimitar: 2500
+    shortbow: 2500
+    shortsword: 1000
+    sickle: 100
+    sling: 10
+    spear: 100
+    trident: 500
+    war_pick: 500
+    warhammer: 1500
+    whip: 200
+  srd_map_cast_labels:
+    hex: Hex · curses Strength checks
   srd_map_cast_choices:
     acid_splash: {"action": "cast-point", "shape": "sphere", "size": 5}
     aid: {"action": "cast-group", "limits": {"spell_slot_2": 3, "spell_slot_3": 3, "spell_slot_4": 3, "spell_slot_5": 3, "spell_slot_6": 3, "spell_slot_7": 3, "spell_slot_8": 3, "spell_slot_9": 3}}
@@ -37196,18 +37643,36 @@ definitions:
     burning_hands: {"action": "cast-direction", "shape": "cone", "size": 15}
     charm_monster: {"action": "cast-group", "limits": {"spell_slot_4": 1, "spell_slot_5": 2, "spell_slot_6": 3, "spell_slot_7": 4, "spell_slot_8": 5, "spell_slot_9": 6}}
     circle_of_death: {"action": "cast-point", "shape": "sphere", "size": 60}
+    cloud_of_daggers: {"action": "cast-point", "shape": "cube", "size": 5}
     cone_of_cold: {"action": "cast-direction", "shape": "cone", "size": 60}
+    eldritch_blast: {"action": "cast-spell"}
     false_life: {"action": "cast-self"}
     fear: {"action": "cast-direction", "shape": "cone", "size": 30}
     fireball: {"action": "cast-point", "shape": "sphere", "size": 20}
+    flame_strike: {"action": "cast-point", "shape": "cylinder", "size": 10}
+    fly: {"action": "cast-group", "limits": {"spell_slot_3": 1, "spell_slot_4": 2, "spell_slot_5": 3, "spell_slot_6": 4, "spell_slot_7": 5, "spell_slot_8": 6, "spell_slot_9": 7}}
+    fog_cloud: {"action": "cast-point", "shape": "sphere", "size": 20}
+    freezing_sphere: {"action": "cast-point", "shape": "sphere", "size": 60}
+    hex: {"action": "cast-spell"}
     hold_monster: {"action": "cast-group", "limits": {"spell_slot_5": 1, "spell_slot_6": 2, "spell_slot_7": 3, "spell_slot_8": 4, "spell_slot_9": 5}}
     hold_person: {"action": "cast-group", "limits": {"spell_slot_2": 1, "spell_slot_3": 2, "spell_slot_4": 3, "spell_slot_5": 4, "spell_slot_6": 5, "spell_slot_7": 6, "spell_slot_8": 7, "spell_slot_9": 8}}
+    hunters_mark: {"action": "cast-spell"}
+    ice_storm: {"action": "cast-point", "shape": "cylinder", "size": 20}
+    lightning_bolt: {"action": "cast-direction", "shape": "line", "size": 100}
     longstrider: {"action": "cast-group", "limits": {"spell_slot_1": 1, "spell_slot_2": 2, "spell_slot_3": 3, "spell_slot_4": 4, "spell_slot_5": 5, "spell_slot_6": 6, "spell_slot_7": 7, "spell_slot_8": 8, "spell_slot_9": 9}}
+    mass_cure_wounds: {"action": "cast-group", "limits": {"spell_slot_5": 6, "spell_slot_6": 6, "spell_slot_7": 6, "spell_slot_8": 6, "spell_slot_9": 6}}
     mass_healing_word: {"action": "cast-group", "limits": {"spell_slot_3": 6, "spell_slot_4": 6, "spell_slot_5": 6, "spell_slot_6": 6, "spell_slot_7": 6, "spell_slot_8": 6, "spell_slot_9": 6}}
+    revivify: {"action": "cast-spell"}
+    scorching_ray: {"action": "cast-spell"}
     shatter: {"action": "cast-point", "shape": "sphere", "size": 10}
+    shillelagh: {"action": "cast-self"}
     sleep: {"action": "cast-point", "shape": "sphere", "size": 5}
     speak_with_animals: {"action": "cast-self"}
+    sunburst: {"action": "cast-point", "shape": "sphere", "size": 60}
     thunderwave: {"action": "cast-direction", "shape": "cube", "size": 15}
+    true_strike: {"action": "cast-spell"}
+    vitriolic_sphere: {"action": "cast-point", "shape": "sphere", "size": 20}
+    web: {"action": "cast-point", "shape": "cube", "size": 20}
   srd_lite_recipient_contracts:
     r0:
       in_combat: false
@@ -38265,8 +38730,7 @@ tools:
       costs_action: false
     pre_conditions:
     - condition: combat.encounter_active == true
-      error: Coordinate movement is available during combat. Outside combat, use the established fictional
-        travel without a map movement budget.
+      error: You can move on the map only during a fight. Outside one, say where you go.
     parameters:
     - name: actor_state
       resolve: entity
@@ -40096,6 +40560,168 @@ tools:
       description: Allocated XP for each named character; 0 for milestones.
     - name: evidence
       description: Played event satisfying the policy, including allocation.
+  record_srd_expertise:
+    description: Record the Expertise a character already has from earlier class levels, once, when none
+      is recorded for them yet, such as a character made before Sylvia recorded Expertise. Give exactly
+      as many skills as the character's class levels grant, from the skills the character is proficient
+      in; take them from the character's notes, or ask the player. A level-up records the Expertise it
+      grants by itself.
+    pre_conditions:
+    - condition: _character_id == _character_state_id
+      error: Character profile and mechanical state must identify the same character.
+    effects:
+    - call: count_srd_expertise_grants
+      params:
+        character: '{_character_id}'
+      export_context:
+        _expertise_allowed: _expertise_allowed
+        _expertise_limited: _expertise_limited
+        _expertise_limited_skills: _expertise_limited_skills
+    - require:
+        condition: _expertise_allowed > 0
+        error: This character's class levels grant no Expertise.
+    - require:
+        condition: character_state.expertise_skills == null or len(character_state.expertise_skills) == 0
+        error: This character's Expertise is already recorded. A level-up adds the Expertise it grants.
+    - set:
+        field: _xp_proficient
+        value: []
+    - set:
+        field: _xp_proficient
+        value: character.data.skill_proficiencies
+      condition: character.data.skill_proficiencies != null
+    - set:
+        field: _xp_from
+        value: null
+    - for_each:
+        collection: _xp_proficient
+        as: _xp_proficient_skill
+        do:
+        - set:
+            field: _xp_from
+            value: _xp_from + ', ' + definitions.srd_advancement_skill_names[_xp_proficient_skill]
+          condition: _xp_from != null
+        - set:
+            field: _xp_from
+            value: definitions.srd_advancement_skill_names[_xp_proficient_skill]
+          condition: _xp_from == null
+    - set:
+        field: _xp_limited_names
+        value: null
+    - for_each:
+        collection: _expertise_limited_skills
+        as: _xp_limited_skill
+        do:
+        - set:
+            field: _xp_limited_names
+            value: _xp_limited_names + ', ' + definitions.srd_advancement_skill_names[_xp_limited_skill]
+          condition: _xp_limited_names != null
+        - set:
+            field: _xp_limited_names
+            value: definitions.srd_advancement_skill_names[_xp_limited_skill]
+          condition: _xp_limited_names == null
+    - require:
+        condition: len(skills) == _expertise_allowed or _expertise_allowed != 1
+        error: 'This character''s class levels grant Expertise in one skill. Give exactly one, chosen from:
+          {_xp_from}.'
+    - require:
+        condition: len(skills) == _expertise_allowed or _expertise_allowed == 1
+        error: 'This character''s class levels grant Expertise in {_expertise_allowed} skills. Give exactly
+          that many, chosen from: {_xp_from}.'
+    - set:
+        field: _xp_seen
+        value: []
+    - set:
+        field: _xp_limited_count
+        value: 0
+    - set:
+        field: _xp_picks
+        value: skills
+    - for_each:
+        collection: _xp_picks
+        as: _xp_pick
+        do:
+        - require:
+            condition: _xp_pick in _xp_proficient and not (_xp_pick in _xp_seen)
+            error: 'Choose each Expertise skill once, from the skills this character is proficient in: {_xp_from}.'
+        - list_push:
+            list: _xp_seen
+            value: _xp_pick
+          store_as: _xp_seen
+        - set:
+            field: _xp_limited_count
+            value: _xp_limited_count + 1
+          condition: _xp_pick in _expertise_limited_skills
+    - require:
+        condition: _xp_limited_count >= _expertise_limited
+        error: 'At least {_expertise_limited} of these skills must come from: {_xp_limited_names}.'
+    - set:
+        field: '{_character_state_id}.expertise_skills'
+        value: _xp_picks
+    - set:
+        field: _xp_names
+        value: null
+    - for_each:
+        collection: _xp_picks
+        as: _xp_named_pick
+        do:
+        - set:
+            field: _xp_names
+            value: _xp_names + ', ' + definitions.srd_advancement_skill_names[_xp_named_pick]
+          condition: _xp_names != null
+        - set:
+            field: _xp_names
+            value: definitions.srd_advancement_skill_names[_xp_named_pick]
+          condition: _xp_names == null
+    metadata:
+      activity_label: Record Expertise
+      category: advancement
+      model_behavior: optional
+      result_card:
+        version: 1
+        footprint: compact
+        title: Expertise recorded
+        summary:
+        - label: Character
+          value:
+            path: context.character.data.name
+        - label: Expertise
+          value:
+            path: context._xp_names
+        details: []
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      resolve: entity
+      description: The same character ID, selecting its live mechanical state.
+    - name: skills
+      type: array
+      min_items: 1
+      max_items: 8
+      unique_items: true
+      description: The skills the character already has Expertise in.
+      items:
+        type: string
+        enum:
+          - acrobatics
+          - animal_handling
+          - arcana
+          - athletics
+          - deception
+          - history
+          - insight
+          - intimidation
+          - investigation
+          - medicine
+          - nature
+          - perception
+          - performance
+          - persuasion
+          - religion
+          - sleight_of_hand
+          - stealth
+          - survival
   level_up_srd_character:
     description: 'Apply one earned or queued starting SRD level. Read the retained class level, subclass,
       feat and spell rules; resolve every player choice before proposing the build. Provide complete proficiency
@@ -40106,7 +40732,8 @@ tools:
       remain unchanged; initial character validation describes available choices and reports current repertoire
       shortfalls. Pending profiles cannot fill missing choices. Gameplay verification remains pending.
       Supply resulting AC and walking Speed; the engine validates both against new class features and
-      worn equipment while retaining base species Speed.'
+      worn equipment while retaining base species Speed. When the level grants Expertise, give its skills
+      as expertise.'
     pre_conditions:
     - condition: _character_id == _character_state_id
       error: Character profile and mechanical state must identify the same character.
@@ -40421,6 +41048,126 @@ tools:
     - require:
         condition: _level_row.subclass != true or _subclass_recorded == true
         error: At class level 3, include a feature with id subclass and the selected subclass.
+    - call: count_srd_expertise_grants
+      params:
+        character: '{_character_id}'
+      export_context:
+        _xp_prior_allowed: _expertise_allowed
+    - set:
+        field: _xp_recorded
+        value: []
+    - set:
+        field: _xp_recorded
+        value: character_state.expertise_skills
+      condition: character_state.expertise_skills != null
+    - require:
+        condition: _xp_prior_allowed == 0 or len(_xp_recorded) > 0
+        error: This character already has Expertise from earlier class levels that isn't recorded yet. Record
+          it with record_srd_expertise first, then apply this level.
+    - set:
+        field: _xp_needed
+        value: 0
+    - set:
+        field: _xp_limited
+        value: false
+    - set:
+        field: _xp_limited_skills
+        value: []
+    - set:
+        field: _xp_level_choices
+        value: _level_row.choices
+    - for_each:
+        collection: _xp_level_choices
+        as: _xp_level_choice
+        do:
+        - condition: _xp_level_choice.kind == 'expertise'
+          on_true:
+          - set:
+              field: _xp_needed
+              value: _xp_needed + _xp_level_choice.choose
+          - set:
+              field: _xp_limited
+              value: true
+            condition: len(_xp_level_choice.within) > 0
+          - set:
+              field: _xp_limited_skills
+              value: _xp_level_choice.within
+            condition: len(_xp_level_choice.within) > 0
+    - set:
+        field: _xp_picks
+        value: expertise
+    - set:
+        field: _xp_eligible
+        value: []
+    - set:
+        field: _xp_options
+        value: _build.skill_proficiencies
+    - for_each:
+        collection: _xp_options
+        as: _xp_option
+        do:
+        - list_push:
+            list: _xp_eligible
+            value: _xp_option
+          store_as: _xp_eligible
+          condition: not (_xp_option in _xp_recorded) and (_xp_limited == false or _xp_option in _xp_limited_skills)
+    - set:
+        field: _xp_from
+        value: null
+    - for_each:
+        collection: _xp_eligible
+        as: _xp_eligible_skill
+        do:
+        - set:
+            field: _xp_from
+            value: _xp_from + ', ' + definitions.srd_advancement_skill_names[_xp_eligible_skill]
+          condition: _xp_from != null
+        - set:
+            field: _xp_from
+            value: definitions.srd_advancement_skill_names[_xp_eligible_skill]
+          condition: _xp_from == null
+    - set:
+        field: _xp_count_text
+        value: '''one skill'''
+    - set:
+        field: _xp_count_text
+        value: '''two skills'''
+      condition: _xp_needed == 2
+    - require:
+        condition: _xp_needed == 0 or len(_xp_picks) == _xp_needed
+        error: 'This level grants Expertise in {_xp_count_text}. Give them as expertise, chosen from: {_xp_from}.'
+    - require:
+        condition: _xp_needed > 0 or len(_xp_picks) == 0
+        error: This level grants no Expertise; leave expertise out.
+    - set:
+        field: _xp_seen
+        value: []
+    - for_each:
+        collection: _xp_picks
+        as: _xp_pick
+        do:
+        - require:
+            condition: _xp_pick in _xp_eligible and not (_xp_pick in _xp_seen)
+            error: 'Choose each Expertise skill once, from: {_xp_from}.'
+        - list_push:
+            list: _xp_seen
+            value: _xp_pick
+          store_as: _xp_seen
+    - set:
+        field: _xp_names
+        value: null
+    - for_each:
+        collection: _xp_picks
+        as: _xp_named_pick
+        do:
+        - set:
+            field: _xp_names
+            value: _xp_names + ', ' + definitions.srd_advancement_skill_names[_xp_named_pick]
+          condition: _xp_names != null
+        - set:
+            field: _xp_names
+            value: definitions.srd_advancement_skill_names[_xp_named_pick]
+          condition: _xp_names == null
     - set:
         field: _old_con
         value: (_prior_character.abilities.constitution - 10) // 2
@@ -41053,125 +41800,6 @@ tools:
         error: Proposed walking Speed must match the new class features and worn equipment. Keep the character's
           base species Speed unchanged.
     - set:
-        field: _next_focus_maximum
-        value: 0
-    - condition: 'true'
-      on_true:
-      - set:
-          field: _collection_focus_class
-          value: _classes
-      - for_each:
-          collection: _collection_focus_class
-          as: _focus_class
-          do:
-          - set:
-              field: _next_focus_maximum
-              value: _focus_class.level
-            condition: _focus_class.id == 'monk' and _focus_class.level >= 2
-      on_false: []
-    - set:
-        field: _prior_focus_maximum
-        value: 0
-    - condition: 'true'
-      on_true:
-      - set:
-          field: _collection_focus_class
-          value: _prior_character.classes
-      - for_each:
-          collection: _collection_focus_class
-          as: _focus_class
-          do:
-          - set:
-              field: _prior_focus_maximum
-              value: _focus_class.level
-            condition: _focus_class.id == 'monk' and _focus_class.level >= 2
-      on_false: []
-    - set:
-        field: _next_wholeness_maximum
-        value: 0
-    - condition: 'true'
-      on_true:
-      - set:
-          field: _collection_wholeness_class
-          value: _next_equipment_profile.classes
-      - for_each:
-          collection: _collection_wholeness_class
-          as: _wholeness_class
-          do:
-          - set:
-              field: _next_wholeness_maximum
-              value: max(1, (_next_equipment_profile.abilities.wisdom - 10) // 2)
-            condition: _wholeness_class.id == 'monk' and _wholeness_class.level >= 6 and _next_equipment_profile.subclasses.monk
-              == 'warrior_of_the_open_hand'
-      on_false: []
-    - set:
-        field: _prior_wholeness_maximum
-        value: 0
-    - condition: 'true'
-      on_true:
-      - set:
-          field: _collection_wholeness_class
-          value: _prior_character.classes
-      - for_each:
-          collection: _collection_wholeness_class
-          as: _wholeness_class
-          do:
-          - set:
-              field: _prior_wholeness_maximum
-              value: max(1, (_prior_character.abilities.wisdom - 10) // 2)
-            condition: _wholeness_class.id == 'monk' and _wholeness_class.level >= 6 and _prior_character.subclasses.monk
-              == 'warrior_of_the_open_hand'
-      on_false: []
-    - set:
-        field: _prior_wholeness_remaining
-        value: 0
-    - set:
-        field: _prior_wholeness_remaining
-        value: character_state.resources.wholeness_of_body
-      condition: character_state.resources.wholeness_of_body != null
-    - require:
-        condition: _prior_wholeness_remaining >= 0 and _prior_wholeness_remaining <= _prior_wholeness_maximum
-          and (_prior_wholeness_maximum == 0 or character_state.resource_maxima.wholeness_of_body == _prior_wholeness_maximum)
-        error: Saved Wholeness of Body uses must match the previous feature and Wisdom.
-    - condition: 'true'
-      on_true:
-      - set:
-          field: _collection_wholeness_proposal
-          value: _build.resources
-      - for_each:
-          collection: _collection_wholeness_proposal
-          as: _wholeness_proposal
-          do:
-          - require:
-              condition: _wholeness_proposal.id != 'wholeness_of_body' or _wholeness_proposal.maximum
-                == _next_wholeness_maximum
-              error: Wholeness of Body capacity is determined by the Open Hand feature and Wisdom.
-      on_false: []
-    - set:
-        field: _prior_focus_remaining
-        value: 0
-    - set:
-        field: _prior_focus_remaining
-        value: character_state.resources.focus_point
-      condition: character_state.resources.focus_point != null
-    - require:
-        condition: _prior_focus_remaining >= 0 and _prior_focus_remaining <= _prior_focus_maximum and
-          (_prior_focus_maximum == 0 or character_state.resource_maxima.focus_point == _prior_focus_maximum)
-        error: Saved Focus must match the previous Monk class capacity.
-    - condition: 'true'
-      on_true:
-      - set:
-          field: _collection_focus_proposal
-          value: _build.resources
-      - for_each:
-          collection: _collection_focus_proposal
-          as: _focus_proposal
-          do:
-          - require:
-              condition: _focus_proposal.id != 'focus_point' or _focus_proposal.maximum == _next_focus_maximum
-              error: Focus capacity is determined by Monk class level.
-      on_false: []
-    - set:
         field: _pools
         value: []
     - set:
@@ -41475,6 +42103,10 @@ tools:
           field: advancements
           value: _advancements
       - set:
+          field: '{_character_state_id}.expertise_skills'
+          value: joined(_xp_recorded, _xp_picks)
+        condition: len(_xp_picks) > 0
+      - set:
           field: '{_character_state_id}.speed'
           value: _equipment_speed
       - set:
@@ -41627,11 +42259,30 @@ tools:
             - 1) // 4
         condition: '''alert'' in _prior_character.origin_feats and character_state.initiative_modifier
           != null'
+      - call: derive_srd_class_resource_maxima
+        params:
+          character: '{_character_id}'
+        export_context:
+          _class_maxima: _class_maxima
+          _class_maxima_ids: _class_maxima_ids
       - condition: 'true'
         on_true:
         - set:
             field: _collection_resource
+            value: []
+        - set:
+            field: _proposed_resources
             value: _build.resources
+        - for_each:
+            collection: _proposed_resources
+            as: _proposed_resource
+            do:
+            - condition: _proposed_resource.id not in _class_maxima_ids
+              on_true:
+              - list_push:
+                  list: _collection_resource
+                  value: _proposed_resource
+              on_false: []
         - for_each:
             collection: _collection_resource
             as: _resource
@@ -41664,24 +42315,30 @@ tools:
                 field: '{_character_state_id}.resources.{_resource.id}'
                 value: _remaining + _resource.maximum - _old_maximum
         on_false: []
-      - condition: _next_focus_maximum > 0
-        on_true:
-        - set:
-            field: '{_character_state_id}.resource_maxima.focus_point'
-            value: _next_focus_maximum
-        - set:
-            field: '{_character_state_id}.resources.focus_point'
-            value: _prior_focus_remaining + _next_focus_maximum - _prior_focus_maximum
-        on_false: []
-      - condition: _next_wholeness_maximum > 0
-        on_true:
-        - set:
-            field: '{_character_state_id}.resource_maxima.wholeness_of_body'
-            value: _next_wholeness_maximum
-        - set:
-            field: '{_character_state_id}.resources.wholeness_of_body'
-            value: max(0, _prior_wholeness_remaining + _next_wholeness_maximum - _prior_wholeness_maximum)
-        on_false: []
+      - for_each:
+          collection: _class_maxima
+          as: _derived_resource
+          do:
+          - set:
+              field: _derived_old_maximum
+              value: 0
+          - set:
+              field: _derived_old_maximum
+              value: character_state.resource_maxima[_derived_resource.id]
+            condition: _derived_resource.id in character_state.resource_maxima
+          - set:
+              field: _derived_remaining
+              value: 0
+          - set:
+              field: _derived_remaining
+              value: character_state.resources[_derived_resource.id]
+            condition: _derived_resource.id in character_state.resources
+          - set:
+              field: '{_character_state_id}.resource_maxima.{_derived_resource.id}'
+              value: _derived_resource.maximum
+          - set:
+              field: '{_character_state_id}.resources.{_derived_resource.id}'
+              value: min(_derived_resource.maximum, max(0, _derived_remaining + _derived_resource.maximum - _derived_old_maximum))
       - set:
           field: '{_character_state_id}.resource_maxima.hit_die'
           value: _new_level
@@ -41836,6 +42493,10 @@ tools:
           value:
             path: context._level_up_new_row
           optional: true
+        - label: Expertise
+          value:
+            path: context._xp_names
+          optional: true
         details: []
     parameters:
     - name: character
@@ -41868,6 +42529,35 @@ tools:
       - roll
     - name: choices_summary
       description: Explain all gains and choices to the player; at most 1000 characters.
+    - name: expertise
+      type: array
+      required: false
+      default: []
+      max_items: 2
+      unique_items: true
+      description: The skills this level gives Expertise in, exactly as many as it grants, as listed under
+        Expertise in the level-up choices. Leave it out when the level grants no Expertise.
+      items:
+        type: string
+        enum:
+          - acrobatics
+          - animal_handling
+          - arcana
+          - athletics
+          - deception
+          - history
+          - insight
+          - intimidation
+          - investigation
+          - medicine
+          - nature
+          - perception
+          - performance
+          - persuasion
+          - religion
+          - sleight_of_hand
+          - stealth
+          - survival
     - name: build
       type: array
       min_items: 1
@@ -43085,8 +43775,12 @@ tools:
               focus_point: Focus Point
               hit_die: Hit Die
               indomitable: Indomitable
+              lay_on_hands: Lay on Hands
+              rage: Rage
               second_wind: Second Wind
-              wholeness_of_body: Wholeness Of Body
+              sorcery_point: Sorcery Point
+              wholeness_of_body: Wholeness of Body
+              wild_shape: Wild Shape
               spell_slot_1: Level 1 spell slot
               spell_slot_2: Level 2 spell slot
               spell_slot_3: Level 3 spell slot
@@ -43261,8 +43955,12 @@ tools:
               focus_point: Focus Point
               hit_die: Hit Die
               indomitable: Indomitable
+              lay_on_hands: Lay on Hands
+              rage: Rage
               second_wind: Second Wind
-              wholeness_of_body: Wholeness Of Body
+              sorcery_point: Sorcery Point
+              wholeness_of_body: Wholeness of Body
+              wild_shape: Wild Shape
               spell_slot_1: Level 1 spell slot
               spell_slot_2: Level 2 spell slot
               spell_slot_3: Level 3 spell slot
@@ -44664,6 +45362,32 @@ tools:
       - set:
           field: target_state.spell_preparation_open
           value: true
+      - condition: kind == 'long' and target_character != null and target_state.resource_maxima != null and
+          target_state.resources != null
+        on_true:
+        - call: derive_srd_class_resource_maxima
+          params:
+            character: '{_target_state_id}'
+          export_context:
+            _class_maxima: _class_maxima
+        - for_each:
+            collection: _class_maxima
+            as: _derived_resource
+            do:
+            - set:
+                field: _derived_remaining
+                value: 0
+            - set:
+                field: _derived_remaining
+                value: target_state.resources[_derived_resource.id]
+              condition: _derived_resource.id in target_state.resources
+            - set:
+                field: target_state.resource_maxima.{_derived_resource.id}
+                value: _derived_resource.maximum
+            - set:
+                field: target_state.resources.{_derived_resource.id}
+                value: min(_derived_resource.maximum, _derived_remaining)
+        on_false: []
       - set:
           field: _rest_resource_rows
           value: []
@@ -44680,6 +45404,7 @@ tools:
           - lay_on_hands
           - rage
           - second_wind
+          - sorcery_point
           - spell_slot_1
           - spell_slot_2
           - spell_slot_3
@@ -44690,25 +45415,39 @@ tools:
           - spell_slot_8
           - spell_slot_9
           - wholeness_of_body
+          - wild_shape
+      - set:
+          field: _rest_resource_names
+          value:
+            action_surge: '''Action Surge'''
+            arcane_recovery: '''Arcane Recovery'''
+            bardic_inspiration: '''Bardic Inspiration'''
+            channel_divinity: '''Channel Divinity'''
+            focus_point: '''Focus Points'''
+            hit_die: '''Hit Dice'''
+            indomitable: '''Indomitable'''
+            lay_on_hands: '''Lay on Hands'''
+            rage: '''Rage'''
+            second_wind: '''Second Wind'''
+            sorcery_point: '''Sorcery Points'''
+            spell_slot_1: '''Level 1 spell slots'''
+            spell_slot_2: '''Level 2 spell slots'''
+            spell_slot_3: '''Level 3 spell slots'''
+            spell_slot_4: '''Level 4 spell slots'''
+            spell_slot_5: '''Level 5 spell slots'''
+            spell_slot_6: '''Level 6 spell slots'''
+            spell_slot_7: '''Level 7 spell slots'''
+            spell_slot_8: '''Level 8 spell slots'''
+            spell_slot_9: '''Level 9 spell slots'''
+            wholeness_of_body: '''Wholeness of Body'''
+            wild_shape: '''Wild Shape'''
       - for_each:
           collection: _rest_resources
           as: _resource
           do:
           - set:
               field: _rest_resource_label
-              value: _resource
-          - set:
-              field: _rest_resource_label
-              value: '''Wholeness of Body'''
-            condition: _resource == 'wholeness_of_body'
-          - set:
-              field: _rest_resource_label
-              value: '''Rage'''
-            condition: _resource == 'rage'
-          - set:
-              field: _rest_resource_label
-              value: '''Lay on Hands'''
-            condition: _resource == 'lay_on_hands'
+              value: _rest_resource_names[_resource]
           - set:
               field: _restore_amount
               value: 0
@@ -44725,7 +45464,7 @@ tools:
                 field: _restore_amount
                 value: min(1, max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource]))
               condition: kind == 'short' and (_resource == 'second_wind' or _resource == 'channel_divinity'
-                or _resource == 'rage')
+                or _resource == 'rage' or _resource == 'wild_shape')
             - condition: _restore_amount > 0
               on_true:
               - call: restore_srd_resource
@@ -45572,6 +46311,220 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_f791c68f01bb49c8
     - param_target_character_115ee703de5226a5
+    - param_known_spell_effect_c456f907323fe8b9
+  qualify_srd_party_rest_member:
+    effects:
+    - set:
+        field: _rest_member_name
+        value: target_state.name
+    - set:
+        field: _rest_member_reason
+        value: null
+    - set:
+        field: _rest_member_reason
+        value: '''0 Hit Points'''
+      condition: target_state.hp < 1
+    - set:
+        field: _rest_member_reason
+        value: '''dead'''
+      condition: target_state.is_alive != true
+    - set:
+        field: _rest_member_character
+        value: target_state.creature_kind == 'character'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+  take_srd_party_rest:
+    description: Rest the party together in one action, outside combat. Name every resting party character
+      in members. A Short Rest is one hour of light activity; right after it each member may spend Hit
+      Dice with take_srd_short_rest_hit_die. A Long Rest is eight hours with six asleep; it restores Hit
+      Points, Hit Dice and class resources. Members who cannot rest now (dead or at 0 Hit Points) are left
+      out and named on the card. Use this instead of separate begin_srd_rest, advance_srd_lasting_time
+      and complete_srd_rest calls when the party rests together without interruption.
+    pre_conditions:
+    - condition: combat.encounter_active != true
+      error: Not during a fight.
+    effects:
+    - set:
+        field: _party_rest_members
+        value: []
+    - set:
+        field: _party_rest_characters
+        value: []
+    - set:
+        field: _party_rest_left_out
+        value: []
+    - set:
+        field: _party_rest_rows
+        value: []
+    - for_each:
+        collection: members
+        as: _party_rest_member
+        do:
+        - require:
+            condition: _party_rest_member not in _party_rest_members and _party_rest_member not in _party_rest_left_out
+            error: Name each resting party member once.
+        - call: qualify_srd_party_rest_member
+          params:
+            target_state: '{_party_rest_member}'
+          export_context:
+            _rest_member_name: _rest_member_name
+            _rest_member_reason: _rest_member_reason
+            _rest_member_character: _rest_member_character
+        - condition: _rest_member_reason == null
+          on_true:
+          - list_push:
+              list: _party_rest_members
+              value: _party_rest_member
+          - list_push:
+              list: _party_rest_characters
+              value: _party_rest_member
+            condition: _rest_member_character == true
+          on_false:
+          - list_push:
+              list: _party_rest_left_out
+              value: _party_rest_member
+          - list_push:
+              list: _party_rest_rows
+              value:
+                label: _rest_member_name
+                value: '''Not resting: '' + _rest_member_reason'
+    - require:
+        condition: len(_party_rest_members) > 0
+        error: No one in the party can rest now.
+    - set:
+        field: _party_rest_activity
+        value: '''light'''
+    - set:
+        field: _party_rest_activity
+        value: '''sleep'''
+      condition: kind == 'long'
+    - set:
+        field: _party_rest_rounds
+        value: 600
+    - set:
+        field: _party_rest_rounds
+        value: 4800
+      condition: kind == 'long'
+    - for_each:
+        collection: _party_rest_members
+        as: _party_rest_member
+        do:
+        - call: begin_srd_rest
+          params:
+            target_state: '{_party_rest_member}'
+            kind: '{kind}'
+            activity: '{_party_rest_activity}'
+            known_spell_effect: '{known_spell_effect}'
+    - call: advance_srd_lasting_time
+      params:
+        elapsed_rounds: '{_party_rest_rounds}'
+        known_spell_effect: '{known_spell_effect}'
+    - for_each:
+        collection: _party_rest_members
+        as: _party_rest_member
+        do:
+        - condition: _party_rest_member in _party_rest_characters
+          on_true:
+          - call: complete_srd_rest
+            params:
+              target_state: '{_party_rest_member}'
+              target_character: '{_party_rest_member}'
+              known_spell_effect: '{known_spell_effect}'
+            export_context:
+              _rest_hp_restored: _rest_hp_restored
+              _rest_resource_rows: _rest_resource_rows
+          on_false:
+          - call: complete_srd_rest
+            params:
+              target_state: '{_party_rest_member}'
+              known_spell_effect: '{known_spell_effect}'
+            export_context:
+              _rest_hp_restored: _rest_hp_restored
+          - set:
+              field: _rest_resource_rows
+              value: []
+        - call: qualify_srd_party_rest_member
+          params:
+            target_state: '{_party_rest_member}'
+          export_context:
+            _rest_member_name: _rest_member_name
+        - set:
+            field: _party_rest_row_value
+            value: ''''''
+        - set:
+            field: _party_rest_row_value
+            value: '''+'' + text(_rest_hp_restored) + '' HP'''
+          condition: _rest_hp_restored > 0
+        - for_each:
+            collection: _rest_resource_rows
+            as: _party_rest_recovered
+            do:
+            - set:
+                field: _party_rest_row_value
+                value: _party_rest_recovered.label
+              condition: _party_rest_row_value == ''
+            - set:
+                field: _party_rest_row_value
+                value: _party_rest_row_value + ' · ' + _party_rest_recovered.label
+              condition: _party_rest_row_value != '' and _party_rest_recovered.label not in _party_rest_row_value
+        - set:
+            field: _party_rest_row_value
+            value: '''Rested'''
+          condition: _party_rest_row_value == ''
+        - list_push:
+            list: _party_rest_rows
+            value:
+              label: _rest_member_name
+              value: _party_rest_row_value
+    - set:
+        field: _party_rest_title
+        value: '''Short rest'''
+    - set:
+        field: _party_rest_title
+        value: '''Long rest'''
+      condition: kind == 'long'
+    - set:
+        field: _party_rest_duration
+        value: '''1 hour'''
+    - set:
+        field: _party_rest_duration
+        value: '''8 hours'''
+      condition: kind == 'long'
+    - log:
+        message: The party rested together.
+    narrative:
+      on_success: The party's rest is complete and its recovery is applied.
+      on_failure: The party cannot rest now.
+    metadata:
+      category: resources
+      model_behavior: resolves_player_intent
+      player_controls:
+        confirmation: required
+        response: automatic
+      result_card:
+        version: 1
+        footprint: compact
+        title:
+          path: context._party_rest_title
+        summary:
+        - label: Time passed
+          value:
+            path: context._party_rest_duration
+        details_label: Party
+        details:
+          path: context._party_rest_rows
+    parameters:
+    - param_kind_d0dd2320d75b5500
+    - name: members
+      type: entity_id_list
+      resolve: entity_list
+      min_items: 1
+      max_items: 12
+      description: Every party character who rests, by entity ID.
+    - param_lasting_state_f791c68f01bb49c8
     - param_known_spell_effect_c456f907323fe8b9
   offer_srd_superior_defense:
     effects:
@@ -46721,8 +47674,40 @@ tools:
           normal: 1
           double: 2
     - set:
+        field: _d20_proficiency_factor
+        value: proficiency_factor
+    - set:
+        field: _d20_proficiency_source
+        value: null
+    - condition: actor != null and kind == 'ability_check' and skill != null and proficiency_factor == 'none'
+      on_true:
+      - set:
+          field: _d20_bard_classes
+          value: actor.data.classes
+      - for_each:
+          collection: _d20_bard_classes
+          as: _d20_bard_class
+          do:
+          - set:
+              field: _d20_proficiency_factor
+              value: '''half'''
+            condition: _d20_bard_class.id == 'bard' and _d20_bard_class.level >= 2
+      - set:
+          field: _d20_proficiency_source
+          value: '''jack_of_all_trades'''
+        condition: _d20_proficiency_factor == 'half'
+    - condition: actor != null and kind == 'ability_check' and skill != null and proficiency_factor == 'normal'
+        and actor_state.expertise_skills != null and skill in actor_state.expertise_skills
+      on_true:
+      - set:
+          field: _d20_proficiency_factor
+          value: '''double'''
+      - set:
+          field: _d20_proficiency_source
+          value: '''expertise'''
+    - set:
         field: _proficiency_modifier
-        value: floor(_proficiency_bonus * _d20_proficiency_scale[proficiency_factor])
+        value: floor(_proficiency_bonus * _d20_proficiency_scale[_d20_proficiency_factor])
     - set:
         field: _disciplined_save_proficient
         value: false
@@ -47661,6 +48646,13 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
+          optional: true
         - label: Original save total
           value:
             path: context._disciplined_original_total
@@ -47726,8 +48718,8 @@ tools:
       any applicable skill/tool. The engine derives ability and ordinary proficiency modifiers from the
       saved character. Relevant skill and tool proficiency together grant Advantage, never a second proficiency
       bonus. Use only for uncertain outcomes that matter. Use dedicated Hide, Search, Study, Influence
-      or combat operations when their rules apply. This operation does not infer class features such as
-      Expertise; adjudicate their documented effects explicitly.
+      or combat operations when their rules apply. The engine applies Jack of All Trades and recorded
+      Expertise itself; adjudicate other class features' documented effects explicitly.
     effects:
     - set:
         field: _skill_proficient
@@ -47792,6 +48784,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -48028,6 +49021,13 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -53193,6 +54193,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -56922,6 +57923,7 @@ tools:
         _combined_modifier: _combined_modifier
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -57011,6 +58013,13 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
+          optional: true
         - label: Exhaustion penalty
           value:
             path: context._exhaustion_penalty
@@ -57463,7 +58472,9 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
     - param_known_spell_effect_c456f907323fe8b9
   help_srd_attack_action:
-    description: Spend the creature's Action to Help an ally's next attack against a nearby target.
+    description: Spend the creature's Action to Help an attack against an enemy within 5 feet of the
+      helper. Name ally_state to give the benefit to that ally's next attack; leave it out to give it to
+      the next attack roll against that enemy.
     pre_conditions:
     - condition: combat.turn_active == true
       error: Help requires this creature's active combat turn.
@@ -57505,7 +58516,7 @@ tools:
       params:
         helper_state: '{ally_state.help_source}'
         recipient_state: '{_ally_state_id}'
-      condition: ally_state.help_source != null
+      condition: ally_state != null and ally_state.help_source != null
     - call: spend_srd_action
       params:
         magic_action: false
@@ -57513,23 +58524,46 @@ tools:
         field: combat.action_taken
         value: '''help_attack'''
     - set:
-        field: ally_state.help_ability_skill
-        value: null
-    - set:
-        field: ally_state.help_ability_tool
-        value: null
-    - set:
-        field: ally_state.help_attack_target
-        value: _target_state_id
-    - set:
-        field: ally_state.help_source
-        value: _actor_state_id
-    - set:
-        field: actor_state.helped_ally_state_id
-        value: _ally_state_id
-    - set:
-        field: actor_state.help_mode
-        value: '''attack'''
+        field: _help_ally_name
+        value: '''whoever attacks it next'''
+    - condition: ally_state != null
+      on_true:
+      - set:
+          field: _help_ally_name
+          value: ally_state.name
+      - set:
+          field: ally_state.help_ability_skill
+          value: null
+      - set:
+          field: ally_state.help_ability_tool
+          value: null
+      - set:
+          field: ally_state.help_attack_target
+          value: _target_state_id
+      - set:
+          field: ally_state.help_source
+          value: _actor_state_id
+      - set:
+          field: actor_state.helped_ally_state_id
+          value: _ally_state_id
+      - set:
+          field: actor_state.help_mode
+          value: '''attack'''
+      on_false:
+      - call: install_srd_turn_effect
+        params:
+          caster_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+          lasting_state: state
+          spell: help
+          effect_label: Help
+          kind: next_attack_advantage
+          expiry_owner: caster
+          expiry_phase: start
+          magnitude: 0
+          dice_count: 0
+          damage_die: d4
+          damage_type: bludgeoning
     - set:
         field: time_stop_state.time_stop_source.spell_action_active
         value: false
@@ -57543,7 +58577,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     narrative:
-      template: '{actor.name} Helps {ally_state.name} attack {target_state.name}.'
+      template: '{actor.name} Helps {_help_ally_name} attack {target_state.name}.'
       result_fields:
         target: _target_state_id
       directives:
@@ -57565,7 +58599,7 @@ tools:
           optional: true
         - label: Ally
           value:
-            path: context.ally_state.name
+            path: context._help_ally_name
           optional: true
         - label: Against
           value:
@@ -57579,7 +58613,11 @@ tools:
     parameters:
     - param_actor_b9101c0b733d24e3
     - param_actor_state_2caa955d2fa500f3
-    - param_ally_state_7b09b09f619ccaab
+    - name: ally_state
+      required: false
+      resolve: entity
+      description: The ally whose next attack against the target gains Advantage. Leave it out to give
+        Advantage to the next attack roll against the target.
     - param_target_state_cb03a83d0b3e524f
     - name: target_distance
       type: number
@@ -57913,6 +58951,13 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -58061,6 +59106,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -58294,6 +59340,13 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -58467,6 +59520,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -58708,6 +59762,13 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -58848,6 +59909,7 @@ tools:
         _automatic_failure_reason: _automatic_failure_reason
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
+        _d20_proficiency_source: _d20_proficiency_source
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -59081,6 +60143,13 @@ tools:
           value:
             path: context._proficiency_modifier
           omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
+          optional: true
         - label: Circumstantial modifier
           value:
             path: parameters.circumstantial_modifier
@@ -59270,6 +60339,7 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: state
+        attacker_id: '{_actor_state_id}'
       export_context:
         _turn_effect_attack_advantage: _turn_effect_attack_advantage
     - set:
@@ -61443,6 +62513,16 @@ tools:
         == 'Shortbow' and attack_mode == 'ranged' and normal_range == 80 and long_range == 320)))
       error: Use only the actual printed Skeleton weapon routine.
     effects:
+    - require:
+        condition: (on_hit == null or len(on_hit) <= 1000) and (on_miss == null or len(on_miss) <= 1000)
+          and (on_kill == null or len(on_kill) <= 1000)
+        error: Keep each outcome line to at most 1000 characters. Check inputs 'on_hit', 'on_miss' and
+          'on_kill'.
+      condition: on_hit != null or on_miss != null or on_kill != null
+    - set:
+        field: _outcome_target_hp_before
+        value: target.hp
+      condition: on_kill != null
     - call: resolve_srd_scene_relation_node
       params:
         actor_state: '{_actor_id}'
@@ -63392,6 +64472,25 @@ tools:
       - set:
           field: _steed_slam_display_modifier
           value: _damage_incoming - _steed_slam_original_roll.total
+    - condition: on_hit != null or on_miss != null or on_kill != null
+      on_true:
+      - set:
+          field: _outcome_line
+          value: on_miss
+        condition: _attack_outcome == 'miss'
+      - set:
+          field: _outcome_line
+          value: on_hit
+        condition: _attack_outcome == 'hit' or _attack_outcome == 'critical_hit'
+      - set:
+          field: _outcome_line
+          value: on_kill
+        condition: _attack_outcome != 'miss' and on_kill != null and _outcome_target_hp_before > 0 and
+          target.hp <= 0
+      - narrate:
+          text: '{_outcome_line}'
+          style: player_facing
+        condition: _outcome_line != null and _outcome_line != ''
     narrative:
       on_success: The current creature spends its action and its adjudicated attack is resolved.
       on_failure: The adjudicated creature attack is rejected.
@@ -63713,6 +64812,9 @@ tools:
     - param_minor_elementals_damage_type_9c99a3aafb5abaaa
     - param_time_stop_state_ffde41c75687f2dd
     - param_known_spell_effect_c456f907323fe8b9
+    - param_srd_attack_on_hit
+    - param_srd_attack_on_miss
+    - param_srd_attack_on_kill
   choose_srd_self_restoration:
     effects:
     - set:
@@ -63853,6 +64955,10 @@ tools:
       - call: save_srd_otherworldly_turn_budget
         params:
           actor_state: '{_actor_id}'
+    - narrate:
+        text: '{narration}'
+        style: player_facing
+      condition: narration != null and narration != ''
     narrative:
       on_success: The package combat budget is closed.
       on_failure: The combat turn cannot end.
@@ -63915,6 +65021,7 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_celestial_light_choices_c1d11cfaa85d0c5a
     - param_known_spell_effect_c456f907323fe8b9
+    - param_srd_end_turn_narration
   finish_srd_monster_turn:
     description: Automatically finish a monster turn once its action, attacks and movement are spent and
       nothing else is open. The engine supplies the active actor; no model choice is required.
@@ -64564,6 +65671,7 @@ tools:
         - label: HP restored
           value:
             path: context._loh_hp_restored
+          omit_zero: true
           emphasis: true
         - label: Condition
           value:
@@ -70858,6 +71966,7 @@ tools:
         - set:
             field: _consumed_attack_effect
             value: _attack_effect.kind == 'next_attack_advantage' and _attack_effect.target == _target_state_id
+              and not (_attack_effect.spell == 'help' and attacker_id != null and _attack_effect.caster == attacker_id)
         - set:
             field: _turn_effect_attack_advantage
             value: true
@@ -70875,6 +71984,10 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_a0a632fef1e150e2
+    - name: attacker_id
+      required: false
+      description: The attacking creature's entity ID. Help's Advantage serves the helper's allies, not
+        the helper.
   consume_srd_next_attack_disadvantage:
     effects:
     - set:
@@ -74061,6 +75174,16 @@ tools:
       type: integer
       minimum: 1
       maximum: 20
+  qualify_srd_party_spell_recipient:
+    effects:
+    - set:
+        field: _party_spell_recipient
+        value: target_state.creature_kind == 'character'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
   cast_spell:
     description: 'Cast one of the package''s executable prepared spells using its admitted spell definition
       and reusable resolution family.
@@ -74164,8 +75287,9 @@ tools:
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
-    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or (_target_id == _caster_state_id
-        and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or ((_target_id == null or _target_id
+        == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
+        == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
     - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
         == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
@@ -74175,6 +75299,104 @@ tools:
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
     effects:
+    - set:
+        field: _cast_recipient_ids
+        value: []
+    - list_push:
+        list: _cast_recipient_ids
+        value: _target_id
+      condition: _target_id != null
+    - for_each:
+        collection: targets
+        as: _cast_listed_recipient
+        do:
+        - list_push:
+            list: _cast_recipient_ids
+            value: _cast_listed_recipient
+      condition: targets != null
+    - set:
+        field: _cast_party_recipients
+        value: true
+    - for_each:
+        collection: _cast_recipient_ids
+        as: _cast_recipient
+        do:
+        - condition: _cast_recipient != _caster_state_id
+          on_true:
+          - call: qualify_srd_party_spell_recipient
+            params:
+              target_state: '{_cast_recipient}'
+            export_context:
+              _party_spell_recipient: _party_spell_recipient
+          - set:
+              field: _cast_party_recipients
+              value: false
+            condition: caster_state.creature_kind != 'character' or _party_spell_recipient != true
+    - set:
+        field: _cast_all_willing
+        value: all_targets_willing
+    - set:
+        field: _cast_all_willing
+        value: _cast_party_recipients
+      condition: all_targets_willing == null
+    - set:
+        field: _cast_target_willing
+        value: target_willing
+    - set:
+        field: _cast_target_willing
+        value: true
+      condition: target_willing == null and _cast_party_recipients == true
+    - set:
+        field: _ts_choice_weapon
+        value: true_strike_weapon
+    - set:
+        field: _ts_choice_attack_mode
+        value: true_strike_attack_mode
+    - set:
+        field: _ts_choice_two_handed
+        value: true_strike_two_handed
+    - call: resolve_srd_true_strike_choices
+      params:
+        caster_state: '{_caster_state_id}'
+        weapon: '{true_strike_weapon}'
+        attack_mode: '{true_strike_attack_mode}'
+        two_handed: '{true_strike_two_handed}'
+      export_context:
+        _ts_choice_weapon: _ts_choice_weapon
+        _ts_choice_attack_mode: _ts_choice_attack_mode
+        _ts_choice_two_handed: _ts_choice_two_handed
+      condition: spell == 'true_strike'
+    - set:
+        field: _web_cast_layer
+        value: environment_web_layer
+    - condition: spell == 'web' and environment_web_layer == 'floor' and lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _web_scene_geometry
+          value: lasting_state.spatial_scene.geometry
+      - set:
+          field: _web_scene_has_ground
+          value: false
+      - for_each:
+          collection: _web_scene_geometry
+          as: _web_scene_solid
+          do:
+          - set:
+              field: _web_scene_has_ground
+              value: true
+            condition: _web_scene_solid.metadata != null and _web_scene_solid.metadata.ground == true
+      - set:
+          field: _web_cast_layer
+          value: '''cube'''
+        condition: _web_scene_has_ground == false
+    - set:
+        field: _sunburst_cast_point
+        value: sunburst_origin
+    - set:
+        field: _sunburst_cast_point
+        value: environment_origin
+      condition: spell == 'sunburst' and (sunburst_origin == null or len(sunburst_origin) == 0) and environment_origin
+        != null and len(environment_origin) == 3
     - set:
         field: _fire_object_spell
         value: spell
@@ -74578,6 +75800,94 @@ tools:
       - set:
           field: _allocation_spell
           value: definitions.srd_lite_aliases[spell]
+    - set:
+        field: _one_target_attacks_allocated
+        value: false
+    - condition: combat.encounter_active == true and caster != null and (_allocation_spell == 'scorching_ray'
+        or _allocation_spell == 'eldritch_blast') and _flame_dispatch__target_id != null and (attack_targets
+        == null or len(attack_targets) == 0)
+      on_true:
+      - set:
+          field: _one_target_profile
+          value: definitions.spells[_allocation_spell]
+      - set:
+          field: _one_target_attacks
+          value: _one_target_profile.base_attacks
+      - set:
+          field: _one_target_slot_rows
+          value:
+          - id: '''spell_slot_1'''
+            level: 1
+          - id: '''spell_slot_2'''
+            level: 2
+          - id: '''spell_slot_3'''
+            level: 3
+          - id: '''spell_slot_4'''
+            level: 4
+          - id: '''spell_slot_5'''
+            level: 5
+          - id: '''spell_slot_6'''
+            level: 6
+          - id: '''spell_slot_7'''
+            level: 7
+          - id: '''spell_slot_8'''
+            level: 8
+          - id: '''spell_slot_9'''
+            level: 9
+      - for_each:
+          collection: _one_target_slot_rows
+          as: _one_target_slot
+          do:
+          - set:
+              field: _one_target_attacks
+              value: _one_target_profile.base_attacks + _one_target_profile.attacks_per_slot_level * (_one_target_slot.level
+                - _one_target_profile.base_level)
+            condition: slot_resource == _one_target_slot.id and _one_target_slot.level > _one_target_profile.base_level
+      - set:
+          field: _one_target_upgrades
+          value:
+          - _one_target_profile.upgrade_level_1
+          - _one_target_profile.upgrade_level_2
+          - _one_target_profile.upgrade_level_3
+      - for_each:
+          collection: _one_target_upgrades
+          as: _one_target_upgrade
+          do:
+          - set:
+              field: _one_target_attacks
+              value: _one_target_attacks + _one_target_profile.cantrip_upgrade_attacks
+            condition: _one_target_upgrade != null and caster.data.level >= _one_target_upgrade
+      - set:
+          field: _one_target_indices
+          value:
+          - 1
+          - 2
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+          - 10
+      - for_each:
+          collection: _one_target_indices
+          as: _one_target_index
+          do:
+          - list_push:
+              list: attack_targets
+              value: _flame_dispatch__target_id
+            store_as: attack_targets
+            condition: _one_target_index <= _one_target_attacks
+      - set:
+          field: _flame_dispatch_target
+          value: null
+      - set:
+          field: _flame_dispatch__target_id
+          value: null
+      - set:
+          field: _one_target_attacks_allocated
+          value: true
     - condition: combat.encounter_active == true and (_allocation_spell == 'magic_missile' or _allocation_spell
         == 'scorching_ray' or _allocation_spell == 'eldritch_blast')
       on_true:
@@ -74954,6 +76264,17 @@ tools:
       - set:
           field: _coord_fact_cover
           value: null
+    - condition: _one_target_attacks_allocated == true
+      on_true:
+      - set:
+          field: _coord_fact_target_distance
+          value: null
+      - set:
+          field: _coord_fact_caster_can_see_target
+          value: null
+      - set:
+          field: _coord_fact_cover
+          value: null
     - set:
         field: _coord_spell
         value: spell
@@ -75058,7 +76379,8 @@ tools:
           field: _instant_cast_origin_distance
           value: _flame_dispatch_origin_distance
     - condition: combat.encounter_active == true and (spell == 'acid_splash' or spell == 'burning_hands'
-        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt'
+        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt' or spell == 'vitriolic_sphere'
+        or spell == 'freezing_sphere'
         or (spell == 'shatter' and len(environment_origin) == 3)
         or ((spell == 'thunderwave' or spell == 'cone_of_cold') and len(instant_area_direction) > 0))
       on_true:
@@ -75239,14 +76561,41 @@ tools:
     - condition: _ms == 'mass_cure_wounds' or (_ms in definitions.srd_lite_aliases and definitions.srd_lite_aliases[_ms]
         == 'mass_cure_wounds')
       on_true:
-      - call: qualify_srd_lite_mass_cure_sphere
-        params:
-          caster_state: '{_caster_state_id}'
-          targets: '{_instant_cast_targets}'
-          origin: '{environment_origin}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _mass_cure_distance: _mass_cure_distance
+      - set:
+          field: _mass_cure_origin
+          value: environment_origin
+      - condition: recipient_center == true and _instant_cast_targets != null and len(_instant_cast_targets)
+          > 0
+        on_true:
+        - set:
+            field: _mass_cure_center_subject
+            value: _instant_cast_targets[0]
+        - call: srd_information_scene_entity
+          params:
+            subject: '{_mass_cure_center_subject}'
+          export_context:
+            _mass_cure_center_entity: _info_scene_entity
+        - set:
+            field: _mass_cure_origin
+            value: _mass_cure_center_entity.position
+        - call: qualify_srd_lite_mass_cure_sphere
+          params:
+            caster_state: '{_caster_state_id}'
+            targets: '{_instant_cast_targets}'
+            origin: '{_mass_cure_origin}'
+            center: '{_mass_cure_center_subject}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _mass_cure_distance: _mass_cure_distance
+        on_false:
+        - call: qualify_srd_lite_mass_cure_sphere
+          params:
+            caster_state: '{_caster_state_id}'
+            targets: '{_instant_cast_targets}'
+            origin: '{environment_origin}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _mass_cure_distance: _mass_cure_distance
     - require:
         condition: _ms != 'contact_other_plane' or slot_resource != 'feature' or spell_grant != 'contact_patron'
           or divination_contact_target == 'own_patron'
@@ -75348,12 +76697,12 @@ tools:
             field: _revised_darkvision_target
             value: _instant_cast_targets[0]
         - require:
-            condition: all_targets_willing == true
+            condition: _cast_all_willing == true
             error: The Darkvision recipient must be willing.
       - condition: _instant_cast_targets == null or len(_instant_cast_targets) == 0
         on_true:
         - require:
-            condition: target_willing == true
+            condition: _cast_target_willing == true
             error: The Darkvision recipient must be willing.
       - call: validate_revised_srd_darkvision_touch
         params:
@@ -76062,6 +77411,10 @@ tools:
         field: _material_waived
         value: '''material'' in _component_exemptions'
     - set:
+        field: _material_waived
+        value: true
+      condition: _ms == 'true_strike' and len(material_item_ids) == 0
+    - set:
         field: _material_focus_kinds
         value: []
     - set:
@@ -76157,7 +77510,7 @@ tools:
         teleport_object_subject: '{teleport_object_subject}'
         teleport_holder_willing: '{teleport_holder_willing}'
         targets: '{_fire_dispatch_retained_ice_dispatch_targets}'
-        all_targets_willing: '{all_targets_willing}'
+        all_targets_willing: '{_cast_all_willing}'
       condition: _ms == 'teleport'
     - call: validate_srd_demiplane_cast
       params:
@@ -76198,7 +77551,7 @@ tools:
         subject: '{levitate_subject}'
         rise: '{levitate_rise}'
         targets: '{_fire_dispatch_retained_ice_dispatch_targets}'
-        all_targets_willing: '{all_targets_willing}'
+        all_targets_willing: '{_cast_all_willing}'
       condition: _ms == 'levitate'
     - condition: _ms == 'magnificent_mansion'
       on_true:
@@ -76293,7 +77646,7 @@ tools:
         params:
           caster_state: '{_caster_state_id}'
           astral_companions: '{astral_companions}'
-          companions_willing: '{all_targets_willing}'
+          companions_willing: '{_cast_all_willing}'
         export_context:
           _astral_material_target_count: _astral_material_target_count
       - set:
@@ -76526,6 +77879,10 @@ tools:
         field: _target_can_see_caster
         value: target_can_see_caster
       condition: target_can_see__casting_pc_actor == true
+    - set:
+        field: _target_can_see_caster
+        value: true
+      condition: _one_target_attacks_allocated == true
     - set:
         field: _caster_can_touch_target
         value: false
@@ -76949,8 +78306,8 @@ tools:
                 caster_can_see_all_targets: '{_multi_fact_caster_can_see_all_targets}'
                 caster_can_touch_target: '{_coord_fact_caster_can_touch_target}'
                 caster_can_touch_all_targets: '{_multi_fact_caster_can_touch_all_targets}'
-                target_willing: '{target_willing}'
-                all_targets_willing: '{all_targets_willing}'
+                target_willing: '{_cast_target_willing}'
+                all_targets_willing: '{_cast_all_willing}'
                 forego_save_targets: '{_forego_save_targets}'
               export_context:
                 _spell_summary_rows: _spell_summary_rows
@@ -76985,7 +78342,7 @@ tools:
                 object_id: '{_tp_object_parameter}'
                 save_dc: '{_casting_profile.save_dc}'
                 concentration_modifier: '{_casting_profile.concentration_save_modifier}'
-                willing: '{target_willing}'
+                willing: '{_cast_target_willing}'
                 forego_save: '{_divination_argument_1}'
                 target_distance: '{_cantrip_fact_target_distance}'
                 can_see: '{_caster_can_see_target}'
@@ -77019,7 +78376,7 @@ tools:
             value: _multi_fact_targets_max_distance
         - set:
             field: _modifier_dispatch_willing
-            value: all_targets_willing
+            value: _cast_all_willing
         - set:
             field: _modifier_dispatch_touch
             value: _multi_fact_caster_can_touch_all_targets
@@ -77040,12 +78397,19 @@ tools:
               value: _cantrip_fact_target_distance
           - set:
               field: _modifier_dispatch_willing
-              value: target_willing
+              value: _cast_target_willing
           - set:
               field: _modifier_dispatch_touch
               value: _caster_can_touch_target
+        - set:
+            field: _modifier_dispatch_origin_distance
+            value: _fire_dispatch_retained_ice_dispatch_origin_distance
         - condition: _spell_definition.range_kind == 'self'
           on_true:
+          - set:
+              field: _modifier_dispatch_origin_distance
+              value: 0
+            condition: _modifier_dispatch_origin_distance == null
           - set:
               field: _modifier_dispatch_targets
               value:
@@ -77083,7 +78447,7 @@ tools:
             all_targets_willing: '{_modifier_dispatch_willing}'
             caster_can_touch_all_targets: '{_modifier_dispatch_touch}'
             all_targets_in_area: '{_fire_dispatch_all_targets_in_area}'
-            origin_distance: '{_fire_dispatch_retained_ice_dispatch_origin_distance}'
+            origin_distance: '{_modifier_dispatch_origin_distance}'
             calm_indifference_targets: '{calm_indifference_targets}'
             calm_indifferent_toward: '{calm_indifferent_toward}'
             calm_allies: '{calm_allies}'
@@ -77256,8 +78620,8 @@ tools:
             value: false
         - set:
             field: _mobility_willing
-            value: all_targets_willing
-          condition: all_targets_willing != null
+            value: _cast_all_willing
+          condition: _cast_all_willing != null
         - set:
             field: _mobility_touch
             value: _multi_fact_caster_can_touch_all_targets
@@ -77279,8 +78643,8 @@ tools:
               - _instant_cast__target_id
           - set:
               field: _mobility_willing
-              value: target_willing
-            condition: target_willing != null
+              value: _cast_target_willing
+            condition: _cast_target_willing != null
           - set:
               field: _mobility_touch
               value: _coord_fact_caster_can_touch_target
@@ -78213,7 +79577,7 @@ tools:
                 spell_cast_id: '{_spell_source_cast_id}'
                 spell_cast_owner: '{_caster_state_id}'
                 actual_spell_level: '{_slot_level}'
-                sunburst_origin: '{sunburst_origin}'
+                sunburst_origin: '{_sunburst_cast_point}'
                 sunburst_plane: '{sunburst_plane}'
                 origin_unseen: '{_sunburst_cast_origin_unseen}'
               export_context:
@@ -78488,7 +79852,7 @@ tools:
               list: _spell_detail_rows
               value:
                 label: '''Healing sphere center (30 ft radius)'''
-                value: environment_origin
+                value: _mass_cure_origin
         - for_each:
             collection: _nested_spell_summary_rows
             as: _nested_spell_row
@@ -78721,7 +80085,7 @@ tools:
             resists_thunder: '{_spell_definition.resists_thunder}'
             operation: '{_spell_definition.operation}'
             selected_damage_type: '{selected_damage_type}'
-            target_willing: '{target_willing}'
+            target_willing: '{_cast_target_willing}'
             caster_can_touch_target: '{_caster_can_touch_target}'
             casting_ability: '{_casting_profile.ability}'
             casting_modifier: '{_casting_profile.modifier}'
@@ -79145,7 +80509,7 @@ tools:
             modifier_die: '{_spell_definition.modifier_die}'
             uses_per_turn: '{_spell_definition.uses_per_turn}'
             selected_skill: '{selected_skill}'
-            target_willing: '{target_willing}'
+            target_willing: '{_cast_target_willing}'
             caster_can_touch_target: '{_caster_can_touch_target}'
             casting_ability: '{_casting_profile.ability}'
             casting_modifier: '{_casting_profile.modifier}'
@@ -79302,9 +80666,9 @@ tools:
             spellcasting_modifier: '{_casting_profile.modifier}'
             concentration_save_modifier: '{_casting_profile.concentration_save_modifier}'
             targets: '{_defense_dispatch_targets}'
-            target_willing: '{target_willing}'
+            target_willing: '{_cast_target_willing}'
             caster_can_touch_target: '{_caster_can_touch_target}'
-            all_targets_willing: '{all_targets_willing}'
+            all_targets_willing: '{_cast_all_willing}'
             caster_can_touch_all_targets: '{_defense_touch_fact}'
             actual_spell_level: '{_slot_level}'
             spell_cast_id: '{_spell_source_cast_id}'
@@ -79459,7 +80823,7 @@ tools:
       params:
         caster_state: '{_caster_state_id}'
         target: '{_instant_cast__target_id}'
-        target_willing: '{target_willing}'
+        target_willing: '{_cast_target_willing}'
         slot_level: '{_slot_level}'
         save_dc: '{_casting_profile.save_dc}'
         damage_type: '{selected_damage_type}'
@@ -79499,6 +80863,26 @@ tools:
             rider_ability: '{rider_ability}'
           export_context:
             _rider_source_id: _rider_source_id
+        - condition: _ms == 'hex'
+          on_true:
+          - set:
+              field: _hex_curse_phrases
+              value:
+                strength: '''Strength checks'''
+                dexterity: '''Dexterity checks'''
+                constitution: '''Constitution checks'''
+                intelligence: '''Intelligence checks'''
+                wisdom: '''Wisdom checks'''
+                charisma: '''Charisma checks'''
+          - set:
+              field: _spell_summary_rows
+              value: []
+            condition: _spell_summary_rows == null
+          - list_push:
+              list: _spell_summary_rows
+              value:
+                label: '''Cursed'''
+                value: _hex_curse_phrases[rider_ability]
         on_false:
         - call: cast_srd_hit_smite
           params:
@@ -79531,9 +80915,9 @@ tools:
           caster_state: '{_caster_state_id}'
           caster: '{_caster_id}'
           target: '{_instant_cast__target_id}'
-          weapon: '{true_strike_weapon}'
-          attack_mode: '{true_strike_attack_mode}'
-          wielding_two_handed: '{true_strike_two_handed}'
+          weapon: '{_ts_choice_weapon}'
+          attack_mode: '{_ts_choice_attack_mode}'
+          wielding_two_handed: '{_ts_choice_two_handed}'
           damage_choice: '{true_strike_damage_choice}'
           casting_ability: '{_casting_profile.ability}'
           spell_cast_id: '{_spell_source_cast_id}'
@@ -79677,7 +81061,7 @@ tools:
           selection: '{_spell_definition.selection}'
           operation: '{_spell_definition.operation}'
           caster_can_touch_all_targets: '{caster_can_touch_all_targets}'
-          all_targets_willing: '{all_targets_willing}'
+          all_targets_willing: '{_cast_all_willing}'
           all_targets_have_clear_path: '{all_targets_have_clear_path}'
           casting_ability: '{_casting_profile.ability}'
           casting_modifier: '{_casting_profile.modifier}'
@@ -80342,7 +81726,7 @@ tools:
             guards_wards_mouths: guards_wards_mouths
             animated_bones: animated_bones
             contact_patron_free_cast: _contact_patron_free_cast == true
-            environment_web_layer: environment_web_layer
+            environment_web_layer: _web_cast_layer
             environment_web_anchor_ids: environment_web_anchor_ids
             known_area: known_area
             fire_bolt_object_facts: fire_bolt_object_facts
@@ -80382,9 +81766,9 @@ tools:
           caster_can_see_origin: '{caster_can_see_origin}'
           targets_max_distance: '{_multi_fact_targets_max_distance}'
           caster_can_touch_all_targets: '{_multi_fact_caster_can_touch_all_targets}'
-          all_targets_willing: '{all_targets_willing}'
+          all_targets_willing: '{_cast_all_willing}'
           selected_damage_type: '{selected_damage_type}'
-          target_willing: '{target_willing}'
+          target_willing: '{_cast_target_willing}'
           lasting_state: '{_lasting_state_id}'
           information_lighting: '{information_lighting}'
           force_target: '{_force_target_id}'
@@ -80708,12 +82092,12 @@ tools:
     - param_caster_can_see_all_targets_d0603a0ca0d88b89
     - param_all_targets_have_clear_path_001914e364924812
     - param_caster_can_touch_all_targets_9001cd080b33f9ff
-    - param_all_targets_willing_345b9e5f185ae828
+    - param_all_targets_willing_6f2d0b8c41e3a957
     - param_all_attack_targets_have_clear_path_1ac5f90ca55151c6
     - param_selected_restoration_condition_9f46b5d91a9597d2
     - param_selected_skill_d824e50f20254b45
     - param_selected_damage_type_01a6a8dd9c5d9414
-    - param_target_willing_5a4af9bd09257240
+    - param_target_willing_9a41c7e05d2b6f38
     - param_use_prone_reaction_to_stand_fe24cb0994c7c245
     - param_caster_can_see_target_6be67dbb977ac28a
     - param_caster_can_hear_target_fce8ac4b557eb022
@@ -80790,6 +82174,7 @@ tools:
     - param_travel_origin_subject_cb3148eebb750837
     - param_travel_destination_subject_6b35ef8bdcdd2613
     - param_travel_prepare_sanctuary_42044f08b3f0cf09
+    - param_recipient_center_1209bdecf1f4eba6
     - param_environment_origin_01e3e50fd19d8279
     - param_force_id_99de47dd1a679e82
     - param_force_position_0a9236058b0e5811
@@ -81167,9 +82552,9 @@ tools:
     - param_flame_blade_hand_fad835f773245f31
     - param_guards_wards_other_effect_c21b9d89864c53d9
     - param_guards_wards_mouths_3525054710f2384f
-    - param_true_strike_weapon_dfc1a32bd9972060
-    - param_true_strike_attack_mode_808875e3c5a18b62
-    - param_true_strike_two_handed_bf5f22e5e55a1724
+    - param_true_strike_weapon_choice_3e8a61c5d27f904b
+    - param_true_strike_attack_mode_choice_b7149d2e6a05c38f
+    - param_true_strike_two_handed_choice_52c0e9f81ad3b746
     - param_true_strike_damage_choice_7f4dc51b39b3efab
     - param_rider_ability_9cbb37e2344e964d
     - param_rider_pending_action_id_4f98ac6fcc315d68
@@ -84463,7 +85848,8 @@ tools:
       on_false:
       - require:
           condition: all_targets_willing == true
-          error: Every selected mobility target must be willing.
+          error: Every creature this spell is cast on must accept it. One outside the party needs the Game
+            Master to say it is willing, and one who refuses won't take it.
       - require:
           condition: len(targets) <= _mobility_definition.base_targets + (slot_level - _mobility_definition.base_level)
             * _mobility_definition.targets_per_slot_level
@@ -85698,6 +87084,7 @@ tools:
         params:
           target_state: '{_target_id}'
           lasting_state: state
+          attacker_id: '{_caster_state_id}'
         export_context:
           _turn_effect_attack_advantage: _turn_effect_attack_advantage
       - set:
@@ -87460,6 +88847,7 @@ tools:
         params:
           target_state: '{_target_id}'
           lasting_state: state
+          attacker_id: '{_caster_state_id}'
         export_context:
           _turn_effect_attack_advantage: _turn_effect_attack_advantage
       - set:
@@ -89828,8 +91216,8 @@ tools:
       error: Every affected target needs an authoritative saving-throw modifier.
     - condition: target.conditions != null and target.exhaustion_level != null
       error: Every affected target needs authoritative condition and Exhaustion state.
-    - condition: save_ability != 'dexterity' or (target.dodging != null and target.speed != null)
-      error: Every Dexterity-save target needs authoritative Dodge and Speed state.
+    - condition: save_ability != 'dexterity' or target.speed != null
+      error: Every Dexterity-save target needs authoritative Speed state.
     - condition: target.hp != null and target.max_hp != null and target.temp_hp != null
       error: Every affected target needs authoritative Hit Point state.
     - condition: target.damage_immunities != null and target.damage_resistances != null and target.damage_vulnerabilities
@@ -100457,22 +101845,31 @@ tools:
       - call: apply_srd_active_weapon_set
         params:
           actor_state: '{_target_state_id}'
+    - set:
+        field: _modifier_weapon
+        value: weapon
+    - set:
+        field: _modifier_weapon
+        value: target_state.weapon_sets[target_state.weapon_sets.active_set].main_hand
+      condition: _modifier_target_profile.profile == 'shillelagh' and (weapon == null or weapon == '') and target_state.weapon_sets
+        != null and target_state.weapon_sets.active_set != null and target_state.weapon_sets[target_state.weapon_sets.active_set]
+        != null
     - condition: _modifier_target_profile.profile == 'magic_weapon' or _modifier_target_profile.profile
         == 'shillelagh'
       on_true:
       - call: validate_srd_inventory_spell_weapon
         params:
           actor_state: '{_target_state_id}'
-          weapon: '{weapon}'
+          weapon: '{_modifier_weapon}'
       - require:
-          condition: _target_state_id == _caster_state_id and (weapon == 'club' or weapon == 'quarterstaff')
-            and caster_state.held_items != null and weapon in caster_state.held_items
+          condition: _target_state_id == _caster_state_id and (_modifier_weapon == 'club' or _modifier_weapon == 'quarterstaff')
+            and caster_state.held_items != null and _modifier_weapon in caster_state.held_items
           error: Shillelagh requires the Club or Quarterstaff you are actually holding.
         condition: _modifier_target_profile.profile == 'shillelagh'
       - condition: _modifier_target_profile.profile == 'magic_weapon'
         on_true:
         - require:
-            condition: target_state.intrinsic_magic_weapon_ids == null or weapon not in target_state.intrinsic_magic_weapon_ids
+            condition: target_state.intrinsic_magic_weapon_ids == null or _modifier_weapon not in target_state.intrinsic_magic_weapon_ids
             error: Magic Weapon requires a nonmagical weapon.
         - set:
             field: _magic_weapon_existing_records
@@ -100488,7 +101885,7 @@ tools:
             - require:
                 condition: _magic_weapon_existing.kind != 'actor_spell_modifier' or _magic_weapon_existing.mode
                   != 'magic_weapon' or _magic_weapon_existing.target != _target_state_id or _magic_weapon_existing.weapon
-                  != weapon or _magic_weapon_existing.caster == _caster_state_id or lasting_state.lasting_tick
+                  != _modifier_weapon or _magic_weapon_existing.caster == _caster_state_id or lasting_state.lasting_tick
                   >= _magic_weapon_existing.expires_tick
                 error: Another active Magic Weapon source already makes that weapon magical.
     - set:
@@ -100614,7 +102011,7 @@ tools:
           casting_modifier: '{casting_modifier}'
           casting_ability: '{casting_ability}'
           casting_level: '{casting_level}'
-          weapon: '{weapon}'
+          weapon: '{_modifier_weapon}'
           weapon_bonus: '{weapon_bonus}'
           actual_spell_level: '{actual_spell_level}'
           known_spell_effect: '{known_spell_effect}'
@@ -112498,38 +113895,177 @@ tools:
       type: string
       required: false
       default: ''
+  derive_srd_class_resource_maxima:
+    description: The maximum of each class resource a character's class levels, subclasses and abilities
+      give, from definitions.srd_class_resource_maxima. Exports _class_maxima, a list of {id, maximum}, and
+      _class_maxima_ids, the resources it covers.
+    effects:
+    - set:
+        field: _class_maxima
+        value: []
+    - set:
+        field: _class_maxima_ids
+        value: []
+    - set:
+        field: _rm_entries
+        value: definitions.srd_class_resource_maxima
+    - for_each:
+        collection: _rm_entries
+        as: _rm_entry
+        do:
+        - set:
+            field: _rm_total
+            value: 0
+        - set:
+            field: _rm_sources
+            value: _rm_entry.sources
+        - for_each:
+            collection: _rm_sources
+            as: _rm_source
+            do:
+            - set:
+                field: _rm_level
+                value: 0
+            - set:
+                field: _rm_classes
+                value: character.data.classes
+            - for_each:
+                collection: _rm_classes
+                as: _rm_class
+                do:
+                - set:
+                    field: _rm_level
+                    value: _rm_class.level
+                  condition: _rm_class.id == _rm_source.class
+            - set:
+                field: _rm_subclass_ok
+                value: _rm_source.subclass == ''
+            - condition: _rm_source.subclass != '' and character.data.subclasses != null
+              on_true:
+              - set:
+                  field: _rm_subclasses
+                  value: character.data.subclasses
+              - set:
+                  field: _rm_subclass_ok
+                  value: _rm_subclasses[_rm_source.class] == _rm_source.subclass
+                condition: _rm_source.class in _rm_subclasses
+              on_false: []
+            - condition: _rm_level >= _rm_source.from_level and _rm_subclass_ok == true
+              on_true:
+              - set:
+                  field: _rm_total
+                  value: _rm_total + _rm_source.by_level[_rm_level - 1] + _rm_source.per_level * _rm_level
+              - condition: _rm_source.ability != ''
+                on_true:
+                - set:
+                    field: _rm_abilities
+                    value: character.data.abilities
+                - set:
+                    field: _rm_total
+                    value: _rm_total + max(1, (_rm_abilities[_rm_source.ability] - 10) // 2)
+                on_false: []
+              on_false: []
+        - condition: _rm_total > 0
+          on_true:
+          - list_push:
+              list: _class_maxima
+              value:
+                id: _rm_entry.id
+                maximum: _rm_total
+          - list_push:
+              list: _class_maxima_ids
+              value: _rm_entry.id
+          on_false: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
+  count_srd_expertise_grants:
+    description: How many Expertise picks a character's class levels grant. Exports _expertise_allowed,
+      _expertise_limited (how many of those picks must come from a fixed list) and _expertise_limited_skills
+      (that list).
+    effects:
+    - set:
+        field: _expertise_allowed
+        value: 0
+    - set:
+        field: _expertise_limited
+        value: 0
+    - set:
+        field: _expertise_limited_skills
+        value: []
+    - set:
+        field: _eg_classes
+        value: character.data.classes
+    - for_each:
+        collection: _eg_classes
+        as: _eg_class
+        do:
+        - set:
+            field: _eg_rows
+            value: definitions.srd_advancement_class_levels[_eg_class.id]
+        - for_each:
+            collection: _eg_rows
+            as: _eg_row
+            do:
+            - condition: _eg_row.level <= _eg_class.level
+              on_true:
+              - set:
+                  field: _eg_choices
+                  value: _eg_row.choices
+              - for_each:
+                  collection: _eg_choices
+                  as: _eg_choice
+                  do:
+                  - condition: _eg_choice.kind == 'expertise'
+                    on_true:
+                    - set:
+                        field: _expertise_allowed
+                        value: _expertise_allowed + _eg_choice.choose
+                    - condition: len(_eg_choice.within) > 0
+                      on_true:
+                      - set:
+                          field: _expertise_limited
+                          value: _expertise_limited + _eg_choice.choose
+                      - set:
+                          field: _expertise_limited_skills
+                          value: joined(_expertise_limited_skills, _eg_choice.within)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
   measure_srd_character_medicine:
     description: A character's Wisdom (Medicine) modifier, derived as an ordinary ability check derives
-      it from the saved character. Exports _mf_value, or null with _mf_reason while a form's statistics
-      replace the character's own, or when a class level can give Expertise, which the character doesn't
-      record.
+      it from the saved character, with its recorded Expertise and Jack of All Trades. Exports _mf_value,
+      or null with _mf_reason while a form's statistics replace the character's own, or while Expertise
+      its class levels grant isn't recorded yet.
     effects:
     - set:
         field: _mf_value
         value: null
+    - call: count_srd_expertise_grants
+      params:
+        character: '{_subject_id}'
+      export_context:
+        _mf_expertise_allowed: _expertise_allowed
     - set:
-        field: _mf_expertise_class
-        value: false
-    - for_each:
-        collection: subject.data.classes
-        as: _mf_class
-        do:
-        - set:
-            field: _mf_expertise_class
-            value: true
-          condition: (_mf_class.id == 'rogue' and _mf_class.level >= 1) or (_mf_class.id == 'bard' and _mf_class.level
-            >= 2) or (_mf_class.id == 'ranger' and _mf_class.level >= 2) or (_mf_class.id == 'wizard' and _mf_class.level
-            >= 2)
+        field: _mf_expertise_unrecorded
+        value: _mf_expertise_allowed > 0 and (subject_state.expertise_skills == null or len(subject_state.expertise_skills)
+          == 0)
     - set:
         field: _mf_reason
-        value: '''A class level of this character can give Expertise, which Sylvia does not record; give
-          its Medicine modifier from the character.'''
+        value: '''This character has Expertise that is not recorded yet; record it with record_srd_expertise,
+          or give its Medicine modifier from the character.'''
     - set:
         field: _mf_reason
         value: '''This character is in a form whose statistics replace its own; give its Medicine modifier
           from that form.'''
       condition: subject_state.form_statistics_replaced == true
-    - condition: subject_state.form_statistics_replaced != true and _mf_expertise_class != true
+    - condition: subject_state.form_statistics_replaced != true and _mf_expertise_unrecorded != true
       on_true:
       - set:
           field: _mf_wisdom
@@ -112539,12 +114075,33 @@ tools:
           value: subject_state.ability_scores.wisdom
         condition: subject_state.has_recovery_ability_reductions == true
       - set:
+          field: _mf_bonus
+          value: 2 + ((subject.data.level - 1) // 4)
+      - set:
           field: _mf_value
           value: (_mf_wisdom - 10) // 2
       - set:
+          field: _mf_proficient
+          value: subject.data.skill_proficiencies != null and 'medicine' in subject.data.skill_proficiencies
+      - set:
           field: _mf_value
-          value: _mf_value + 2 + ((subject.data.level - 1) // 4)
-        condition: subject.data.skill_proficiencies != null and 'medicine' in subject.data.skill_proficiencies
+          value: _mf_value + _mf_bonus
+        condition: _mf_proficient
+      - set:
+          field: _mf_value
+          value: _mf_value + _mf_bonus
+        condition: _mf_proficient and subject_state.expertise_skills != null and 'medicine' in subject_state.expertise_skills
+      - set:
+          field: _mf_classes
+          value: subject.data.classes
+      - for_each:
+          collection: _mf_classes
+          as: _mf_class
+          do:
+          - set:
+              field: _mf_value
+              value: _mf_value + _mf_bonus // 2
+            condition: not _mf_proficient and _mf_class.id == 'bard' and _mf_class.level >= 2
       - set:
           field: _mf_reason
           value: null
@@ -120912,8 +122469,7 @@ tools:
           cost: _route_cost
     pre_conditions:
     - condition: combat.encounter_active == true
-      error: Coordinate movement is available during combat. Outside combat, use the established fictional
-        travel without a map movement budget.
+      error: You can move on the map only during a fight. Outside one, say where you go.
     parameters:
     - name: actor_state
       resolve: entity
@@ -121416,8 +122972,7 @@ tools:
   move_srd_scene_creature_node:
     pre_conditions:
     - condition: combat.encounter_active == true
-      error: Coordinate movement is available during combat. Outside combat, use the established fictional
-        travel without a map movement budget.
+      error: You can move on the map only during a fight. Outside one, say where you go.
     - condition: actor_state.meld_stone_source_id == null
       error: Leave the actual merged stone before ordinary movement.
     effects:
@@ -121731,6 +123286,23 @@ tools:
         field: _actor_perception
         value: _actor_perception + 2 + floor((actor.data.level - 1) * 0.25)
       condition: actor.data.skill_proficiencies != null and 'perception' in actor.data.skill_proficiencies
+    - set:
+        field: _actor_bard_classes
+        value: actor.data.classes
+    - for_each:
+        collection: _actor_bard_classes
+        as: _actor_bard_class
+        do:
+        - set:
+            field: _actor_perception
+            value: _actor_perception + floor((2 + floor((actor.data.level - 1) * 0.25)) * 0.5)
+          condition: _actor_bard_class.id == 'bard' and _actor_bard_class.level >= 2 and (actor.data.skill_proficiencies
+            == null or 'perception' not in actor.data.skill_proficiencies)
+    - set:
+        field: _actor_perception
+        value: _actor_perception + 2 + floor((actor.data.level - 1) * 0.25)
+      condition: target_state.expertise_skills != null and 'perception' in target_state.expertise_skills and actor.data.skill_proficiencies
+        != null and 'perception' in actor.data.skill_proficiencies
     - set:
         field: target_state.base_passive_perception
         value: 10 + _actor_perception
@@ -152249,8 +153821,7 @@ tools:
       on_false:
       - require:
           condition: combat.encounter_active == true
-          error: Coordinate movement is available during combat. Outside combat, use the established fictional
-            travel without a map movement budget.
+          error: You can move on the map only during a fight. Outside one, say where you go.
     - condition: lasting_state.has_active_symbol_auras == true
       on_true:
       - set:
@@ -153625,6 +155196,9 @@ tools:
     - param_candidate_feb413ee4bb019ca
   qualify_srd_spell_area_target_cover:
     effects:
+    - set:
+        field: _breath_blocked_samples
+        value: 0
     - require:
         condition: target_scene.footprint.kind == 'box'
         error: Area physical qualification requires actual target boxes.
@@ -153676,7 +155250,10 @@ tools:
           collection: _breath_sample_points
           as: _breath_sample
           do:
-          - condition: _breath_path_obstructed != true
+          - set:
+              field: _breath_sample_blocked
+              value: false
+          - condition: _breath_sample != null
             on_true:
             - spatial_query:
                 scene: state.spatial_scene
@@ -153705,13 +155282,31 @@ tools:
                     != target_scene.id
                   on_true:
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'geometry' and _breath_path_hit.id in geometry_blockers
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'entity' and _breath_path_hit.id in entity_blockers
+            - set:
+                field: _breath_blocked_samples
+                value: _breath_blocked_samples + 1
+              condition: _breath_sample_blocked == true
+    - condition: _breath_blocked_samples > 0
+      on_true:
+      - set:
+          field: _breath_target_cover
+          value: '''half'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 2 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''three_quarters'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 4 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''total'''
+        condition: _breath_blocked_samples == len(_breath_sample_points)
     - set:
         field: _breath_target_cover
         value: target_scene.metadata.cover_from[source_id]
@@ -153720,9 +155315,6 @@ tools:
         condition: _breath_target_cover == 'none' or _breath_target_cover == 'half' or _breath_target_cover
           == 'three_quarters' or _breath_target_cover == 'total'
         error: Admit categorical Cover from the actual area source.
-    - require:
-        condition: _breath_path_obstructed != true or _breath_target_cover != 'none'
-        error: Physical obstruction needs admitted categorical Cover from the actual area source.
     - set:
         field: _breath_target_affected
         value: _breath_target_cover != 'total' and target_state.is_alive != false
@@ -169842,33 +171434,35 @@ tools:
         collection: _breath_entities
         as: _breath_body
         do:
-        - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-            == _breath_source_plane and _breath_body.id != _breath_source_scene_id
+        - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
           on_true:
-          - list_push:
-              list: _breath_entity_blockers
-              value: _breath_body.id
-          - call: derive_srd_spell_area_blocker_bounds
-            params:
-              candidate: '{_breath_body}'
-            export_context:
-              _area_blocker_bounds: _area_blocker_bounds
-          - set:
-              field: _breath_nearest_positive_x
-              value: _area_blocker_bounds[0]
-            condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
-          - set:
-              field: _breath_nearest_negative_x
-              value: _area_blocker_bounds[1]
-            condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
-          - set:
-              field: _breath_nearest_positive_y
-              value: _area_blocker_bounds[2]
-            condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
-          - set:
-              field: _breath_nearest_negative_y
-              value: _area_blocker_bounds[3]
-            condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
+          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+              == _breath_source_plane and _breath_body.id != _breath_source_scene_id
+            on_true:
+            - list_push:
+                list: _breath_entity_blockers
+                value: _breath_body.id
+            - call: derive_srd_spell_area_blocker_bounds
+              params:
+                candidate: '{_breath_body}'
+              export_context:
+                _area_blocker_bounds: _area_blocker_bounds
+            - set:
+                field: _breath_nearest_positive_x
+                value: _area_blocker_bounds[0]
+              condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
+            - set:
+                field: _breath_nearest_negative_x
+                value: _area_blocker_bounds[1]
+              condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
+            - set:
+                field: _breath_nearest_positive_y
+                value: _area_blocker_bounds[2]
+              condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
+            - set:
+                field: _breath_nearest_negative_y
+                value: _area_blocker_bounds[3]
+              condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
     - call: initialize_srd_lite_constants_9189f2c285db
       export_context: '*'
     - set:
@@ -251502,73 +253096,77 @@ tools:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
-              - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
-              - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
-              and origin[2] <= _breath_body.position[2] + _breath_body.height))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
+                - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
+                - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
+                and origin[2] <= _breath_body.position[2] + _breath_body.height))
               on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+                on_true:
+                - set:
+                    field: _area_axis_bounds
+                    value:
+                      min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                      max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                on_false:
+                - call: derive_srd_spell_area_axis_bounds
+                  params:
+                    candidate: '{_breath_body}'
+                    origin: '{origin}'
+                    axis: '{_sunburst_cover_axis}'
+                  export_context:
+                    _area_axis_bounds: _area_axis_bounds
               - set:
-                  field: _area_axis_bounds
-                  value:
-                    min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-                    max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-              on_false:
-              - call: derive_srd_spell_area_axis_bounds
-                params:
-                  candidate: '{_breath_body}'
-                  origin: '{origin}'
-                  axis: '{_sunburst_cover_axis}'
-                export_context:
-                  _area_axis_bounds: _area_axis_bounds
-            - set:
-                field: _breath_axis_nearest
-                value: _area_axis_bounds.min
-              condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
+                  field: _breath_axis_nearest
+                  value: _area_axis_bounds.min
+                condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
       on_false:
       - for_each:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
-              - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
-              - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
-              and origin[2] <= _breath_body.position[2] + _breath_body.height))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - call: derive_srd_spell_area_blocker_bounds
-              params:
-                candidate: '{_breath_body}'
-              export_context:
-                _area_blocker_bounds: _area_blocker_bounds
-            - set:
-                field: _breath_nearest_positive_x
-                value: _area_blocker_bounds[0]
-              condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
-            - set:
-                field: _breath_nearest_negative_x
-                value: _area_blocker_bounds[1]
-              condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
-            - set:
-                field: _breath_nearest_positive_y
-                value: _area_blocker_bounds[2]
-              condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
-            - set:
-                field: _breath_nearest_negative_y
-                value: _area_blocker_bounds[3]
-              condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
+                - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
+                - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
+                and origin[2] <= _breath_body.position[2] + _breath_body.height))
+              on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - call: derive_srd_spell_area_blocker_bounds
+                params:
+                  candidate: '{_breath_body}'
+                export_context:
+                  _area_blocker_bounds: _area_blocker_bounds
+              - set:
+                  field: _breath_nearest_positive_x
+                  value: _area_blocker_bounds[0]
+                condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
+              - set:
+                  field: _breath_nearest_negative_x
+                  value: _area_blocker_bounds[1]
+                condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
+              - set:
+                  field: _breath_nearest_positive_y
+                  value: _area_blocker_bounds[2]
+                condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
+              - set:
+                  field: _breath_nearest_negative_y
+                  value: _area_blocker_bounds[3]
+                condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
     - call: initialize_srd_lite_constants_9189f2c285db
       export_context: '*'
     - set:
@@ -251781,6 +253379,9 @@ tools:
     - condition: source_frame.id == source_id and source_frame.footprint.kind == 'box'
       error: Delayed Blast Fireball Cover needs this action's actual caster scene frame.
     effects:
+    - set:
+        field: _breath_blocked_samples
+        value: 0
     - require:
         condition: target_scene.footprint.kind == 'box'
         error: Area physical qualification requires actual target boxes.
@@ -251832,7 +253433,10 @@ tools:
           collection: _breath_sample_points
           as: _breath_sample
           do:
-          - condition: _breath_path_obstructed != true
+          - set:
+              field: _breath_sample_blocked
+              value: false
+          - condition: _breath_sample != null
             on_true:
             - spatial_query:
                 scene: state.spatial_scene
@@ -251864,13 +253468,31 @@ tools:
                     and _breath_path_hit.id != target_scene.id
                   on_true:
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'geometry' and _breath_path_hit.id in geometry_blockers
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'entity' and _breath_path_hit.id in entity_blockers
+            - set:
+                field: _breath_blocked_samples
+                value: _breath_blocked_samples + 1
+              condition: _breath_sample_blocked == true
+    - condition: _breath_blocked_samples > 0
+      on_true:
+      - set:
+          field: _breath_target_cover
+          value: '''half'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 2 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''three_quarters'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 4 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''total'''
+        condition: _breath_blocked_samples == len(_breath_sample_points)
     - set:
         field: _breath_target_cover
         value: target_scene.metadata.cover_from[source_id]
@@ -251879,9 +253501,6 @@ tools:
         condition: _breath_target_cover == 'none' or _breath_target_cover == 'half' or _breath_target_cover
           == 'three_quarters' or _breath_target_cover == 'total'
         error: Admit categorical Cover from the actual area source.
-    - require:
-        condition: _breath_path_obstructed != true or _breath_target_cover != 'none'
-        error: Physical obstruction needs admitted categorical Cover from the actual area source.
     - set:
         field: _breath_target_affected
         value: _breath_target_cover != 'total' and target_state.is_alive != false
@@ -264257,67 +265876,71 @@ tools:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (_point_origin_inside_source))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (_point_origin_inside_source))
               on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+                on_true:
+                - set:
+                    field: _area_axis_bounds
+                    value:
+                      min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                      max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                on_false:
+                - call: derive_srd_spell_area_axis_bounds
+                  params:
+                    candidate: '{_breath_body}'
+                    origin: '{origin}'
+                    axis: '{_sunburst_cover_axis}'
+                  export_context:
+                    _area_axis_bounds: _area_axis_bounds
               - set:
-                  field: _area_axis_bounds
-                  value:
-                    min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-                    max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-              on_false:
-              - call: derive_srd_spell_area_axis_bounds
-                params:
-                  candidate: '{_breath_body}'
-                  origin: '{origin}'
-                  axis: '{_sunburst_cover_axis}'
-                export_context:
-                  _area_axis_bounds: _area_axis_bounds
-            - set:
-                field: _breath_axis_nearest
-                value: _area_axis_bounds.min
-              condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
+                  field: _breath_axis_nearest
+                  value: _area_axis_bounds.min
+                condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
       on_false:
       - for_each:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (_point_origin_inside_source))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - call: derive_srd_spell_area_blocker_bounds
-              params:
-                candidate: '{_breath_body}'
-              export_context:
-                _area_blocker_bounds: _area_blocker_bounds
-            - set:
-                field: _breath_nearest_positive_x
-                value: _area_blocker_bounds[0]
-              condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
-            - set:
-                field: _breath_nearest_negative_x
-                value: _area_blocker_bounds[1]
-              condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
-            - set:
-                field: _breath_nearest_positive_y
-                value: _area_blocker_bounds[2]
-              condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
-            - set:
-                field: _breath_nearest_negative_y
-                value: _area_blocker_bounds[3]
-              condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (_point_origin_inside_source))
+              on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - call: derive_srd_spell_area_blocker_bounds
+                params:
+                  candidate: '{_breath_body}'
+                export_context:
+                  _area_blocker_bounds: _area_blocker_bounds
+              - set:
+                  field: _breath_nearest_positive_x
+                  value: _area_blocker_bounds[0]
+                condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
+              - set:
+                  field: _breath_nearest_negative_x
+                  value: _area_blocker_bounds[1]
+                condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
+              - set:
+                  field: _breath_nearest_positive_y
+                  value: _area_blocker_bounds[2]
+                condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
+              - set:
+                  field: _breath_nearest_negative_y
+                  value: _area_blocker_bounds[3]
+                condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
     - call: initialize_srd_lite_constants_9189f2c285db
       export_context: '*'
     - set:
@@ -264503,6 +266126,9 @@ tools:
   qualify_srd_sunburst_target_cover:
     effects:
     - set:
+        field: _breath_blocked_samples
+        value: 0
+    - set:
         field: _area_body
         value: source_frame
     - set:
@@ -264581,7 +266207,10 @@ tools:
           collection: _breath_sample_points
           as: _breath_sample
           do:
-          - condition: _breath_path_obstructed != true
+          - set:
+              field: _breath_sample_blocked
+              value: false
+          - condition: _breath_sample != null
             on_true:
             - spatial_query:
                 scene: state.spatial_scene
@@ -264622,12 +266251,30 @@ tools:
                     - condition: _area_solid_crossed == true
                       on_true:
                       - set:
-                          field: _breath_path_obstructed
+                          field: _breath_sample_blocked
                           value: true
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'entity' and _breath_path_hit.id in entity_blockers
+            - set:
+                field: _breath_blocked_samples
+                value: _breath_blocked_samples + 1
+              condition: _breath_sample_blocked == true
+    - condition: _breath_blocked_samples > 0
+      on_true:
+      - set:
+          field: _breath_target_cover
+          value: '''half'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 2 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''three_quarters'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 4 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''total'''
+        condition: _breath_blocked_samples == len(_breath_sample_points)
     - set:
         field: _breath_target_cover
         value: target_scene.metadata.cover_from[source_id.id]
@@ -264671,9 +266318,6 @@ tools:
         condition: _breath_target_cover == 'none' or _breath_target_cover == 'half' or _breath_target_cover
           == 'three_quarters' or _breath_target_cover == 'total'
         error: Admit categorical Cover from the actual area source.
-    - require:
-        condition: _breath_path_obstructed != true or _breath_target_cover != 'none'
-        error: Physical obstruction needs admitted categorical Cover from the actual area source.
     - set:
         field: _breath_target_affected
         value: _breath_target_cover != 'total' and target_state.is_alive != false
@@ -275865,73 +277509,77 @@ tools:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
-              - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
-              - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
-              and origin[2] <= _breath_body.position[2] + _breath_body.height))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
+                - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
+                - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
+                and origin[2] <= _breath_body.position[2] + _breath_body.height))
               on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+                on_true:
+                - set:
+                    field: _area_axis_bounds
+                    value:
+                      min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                      max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                on_false:
+                - call: derive_srd_spell_area_axis_bounds
+                  params:
+                    candidate: '{_breath_body}'
+                    origin: '{origin}'
+                    axis: '{_sunburst_cover_axis}'
+                  export_context:
+                    _area_axis_bounds: _area_axis_bounds
               - set:
-                  field: _area_axis_bounds
-                  value:
-                    min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-                    max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-              on_false:
-              - call: derive_srd_spell_area_axis_bounds
-                params:
-                  candidate: '{_breath_body}'
-                  origin: '{origin}'
-                  axis: '{_sunburst_cover_axis}'
-                export_context:
-                  _area_axis_bounds: _area_axis_bounds
-            - set:
-                field: _breath_axis_nearest
-                value: _area_axis_bounds.min
-              condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
+                  field: _breath_axis_nearest
+                  value: _area_axis_bounds.min
+                condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
       on_false:
       - for_each:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
-              - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
-              - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
-              and origin[2] <= _breath_body.position[2] + _breath_body.height))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - call: derive_srd_spell_area_blocker_bounds
-              params:
-                candidate: '{_breath_body}'
-              export_context:
-                _area_blocker_bounds: _area_blocker_bounds
-            - set:
-                field: _breath_nearest_positive_x
-                value: _area_blocker_bounds[0]
-              condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
-            - set:
-                field: _breath_nearest_negative_x
-                value: _area_blocker_bounds[1]
-              condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
-            - set:
-                field: _breath_nearest_positive_y
-                value: _area_blocker_bounds[2]
-              condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
-            - set:
-                field: _breath_nearest_negative_y
-                value: _area_blocker_bounds[3]
-              condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
+                - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
+                - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
+                and origin[2] <= _breath_body.position[2] + _breath_body.height))
+              on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - call: derive_srd_spell_area_blocker_bounds
+                params:
+                  candidate: '{_breath_body}'
+                export_context:
+                  _area_blocker_bounds: _area_blocker_bounds
+              - set:
+                  field: _breath_nearest_positive_x
+                  value: _area_blocker_bounds[0]
+                condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
+              - set:
+                  field: _breath_nearest_negative_x
+                  value: _area_blocker_bounds[1]
+                condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
+              - set:
+                  field: _breath_nearest_positive_y
+                  value: _area_blocker_bounds[2]
+                condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
+              - set:
+                  field: _breath_nearest_negative_y
+                  value: _area_blocker_bounds[3]
+                condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
     - call: initialize_srd_lite_constants_9189f2c285db
       export_context: '*'
     - set:
@@ -276103,6 +277751,9 @@ tools:
     - condition: source_frame.id == source_id and source_frame.footprint.kind == 'box'
       error: Sunburst Cover needs this action's actual caster scene frame.
     effects:
+    - set:
+        field: _breath_blocked_samples
+        value: 0
     - require:
         condition: target_scene.footprint.kind == 'box'
         error: Area physical qualification requires actual target boxes.
@@ -276154,7 +277805,10 @@ tools:
           collection: _breath_sample_points
           as: _breath_sample
           do:
-          - condition: _breath_path_obstructed != true
+          - set:
+              field: _breath_sample_blocked
+              value: false
+          - condition: _breath_sample != null
             on_true:
             - spatial_query:
                 scene: state.spatial_scene
@@ -276186,13 +277840,31 @@ tools:
                     and _breath_path_hit.id != target_scene.id
                   on_true:
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'geometry' and _breath_path_hit.id in geometry_blockers
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'entity' and _breath_path_hit.id in entity_blockers
+            - set:
+                field: _breath_blocked_samples
+                value: _breath_blocked_samples + 1
+              condition: _breath_sample_blocked == true
+    - condition: _breath_blocked_samples > 0
+      on_true:
+      - set:
+          field: _breath_target_cover
+          value: '''half'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 2 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''three_quarters'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 4 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''total'''
+        condition: _breath_blocked_samples == len(_breath_sample_points)
     - set:
         field: _breath_target_cover
         value: target_scene.metadata.cover_from[source_id]
@@ -276201,9 +277873,6 @@ tools:
         condition: _breath_target_cover == 'none' or _breath_target_cover == 'half' or _breath_target_cover
           == 'three_quarters' or _breath_target_cover == 'total'
         error: Admit categorical Cover from the actual area source.
-    - require:
-        condition: _breath_path_obstructed != true or _breath_target_cover != 'none'
-        error: Physical obstruction needs admitted categorical Cover from the actual area source.
     - set:
         field: _breath_target_affected
         value: _breath_target_cover != 'total' and target_state.is_alive != false
@@ -276932,73 +278601,77 @@ tools:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
-              - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
-              - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
-              and origin[2] <= _breath_body.position[2] + _breath_body.height))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
+                - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
+                - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
+                and origin[2] <= _breath_body.position[2] + _breath_body.height))
               on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - condition: _breath_body.footprint != null and _breath_body.footprint.kind == 'box'
+                on_true:
+                - set:
+                    field: _area_axis_bounds
+                    value:
+                      min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                      max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
+                        - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
+                        * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
+                on_false:
+                - call: derive_srd_spell_area_axis_bounds
+                  params:
+                    candidate: '{_breath_body}'
+                    origin: '{origin}'
+                    axis: '{_sunburst_cover_axis}'
+                  export_context:
+                    _area_axis_bounds: _area_axis_bounds
               - set:
-                  field: _area_axis_bounds
-                  value:
-                    min: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] - (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-                    max: (_breath_body.position[0] - origin[0]) * _sunburst_cover_axis[0] + (_breath_body.position[1]
-                      - origin[1]) * _sunburst_cover_axis[1] + (_breath_body.footprint.half_extents[0]
-                      * abs(_sunburst_cover_axis[0]) + _breath_body.footprint.half_extents[1] * abs(_sunburst_cover_axis[1]))
-              on_false:
-              - call: derive_srd_spell_area_axis_bounds
-                params:
-                  candidate: '{_breath_body}'
-                  origin: '{origin}'
-                  axis: '{_sunburst_cover_axis}'
-                export_context:
-                  _area_axis_bounds: _area_axis_bounds
-            - set:
-                field: _breath_axis_nearest
-                value: _area_axis_bounds.min
-              condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
+                  field: _breath_axis_nearest
+                  value: _area_axis_bounds.min
+                condition: _area_axis_bounds.max > 0 and _area_axis_bounds.min < _breath_axis_nearest
       on_false:
       - for_each:
           collection: _breath_entities
           as: _breath_body
           do:
-          - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
-              == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
-              - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
-              - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
-              and origin[2] <= _breath_body.position[2] + _breath_body.height))
+          - condition: _breath_body.metadata.participant_ref == null and _breath_body.metadata.creature_type == null
             on_true:
-            - list_push:
-                list: _breath_entity_blockers
-                value: _breath_body.id
-            - call: derive_srd_spell_area_blocker_bounds
-              params:
-                candidate: '{_breath_body}'
-              export_context:
-                _area_blocker_bounds: _area_blocker_bounds
-            - set:
-                field: _breath_nearest_positive_x
-                value: _area_blocker_bounds[0]
-              condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
-            - set:
-                field: _breath_nearest_negative_x
-                value: _area_blocker_bounds[1]
-              condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
-            - set:
-                field: _breath_nearest_positive_y
-                value: _area_blocker_bounds[2]
-              condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
-            - set:
-                field: _breath_nearest_negative_y
-                value: _area_blocker_bounds[3]
-              condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
+            - condition: _breath_body.active == true and _breath_body.movement == 'blocking' and _breath_body.metadata.plane
+                == _breath_source_plane and (_breath_body.id != _breath_source_scene_id or not (abs(origin[0]
+                - _breath_body.position[0]) <= _breath_body.footprint.half_extents[0] and abs(origin[1]
+                - _breath_body.position[1]) <= _breath_body.footprint.half_extents[1] and origin[2] >= _breath_body.position[2]
+                and origin[2] <= _breath_body.position[2] + _breath_body.height))
+              on_true:
+              - list_push:
+                  list: _breath_entity_blockers
+                  value: _breath_body.id
+              - call: derive_srd_spell_area_blocker_bounds
+                params:
+                  candidate: '{_breath_body}'
+                export_context:
+                  _area_blocker_bounds: _area_blocker_bounds
+              - set:
+                  field: _breath_nearest_positive_x
+                  value: _area_blocker_bounds[0]
+                condition: _area_blocker_bounds[1] > origin[0] and _area_blocker_bounds[0] < _breath_nearest_positive_x
+              - set:
+                  field: _breath_nearest_negative_x
+                  value: _area_blocker_bounds[1]
+                condition: _area_blocker_bounds[0] < origin[0] and _area_blocker_bounds[1] > _breath_nearest_negative_x
+              - set:
+                  field: _breath_nearest_positive_y
+                  value: _area_blocker_bounds[2]
+                condition: _area_blocker_bounds[3] > origin[1] and _area_blocker_bounds[2] < _breath_nearest_positive_y
+              - set:
+                  field: _breath_nearest_negative_y
+                  value: _area_blocker_bounds[3]
+                condition: _area_blocker_bounds[2] < origin[1] and _area_blocker_bounds[3] > _breath_nearest_negative_y
     - call: initialize_srd_lite_constants_9189f2c285db
       export_context: '*'
     - set:
@@ -277173,6 +278846,9 @@ tools:
     - condition: source_frame.id == source_id and source_frame.footprint.kind == 'box'
       error: Sunburst Cover needs this action's actual caster scene frame.
     effects:
+    - set:
+        field: _breath_blocked_samples
+        value: 0
     - require:
         condition: target_scene.footprint.kind == 'box'
         error: Area physical qualification requires actual target boxes.
@@ -277224,7 +278900,10 @@ tools:
           collection: _breath_sample_points
           as: _breath_sample
           do:
-          - condition: _breath_path_obstructed != true
+          - set:
+              field: _breath_sample_blocked
+              value: false
+          - condition: _breath_sample != null
             on_true:
             - spatial_query:
                 scene: state.spatial_scene
@@ -277256,13 +278935,31 @@ tools:
                     and _breath_path_hit.id != target_scene.id
                   on_true:
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'geometry' and _breath_path_hit.id in geometry_blockers
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'entity' and _breath_path_hit.id in entity_blockers
+            - set:
+                field: _breath_blocked_samples
+                value: _breath_blocked_samples + 1
+              condition: _breath_sample_blocked == true
+    - condition: _breath_blocked_samples > 0
+      on_true:
+      - set:
+          field: _breath_target_cover
+          value: '''half'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 2 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''three_quarters'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 4 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''total'''
+        condition: _breath_blocked_samples == len(_breath_sample_points)
     - set:
         field: _breath_target_cover
         value: target_scene.metadata.cover_from[source_id]
@@ -277271,9 +278968,6 @@ tools:
         condition: _breath_target_cover == 'none' or _breath_target_cover == 'half' or _breath_target_cover
           == 'three_quarters' or _breath_target_cover == 'total'
         error: Admit categorical Cover from the actual area source.
-    - require:
-        condition: _breath_path_obstructed != true or _breath_target_cover != 'none'
-        error: Physical obstruction needs admitted categorical Cover from the actual area source.
     - set:
         field: _breath_target_affected
         value: _breath_target_cover != 'total'
@@ -277298,6 +278992,9 @@ tools:
     - condition: source_frame.id == source_id and source_frame.footprint.kind == 'box'
       error: Delayed Blast Fireball Cover needs this action's actual caster scene frame.
     effects:
+    - set:
+        field: _breath_blocked_samples
+        value: 0
     - require:
         condition: target_scene.footprint.kind == 'box'
         error: Area physical qualification requires actual target boxes.
@@ -277349,7 +279046,10 @@ tools:
           collection: _breath_sample_points
           as: _breath_sample
           do:
-          - condition: _breath_path_obstructed != true
+          - set:
+              field: _breath_sample_blocked
+              value: false
+          - condition: _breath_sample != null
             on_true:
             - spatial_query:
                 scene: state.spatial_scene
@@ -277381,13 +279081,31 @@ tools:
                     and _breath_path_hit.id != target_scene.id
                   on_true:
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'geometry' and _breath_path_hit.id in geometry_blockers
                   - set:
-                      field: _breath_path_obstructed
+                      field: _breath_sample_blocked
                       value: true
                     condition: _breath_path_hit.kind == 'entity' and _breath_path_hit.id in entity_blockers
+            - set:
+                field: _breath_blocked_samples
+                value: _breath_blocked_samples + 1
+              condition: _breath_sample_blocked == true
+    - condition: _breath_blocked_samples > 0
+      on_true:
+      - set:
+          field: _breath_target_cover
+          value: '''half'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 2 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''three_quarters'''
+        condition: (len(_breath_sample_points) - _breath_blocked_samples) * 4 <= len(_breath_sample_points)
+      - set:
+          field: _breath_target_cover
+          value: '''total'''
+        condition: _breath_blocked_samples == len(_breath_sample_points)
     - set:
         field: _breath_target_cover
         value: target_scene.metadata.cover_from[source_id]
@@ -277396,9 +279114,6 @@ tools:
         condition: _breath_target_cover == 'none' or _breath_target_cover == 'half' or _breath_target_cover
           == 'three_quarters' or _breath_target_cover == 'total'
         error: Admit categorical Cover from the actual area source.
-    - require:
-        condition: _breath_path_obstructed != true or _breath_target_cover != 'none'
-        error: Physical obstruction needs admitted categorical Cover from the actual area source.
     - set:
         field: _breath_target_affected
         value: _breath_target_cover != 'total'
@@ -281637,11 +283352,32 @@ tools:
           != null
         error: Hand anatomy needs an actual admitted creature body and plane.
     - require:
-        condition: actor_state.held_items != null and actor_state.inventory != null
+        condition: actor_state.inventory != null
         error: Record the actual held items through their existing inventory owner first.
+    - set:
+        field: _hands_active_pair
+        value: null
+    - set:
+        field: _hands_active_pair
+        value: actor_state.weapon_sets[actor_state.weapon_sets.active_set]
+      condition: actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null
     - set:
         field: _hands_held_actual
         value: actor_state.held_items
+    - condition: actor_state.held_items == null
+      on_true:
+      - set:
+          field: _hands_held_actual
+          value: []
+      - list_push:
+          list: _hands_held_actual
+          value: _hands_active_pair.main_hand
+        condition: _hands_active_pair != null and _hands_active_pair.main_hand != null
+      - list_push:
+          list: _hands_held_actual
+          value: _hands_active_pair.off_hand
+        condition: _hands_active_pair != null and _hands_active_pair.off_hand != null and _hands_active_pair.off_hand
+          != _hands_active_pair.main_hand
     - require:
         condition: len(_hands_held_actual) <= 8
         error: At most eight held items are admitted here.
@@ -281709,6 +283445,88 @@ tools:
           field: _scene_hand_record
           value: _hands_body.metadata.srd_hand_occupancy
         condition: _hands_body.metadata.srd_hand_occupancy != null
+      - condition: _scene_hand_record == null and actor_state.creature_kind == 'character' and _hands_form
+          == null
+        on_true:
+        - set:
+            field: _hands_derived
+            value: []
+        - set:
+            field: _hands_derived_items
+            value: []
+        - set:
+            field: _hands_derived_used
+            value: []
+        - condition: _hands_active_pair != null and _hands_active_pair.main_hand != null and _hands_active_pair.main_hand
+            == _hands_active_pair.off_hand and _hands_active_pair.main_hand in _hands_held_actual
+          on_true:
+          - list_push:
+              list: _hands_derived
+              value:
+                inventory_item: _hands_active_pair.main_hand
+                hand_indices:
+                - 0
+                - 1
+          - list_push:
+              list: _hands_derived_items
+              value: _hands_active_pair.main_hand
+          - list_push:
+              list: _hands_derived_used
+              value: 0
+          - list_push:
+              list: _hands_derived_used
+              value: 1
+        - set:
+            field: _hands_to_place
+            value: []
+        - for_each:
+            collection: _hands_held_actual
+            as: _hands_held_entry
+            do:
+            - list_push:
+                list: _hands_to_place
+                value: _hands_held_entry
+        - list_push:
+            list: _hands_to_place
+            value: _hands_shield_item
+          condition: _hands_shield_item != null
+        - set:
+            field: _hands_slots
+            value:
+            - 0
+            - 1
+        - for_each:
+            collection: _hands_to_place
+            as: _hands_place_item
+            do:
+            - for_each:
+                collection: _hands_slots
+                as: _hands_slot
+                do:
+                - condition: _hands_place_item not in _hands_derived_items and _hands_slot not in _hands_derived_used
+                  on_true:
+                  - list_push:
+                      list: _hands_derived
+                      value:
+                        inventory_item: _hands_place_item
+                        hand_indices:
+                        - _hands_slot
+                  - list_push:
+                      list: _hands_derived_items
+                      value: _hands_place_item
+                  - list_push:
+                      list: _hands_derived_used
+                      value: _hands_slot
+        - set:
+            field: _scene_hand_record
+            value:
+              capacity: 2
+              holdings: _hands_derived
+              footprint: _hands_body.footprint
+              height: _hands_body.height
+              form_source_id: null
+              held_items: _hands_held_actual
+              worn_shield_inventory_item: _hands_shield_item
     - require:
         condition: _scene_hand_record != null
         error: Record current anatomical hand capacity and grasps before requiring a free hand.
@@ -311135,6 +312953,63 @@ tools:
       type: boolean
     - param_witness_state_ids_1dc147c145211b0d
     - param_minor_elementals_damage_type_9c99a3aafb5abaaa
+  resolve_srd_true_strike_choices:
+    effects:
+    - set:
+        field: _ts_choice_weapon
+        value: weapon
+    - set:
+        field: _ts_choice_attack_mode
+        value: attack_mode
+    - set:
+        field: _ts_choice_two_handed
+        value: two_handed
+    - set:
+        field: _ts_active_pair
+        value: null
+    - set:
+        field: _ts_active_pair
+        value: caster_state.weapon_sets[caster_state.weapon_sets.active_set]
+      condition: caster_state.weapon_sets != null and caster_state.weapon_sets.active_set != null
+    - set:
+        field: _ts_choice_weapon
+        value: _ts_active_pair.main_hand
+      condition: weapon == null and _ts_active_pair != null and _ts_active_pair.main_hand in definitions.weapons
+    - set:
+        field: _ts_choice_weapon
+        value: _ts_active_pair.off_hand
+      condition: _ts_choice_weapon == null and _ts_active_pair != null and _ts_active_pair.off_hand in definitions.weapons
+    - require:
+        condition: _ts_choice_weapon != null
+        error: True Strike is cast through a weapon in your hand. Ready a weapon first, or name the weapon
+          to use.
+    - set:
+        field: _ts_choice_two_handed
+        value: _ts_active_pair != null and _ts_active_pair.main_hand == _ts_choice_weapon and _ts_active_pair.off_hand
+          == _ts_choice_weapon
+      condition: two_handed == null
+    - set:
+        field: _ts_choice_attack_mode
+        value: '''melee'''
+      condition: attack_mode == null
+    - set:
+        field: _ts_choice_attack_mode
+        value: '''ranged'''
+      condition: attack_mode == null and definitions.weapons[_ts_choice_weapon].kind == 'ranged'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: weapon
+      type: string
+      required: false
+    - name: attack_mode
+      type: string
+      required: false
+    - name: two_handed
+      type: boolean
+      required: false
   cast_srd_true_strike:
     effects:
     - require:
@@ -311154,12 +313029,13 @@ tools:
     - set:
         field: _true_strike_material
         value: null
-    - require:
-        condition: caster_state.spell_materials != null
-        error: True Strike needs the saved actual material weapon supply.
+    - set:
+        field: _true_strike_materials
+        value: []
     - set:
         field: _true_strike_materials
         value: caster_state.spell_materials
+      condition: caster_state.spell_materials != null
     - for_each:
         collection: _true_strike_materials
         as: _true_strike_supply
@@ -311174,9 +313050,38 @@ tools:
           - set:
               field: _true_strike_material
               value: _true_strike_supply
+    - set:
+        field: _true_strike_weapon_name
+        value: definitions.srd_weapon_names[weapon]
+    - set:
+        field: _true_strike_proficient
+        value: caster.data.weapon_proficiencies != null and (weapon in caster.data.weapon_proficiencies
+          or (definitions.weapons[weapon].category == 'simple' and 'simple_weapons' in caster.data.weapon_proficiencies)
+          or (definitions.weapons[weapon].category == 'martial' and 'martial_weapons' in caster.data.weapon_proficiencies))
+    - require:
+        condition: _true_strike_proficient == true
+        error: 'True Strike needs a weapon its caster is proficient with, and this caster isn''t proficient
+          with the {_true_strike_weapon_name}.'
+    - condition: _true_strike_material == null and len(material_item_ids) == 0
+      on_true:
+      - require:
+          condition: definitions.srd_weapon_cost_cp[weapon] >= 1
+          error: 'True Strike needs a weapon worth at least 1 cp, and the {_true_strike_weapon_name} is
+            worth less.'
+      - set:
+          field: _true_strike_material
+          value:
+            id: weapon
+            inventory_item: weapon
+            kind: '''specific'''
+            value_cp: definitions.srd_weapon_cost_cp[weapon]
+            quantity: 1
+            components:
+            - '''true_strike.1'''
     - require:
         condition: _true_strike_material != null
-        error: Attack with the same proficient weapon used as True Strike's priced material.
+        error: The material chosen for True Strike must be the weapon it attacks with, worth at least 1
+          cp.
     - call: qualify_srd_scene_hand_occupancy
       params:
         actor_state: '{_caster_state_id}'
@@ -311210,7 +313115,8 @@ tools:
     - require:
         condition: _true_strike_weapon_hands >= 1 and (wielding_two_handed != true or _true_strike_weapon_hands
           >= 2)
-        error: The actual material weapon must be held in the hands used for this attack.
+        error: 'True Strike attacks with the {_true_strike_weapon_name} in hand, and it isn''t held in
+          the hands this attack uses.'
     - call: validate_srd_charmer_harm
       params:
         actor_state: '{_caster_state_id}'
@@ -311824,6 +313730,7 @@ tools:
         params:
           target_state: '{_target_id}'
           lasting_state: state
+          attacker_id: '{_caster_state_id}'
         export_context:
           _turn_effect_attack_advantage: _turn_effect_attack_advantage
       - set:
@@ -321383,12 +323290,24 @@ tools:
         condition: _information_blocked != true
         error: The Ice Storm origin has no actual clear solid path.
     - set:
+        field: _retained_ice_bounds
+        value: lasting_state.spatial_scene.map.bounds
+    - require:
+        condition: origin[0] - radius_feet >= _retained_ice_bounds.min[0] and origin[0] + radius_feet <= _retained_ice_bounds.max[0]
+          and origin[1] - radius_feet >= _retained_ice_bounds.min[1] and origin[1] + radius_feet <= _retained_ice_bounds.max[1]
+          and origin[2] >= _retained_ice_bounds.min[2] and origin[2] < _retained_ice_bounds.max[2]
+        error: This spell's Cylinder must lie within the map. Choose a point at least {radius_feet} feet from
+          its edge.
+    - set:
+        field: _retained_ice_height
+        value: min(height_feet, _retained_ice_bounds.max[2] - origin[2])
+    - set:
         field: _retained_ice_cylinder
         value:
           kind: '''cylinder'''
           center: origin
           radius: radius_feet
-          height: height_feet
+          height: _retained_ice_height
     - set:
         field: _retained_ice_include
         value:
@@ -321411,7 +323330,7 @@ tools:
             kind: cylinder
             center: '{origin}'
             radius: '{radius_feet}'
-            height: '{height_feet}'
+            height: '{_retained_ice_height}'
           include: '{_retained_ice_include}'
           max_results: 4096
       store_as: _retained_ice_area
@@ -321421,7 +323340,7 @@ tools:
           kind: '''cylinder'''
           center: origin
           radius: radius_feet
-          height: height_feet
+          height: _retained_ice_height
     - set:
         field: _lite_pending_area_scene_revision
         value: lasting_state.spatial_scene.map.revision
@@ -325249,6 +327168,16 @@ tools:
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
+  name_srd_selected_creature:
+    effects:
+    - set:
+        field: _selected_creature_name
+        value: target_state.name
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
   qualify_srd_lite_mass_cure_sphere:
     effects:
     - require:
@@ -325349,17 +327278,37 @@ tools:
     - require:
         condition: _information_blocked != true
         error: A solid barrier blocks Mass Cure Wounds' chosen point.
-    - call: resolve_srd_illumination_point_sight
-      params:
-        observer_state: '{_caster_state_id}'
-        point: '{origin}'
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _illumination_point_can_see: _illumination_point_can_see
-        _illumination_point_plane: _illumination_point_plane
-    - require:
-        condition: _illumination_point_can_see == true and _illumination_point_plane == _mass_cure_plane
-        error: The caster cannot actually see Mass Cure Wounds' chosen point on the casting plane.
+    - condition: center != null
+      on_true:
+      - call: resolve_srd_scene_relation_node
+        params:
+          actor_state: '{_caster_state_id}'
+          target_state: '{center}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _mass_cure_center_seen: _scene_can_see
+          _mass_cure_center_same_plane: _scene_same_plane
+      - call: name_srd_selected_creature
+        params:
+          target_state: '{center}'
+        export_context:
+          _mass_cure_center_name: _selected_creature_name
+      - require:
+          condition: _mass_cure_center_seen == true and _mass_cure_center_same_plane == true
+          error: The caster can't see {_mass_cure_center_name}, the center of Mass Cure Wounds, on the casting
+            plane.
+      on_false:
+      - call: resolve_srd_illumination_point_sight
+        params:
+          observer_state: '{_caster_state_id}'
+          point: '{origin}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _illumination_point_can_see: _illumination_point_can_see
+          _illumination_point_plane: _illumination_point_plane
+      - require:
+          condition: _illumination_point_can_see == true and _illumination_point_plane == _mass_cure_plane
+          error: The caster cannot actually see Mass Cure Wounds' chosen point on the casting plane.
     - for_each:
         collection: targets
         as: _mass_cure_target
@@ -325432,6 +327381,17 @@ tools:
             field: _mass_cure_distance_squared
             value: (origin[0] - _mass_cure_nearest_x) ** 2 + (origin[1] - _mass_cure_nearest_y) ** 2 +
               (origin[2] - _mass_cure_nearest_z) ** 2
+        - condition: center != null and _mass_cure_distance_squared > 30 ** 2 + 0.000000001
+          on_true:
+          - call: name_srd_selected_creature
+            params:
+              target_state: '{_mass_cure_target}'
+            export_context:
+              _mass_cure_far_name: _selected_creature_name
+          - require:
+              condition: 'false'
+              error: '{_mass_cure_far_name} is more than 30 ft from {_mass_cure_center_name}, the center of
+                Mass Cure Wounds.'
         - require:
             condition: _mass_cure_distance_squared <= 30 ** 2 + 0.000000001
             error: A selected Mass Cure Wounds recipient is outside its actual 30-foot Sphere.
@@ -325503,6 +327463,10 @@ tools:
     - param_caster_state_5310b8b23a525eea
     - param_targets_abdd3f9a0141fe6d
     - param_origin_3abc77e4aefec4d4
+    - type: string
+      name: center
+      required: false
+      model_hidden: true
     - type: string
       name: lasting_state
       required: false
@@ -330255,8 +332219,40 @@ tools:
           normal: 1
           double: 2
     - set:
+        field: _d20_proficiency_factor
+        value: proficiency_factor
+    - set:
+        field: _d20_proficiency_source
+        value: null
+    - condition: actor != null and kind == 'ability_check' and skill != null and proficiency_factor == 'none'
+      on_true:
+      - set:
+          field: _d20_bard_classes
+          value: actor.data.classes
+      - for_each:
+          collection: _d20_bard_classes
+          as: _d20_bard_class
+          do:
+          - set:
+              field: _d20_proficiency_factor
+              value: '''half'''
+            condition: _d20_bard_class.id == 'bard' and _d20_bard_class.level >= 2
+      - set:
+          field: _d20_proficiency_source
+          value: '''jack_of_all_trades'''
+        condition: _d20_proficiency_factor == 'half'
+    - condition: actor != null and kind == 'ability_check' and skill != null and proficiency_factor == 'normal'
+        and actor_state.expertise_skills != null and skill in actor_state.expertise_skills
+      on_true:
+      - set:
+          field: _d20_proficiency_factor
+          value: '''double'''
+      - set:
+          field: _d20_proficiency_source
+          value: '''expertise'''
+    - set:
         field: _proficiency_modifier
-        value: floor(_proficiency_bonus * _d20_proficiency_scale[proficiency_factor])
+        value: floor(_proficiency_bonus * _d20_proficiency_scale[_d20_proficiency_factor])
     - set:
         field: _disciplined_save_proficient
         value: false
@@ -350263,6 +352259,11 @@ tools:
               - set:
                   field: _castable_label
                   value: definitions.srd_lite_spell_display_names[_castable_spell]
+            - condition: _castable_spell in definitions.srd_map_cast_labels
+              on_true:
+              - set:
+                  field: _castable_label
+                  value: definitions.srd_map_cast_labels[_castable_spell]
             - set:
                 field: _castable_slots
                 value: []
@@ -354445,7 +356446,7 @@ tools:
     - require:
         condition: spell == 'acid_splash' or spell == 'burning_hands' or spell == 'circle_of_death' or
           spell == 'fireball' or spell == 'lightning_bolt' or spell == 'thunderwave' or spell == 'cone_of_cold'
-          or spell == 'shatter'
+          or spell == 'shatter' or spell == 'vitriolic_sphere' or spell == 'freezing_sphere'
         error: Use this owner for the selected immediate area spells.
     - set:
         field: _instant_profile
@@ -355518,6 +357519,9 @@ tools:
           - set:
               field: _rc_holder_selected
               value: false
+          - set:
+              field: _rc_holder_row
+              value: null
           - condition: _rc_record.body.metadata.carried_by != null
             on_true:
             - set:
@@ -355546,10 +357550,30 @@ tools:
                 - set:
                     field: _rc_holder_selected
                     value: true
-          - require:
-              condition: _rc_record.body.active != true or _rc_holder_selected != true or _rc_body !=
-                null
-              error: Include the actual retained object carried or worn by this arena's holder.
+                - set:
+                    field: _rc_holder_row
+                    value: _rc_row
+          - condition: _rc_body == null and _rc_record.body.active == true and _rc_holder_selected ==
+              true
+            on_true:
+            - set:
+                field: _rc_carried_spatial
+                value:
+                  plane: _rc_holder_row.metadata.plane
+                  lighting: _rc_holder_row.metadata.lighting
+            - set:
+                field: _rc_carried_patch
+                value:
+                  map_id: _rc_holder_row.map_id
+                  position: _rc_holder_row.position
+                  facing: _rc_holder_row.facing
+                  metadata: merge(_rc_record.body.metadata, _rc_carried_spatial)
+            - set:
+                field: _rc_body
+                value: merge(_rc_record.body, _rc_carried_patch)
+            - list_push:
+                list: _rc_rows
+                value: _rc_body
           - condition: _rc_body != null
             on_true:
             - require:
@@ -373653,6 +375677,116 @@ tools:
     - param_medicine_modifier_89a6dbed198f0099
     - param_advantage_179f1d21dba1a0aa
     - param_disadvantage_fe58ae9892929990
+  use_srd_healers_kit:
+    description: Expend one use of a carried Healer's Kit (ten uses per kit) to stabilize a living creature
+      at 0 Hit Points within reach, with no Wisdom (Medicine) check. In combat this is the helper's Utilize
+      action on their own turn. Stabilization grants no Hit Points. A kit whose last use is spent leaves
+      the pack, and the next kit opens with ten uses.
+    pre_conditions:
+    - condition: actor_state.is_alive == true and actor_state.hp > 0
+      error: A dead or unconscious creature cannot use a Healer's Kit.
+    - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
+        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
+        in actor_state.conditions)
+      error: A creature unable to take actions cannot use a Healer's Kit.
+    - condition: actor_state.inventory_quantities != null and actor_state.inventory_quantities.healers_kit
+        != null and actor_state.inventory_quantities.healers_kit >= 1
+      error: No Healer's Kit carried.
+    - condition: combat.encounter_active != true or (combat.turn_active == true and combat.active_actor
+        == _actor_state_id)
+      error: Not your turn.
+    - condition: combat.encounter_active != true or combat.action_available == true
+      error: Action used.
+    - condition: _actor_state_id != _target_state_id
+      error: A creature cannot stabilize itself.
+    - condition: target_state.is_alive == true and target_state.hp == 0 and target_state.stable == false
+      error: Only a dying creature at 0 Hit Points can be stabilized.
+    - condition: target_distance == null or target_distance <= 5
+      error: The creature must be within 5 feet.
+    effects:
+    - set:
+        field: actor_state.healers_kit_uses
+        value: 10
+      condition: actor_state.healers_kit_uses == null or actor_state.healers_kit_uses < 1
+    - condition: combat.encounter_active == true
+      on_true:
+      - call: spend_srd_action
+        params:
+          magic_action: false
+          control_action_kind: utilize
+    - decrement:
+        field: actor_state.healers_kit_uses
+        amount: 1
+    - call: make_srd_creature_stable
+      params:
+        target: '{_target_state_id}'
+    - set:
+        field: _healers_kit_uses_left
+        value: actor_state.healers_kit_uses
+    - condition: actor_state.healers_kit_uses < 1
+      on_true:
+      - set:
+          field: actor_state.inventory_quantities.healers_kit
+          value: actor_state.inventory_quantities.healers_kit - 1
+      - set:
+          field: actor_state.healers_kit_uses
+          value: null
+      - condition: actor_state.inventory_quantities.healers_kit < 1
+        on_true:
+        - set:
+            field: _healers_kit_pack
+            value: actor_state.inventory
+        - set:
+            field: _healers_kit_kept_pack
+            value: []
+        - for_each:
+            collection: _healers_kit_pack
+            as: _healers_kit_item
+            do:
+            - list_push:
+                list: _healers_kit_kept_pack
+                value: _healers_kit_item
+              condition: _healers_kit_item != 'healers_kit'
+        - set:
+            field: actor_state.inventory
+            value: _healers_kit_kept_pack
+    - set:
+        field: _healers_kits_left
+        value: actor_state.inventory_quantities.healers_kit
+    - log:
+        message: One Healer's Kit use was spent and the creature is Stable.
+    narrative:
+      on_success: The creature is Stable at 0 Hit Points.
+      on_failure: The Healer's Kit cannot be used.
+    metadata:
+      category: recovery
+      costs_action: true
+      model_behavior: resolves_player_intent
+      result_card:
+        version: 1
+        footprint: compact
+        title: Healer's Kit
+        summary:
+        - label: Helper
+          value:
+            path: context.actor_state.name
+        - label: Patient
+          value:
+            path: context.target_state.name
+        - label: Outcome
+          value: Stable
+          emphasis: true
+        - label: Uses left in this kit
+          value:
+            path: context._healers_kit_uses_left
+        - label: Kits left
+          value:
+            path: context._healers_kits_left
+    parameters:
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
+    - param_target_state_cb03a83d0b3e524f
+    - param_target_distance_f5cc225f2c0c2e8b
   move_srd_scene_creature_before_opportunity:
     description: Combat only. Move an admitted scene creature along a clear segment and consume actual
       route terrain cost.
@@ -374088,8 +376222,7 @@ tools:
       visible_to_player: false
     pre_conditions:
     - condition: combat.encounter_active == true
-      error: Coordinate movement is available during combat. Outside combat, use the established fictional
-        travel without a map movement budget.
+      error: You can move on the map only during a fight. Outside one, say where you go.
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_destination_897e99fd4c074a9d
@@ -376313,6 +378446,13 @@ parameter_declarations:
     default: ''
     description: A selected narrative occurrence tag; mechanical HP/save/hit/condition outcomes use
       native events.
+  param_recipient_center_1209bdecf1f4eba6:
+    name: recipient_center
+    type: boolean
+    required: false
+    default: false
+    description: Combat map group casts set this. Mass Cure Wounds then centers its Sphere on the first
+      selected creature's space instead of environment_origin.
   param_spell_grant_426b5e3b0c8bf436:
     name: spell_grant
     required: false
@@ -378055,6 +380195,66 @@ parameter_declarations:
     enum_values:
     - positive
     - negative
+  param_true_strike_weapon_choice_3e8a61c5d27f904b:
+    name: true_strike_weapon
+    type: enum
+    description: 'The weapon True Strike attacks with: one in the caster''s inventory, by its canonical
+      singular ID (an inventory entry of darts allows dart). Left out, the weapon in the caster''s main
+      hand.'
+    enum_values:
+    - battleaxe
+    - blowgun
+    - club
+    - dagger
+    - dart
+    - flail
+    - glaive
+    - greataxe
+    - greatclub
+    - greatsword
+    - halberd
+    - hand_crossbow
+    - handaxe
+    - heavy_crossbow
+    - javelin
+    - lance
+    - light_crossbow
+    - light_hammer
+    - longbow
+    - longsword
+    - mace
+    - maul
+    - morningstar
+    - musket
+    - pike
+    - pistol
+    - quarterstaff
+    - rapier
+    - scimitar
+    - shortbow
+    - shortsword
+    - sickle
+    - sling
+    - spear
+    - trident
+    - war_pick
+    - warhammer
+    - whip
+    required: false
+  param_true_strike_attack_mode_choice_b7149d2e6a05c38f:
+    name: true_strike_attack_mode
+    type: enum
+    description: Left out, ranged for a ranged weapon and melee otherwise.
+    required: false
+    enum_values:
+    - melee
+    - ranged
+    - thrown
+  param_true_strike_two_handed_choice_52c0e9f81ad3b746:
+    name: true_strike_two_handed
+    type: boolean
+    description: Left out, true when the caster holds the weapon in both hands.
+    required: false
   param_true_strike_weapon_dfc1a32bd9972060:
     name: true_strike_weapon
     type: enum
@@ -382311,6 +384511,11 @@ parameter_declarations:
     type: boolean
     required: false
     default: false
+  param_all_targets_willing_6f2d0b8c41e3a957:
+    name: all_targets_willing
+    type: boolean
+    required: false
+    description: 'Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it. Left out, a party character casting on itself or other party characters treats them as willing; give false when one of them refuses.'
   param_all_targets_willing_345b9e5f185ae828:
     name: all_targets_willing
     type: boolean
@@ -383920,7 +386125,9 @@ parameter_declarations:
     - lay_on_hands
     - rage
     - second_wind
+    - sorcery_point
     - wholeness_of_body
+    - wild_shape
     - spell_slot_1
     - spell_slot_2
     - spell_slot_3
@@ -387224,6 +389431,11 @@ parameter_declarations:
     resolve: entity
   param_target_subject_01705c6ba72e7946:
     name: target_subject
+  param_target_willing_9a41c7e05d2b6f38:
+    name: target_willing
+    type: boolean
+    required: false
+    description: 'Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it. Left out, a party character casting on itself or other party characters treats them as willing; give false when one of them refuses.'
   param_target_willing_5a4af9bd09257240:
     name: target_willing
     type: boolean
@@ -387919,3 +390131,28 @@ parameter_declarations:
         name:
           type: string
           minLength: 1
+  param_srd_attack_on_hit:
+    name: on_hit
+    type: string
+    required: false
+    description: Optional. The words the player reads if this attack hits, in the scene's voice. Write
+      them with on_miss before the roll; Sylvia shows only the line that matches it, with the attack's
+      result. Never state damage numbers or hit points.
+  param_srd_attack_on_miss:
+    name: on_miss
+    type: string
+    required: false
+    description: Optional. The words the player reads if this attack misses, in the scene's voice. Sylvia
+      shows only the line that matches the roll.
+  param_srd_attack_on_kill:
+    name: on_kill
+    type: string
+    required: false
+    description: Optional. The words the player reads in place of on_hit if this attack takes the target
+      from above 0 hit points to 0.
+  param_srd_end_turn_narration:
+    name: narration
+    type: string
+    required: false
+    description: Optional. The words the player reads as this turn ends, in the scene's voice. Leave it
+      out when the turn's results say enough.

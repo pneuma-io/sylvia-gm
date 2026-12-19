@@ -1,11 +1,13 @@
 // Click-through basic play: a whole player turn on SRD Lite done only with the panels, for a
-// caster and a martial character, with each control's refusal checked too. Real rendered UI, the
+// caster and a martial character, with each control's refusal checked too, then two area spells
+// aimed from the map at a creature with another creature behind it. Real rendered UI, the
 // Rust host and owner, and a stand-in model whose call markers make the GM start each fight and end
 // the wolf's turns; the player's own actions are never typed.
 //
-// The browser session crates/sylvia-compare/browser/srd-lite-click-through.session.json starts two
-// ready campaigns and names them here: The Rift Awakening (Neri Vale, a level-1 Bard, with two
-// companions) and Last Cart Through (Bram Alder, a level-2 Fighter, with one companion).
+// The browser session crates/sylvia-compare/browser/srd-lite-click-through.session.json starts four
+// ready campaigns and names them here: The Rift Awakening three times (Neri Vale, a level-1 Bard, with
+// two companions), for her turn and for each area spell, and Last Cart Through (Bram Alder, a level-2
+// Fighter, with one companion).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,9 +16,12 @@ const { chromium } = require('playwright');
 
 const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
 const shots = process.env.SYLVIA_WEBUI_QA_OUTPUT;
-const CASTER = { campaign: process.env.SYLVIA_TEST_CASTER_CAMPAIGN, id: '', name: 'Neri Vale' };
-const MARTIAL = { campaign: process.env.SYLVIA_TEST_MARTIAL_CAMPAIGN, id: '', name: 'Bram Alder' };
+const CASTER = { campaign: process.env.SYLVIA_TEST_CASTER_CAMPAIGN, id: '', name: 'Neri Vale', tag: 'caster' };
+const MARTIAL = { campaign: process.env.SYLVIA_TEST_MARTIAL_CAMPAIGN, id: '', name: 'Bram Alder', tag: 'martial' };
+const AREA = { campaign: process.env.SYLVIA_TEST_AREA_CAMPAIGN, id: '', name: 'Neri Vale', tag: 'area' };
+const SLEEPER = { campaign: process.env.SYLVIA_TEST_SLEEP_CAMPAIGN, id: '', name: 'Neri Vale', tag: 'sleep' };
 const WOLF = 'grey-wolf';
+const BRIAR = 'briar-wolf';
 
 const wolf = {
   creature_id: WOLF,
@@ -33,7 +38,10 @@ const wolf = {
   intelligence_score: 3,
   wisdom_score: 12,
   charisma_score: 6,
+  creature_type: 'beast',
 };
+/** A second wolf, for the area spells to reach past the first. */
+const briar = { ...wolf, creature_id: BRIAR, name: 'Briar Wolf' };
 /** @param {string} id @param {string} label @param {number[]} position */
 const body = (id, label, position) => ({
   id,
@@ -49,13 +57,22 @@ const body = (id, label, position) => ({
     participant_ref: id,
     plane: 'material',
     lighting: 'bright',
-    creature_type: id === WOLF ? 'beast' : 'humanoid',
+    creature_type: id === WOLF || id === BRIAR ? 'beast' : 'humanoid',
     player: { label, kind: 'creature' },
   },
 });
-/** The GM's setup for a fight: the wolf `distance` ft east of the hero, the hero first. */
-const fightMarkers = (/** @type {{id: string, name: string}} */ hero, /** @type {number} */ distance) =>
-  `[call:prepare_srd_creature ${JSON.stringify(wolf)}] [call:start_combat_encounter_entities ${JSON.stringify({
+/** The GM's setup for a fight: the wolf `distance` ft east of the hero, the hero first; with `behind`,
+ * the Briar Wolf stands that far east of the hero too, outside the initiative order; with
+ * `wolfFirst`, the wolf's initiative is the highest the rules allow, so it goes first. */
+const fightMarkers = (
+  /** @type {{id: string, name: string}} */ hero,
+  /** @type {number} */ distance,
+  /** @type {number | undefined} */ behind = undefined,
+  wolfFirst = false,
+) =>
+  `[call:prepare_srd_creature ${JSON.stringify(wolfFirst ? { ...wolf, initiative_modifier: 20 } : wolf)}] ${
+    behind === undefined ? '' : `[call:prepare_srd_creature ${JSON.stringify(briar)}] `
+  }[call:start_combat_encounter_entities ${JSON.stringify({
     first_actor: hero.id,
     second_actor: WOLF,
     first_surprised: false,
@@ -71,7 +88,11 @@ const fightMarkers = (/** @type {{id: string, name: string}} */ hero, /** @type 
           grid: { cell_size: 5, unit: 'ft', origin: [-30, -30] },
           layers: [{ id: 'ground', min_elevation: 0, max_elevation: 20 }],
         },
-        entities: [body(hero.id, hero.name, [0, 0, 0]), body(WOLF, wolf.name, [distance, 0, 0])],
+        entities: [
+          body(hero.id, hero.name, [0, 0, 0]),
+          body(WOLF, wolf.name, [distance, 0, 0]),
+          ...(behind === undefined ? [] : [body(BRIAR, briar.name, [behind, 0, 0])]),
+        ],
         geometry: [],
         zones: [],
         terrain: [],
@@ -148,7 +169,10 @@ async function heroTurn(page, hero) {
     const state = await combat(page, hero.campaign);
     assert.ok(state?.encounter_active, 'the fight is on');
     if ((state.current_actor || state.active_actor) === hero.id) return state;
-    await gm(page, endWolfTurn);
+    // Initiative is rolled, so the wolf sometimes goes first. The stand-in GM has no call for its
+    // turn, so that turn stops and waits: Stop here, then a message with no call of its own, ends it.
+    const waiting = await page.locator('[data-action="leave-interrupted-turn"]').count();
+    await gm(page, waiting ? 'The wolf hangs back.' : endWolfTurn);
   }
   assert.fail(`${hero.name} never got the turn`);
 }
@@ -211,6 +235,37 @@ async function commit(page) {
   return row;
 }
 
+/** Cast an area spell from the map's spell cards, aimed by clicking the wolf, and run it; the text of
+ * the spell's result card in the story, which names every creature the spell reached. */
+async function castAtWolf(page, hero, spell, name) {
+  const cards = page.locator('#chronology .result-card');
+  const before = await cards.count();
+  const card = mapPanel(page).locator(`.map-spell-row [data-cast-spell="${spell}"]`).first();
+  await card.waitFor();
+  assert.notEqual(await card.getAttribute('aria-disabled'), 'true', `${name} is offered on the map`);
+  await card.click();
+  await token(page, WOLF).click();
+  assert.match(await stripReady(page), new RegExp(name), 'the commit strip names the spell');
+  await commit(page);
+  await until(page, hero, (state) => state.action_available === false, `${name} to spend the action`);
+  await settled(page);
+  await page.waitForFunction(
+    ([count, title]) =>
+      [...document.querySelectorAll('#chronology .result-card')]
+        .slice(count)
+        .some((card) => (card.textContent || '').includes(title)),
+    [before, name],
+    { timeout: 30000 },
+  );
+  const added = await cards.evaluateAll(
+    (all, count) => all.slice(count).map((card) => card.textContent || ''),
+    before,
+  );
+  const result = added.filter((text) => text.includes(name)).pop() || '';
+  assert.doesNotMatch(result, /obstruction|Cover from the actual area source/i, `${name} is not refused for a creature`);
+  return result;
+}
+
 /** Click a map point `feet` ft east of the hero's token (negative: west). */
 async function clickMapEast(page, hero, feet) {
   const own = await token(page, hero.id).boundingBox();
@@ -243,7 +298,11 @@ async function mapBodies(page, campaignId) {
     const response = await fetch('/api/command', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Sylvia-WebUI': '1' },
-      body: JSON.stringify({ id: `journey-${Date.now()}`, method: 'campaign_panels', params: { campaign_id: campaignId } }),
+      body: JSON.stringify({
+        id: `journey-${Date.now()}`,
+        method: 'campaign_panels',
+        params: { campaign_id: campaignId },
+      }),
     });
     const surfaces = (await response.json()).result?.surfaces || [];
     return JSON.stringify(
@@ -302,7 +361,7 @@ async function endTurn(page, hero) {
   const header = await mapPanel(page).innerText();
   assert.doesNotMatch(header, /Choose an acting character/, 'the monster turn does not ask the player to act');
   assert.match(header, /Grey Wolf.?s turn/);
-  await shot(page, `${hero.name === CASTER.name ? 'caster' : 'martial'}-wolf-turn`);
+  await shot(page, `${hero.tag}-wolf-turn`);
   // Any map action now is off and says it is the wolf's turn.
   await mapPanel(page).locator('[data-tactical-action^="attack-melee"]').first().click();
   await token(page, WOLF).click();
@@ -423,7 +482,8 @@ test('click-through basic play: a caster and a martial character each play a who
       { timeout: 120000 },
     );
     const whispers = page.locator('.grim-spell[data-grimoire-spell="dissonant_whispers"]').first();
-    const spentReason = (await whispers.getAttribute('aria-description')) || (await whispers.getAttribute('title')) || '';
+    const spentReason =
+      (await whispers.getAttribute('aria-description')) || (await whispers.getAttribute('title')) || '';
     assert.match(spentReason, /\baction\b/i, 'a second cast is off because the action is spent');
     assert.doesNotMatch(spentReason, /responding/, 'the reason is the rules, not a busy GM');
     const mapWhispers = mapPanel(page).locator('.map-spell-row [data-cast-spell="dissonant_whispers"]');
@@ -435,7 +495,11 @@ test('click-through basic play: a caster and a martial character each play a who
     await stripReady(page);
     const moveRow = await commit(page);
     if (moveRow) {
-      assert.match(moveRow, /Move \d+ ft/, `the queued move reads in whole feet; the map has ${await mapBodies(page, caster.campaign)}`);
+      assert.match(
+        moveRow,
+        /Move \d+ ft/,
+        `the queued move reads in whole feet; the map has ${await mapBodies(page, caster.campaign)}`,
+      );
       assert.doesNotMatch(moveRow, /\[/, 'no raw coordinates');
     }
     await until(page, caster, (state) => state.movement_spent > 0 || state.movement_remaining < 30, 'the move');
@@ -515,6 +579,27 @@ test('click-through basic play: a caster and a martial character each play a who
     await shot(page, 'martial-action-spent');
     await endTurn(page, martial);
     await leaveWolfTurn(page, martial, 'stop');
+
+    // Area spells aimed at a creature: Thunderwave from Neri through the wolf reaches the Briar Wolf
+    // behind it, and in another fight Sleep's point lands on the wolf itself.
+    const area = { ...AREA, wolfDistance: 5 };
+    await openCampaign(page, area);
+    await characterPanelShows(page, area);
+    await gm(page, `Two wolves come up the road. ${fightMarkers(area, area.wolfDistance, 12)}`);
+    await heroTurn(page, area);
+    const wave = await castAtWolf(page, area, 'thunderwave', 'Thunderwave');
+    assert.match(wave, /Grey Wolf/, 'Thunderwave reaches the wolf');
+    assert.match(wave, /Briar Wolf/, 'Thunderwave reaches the wolf behind it');
+    await shot(page, 'area-thunderwave');
+    const sleeper = { ...SLEEPER, wolfDistance: 20 };
+    await openCampaign(page, sleeper);
+    await characterPanelShows(page, sleeper);
+    // Here the wolf goes first: its turn stops, and the hero's turn comes after Stop here and a message.
+    await gm(page, `Two wolves come up the road. ${fightMarkers(sleeper, sleeper.wolfDistance, 23, true)}`);
+    await heroTurn(page, sleeper);
+    const sleep = await castAtWolf(page, sleeper, 'sleep', 'Sleep');
+    assert.match(sleep, /Grey Wolf/, 'Sleep reaches the wolf it was aimed at');
+    await shot(page, 'area-sleep');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
