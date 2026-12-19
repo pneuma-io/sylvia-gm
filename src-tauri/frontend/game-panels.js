@@ -1171,6 +1171,13 @@
         entity,
       );
       if (spent) return spent;
+      // A queued action is checked only when it runs. On the creature's own turn, with nothing
+      // queued for it yet, its declared cost already says what the turn has spent.
+      const turn = fightTurn();
+      if (turn && actorIds.includes(turn.actor) && !queuedStepsFor(actorIds).length) {
+        const cost = costReason();
+        if (cost) return cost;
+      }
     }
     if (mapActor) {
       const needed = mapSelectionNeeded(surface, action);
