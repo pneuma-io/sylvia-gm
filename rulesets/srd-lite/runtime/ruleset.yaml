@@ -374807,7 +374807,8 @@ tools:
   use_srd_healers_kit:
     description: Expend one use of a carried Healer's Kit (ten uses per kit) to stabilize a living creature
       at 0 Hit Points within reach, with no Wisdom (Medicine) check. In combat this is the helper's Utilize
-      action on their own turn. Stabilization grants no Hit Points.
+      action on their own turn. Stabilization grants no Hit Points. A kit whose last use is spent leaves
+      the pack, and the next kit opens with ten uses.
     pre_conditions:
     - condition: actor_state.is_alive == true and actor_state.hp > 0
       error: A dead or unconscious creature cannot use a Healer's Kit.
@@ -374818,8 +374819,6 @@ tools:
     - condition: actor_state.inventory_quantities != null and actor_state.inventory_quantities.healers_kit
         != null and actor_state.inventory_quantities.healers_kit >= 1
       error: No Healer's Kit carried.
-    - condition: actor_state.healers_kit_uses == null or actor_state.healers_kit_uses >= 1
-      error: No uses left.
     - condition: combat.encounter_active != true or (combat.turn_active == true and combat.active_actor
         == _actor_state_id)
       error: Not your turn.
@@ -374834,8 +374833,8 @@ tools:
     effects:
     - set:
         field: actor_state.healers_kit_uses
-        value: 10 * actor_state.inventory_quantities.healers_kit
-      condition: actor_state.healers_kit_uses == null
+        value: 10
+      condition: actor_state.healers_kit_uses == null or actor_state.healers_kit_uses < 1
     - condition: combat.encounter_active == true
       on_true:
       - call: spend_srd_action
@@ -374851,6 +374850,36 @@ tools:
     - set:
         field: _healers_kit_uses_left
         value: actor_state.healers_kit_uses
+    - condition: actor_state.healers_kit_uses < 1
+      on_true:
+      - set:
+          field: actor_state.inventory_quantities.healers_kit
+          value: actor_state.inventory_quantities.healers_kit - 1
+      - set:
+          field: actor_state.healers_kit_uses
+          value: null
+      - condition: actor_state.inventory_quantities.healers_kit < 1
+        on_true:
+        - set:
+            field: _healers_kit_pack
+            value: actor_state.inventory
+        - set:
+            field: _healers_kit_kept_pack
+            value: []
+        - for_each:
+            collection: _healers_kit_pack
+            as: _healers_kit_item
+            do:
+            - list_push:
+                list: _healers_kit_kept_pack
+                value: _healers_kit_item
+              condition: _healers_kit_item != 'healers_kit'
+        - set:
+            field: actor_state.inventory
+            value: _healers_kit_kept_pack
+    - set:
+        field: _healers_kits_left
+        value: actor_state.inventory_quantities.healers_kit
     - log:
         message: One Healer's Kit use was spent and the creature is Stable.
     narrative:
@@ -374874,9 +374903,12 @@ tools:
         - label: Outcome
           value: Stable
           emphasis: true
-        - label: Kit uses left
+        - label: Uses left in this kit
           value:
             path: context._healers_kit_uses_left
+        - label: Kits left
+          value:
+            path: context._healers_kits_left
     parameters:
     - param_actor_b9101c0b733d24e3
     - param_actor_state_2caa955d2fa500f3

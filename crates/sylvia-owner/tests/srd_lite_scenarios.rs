@@ -6884,6 +6884,168 @@ fn a_healers_kit_stabilizes_a_dying_ally() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Rift members `dying-1` to `dying-<count>`, each at 0 Hit Points and not stable.
+fn dying_creatures(count: usize) -> JsonMap {
+    (1..=count)
+        .map(|n| {
+            let id = format!("dying-{n}");
+            let (_, mut state) = rift_member(0, &id, None);
+            state["hp"] = json!(0);
+            state["conditions"] = json!(["unconscious"]);
+            (id, state)
+        })
+        .collect()
+}
+
+/// Bram stabilizes `dying-<n>` with his Healer's Kit.
+fn kit_on(n: usize) -> J {
+    tool(
+        "use_srd_healers_kit",
+        json!({"actor": "bram", "actor_state": "bram", "target_state": format!("dying-{n}")}),
+    )
+}
+
+/// Bram's carried items from the Rift, with or without a Healer's Kit.
+fn bram_inventory(with_kit: bool) -> J {
+    let mut items = vec![
+        "chain_mail",
+        "greatsword",
+        "flail",
+        "javelin",
+        "dungeoneers_pack",
+        "gp",
+        "spear",
+        "shortbow",
+        "arrow",
+        "gaming_set_dice",
+        "healers_kit",
+        "quiver",
+        "travelers_clothes",
+    ];
+    if !with_kit {
+        items.retain(|item| *item != "healers_kit");
+    }
+    json!(items)
+}
+
+/// Each Healer's Kit has its own ten uses. With two kits, the first opens at 10 and is used up on the
+/// tenth patient; it leaves the pack and the second opens at 10 for the eleventh. Later, with that
+/// kit at its last use and a third kit bought, the last use empties the second kit and the bought
+/// kit opens at 10 for the next patient.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn each_healers_kit_has_its_own_ten_uses() {
+    // Each stabilized creature rolls 1d4 for the hours until it regains 1 Hit Point.
+    let roll = json!({"sides": 4, "value": 2});
+    let (fighter, mut fighter_state) = rift_member(1, "bram", None);
+    fighter_state["inventory_quantities"]["healers_kit"] = json!(2);
+    let mut entities = dying_creatures(11);
+    let first_fighter = fighter.clone();
+    entities.insert("bram".into(), fighter_state);
+    let eleven_rolls = vec![roll.clone(); 11];
+    let first_ten: Vec<J> = (1..=10)
+        .map(kit_on)
+        .chain([json!({"kind": "narration", "text": "Bram works down the line."})])
+        .collect();
+    let result = play(json!({
+        "id": "healers-kit-uses",
+        "description": "Bram uses two Healer's Kits on eleven patients.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}],
+        "participants": [first_fighter],
+        "rolls": eleven_rolls,
+        "steps": [
+            {
+                "kind": "gm_turn",
+                "message": "Bram tends the wounded.",
+                "replies": first_ten,
+                "expect": [
+                    {"subject": "tool_results", "path": [9, "result", "status"], "equals": "action_committed"},
+                    {"subject": "state", "path": [ENTITIES, "dying-10", "stable"], "equals": true},
+                    {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "healers_kit"], "equals": 1},
+                    {"subject": "state", "path": [ENTITIES, "bram", "healers_kit_uses"], "equals": null}
+                ]
+            },
+            {
+                "kind": "gm_turn",
+                "message": "Bram opens his second kit for the last of them.",
+                "replies": [kit_on(11), {"kind": "narration", "text": "The second kit is open."}],
+                "expect": [
+                    {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+                    {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "healers_kit"], "equals": 1},
+                    {"subject": "state", "path": [ENTITIES, "bram", "healers_kit_uses"], "equals": 9}
+                ]
+            }
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+
+    // A purchase is Campaign File bookkeeping, so the bought kit is already in the pack here.
+    let (_, mut bought_state) = rift_member(1, "bram", None);
+    bought_state["inventory_quantities"]["healers_kit"] = json!(2);
+    bought_state["inventory_quantities"]["gp"] = json!(13);
+    bought_state["healers_kit_uses"] = json!(1);
+    let mut entities = dying_creatures(2);
+    entities.insert("bram".into(), bought_state);
+    let result = play(json!({
+        "id": "healers-kit-bought",
+        "description": "Bram's second kit has one use left and he has bought a third.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}],
+        "participants": [fighter],
+        "rolls": [roll.clone(), roll],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "Bram tends two more with the kit he bought for 5 gp.",
+            "replies": [kit_on(1), kit_on(2), {"kind": "narration", "text": "Bram opens the new kit."}],
+            "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+                {"subject": "tool_results", "path": [1, "result", "status"], "equals": "action_committed"},
+                {"subject": "state", "path": [ENTITIES, "dying-2", "stable"], "equals": true},
+                {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "healers_kit"], "equals": 1},
+                {"subject": "state", "path": [ENTITIES, "bram", "inventory"], "equals": bram_inventory(true)},
+                {"subject": "state", "path": [ENTITIES, "bram", "healers_kit_uses"], "equals": 9}
+            ]
+        }]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bram's only kit has one use left. Spending it takes the kit out of his pack, and the next try
+/// is refused because he carries no Healer's Kit.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_used_up_healers_kit_leaves_the_pack() {
+    let (fighter, mut fighter_state) = rift_member(1, "bram", None);
+    fighter_state["healers_kit_uses"] = json!(1);
+    let mut entities = dying_creatures(2);
+    entities.insert("bram".into(), fighter_state);
+    let scenario = json!({
+        "id": "healers-kit-used-up",
+        "description": "Bram spends his kit's last use, then has no kit for the next patient.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}],
+        "participants": [fighter],
+        "rolls": [{"sides": 4, "value": 2}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "Bram tends both of them.",
+            "replies": [kit_on(1), kit_on(2), {"kind": "narration", "text": "The kit is empty."}],
+            "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+                {"subject": "tool_results", "path": [1, "result", "reason"], "equals": "No Healer's Kit carried."},
+                {"subject": "state", "path": [ENTITIES, "dying-1", "stable"], "equals": true},
+                {"subject": "state", "path": [ENTITIES, "dying-2", "stable"], "equals": false},
+                {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "healers_kit"], "equals": 0},
+                {"subject": "state", "path": [ENTITIES, "bram", "inventory"], "equals": bram_inventory(false)},
+                {"subject": "state", "path": [ENTITIES, "bram", "healers_kit_uses"], "equals": null}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The party's Long Rest in one call: eight hours pass once, Bram's Second Wind and Neri's Hit
 /// Points come back, and a member at 0 Hit Points is left out by name. A rest during a fight is
 /// refused.
