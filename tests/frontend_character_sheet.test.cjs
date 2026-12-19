@@ -134,6 +134,17 @@ test('the sheet lists skills, tools, weapons and feats in words', () => {
   assert.match(html, /data-proficiency="origin_feats"><small>Feats<\/small><span>Musician<\/span>/);
 });
 
+test('the sheet marks the skills the character has Expertise in', () => {
+  const { api, sheet, details, hero } = setup({ fight: false });
+  details.skill_proficiencies = ['stealth', 'perception', 'acrobatics'];
+  assert.doesNotMatch(api.panelMarkup(sheet), /data-proficiency="expertise"/);
+  hero.expertise_skills = ['stealth', 'perception'];
+  assert.match(
+    api.panelMarkup(sheet),
+    /data-proficiency="expertise"><small>Expertise<\/small><span>Stealth, Perception<\/span>/,
+  );
+});
+
 test('the sheet names species, class and background each as what it is', () => {
   const { api, sheet, details } = setup({ fight: false });
   Object.assign(details, { species: 'elf', background: 'soldier', classes: [{ id: 'ranger', level: 1 }] });
