@@ -890,7 +890,7 @@
     );
   }
   /**
-   * Take the steps a paused queue can no longer run out of it with one sentence; an End turn among
+   * Take the steps a paused queue can't run now out of it with one sentence; an End turn among
    * them still ends the turn.
    * @param {QueueContext} context @param {ActionQueue} queue
    * @param {{ describeCommittedPrefix?: boolean, endingTurn?: boolean }} options
