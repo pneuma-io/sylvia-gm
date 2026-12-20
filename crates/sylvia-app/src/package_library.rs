@@ -134,7 +134,7 @@ pub fn validate_admitted_package_runtimes_except(
         match validate_package_runtime(&manifest.package_id, &manifest.tools, &runtime_bytes) {
             Ok(()) => {
                 // The package half of the action guarantees' build-time check.
-                let problems = crate::action_guarantees::package_problems(
+                let problems = crate::action_guarantees::package_problems_at(
                     &manifest.package_id,
                     &manifest.tools,
                     &runtime_bytes,
@@ -142,11 +142,12 @@ pub fn validate_admitted_package_runtimes_except(
                 if !problems.is_empty() {
                     let diagnostics = problems
                         .into_iter()
-                        .map(|message| RulesetDiagnostic {
+                        .map(|problem| RulesetDiagnostic {
                             code: "action_guarantees_invalid".into(),
                             phase: "runtime".into(),
-                            message,
-                            file: Some(PACKAGE_RUNTIME_PATH.into()),
+                            message: problem.message,
+                            file: Some(problem.file.into()),
+                            path: Some(problem.path),
                             package_id: Some(manifest.package_id.clone()),
                             guidance: Some(
                                 "Annotate the public action inputs the action guarantees need.".into(),

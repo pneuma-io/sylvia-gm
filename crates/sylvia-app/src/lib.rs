@@ -69,6 +69,7 @@ pub mod reusable_library_deletion;
 pub mod reusable_participants;
 pub mod reusable_plans;
 pub mod ruleless_play;
+pub mod ruleset_check;
 pub mod ruleset_source;
 pub mod ruleset_testing;
 pub mod runtime_warmup;

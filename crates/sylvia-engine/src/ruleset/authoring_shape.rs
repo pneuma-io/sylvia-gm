@@ -446,6 +446,12 @@ pub fn runtime_authoring_shape_errors(raw: &Data) -> EngineResult<Vec<(String, S
     Ok(errors)
 }
 
+/// `(path, message)` for every executable key the runtime would ignore: the ruleset check's list,
+/// which admission cuts to its first 16 ([`runtime_authoring_shape_errors`]).
+pub fn runtime_effect_field_errors(raw: &Data) -> EngineResult<Vec<(String, String)>> {
+    Ok(collect(raw)?.errors)
+}
+
 /// `(path, message)` for every `set`, `increment` or `decrement` whose field has no `.` and isn't
 /// a `_` variable. Such a write lands in the combat state under an empty key, where nothing reads
 /// it. Package admission doesn't refuse it, so installed packages keep playing; the
