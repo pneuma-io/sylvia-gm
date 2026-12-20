@@ -1,6 +1,6 @@
 # Sylvia GM
 
-Sylvia GM is an AI Game Master for Tabletop RPGs.
+Sylvia GM is a free, open source AI Game Master for Tabletop RPGs.
 
 [Download the Alpha](https://github.com/pneuma-io/sylvia-gm/releases) | [Report a Bug](https://github.com/pneuma-io/sylvia-gm/issues)
 
