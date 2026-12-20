@@ -26,6 +26,7 @@
     builderQuestionFormMarkup,
     builderQuestionFromEvidence,
     chronologyKeyAttribute,
+    forgetDrawnMarkup,
     openCampaign,
     renderSessionModelState,
     replaceClickHandler,
@@ -1928,7 +1929,12 @@
           optionId: button.dataset.optionId,
           sessionId: state.activeSessionId || null,
         };
-        container.querySelectorAll('[data-action="resolve-mechanics-choice"]').forEach((item) => {
+        // Held while the choice is sent. A redraw draws the card again only when the saved choice
+        // changed it, so every way out lets go of the buttons still on screen.
+        const held = Array.from(container.querySelectorAll('[data-action="resolve-mechanics-choice"]')).filter(
+          (item) => !item.disabled,
+        );
+        held.forEach((item) => {
           item.disabled = true;
         });
         const selected = () =>
@@ -1955,6 +1961,10 @@
               ? 'Sylvia did not confirm your choice before the connection was lost. It was not sent again; the saved result is shown.'
               : `${friendlyCommandError('Your choice was not applied', error)}. The saved result is shown.`,
           );
+        } finally {
+          held.forEach((item) => {
+            item.disabled = false;
+          });
         }
       });
     });
@@ -2770,6 +2780,7 @@
       if (details && open) details.open = true;
       // The page's own redraw rebuilds the story from the drafts; its cached markup is stale now.
       delete container.dataset.chronologyHtml;
+      forgetDrawnMarkup(card);
     };
     container.querySelectorAll('[data-level-up-card]').forEach((/** @type {SessionElement} */ card) => {
       const draft = state.levelUpDrafts.get(card.dataset.levelUpKey);
@@ -2790,8 +2801,12 @@
           const choice = current ? levelUpChoice(current, draft) : null;
           const sessionId = state.activeSessionId || '';
           if (choice && pendingCampaignStart(sessionId)) {
-            /** @type {HTMLButtonElement} */ (/** @type {unknown} */ (target)).disabled = true;
-            void startPendingCampaign(sessionId, choice);
+            const send = /** @type {HTMLButtonElement} */ (/** @type {unknown} */ (target));
+            // Held while the opening runs; a card the opening didn't change gets its button back.
+            send.disabled = true;
+            void Promise.resolve(startPendingCampaign(sessionId, choice)).finally(() => {
+              send.disabled = false;
+            });
           } else if (choice) void submitInput('', { levelUpChoice: choice });
           return;
         }

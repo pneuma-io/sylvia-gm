@@ -366,6 +366,7 @@ test(
       assert.equal(starts(owner).length, 1, 'the opening ran once');
       // The card stays in the story for play, where its picks go to the Game Master as usual.
       await card(page).getByRole('button', { name: 'Send to Sylvia' }).waitFor();
+      assert.equal(await card(page).getByRole('button', { name: 'Send to Sylvia' }).isEnabled(), true);
       assert.doesNotMatch(await ui.story.innerText(), /Level-up choices/);
       await shot(page, 'setup-refused-1920');
     });

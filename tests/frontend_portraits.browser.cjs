@@ -384,3 +384,227 @@ test(
       await page.close();
     }),
 );
+
+// The Story while the GM works: narration, replies whose speaker has a portrait, and the activity line last.
+// A poll redraws Story from fresh markup; while the GM works the activity line's time changes every second.
+// Installed as window.storyRedraw: `cards` maps a card's key to its response blocks, in story order.
+const installStory = (page) =>
+  page.evaluate(() => {
+    const { renderResponseBlocks } = window.SylviaPlayLoop;
+    const { updateChronology, followStoryLatest } = window.SylviaSessionView;
+    const story = document.getElementById('chronology');
+    const card = (key, blocks) =>
+      `<div class="story-card talk" data-chronology-key="${key}">${renderResponseBlocks(blocks, '')}</div>`;
+    const activity = (seconds) =>
+      '<details class="agent-activity" data-activity-phase="working" data-chronology-key="activity-turn" ' +
+      'data-disclosure-key="activity-turn"><summary>GM activity' +
+      '<span data-activity-status role="status" aria-live="polite" aria-atomic="true" ' +
+      'class="agent-activity-status">Working</span>' +
+      `<span class="activity-time" data-activity-time data-activity-started="1">${seconds}s</span></summary>` +
+      '<span class="activity-actor">GM activity</span><div class="agent-activity-trail">' +
+      '<p class="activity-observation" data-activity-observation>Working</p></div></details>';
+    const words = 'The road bends past the old mill, and the river runs loud with the spring melt. '.repeat(4);
+    const cards = {};
+    for (let index = 0; index < 8; index += 1) cards[`narration-${index}`] = [{ kind: 'narration', text: words }];
+    for (let index = 0; index < 3; index += 1) {
+      cards[`reply-${index}`] = [
+        { kind: 'narration', text: words },
+        { kind: 'npc_dialogue', speaker_label: 'Lite caster', text: `Words ${index}.` },
+      ];
+    }
+    window.storyRedraw = {
+      story,
+      cards,
+      draw: (seconds) =>
+        updateChronology(
+          story,
+          Object.entries(cards)
+            .map(([key, blocks]) => card(key, blocks))
+            .join('') + activity(seconds),
+          () => {},
+        ),
+      follow: () => followStoryLatest(story),
+      frame: () => new Promise((resolve) => requestAnimationFrame(() => resolve())),
+      gap: () => Math.round(story.scrollHeight - story.clientHeight - story.scrollTop),
+      // The Story cards whose children a redraw took out, apart from the activity line, which keeps itself current.
+      watch() {
+        const removed = [];
+        const note = (records) => {
+          for (const record of records) {
+            if (!record.removedNodes.length || record.target.closest('.agent-activity')) continue;
+            removed.push(record.target.closest('[data-chronology-key]')?.dataset.chronologyKey || record.target.id);
+          }
+        };
+        const observer = new MutationObserver(note);
+        observer.observe(story, { childList: true, subtree: true });
+        return () => {
+          note(observer.takeRecords());
+          observer.disconnect();
+          return removed;
+        };
+      },
+    };
+  });
+
+// Draw the Story at the GM's third second and follow it, once its three portraits are drawn.
+async function drawStory(page) {
+  await installStory(page);
+  await page.evaluate(() => {
+    window.storyRedraw.draw(3);
+    window.storyRedraw.follow();
+  });
+  await page.waitForFunction(() => document.querySelectorAll('#chronology .speaker-portrait img').length === 3, null, {
+    timeout: 10000,
+  });
+  await settled(page);
+}
+
+test(
+  'Story redraws while the GM works keep every speaker portrait and keep a following reader at the bottom',
+  { timeout: TEST_TIMEOUT_MS },
+  () =>
+    withBrowser(async (browser) => {
+      const { page, errors } = await open(browser);
+      await show(page, srd, ART, IMAGES);
+      await settled(page);
+      await drawStory(page);
+      const seen = await page.evaluate(async () => {
+        const { story, draw, frame, gap, watch } = window.storyRedraw;
+        await frame();
+        const images = Array.from(story.querySelectorAll('.speaker-portrait img'));
+        const start = { top: story.scrollTop, gap: gap() };
+        const stop = watch();
+        const frames = [];
+        // Five polls a second apart: only the activity line's time differs. Where the view is once the redraw's
+        // task is done (the portrait filler included), before the browser's scroll event can put it back, and in
+        // the next frame: a frame can be painted between the two.
+        for (let seconds = 4; seconds <= 8; seconds += 1) {
+          draw(seconds);
+          await Promise.resolve();
+          frames.push({ poll: seconds - 3, when: 'after the redraw', top: story.scrollTop, gap: gap() });
+          await frame();
+          frames.push({ poll: seconds - 3, when: 'next frame', top: story.scrollTop, gap: gap() });
+        }
+        return {
+          scrollable: story.scrollHeight - story.clientHeight > 300,
+          start,
+          frames,
+          removed: stop(),
+          sameImages:
+            images.every((img) => img.isConnected) &&
+            story.querySelectorAll('.speaker-portrait img').length === images.length,
+          time: story.querySelector('[data-activity-time]').textContent,
+        };
+      });
+      assert.ok(seen.scrollable, 'the Story scrolls');
+      assert.ok(Math.abs(seen.start.gap) <= 1, `the reader starts at the bottom: ${JSON.stringify(seen.start)}`);
+      // After each poll the reader is still at the bottom: the view never jumps up, not even until the next frame.
+      for (const at of seen.frames) {
+        assert.ok(Math.abs(at.gap) <= 1, `poll ${at.poll}, ${at.when}: at the bottom, not ${at.gap}px above it`);
+        assert.ok(
+          at.top >= seen.start.top - 1,
+          `poll ${at.poll}, ${at.when}: the view moved up from ${seen.start.top} to ${at.top}`,
+        );
+      }
+      // The activity line counts on; no reply is drawn again, so no portrait comes off and goes back on.
+      assert.equal(seen.time, '8s');
+      assert.deepEqual(seen.removed, [], 'no Story card had its contents replaced');
+      assert.ok(seen.sameImages, 'every portrait is the image drawn before the polls');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }),
+);
+
+test(
+  'a reply whose own words change is drawn again with its portrait, and a portrait that arrives later fills its card',
+  { timeout: TEST_TIMEOUT_MS },
+  () =>
+    withBrowser(async (browser) => {
+      const { page, errors } = await open(browser);
+      // The Captain's art is asked for only when a speech box needs it, and arrives when the test says.
+      const art = {
+        ...ART,
+        speakers: { ...ART.speakers, Captain: 'story-captain' },
+        art: { ...ART.art, 'story-captain': {} },
+      };
+      await show(page, srd, art, { ...IMAGES, 'story-captain': PIXEL });
+      await settled(page);
+      await page.evaluate(() => {
+        const bridge = window.portraitsQA.state.bridge;
+        const image = bridge.portrait_image;
+        const arrival = new Promise((resolve) => {
+          window.captainArrives = resolve;
+        });
+        bridge.portrait_image = async (artId) => {
+          if (artId === 'story-captain') await arrival;
+          return image(artId);
+        };
+      });
+      await drawStory(page);
+      const changed = await page.evaluate(async () => {
+        const { story, cards, draw, frame } = window.storyRedraw;
+        const reply = story.querySelector('[data-chronology-key="reply-1"]');
+        const before = reply.querySelector('.speaker-portrait img');
+        const others = ['reply-0', 'reply-2'].map((key) =>
+          story.querySelector(`[data-chronology-key="${key}"] .speaker-portrait img`),
+        );
+        cards['reply-1'] = [
+          cards['reply-1'][0],
+          { kind: 'npc_dialogue', speaker_label: 'Lite caster', text: 'New words.' },
+        ];
+        draw(4);
+        await frame();
+        return {
+          sameCard: story.querySelector('[data-chronology-key="reply-1"]') === reply,
+          words: reply.querySelector('.npc-dialogue .story-text')?.textContent,
+          oldImageGone: !before.isConnected,
+          othersKept: others.every((img) => img.isConnected),
+        };
+      });
+      assert.deepEqual(changed, { sameCard: true, words: 'New words.', oldImageGone: true, othersKept: true });
+      await page.waitForFunction(
+        () => document.querySelector('[data-chronology-key="reply-1"] .speaker-portrait img')?.complete,
+        null,
+        { timeout: 10000 },
+      );
+      // A new reply from a speaker whose portrait hasn't arrived: its box is drawn without one, and polls that
+      // change only the time leave it as drawn until the portrait arrives and fills it in place.
+      const waiting = await page.evaluate(async () => {
+        const { story, cards, draw, frame, watch } = window.storyRedraw;
+        cards['reply-captain'] = [{ kind: 'npc_dialogue', speaker_label: 'Captain', text: 'Hold the line.' }];
+        draw(5);
+        const box = story.querySelector('[data-chronology-key="reply-captain"]');
+        const stop = watch();
+        draw(6);
+        await frame();
+        draw(7);
+        await frame();
+        const empty = !box.querySelector('.speaker-portrait img');
+        window.captainArrives();
+        return { empty, removed: stop() };
+      });
+      assert.deepEqual(waiting, { empty: true, removed: [] });
+      await page.waitForFunction(
+        () => document.querySelector('[data-chronology-key="reply-captain"] .speaker-portrait img')?.complete,
+        null,
+        { timeout: 10000 },
+      );
+      const filled = await page.evaluate(async () => {
+        const { story, draw, frame, watch } = window.storyRedraw;
+        const img = story.querySelector('[data-chronology-key="reply-captain"] .speaker-portrait img');
+        const stop = watch();
+        draw(8);
+        await frame();
+        draw(9);
+        await frame();
+        return {
+          kept: img.isConnected,
+          art: img.closest('.actor-portrait').dataset.art,
+          removed: stop(),
+        };
+      });
+      assert.deepEqual(filled, { kept: true, art: 'story-captain', removed: [] });
+      assert.deepEqual(errors, []);
+      await page.close();
+    }),
+);
