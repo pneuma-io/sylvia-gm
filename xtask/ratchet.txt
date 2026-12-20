@@ -12,7 +12,7 @@ python-comments crates/sylvia-engine 87
 python-comments crates/sylvia-owner 23
 python-comments crates/sylvia-provider 483
 python-comments crates/sylvia-store 0
-python-comments xtask 3
+python-comments xtask 2
 python-comments tests 12
 
 # history-comments: comment lines citing issues, port rows, lanes or what code used to do

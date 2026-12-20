@@ -568,6 +568,25 @@ pub fn package_problems(
     tools: &[sylvia_domain::package_library::ToolDeclaration],
     runtime_bytes: &[u8],
 ) -> Vec<String> {
+    package_problems_at(package_id, tools, runtime_bytes).into_iter().map(|problem| problem.message).collect()
+}
+
+/// One of [`package_problems`], with where it is: a public input's schema in the package record,
+/// or an exit or boundary in the runtime's `action_guarantees` section.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackageProblem {
+    /// `package-record.json` or `runtime/ruleset.yaml`.
+    pub file: &'static str,
+    pub path: String,
+    pub message: String,
+}
+
+/// [`package_problems`] with the file and path of each.
+pub fn package_problems_at(
+    package_id: &str,
+    tools: &[sylvia_domain::package_library::ToolDeclaration],
+    runtime_bytes: &[u8],
+) -> Vec<PackageProblem> {
     let Ok(runtime) = crate::package_runtime::parse_runtime(package_id, runtime_bytes) else {
         return Vec::new();
     };
@@ -583,13 +602,24 @@ pub fn package_problems(
         _ => Vec::new(),
     };
     let Ok(guarantees) = ActionGuarantees::parse(section, &runtime_tools) else { return Vec::new() };
-    let mut problems = Vec::new();
+    let mut problems: Vec<PackageProblem> = Vec::new();
+    let record = |path: String, message: String| PackageProblem {
+        file: crate::ruleset_check::PACKAGE_RECORD_PATH,
+        path,
+        message,
+    };
+    let runtime_at = |path: String, message: String| PackageProblem {
+        file: crate::package_runtime::PACKAGE_RUNTIME_PATH,
+        path,
+        message,
+    };
     let public = |name: &str| tools.iter().any(|tool| tool.name == name);
-    for tool in tools {
+    for (index, tool) in tools.iter().enumerate() {
         let Some(Json::Object(properties)) = tool.input_schema.get("properties") else { continue };
         for (name, child) in properties {
             let Json::Object(child) = child else { continue };
             let label = format!("{}.{name}", tool.name);
+            let at = format!("$.tools[{index}].input_schema.properties.{name}");
             let hidden = child.get("x-sylvia-gm-model-hidden") == Some(&Json::Bool(true))
                 || child.get("x-sylvia-gm-derived").is_some_and(|value| !value.is_null());
             if hidden {
@@ -599,19 +629,27 @@ pub fn package_problems(
                 (Some(Json::Object(fact)), _) => {
                     let measured = fact.get("fact").and_then(Json::as_str).unwrap_or_default();
                     match &guarantees.facts {
-                        None => problems
-                            .push(format!("{label} is a fact, but the runtime declares no facts tool")),
+                        None => problems.push(record(
+                            at.clone(),
+                            format!("{label} is a fact, but the runtime declares no facts tool"),
+                        )),
                         Some(facts) if !facts.supports.iter().any(|supported| supported == measured) => {
-                            problems.push(format!(
-                                "{label} is the fact '{measured}', which the facts tool doesn't list"
+                            problems.push(record(
+                                at.clone(),
+                                format!(
+                                    "{label} is the fact '{measured}', which the facts tool doesn't list"
+                                ),
                             ));
                         }
                         Some(_) => {}
                     }
                     if let Some(aggregate) = fact.get("aggregate").filter(|value| !value.is_null()) {
                         if !matches!(aggregate.as_str(), Some("max" | "min" | "all" | "any" | "filter")) {
-                            problems.push(format!(
-                                "{label}'s fact aggregate {aggregate} isn't max, min, all, any or filter"
+                            problems.push(record(
+                                at.clone(),
+                                format!(
+                                    "{label}'s fact aggregate {aggregate} isn't max, min, all, any or filter"
+                                ),
                             ));
                         }
                     }
@@ -623,16 +661,19 @@ pub fn package_problems(
                             _ => Vec::new(),
                         };
                         for input in named.into_iter().filter(|input| !properties.contains_key(*input)) {
-                            problems.push(format!(
-                                "{label}'s fact {side} '{input}' is not an input of {}",
-                                tool.name
+                            problems.push(record(
+                                at.clone(),
+                                format!("{label}'s fact {side} '{input}' is not an input of {}", tool.name),
                             ));
                         }
                     }
                 }
                 (None, Some(_)) => {}
-                _ => problems.push(format!(
-                    "{label} has no role: mark it x-sylvia-gm-fact, or x-sylvia-gm-role choice or ruling"
+                _ => problems.push(record(
+                    at.clone(),
+                    format!(
+                        "{label} has no role: mark it x-sylvia-gm-fact, or x-sylvia-gm-role choice or ruling"
+                    ),
                 )),
             }
             let object = Json::from("object");
@@ -640,24 +681,37 @@ pub fn package_problems(
                 |schema: &JsonMap| schema.get("type") == Some(&object) && !schema.contains_key("properties");
             let items_bare = child.get("items").and_then(Json::as_object).is_some_and(&bare);
             if bare(child) || items_bare {
-                problems.push(format!("{label} is a bare object; give its shape"));
+                problems.push(record(at.clone(), format!("{label} is a bare object; give its shape")));
             }
         }
     }
-    let exits = guarantees.pending.iter().flat_map(|kind| {
-        std::iter::once(&kind.complete)
-            .chain(kind.abandon.iter())
-            .chain(kind.resolve.iter())
-            .map(move |exit| (kind, exit))
+    let exits = guarantees.pending.iter().enumerate().flat_map(|(index, kind)| {
+        [
+            ("complete", Some(&kind.complete)),
+            ("abandon", kind.abandon.as_ref()),
+            ("resolve", kind.resolve.as_ref()),
+        ]
+        .into_iter()
+        .filter_map(move |(key, exit)| exit.map(|exit| (index, kind, key, exit)))
     });
-    for (kind, exit) in exits {
+    for (index, kind, key, exit) in exits {
         if !public(&exit.tool) {
-            problems.push(format!("the {} exit {} is not a public tool", kind.kind, exit.tool));
+            problems.push(runtime_at(
+                format!("$.action_guarantees.pending[{index}].{key}.tool"),
+                format!("the {} exit {} is not a public tool", kind.kind, exit.tool),
+            ));
         }
     }
-    for tool in guarantees.boundaries.turn_end.iter().chain(&guarantees.boundaries.fight_end) {
-        if !public(tool) {
-            problems.push(format!("the boundary tool {tool} is not a public tool"));
+    let boundaries =
+        [("turn_end", &guarantees.boundaries.turn_end), ("fight_end", &guarantees.boundaries.fight_end)];
+    for (key, names) in boundaries {
+        for (index, tool) in names.iter().enumerate() {
+            if !public(tool) {
+                problems.push(runtime_at(
+                    format!("$.action_guarantees.boundaries.{key}[{index}]"),
+                    format!("the boundary tool {tool} is not a public tool"),
+                ));
+            }
         }
     }
     problems
