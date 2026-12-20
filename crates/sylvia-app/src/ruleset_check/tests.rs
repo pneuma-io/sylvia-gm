@@ -1,0 +1,288 @@
+//! Each rule against a small ruleset written for it with one mistake. None of these rulesets is
+//! a bundled one, and the mistakes are made up for the test.
+
+use super::*;
+use crate::package_materialization::materialize_package_archive;
+use crate::ruleset_source::compile_ruleset_source;
+use sylvia_base::{Json, JsonMap};
+use sylvia_domain::package_archive::admit_package_archive;
+
+/// A one-tool ruleset as Builder writes it: a coin flip.
+const SOURCE: &str = "format: 1
+id: example.coin-rules
+version: 1.0.0
+label: Coin Rules
+publisher: Example author
+mechanic_families:
+  flip:
+    parameters: []
+    pre_conditions: []
+    effects:
+    - dice:
+        expression: 1d2
+      store_as: _result
+    narrative: {}
+public_actions:
+- name: flip_coin
+  family: flip
+  description: Flip a coin.
+  configure: {}
+  capability: example.coin-rules.flip
+  state_predicates: []
+  turn_statuses:
+  - open
+  writers:
+  - dm
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+private_mechanics: []
+definitions: {}
+participant_artifacts: []
+operating_guide: null
+";
+
+/// The compiled coin ruleset's runtime text and record.
+fn compiled() -> (String, JsonMap) {
+    let compiled = compile_ruleset_source(SOURCE.as_bytes()).expect("the coin ruleset compiles");
+    let runtime = compiled
+        .draft
+        .payloads
+        .iter()
+        .find(|(path, _)| path == PACKAGE_RUNTIME_PATH)
+        .map(|(_, bytes)| String::from_utf8(bytes.clone()).unwrap())
+        .expect("a runtime");
+    (runtime, compiled.draft.record)
+}
+
+/// The findings for the coin ruleset after `edit_runtime` and `edit_record`.
+fn findings_with(
+    edit_runtime: impl FnOnce(&str) -> String,
+    edit_record: impl FnOnce(&mut JsonMap),
+) -> Vec<RulesetDiagnostic> {
+    let compiled = compile_ruleset_source(SOURCE.as_bytes()).expect("the coin ruleset compiles");
+    let mut draft = compiled.draft;
+    let (_, bytes) =
+        draft.payloads.iter_mut().find(|(path, _)| path == PACKAGE_RUNTIME_PATH).expect("a runtime");
+    *bytes = edit_runtime(&String::from_utf8(bytes.clone()).unwrap()).into_bytes();
+    edit_record(&mut draft.record);
+    let archive = materialize_package_archive(&[draft]).expect("the edited ruleset archives");
+    let admitted = admit_package_archive(&archive.archive).expect("the archive admits");
+    check_package(&admitted)
+}
+
+fn runtime_edit<'a>(find: &'a str, replace: &'a str) -> impl FnOnce(&str) -> String + 'a {
+    move |text: &str| {
+        assert!(text.contains(find), "the coin runtime holds {find:?}:\n{text}");
+        text.replacen(find, replace, 1)
+    }
+}
+
+/// The one finding of rule `code`, which must have a file, a line and guidance.
+fn only(findings: &[RulesetDiagnostic], code: &str) -> RulesetDiagnostic {
+    let found: Vec<&RulesetDiagnostic> = findings.iter().filter(|finding| finding.code == code).collect();
+    assert_eq!(found.len(), 1, "one {code} finding in {findings:#?}");
+    let finding = found[0].clone();
+    assert!(finding.file.is_some(), "{finding:?} names its file");
+    assert!(
+        finding.guidance.as_deref().is_some_and(|text| !text.is_empty()),
+        "{finding:?} says what to change"
+    );
+    assert_eq!(finding.package_id.as_deref(), Some("example.coin-rules"), "{finding:?}");
+    finding
+}
+
+/// The coin flip's one effect, as the compiled runtime writes it.
+const FLIP: &str = "    - dice:\n        expression: 1d2\n      store_as: _result\n";
+
+/// The coin ruleset with `after` added after its flip.
+fn with_effect(after: &str) -> Vec<RulesetDiagnostic> {
+    findings_with(runtime_edit(FLIP, &format!("{FLIP}{after}")), |_| {})
+}
+
+/// The coin ruleset with a valid, empty action guarantees section, so only the mistake under
+/// test is found.
+fn guaranteed(edit: impl FnOnce(&str) -> String) -> impl FnOnce(&str) -> String {
+    move |text: &str| format!("{}action_guarantees:\n  format: 1\n", edit(text))
+}
+
+/// The line `needle` is on in the edited runtime, counted from 1.
+fn line_of(edit: impl FnOnce(&str) -> String, needle: &str) -> usize {
+    let (runtime, _) = compiled();
+    let edited = edit(&runtime);
+    edited.lines().position(|line| line.contains(needle)).expect("the needle is in the runtime") + 1
+}
+
+#[test]
+fn a_clean_ruleset_has_no_findings() {
+    let found = findings_with(guaranteed(|text| text.to_owned()), |_| {});
+    assert_eq!(found, Vec::new());
+}
+
+#[test]
+fn an_effect_field_the_effect_doesnt_define_is_found() {
+    let edit =
+        || runtime_edit("        expression: 1d2\n", "        expression: 1d2\n        sides_wrong: 3\n");
+    let finding = only(&findings_with(edit(), |_| {}), "runtime_effect_field_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.flip_coin.effects[0].dice.sides_wrong"));
+    assert_eq!(finding.line, Some(line_of(edit(), "sides_wrong")));
+}
+
+#[test]
+fn a_configuration_section_of_the_wrong_shape_is_found() {
+    let found =
+        findings_with(|text: &str| text.replacen("abilities: {}\n", "abilities: [strength]\n", 1), |_| {});
+    let finding = only(&found, "ruleset_configuration_invalid");
+    assert!(finding.message.contains("configuration section"), "{finding:?}");
+}
+
+#[test]
+fn an_executable_section_of_the_wrong_shape_is_found_at_its_key() {
+    let edit = || runtime_edit("procedures: {}\n", "procedures: 5\n");
+    let finding = only(&findings_with(edit(), |_| {}), "ruleset_executable_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.procedures"));
+    assert_eq!(finding.line, Some(line_of(edit(), "procedures: 5")));
+}
+
+#[test]
+fn a_dot_less_write_is_found() {
+    let finding = only(
+        &with_effect("    - set:\n        field: result\n        value: _result.total\n"),
+        "runtime_write_field_dot_less",
+    );
+    assert_eq!(finding.path.as_deref(), Some("$.tools.flip_coin.effects[1].set.field"));
+    assert!(finding.line.is_some(), "{finding:?}");
+}
+
+#[test]
+fn an_expression_that_doesnt_parse_is_found() {
+    let after = "    - set:\n        field: _total\n        value: _result.total +\n";
+    let finding = only(&with_effect(after), "runtime_expression_unparsed");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.flip_coin.effects[1].set.value"));
+    assert_eq!(finding.line, Some(line_of(runtime_edit(FLIP, &format!("{FLIP}{after}")), "_result.total +")));
+}
+
+#[test]
+fn a_runtime_without_action_guarantees_is_found_and_one_with_them_is_not() {
+    let finding = only(&findings_with(|text| text.to_owned(), |_| {}), "action_guarantees_missing");
+    assert_eq!(finding.path.as_deref(), Some("$"));
+    let declared = findings_with(guaranteed(|text| text.to_owned()), |_| {});
+    assert!(declared.iter().all(|finding| finding.code != "action_guarantees_missing"), "{declared:?}");
+}
+
+#[test]
+fn a_runtime_admission_refuses_is_found_with_admissions_message() {
+    let edit =
+        runtime_edit("  state_namespace: example.coin-rules\n", "  state_namespace: example.other-rules\n");
+    let finding = only(&findings_with(edit, |_| {}), "package_runtime_invalid");
+    assert_eq!(finding.file.as_deref(), Some(PACKAGE_RUNTIME_PATH));
+    assert_eq!(finding.message, "Package runtime contract does not match its manifest");
+}
+
+#[test]
+fn a_public_input_without_the_role_the_action_guarantees_need_is_found_in_the_record() {
+    let add_input = |record: &mut JsonMap| {
+        let tool = &mut record["tools"][0];
+        tool["input_schema"]["properties"]["call"] = serde_json::json!({"type": "string"});
+    };
+    let finding =
+        only(&findings_with(guaranteed(|text| text.to_owned()), add_input), "action_guarantees_invalid");
+    assert_eq!(finding.file.as_deref(), Some(PACKAGE_RECORD_PATH));
+    assert_eq!(finding.path.as_deref(), Some("$.tools[0].input_schema.properties.call"));
+    assert!(finding.message.starts_with("flip_coin.call has no role"), "{finding:?}");
+}
+
+#[test]
+fn a_refusal_naming_an_input_the_tool_lacks_is_found() {
+    let after =
+        "    - require:\n        condition: _result.total > 0\n        error: Check input 'distnace'.\n";
+    let finding = only(&with_effect(after), "refusal_input_unknown");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.flip_coin.effects[1].require.error"));
+    assert!(finding.message.contains("'distnace'"), "{finding:?}");
+    assert!(finding.line.is_some(), "{finding:?}");
+}
+
+#[test]
+fn an_argument_contract_naming_an_input_the_tool_lacks_is_found() {
+    let found = findings_with(
+        |text| text.to_owned(),
+        |record| {
+            let schema = record["tools"][0]["input_schema"].as_object_mut().unwrap();
+            schema.insert(
+                "x-sylvia-gm-argument-contracts".into(),
+                serde_json::json!({"common": ["side"], "by_value": {}}),
+            );
+        },
+    );
+    let finding = only(&found, "contract_input_unknown");
+    assert_eq!(finding.file.as_deref(), Some(PACKAGE_RECORD_PATH));
+    assert_eq!(finding.path.as_deref(), Some("$.tools[0].input_schema.x-sylvia-gm-argument-contracts"));
+    assert!(finding.message.contains("side"), "{finding:?}");
+}
+
+#[test]
+fn a_public_schema_that_differs_from_its_runtime_parameters_is_found() {
+    let found = findings_with(
+        |text| text.to_owned(),
+        |record| {
+            let schema = record["tools"][0]["input_schema"].as_object_mut().unwrap();
+            schema.insert("additionalProperties".into(), Json::Bool(true));
+        },
+    );
+    let finding = only(&found, "tool_schema_drift");
+    assert_eq!(finding.path.as_deref(), Some("$.tools[0].input_schema"));
+    assert!(finding.message.contains("additionalProperties"), "{finding:?}");
+}
+
+#[test]
+fn every_rule_is_listed_once() {
+    let mut codes: Vec<&str> = RULES.iter().map(|rule| rule.code).collect();
+    codes.sort_unstable();
+    codes.dedup();
+    assert_eq!(codes.len(), RULES.len());
+}
+
+/// The card rule on its own: rows that show an id or a position, by path or by label.
+#[test]
+fn result_card_rows_that_show_ids_or_positions_are_found() {
+    let tools = serde_json::json!({"t": {"metadata": {"result_card": {
+        "summary": [
+            {"label": "Creature", "value": {"path": "context.actor_state.name"}},
+            {"label": "Actor", "value": {"path": "context._actor_state_id"}},
+            {"label": "Summon ID", "value": {"path": "context.summon_state.name"}}],
+        "details": [{"label": "Where", "value": {"path": "context._scene_actor_position"}}]}}}});
+    let found = rules::card_engine_fields("p", tools.as_object().unwrap());
+    let paths: Vec<&str> = found.iter().filter_map(|finding| finding.path.as_deref()).collect();
+    assert_eq!(
+        paths,
+        [
+            "$.tools.t.metadata.result_card.summary[1]",
+            "$.tools.t.metadata.result_card.summary[2]",
+            "$.tools.t.metadata.result_card.details[0]",
+        ]
+    );
+}
+
+/// Refusals anywhere in a tool's conditions and effects are read, and only unknown inputs found.
+#[test]
+fn refusals_name_only_their_tools_inputs() {
+    let tools = serde_json::json!({"t": {
+        "pre_conditions": [{"condition": "x", "error": "Too far. Check input 'distance'."}],
+        "effects": [{"condition": "y", "on_true": [
+            {"require": {"condition": "z", "error": "Missing input 'distnace'."}}]}]}});
+    let declaration = sylvia_domain::package_library::ToolDeclaration {
+        name: "t".into(),
+        capability: "c".into(),
+        input_schema: serde_json::json!({"properties": {"distance": {"type": "number"}}})
+            .as_object()
+            .unwrap()
+            .clone(),
+        state_predicates: Vec::new(),
+        turn_statuses: Vec::new(),
+        writers: Vec::new(),
+    };
+    let found = rules::refusal_inputs("p", &[declaration], tools.as_object().unwrap());
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].path.as_deref(), Some("$.tools.t.effects[0].on_true[0].require.error"));
+}

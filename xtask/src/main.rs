@@ -20,6 +20,7 @@ mod notices;
 mod owner_features;
 mod public;
 mod ratchet;
+mod ruleset;
 mod skills;
 mod srd_lite;
 mod stage;
@@ -64,6 +65,9 @@ Packages
   srd-lite rebind [--check]   rebind the bundled Lite Plans to the current SRD Lite and re-pin
                               what quotes them (ready campaigns, Builder references)
   srd-lite check              records, tool schemas, Plans and references are all current
+  ruleset check [PACKAGE...] [--counts]
+                              the ruleset check's findings for package archives or Builder
+                              ruleset sources; with none named, for every bundled ruleset
 
 Checks
   cycles [--list]             fail on an import cycle of more than three files that
@@ -113,6 +117,7 @@ fn main() {
         "release-identity" => identity::main(&root, rest),
         "update-key" => update_key::main(&root, rest),
         "srd-lite" => srd_lite::main(&root, rest),
+        "ruleset" => ruleset::main(&root, rest),
         "linux-bundled-notices" => bundled::main(rest),
         "linux-installed-check" => installed::main(rest),
         "standin" => installed::standin::main(rest),

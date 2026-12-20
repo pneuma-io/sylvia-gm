@@ -17,6 +17,8 @@ pub struct RulesetDiagnostic {
     pub message: String,
     pub file: Option<String>,
     pub path: Option<String>,
+    /// The 1-based line of `path` in `file`, when the file's text was at hand.
+    pub line: Option<usize>,
     pub package_id: Option<String>,
     pub item_id: Option<String>,
     pub expected: Option<String>,
@@ -49,6 +51,9 @@ impl RulesetDiagnostic {
             // `text[:500]` counts code points.
             let text: String = text.chars().take(500).collect();
             payload.insert(name.to_owned(), Json::String(text));
+        }
+        if let Some(line) = self.line {
+            payload.insert("line".to_owned(), Json::from(line));
         }
         payload
     }

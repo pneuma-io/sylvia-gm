@@ -160,6 +160,10 @@ fn diagnostic(payload: &sylvia_base::Json) -> sylvia_domain::error::RulesetDiagn
         message: text("message").unwrap_or_default(),
         file: text("file"),
         path: text("path"),
+        line: payload
+            .get("line")
+            .and_then(sylvia_base::Json::as_u64)
+            .and_then(|line| usize::try_from(line).ok()),
         package_id: text("package_id"),
         item_id: text("item_id"),
         expected: text("expected"),

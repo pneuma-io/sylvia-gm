@@ -42,9 +42,12 @@
 //! quotes them ([`pin`]). `--check` writes nothing and fails when a Plan or a Builder reference
 //! is stale.
 //!
-//! `check` runs `record --check` and `rebind --check`, and fails when a tool's schema has drifted
-//! from its runtime parameters, apart from the drifts [`KNOWN_DRIFT`] lists, or when the input
-//! inventory ([`inventory`]) is stale.
+//! `check` runs `record --check` and `rebind --check`, and fails when the ruleset check
+//! (`sylvia_app::ruleset_check`) finds anything in SRD Lite under the rules this command held it to
+//! before that check existed ([`ABSORBED_RULES`]: dot-less writes, unparsed expressions, refusals
+//! and contracts naming unknown inputs, ids on result cards, schema drift apart from
+//! [`KNOWN_DRIFT`], a missing `action_guarantees`), or when the input inventory ([`inventory`]) is
+//! stale.
 //!
 //! `inventory` writes `docs/design/engine-actions-inventory.md` from the record's input
 //! annotations; `--check` fails when it would change.
@@ -59,11 +62,12 @@ mod plans;
 
 use crate::fail;
 use crate::util::{error, read, read_json, read_text, write, Result};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value};
 use std::path::Path;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::package_library::validate_admitted_package_runtimes;
 use sylvia_app::package_materialization::materialize_package_archive;
+use sylvia_app::ruleset_check::{check_package, tool_schema};
 use sylvia_base::json::{dumps, Dump};
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_archive::zipfile::ZipArchive;
@@ -254,99 +258,9 @@ pub(crate) fn runtime_tools(root: &Path) -> Result<Map<String, Value>> {
     Ok(tools)
 }
 
-/// `_tool_schema(tool, existing_schema)`: a public tool's input schema from its runtime
-/// parameters, keeping the authored keys of `existing` that the runtime doesn't own.
-pub(crate) fn tool_schema(tool: &Value, existing: &Map<String, Value>) -> Map<String, Value> {
-    let empty = Map::new();
-    let existing_properties = existing.get("properties").and_then(Value::as_object).unwrap_or(&empty);
-    let mut properties = Map::new();
-    let mut required = Vec::new();
-    for parameter in tool.get("parameters").and_then(Value::as_array).into_iter().flatten() {
-        if parameter.get("from_state").is_some_and(|value| !value.is_null()) {
-            continue;
-        }
-        let name = parameter["name"].as_str().unwrap_or_default().to_owned();
-        let kind = parameter.get("type").and_then(Value::as_str).unwrap_or("string");
-        let base = match kind {
-            "enum" => json!({"type": "string", "enum": parameter["enum_values"].clone()}),
-            "string" | "entity_id" => json!({"type": "string"}),
-            "entity_id_list" => json!({"type": "array", "items": {"type": "string"}}),
-            other => json!({"type": other}),
-        };
-        let mut child = match existing_properties.get(&name) {
-            Some(Value::Object(authored)) => authored.clone(),
-            _ => Map::new(),
-        };
-        child.extend(base.as_object().cloned().unwrap_or_default());
-        match parameter.get("resolve").and_then(Value::as_str) {
-            Some("participant") => {
-                child.insert("x-sylvia-gm-reference".into(), "participant".into());
-            }
-            Some("entity") => {
-                child.insert("x-sylvia-gm-reference".into(), "entity".into());
-            }
-            Some("entity_list") => {
-                if let Some(Value::Object(items)) = child.get_mut("items") {
-                    items.insert("x-sylvia-gm-reference".into(), "entity".into());
-                }
-            }
-            _ => {}
-        }
-        if let Some(description) = parameter.get("description").filter(|value| truthy(value)) {
-            child.insert("description".into(), description.clone());
-        }
-        if let Some(derive) = parameter.get("model_derive") {
-            child.insert("x-sylvia-gm-derived".into(), derive.clone());
-        }
-        if kind == "array" {
-            if let Some(items) = parameter.get("items") {
-                child.insert("items".into(), items.clone());
-            }
-        }
-        if parameter.get("model_hidden") == Some(&Value::Bool(true)) {
-            child.insert("x-sylvia-gm-model-hidden".into(), true.into());
-        }
-        if parameter.get("model_required") == Some(&Value::Bool(true)) {
-            child.insert("x-sylvia-gm-model-required".into(), true.into());
-        }
-        for (source, target) in [
-            ("minimum", "minimum"),
-            ("maximum", "maximum"),
-            ("min_items", "minItems"),
-            ("max_items", "maxItems"),
-            ("unique_items", "uniqueItems"),
-        ] {
-            if let Some(value) = parameter.get(source) {
-                child.insert(target.into(), value.clone());
-            }
-        }
-        // The runtime treats an omitted `required` as required.
-        if parameter.get("required").is_none_or(truthy) {
-            required.push(Value::String(name.clone()));
-        }
-        properties.insert(name, Value::Object(child));
-    }
-    let mut schema = existing.clone();
-    schema.insert("type".into(), "object".into());
-    schema.insert("properties".into(), Value::Object(properties));
-    schema.insert("required".into(), Value::Array(required));
-    schema.insert("additionalProperties".into(), false.into());
-    schema
-}
-
-/// Whether a JSON value counts as set: not null, false, zero or empty.
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(flag) => *flag,
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        Value::String(text) => !text.is_empty(),
-        Value::Array(items) => !items.is_empty(),
-        Value::Object(map) => !map.is_empty(),
-    }
-}
-
 /// Public tools whose checked-in schema differs from the one their runtime parameters give.
+/// The check reports drift through `tool_schema_drift`; this list holds `KNOWN_DRIFT` to the truth.
+#[cfg(test)]
 pub(crate) fn drifted(root: &Path) -> Result<Vec<String>> {
     let tools = runtime_tools(root)?;
     let record = read_json(&root.join(PRIMARY_RECORD))?;
@@ -444,33 +358,14 @@ fn rebind(root: &Path, check: bool) -> Result<()> {
 
 /// Everything `srd-lite check` checks; `check-release source` runs it too.
 pub(crate) fn check(root: &Path) -> Result<()> {
-    no_dot_less_writes(root)?;
-    println!("SRD Lite's runtime writes no field without a '.' outside a '_' variable");
-    no_unparsed_expressions(root)?;
-    println!("SRD Lite's runtime expressions all parse");
-    refusal_inputs(root)?;
-    println!("SRD Lite refusals name only inputs their tools declare");
-    let shown = engine_fields_on_cards(&runtime_tools(root)?);
-    if !shown.is_empty() {
-        fail!("SRD Lite result cards show engine fields players can't read:\n  {}", shown.join("\n  "));
-    }
-    println!("SRD Lite result cards show no ids or coordinates");
+    absorbed_rules(root)?;
+    println!(
+        "the ruleset check finds nothing in SRD Lite under the rules srd-lite check held it to: {}",
+        ABSORBED_RULES.join(", ")
+    );
     record_files(root, true)?;
     rebind(root, true)?;
-    let unexpected: Vec<String> =
-        drifted(root)?.into_iter().filter(|name| !KNOWN_DRIFT.contains(&name.as_str())).collect();
-    if !unexpected.is_empty() {
-        fail!(
-            "tool schemas differ from their runtime parameters (run `cargo xtask srd-lite tools NAME`): {}",
-            unexpected.join(", ")
-        );
-    }
-    println!("SRD Lite tool schemas match their runtime parameters");
-    contract_inputs(root)?;
-    println!("SRD Lite argument contracts name only inputs their tools declare");
     derive_contracts(root, true)?;
-    guarantees_declared(root)?;
-    println!("SRD Lite's runtime declares action_guarantees");
     let catalogue = read_json(&root.join(SPELL_CATALOGUE))?;
     let version = pin::srd_version(root)?;
     if catalogue["variant_version"] != version.as_str() {
@@ -484,152 +379,41 @@ pub(crate) fn check(root: &Path) -> Result<()> {
     Ok(())
 }
 
-/// SRD Lite's runtime has no `set`, `increment` or `decrement` whose field has no `.` and isn't a
-/// `_` variable: such a write lands in the combat state under an empty key and changes nothing.
-/// The finding is the one the Builder's draft check corrects (`validate_admitted_package_authoring`);
-/// package admission doesn't refuse it.
-fn no_dot_less_writes(root: &Path) -> Result<()> {
-    let found = dot_less_writes(&read(&root.join(RUNTIME))?);
-    if !found.is_empty() {
-        fail!("{RUNTIME} writes fields the rules never read:\n  {}", found.join("\n  "));
-    }
-    Ok(())
-}
+/// The ruleset check's rules that `srd-lite check` held SRD Lite to before the check existed: SRD
+/// Lite has no finding under any of them, apart from the schema drifts [`KNOWN_DRIFT`] lists.
+const ABSORBED_RULES: &[&str] = &[
+    "runtime_write_field_dot_less",
+    "runtime_expression_unparsed",
+    "refusal_input_unknown",
+    "result_card_engine_field",
+    "tool_schema_drift",
+    "contract_input_unknown",
+    "action_guarantees_missing",
+];
 
-/// Each dot-less write's path and message.
-fn dot_less_writes(runtime: &[u8]) -> Vec<String> {
-    sylvia_app::package_runtime::runtime_dot_less_write_diagnostics(PRIMARY_ID, runtime)
+/// SRD Lite's findings under [`ABSORBED_RULES`], each as `cargo xtask ruleset check` prints it.
+fn absorbed_findings(root: &Path) -> Result<Vec<String>> {
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(root));
+    let archive =
+        bundled.bundled_srd_archive().map_err(|e| error(format!("SRD archive: {}", e.message())))?;
+    let admitted =
+        admit_package_archive(&archive).map_err(|e| error(format!("SRD archive: {}", e.message())))?;
+    let known_drift = |finding: &sylvia_domain::error::RulesetDiagnostic| {
+        finding.code == "tool_schema_drift"
+            && KNOWN_DRIFT.iter().any(|name| finding.message.starts_with(&format!("tool '{name}':")))
+    };
+    Ok(check_package(&admitted)
         .into_iter()
-        .map(|diagnostic| format!("{}: {}", diagnostic.path.unwrap_or_default(), diagnostic.message))
-        .collect()
+        .filter(|finding| finding.package_id.as_deref() == Some(PRIMARY_ID))
+        .filter(|finding| ABSORBED_RULES.contains(&finding.code.as_str()) && !known_drift(finding))
+        .map(|finding| crate::ruleset::describe(&finding))
+        .collect())
 }
 
-/// Each result-card row that would show players an engine field: a value read from an id or a
-/// position, or a label that says it is one. Cards name creatures and say what happened; ids and
-/// coordinates stay in the campaign state and the activity log.
-fn engine_fields_on_cards(tools: &Map<String, Value>) -> Vec<String> {
-    let path_shown = regex::Regex::new(r"(?:_ids?|position)$").expect("a valid pattern");
-    let label_shown = regex::Regex::new(r"(?i)\bids?\b|\bposition\b").expect("a valid pattern");
-    let mut found = Vec::new();
-    for (name, tool) in tools {
-        let Some(card) = tool.pointer("/metadata/result_card") else { continue };
-        for part in ["summary", "details"] {
-            for row in card.get(part).and_then(Value::as_array).into_iter().flatten() {
-                let label = row.get("label").and_then(Value::as_str).unwrap_or_default();
-                let path = row.pointer("/value/path").and_then(Value::as_str).unwrap_or_default();
-                if path_shown.is_match(path) || label_shown.is_match(label) {
-                    found.push(format!("{name}: {part} row '{label}' ({path})"));
-                }
-            }
-        }
-    }
-    found
-}
-
-/// Every expression in SRD Lite's runtime parses: each string in a field the executor evaluates
-/// (a `set` or `list_push` value, `publish` fields and the rest of `EVALUATED_VALUE_FIELDS`), which
-/// it would otherwise keep as its own text so that a broken expression plays on as a string, and
-/// each condition, which would otherwise fail the call wherever it's reached.
-fn no_unparsed_expressions(root: &Path) -> Result<()> {
-    let found = unparsed_expressions(&read(&root.join(RUNTIME))?);
+fn absorbed_rules(root: &Path) -> Result<()> {
+    let found = absorbed_findings(root)?;
     if !found.is_empty() {
-        fail!("{RUNTIME} has expressions that don't parse:\n  {}", found.join("\n  "));
-    }
-    Ok(())
-}
-
-/// Each unparsed expression's path and message.
-fn unparsed_expressions(runtime: &[u8]) -> Vec<String> {
-    sylvia_app::package_runtime::runtime_unparsed_expression_diagnostics(PRIMARY_ID, runtime)
-        .into_iter()
-        .map(|diagnostic| format!("{}: {}", diagnostic.path.unwrap_or_default(), diagnostic.message))
-        .collect()
-}
-
-/// Every input a public tool's own refusal texts name ("input 'x'", which the refusal turns into
-/// `validation.field_paths`) is an input of that tool, so a misspelt or renamed input fails here
-/// instead of pointing the Game Master at a field the tool doesn't have.
-fn refusal_inputs(root: &Path) -> Result<()> {
-    let record = read_json(&root.join(PRIMARY_RECORD))?;
-    let unknown = unknown_refusal_inputs(&runtime_tools(root)?, &record);
-    if !unknown.is_empty() {
-        fail!("SRD Lite refusals name inputs their tools don't have:\n  {}", unknown.join("\n  "));
-    }
-    Ok(())
-}
-
-/// Each "tool: input 'x'" a public tool's refusal names that isn't in its input schema.
-fn unknown_refusal_inputs(tools: &Map<String, Value>, record: &Value) -> Vec<String> {
-    let mut unknown = Vec::new();
-    for tool in record["tools"].as_array().into_iter().flatten() {
-        let name = tool["name"].as_str().unwrap_or_default();
-        let Some(runtime) = tools.get(name) else { continue };
-        let properties = tool["input_schema"]["properties"].as_object();
-        let mut texts = Vec::new();
-        refusal_texts(runtime.get("pre_conditions"), &mut texts);
-        refusal_texts(runtime.get("effects"), &mut texts);
-        for text in texts {
-            for input in sylvia_domain::error::named_inputs(&text) {
-                if !properties.is_some_and(|properties| properties.contains_key(&input)) {
-                    unknown.push(format!("{name}: input '{input}' in \"{text}\""));
-                }
-            }
-        }
-    }
-    unknown
-}
-
-/// The refusal texts (`error`) anywhere under `node`.
-fn refusal_texts(node: Option<&Value>, texts: &mut Vec<String>) {
-    match node {
-        Some(Value::Object(map)) => {
-            for (key, value) in map {
-                match (key.as_str(), value) {
-                    ("error", Value::String(text)) => texts.push(text.clone()),
-                    _ => refusal_texts(Some(value), texts),
-                }
-            }
-        }
-        Some(Value::Array(items)) => items.iter().for_each(|item| refusal_texts(Some(item), texts)),
-        _ => {}
-    }
-}
-
-/// SRD Lite's runtime declares `action_guarantees` (docs/design/engine-actions.md, section 8).
-/// The section is optional for a Ruleset, and the Ruleset check validates it when present; this
-/// makes sure a later edit of SRD Lite can't drop it and silently switch the host's guarantees
-/// off.
-fn guarantees_declared(root: &Path) -> Result<()> {
-    let text = read_text(&root.join(RUNTIME))?;
-    if !text.lines().any(|line| line == "action_guarantees:" || line.starts_with("action_guarantees: ")) {
-        fail!("{RUNTIME} declares no action_guarantees section; the host's action guarantees would be off");
-    }
-    Ok(())
-}
-
-/// Every input a tool's argument contract names (`x-sylvia-gm-argument-contracts`: `common`
-/// and each value's list) is an input of that tool, as the retired
-/// `update_srd_argument_contracts.annotate` required. The contracts themselves came from an
-/// analysis of the runtime that was not ported; a change to a spell's inputs must update its
-/// contract by hand or port that analysis.
-fn contract_inputs(root: &Path) -> Result<()> {
-    let record = read_json(&root.join(PRIMARY_RECORD))?;
-    for tool in record["tools"].as_array().into_iter().flatten() {
-        let schema = &tool["input_schema"];
-        let Some(contract) = schema.get("x-sylvia-gm-argument-contracts").filter(|value| !value.is_null())
-        else {
-            continue;
-        };
-        let properties = schema["properties"].as_object().cloned().unwrap_or_default();
-        let mut named: Vec<&str> =
-            contract["common"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-        for names in contract["by_value"].as_object().into_iter().flat_map(|map| map.values()) {
-            named.extend(names.as_array().into_iter().flatten().filter_map(Value::as_str));
-        }
-        let unknown: Vec<&str> = named.into_iter().filter(|name| !properties.contains_key(*name)).collect();
-        if !unknown.is_empty() {
-            fail!("{}: its argument contract names unknown inputs: {}", tool["name"], unknown.join(", "));
-        }
+        fail!("SRD Lite has ruleset check findings:\n  {}", found.join("\n  "));
     }
     Ok(())
 }
@@ -835,97 +619,11 @@ mod tests {
         assert_eq!(crate::util::read_text(&root.join(super::inventory::INVENTORY)).unwrap(), text);
     }
 
-    /// The shipped runtime has no dot-less write, and the check finds one where there is.
+    /// SRD Lite has no finding under the ruleset check's rules `srd-lite check` held it to. Each
+    /// rule's own cases are in `sylvia_app::ruleset_check`'s tests.
     #[test]
-    fn dot_less_writes_are_found_and_the_shipped_runtime_has_none() {
-        let root = crate::util::root();
-        assert_eq!(
-            super::dot_less_writes(&crate::util::read(&root.join(super::RUNTIME)).unwrap()),
-            Vec::<String>::new()
-        );
-        let runtime = b"tools:\n  t:\n    effects:\n    - set: {field: spell, value: 1}\n    - set: {field: _spell, value: 1}\n    - condition: x\n      on_true:\n      - increment: {field: hp, amount: 1}\n      - decrement: {field: actor_state.hp, amount: 1}\n      - set: {field: '{target}', value: 1}\n";
-        let found = super::dot_less_writes(runtime);
-        assert_eq!(found.len(), 2, "{found:?}");
-        assert!(found[0].starts_with("$.tools.t.effects[0].set.field: "), "{found:?}");
-        assert!(found[1].starts_with("$.tools.t.effects[2].on_true[0].increment.field: "), "{found:?}");
-    }
-
-    /// The shipped runtime's expressions all parse, and the check finds each one that doesn't: in
-    /// an evaluated value at any depth, and in a pre-condition, a `require`, an `aoe` filter and an
-    /// effect's condition. Quoted text, bare words, `true`/`false`/`null` and log text are left alone.
-    #[test]
-    fn unparsed_expressions_are_found_and_the_shipped_runtime_has_none() {
-        let root = crate::util::root();
-        assert_eq!(
-            super::unparsed_expressions(&crate::util::read(&root.join(super::RUNTIME)).unwrap()),
-            Vec::<String>::new()
-        );
-        let runtime = b"tools:\n  t:\n    pre_conditions:\n    - {condition: 'actor.hp >', error: Hurt.}\n    - {condition: actor.hp > 0, error: Down.}\n    effects:\n    - set: {field: _a, value: '''Rage ended'''}\n    - set: {field: _b, value: Rage ended}\n    - set: {field: _c, value: fire}\n    - condition: x\n      on_true:\n      - list_push: {list: _d, value: [a.b, 'c[', 'null']}\n      - publish:\n          fields: {summary: {label: x +, value: 1}}\n      - require: {condition: 'a ==', error: Too far.}\n      - aoe: {aoe: {shape: sphere, size: 10, filter: 'hp >'}, do: []}\n    - set: {field: _e, value: 1}\n      condition: y and\n    - log: {level: combat, message: Rage ended}\n";
-        let found = super::unparsed_expressions(runtime);
-        let paths: Vec<&str> = found.iter().map(|line| line.split(": ").next().unwrap()).collect();
-        assert_eq!(
-            paths,
-            [
-                "$.tools.t.pre_conditions[0].condition",
-                "$.tools.t.effects[1].set.value",
-                "$.tools.t.effects[3].on_true[0].list_push.value[1]",
-                "$.tools.t.effects[3].on_true[1].publish.fields.summary.label",
-                "$.tools.t.effects[3].on_true[2].require.condition",
-                "$.tools.t.effects[3].on_true[3].aoe.aoe.filter",
-                "$.tools.t.effects[4].condition",
-            ],
-            "{found:?}"
-        );
-        assert!(found[1].contains("\"Rage ended\" doesn't parse as an expression"), "{found:?}");
-        assert!(found[1].contains("the rules would use the text itself"), "{found:?}");
-        assert!(found[5].contains("the area would leave out every creature"), "{found:?}");
-        assert!(found[6].contains("the call fails wherever this condition is reached"), "{found:?}");
-    }
-
-    /// A refusal naming an input its tool lacks is found; the shipped package's refusals name
-    /// only inputs their tools have.
-    #[test]
-    fn refusals_name_only_their_tools_inputs() {
-        let root = crate::util::root();
-        let record = super::read_json(&root.join(super::PRIMARY_RECORD)).unwrap();
-        assert_eq!(
-            super::unknown_refusal_inputs(&super::runtime_tools(&root).unwrap(), &record),
-            Vec::<String>::new()
-        );
-        let tools = serde_json::json!({"t": {
-            "pre_conditions": [{"condition": "x", "error": "Too far. Check input 'distance'."}],
-            "effects": [{"condition": "y", "on_true": [
-                {"require": {"condition": "z", "error": "Missing input 'distnace'."}}]}]}});
-        let record = serde_json::json!({"tools": [
-            {"name": "t", "input_schema": {"properties": {"distance": {"type": "number"}}}}]});
-        assert_eq!(
-            super::unknown_refusal_inputs(tools.as_object().unwrap(), &record),
-            vec!["t: input 'distnace' in \"Missing input 'distnace'.\"".to_owned()]
-        );
-    }
-
-    /// The shipped cards show no ids or coordinates, and a row that would is found.
-    #[test]
-    fn result_cards_show_no_engine_fields() {
-        let root = crate::util::root();
-        assert_eq!(
-            super::engine_fields_on_cards(&super::runtime_tools(&root).unwrap()),
-            Vec::<String>::new()
-        );
-        let tools = serde_json::json!({"t": {"metadata": {"result_card": {
-            "summary": [
-                {"label": "Creature", "value": {"path": "context.actor_state.name"}},
-                {"label": "Actor", "value": {"path": "context._actor_state_id"}},
-                {"label": "Summon ID", "value": {"path": "context.summon_state.name"}}],
-            "details": [{"label": "Where", "value": {"path": "context._scene_actor_position"}}]}}}});
-        assert_eq!(
-            super::engine_fields_on_cards(tools.as_object().unwrap()),
-            vec![
-                "t: summary row 'Actor' (context._actor_state_id)".to_owned(),
-                "t: summary row 'Summon ID' (context.summon_state.name)".to_owned(),
-                "t: details row 'Where' (context._scene_actor_position)".to_owned(),
-            ]
-        );
+    fn srd_lite_has_no_findings_under_the_absorbed_rules() {
+        assert_eq!(super::absorbed_findings(&crate::util::root()).unwrap(), Vec::<String>::new());
     }
 
     /// Only the known drifts differ from their runtime parameters.

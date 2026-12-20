@@ -100,6 +100,12 @@ pub fn load_bounded_runtime_yaml(runtime_bytes: &[u8]) -> Result<Data, PackageRu
     load_yaml(runtime_bytes, false)
 }
 
+/// The runtime document as an author wrote it (every mapping key unique text, the graph checked
+/// first), or `None` when admission would refuse it as unreadable.
+pub(crate) fn load_authored_runtime_yaml(runtime_bytes: &[u8]) -> Option<Data> {
+    load_yaml(runtime_bytes, true).ok()
+}
+
 /// Read a runtime's YAML: its node graph is checked against [`GRAPH_LIMITS`] before any alias
 /// expands, and when `authoring`, every key a mapping is written with must be unique text. A
 /// graph over the limits is refused with the limit's message; any other YAML failure is refused
@@ -619,6 +625,7 @@ fn load_runtime_with(
                     message,
                     file: Some(PACKAGE_RUNTIME_PATH.into()),
                     path: Some(path),
+                    line: None,
                     package_id: None,
                     item_id: None,
                     expected: None,
