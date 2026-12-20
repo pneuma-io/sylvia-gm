@@ -653,3 +653,42 @@ test('Fly and a ranged attack are off when the acting creature has no Fly Speed 
   assert.equal(api.panelActionBlockedReason(map, ranged) === 'No ranged weapon ready.', false);
   assert.equal(api.panelActionBlockedReason(map, action('move-fly')) === 'No Fly Speed.', false);
 });
+
+test('a ranged attack is off while another weapon set is in hand, unless a switch to it is queued', () => {
+  const { api, map, projection } = setup();
+  const ranged = map.actions.find((/** @type {any} */ item) => item.id === 'attack-ranged-dexterity');
+  const reason = 'Your ranged set isn’t in hand. Use it from Inventory first.';
+  const hero = (/** @type {Record<string, unknown>} */ fields) =>
+    projection.surfaces
+      .filter((/** @type {any} */ surface) => surface.data?.entities?.hero && !Array.isArray(surface.data.entities))
+      .forEach((/** @type {any} */ surface) => Object.assign(surface.data.entities.hero, fields));
+  const sets = (/** @type {string} */ active) => ({
+    format: 1,
+    active_set: active,
+    melee: { main_hand: 'greatsword', off_hand: null },
+    ranged: { main_hand: 'shortbow', off_hand: 'shortbow' },
+  });
+  // A greatsword in hand and a shortbow in the ranged pair: the attack would use the greatsword.
+  hero({ weapon_sets: sets('melee') });
+  assert.equal(api.panelActionBlockedReason(map, ranged), reason);
+  assert.match(
+    api.panelMarkup(map),
+    /data-tactical-action="attack-ranged-dexterity"[^>]* disabled aria-description="Your ranged set isn’t in hand\. Use it from Inventory first\."/,
+  );
+  // With the ranged set in hand it is a choice again.
+  hero({ weapon_sets: sets('ranged') });
+  assert.notEqual(api.panelActionBlockedReason(map, ranged), reason);
+  // A queued switch to another set comes first, so the rules judge the attack after it.
+  hero({ weapon_sets: sets('melee') });
+  const inventory = projection.surfaces.find((/** @type {any} */ surface) => surface.data?.equipment?.sets);
+  const use = inventory.data.equipment.sets.find((/** @type {any} */ set) => set.id === 'ranged').switch_action;
+  api.state.actionSequence = {
+    session_id: api.state.activeSessionId,
+    status: 'ready',
+    steps: [
+      { step_id: 'switch', status: 'pending', actor: 'hero', source: { kind: 'panel', surface_id: inventory.id, action_id: use } },
+    ],
+  };
+  assert.notEqual(api.panelActionBlockedReason(map, ranged), reason);
+  assert.doesNotMatch(api.panelMarkup(map), /data-tactical-action="attack-ranged-dexterity"[^>]* disabled/);
+});

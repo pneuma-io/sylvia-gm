@@ -40,7 +40,8 @@
    * @typedef {JsonRecord} PanelAction
    * @typedef {{ step_id: string, source: unknown, selection: unknown }} IntendedStep
    * @typedef {{ sequence_id: string | null, version: number }} QueueExpected
-   * @typedef {{ campaignId: string, sessionId: string, current: () => boolean, open?: () => boolean, check: () => void }} QueueContext
+   * @typedef {{ campaignId: string, sessionId: string, current: () => boolean, open?: () => boolean, check: () => void,
+   *   renew?: () => QueueContext }} QueueContext
    * @typedef {{ tail: Promise<unknown>, flushing: boolean, operations: Map<string, Promise<any>>, pending: number,
    *   flushPromise?: Promise<any> }} SequenceLane
    * @typedef {{ current?: () => boolean, expected?: QueueExpected | null, operationId?: string | null,
@@ -301,6 +302,16 @@
       queue.steps.every((step) => step.status === 'committed')
     );
   }
+  // The rules paused the run for a decision the GM makes (a Required Ruleset decision). The page
+  // view words the reason for the player, so both forms count.
+  /** @param {ActionQueue | null | undefined} queue */
+  function decisionPause(queue) {
+    const reason = String(queue?.pause_reason || '');
+    return (
+      queue?.status === 'paused' &&
+      (reason.startsWith('Required Ruleset decision:') || reason === panelPlayerReason('Required Ruleset decision:'))
+    );
+  }
   function queueResponseAction(projection = state.panelProjection) {
     const offer = projection?.response_action;
     return state.activeSessionRole === 'dm' &&
@@ -347,7 +358,13 @@
     const multipleActors = new Set(steps.map((step) => step.actor).filter(Boolean)).size > 1;
     const stepReason = (/** @type {QueueStep} */ step) =>
       step.status === 'committed' ? '' : panelPlayerReason(step.error || step.warning);
-    const queueReason = panelPlayerReason(queue?.error || queue?.pause_summary || queue?.pause_reason);
+    // A decision the rules leave to the GM is not the player's to resolve: say who settles it.
+    const gmDecision = decisionPause(queue) && steps.some((step) => step.status === 'pending');
+    const queueReason = gmDecision
+      ? busy
+        ? 'The GM is settling a rules decision first, such as a Reaction to your move. The rest of the queue carries on after.'
+        : 'Paused for a rules decision the GM settles, such as a Reaction to your move. Press Execute to carry on.'
+      : panelPlayerReason(queue?.error || queue?.pause_summary || queue?.pause_reason);
     const showQueueReason =
       queueReason &&
       !automaticQueueCommitted(queue) &&
@@ -505,7 +522,10 @@
     const canRun =
       (steps.some((step) => ['pending', 'executing'].includes(step.status)) &&
         ['ready', 'running'].includes(queue?.status)) ||
-      Boolean(queueResponseAction());
+      Boolean(queueResponseAction()) ||
+      (!window.__sylviaPanelContext &&
+        (heldForGm(queue, state.activeSessionId) ||
+          (decisionPause(queue) && steps.some((step) => step.status === 'pending'))));
     const dropNote = view ? view.note || '' : droppedNote();
     return `<section class="action-sequence" aria-label="Queued actions" tabindex="-1" data-sequence-id="${escapeHtml(queue?.sequence_id || '')}">
       ${dropNote ? `<p class="sequence-dropped" role="status">${escapeHtml(dropNote)}</p>` : ''}
@@ -519,7 +539,7 @@
       }</div>
       ${fightOver ? '<p class="sequence-stale" role="status">The fight is over, so these queued actions can’t run.</p>' : ''}
       <ol class="sequence-cards" aria-label="Actions in execution order" ${rows ? 'tabindex="0"' : ''}>${rows}</ol>
-      ${explanation(showQueueReason ? queueReason : '', queue?.status === 'paused' ? 'Resolve the decision to continue' : 'Review the stopped queue')}
+      ${explanation(showQueueReason ? queueReason : '', gmDecision ? 'Waiting for the GM' : queue?.status === 'paused' ? 'Resolve the decision to continue' : 'Review the stopped queue')}
       ${
         steps.some((step) => step.status === 'pending') && ['failed', 'paused', 'stale'].includes(queue?.status)
           ? `<button type="button" class="sequence-review btn btn-secondary btn-sm" data-sequence-reconfirm ${busy ? 'disabled' : ''}>Review remaining actions</button>`
@@ -561,7 +581,12 @@
       !window.__sylviaPanelContext &&
       extraCurrent();
     check();
-    return { campaignId, sessionId, current, open, check };
+    // The same session's context for work after a GM's turn, which begins a newer activity.
+    const renew = () => {
+      if (!open()) throw new Error('This campaign session or action panel is no longer selected.');
+      return queueContext(extraCurrent);
+    };
+    return { campaignId, sessionId, current, open, check, renew };
   }
   /** @param {QueueContext} context */
   function sequenceLane(context) {
@@ -628,8 +653,53 @@
   function intendedSteps(queue) {
     return (queue?.steps || []).map(({ step_id, source, selection }) => ({ step_id, source, selection }));
   }
-  /** @param {QueueContext} context @param {ActionQueue | null} queue @param {IntendedStep[]} steps @returns {Promise<ActionQueue>} */
-  async function composeQueuedActions(context, queue, steps) {
+  /**
+   * A step not yet run keeps its target or destination but is read against the map as it is now,
+   * the way Sylvia rebinds it when it runs: a move earlier in the queue changes the map, and the
+   * map it was chosen on is then out of date. Only a stopped queue, or one waiting for the GM, has
+   * seen the map change since its steps were chosen. A committed step is sent exactly as it was saved.
+   * @param {QueueContext} context @param {ActionQueue | null} queue @param {IntendedStep[]} steps
+   * @param {boolean} [waitedForGm]
+   * @returns {Promise<IntendedStep[]>}
+   */
+  async function currentMapSteps(context, queue, steps, waitedForGm = false) {
+    if (!queue || (!waitedForGm && ['ready', 'running'].includes(queue.status))) return steps;
+    const waiting = new Set(queue.steps.filter((step) => step.status !== 'committed').map((step) => step.step_id));
+    const source = (/** @type {IntendedStep} */ step) => /** @type {JsonRecord | null} */ (step.source);
+    const selection = (/** @type {IntendedStep} */ step) => /** @type {JsonRecord | null} */ (step.selection);
+    const rebound = (/** @type {IntendedStep} */ step) => {
+      const chosen = selection(step);
+      return (
+        waiting.has(step.step_id) &&
+        source(step)?.kind === 'panel' &&
+        chosen !== null &&
+        typeof chosen === 'object' &&
+        Object.hasOwn(chosen, 'map_revision')
+      );
+    };
+    if (!steps.some(rebound)) return steps;
+    const panels =
+      typeof state.bridge.campaign_panels === 'function'
+        ? await state.bridge.campaign_panels(context.campaignId)
+        : state.panelProjection;
+    context.check();
+    const revision = (/** @type {unknown} */ surfaceId) =>
+      (panels?.surfaces || []).find((/** @type {PanelSurface} */ surface) => surface.id === surfaceId)?.data
+        ?.map_revision;
+    return steps.map((step) => {
+      const now = rebound(step) ? revision(source(step)?.surface_id) : undefined;
+      return now === undefined || now === null
+        ? step
+        : { ...step, selection: { ...selection(step), map_revision: now } };
+    });
+  }
+  /**
+   * @param {QueueContext} context @param {ActionQueue | null} queue @param {IntendedStep[]} steps
+   * @param {{ waitedForGm?: boolean }} [options]
+   * @returns {Promise<ActionQueue>}
+   */
+  async function composeQueuedActions(context, queue, steps, { waitedForGm = false } = {}) {
+    steps = await currentMapSteps(context, queue, steps, waitedForGm);
     const snapshot = await state.bridge.snapshot(context.campaignId);
     context.check();
     const result = await state.bridge.compose_action_sequence({
@@ -646,8 +716,13 @@
     return result;
   }
   /** @param {QueueContext} context @param {ActionQueue | null} queue @returns {Promise<ActionQueue | null>} */
-  async function executeQueuedActions(context, queue, { describeCommittedPrefix = false, endingTurn = false } = {}) {
+  async function executeQueuedActions(
+    context,
+    queue,
+    { describeCommittedPrefix = false, endingTurn = false, holdForGm = false } = {},
+  ) {
     if (!queue?.steps.some((step) => ['pending', 'executing'].includes(step.status))) return queue;
+    const committedBefore = queue.steps.filter((step) => step.status === 'committed').length;
     if (!['ready', 'running'].includes(queue.status))
       throw new Error('Review the stopped sequence and resolve its saved decision before executing.');
     context.check();
@@ -662,6 +737,14 @@
     context.check();
     state.actionSequence = result;
     if (result.committed_action_ids?.length) controllers.tutorials?.notify('action-committed', context.sessionId);
+    const committedNow = result.steps.filter((step) => step.status === 'committed').length;
+    // Once a waiting step runs, the GM has settled the decision it waited for.
+    if (
+      committedNow > committedBefore &&
+      state.queueDropNote?.gmHold &&
+      state.queueDropNote.sessionId === context.sessionId
+    )
+      state.queueDropNote = null;
     refreshQueuePresentation();
     await refreshSelectedCampaign();
     context.check();
@@ -673,6 +756,16 @@
         : [];
     /** @type {ActionQueue} */
     let shown = result;
+    // After a pause for the GM's decision, a first step the rules refuse with nothing new done means
+    // the GM hasn't settled the decision yet: the steps wait for it instead of leaving the queue.
+    if (dropped.length && holdForGm && committedNow === committedBefore) {
+      state.queueDropNote = {
+        sessionId: context.sessionId,
+        gmHold: true,
+        text: 'The GM hasn’t settled the rules decision yet, such as a Reaction to your move, so the rest of the queue waits. Ask the GM about it in the message box, then press Execute.',
+      };
+      return composeQueuedActions(context, result, intendedSteps(result));
+    }
     if (dropped.length) {
       const [refused, ...after] = dropped;
       // An End turn the rules refused itself is not tried again.
@@ -731,8 +824,102 @@
           automatic: false,
         },
       });
+    } else if (decisionPause(result) && result.committed_action_ids?.length) {
+      // The rules stopped the run for a decision only the GM makes, such as an enemy's Reaction to
+      // a move. The GM makes it while answering the committed action, then the rest carries on.
+      await submitInput('', {
+        playerAction: {
+          campaignId: context.campaignId,
+          sessionId: context.sessionId,
+          actionId: result.committed_action_ids.at(-1),
+          automatic: false,
+        },
+      });
+      return resumeQueuedActions(context, { describeCommittedPrefix, endingTurn });
     }
     return shown;
+  }
+  /**
+   * Carry on a queue the rules paused for the GM's decision, once the GM has answered. The steps
+   * still to run are read against the map as it is now; if they can't be, they are set aside with
+   * one sentence, and an End turn among them still ends the turn.
+   * @param {QueueContext} context
+   * @param {{ describeCommittedPrefix?: boolean, endingTurn?: boolean }} [options]
+   * @returns {Promise<ActionQueue | null>}
+   */
+  async function resumeQueuedActions(context, options = {}) {
+    if (!(context.open || context.current)()) return null;
+    const resumed = context.renew ? context.renew() : context;
+    const queue = await readQueuedActions(resumed);
+    if (!decisionPause(queue) || !queue?.steps.some((step) => step.status === 'pending')) return queue;
+    return carryOnQueuedActions(resumed, queue, options);
+  }
+  /**
+   * Run the steps that waited for the GM, read again against the campaign as it is now: the GM's
+   * answer, and anything the player said to the GM meanwhile, changed it. Steps that can't be read
+   * again are set aside with one sentence.
+   * @param {QueueContext} context @param {ActionQueue} queue
+   * @param {{ describeCommittedPrefix?: boolean, endingTurn?: boolean }} options
+   * @returns {Promise<ActionQueue | null>}
+   */
+  async function carryOnQueuedActions(context, queue, options) {
+    /** @type {ActionQueue} */
+    let ready;
+    try {
+      ready = await composeQueuedActions(context, queue, intendedSteps(queue), { waitedForGm: true });
+    } catch (error) {
+      if (!(context.open || context.current)()) throw error;
+      return setAsideQueuedActions(context, queue, options);
+    }
+    return executeQueuedActions(context, ready, { ...options, holdForGm: true });
+  }
+  // Steps kept waiting because the GM hadn't settled a rules decision, for the selected session.
+  /** @param {ActionQueue | null | undefined} queue @param {string | null} sessionId */
+  function heldForGm(queue, sessionId) {
+    return Boolean(
+      state.queueDropNote?.gmHold &&
+      state.queueDropNote.sessionId === sessionId &&
+      queue?.steps.some((step) => step.status === 'pending'),
+    );
+  }
+  /**
+   * Take the steps a paused queue can no longer run out of it with one sentence; an End turn among
+   * them still ends the turn.
+   * @param {QueueContext} context @param {ActionQueue} queue
+   * @param {{ describeCommittedPrefix?: boolean, endingTurn?: boolean }} options
+   */
+  async function setAsideQueuedActions(context, queue, options) {
+    const waiting = queue.steps.filter((step) => step.status !== 'committed');
+    const endTurn = waiting.find(stepEndsTurn);
+    const names = waiting.filter((step) => step !== endTurn).map(droppedStepName);
+    if (names.length)
+      state.queueDropNote = {
+        sessionId: context.sessionId,
+        text: `Not done: ${names.join(', ')}. The fight changed while the GM resolved the reaction, so choose ${
+          names.length > 1 ? 'them' : 'it'
+        } again.`,
+      };
+    const kept = await composeQueuedActions(
+      context,
+      queue,
+      intendedSteps(queue).filter((step) => !waiting.some((item) => item.step_id === step.step_id)),
+    );
+    refreshQueuePresentation();
+    if (!endTurn) return kept;
+    const ending = await composeQueuedActions(context, automaticQueueCommitted(kept) ? null : kept, [
+      ...intendedSteps(automaticQueueCommitted(kept) ? null : kept),
+      { step_id: `end-turn-${crypto.randomUUID()}`, source: endTurn.source, selection: endTurn.selection },
+    ]);
+    const finished = await executeQueuedActions(context, ending, { ...options, endingTurn: true, holdForGm: true });
+    if (
+      names.length &&
+      finished?.steps.at(-1)?.status === 'committed' &&
+      state.queueDropNote?.sessionId === context.sessionId
+    ) {
+      state.queueDropNote.text += ' Your turn still ends.';
+      refreshQueuePresentation();
+    }
+    return finished;
   }
   /** @param {{ operation_id: string, source: unknown, selection: unknown }} command */
   async function appendQueuedAction(command, { flush = false, current = () => true } = {}) {
@@ -777,11 +964,16 @@
       async () => {
         const queue = await readQueuedActions(context);
         checkQueueVersion(queue, expected);
+        if (!responseActionId && queue && heldForGm(queue, context.sessionId))
+          return carryOnQueuedActions(context, queue, { describeCommittedPrefix: true });
         if (
           queue?.steps.some((step) => ['pending', 'executing'].includes(step.status)) &&
           ['ready', 'running'].includes(queue.status)
         )
           return executeQueuedActions(context, queue, { describeCommittedPrefix: true });
+        // A queue the rules paused for the GM's decision, already answered: the rest carries on.
+        if (!responseActionId && decisionPause(queue) && queue?.steps.some((step) => step.status === 'pending'))
+          return resumeQueuedActions(context, { describeCommittedPrefix: true });
         if (!responseActionId) return executeQueuedActions(context, queue, { describeCommittedPrefix: true });
         const projection = await state.bridge.campaign_panels(context.campaignId);
         context.check();
@@ -796,7 +988,7 @@
             automatic: false,
           },
         });
-        return queue;
+        return decisionPause(queue) ? resumeQueuedActions(context, { describeCommittedPrefix: true }) : queue;
       },
       { flush: true, operationId },
     );

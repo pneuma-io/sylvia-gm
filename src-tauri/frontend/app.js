@@ -969,6 +969,24 @@ const SylviaGMFrontend = (() => {
       $('session-menu').open = false;
       void submitInput('/compact');
     });
+    // Keep the open session menu inside the window at any size: shift it back from either edge.
+    const placeSessionMenu = () => {
+      const menu = $('session-menu');
+      const popover = menu.querySelector('.session-menu-popover');
+      if (!menu.open || !(popover instanceof HTMLElement)) return;
+      popover.style.translate = '';
+      const box = popover.getBoundingClientRect();
+      const margin = 8;
+      const shift =
+        box.right > window.innerWidth - margin
+          ? window.innerWidth - margin - box.right
+          : box.left < margin
+            ? margin - box.left
+            : 0;
+      if (shift) popover.style.translate = `${Math.max(shift, margin - box.left)}px 0`;
+    };
+    $('session-menu').addEventListener('toggle', placeSessionMenu);
+    window.addEventListener('resize', placeSessionMenu);
     document.addEventListener('click', (event) => {
       if (!$('session-menu').contains(event.target)) $('session-menu').open = false;
       // Dismiss the OOC note for clicks elsewhere in the session only; navigating away keeps its saved state.

@@ -924,6 +924,19 @@
         ['pending', 'executing', 'awaiting_choice'].includes(step.status) && ids.includes(step.actor),
     );
   }
+  // A queued step that changes which weapon set is in hand: a set's Use or Equip action.
+  /** @param {JsonRecord} step */
+  function queuedSetSwitch(step) {
+    const id = step?.source?.kind === 'panel' ? step.source.action_id : null;
+    return (
+      typeof id === 'string' &&
+      (state.panelProjection?.surfaces || []).some((/** @type {JsonRecord} */ surface) =>
+        (surface.data?.equipment?.sets || []).some(
+          (/** @type {JsonRecord} */ set) => set.switch_action === id || set.prepare_action === id,
+        ),
+      )
+    );
+  }
   // The panel action a queued step runs.
   /** @param {JsonRecord} step @returns {JsonRecord | null} */
   function queuedStepAction(step) {
@@ -1184,7 +1197,11 @@
       }
     }
     if (mapActor && actorId) {
-      const means = mapActionMeansReason(action, projectedActorEntity(tacticalActorId(surface, actorId)));
+      const means = mapActionMeansReason(
+        action,
+        projectedActorEntity(tacticalActorId(surface, actorId)),
+        queuedStepsFor(actorIds).some(queuedSetSwitch),
+      );
       if (means) return means;
     }
     if (mapActor) {
@@ -1205,25 +1222,25 @@
   /**
    * Why the acting creature's saved record rules out a map move or attack before anything is
    * chosen, or ''. Only facts the record carries count: Fly with a Speed but no Fly Speed, a
-   * ranged attack with saved weapon sets that hold nothing in the ranged pair, and an action that
+   * ranged attack with saved weapon sets that hold nothing in the ranged pair, a ranged attack
+   * while another set is in hand (the attack uses the weapon in hand; a ranged weapon only goes in
+   * the ranged set), unless a set switch is already queued for the creature, and an action that
    * spends a resource the record has neither a maximum nor any uses of (a fighter's Bardic Inspiration).
-   * @param {JsonRecord} action @param {JsonRecord} entity
+   * @param {JsonRecord} action @param {JsonRecord} entity @param {boolean} [switchQueued]
    */
-  function mapActionMeansReason(action, entity) {
+  function mapActionMeansReason(action, entity, switchQueued = false) {
     const params = action.params || {};
     if (params.mode === 'fly' && Number.isFinite(entity.speed)) {
       const fly = [entity.flying_speed, entity.spell_flying_speed];
       if (!fly.some((value) => Number.isFinite(value) && value > 0)) return 'No Fly Speed.';
     }
-    const ranged = entity.weapon_sets?.ranged;
-    if (
-      params.attack_mode === 'ranged' &&
-      ranged &&
-      typeof ranged === 'object' &&
-      !ranged.main_hand &&
-      !ranged.off_hand
-    )
-      return 'No ranged weapon ready.';
+    const sets = entity.weapon_sets;
+    const ranged = sets?.ranged;
+    if (params.attack_mode === 'ranged' && ranged && typeof ranged === 'object') {
+      if (!ranged.main_hand && !ranged.off_hand) return 'No ranged weapon ready.';
+      if (typeof sets.active_set === 'string' && sets.active_set !== 'ranged' && !switchQueued)
+        return 'Your ranged set isn’t in hand. Use it from Inventory first.';
+    }
     const resource = action.cost?.resource;
     const maxima = entity.resource_maxima;
     if (
@@ -2026,9 +2043,10 @@
     const selected = tacticalPreviewState(surface, state.tacticalViews[surface.id] || {});
     const actor = tacticalSelection(surface).actor;
     const entity = actor ? projectedActorEntity(tacticalActorId(surface, actor)) : {};
+    const switchQueued = actor ? queuedStepsFor([actor, tacticalActorId(surface, actor)]).some(queuedSetSwitch) : false;
     const single = (/** @type {JsonRecord} */ action) => {
       // A choice the acting creature has no means for is off, and says why.
-      const means = actor ? mapActionMeansReason(action, entity) : '';
+      const means = actor ? mapActionMeansReason(action, entity, switchQueued) : '';
       const label = mapActionLabel(surface, action);
       return (
         `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}" ` +

@@ -1071,3 +1071,29 @@ test('arrow travel keeps the focused grid cell wholly inside the visible map', {
     await page.close();
   } finally { await browser.close(); }
 });
+
+// The title's ··· menu sits beside the title at the window's left: it opens inside the window, with
+// every item reachable, at any window size.
+test('the session menu opens inside the window at any size, every item reachable', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, channel: process.platform === 'win32' ? 'msedge' : undefined });
+  try {
+    for (const viewport of [{ width: 1920, height: 1032 }, { width: 960, height: 640 }, { width: 390, height: 844 }]) {
+      const { page, errors } = await open(browser, viewport);
+      await page.evaluate(() => {
+        document.getElementById('campaign-sequel-btn').hidden = false;
+        document.getElementById('compact-context-btn').disabled = false;
+      });
+      await page.locator('#session-menu summary').click();
+      const popover = await box(page, '.session-menu-popover');
+      assert.ok(popover.x >= 0 && popover.x + popover.width <= viewport.width + 0.5,
+        `${viewport.width}px: menu ${popover.x}+${popover.width} inside the window`);
+      for (const id of ['compact-context-btn', 'campaign-sequel-btn']) {
+        const item = await box(page, `#${id}`);
+        assert.ok(item.x >= 0 && item.x + item.width <= viewport.width + 0.5, `${viewport.width}px: #${id} is in view`);
+      }
+      await page.locator('#compact-context-btn').click({ trial: true });
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});

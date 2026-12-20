@@ -274,3 +274,119 @@ for(const away of [false,true])test(`a queued End turn redraws the controls afte
   assert.equal(h.responses.length,1);
   assert.equal(JSON.stringify(h.win.renders),JSON.stringify(away?[]:['["campaign",true]']));
 });
+
+// A move away from an enemy draws its Reaction: the owner commits the move, then pauses the run for a
+// decision only the GM makes. The map then has a new revision, and a step chosen on the old one is
+// refused at composition until it is read against the current map.
+function reacting(h,{lost=()=>false}={}){
+  const world={map:1,reaction:false};const compose=h.api.state.bridge.compose_action_sequence;
+  h.api.state.bridge.compose_action_sequence=async command=>{
+    const known=h.saved()?.sequence_id===command.sequence_id?h.saved().steps:[];
+    for(const step of command.steps){
+      if(known.some(old=>old.step_id===step.step_id&&old.status==='committed'))continue;
+      if((step.selection&&'map_revision' in step.selection&&step.selection.map_revision!==world.map)||lost(step))
+        throw new Error('Panel action selection is invalid');
+    }
+    return compose(command);
+  };
+  h.api.state.bridge.campaign_panels=async()=>({campaign_id:'campaign',surfaces:[{id:'map',data:{map_revision:world.map}}]});
+  h.api.state.bridge.execute_action_sequence=async command=>{
+    h.executions.push(plain(command));const q=h.saved();let paused=false,refused=false;
+    // A step chosen on a map that has changed since is refused as a whole: the campaign changed.
+    if(q.steps.some(step=>step.status!=='committed'&&step.selection?.map_revision!==undefined&&step.selection.map_revision!==world.map)){
+      const stale={...q,version:q.version+1,status:'stale',error:'Campaign changed outside this sequence. The queued actions were not run.'};
+      h.setSaved(stale);return plain(stale);
+    }
+    const steps=q.steps.map(step=>{
+      if(step.status==='committed'||paused||refused)return step;
+      if(world.reaction){refused=true;return {...step,status:'failed',error:'Complete or cancel the saved movement before another player action.'};}
+      if(step.source.action_id==='move'){world.map++;world.reaction=true;paused=true;}
+      return {...step,status:'committed',receipt:{action_id:'saved-'+step.step_id,status:'committed'}};
+    });
+    const result={...q,version:q.version+1,status:paused?'paused':refused?'failed':'completed',
+      pause_reason:paused?'Required Ruleset decision: prepare_srd_coordinate_opportunity':null,
+      pause_summary:paused?'Resolve Movement Reaction decision before continuing queued actions.':null,
+      steps,committed_action_ids:steps.filter(step=>step.status==='committed').map(step=>'saved-'+step.step_id)};
+    h.setSaved(result);return plain(result);
+  };
+  // The GM's answer settles the Reaction, and its narration begins a newer activity for the session.
+  h.win.onRespond=()=>{world.reaction=false;const s=h.api.state;s.sessionActivities.set('gm',{...s.sessionActivities.get('gm')});};
+  return world;
+}
+const mapped=(id,selection)=>({source:{kind:'panel',surface_id:'map',action_id:id},selection:{...selection,map_revision:1},operation_id:id});
+test('a queued move that draws a Reaction: the GM settles it, then the attack and End turn carry on',async()=>{
+  const h=harness(),world=reacting(h);
+  await h.api.appendQueuedAction(mapped('move',{actor:'hero',destination:[25,25,0]}));
+  await h.api.appendQueuedAction(mapped('attack',{actor:'hero',target:'warden'}));
+  await h.api.appendQueuedAction(h.action('end-turn'),{flush:true});
+  assert.equal(world.reaction,false);assert.equal(h.executions.length,2,'the move, then the rest after the GM');
+  assert.deepEqual(h.saved().steps.map(step=>[step.source.action_id,step.status]),
+    [['move','committed'],['attack','committed'],['end-turn','committed']]);
+  assert.equal(h.saved().status,'completed');
+  assert.equal(h.compositions.at(-1).steps[1].selection.map_revision,2,'the attack is read against the map after the move');
+  assert.deepEqual(h.responses.map(response=>response.options.playerAction.actionId),
+    ['saved-move',h.saved().committed_action_ids.at(-1)],'the GM answers the move, then the ended turn');
+  assert.doesNotMatch(h.api.sequenceMarkup(),/Resolve .*decision|data-sequence-reconfirm/);
+});
+test('Review remaining actions reads a step chosen before the move against the current map',async()=>{
+  const h=harness();reacting(h);h.win.onRespond=null;
+  await h.api.appendQueuedAction(mapped('move',{actor:'hero',destination:[25,25,0]}));
+  await h.api.appendQueuedAction(mapped('attack',{actor:'hero',target:'warden'}));
+  // The run pauses at the Reaction with nobody answering it yet.
+  const execute=h.api.state.bridge.execute_action_sequence;
+  await execute({});const paused=h.saved();assert.equal(paused.status,'paused');
+  await h.api.editQueuedActions(steps=>steps);
+  assert.equal(h.saved().status,'ready');
+  assert.equal(h.saved().steps[1].selection.map_revision,2);
+  assert.equal(h.saved().steps[0].selection.map_revision,1,'the committed move is sent as it was saved');
+});
+test('a queue paused for the GM, already answered, carries on from Execute',async()=>{
+  const h=harness(),world=reacting(h);h.win.onRespond=null;
+  await h.api.appendQueuedAction(mapped('move',{actor:'hero',destination:[25,25,0]}));
+  await h.api.appendQueuedAction(mapped('attack',{actor:'hero',target:'warden'}));
+  await h.api.state.bridge.execute_action_sequence({});
+  h.api.state.actionSequence=h.saved();
+  const markup=h.api.sequenceMarkup();
+  assert.match(markup,/data-sequence-run/,'Execute is lit');
+  assert.match(markup,/Paused for a rules decision the GM settles, such as a Reaction to your move\. Press Execute to carry on\./);
+  assert.doesNotMatch(markup,/Resolve Movement Reaction decision/);
+  world.reaction=false;// the GM settled it in the answer already given
+  await h.api.flushQueuedActions();
+  assert.deepEqual(h.saved().steps.map(step=>step.status),['committed','committed']);
+  assert.equal(h.saved().status,'completed');
+});
+test('a step the map can no longer place after the Reaction is set aside in one sentence; End turn still ends the turn',async()=>{
+  const h=harness(),world=reacting(h,{lost:step=>step.source.action_id==='attack'&&world.map>1});
+  await h.api.appendQueuedAction(mapped('move',{actor:'hero',destination:[25,25,0]}));
+  await h.api.appendQueuedAction(mapped('attack',{actor:'hero',target:'warden'}));
+  await h.api.appendQueuedAction(h.action('end-turn'),{flush:true});
+  assert.deepEqual(h.saved().steps.map(step=>[step.source.action_id,step.status]),[['move','committed'],['end-turn','committed']]);
+  assert.equal(h.api.state.queueDropNote.text,
+    'Not done: attack. The fight changed while the GM resolved the reaction, so choose it again. Your turn still ends.');
+  assert.equal(h.responses.length,2,'the GM answers the move, then the ended turn');
+});
+test('a GM answer that leaves the Reaction unsettled keeps the rest of the queue waiting, with Execute on',async()=>{
+  const h=harness(),world=reacting(h);h.win.onRespond=null;
+  await h.api.appendQueuedAction(mapped('move',{actor:'hero',destination:[25,25,0]}));
+  await h.api.appendQueuedAction(mapped('attack',{actor:'hero',target:'warden'}));
+  await h.api.appendQueuedAction(h.action('end-turn'),{flush:true});
+  assert.equal(world.reaction,true,'the GM answered without settling it');
+  assert.deepEqual(h.saved().steps.map(step=>[step.source.action_id,step.status]),
+    [['move','committed'],['attack','pending'],['end-turn','pending']],'nothing is dropped');
+  assert.equal(h.saved().status,'ready');
+  h.api.state.actionSequence=h.saved();
+  const markup=h.api.sequenceMarkup();
+  assert.match(markup,/data-sequence-run/,'Execute is lit');
+  assert.match(markup,/The GM hasn’t settled the rules decision yet, such as a Reaction to your move, so the rest of the queue waits\. Ask the GM about it in the message box, then press Execute\./);
+  assert.doesNotMatch(markup,/Not done/);
+  // Pressing Execute again before the GM settles it changes nothing.
+  await h.api.flushQueuedActions();
+  assert.deepEqual(h.saved().steps.map(step=>step.status),['committed','pending','pending']);
+  assert.ok(h.api.state.queueDropNote?.gmHold);
+  // The player asks in the message box and the GM settles it, finishing the move; Execute then runs
+  // the rest, read against the map as it is now.
+  world.reaction=false;world.map++;
+  await h.api.flushQueuedActions();
+  assert.deepEqual(h.saved().steps.map(step=>step.status),['committed','committed','committed']);
+  assert.equal(h.api.state.queueDropNote,null,'the waiting sentence goes once the queue runs');
+});

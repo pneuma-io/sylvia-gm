@@ -1572,17 +1572,26 @@ html[data-host-platform='linux']
 .session-menu summary::-webkit-details-marker {
   display: none;
 }
+/* The menu opens to the right of its button, which sits beside the title at the window's left,
+   and wraps rather than run past the window; app.js nudges it back inside if it still would. */
 .session-menu-popover {
   position: absolute;
   top: calc(100% + 8px);
-  right: 0;
+  left: 0;
   z-index: 80;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
   padding: 8px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  white-space: nowrap;
   box-shadow: 0 8px 24px #0006;
+}
+.session-menu-popover > * {
+  white-space: nowrap;
 }
 .inline-feedback {
   margin: 8px 0;
