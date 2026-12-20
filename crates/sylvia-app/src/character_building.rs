@@ -4,7 +4,9 @@
 //! tool. The card, New Campaign's starting levels, the GM's level-up tool, Builder and the checks
 //! all go through [`Rules`]; nothing here knows a game, a class or a feature.
 //!
-//! A character is `{participant: {kind, schema_id, data}, state}`. Offering and checking share
+//! A character is its participant's `kind` and `schema_id`, its sheet (`data`) and its live
+//! `state`, both shaped by the package's schemas. Answers and campaign settings arrive as JSON
+//! and are read where they enter; everything inside works on the engine's values. Offering and checking share
 //! one walk of the choices ([`Rules::offer`], [`Rules::check`]); [`Rules::apply`] refuses before
 //! anything changes, runs the apply tool against an in-memory copy, copies text answers, computes
 //! the derived fields and returns the next character. [`Rules::build`] repeats that per level.
@@ -14,9 +16,10 @@
 use crate::package_mechanic::{runtime_parameters, PackageHost};
 use crate::package_runtime::{parse_runtime, PackageRuntimeFailure, RuntimeBytes};
 use serde::Serialize;
+use serde_json::json;
 use std::sync::Arc;
 use sylvia_base::yaml::Data;
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::Json;
 use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration};
 use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, nested_get, nested_set};
@@ -47,26 +50,26 @@ impl Stage {
     }
 }
 
-/// One character: its sheet (`participant.data`, with the participant's `kind` and `schema_id`)
-/// and its live mechanical state.
+/// One character: its participant's kind and schema, its sheet and its live mechanical state.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Character {
-    pub participant: JsonMap,
-    pub state: JsonMap,
+    pub kind: String,
+    pub schema_id: String,
+    /// The participant's data, shaped by the package's participant schema.
+    pub data: Json,
+    /// The live mechanical state, shaped by the package's state schema.
+    pub state: Json,
 }
 
 impl Character {
     /// A character with an empty sheet and state, for creation.
     pub fn blank(kind: &str, schema_id: &str) -> Self {
-        let mut participant = JsonMap::new();
-        participant.insert("kind".into(), Json::from(kind));
-        participant.insert("schema_id".into(), Json::from(schema_id));
-        participant.insert("data".into(), Json::Object(JsonMap::new()));
-        Self { participant, state: JsonMap::new() }
+        Self { kind: kind.to_owned(), schema_id: schema_id.to_owned(), data: json!({}), state: json!({}) }
     }
 
-    fn data(&self) -> JsonMap {
-        self.participant.get("data").and_then(Json::as_object).cloned().unwrap_or_default()
+    /// The participant as rules read it: `{kind, schema_id, data}`.
+    fn participant(&self) -> Value {
+        Value::from_json(&json!({"kind": self.kind, "schema_id": self.schema_id, "data": self.data}))
     }
 }
 
@@ -176,10 +179,10 @@ pub struct Applied {
     pub character: Character,
     pub level: Option<i64>,
     /// The picks as the apply tool received them (no text answers).
-    pub picks: JsonMap,
+    pub picks: Json,
     pub disagreements: Vec<Disagreement>,
     /// What the apply tool said it did, for the card's summary.
-    pub context: JsonMap,
+    pub context: Json,
 }
 
 /// Why nothing changed.
@@ -282,7 +285,7 @@ impl Rules {
 
     /// The choices open to `character` given the answers so far. Never fails: a closed offer
     /// says why.
-    pub fn offer(&self, stage: Stage, character: &Character, picks: &JsonMap, campaign: &JsonMap) -> Offer {
+    pub fn offer(&self, stage: Stage, character: &Character, picks: &Json, campaign: &Json) -> Offer {
         let (walk, offer) = self.walk(stage, character, picks, campaign);
         let mut offer = offer;
         offer.choices = walk.map(|walk| walk.offered).unwrap_or_default();
@@ -291,13 +294,7 @@ impl Rules {
 
     /// Every problem with `picks`: nothing missing, nothing extra, every answer allowed. Empty
     /// means `apply` takes them.
-    pub fn check(
-        &self,
-        stage: Stage,
-        character: &Character,
-        picks: &JsonMap,
-        campaign: &JsonMap,
-    ) -> Vec<Finding> {
+    pub fn check(&self, stage: Stage, character: &Character, picks: &Json, campaign: &Json) -> Vec<Finding> {
         let (walk, offer) = self.walk(stage, character, picks, campaign);
         let mut findings = offer.findings;
         let Some(walk) = walk else {
@@ -310,7 +307,7 @@ impl Rules {
         };
         findings.extend(walk.findings);
         for choice in &walk.offered {
-            if !picks.contains_key(&choice.id) {
+            if picks.get(&choice.id).is_none() {
                 findings.push(Finding::player(
                     "choice_missing",
                     &choice.id,
@@ -320,7 +317,16 @@ impl Rules {
                 ));
             }
         }
-        for (id, given) in picks {
+        if !picks.is_object() && !picks.is_null() {
+            findings.push(Finding {
+                code: "answer_type",
+                choice: None,
+                given: picks.clone(),
+                allowed: Json::Null,
+                reason: "Give the answers as a mapping from each choice to its answer.".into(),
+            });
+        }
+        for (id, given) in picks.as_object().into_iter().flatten() {
             if !walk.offered.iter().any(|choice| &choice.id == id) {
                 findings.push(Finding::player(
                     "choice_unknown",
@@ -340,8 +346,8 @@ impl Rules {
         &self,
         stage: Stage,
         character: &Character,
-        picks: &JsonMap,
-        campaign: &JsonMap,
+        picks: &Json,
+        campaign: &Json,
         seed: &str,
     ) -> Result<Applied, Refusal> {
         let findings = self.check(stage, character, picks, campaign);
@@ -354,19 +360,17 @@ impl Rules {
         let prior = self.derive(character, campaign);
         let (mut next, context) = self.run_apply(flow, character, &walk, campaign, seed, stage)?;
         // Text answers are copied, never read by a rule.
-        let mut data = next.data();
+        let mut data = to_dict(&next.data);
         for (path, text) in &walk.texts {
-            let mut dict = to_dict(&data);
-            if let Err(error) = nested_set(&mut dict, path, Value::str(text.as_str())) {
+            if let Err(error) = nested_set(&mut data, path, Value::str(text.as_str())) {
                 return Err(Refusal::one(Finding::ruleset(
                     "ruleset_text_into",
                     None,
                     format!("'{path}': {}", error.message()),
                 )));
             }
-            data = from_dict(&dict);
         }
-        next.participant.insert("data".into(), Json::Object(data));
+        next.data = to_json(&data);
         let after = self.derive(&next, campaign);
         let mut disagreements = Vec::new();
         for (field, now) in &after {
@@ -413,7 +417,7 @@ impl Rules {
                     format!("'{field}': {}", error.message()),
                 )));
             }
-            next.state = from_dict(&state);
+            next.state = to_json(&state);
         }
         self.check_schemas(&next)?;
         Ok(Applied {
@@ -430,9 +434,9 @@ impl Rules {
     pub fn build(
         &self,
         start: Option<Character>,
-        creation: Option<&JsonMap>,
-        levels: &[JsonMap],
-        campaign: &JsonMap,
+        creation: Option<&Json>,
+        levels: &[Json],
+        campaign: &Json,
         seed: &str,
     ) -> Result<Vec<Character>, BuildStop> {
         let mut built = Vec::new();
@@ -466,8 +470,8 @@ impl Rules {
         &self,
         stage: Stage,
         character: &Character,
-        picks: &JsonMap,
-        campaign: &JsonMap,
+        picks: &Json,
+        campaign: &Json,
     ) -> (Option<Walk>, Offer) {
         let mut offer = Offer {
             stage,
@@ -486,9 +490,9 @@ impl Rules {
             return (None, offer);
         };
         let mut scope = Dict::new();
-        scope.insert("character".into(), Value::from_json(&Json::Object(character.participant.clone())));
-        scope.insert("state".into(), Value::from_json(&Json::Object(character.state.clone())));
-        scope.insert("campaign".into(), Value::from_json(&Json::Object(campaign.clone())));
+        scope.insert("character".into(), character.participant());
+        scope.insert("state".into(), Value::from_json(&character.state));
+        scope.insert("campaign".into(), Value::from_json(campaign));
         if let (Stage::Advancement, Some(advancement)) = (stage, &self.building.advancement) {
             let path = format!("{}.advancement", format::SECTION);
             let level = match self.eval(&advancement.level, &scope).map(|value| as_int(&value)) {
@@ -571,7 +575,7 @@ impl Rules {
         &self,
         choices: &[Choice],
         parent: Option<&str>,
-        picks: &JsonMap,
+        picks: &Json,
         walk: &mut Walk,
         path: &str,
     ) {
@@ -851,10 +855,10 @@ impl Rules {
     }
 
     /// Each derived field's value for `character`, in order, or why it couldn't be computed.
-    fn derive(&self, character: &Character, campaign: &JsonMap) -> Vec<(String, Result<Json, String>)> {
+    fn derive(&self, character: &Character, campaign: &Json) -> Vec<(String, Result<Json, String>)> {
         let mut scope = Dict::new();
-        scope.insert("character".into(), Value::from_json(&Json::Object(character.participant.clone())));
-        scope.insert("campaign".into(), Value::from_json(&Json::Object(campaign.clone())));
+        scope.insert("character".into(), character.participant());
+        scope.insert("campaign".into(), Value::from_json(campaign));
         let mut state = to_dict(&character.state);
         let mut out = Vec::new();
         for (index, calculation) in self.building.derive.iter().enumerate() {
@@ -891,23 +895,28 @@ impl Rules {
         flow: &Flow,
         character: &Character,
         walk: &Walk,
-        campaign: &JsonMap,
+        campaign: &Json,
         seed: &str,
         stage: Stage,
-    ) -> Result<(Character, JsonMap), Refusal> {
+    ) -> Result<(Character, Json), Refusal> {
         let defect = |reason: String| Refusal::one(Finding::ruleset("checked_then_refused", None, reason));
         let Some(tool) = self.host.tool(&flow.apply) else {
             return Err(defect(format!("The apply tool '{}' is not in the runtime.", flow.apply)));
         };
-        let mut participant = character.participant.clone();
-        participant.insert("package_id".into(), Json::from(self.package_id.as_str()));
-        participant.entry("data").or_insert_with(|| Json::Object(JsonMap::new()));
+        // The bridge holds mappings only: a missing sheet, state or campaign is an empty one.
+        let mapping = |value: &Json| if value.is_object() { value.clone() } else { json!({}) };
+        let participant = json!({
+            "package_id": self.package_id,
+            "kind": character.kind,
+            "schema_id": character.schema_id,
+            "data": mapping(&character.data),
+        });
         let mut participants = Dict::new();
-        participants.insert(CHARACTER_ID.into(), Value::from_json(&Json::Object(participant)));
+        participants.insert(CHARACTER_ID.into(), Value::from_json(&participant));
         let mut entities = Dict::new();
-        entities.insert(CHARACTER_ID.into(), Value::from_json(&Json::Object(character.state.clone())));
+        entities.insert(CHARACTER_ID.into(), Value::from_json(&mapping(&character.state)));
         let mut roots = Dict::new();
-        roots.insert(format!("{}.state", self.package_id), Value::from_json(&Json::Object(campaign.clone())));
+        roots.insert(format!("{}.state", self.package_id), Value::from_json(&mapping(campaign)));
         roots.insert(format!("{}.entities", self.package_id), Value::dict(entities));
         let mut bridge = MemoryStateBridge::new(&self.package_id, &roots, Some(&participants))
             .map_err(|error| defect(error.message()))?;
@@ -919,12 +928,13 @@ impl Rules {
         given.insert("chosen".into(), Value::dict(walk.chosen.clone()));
         let parameters =
             runtime_parameters(tool, &given, &bridge, false).map_err(|error| defect(error.message()))?;
-        let mut basis = JsonMap::new();
-        basis.insert("seed".into(), Json::from(seed));
-        basis.insert("package_id".into(), Json::from(self.package_id.as_str()));
-        basis.insert("stage".into(), Json::from(stage.name()));
-        basis.insert("picks".into(), Json::Object(walk.pick_json()));
-        let digest = sylvia_base::hash::sha256(canonical_json_bytes(&Json::Object(basis)));
+        let basis = json!({
+            "seed": seed,
+            "package_id": self.package_id,
+            "stage": stage.name(),
+            "picks": walk.pick_json(),
+        });
+        let digest = sylvia_base::hash::sha256(canonical_json_bytes(&basis));
         let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
         let mut dice = Dice::new();
         let host = self.host.clone();
@@ -961,21 +971,23 @@ impl Rules {
             .get_entity(CHARACTER_ID)
             .and_then(|value| json_safe(&value))
             .map_err(|error| defect(error.message()))?;
-        let (Json::Object(mut participant), Json::Object(state)) = (participant, state) else {
+        let (Some(data), true) = (participant.get("data"), state.is_object()) else {
             return Err(defect("The apply tool left no character.".into()));
         };
-        participant.remove("package_id");
-        let context = match json_safe(&Value::dict(result.public_context.as_ref().map_or_else(
-            || result.context.clone(),
-            |published| match published {
-                Value::Dict(map) => (**map).clone(),
-                _ => Dict::new(),
-            },
-        ))) {
-            Ok(Json::Object(map)) => map.into_iter().filter(|(key, _)| !key.starts_with('_')).collect(),
-            _ => JsonMap::new(),
+        let published = match &result.public_context {
+            None => result.context.clone(),
+            Some(Value::Dict(map)) => (**map).clone(),
+            Some(_) => Dict::new(),
         };
-        Ok((Character { participant, state }, context))
+        // Local variables stay with the run.
+        let context: Dict = published.into_iter().filter(|(key, _)| !key.starts_with('_')).collect();
+        let next = Character {
+            kind: character.kind.clone(),
+            schema_id: character.schema_id.clone(),
+            data: data.clone(),
+            state,
+        };
+        Ok((next, to_json(&context)))
     }
 
     /// The result against the package's participant and state schemas.
@@ -989,18 +1001,14 @@ impl Rules {
             ))
         };
         sylvia_domain::schema_admission::validate_json_value(
-            &Json::Object(character.data()),
+            &character.data,
             &declaration.schema,
             "character",
         )
         .map_err(|error| refuse("sheet", error.message().to_string()))?;
         if let Some(schema) = &declaration.entity_state_schema {
-            sylvia_domain::schema_admission::validate_json_value(
-                &Json::Object(character.state.clone()),
-                schema,
-                "character state",
-            )
-            .map_err(|error| refuse("state", error.message().to_string()))?;
+            sylvia_domain::schema_admission::validate_json_value(&character.state, schema, "character state")
+                .map_err(|error| refuse("state", error.message().to_string()))?;
         }
         Ok(())
     }
@@ -1026,11 +1034,8 @@ impl Walk {
         scope
     }
 
-    fn pick_json(&self) -> JsonMap {
-        match json_safe(&Value::dict(self.pick.clone())) {
-            Ok(Json::Object(map)) => map,
-            _ => JsonMap::new(),
-        }
+    fn pick_json(&self) -> Json {
+        to_json(&self.pick)
     }
 }
 
@@ -1304,23 +1309,22 @@ fn render(value: &Value) -> String {
     }
 }
 
-fn to_dict(map: &JsonMap) -> Dict {
-    match Value::from_json(&Json::Object(map.clone())) {
+/// A JSON mapping as engine values; anything else is an empty mapping.
+fn to_dict(value: &Json) -> Dict {
+    match Value::from_json(value) {
         Value::Dict(map) => (*map).clone(),
         _ => Dict::new(),
     }
 }
 
-fn from_dict(dict: &Dict) -> JsonMap {
-    match json_safe(&Value::dict(dict.clone())) {
-        Ok(Json::Object(map)) => map,
-        _ => JsonMap::new(),
-    }
+/// Engine values as JSON. They came from JSON, so they always convert.
+fn to_json(dict: &Dict) -> Json {
+    json_safe(&Value::dict(dict.clone())).unwrap_or_else(|_| json!({}))
 }
 
-/// A dotted field of a JSON object, `null` when absent.
-fn json_get(map: &JsonMap, path: &str) -> Json {
-    json_safe(&nested_get(&Value::from_json(&Json::Object(map.clone())), path)).unwrap_or(Json::Null)
+/// A dotted field of a JSON value, `null` when absent.
+fn json_get(value: &Json, path: &str) -> Json {
+    json_safe(&nested_get(&Value::from_json(value), path)).unwrap_or(Json::Null)
 }
 
 /// `number` as the saved value's kind: whole when the saved value was.

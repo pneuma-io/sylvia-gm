@@ -24,7 +24,7 @@
 //! path. Applying the answers lives with the package runtime (`sylvia-app`).
 
 use crate::expr::parser::{parse_expression, BinaryOp, Literal, Node};
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::Json;
 
 /// The section's key in a Ruleset.
 pub const SECTION: &str = "character_building";
@@ -278,9 +278,10 @@ impl Reader {
         self.findings.push(Finding::new(code, path, message, guidance));
     }
 
-    fn object<'a>(&mut self, value: &'a Json, path: &str, what: &str) -> Option<&'a JsonMap> {
+    /// `value` when it is a mapping; otherwise reported.
+    fn object<'a>(&mut self, value: &'a Json, path: &str, what: &str) -> Option<&'a Json> {
         match value {
-            Json::Object(map) => Some(map),
+            map if map.is_object() => Some(map),
             _ => {
                 self.report(
                     "character_building_shape",
@@ -293,8 +294,8 @@ impl Reader {
         }
     }
 
-    fn known_keys(&mut self, map: &JsonMap, path: &str, known: &[&str]) {
-        for key in map.keys() {
+    fn known_keys(&mut self, map: &Json, path: &str, known: &[&str]) {
+        for key in map.as_object().into_iter().flat_map(|fields| fields.keys()) {
             if !known.contains(&key.as_str()) {
                 let guidance = match nearest(key, known) {
                     Some(near) => format!(
@@ -313,7 +314,7 @@ impl Reader {
         }
     }
 
-    fn text(&mut self, map: &JsonMap, key: &str, path: &str, required: bool) -> Option<String> {
+    fn text(&mut self, map: &Json, key: &str, path: &str, required: bool) -> Option<String> {
         match map.get(key) {
             None | Some(Json::Null) if !required => None,
             Some(Json::String(text)) if !text.trim().is_empty() => Some(text.clone()),
@@ -330,7 +331,7 @@ impl Reader {
     }
 
     /// An expression: text, or a number or boolean written as YAML.
-    fn expression(&mut self, map: &JsonMap, key: &str, path: &str, required: bool) -> Option<String> {
+    fn expression(&mut self, map: &Json, key: &str, path: &str, required: bool) -> Option<String> {
         let text = match map.get(key) {
             None | Some(Json::Null) if !required => return None,
             Some(Json::String(text)) if !text.trim().is_empty() => text.clone(),
@@ -391,7 +392,7 @@ impl Reader {
         }
     }
 
-    fn requirements(&mut self, map: &JsonMap, key: &str, path: &str) -> Vec<Requirement> {
+    fn requirements(&mut self, map: &Json, key: &str, path: &str) -> Vec<Requirement> {
         let Some(value) = map.get(key) else { return Vec::new() };
         let Json::Array(items) = value else {
             self.report(
@@ -431,7 +432,7 @@ impl Reader {
         let cost = self.expression(map, "cost", path, false);
         if pick != Pick::Allocate {
             for key in ["max", "cost"] {
-                if map.contains_key(key) {
+                if map.get(key).is_some() {
                     self.report(
                         "character_building_field",
                         &format!("{path}.{key}"),
@@ -558,7 +559,7 @@ impl Reader {
             _ => None,
         };
         let count = match map.get("count") {
-            Some(Json::Object(range)) if pick == Pick::Many => {
+            Some(range) if range.is_object() && pick == Pick::Many => {
                 let at = format!("{path}.count");
                 self.known_keys(range, &at, &["min", "max"]);
                 let min = self.expression(range, "min", &at, true);
@@ -636,7 +637,7 @@ impl Reader {
         })
     }
 
-    fn flow(&mut self, map: &JsonMap, path: &str) -> Option<Flow> {
+    fn flow(&mut self, map: &Json, path: &str) -> Option<Flow> {
         let mut seen = Vec::new();
         let choices = self.choices(map.get("choices"), &format!("{path}.choices"), &mut seen);
         let apply = self.text(map, "apply", path, true);
@@ -753,7 +754,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             Some(Advancement { flow: flow?, level: level?, maximum_level: maximum_level?, requires })
         }),
     };
-    if !map.contains_key("creation") && !map.contains_key("advancement") {
+    if map.get("creation").is_none() && map.get("advancement").is_none() {
         reader.report(
             "character_building_empty",
             "",

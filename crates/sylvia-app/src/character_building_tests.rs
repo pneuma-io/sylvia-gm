@@ -126,15 +126,16 @@ fn rules() -> Rules {
     Rules::load(NAMESPACE, RUNTIME.as_bytes(), None).unwrap()
 }
 
-fn map(value: Json) -> JsonMap {
-    value.as_object().unwrap().clone()
+fn map(value: Json) -> Json {
+    assert!(value.is_object());
+    value
 }
 
-fn campaign() -> JsonMap {
+fn campaign() -> Json {
     map(json!({"starting_marks": 20}))
 }
 
-fn creation_picks() -> JsonMap {
+fn creation_picks() -> Json {
     map(json!({
         "name": "  Ash of the Ford ",
         "attributes": {"grit": 3, "wits": 1, "nerve": 2},
@@ -157,7 +158,7 @@ fn codes(findings: &[Finding]) -> Vec<&'static str> {
 #[test]
 fn creation_offers_a_written_name_assigned_attributes_and_point_bought_talents() {
     let rules = rules();
-    let offer = rules.offer(Stage::Creation, &rules.blank_character(), &JsonMap::new(), &campaign());
+    let offer = rules.offer(Stage::Creation, &rules.blank_character(), &json!({}), &campaign());
     assert!(offer.open, "{offer:?}");
     let kinds: Vec<(&str, &str)> =
         offer.choices.iter().map(|choice| (choice.id.as_str(), choice.pick)).collect();
@@ -174,9 +175,9 @@ fn creation_offers_a_written_name_assigned_attributes_and_point_bought_talents()
 #[test]
 fn creation_applies_the_answers_and_copies_the_name() {
     let character = created();
-    assert_eq!(character.participant["kind"], json!("wanderer"));
-    assert_eq!(character.participant["data"]["name"], json!("Ash of the Ford"));
-    assert_eq!(character.participant["data"]["attributes"], json!({"grit": 3, "wits": 1, "nerve": 2}));
+    assert_eq!(character.kind, "wanderer");
+    assert_eq!(character.data["name"], json!("Ash of the Ford"));
+    assert_eq!(character.data["attributes"], json!({"grit": 3, "wits": 1, "nerve": 2}));
     assert_eq!(character.state["rank"], json!(1));
     assert_eq!(character.state["marks"], json!(20));
     assert_eq!(character.state["talents"], json!({"stealth": 2, "lore": 1}));
@@ -191,7 +192,7 @@ fn a_text_answer_never_reaches_the_rules() {
     let applied = rules
         .apply(Stage::Creation, &rules.blank_character(), &creation_picks(), &campaign(), "seed")
         .unwrap();
-    assert!(!applied.picks.contains_key("name"), "{:?}", applied.picks);
+    assert!(!applied.picks.get("name").is_some(), "{:?}", applied.picks);
 }
 
 #[test]
@@ -214,7 +215,7 @@ fn every_wrong_answer_is_refused_with_its_choice_what_was_given_and_what_is_allo
     ];
     for (choice, given, code) in cases {
         let mut picks = creation_picks();
-        picks.insert(choice.into(), given.clone());
+        picks[choice] = given.clone();
         let refusal = rules.apply(Stage::Creation, &blank, &picks, &campaign(), "seed").unwrap_err();
         assert_eq!(codes(&refusal.findings), [code], "{choice} = {given}: {:?}", refusal.findings);
         let finding = &refusal.findings[0];
@@ -223,27 +224,30 @@ fn every_wrong_answer_is_refused_with_its_choice_what_was_given_and_what_is_allo
         assert!(!finding.is_ruleset_defect());
     }
     let mut picks = creation_picks();
-    picks.remove("talents");
-    picks.insert("surname".into(), json!("Ford"));
+    picks.as_object_mut().unwrap().remove("talents");
+    picks["surname"] = json!("Ford");
     let findings = rules.check(Stage::Creation, &blank, &picks, &campaign());
     assert_eq!(codes(&findings), ["choice_missing", "choice_unknown"], "{findings:?}");
     assert_eq!(findings[0].choice.as_deref(), Some("talents"));
     assert_eq!(findings[1].choice.as_deref(), Some("surname"));
+    // Answers that aren't a mapping at all are one wrong answer, not a crash.
+    let findings = rules.check(Stage::Creation, &blank, &json!(["Ash"]), &campaign());
+    assert!(findings.iter().any(|finding| finding.code == "answer_type" && finding.choice.is_none()));
+    assert!(findings.iter().all(|finding| !finding.is_ruleset_defect()));
 }
 
 #[test]
 fn ranks_are_bought_with_marks_and_a_closed_offer_says_why() {
     let rules = rules();
     let mut character = created();
-    character.state.insert("marks".into(), json!(2));
-    let offer = rules.offer(Stage::Advancement, &character, &JsonMap::new(), &campaign());
+    character.state["marks"] = json!(2);
+    let offer = rules.offer(Stage::Advancement, &character, &json!({}), &campaign());
     assert!(!offer.open);
     assert_eq!(offer.reason.as_deref(), Some("Rank 2 needs more marks than this wanderer has (2)."));
-    let refusal =
-        rules.apply(Stage::Advancement, &character, &JsonMap::new(), &campaign(), "seed").unwrap_err();
+    let refusal = rules.apply(Stage::Advancement, &character, &json!({}), &campaign(), "seed").unwrap_err();
     assert_eq!(codes(&refusal.findings), ["advancement_closed"]);
-    character.state.insert("marks".into(), json!(3));
-    let offer = rules.offer(Stage::Advancement, &character, &JsonMap::new(), &campaign());
+    character.state["marks"] = json!(3);
+    let offer = rules.offer(Stage::Advancement, &character, &json!({}), &campaign());
     assert!(offer.open, "{offer:?}");
     assert_eq!((offer.level, offer.next_level), (Some(1), Some(2)));
 }
@@ -252,7 +256,7 @@ fn ranks_are_bought_with_marks_and_a_closed_offer_says_why() {
 fn a_choice_follows_the_pick_it_depends_on() {
     let rules = rules();
     let character = created();
-    let offer = rules.offer(Stage::Advancement, &character, &JsonMap::new(), &campaign());
+    let offer = rules.offer(Stage::Advancement, &character, &json!({}), &campaign());
     assert_eq!(offer.choices.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["oath"]);
     let offer = rules.offer(Stage::Advancement, &character, &map(json!({"oath": "ward"})), &campaign());
     assert_eq!(offer.choices.len(), 1, "the warding oath grants no boon");
@@ -293,17 +297,11 @@ fn a_choice_follows_the_pick_it_depends_on() {
 fn a_rank_can_grant_nothing_and_a_rank_can_take_something_away() {
     let rules = rules();
     let built = rules
-        .build(
-            None,
-            Some(&creation_picks()),
-            &[map(json!({"oath": "ward"})), JsonMap::new()],
-            &campaign(),
-            "seed",
-        )
+        .build(None, Some(&creation_picks()), &[map(json!({"oath": "ward"})), json!({})], &campaign(), "seed")
         .unwrap();
     let third = built.last().unwrap();
     assert_eq!(third.state["rank"], json!(3));
-    let offer = rules.offer(Stage::Advancement, third, &JsonMap::new(), &campaign());
+    let offer = rules.offer(Stage::Advancement, third, &json!({}), &campaign());
     let drop = &offer.choices[0];
     assert_eq!((drop.id.as_str(), drop.count), ("drop", Some((1, 1))));
     assert_eq!(drop.options.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), ["debt", "grudge"]);
@@ -318,7 +316,7 @@ fn a_rank_can_grant_nothing_and_a_rank_can_take_something_away() {
         .apply(Stage::Advancement, third, &map(json!({"drop": ["debt", "debt"]})), &campaign(), "seed")
         .unwrap_err();
     assert_eq!(codes(&refusal.findings), ["duplicate"]);
-    let offer = rules.offer(Stage::Advancement, &fourth.character, &JsonMap::new(), &campaign());
+    let offer = rules.offer(Stage::Advancement, &fourth.character, &json!({}), &campaign());
     assert!(!offer.open);
     assert_eq!(
         offer.reason.as_deref(),
@@ -330,7 +328,7 @@ fn a_rank_can_grant_nothing_and_a_rank_can_take_something_away() {
 fn a_build_is_one_character_per_step_and_repeats_with_its_seed() {
     let rules = rules();
     let levels =
-        [map(json!({"oath": "mend", "boon": "poultice"})), JsonMap::new(), map(json!({"drop": ["grudge"]}))];
+        [map(json!({"oath": "mend", "boon": "poultice"})), json!({}), map(json!({"drop": ["grudge"]}))];
     let first = rules.build(None, Some(&creation_picks()), &levels, &campaign(), "seed").unwrap();
     assert_eq!(first.len(), 4);
     assert_eq!(
@@ -338,8 +336,7 @@ fn a_build_is_one_character_per_step_and_repeats_with_its_seed() {
         [json!(1), json!(2), json!(3), json!(4)]
     );
     assert_eq!(rules.build(None, Some(&creation_picks()), &levels, &campaign(), "seed").unwrap(), first);
-    let stop =
-        rules.build(None, Some(&creation_picks()), &[JsonMap::new()], &campaign(), "seed").unwrap_err();
+    let stop = rules.build(None, Some(&creation_picks()), &[json!({})], &campaign(), "seed").unwrap_err();
     assert_eq!((stop.step, stop.built.len()), (1, 1));
     assert_eq!(codes(&stop.refusal.findings), ["choice_missing"]);
 }
@@ -349,7 +346,7 @@ fn a_refusal_by_the_apply_tool_after_the_check_is_the_rulesets() {
     let rules = rules();
     // The campaign doesn't say how many marks a wanderer starts with.
     let refusal = rules
-        .apply(Stage::Creation, &rules.blank_character(), &creation_picks(), &JsonMap::new(), "seed")
+        .apply(Stage::Creation, &rules.blank_character(), &creation_picks(), &json!({}), "seed")
         .unwrap_err();
     assert_eq!(codes(&refusal.findings), ["checked_then_refused"]);
     assert!(refusal.findings[0].is_ruleset_defect());
@@ -360,7 +357,7 @@ fn a_saved_value_the_rules_disagree_with_keeps_its_difference_and_is_reported() 
     let rules = rules();
     let mut character = created();
     // A blessing the rules don't know about added 3.
-    character.state.insert("max_vigor".into(), json!(14));
+    character.state["max_vigor"] = json!(14);
     let applied = rules
         .apply(Stage::Advancement, &character, &map(json!({"oath": "ward"})), &campaign(), "seed")
         .unwrap();
@@ -380,6 +377,8 @@ fn odd_saved_values_never_refuse_a_level() {
     // oaths it adds to.
     let mut state_fields: Vec<String> = character
         .state
+        .as_object()
+        .unwrap()
         .keys()
         .filter(|key| !matches!(key.as_str(), "rank" | "marks" | "oaths"))
         .cloned()
@@ -389,7 +388,7 @@ fn odd_saved_values_never_refuse_a_level() {
     for field in &state_fields {
         for value in &odd {
             let mut damaged = character.clone();
-            damaged.state.insert(field.clone(), value.clone());
+            damaged.state[field.as_str()] = value.clone();
             let applied =
                 rules.apply(Stage::Advancement, &damaged, &map(json!({"oath": "ward"})), &campaign(), "seed");
             assert!(applied.is_ok(), "state.{field} = {value}: {applied:?}");
@@ -397,9 +396,7 @@ fn odd_saved_values_never_refuse_a_level() {
     }
     for value in &odd {
         let mut damaged = character.clone();
-        let mut data = damaged.data();
-        data.insert("attributes".into(), value.clone());
-        damaged.participant.insert("data".into(), Json::Object(data));
+        damaged.data["attributes"] = value.clone();
         let applied = rules
             .apply(Stage::Advancement, &damaged, &map(json!({"oath": "ward"})), &campaign(), "seed")
             .unwrap();
@@ -428,7 +425,7 @@ fn an_allocation_too_large_to_add_up_is_a_wrong_total() {
     let runtime = RUNTIME.replace(", max: '3', cost: 'definitions.point_costs[amount]'", "");
     let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
     let mut picks = creation_picks();
-    picks.insert("talents".into(), json!({"stealth": i64::MAX, "lore": 1}));
+    picks["talents"] = json!({"stealth": i64::MAX, "lore": 1});
     let refusal =
         rules.apply(Stage::Creation, &rules.blank_character(), &picks, &campaign(), "seed").unwrap_err();
     assert_eq!(codes(&refusal.findings), ["allocation_total"]);
@@ -450,11 +447,11 @@ tools:
     - set: {field: character_state.points, value: '25000'}
 ";
     let rules = Rules::load("practice.table", runtime.as_bytes(), None).unwrap();
-    let offer = rules.offer(Stage::Creation, &rules.blank_character(), &JsonMap::new(), &JsonMap::new());
+    let offer = rules.offer(Stage::Creation, &rules.blank_character(), &json!({}), &json!({}));
     assert!(offer.open && offer.choices.is_empty());
-    let built = rules.build(None, Some(&JsonMap::new()), &[], &JsonMap::new(), "seed").unwrap();
+    let built = rules.build(None, Some(&json!({})), &[], &json!({}), "seed").unwrap();
     assert_eq!(built[0].state["points"], json!(25000));
-    let offer = rules.offer(Stage::Advancement, &built[0], &JsonMap::new(), &JsonMap::new());
+    let offer = rules.offer(Stage::Advancement, &built[0], &json!({}), &json!({}));
     assert!(!offer.open);
     assert_eq!(offer.reason.as_deref(), Some("These rules have no advancement rules."));
 }
