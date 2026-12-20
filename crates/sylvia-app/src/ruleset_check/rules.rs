@@ -9,7 +9,7 @@ use crate::package_runtime::{
 };
 use serde_json::json;
 use sylvia_base::yaml::Data;
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::Json;
 use sylvia_domain::error::{named_inputs, RulesetDiagnostic};
 use sylvia_domain::package_archive::AdmittedPackageArchive;
 use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
@@ -211,28 +211,167 @@ fn guarantees_missing(id: &str, raw: &Data) -> Vec<RulesetDiagnostic> {
     )]
 }
 
-/// The runtime's tools as JSON, each parameter ID replaced by its pooled descriptor.
-fn runtime_tools(resolved: &Data) -> JsonMap {
-    match resolved.get_str("tools").and_then(|tools| tools.to_loaded().to_json().ok()) {
-        Some(Json::Object(tools)) => tools,
-        _ => JsonMap::new(),
+/// The runtime's tools, by name, each parameter ID replaced by its pooled descriptor.
+fn runtime_tools(resolved: &Data) -> Vec<(String, &Data)> {
+    match resolved.get_str("tools") {
+        Some(Data::Dict(tools)) => tools
+            .iter()
+            .filter_map(|(name, tool)| match name {
+                Data::Str(name) => Some((name.clone(), tool)),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
     }
 }
 
-pub(super) fn schema_drift(id: &str, tools: &[ToolDeclaration], runtime: &JsonMap) -> Vec<RulesetDiagnostic> {
+fn runtime_tool<'a>(runtime: &[(String, &'a Data)], name: &str) -> Option<&'a Data> {
+    runtime.iter().find(|(known, _)| known == name).map(|(_, tool)| *tool)
+}
+
+/// A runtime value as JSON, as the record writes it.
+fn json_of(value: &Data) -> Json {
+    value.to_loaded().to_json().unwrap_or(Json::Null)
+}
+
+fn text_of(value: Option<&Data>) -> Option<&str> {
+    match value {
+        Some(Data::Str(text)) => Some(text),
+        _ => None,
+    }
+}
+
+/// Whether a runtime value counts as set: not null, false, zero or empty.
+fn truthy(value: &Data) -> bool {
+    match value {
+        Data::None => false,
+        Data::Bool(flag) => *flag,
+        Data::Int(number) => *number != 0,
+        Data::Float(number) => *number != 0.0,
+        Data::Str(text) => !text.is_empty(),
+        Data::List(items) | Data::Tuple(items) => !items.is_empty(),
+        Data::Dict(pairs) => !pairs.is_empty(),
+        _ => true,
+    }
+}
+
+/// The schema a public input has from its runtime parameter: the authored property (what the
+/// runtime doesn't own, such as a description the runtime lacks or a role annotation) with the
+/// keys the parameter owns set over it, in the order `cargo xtask srd-lite` writes them. `None`
+/// for a parameter bound from state, which is no public input.
+fn parameter_property(parameter: &Data, authored: Option<&Json>) -> Option<(String, Json, bool)> {
+    if parameter.get_str("from_state").is_some_and(|value| !matches!(value, Data::None)) {
+        return None;
+    }
+    let name = text_of(parameter.get_str("name")).unwrap_or_default().to_owned();
+    let kind = text_of(parameter.get_str("type")).unwrap_or("string");
+    let base = match kind {
+        "enum" => {
+            json!({"type": "string", "enum": parameter.get_str("enum_values").map_or(Json::Null, json_of)})
+        }
+        "string" | "entity_id" => json!({"type": "string"}),
+        "entity_id_list" => json!({"type": "array", "items": {"type": "string"}}),
+        other => json!({"type": other}),
+    };
+    let mut property = authored.filter(|value| value.is_object()).cloned().unwrap_or_else(|| json!({}));
+    for (key, value) in base.as_object().into_iter().flatten() {
+        property[key] = value.clone();
+    }
+    match text_of(parameter.get_str("resolve")) {
+        Some(reference @ ("participant" | "entity")) => property["x-sylvia-gm-reference"] = json!(reference),
+        Some("entity_list") if property["items"].is_object() => {
+            property["items"]["x-sylvia-gm-reference"] = json!("entity");
+        }
+        _ => {}
+    }
+    if let Some(description) = parameter.get_str("description").filter(|value| truthy(value)) {
+        property["description"] = json_of(description);
+    }
+    if let Some(derive) = parameter.get_str("model_derive") {
+        property["x-sylvia-gm-derived"] = json_of(derive);
+    }
+    if kind == "array" {
+        if let Some(items) = parameter.get_str("items") {
+            property["items"] = json_of(items);
+        }
+    }
+    if matches!(parameter.get_str("model_hidden"), Some(Data::Bool(true))) {
+        property["x-sylvia-gm-model-hidden"] = json!(true);
+    }
+    if matches!(parameter.get_str("model_required"), Some(Data::Bool(true))) {
+        property["x-sylvia-gm-model-required"] = json!(true);
+    }
+    for (source, target) in [
+        ("minimum", "minimum"),
+        ("maximum", "maximum"),
+        ("min_items", "minItems"),
+        ("max_items", "maxItems"),
+        ("unique_items", "uniqueItems"),
+    ] {
+        if let Some(value) = parameter.get_str(source) {
+            property[target] = json_of(value);
+        }
+    }
+    // The runtime treats an omitted `required` as required.
+    let required = parameter.get_str("required").is_none_or(truthy);
+    Some((name, property, required))
+}
+
+/// The keys of a public tool's input schema that differ from what its runtime parameters give:
+/// `type` (an object), `properties` (one per parameter not bound from state, nothing else),
+/// `required` (the parameters the runtime requires, in order) and `additionalProperties` (false).
+fn drifted_keys(declared: &ToolDeclaration, runtime_tool: &Data) -> Vec<&'static str> {
+    let authored = declared.input_schema.get("properties");
+    let parameters = match runtime_tool.get_str("parameters") {
+        Some(Data::List(parameters)) => parameters.as_slice(),
+        _ => &[],
+    };
+    // Each parameter's property, the last of a name winning, as the schema keeps one per name.
+    let mut expected: Vec<(String, Json)> = Vec::new();
+    let mut required = Vec::new();
+    for parameter in parameters {
+        let name = text_of(parameter.get_str("name")).unwrap_or_default();
+        let existing = authored.and_then(|properties| properties.get(name));
+        let Some((name, property, is_required)) = parameter_property(parameter, existing) else { continue };
+        if is_required {
+            required.push(json!(name.clone()));
+        }
+        match expected.iter_mut().find(|(known, _)| *known == name) {
+            Some(entry) => entry.1 = property,
+            None => expected.push((name, property)),
+        }
+    }
+    let authored_count = authored.and_then(Json::as_object).map_or(0, |properties| properties.len());
+    let properties_match = authored_count == expected.len()
+        && expected
+            .iter()
+            .all(|(name, property)| authored.and_then(|properties| properties.get(name)) == Some(property));
+    let mut differ = Vec::new();
+    if declared.input_schema.get("additionalProperties") != Some(&json!(false)) {
+        differ.push("additionalProperties");
+    }
+    if !properties_match {
+        differ.push("properties");
+    }
+    if declared.input_schema.get("required") != Some(&Json::Array(required)) {
+        differ.push("required");
+    }
+    if declared.input_schema.get("type") != Some(&json!("object")) {
+        differ.push("type");
+    }
+    differ
+}
+
+pub(super) fn schema_drift(
+    id: &str,
+    tools: &[ToolDeclaration],
+    runtime: &[(String, &Data)],
+) -> Vec<RulesetDiagnostic> {
     let mut found = Vec::new();
     for (index, tool) in tools.iter().enumerate() {
-        let Some(runtime_tool) = runtime.get(&tool.name) else { continue };
-        let expected = tool_schema(runtime_tool, &tool.input_schema);
-        if expected != tool.input_schema {
-            let differ: Vec<String> = expected
-                .keys()
-                .chain(tool.input_schema.keys())
-                .filter(|key| expected.get(*key) != tool.input_schema.get(*key))
-                .cloned()
-                .collect::<std::collections::BTreeSet<_>>()
-                .into_iter()
-                .collect();
+        let Some(runtime_tool) = runtime_tool(runtime, &tool.name) else { continue };
+        let differ = drifted_keys(tool, runtime_tool);
+        if !differ.is_empty() {
             found.push(finding(
                 "tool_schema_drift",
                 id,
@@ -253,19 +392,19 @@ pub(super) fn schema_drift(id: &str, tools: &[ToolDeclaration], runtime: &JsonMa
 pub(super) fn refusal_inputs(
     id: &str,
     tools: &[ToolDeclaration],
-    runtime: &JsonMap,
+    runtime: &[(String, &Data)],
 ) -> Vec<RulesetDiagnostic> {
     let mut found = Vec::new();
     for tool in tools {
-        let Some(runtime_tool) = runtime.get(&tool.name) else { continue };
-        let properties = tool.input_schema.get("properties").and_then(Json::as_object);
+        let Some(runtime_tool) = runtime_tool(runtime, &tool.name) else { continue };
+        let properties = tool.input_schema.get("properties");
         let mut texts = Vec::new();
         for part in ["pre_conditions", "effects"] {
-            refusal_texts(runtime_tool.get(part), &format!("$.tools.{}.{part}", tool.name), &mut texts);
+            refusal_texts(runtime_tool.get_str(part), &format!("$.tools.{}.{part}", tool.name), &mut texts);
         }
         for (path, text) in texts {
             for input in named_inputs(&text) {
-                if !properties.is_some_and(|properties| properties.contains_key(&input)) {
+                if !properties.is_some_and(|properties| properties.get(&input).is_some()) {
                     found.push(finding(
                         "refusal_input_unknown",
                         id,
@@ -282,18 +421,19 @@ pub(super) fn refusal_inputs(
 }
 
 /// Each refusal text (`error`) under `node`, with its path.
-fn refusal_texts(node: Option<&Json>, path: &str, texts: &mut Vec<(String, String)>) {
+fn refusal_texts(node: Option<&Data>, path: &str, texts: &mut Vec<(String, String)>) {
     match node {
-        Some(Json::Object(map)) => {
-            for (key, value) in map {
+        Some(Data::Dict(pairs)) => {
+            for (key, value) in pairs {
+                let Data::Str(key) = key else { continue };
                 let here = format!("{path}.{key}");
                 match (key.as_str(), value) {
-                    ("error", Json::String(text)) => texts.push((here, text.clone())),
+                    ("error", Data::Str(text)) => texts.push((here, text.clone())),
                     _ => refusal_texts(Some(value), &here, texts),
                 }
             }
         }
-        Some(Json::Array(items)) => {
+        Some(Data::List(items) | Data::Tuple(items)) => {
             for (index, item) in items.iter().enumerate() {
                 refusal_texts(Some(item), &format!("{path}[{index}]"), texts);
             }
@@ -308,14 +448,16 @@ pub(super) fn contract_inputs(id: &str, tools: &[ToolDeclaration]) -> Vec<Rulese
         let Some(contract) = tool.input_schema.get(CONTRACT_KEY).filter(|value| !value.is_null()) else {
             continue;
         };
-        let properties = tool.input_schema.get("properties").and_then(Json::as_object);
+        let properties = tool.input_schema.get("properties");
         let mut named: Vec<&str> =
             contract["common"].as_array().into_iter().flatten().filter_map(Json::as_str).collect();
         for names in contract["by_value"].as_object().into_iter().flat_map(|map| map.values()) {
             named.extend(names.as_array().into_iter().flatten().filter_map(Json::as_str));
         }
-        let mut unknown: Vec<&str> =
-            named.into_iter().filter(|name| !properties.is_some_and(|p| p.contains_key(*name))).collect();
+        let mut unknown: Vec<&str> = named
+            .into_iter()
+            .filter(|name| !properties.is_some_and(|properties| properties.get(*name).is_some()))
+            .collect();
         unknown.sort_unstable();
         unknown.dedup();
         if !unknown.is_empty() {
@@ -336,7 +478,7 @@ pub(super) fn contract_inputs(id: &str, tools: &[ToolDeclaration]) -> Vec<Rulese
     found
 }
 
-pub(super) fn card_engine_fields(id: &str, runtime: &JsonMap) -> Vec<RulesetDiagnostic> {
+pub(super) fn card_engine_fields(id: &str, runtime: &[(String, &Data)]) -> Vec<RulesetDiagnostic> {
     let path_shown = |path: &str| ["_id", "_ids", "position"].iter().any(|end| path.ends_with(end));
     let label_shown = |label: &str| {
         label
@@ -345,11 +487,18 @@ pub(super) fn card_engine_fields(id: &str, runtime: &JsonMap) -> Vec<RulesetDiag
     };
     let mut found = Vec::new();
     for (name, tool) in runtime {
-        let Some(card) = tool.pointer("/metadata/result_card") else { continue };
+        let Some(card) = tool.get_str("metadata").and_then(|metadata| metadata.get_str("result_card")) else {
+            continue;
+        };
         for part in ["summary", "details"] {
-            for (index, row) in card.get(part).and_then(Json::as_array).into_iter().flatten().enumerate() {
-                let label = row.get("label").and_then(Json::as_str).unwrap_or_default();
-                let shown = row.pointer("/value/path").and_then(Json::as_str).unwrap_or_default();
+            let rows = match card.get_str(part) {
+                Some(Data::List(rows)) => rows.as_slice(),
+                _ => &[],
+            };
+            for (index, row) in rows.iter().enumerate() {
+                let label = text_of(row.get_str("label")).unwrap_or_default();
+                let shown =
+                    text_of(row.get_str("value").and_then(|value| value.get_str("path"))).unwrap_or_default();
                 if path_shown(shown) || label_shown(label) {
                     found.push(finding(
                         "result_card_engine_field",
@@ -364,97 +513,4 @@ pub(super) fn card_engine_fields(id: &str, runtime: &JsonMap) -> Vec<RulesetDiag
         }
     }
     found
-}
-
-/// A public tool's input schema from its runtime parameters, keeping the authored keys of
-/// `existing` that the runtime doesn't own (descriptions the runtime lacks, argument contracts,
-/// exposure, constraints).
-pub fn tool_schema(tool: &Json, existing: &JsonMap) -> JsonMap {
-    let empty = JsonMap::new();
-    let existing_properties = existing.get("properties").and_then(Json::as_object).unwrap_or(&empty);
-    let mut properties = JsonMap::new();
-    let mut required = Vec::new();
-    for parameter in tool.get("parameters").and_then(Json::as_array).into_iter().flatten() {
-        if parameter.get("from_state").is_some_and(|value| !value.is_null()) {
-            continue;
-        }
-        let name = parameter["name"].as_str().unwrap_or_default().to_owned();
-        let kind = parameter.get("type").and_then(Json::as_str).unwrap_or("string");
-        let base = match kind {
-            "enum" => json!({"type": "string", "enum": parameter["enum_values"].clone()}),
-            "string" | "entity_id" => json!({"type": "string"}),
-            "entity_id_list" => json!({"type": "array", "items": {"type": "string"}}),
-            other => json!({"type": other}),
-        };
-        let mut child = match existing_properties.get(&name) {
-            Some(Json::Object(authored)) => authored.clone(),
-            _ => JsonMap::new(),
-        };
-        child.extend(base.as_object().cloned().unwrap_or_default());
-        match parameter.get("resolve").and_then(Json::as_str) {
-            Some("participant") => {
-                child.insert("x-sylvia-gm-reference".into(), "participant".into());
-            }
-            Some("entity") => {
-                child.insert("x-sylvia-gm-reference".into(), "entity".into());
-            }
-            Some("entity_list") => {
-                if let Some(Json::Object(items)) = child.get_mut("items") {
-                    items.insert("x-sylvia-gm-reference".into(), "entity".into());
-                }
-            }
-            _ => {}
-        }
-        if let Some(description) = parameter.get("description").filter(|value| truthy(value)) {
-            child.insert("description".into(), description.clone());
-        }
-        if let Some(derive) = parameter.get("model_derive") {
-            child.insert("x-sylvia-gm-derived".into(), derive.clone());
-        }
-        if kind == "array" {
-            if let Some(items) = parameter.get("items") {
-                child.insert("items".into(), items.clone());
-            }
-        }
-        if parameter.get("model_hidden") == Some(&Json::Bool(true)) {
-            child.insert("x-sylvia-gm-model-hidden".into(), true.into());
-        }
-        if parameter.get("model_required") == Some(&Json::Bool(true)) {
-            child.insert("x-sylvia-gm-model-required".into(), true.into());
-        }
-        for (source, target) in [
-            ("minimum", "minimum"),
-            ("maximum", "maximum"),
-            ("min_items", "minItems"),
-            ("max_items", "maxItems"),
-            ("unique_items", "uniqueItems"),
-        ] {
-            if let Some(value) = parameter.get(source) {
-                child.insert(target.into(), value.clone());
-            }
-        }
-        // The runtime treats an omitted `required` as required.
-        if parameter.get("required").is_none_or(truthy) {
-            required.push(Json::String(name.clone()));
-        }
-        properties.insert(name, Json::Object(child));
-    }
-    let mut schema = existing.clone();
-    schema.insert("type".into(), "object".into());
-    schema.insert("properties".into(), Json::Object(properties));
-    schema.insert("required".into(), Json::Array(required));
-    schema.insert("additionalProperties".into(), false.into());
-    schema
-}
-
-/// Whether a JSON value counts as set: not null, false, zero or empty.
-fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null => false,
-        Json::Bool(flag) => *flag,
-        Json::Number(number) => number.as_f64() != Some(0.0),
-        Json::String(text) => !text.is_empty(),
-        Json::Array(items) => !items.is_empty(),
-        Json::Object(map) => !map.is_empty(),
-    }
 }

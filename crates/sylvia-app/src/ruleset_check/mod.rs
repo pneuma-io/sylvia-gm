@@ -18,8 +18,6 @@ use locate::LineIndex;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_archive::AdmittedPackageArchive;
 
-pub use rules::tool_schema;
-
 /// The record file of a package's source (`package-record.json`), which record findings name.
 /// In an installed archive the record is the package's entry in `manifest.json`.
 pub const PACKAGE_RECORD_PATH: &str = "package-record.json";

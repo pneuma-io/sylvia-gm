@@ -62,12 +62,12 @@ mod plans;
 
 use crate::fail;
 use crate::util::{error, read, read_json, read_text, write, Result};
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 use std::path::Path;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::package_library::validate_admitted_package_runtimes;
 use sylvia_app::package_materialization::materialize_package_archive;
-use sylvia_app::ruleset_check::{check_package, tool_schema};
+use sylvia_app::ruleset_check::check_package;
 use sylvia_base::json::{dumps, Dump};
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_archive::zipfile::ZipArchive;
@@ -256,6 +256,98 @@ pub(crate) fn runtime_tools(root: &Path) -> Result<Map<String, Value>> {
         }
     }
     Ok(tools)
+}
+
+/// `_tool_schema(tool, existing_schema)`: a public tool's input schema from its runtime
+/// parameters, keeping the authored keys of `existing` that the runtime doesn't own.
+pub(crate) fn tool_schema(tool: &Value, existing: &Map<String, Value>) -> Map<String, Value> {
+    let empty = Map::new();
+    let existing_properties = existing.get("properties").and_then(Value::as_object).unwrap_or(&empty);
+    let mut properties = Map::new();
+    let mut required = Vec::new();
+    for parameter in tool.get("parameters").and_then(Value::as_array).into_iter().flatten() {
+        if parameter.get("from_state").is_some_and(|value| !value.is_null()) {
+            continue;
+        }
+        let name = parameter["name"].as_str().unwrap_or_default().to_owned();
+        let kind = parameter.get("type").and_then(Value::as_str).unwrap_or("string");
+        let base = match kind {
+            "enum" => json!({"type": "string", "enum": parameter["enum_values"].clone()}),
+            "string" | "entity_id" => json!({"type": "string"}),
+            "entity_id_list" => json!({"type": "array", "items": {"type": "string"}}),
+            other => json!({"type": other}),
+        };
+        let mut child = match existing_properties.get(&name) {
+            Some(Value::Object(authored)) => authored.clone(),
+            _ => Map::new(),
+        };
+        child.extend(base.as_object().cloned().unwrap_or_default());
+        match parameter.get("resolve").and_then(Value::as_str) {
+            Some("participant") => {
+                child.insert("x-sylvia-gm-reference".into(), "participant".into());
+            }
+            Some("entity") => {
+                child.insert("x-sylvia-gm-reference".into(), "entity".into());
+            }
+            Some("entity_list") => {
+                if let Some(Value::Object(items)) = child.get_mut("items") {
+                    items.insert("x-sylvia-gm-reference".into(), "entity".into());
+                }
+            }
+            _ => {}
+        }
+        if let Some(description) = parameter.get("description").filter(|value| truthy(value)) {
+            child.insert("description".into(), description.clone());
+        }
+        if let Some(derive) = parameter.get("model_derive") {
+            child.insert("x-sylvia-gm-derived".into(), derive.clone());
+        }
+        if kind == "array" {
+            if let Some(items) = parameter.get("items") {
+                child.insert("items".into(), items.clone());
+            }
+        }
+        if parameter.get("model_hidden") == Some(&Value::Bool(true)) {
+            child.insert("x-sylvia-gm-model-hidden".into(), true.into());
+        }
+        if parameter.get("model_required") == Some(&Value::Bool(true)) {
+            child.insert("x-sylvia-gm-model-required".into(), true.into());
+        }
+        for (source, target) in [
+            ("minimum", "minimum"),
+            ("maximum", "maximum"),
+            ("min_items", "minItems"),
+            ("max_items", "maxItems"),
+            ("unique_items", "uniqueItems"),
+        ] {
+            if let Some(value) = parameter.get(source) {
+                child.insert(target.into(), value.clone());
+            }
+        }
+        // The runtime treats an omitted `required` as required.
+        if parameter.get("required").is_none_or(truthy) {
+            required.push(Value::String(name.clone()));
+        }
+        properties.insert(name, Value::Object(child));
+    }
+    let mut schema = existing.clone();
+    schema.insert("type".into(), "object".into());
+    schema.insert("properties".into(), Value::Object(properties));
+    schema.insert("required".into(), Value::Array(required));
+    schema.insert("additionalProperties".into(), false.into());
+    schema
+}
+
+/// Whether a JSON value counts as set: not null, false, zero or empty.
+fn truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(flag) => *flag,
+        Value::Number(number) => number.as_f64() != Some(0.0),
+        Value::String(text) => !text.is_empty(),
+        Value::Array(items) => !items.is_empty(),
+        Value::Object(map) => !map.is_empty(),
+    }
 }
 
 /// Public tools whose checked-in schema differs from the one their runtime parameters give.

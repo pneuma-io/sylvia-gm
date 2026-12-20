@@ -243,6 +243,21 @@ fn every_rule_is_listed_once() {
     assert_eq!(codes.len(), RULES.len());
 }
 
+/// A runtime's `tools` section written as JSON, read as the runtime's YAML data.
+fn as_runtime(tools: &Json) -> sylvia_base::yaml::Data {
+    let text = serde_json::to_string(tools).unwrap();
+    sylvia_base::yaml::safe_load(&text).unwrap().to_data().unwrap().unwrap()
+}
+
+/// The runtime's tools by name, as the rules take them.
+fn tools_of(tools: &sylvia_base::yaml::Data) -> Vec<(String, &sylvia_base::yaml::Data)> {
+    let sylvia_base::yaml::Data::Dict(pairs) = tools else { panic!("a mapping") };
+    pairs
+        .iter()
+        .map(|(name, tool)| (name.to_loaded().to_json().unwrap().as_str().unwrap().to_owned(), tool))
+        .collect()
+}
+
 /// The card rule on its own: rows that show an id or a position, by path or by label.
 #[test]
 fn result_card_rows_that_show_ids_or_positions_are_found() {
@@ -252,7 +267,8 @@ fn result_card_rows_that_show_ids_or_positions_are_found() {
             {"label": "Actor", "value": {"path": "context._actor_state_id"}},
             {"label": "Summon ID", "value": {"path": "context.summon_state.name"}}],
         "details": [{"label": "Where", "value": {"path": "context._scene_actor_position"}}]}}}});
-    let found = rules::card_engine_fields("p", tools.as_object().unwrap());
+    let tools = as_runtime(&tools);
+    let found = rules::card_engine_fields("p", &tools_of(&tools));
     let paths: Vec<&str> = found.iter().filter_map(|finding| finding.path.as_deref()).collect();
     assert_eq!(
         paths,
@@ -282,7 +298,8 @@ fn refusals_name_only_their_tools_inputs() {
         turn_statuses: Vec::new(),
         writers: Vec::new(),
     };
-    let found = rules::refusal_inputs("p", &[declaration], tools.as_object().unwrap());
+    let tools = as_runtime(&tools);
+    let found = rules::refusal_inputs("p", &[declaration], &tools_of(&tools));
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].path.as_deref(), Some("$.tools.t.effects[0].on_true[0].require.error"));
 }
