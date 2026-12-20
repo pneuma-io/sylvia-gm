@@ -19,7 +19,7 @@ use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
-use sylvia_engine::exec::tool::{prepare_tool_context, Prepared};
+use sylvia_engine::exec::tool::{prepare_tool_context, Prepared, ToolResult};
 use sylvia_engine::exec::ExecutionContext;
 use sylvia_engine::exec::{
     execute_tool, Combat, ExecError, ExecTool, MemoryStateBridge, StateBridge, ToolHost,
@@ -199,25 +199,80 @@ pub(crate) fn runtime_parameters(
     Ok(bound)
 }
 
-/// Bounded model-safe text saying a chosen ID has no saved game state.
-fn unknown_reference_reason(references: &[String]) -> String {
-    // A match of `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`, whole.
-    let safe = |reference: &str| {
-        let mut chars = reference.chars();
-        chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
-            && reference.chars().count() <= 64
-            && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'))
-    };
-    let named: Vec<&str> = references.iter().map(String::as_str).filter(|r| safe(r)).take(3).collect();
+/// Whether `text` may be repeated to the model: a match of `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`,
+/// whole.
+fn model_safe(text: &str) -> bool {
+    let mut chars = text.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
+        && text.chars().count() <= 64
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'))
+}
+
+/// Bounded model-safe text saying a chosen ID has no saved game state, naming the model's own
+/// inputs that chose it (`inputs`).
+fn unknown_reference_reason(references: &[String], inputs: &[String]) -> String {
+    let named: Vec<&str> = references.iter().map(String::as_str).filter(|r| model_safe(r)).take(3).collect();
     let opening = if !named.is_empty() && named.len() == references.len() {
         let subject = named.iter().map(|r| format!("'{r}'")).collect::<Vec<_>>().join(", ");
         format!("This campaign has no saved game statistics for {subject}.")
     } else {
         "This campaign has no saved game statistics for a chosen target.".to_owned()
     };
-    format!(
+    let mut reason = format!(
         "{opening} This action only works on creatures and objects in the campaign's game state. Choose one that is listed there, add the missing one first if a tool for that is offered, or narrate the outcome without this action."
-    )
+    );
+    let fields: Vec<String> = inputs.iter().map(|input| format!("input '{input}'")).collect();
+    match fields.as_slice() {
+        [] => {}
+        [one] => reason.push_str(&format!(" Check {one}.")),
+        [rest @ .., last] => reason.push_str(&format!(" Check {} and {last}.", rest.join(", "))),
+    }
+    reason
+}
+
+/// The tool's own parameters, in order, whose argument from the model (`argument` gives it by
+/// name) is one of `references` or is a list holding one: at most three, each model-safe. An input
+/// the model does not choose (`model_inputs` leaves out derived and hidden ones) is never named.
+fn unknown_reference_inputs<'a>(
+    tool: &ExecTool,
+    model_inputs: &[String],
+    argument: impl Fn(&str) -> Option<&'a Json>,
+    references: &[String],
+) -> Vec<String> {
+    let unknown = |value: &Json| value.as_str().is_some_and(|id| references.iter().any(|r| r == id));
+    let mut inputs: Vec<String> = Vec::new();
+    for parameter in &tool.parameters {
+        let name = parameter.name.to_str();
+        if inputs.len() == 3 || inputs.contains(&name) || !model_safe(&name) || !model_inputs.contains(&name)
+        {
+            continue;
+        }
+        let chose = match argument(&name) {
+            Some(Json::Array(items)) => items.iter().any(unknown),
+            Some(value) => unknown(value),
+            None => false,
+        };
+        if chose {
+            inputs.push(name);
+        }
+    }
+    inputs
+}
+
+/// The inputs `declaration` has the model choose: its schema's properties that are neither
+/// derived nor hidden from the model.
+fn model_chosen_inputs(declaration: &ToolDeclaration) -> Vec<String> {
+    let Some(properties) = declaration.input_schema.get("properties").and_then(Json::as_object) else {
+        return Vec::new();
+    };
+    properties
+        .iter()
+        .filter(|(_, schema)| {
+            schema.get("x-sylvia-gm-derived").is_none_or(Json::is_null)
+                && schema.get("x-sylvia-gm-model-hidden") != Some(&Json::Bool(true))
+        })
+        .map(|(name, _)| name.clone())
+        .collect()
 }
 
 fn dict_of(map: &JsonMap) -> Dict {
@@ -239,6 +294,8 @@ struct Inner {
     package_version: String,
     package_sha256: String,
     tool_name: String,
+    /// The declaration's inputs the model chooses (`model_chosen_inputs`).
+    model_inputs: Vec<String>,
     runtime: Arc<RuntimeTables>,
     host: OnceLock<Arc<PackageHost>>,
     /// The runtime's `action_guarantees`, read on first use.
@@ -286,10 +343,23 @@ pub fn materialize_package_mechanic(
         package_version: package_version.to_owned(),
         package_sha256: package_sha256.to_owned(),
         tool_name: declaration.name.clone(),
+        model_inputs: model_chosen_inputs(declaration),
         runtime,
         host: OnceLock::new(),
         guarantees: OnceLock::new(),
     })))
+}
+
+/// A runtime's `action_guarantees`, if it declares any. Package admission validated the section,
+/// so a section that doesn't parse is treated as absent.
+pub(crate) fn runtime_guarantees(runtime: &RuntimeTables) -> Option<ActionGuarantees> {
+    let ruleset = Data::Dict(runtime.ruleset.clone());
+    let section = ruleset.get_str("action_guarantees").filter(|section| !matches!(section, Data::None))?;
+    let tools = match ruleset.get_str("tools") {
+        Some(Data::Dict(pairs)) => pairs.clone(),
+        _ => Vec::new(),
+    };
+    ActionGuarantees::parse(section, &tools).ok()
 }
 
 impl PackageMechanic {
@@ -311,19 +381,7 @@ impl PackageMechanic {
     /// section, so a section that doesn't parse is treated as absent.
     pub(crate) fn guarantees(&self) -> Option<Arc<ActionGuarantees>> {
         let inner = &*self.0;
-        inner
-            .guarantees
-            .get_or_init(|| {
-                let ruleset = Data::Dict(inner.runtime.ruleset.clone());
-                let section =
-                    ruleset.get_str("action_guarantees").filter(|section| !matches!(section, Data::None))?;
-                let tools = match ruleset.get_str("tools") {
-                    Some(Data::Dict(pairs)) => pairs.clone(),
-                    _ => Vec::new(),
-                };
-                ActionGuarantees::parse(section, &tools).ok().map(Arc::new)
-            })
-            .clone()
+        inner.guarantees.get_or_init(|| runtime_guarantees(&inner.runtime).map(Arc::new)).clone()
     }
 
     /// Run one tool of this runtime once against `context`. `name` is the declared tool for an
@@ -428,7 +486,13 @@ impl PackageMechanic {
             if kind == Some("parameter_validation") && !result.unknown_references.is_empty() {
                 // The model chose a target the campaign holds no game state for: a refusal it
                 // can act on, not a Ruleset defect.
-                return Err(rejected(&unknown_reference_reason(&result.unknown_references), &[]));
+                let inputs = unknown_reference_inputs(
+                    tool,
+                    &inner.model_inputs,
+                    |name| context.parameters.get(name),
+                    &result.unknown_references,
+                );
+                return Err(rejected(&unknown_reference_reason(&result.unknown_references, &inputs), &[]));
             }
             let cause = result.error.clone().filter(|e| !e.is_empty());
             return Err(MechanicFailure::package_runtime(
@@ -1054,9 +1118,7 @@ impl PlayerActionChecker {
                 NestedMode::Preflight,
             )?;
             let mut ctx = match prepared {
-                Prepared::Result(_) => {
-                    return Ok(Some("This action's prerequisites are not currently met".into()))
-                }
+                Prepared::Result(result) => return Ok(Some(unmet_reason(&result, &tool.pre_conditions))),
                 Prepared::Context(ctx) => ctx,
             };
             prepare_player_control_values(&inner.policy, &mut ctx)?;
@@ -1070,6 +1132,49 @@ impl PlayerActionChecker {
         player_preflight(&host, &inner.policy, &bound, &mut bridge, false)?;
         Ok(None)
     }
+}
+
+/// Why a control is off when its tool refuses before running: the first failed pre-condition's
+/// words, without the hint that names the GM's input. Only a rule's fixed words reach the player;
+/// a reason filled in from state, one naming an id, and any other failure (an input the player
+/// didn't choose, an unavailable tool) give general words instead, since those can carry what the
+/// player isn't meant to see.
+fn unmet_reason(result: &ToolResult, conditions: &Value) -> String {
+    const GENERAL: &str = "This action's prerequisites are not currently met";
+    let reason = match (result.failure_kind.as_deref(), result.error.as_deref()) {
+        (Some("precondition"), Some(reason)) => without_input_hint(reason),
+        _ => return GENERAL.into(),
+    };
+    let fixed = match conditions {
+        Value::List(items) | Value::Tuple(items) => items.iter().any(|condition| match condition {
+            Value::Dict(map) => map.get("error").map(Value::to_str).is_some_and(|template| {
+                !template.contains(['{', '}']) && without_input_hint(&template) == reason
+            }),
+            _ => false,
+        }),
+        _ => false,
+    };
+    if !fixed || reason.is_empty() || names_an_internal_id(reason) {
+        GENERAL.into()
+    } else {
+        reason.into()
+    }
+}
+
+fn without_input_hint(reason: &str) -> &str {
+    let reason = match reason.rfind(" Check input '") {
+        Some(at) if reason[at..].ends_with("'.") => &reason[..at],
+        _ if reason.starts_with("Check input '") && reason.ends_with("'.") => "",
+        _ => reason,
+    };
+    reason.trim()
+}
+
+/// Whether text carries a snake_case name (`begin_srd_reaction_retreat`), which a player's
+/// reason shouldn't show.
+fn names_an_internal_id(text: &str) -> bool {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .any(|word| word.trim_matches('_').contains('_'))
 }
 
 /// A preview's public value as card JSON. Preflight scalars may be non-finite floats, which
@@ -1184,5 +1289,62 @@ impl PlayerActionPreviewer {
         preview.insert("preview".into(), card.map_or(Json::Null, Json::Object));
         preview.insert("map_preview".into(), map_preview);
         Ok(Some(preview))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    const GENERAL: &str = "This action's prerequisites are not currently met";
+
+    fn rules(errors: &[&str]) -> Value {
+        Value::List(Arc::new(
+            errors
+                .iter()
+                .map(|error| {
+                    let mut map = Dict::new();
+                    map.insert("condition".into(), Value::Str("false".into()));
+                    map.insert("error".into(), Value::Str((*error).into()));
+                    Value::Dict(Arc::new(map))
+                })
+                .collect(),
+        ))
+    }
+
+    fn refused(kind: Option<&str>, error: &str, templates: &[&str]) -> String {
+        let result = ToolResult {
+            success: false,
+            error: Some(error.into()),
+            failure_kind: kind.map(Into::into),
+            ..ToolResult::default()
+        };
+        unmet_reason(&result, &rules(templates))
+    }
+
+    #[test]
+    fn a_rules_fixed_words_reach_the_player_without_the_input_hint() {
+        let stabilize = "Only a dying creature at 0 Hit Points can be stabilized. Check input 'target'.";
+        assert_eq!(
+            refused(Some("precondition"), stabilize, &["Action used.", stabilize]),
+            "Only a dying creature at 0 Hit Points can be stabilized."
+        );
+        assert_eq!(refused(Some("precondition"), "Action used.", &["Action used."]), "Action used.");
+    }
+
+    #[test]
+    fn filled_in_reasons_ids_and_other_failures_give_general_words() {
+        assert_eq!(refused(Some("validation"), "Missing input 'target'.", &[]), GENERAL);
+        assert_eq!(
+            refused(Some("precondition"), "Check input 'target'.", &["Check input 'target'."]),
+            GENERAL
+        );
+        assert_eq!(
+            refused(Some("precondition"), "Grey Wolf is out of reach.", &["{target_name} is out of reach."]),
+            GENERAL
+        );
+        let retreat = "Finish the forced retreat (begin_srd_reaction_retreat) before ending the turn.";
+        assert_eq!(refused(Some("precondition"), retreat, &[retreat]), GENERAL);
     }
 }

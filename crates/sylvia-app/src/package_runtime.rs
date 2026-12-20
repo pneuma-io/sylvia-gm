@@ -11,6 +11,7 @@
 use crate::player_actions::{parse_player_controls, PlayerControls};
 use crate::result_card_admission::{validate_activity_label, validate_result_card_declaration};
 use std::collections::HashSet;
+use std::sync::{Mutex, OnceLock, PoisonError};
 use sylvia_base::yaml::{self, Data, Keys, Options};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::content::{validate_content_shape, ContentShapeError};
@@ -18,7 +19,9 @@ use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
-use sylvia_engine::ruleset::authoring_shape::runtime_authoring_shape_errors;
+use sylvia_engine::ruleset::authoring_shape::{
+    runtime_authoring_shape_errors, runtime_dot_less_writes, runtime_unparsed_expressions,
+};
 use sylvia_engine::ruleset::data_ops::{declared, str_is_alnum};
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
 use sylvia_engine::ruleset::parameter_declarations::{resolve_parameter_declarations_with, ResolveError};
@@ -548,8 +551,53 @@ fn shape_error(message: &str, error: ContentShapeError) -> PackageRuntimeFailure
 
 // ── The whole check ────────────────────────────────────────────────────────────────────────
 
-/// The execution load (`authoring=False`) skips the content schema and the authoring shape checks.
+/// Package runtimes the build validated in full, by the SHA-256 of their bytes. The owner adds
+/// the bundled SRD runtime's hash from its compiled-in pin, which the build's full validation
+/// wrote (`sylvia_owner::preinstall`). An execution parse of bytes with that hash skips the
+/// acceptance checks; an authoring parse, and any other bytes, are checked in full.
+fn validated_runtimes() -> &'static Mutex<HashSet<String>> {
+    static VALIDATED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    VALIDATED.get_or_init(Mutex::default)
+}
+
+/// Trusts the runtime bytes with this SHA-256 (64 lower-case hex digits) as validated in full by
+/// the build ([`validated_runtimes`]). Returns whether it was trusted: anything else is not.
+pub fn trust_validated_runtime_sha256(digest: &str) -> bool {
+    let is_digest =
+        digest.len() == 64 && digest.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+    if is_digest {
+        validated_runtimes().lock().unwrap_or_else(PoisonError::into_inner).insert(digest.to_owned());
+    }
+    is_digest
+}
+
+/// Whether these exact bytes are a runtime the build validated in full, so that an execution
+/// parse of them skips the acceptance checks.
+pub fn validated_in_full(runtime_bytes: &[u8]) -> bool {
+    let validated = || validated_runtimes().lock().unwrap_or_else(PoisonError::into_inner);
+    if validated().is_empty() {
+        return false;
+    }
+    let digest = sylvia_base::hash::sha256_hex(runtime_bytes);
+    validated().contains(&digest)
+}
+
+/// The execution load (`authoring=False`) skips the content schema and the authoring shape checks,
+/// and the acceptance checks too for bytes the build validated in full ([`validated_runtimes`]).
 fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outcome<RuntimeTables> {
+    let accept = authoring || !validated_in_full(runtime_bytes);
+    load_runtime_with(package_id, runtime_bytes, authoring, accept)
+}
+
+/// [`load_runtime`], with `accept` saying whether to run the acceptance checks: the configuration
+/// schema, the executable layer's validation, the trigger links and the static call graph. They
+/// only accept or refuse; none changes what the load returns.
+fn load_runtime_with(
+    package_id: &str,
+    runtime_bytes: &[u8],
+    authoring: bool,
+    accept: bool,
+) -> Outcome<RuntimeTables> {
     if runtime_bytes.len() > PACKAGE_RUNTIME_BYTE_LIMIT {
         return reject("Package runtime exceeds the byte limit");
     }
@@ -609,13 +657,17 @@ fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outc
     if resolved_data.get_str("meta").is_some() {
         return reject("Package runtime repeats manifest-owned identity metadata");
     }
-    match check_ruleset_file(&json_of(&resolved_data)) {
-        Ok(()) => {}
-        Err(ModelRefusal::Invalid) => return reject("Package runtime configuration schema is invalid"),
-        Err(ModelRefusal::CrossReference) => return reject("Package runtime cross-references are invalid"),
-    }
-    if !validate_ruleset_data(&resolved_data)?.is_empty() {
-        return reject("Package runtime executable layer is invalid");
+    if accept {
+        match check_ruleset_file(&json_of(&resolved_data)) {
+            Ok(()) => {}
+            Err(ModelRefusal::Invalid) => return reject("Package runtime configuration schema is invalid"),
+            Err(ModelRefusal::CrossReference) => {
+                return reject("Package runtime cross-references are invalid")
+            }
+        }
+        if !validate_ruleset_data(&resolved_data)?.is_empty() {
+            return reject("Package runtime executable layer is invalid");
+        }
     }
     let runtime = match load_runtime_tables(&resolved) {
         Ok(runtime) => runtime,
@@ -626,9 +678,60 @@ fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outc
         }
         Err(error) => return Err(error.into()),
     };
-    validate_trigger_links(&runtime)?;
-    validate_static_call_graph(&runtime)?;
+    if accept {
+        validate_trigger_links(&runtime)?;
+        validate_static_call_graph(&runtime)?;
+    }
     Ok(runtime)
+}
+
+/// A package runtime's dot-less writes (`runtime_dot_less_writes`) as Ruleset diagnostics.
+/// Admission doesn't refuse them, so a runtime that doesn't read has none here: its admission
+/// reports why.
+pub fn runtime_dot_less_write_diagnostics(package_id: &str, runtime_bytes: &[u8]) -> Vec<RulesetDiagnostic> {
+    let Ok(raw) = load_yaml(runtime_bytes, true) else { return Vec::new() };
+    let Ok(writes) = runtime_dot_less_writes(&raw) else { return Vec::new() };
+    writes
+        .into_iter()
+        .map(|(path, message)| RulesetDiagnostic {
+            code: "runtime_write_field_dot_less".into(),
+            phase: "runtime".into(),
+            message,
+            file: Some(PACKAGE_RUNTIME_PATH.into()),
+            path: Some(path),
+            package_id: Some(package_id.to_owned()),
+            guidance: Some(
+                "Store a working value in a '_' variable, or write a field of an entity or of combat.".into(),
+            ),
+            ..Default::default()
+        })
+        .collect()
+}
+
+/// A package runtime's expressions that don't parse (`runtime_unparsed_expressions`) as
+/// Ruleset diagnostics. Admission doesn't refuse them, so a runtime that doesn't read has none
+/// here: its admission reports why.
+pub fn runtime_unparsed_expression_diagnostics(
+    package_id: &str,
+    runtime_bytes: &[u8],
+) -> Vec<RulesetDiagnostic> {
+    let Ok(raw) = load_yaml(runtime_bytes, true) else { return Vec::new() };
+    let Ok(values) = runtime_unparsed_expressions(&raw) else { return Vec::new() };
+    values
+        .into_iter()
+        .map(|(path, message)| RulesetDiagnostic {
+            code: "runtime_expression_unparsed".into(),
+            phase: "runtime".into(),
+            message,
+            file: Some(PACKAGE_RUNTIME_PATH.into()),
+            path: Some(path),
+            package_id: Some(package_id.to_owned()),
+            guidance: Some(
+                "Correct the expression, or write literal text as a quoted string ('text').".into(),
+            ),
+            ..Default::default()
+        })
+        .collect()
 }
 
 pub fn validate_package_runtime(
@@ -736,35 +839,63 @@ pub(crate) fn parse_runtime(
 /// second one. When that parse failed or panicked, nothing was kept, so the waiter parses for
 /// itself and gets the result it would have had without the wait.
 ///
-/// A read never waits for a background warm-up parse ([`warm_execution_parse`]): that parse runs
-/// at idle priority, and on a busy machine a read waiting for it would wait far longer than its
-/// own parse takes. When two parses of one key both finish, the first one kept stays.
+/// A background warm-up parse ([`warm_execution_parse`]) runs at idle priority. A read that
+/// needs the bytes it is parsing raises it back to normal priority and then waits for it like any
+/// parse in flight: the rest of that parse takes at most as long as a whole parse of the read's
+/// own, and two parses of one runtime would compete for the CPU. A warm-up that can't be raised (an
+/// ordinary user on Linux can't undo a nice value) is never waited for: on a busy machine the
+/// read could wait far longer than its own parse takes, so it parses for itself. When two parses
+/// of one key both finish, the first one kept stays.
 fn cached_parse(
     package_id: &str,
     runtime_bytes: &(impl RuntimeBytes + ?Sized),
     authoring: bool,
 ) -> Outcome<std::sync::Arc<RuntimeTables>> {
-    cached_parse_with(package_id, runtime_bytes, authoring, false, || {
+    cached_parse_with(package_id, runtime_bytes, authoring, None, || {
         load_runtime(package_id, runtime_bytes.runtime_bytes(), authoring)
     })
 }
 
-/// [`cached_parse`] for a read (`background` false) or a warm-up (`background` true), with the
-/// parse a miss runs, which tests replace to hold a parse in flight.
+/// The priority of a background warm-up's thread, which a read that needs its parse raises.
+pub trait WarmupPriority: Send + Sync {
+    /// Raise the warm-up thread back to its normal priority, from another thread. Returns whether
+    /// it is there now.
+    fn raise(&self) -> bool;
+
+    /// Put the warm-up thread at idle priority again, from the warm-up thread itself.
+    fn lower(&self);
+}
+
+/// [`cached_parse`] for a read (`warmup` `None`) or a background warm-up (`warmup` its thread's
+/// priority, when it can be changed, or `Some(None)`), with the parse a miss runs, which tests
+/// replace to hold a parse in flight.
 fn cached_parse_with(
     package_id: &str,
     runtime_bytes: &(impl RuntimeBytes + ?Sized),
     authoring: bool,
-    background: bool,
+    warmup: Option<Option<std::sync::Arc<dyn WarmupPriority>>>,
     load: impl FnOnce() -> Outcome<RuntimeTables>,
 ) -> Outcome<std::sync::Arc<RuntimeTables>> {
-    use std::sync::{Arc, PoisonError};
+    use std::sync::Arc;
+    let background = warmup.is_some();
+    let raise = warmup.flatten();
     let (flights, finished) = in_flight();
     let id = loop {
         if let Some(runtime) = kept_parse(package_id, runtime_bytes, authoring) {
             return Ok(runtime);
         }
-        let parsing = flights.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut parsing = flights.lock().unwrap_or_else(PoisonError::into_inner);
+        if !background {
+            // Raised under the lock, so the warm-up's thread is still inside this parse.
+            for flight in parsing.iter_mut() {
+                if flight.background
+                    && flight.covers(package_id, runtime_bytes, authoring)
+                    && flight.raise.take().is_some_and(|priority| priority.raise())
+                {
+                    flight.background = false;
+                }
+            }
+        }
         let awaited = |flight: &Flight| {
             (background || !flight.background) && flight.covers(package_id, runtime_bytes, authoring)
         };
@@ -777,7 +908,6 @@ fn cached_parse_with(
         if let Some(runtime) = kept_parse(package_id, runtime_bytes, authoring) {
             return Ok(runtime);
         }
-        let mut parsing = parsing;
         let id = FLIGHT_IDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         parsing.push(Flight {
             id,
@@ -788,6 +918,7 @@ fn cached_parse_with(
                 .unwrap_or_else(|| Arc::new(runtime_bytes.runtime_bytes().to_vec())),
             authoring,
             background,
+            raise: raise.clone(),
         });
         break id;
     };
@@ -864,13 +995,15 @@ fn kept_in(
 }
 
 /// A parse in progress: whose bytes, whether it is the authoring parse, and whether it is a
-/// background warm-up, which only another warm-up waits for.
+/// background warm-up at idle priority, which only another warm-up waits for, with what raises
+/// it until a read has tried.
 struct Flight {
     id: u64,
     package_id: String,
     bytes: std::sync::Arc<Vec<u8>>,
     authoring: bool,
     background: bool,
+    raise: Option<std::sync::Arc<dyn WarmupPriority>>,
 }
 
 impl Flight {
@@ -925,11 +1058,16 @@ impl Drop for FlightDone {
 }
 
 /// Warm the execution parse of one package runtime into the process-wide cache, so the first
-/// read that needs it finds it parsed. No read waits for it (see `cached_parse`). The result is
-/// dropped: a runtime that fails to parse fails again, with the same error, for the read that
-/// needs it.
-pub fn warm_execution_parse(package_id: &str, runtime_bytes: &std::sync::Arc<Vec<u8>>) {
-    let _ = cached_parse_with(package_id, runtime_bytes, false, true, || {
+/// read that needs it finds it parsed. A read that needs it meanwhile raises the warm-up thread
+/// through `priority` and waits for it; without `priority`, or when the raise fails, no read
+/// waits for it (see `cached_parse`). The result is dropped: a runtime that fails to parse fails
+/// again, with the same error, for the read that needs it.
+pub fn warm_execution_parse(
+    package_id: &str,
+    runtime_bytes: &std::sync::Arc<Vec<u8>>,
+    priority: Option<&std::sync::Arc<dyn WarmupPriority>>,
+) {
+    let _ = cached_parse_with(package_id, runtime_bytes, false, Some(priority.cloned()), || {
         load_runtime(package_id, runtime_bytes, false)
     });
 }
@@ -1164,6 +1302,148 @@ pub use crate::package_mechanic::{
 };
 
 #[cfg(test)]
+mod trust_tests {
+    use super::*;
+    use crate::bundled_packages::{BundledPackages, BundledSources};
+
+    const SRD: &str = "sylvia.srd-lite.bg3";
+
+    /// The bundled SRD's runtime, as the bundled archive holds it.
+    fn bundled_srd_runtime() -> Vec<u8> {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+        let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+        let archive = bundled.bundled_srd_archive().unwrap();
+        let admitted = sylvia_domain::package_archive::admit_package_archive(&archive).unwrap();
+        let index = admitted.manifests.iter().position(|manifest| manifest.package_id == SRD).unwrap();
+        let runtime = admitted
+            .files
+            .iter()
+            .find(|file| file.manifest == index && file.file.path() == PACKAGE_RUNTIME_PATH)
+            .unwrap();
+        admitted.read_file(runtime).unwrap()
+    }
+
+    /// `bytes` with one byte changed: the last letter of the first static call to `tool`, so the
+    /// call names a tool that doesn't exist.
+    fn one_byte_edit(bytes: &[u8], tool: &str) -> Vec<u8> {
+        let call = format!("call: {tool}\n").into_bytes();
+        let at = bytes
+            .windows(call.len())
+            .position(|window| window == call.as_slice())
+            .expect("the call is there");
+        let mut edited = bytes.to_vec();
+        let last = at + call.len() - 2;
+        edited[last] = if edited[last] == b'z' { b'y' } else { b'z' };
+        edited
+    }
+
+    /// The static call graph: each tool's and procedure's call targets, sorted.
+    fn call_graph(runtime: &RuntimeTables) -> Vec<(Data, Vec<String>)> {
+        let mut graph = Vec::new();
+        for (name, tool) in &runtime.tools {
+            let mut targets = all_names(call_names, &tool.effects).unwrap();
+            targets.sort();
+            graph.push((name.clone(), targets));
+        }
+        for (name, procedure) in &runtime.procedures {
+            let mut targets = all_names(call_names, &procedure.steps).unwrap();
+            targets.sort();
+            graph.push((name.clone(), targets));
+        }
+        graph
+    }
+
+    fn refusal(outcome: Outcome<RuntimeTables>) -> String {
+        match outcome {
+            Err(PackageRuntimeFailure::Rejected(error)) => error.message,
+            Err(other) => panic!("another failure: {other:?}"),
+            Ok(_) => panic!("accepted"),
+        }
+    }
+
+    /// A one-tool runtime for `package_id` whose tool calls `bow`, a tool it doesn't have.
+    fn calls_a_missing_tool(package_id: &str) -> Vec<u8> {
+        format!(
+            "sylvia_gm_runtime:
+  format: 1
+  state_namespace: {package_id}
+tools:
+  wave:
+    description: Wave.
+    parameters: []
+    effects:
+    - call: bow
+"
+        )
+        .into_bytes()
+    }
+
+    /// The four acceptance checks only accept or refuse: the bundled runtime loads to the same
+    /// tables and call graph with them and without them, and through the trust.
+    #[test]
+    fn the_bundled_runtime_loads_the_same_trusted_and_in_full() {
+        let bytes = bundled_srd_runtime();
+        let full = load_runtime_with(SRD, &bytes, false, true).expect("the bundled runtime is valid");
+        let unchecked = load_runtime_with(SRD, &bytes, false, false).unwrap();
+        assert!(unchecked == full, "the checks changed the tables");
+        assert_eq!(call_graph(&unchecked), call_graph(&full));
+        assert!(!call_graph(&full).iter().all(|(_, targets)| targets.is_empty()), "no static calls");
+        assert!(trust_validated_runtime_sha256(&sylvia_base::hash::sha256_hex(&bytes)));
+        assert!(validated_in_full(&bytes));
+        let trusted = load_runtime(SRD, &bytes, false).unwrap();
+        assert!(trusted == full, "the trusted load differs");
+        assert_eq!(call_graph(&trusted), call_graph(&full));
+    }
+
+    /// The trust covers the exact bytes: a one-byte edit of the trusted runtime, at the same
+    /// version and length, is checked in full and refused.
+    #[test]
+    fn a_one_byte_edit_of_the_trusted_runtime_is_checked_in_full() {
+        let bytes = bundled_srd_runtime();
+        assert!(trust_validated_runtime_sha256(&sylvia_base::hash::sha256_hex(&bytes)));
+        let edited = one_byte_edit(&bytes, "qualify_srd_lite_shared_movement_body");
+        assert_eq!(edited.len(), bytes.len());
+        assert!(!validated_in_full(&edited));
+        // The edit loads when the checks are skipped, so the refusal is theirs.
+        assert!(load_runtime_with(SRD, &edited, false, false).is_ok());
+        let refused = refusal(load_runtime(SRD, &edited, false));
+        assert!(refused.starts_with("Package runtime"), "{refused}");
+        assert_eq!(refusal(load_runtime(SRD, &edited, true)), refused);
+    }
+
+    /// An authoring load is checked in full even of trusted bytes.
+    #[test]
+    fn an_authoring_load_of_trusted_bytes_is_checked_in_full() {
+        // Trusts a runtime that fails the checks, as a wrong trust would.
+        let edited = one_byte_edit(&bundled_srd_runtime(), "qualify_srd_tsunami_swim_segment");
+        assert!(trust_validated_runtime_sha256(&sylvia_base::hash::sha256_hex(&edited)));
+        assert!(
+            load_runtime(SRD, &edited, false).is_ok(),
+            "an execution load of trusted bytes skips the checks"
+        );
+        let refused = refusal(load_runtime(SRD, &edited, true));
+        assert!(refused.starts_with("Package runtime"), "{refused}");
+    }
+
+    /// Another package's runtime is checked in full while the bundled SRD's is trusted, and the
+    /// SRD's trusted bytes don't load as another package's.
+    #[test]
+    fn another_package_is_checked_in_full() {
+        assert!(trust_validated_runtime_sha256(&sylvia_base::hash::sha256_hex(bundled_srd_runtime())));
+        let package = "test.trust.other";
+        let bytes = calls_a_missing_tool(package);
+        assert!(!validated_in_full(&bytes));
+        assert!(load_runtime_with(package, &bytes, false, false).is_ok());
+        let refused = refusal(load_runtime(package, &bytes, false));
+        assert!(refused.starts_with("Package runtime"), "{refused}");
+        assert_eq!(
+            refusal(load_runtime("test.trust.other", &bundled_srd_runtime(), false)),
+            "Package runtime contract does not match its manifest"
+        );
+    }
+}
+
+#[cfg(test)]
 mod parse_cache_tests {
     use super::*;
     use std::sync::Arc;
@@ -1340,12 +1620,12 @@ procedures:
         release: std::sync::mpsc::Receiver<()>,
         finish: fn(&'static str, &[u8]) -> Outcome<RuntimeTables>,
     ) -> (std::thread::JoinHandle<Outcome<Arc<RuntimeTables>>>, std::sync::mpsc::Receiver<()>) {
-        held_parse_as(false, package, bytes, release, finish)
+        held_parse_as(None, package, bytes, release, finish)
     }
 
-    /// [`held_parse`] as a read (`background` false) or a background warm-up.
+    /// [`held_parse`] as a read (`warmup` `None`) or a background warm-up.
     fn held_parse_as(
-        background: bool,
+        warmup: Option<Option<Arc<dyn WarmupPriority>>>,
         package: &'static str,
         bytes: Arc<Vec<u8>>,
         release: std::sync::mpsc::Receiver<()>,
@@ -1353,7 +1633,7 @@ procedures:
     ) -> (std::thread::JoinHandle<Outcome<Arc<RuntimeTables>>>, std::sync::mpsc::Receiver<()>) {
         let (began, began_signal) = std::sync::mpsc::channel();
         let thread = std::thread::spawn(move || {
-            cached_parse_with(package, &bytes, false, background, || {
+            cached_parse_with(package, &bytes, false, warmup, || {
                 began.send(()).unwrap();
                 release.recv().unwrap();
                 finish(package, &bytes[..])
@@ -1454,15 +1734,85 @@ procedures:
         ));
     }
 
+    /// A warm-up thread's priority that counts the raises and answers as `raised` says.
+    struct CountedPriority {
+        raises: std::sync::atomic::AtomicUsize,
+        raised: bool,
+    }
+
+    impl WarmupPriority for CountedPriority {
+        fn raise(&self) -> bool {
+            self.raises.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.raised
+        }
+
+        fn lower(&self) {}
+    }
+
+    fn counted(raised: bool) -> Arc<CountedPriority> {
+        Arc::new(CountedPriority { raises: std::sync::atomic::AtomicUsize::new(0), raised })
+    }
+
+    fn raises(priority: &CountedPriority) -> usize {
+        priority.raises.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
     #[test]
-    fn a_read_never_waits_for_a_background_warm_up() {
+    fn a_read_raises_a_warm_up_of_its_runtime_and_waits_for_it() {
+        let package = "test.cache.flight.raised";
+        let bytes = Arc::new(runtime(package, "Wave once raised."));
+        let priority = counted(true);
+        let warmup: Arc<dyn WarmupPriority> = priority.clone();
+        let (release, released) = std::sync::mpsc::channel();
+        let (warming, began) =
+            held_parse_as(Some(Some(warmup)), package, Arc::clone(&bytes), released, |package, bytes| {
+                load_runtime(package, bytes, false)
+            });
+        began.recv_timeout(NEVER).unwrap();
+        let first = waiting_parse(package, bytes.to_vec());
+        assert!(first.recv_timeout(A_MOMENT).is_err());
+        assert_eq!(raises(&priority), 1);
+        // A second read waits for the same raised parse and raises nothing more.
+        let second = waiting_parse(package, bytes.to_vec());
+        assert!(second.recv_timeout(A_MOMENT).is_err());
+        assert_eq!(raises(&priority), 1);
+        release.send(()).unwrap();
+        let warmed = warming.join().unwrap().unwrap();
+        assert!(Arc::ptr_eq(&warmed, &first.recv_timeout(NEVER).unwrap().unwrap()));
+        assert!(Arc::ptr_eq(&warmed, &second.recv_timeout(NEVER).unwrap().unwrap()));
+    }
+
+    #[test]
+    fn a_read_whose_raise_fails_parses_for_itself() {
+        let package = "test.cache.flight.unraised";
+        let bytes = Arc::new(runtime(package, "Wave left low."));
+        let priority = counted(false);
+        let warmup: Arc<dyn WarmupPriority> = priority.clone();
+        let (release, released) = std::sync::mpsc::channel();
+        let (warming, began) =
+            held_parse_as(Some(Some(warmup)), package, Arc::clone(&bytes), released, |package, bytes| {
+                load_runtime(package, bytes, false)
+            });
+        began.recv_timeout(NEVER).unwrap();
+        let read = waiting_parse(package, bytes.to_vec()).recv_timeout(NEVER).unwrap().unwrap();
+        assert_eq!(raises(&priority), 1);
+        // The next read finds the first read's parse kept, and tries no raise.
+        assert!(Arc::ptr_eq(&read, &parse_runtime(package, &bytes[..]).unwrap()));
+        assert_eq!(raises(&priority), 1);
+        release.send(()).unwrap();
+        assert!(Arc::ptr_eq(&read, &warming.join().unwrap().unwrap()));
+    }
+
+    #[test]
+    fn a_read_never_waits_for_a_warm_up_it_cannot_raise() {
         // The warm-up runs at idle priority: a read waiting for it could wait far longer than
-        // its own parse. The read parses for itself, and the warm-up, finishing later, keeps it.
+        // its own parse takes. The read parses for itself, and the warm-up, finishing later,
+        // keeps it.
         let package = "test.cache.flight.background";
         let bytes = Arc::new(runtime(package, "Wave in the background."));
         let (release, released) = std::sync::mpsc::channel();
         let (warming, began) =
-            held_parse_as(true, package, Arc::clone(&bytes), released, |package, bytes| {
+            held_parse_as(Some(None), package, Arc::clone(&bytes), released, |package, bytes| {
                 load_runtime(package, bytes, false)
             });
         began.recv_timeout(NEVER).unwrap();
@@ -1483,7 +1833,7 @@ procedures:
         let (done, warmed) = std::sync::mpsc::channel();
         let warm_bytes = Arc::clone(&bytes);
         std::thread::spawn(move || {
-            warm_execution_parse(package, &warm_bytes);
+            warm_execution_parse(package, &warm_bytes, None);
             done.send(()).unwrap();
         });
         assert!(warmed.recv_timeout(A_MOMENT).is_err());

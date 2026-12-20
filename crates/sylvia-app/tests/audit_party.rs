@@ -84,7 +84,7 @@ fn audit_party_cases_match_python() {
     let archives = selection_owner::archives(&bundled, &root, vectors["riichi"].as_str().unwrap());
     let work = fresh_work("audit-party");
     let storage = work.join("storage");
-    selection_owner::storage(&bundled, &root, &storage, &archives["cart"]);
+    selection_owner::storage(&bundled, &root.join(SHIPPED_0_4_1), &storage, &archives["cart"]);
     let names: Vec<String> = ["cart", "debt", "retained", "current", "riichi"].map(str::to_owned).to_vec();
 
     for item in vectors["saves"].as_array().unwrap() {

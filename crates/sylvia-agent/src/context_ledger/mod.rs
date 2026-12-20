@@ -22,6 +22,45 @@ use sylvia_provider::model_facts::claude_model_facts;
 
 use crate::tool_loader::CALLABLE_LABEL;
 
+#[cfg(feature = "replay-041")]
+static SHAPE_041: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Comparison tests only (`docs/rust-port/differences.md` D52): build 0.4.1's request shape,
+/// which gave the GM each mechanic result with its `spatial_evidence`, the acting creature's
+/// state twice in a decision request and the callable-tools record whole each time it changed,
+/// and dropped the words a reply wrote beside mechanics calls from its copy (D53), so a replay of
+/// 0.4.1's recordings still compares its requests byte for byte. Every test of a
+/// binary that calls it gets that shape.
+#[cfg(feature = "replay-041")]
+pub fn use_041_request_shape() {
+    SHAPE_041.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether Sylvia's copy of a reply keeps the words beside its mechanics calls (D53): always,
+/// outside the comparison tests that ask for 0.4.1's shape.
+pub(crate) fn keeps_words_beside_calls() -> bool {
+    sends_once()
+}
+
+/// Whether a DM listing offers `narrate`, speech in a beat (D53): always, outside the
+/// comparison tests that ask for 0.4.1's shape, whose listings had no such tool.
+pub(crate) fn offers_narrate() -> bool {
+    sends_once()
+}
+
+/// Whether the request sends each part once: always, outside the comparison tests that
+/// ask for 0.4.1's shape.
+pub(crate) fn sends_once() -> bool {
+    #[cfg(feature = "replay-041")]
+    {
+        !SHAPE_041.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    #[cfg(not(feature = "replay-041"))]
+    {
+        true
+    }
+}
+
 pub use crate::provider_session::tagged::{
     Tagged, ACTIVE_RECORDS_KEY, HOST_RECORD_KEY, LEDGER_ENTRY_KEY, LEDGER_KEY, STABLE_KEY,
 };
@@ -34,7 +73,9 @@ pub const JOURNAL_KIND: &str = "gm_wire_journal";
 pub const JOURNAL_VERSION: i64 = 1;
 /// Claude Code's own context records, saved per request.
 pub const NATIVE_KIND: &str = "gm_native_records";
-const NATIVE_VERSION: i64 = 1;
+/// Version 2: records of Claude Code on Sylvia's loader. Earlier records (Claude Code's own tool
+/// search, direct mechanic calls) are not replayed, so a reopened session starts a new generation.
+const NATIVE_VERSION: i64 = 2;
 const NATIVE_STATUSES: [&str; 2] = ["collected", "unknown"];
 /// The canonical-message tags, which never reach a provider.
 const MARKER_KEYS: [&str; 5] =
@@ -73,6 +114,7 @@ const WITHDRAWN_LABELS: [&str; 2] = ["SYLVIA_PLAYER_CONTROL_RESULTS", "SYLVIA_GM
 const IDENTITY_PREFIXES: [&str; 4] = ["user:", "talk:", "narration:", "steering:"];
 const NARRATION_FACTS_LABEL: &str = "SYLVIA_GM_EXACT_NARRATION_FACTS";
 const TRANSITION_LABEL: &str = "SYLVIA_GM_AUTOMATIC_ENGINE_TRANSITION_RESULT";
+const DECISION_LABEL: &str = "SYLVIA_GM_DECISION_REQUEST";
 /// Put in front of player text that itself begins like a host seal.
 const PLAYER_TEXT_MARKER: &str = "(player text) ";
 
@@ -128,8 +170,6 @@ impl ToolList {
 pub enum Deferral {
     /// The provider's own deferred tools and appended tool changes.
     Native,
-    /// The provider searches for and loads deferred tools itself.
-    Provider,
     /// Sylvia's loader ([`crate::tool_loader`]).
     Loader,
 }
@@ -138,22 +178,15 @@ impl Deferral {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Native => "native",
-            Self::Provider => "provider",
             Self::Loader => "loader",
         }
     }
-
-    /// Whether the provider is declared deferred tools, rather than the loader's surface.
-    const fn by_provider(self) -> bool {
-        matches!(self, Self::Native | Self::Provider)
-    }
 }
 
-/// The deferral the route's provider does itself, if the wire model supports it there. The Claude
-/// API defers on models with `tool_changes`; Claude Code's tool search on every model.
+/// The deferral the route's provider does itself, if the wire model supports it there: the Claude
+/// API on models with `tool_changes`. Every other route, Claude Code included, uses the loader.
 fn route_deferral(route: &str, model_id: &str) -> Option<Deferral> {
     match route {
-        "claude_code" => Some(Deferral::Provider),
         ANTHROPIC_API_ROUTE if claude_model_facts(model_id).tool_changes => Some(Deferral::Native),
         _ => None,
     }

@@ -5,7 +5,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
-license-file = "../../LICENSE"
+license = "AGPL-3.0-only"
 publish.workspace = true
 
 [features]
@@ -90,6 +90,22 @@ harness = false
 # before a test harness reads its arguments.
 [[test]]
 name = "chatgpt_provider_vectors"
+harness = false
+
+# A fresh ChatGPT runtime retried under the one policy. It is also the scripted app-server
+# its cases run against, which must answer before a test harness reads its arguments.
+[[test]]
+name = "chatgpt_retry"
+harness = false
+
+# ClaudeProvider retrying Claude Code's connection failures; also its scripted Claude Code.
+[[test]]
+name = "claude_retry"
+harness = false
+
+# ClaudeProvider taking every admitted call of one reply; also the stand-in Claude Code.
+[[test]]
+name = "claude_reply_calls"
 harness = false
 
 # The Python test audit's ChatGPTProvider cases; also their scripted app-server.

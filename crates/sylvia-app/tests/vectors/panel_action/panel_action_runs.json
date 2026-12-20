@@ -6602,7 +6602,7 @@
         },
         {
          "available": false,
-         "reason": "This action's prerequisites are not currently met"
+         "reason": "Private mechanic detail"
         }
        ]
       }
@@ -6634,7 +6634,7 @@
      "outcome": {
       "error": "CommandRejected",
       "code": "player_action_unavailable",
-      "message": "This action's prerequisites are not currently met"
+      "message": "Private mechanic detail"
      }
     }
    ]

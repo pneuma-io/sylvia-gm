@@ -18,7 +18,7 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::player_actions::{control_kind, player_control_origin, ControlKind, PLAYER_ACTION_ORIGIN};
 use sylvia_domain::session::ContentKind;
-use sylvia_domain::session::{SessionContext, SessionMessageKind};
+use sylvia_domain::session::{SessionContext, SessionMessage, SessionMessageKind, SessionRecord};
 use sylvia_domain::value_ops::py_type_name;
 use sylvia_store::{AuthorityStore, StoreError, StoreResult};
 
@@ -308,6 +308,22 @@ pub trait SequenceOwner: Sync {
 
     fn session_context<'a>(&'a self, session_id: &'a str) -> SequenceFuture<'a, SessionContext>;
 
+    /// The session and its latest saved queue (with this `sequence_id`, when one is given). By
+    /// default a backwards scan of [`Self::session_context`]'s messages; an owner with a read of
+    /// just that message overrides it.
+    fn latest_action_sequence<'a>(
+        &'a self,
+        session_id: &'a str,
+        sequence_id: Option<&'a str>,
+    ) -> SequenceFuture<'a, (SessionRecord, Option<SessionMessage>)> {
+        Box::pin(async move {
+            let context = self.session_context(session_id).await?;
+            let queue =
+                context.messages.iter().rev().find(|message| is_saved_queue(message, sequence_id)).cloned();
+            Ok((context.session, queue))
+        })
+    }
+
     fn append_session_message<'a>(
         &'a self,
         session_id: &'a str,
@@ -549,15 +565,28 @@ async fn context<O: SequenceOwner>(
     } else {
         owner.session_context(session_id).await?
     };
-    if context.session.role() != WriterRole::Dm || context.session.campaign_id().is_none() {
+    check_session(&context.session, campaign_id)?;
+    Ok(context)
+}
+
+/// Refused unless the session is a campaign GM session (of this campaign, when one is given).
+fn check_session(session: &SessionRecord, campaign_id: Option<&Json>) -> SequenceResult<()> {
+    if session.role() != WriterRole::Dm || session.campaign_id().is_none() {
         return Err(reject("Action sequence requires a campaign GM session"));
     }
     if let Some(campaign_id) = campaign_id {
-        if Some(campaign_id) != context.session.campaign_id().map(Json::from).as_ref() {
+        if Some(campaign_id) != session.campaign_id().map(Json::from).as_ref() {
             return Err(reject("Action sequence belongs to another campaign"));
         }
     }
-    Ok(context)
+    Ok(())
+}
+
+/// Whether the message saves a version of a queue (of this `sequence_id`, when one is given).
+fn is_saved_queue(message: &SessionMessage, sequence_id: Option<&str>) -> bool {
+    message.kind() == SessionMessageKind::Evidence
+        && message.content_kind() == Some(ContentKind::ActionSequence)
+        && sequence_id.is_none_or(|id| message.content().get("sequence_id") == Some(&Json::from(id)))
 }
 
 /// The latest saved version of the queue.
@@ -566,17 +595,9 @@ async fn load<O: SequenceOwner>(
     session_id: &str,
     sequence_id: Option<&str>,
 ) -> SequenceResult<Option<JsonMap>> {
-    let context = context(owner, session_id, None, false).await?;
-    for message in context.messages.iter().rev() {
-        let content = message.content();
-        if message.kind() == SessionMessageKind::Evidence
-            && message.content_kind() == Some(ContentKind::ActionSequence)
-            && sequence_id.is_none_or(|id| content.get("sequence_id") == Some(&Json::from(id)))
-        {
-            return Ok(Some(content.clone()));
-        }
-    }
-    Ok(None)
+    let (session, queue) = owner.latest_action_sequence(session_id, sequence_id).await?;
+    check_session(&session, None)?;
+    Ok(queue.map(|message| message.content().clone()))
 }
 
 /// The SHA-256 of the ordered intentions the player confirms.

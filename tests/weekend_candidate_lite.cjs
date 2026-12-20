@@ -111,7 +111,11 @@ test('actual Lite panels, Settings, separate drafts and reopen at desktop and ph
         throw error;
       } finally {
         await context.route('**/*', route => route.abort());
-        await page.unrouteAll({ behavior: 'wait' });
+        // A request the page still has in flight here (a panel read, a portrait image) cannot be
+        // answered once its route is gone. Playwright's ignoreErrors drops only the errors of those
+        // unfinished handlers; any error while the test runs still fails it, and waiting on them can
+        // block for good.
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
         await context.close();
       }
     }

@@ -26,10 +26,17 @@
   const { refreshBuilderChats, refreshCampaignIndex, renderBuilderChatRail, renderHome, updateCampaignSetupControl } =
     window.SylviaCampaignIndex;
   const { publishPanelWorkspace } = window.SylviaGamePanels;
-  const { sequenceLanes } = window.SylviaActionQueue;
-  const { narrationNoticeKey, narrationNotices, renderBuilderSession, renderPlayerProjection } =
-    window.SylviaSessionRender;
+  const { refreshQueuePresentation, sequenceLanes } = window.SylviaActionQueue;
+  const {
+    narrationNoticeKey,
+    narrationNotices,
+    renderBuilderSession,
+    renderChangedPlayerProjection,
+    renderPlayerProjection,
+    tickActivityTime,
+  } = window.SylviaSessionRender;
   const { refreshSessionInputAdmission } = window.SylviaCampaignActions;
+  const { followStoryLatest } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
   // ---- End of imports ----
@@ -95,9 +102,15 @@
     return blocks
       .map((block) => {
         if (block.kind === 'npc_dialogue') {
+          const label = block.speaker_label || 'Unknown speaker';
+          // An empty slot for the speaker's portrait, named by the label the box shows and, for a
+          // known speaker, the speaker's id. Portraits fill it; nothing here goes to the model.
+          const speakerId =
+            typeof block.speaker_id === 'string' ? ` data-speaker-id="${escapeHtml(block.speaker_id)}"` : '';
           return (
             `<section class="response-block npc-dialogue" aria-label="NPC dialogue">` +
-            `<div class="response-label">${escapeHtml(block.speaker_label || 'Unknown speaker')}</div>` +
+            `<span class="speaker-portrait" data-speaker-name="${escapeHtml(label)}"${speakerId} aria-hidden="true"></span>` +
+            `<div class="response-label">${escapeHtml(label)}</div>` +
             `<div class="story-text">${renderNarrationMarkdown(block.text || '')}</div></section>`
           );
         }
@@ -105,7 +118,7 @@
           return (
             `<section class="response-block ooc-message" aria-label="Out of character">` +
             `<div class="response-label">OOC · Sylvia</div>` +
-            `<div class="story-text">${escapeHtml(block.text || '')}</div></section>`
+            `<div class="story-text">${renderNarrationMarkdown(block.text || '')}</div></section>`
           );
         }
         return `<div class="response-block story-text">${renderNarrationMarkdown(block.text || '')}</div>`;
@@ -200,7 +213,7 @@
   /**
    * @param {string} text
    * @param {{ builderStart?: boolean, builderSessionId?: string | null, playerAction?: PlayerAction | null,
-   *   campaignEndingChoice?: unknown, builderQuestionAnswers?: unknown, discardInterruption?: boolean,
+   *   campaignEndingChoice?: unknown, levelUpChoice?: unknown, builderQuestionAnswers?: unknown, discardInterruption?: boolean,
    *   queued?: QueuedSend | null }} [options]
    */
   async function submitInput(
@@ -210,12 +223,15 @@
       builderSessionId = null,
       playerAction = null,
       campaignEndingChoice = null,
+      levelUpChoice = null,
       builderQuestionAnswers = null,
       discardInterruption = false,
       queued = null,
     } = {},
   ) {
     if (builderSessionId && !builderStart) return;
+    // The app writes the turn for a choice made on an app card: an ending, or a level-up.
+    const appChoice = campaignEndingChoice || levelUpChoice;
     // A queued message goes to the session it was written in, whichever chat is open now.
     const sessionId = queued?.sessionId || playerAction?.sessionId || builderSessionId || state.activeSessionId;
     if (state.deletingBuilderChats.has(sessionId)) return;
@@ -226,11 +242,10 @@
     const compact = text.trim() === '/compact' && !playerAction && !builderStart && !queued;
     const oocText = queued
       ? queued.oocText
-      : !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm'
+      : !compact && !playerAction && !appChoice && sessionRole === 'dm'
         ? $('ooc-input').value
         : '';
-    if ((!playerAction && !builderStart && !campaignEndingChoice && !text.trim() && !oocText.trim()) || !sessionId)
-      return;
+    if ((!playerAction && !builderStart && !appChoice && !text.trim() && !oocText.trim()) || !sessionId) return;
     if (!state.bridge || !state.bridge.submit_session_input) {
       setInlineStatus('Model session configuration required');
       return;
@@ -278,7 +293,7 @@
     }
     // Plain input may leave an interrupted turn behind it once the player chooses to, and waits
     // its turn while the Game Master works or queued actions save (sent when they end).
-    const plainDmInput = sessionRole === 'dm' && !compact && !playerAction && !campaignEndingChoice;
+    const plainDmInput = sessionRole === 'dm' && !compact && !playerAction && !appChoice;
     if (plainDmInput && (activityIsWorking(activity) || queueLane?.pending)) {
       queueSend(activity, text, oocText, Boolean(queueLane?.pending) && !activityIsWorking(activity));
       return;
@@ -299,15 +314,17 @@
       sessionRole !== 'builder' &&
       (!campaign ||
         !campaign.turn_id ||
-        (activity.retryBasis &&
-          ((!activity.retryBasis.can_redirect && !discarding) || playerAction || campaignEndingChoice)))
+        (activity.retryBasis && ((!activity.retryBasis.can_redirect && !discarding) || playerAction || appChoice)))
     ) {
       if (activity.retryBasis && plainDmInput && campaign?.turn_id) {
         // Ask on the interrupted turn's card: Retry it, or discard it and send this message.
         activity.interruptChoice = { kind: 'held', text };
         selectedStatus(activity, 'Retry the interrupted turn, or discard it and send your message.');
-        if (selectedActivityMatches(activity))
+        if (selectedActivityMatches(activity)) {
           await renderPlayerProjection(campaignId, sessionId, { loadPanels: false });
+          // The panels' reason names the held message: repaint them from what is loaded.
+          if (selectedActivityMatches(activity)) refreshQueuePresentation();
+        }
         return;
       }
       selectedStatus(activity, activity.retryBasis ? 'Retry or resolve the interrupted turn first' : 'No active turn');
@@ -326,21 +343,15 @@
       player_action_id: playerAction?.actionId || null,
       automatic_response: Boolean(playerAction?.automatic),
       campaign_ending_choice: campaignEndingChoice,
+      ...(levelUpChoice ? { level_up_choice: levelUpChoice } : {}),
       ...(builderQuestionAnswers ? { builder_question_answers: builderQuestionAnswers } : {}),
       redirect_interruption_id:
-        !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm'
+        !compact && !playerAction && !appChoice && sessionRole === 'dm'
           ? activity.retryBasis?.interruption_id || null
           : null,
       discard_interruption: discarding,
     };
-    if (
-      !queued &&
-      !playerAction &&
-      !builderStart &&
-      !campaignEndingChoice &&
-      !compact &&
-      state.activeSessionId === sessionId
-    ) {
+    if (!queued && !playerAction && !builderStart && !appChoice && !compact && state.activeSessionId === sessionId) {
       currentDictation()?.cancel('', { announce: false });
     }
     if (state.activeSessionId === sessionId) {
@@ -352,9 +363,12 @@
     activity.ownerId = compact || sessionRole === 'builder' ? sessionId : campaignId;
     // A queued message already left the message box, which may hold the player's next one.
     activity.pendingInput =
-      queued || playerAction || compact || campaignEndingChoice || builderQuestionAnswers
+      queued || playerAction || compact || appChoice || builderQuestionAnswers
         ? null
         : { sessionId, messageId: command.message_id, text, oocText };
+    // The player's own Send, choice or Execute in this window shows the newest story; a queued
+    // message sent later, or an automatic reply, leaves a reader where they are.
+    if (state.activeSessionId === sessionId && !queued && !playerAction?.automatic) followStoryLatest();
     refreshActivityControls(activity);
     selectedStatus(activity, compact ? 'Compacting context · saved conversation is kept' : 'Streaming…');
     renderActivityIndexes();
@@ -366,7 +380,7 @@
       const result = await submission;
       if (!currentActivity(activity)) return;
       clearAcceptedInput(activity);
-      if (!playerAction && !compact && !campaignEndingChoice && !builderQuestionAnswers) {
+      if (!playerAction && !compact && !appChoice && !builderQuestionAnswers) {
         controllers.tutorials?.notify(activity.sessionRole === 'dm' ? 'player-message' : 'builder-message', sessionId);
       }
       // Stop finishes only after this request settles, so a Stop in flight still reads `stopping`;
@@ -443,11 +457,15 @@
    */
   function queueSend(activity, text, oocText, behindActions) {
     const queued = activity.queuedSend;
+    // Queued while an interrupted turn's card is already showing (its last saved action still
+    // finishing): the player has seen that interruption, so the message is not handed back for it.
+    const seen = !activityIsWorking(activity) ? activity.retryBasis?.interruption_id || null : null;
     activity.queuedSend = {
       sessionId: activity.sessionId,
       campaignId: activity.campaignId,
       text: joinedText(queued?.text, text),
       oocText: joinedText(queued?.oocText, oocText),
+      interruptionId: queued ? queued.interruptionId : seen,
     };
     if (state.activeSessionId === activity.sessionId) {
       currentDictation()?.cancel('', { announce: false });
@@ -457,6 +475,8 @@
         $('ooc-note').open = false;
       }
       saveSelectedSessionDraft();
+      // A deliberate Send: show the newest story, wherever the player was reading.
+      followStoryLatest();
     }
     selectedStatus(
       activity,
@@ -486,8 +506,11 @@
     });
     state.desktopDrafts?.changed();
   }
-  /** Send a session's queued message once nothing is ahead of it: after a completed turn; after a
-   * Stop or an interruption it goes back to the message box for the player to decide.
+  /** Send a session's queued message once nothing is ahead of it: after a completed turn, after
+   * an interruption the player chose to stop at, or after one whose card was already showing when
+   * the message was queued (it then asks Retry or End its turn and send, as a message sent then
+   * would); after any other Stop or interruption it goes back to the message box for the player
+   * to decide.
    * @param {string} sessionId
    */
   function releaseQueuedSend(sessionId) {
@@ -496,7 +519,11 @@
     if (!queued || activityIsWorking(activity)) return;
     if (sequenceLanes.get(JSON.stringify([queued.campaignId, queued.sessionId]))?.pending) return;
     activity.queuedSend = null;
-    if (['stopped', 'interrupted'].includes(activity.phase)) {
+    // Stop here already chose what the next message does to the interrupted turn: send it.
+    const choice = activity.interruptChoice;
+    const left = choice?.kind === 'left' && choice.interruptionId === activity.retryBasis?.interruption_id;
+    const seen = Boolean(queued.interruptionId) && queued.interruptionId === activity.retryBasis?.interruption_id;
+    if (['stopped', 'interrupted'].includes(activity.phase) && !left && !seen) {
       returnQueuedSend(queued);
       selectedStatus(activity, 'Your queued message is back in the message box');
       refreshActivityControls(activity);
@@ -591,7 +618,7 @@
           }
         }
         if (selectedActivityMatches(activity)) {
-          await renderPlayerProjection(activity.campaignId, activity.sessionId);
+          await renderChangedPlayerProjection(activity.campaignId, activity.sessionId);
           refreshActivityControls(activity);
         }
       } catch {
@@ -601,6 +628,7 @@
       }
     };
     activity.projectionTimer = setInterval(() => {
+      tickActivityTime(activity);
       void poll();
     }, 500);
     void poll();

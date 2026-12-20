@@ -14,7 +14,7 @@ release with it, and replacing it. The design is in issue #615.
 - **Each release** publishes two signed manifests,
   `sylvia-gm-<version>-windows-x86_64-installed-update.json` and `...-portable-update.json`.
   An installed copy also reads its own version's manifest before it updates, to keep its
-  installer for recovery, so every release from 0.4.2 on is signed, including 0.4.2 itself.
+  installer for recovery, so every public release starting with 0.4.2 must be signed.
 
 Linux AppImages do not update in the app; a new AppImage replaces the old one.
 

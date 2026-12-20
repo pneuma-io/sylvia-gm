@@ -1,0 +1,559 @@
+{
+ "messages": [
+  {
+   "sequence": 1,
+   "message_id": "user-1",
+   "kind": "user",
+   "content": {
+    "text": "We eat by the fire, then sleep the night through."
+   }
+  },
+  {
+   "sequence": 2,
+   "canonical_sequence": 2,
+   "message_id": "talk-2",
+   "kind": "canonical_reference",
+   "content": {
+    "event_type": "talk",
+    "safe_payload": {
+     "text": "The innkeeper sets three bowls of stew on the hearth table and leaves you to it. You have all earned level 2. Which **two skills** should Ada take Expertise in, and which **one new spell** would you like?",
+     "response_blocks": [
+      {
+       "kind": "narration",
+       "text": "The innkeeper sets three bowls of stew on the hearth table and leaves you to it."
+      },
+      {
+       "kind": "ooc",
+       "text": "You have all earned level 2. Which **two skills** should Ada take Expertise in, and which **one new spell** would you like?"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "sequence": 3,
+   "canonical_sequence": 3,
+   "message_id": "tool-3",
+   "kind": "canonical_reference",
+   "content": {
+    "event_type": "tool_result",
+    "safe_payload": {
+     "tool_name": "begin_srd_rest",
+     "status": "committed",
+     "result": {
+      "status": "committed",
+      "success": true,
+      "result_card": {
+       "version": 1,
+       "actions": [],
+       "details": [],
+       "footprint": "compact",
+       "title": "Rest started",
+       "summary": [
+        {
+         "label": "Creature",
+         "value": "Ada Quill",
+         "emphasis": false
+        },
+        {
+         "label": "Rest",
+         "value": "long",
+         "emphasis": false
+        },
+        {
+         "label": "Activity",
+         "value": "sleep",
+         "emphasis": false
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "sequence": 4,
+   "canonical_sequence": 4,
+   "message_id": "tool-4",
+   "kind": "canonical_reference",
+   "content": {
+    "event_type": "tool_result",
+    "safe_payload": {
+     "tool_name": "begin_srd_rest",
+     "status": "committed",
+     "result": {
+      "status": "committed",
+      "success": true,
+      "result_card": {
+       "version": 1,
+       "actions": [],
+       "details": [],
+       "footprint": "compact",
+       "title": "Rest started",
+       "summary": [
+        {
+         "label": "Creature",
+         "value": "Bren Holt",
+         "emphasis": false
+        },
+        {
+         "label": "Rest",
+         "value": "long",
+         "emphasis": false
+        },
+        {
+         "label": "Activity",
+         "value": "sleep",
+         "emphasis": false
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "sequence": 5,
+   "canonical_sequence": 5,
+   "message_id": "tool-5",
+   "kind": "canonical_reference",
+   "content": {
+    "event_type": "tool_result",
+    "safe_payload": {
+     "tool_name": "begin_srd_rest",
+     "status": "committed",
+     "result": {
+      "status": "committed",
+      "success": true,
+      "result_card": {
+       "version": 1,
+       "actions": [],
+       "details": [],
+       "footprint": "compact",
+       "title": "Rest started",
+       "summary": [
+        {
+         "label": "Creature",
+         "value": "Corin Ash",
+         "emphasis": false
+        },
+        {
+         "label": "Rest",
+         "value": "long",
+         "emphasis": false
+        },
+        {
+         "label": "Activity",
+         "value": "sleep",
+         "emphasis": false
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "sequence": 6,
+   "canonical_sequence": 6,
+   "message_id": "tool-6",
+   "kind": "canonical_reference",
+   "content": {
+    "event_type": "tool_result",
+    "safe_payload": {
+     "tool_name": "advance_srd_lasting_time",
+     "status": "committed",
+     "result": {
+      "status": "committed",
+      "success": true,
+      "result_card": {
+       "version": 1,
+       "actions": [],
+       "details": [],
+       "footprint": "inline",
+       "title": "Time passed",
+       "summary": [
+        {
+         "label": "Duration",
+         "value": "8 h",
+         "emphasis": false
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "sequence": 7,
+   "canonical_sequence": 7,
+   "message_id": "tool-7",
+   "kind": "canonical_reference",
+   "content": {
+    "event_type": "tool_result",
+    "safe_payload": {
+     "tool_name": "complete_srd_rest",
+     "status": "committed",
+     "result": {
+      "status": "committed",
+      "success": true,
+      "result_card": {
+       "version": 1,
+       "actions": [],
+       "details": [
+        {
+         "label": "Spell slot 1",
+         "value": 3,
+         "emphasis": false
+        },
+        {
+         "label": "Bardic Inspiration",
+         "value": 3,
+         "emphasis": false
+        }
+       ],
+       "footprint": "compact",
+       "title": "Rest completed",
+       "details_label": "Resources recovered",
+       "summary": [
+        {
+         "label": "Creature",
+         "value": "Ada Quill",
+         "emphasis": false
+        },
+        {
+         "label": "Rest",
+         "value": "long",
+         "emphasis": false
+        },
+        {
+         "label": "Minutes rested",
+         "value": 480,
+         "emphasis": false
+        },
+        {
+         "label": "Interruptions",
+         "value": 0,
+         "emphasis": false
+        },
+        {
+         "label": "HP restored",
+         "value": 6,
+         "emphasis": false
+        },
+        {
+         "label": "Exhaustion removed",
+         "value": 0,
+         "emphasis": false
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "sequence": 8,
+   "canonical_sequence": 8,
+   "message_id": "tool-8",
+   "kind": "canonical_reference",
+   "content": {
+    "event_type": "tool_result",
+    "safe_payload": {
+     "tool_name": "complete_srd_rest",
+     "status": "committed",
+     "result": {
+      "status": "committed",
+      "success": true,
+      "result_card": {
+       "version": 1,
+       "actions": [],
+       "details": [],
+       "footprint": "compact",
+       "title": "Rest completed",
+       "details_label": "Resources recovered",
+       "summary": [
+        {
+         "label": "Creature",
+         "value": "Bren Holt",
+         "emphasis": false
+        },
+        {
+         "label": "Rest",
+         "value": "long",
+         "emphasis": false
+        },
+        {
+         "label": "Minutes rested",
+         "value": 480,
+         "emphasis": false
+        },
+        {
+         "label": "Interruptions",
+         "value": 0,
+         "emphasis": false
+        },
+        {
+         "label": "HP restored",
+         "value": 0,
+         "emphasis": false
+        },
+        {
+         "label": "Exhaustion removed",
+         "value": 0,
+         "emphasis": false
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "sequence": 9,
+   "canonical_sequence": 9,
+   "message_id": "tool-9",
+   "kind": "canonical_reference",
+   "content": {
+    "event_type": "tool_result",
+    "safe_payload": {
+     "tool_name": "complete_srd_rest",
+     "status": "committed",
+     "result": {
+      "status": "committed",
+      "success": true,
+      "result_card": {
+       "version": 1,
+       "actions": [],
+       "details": [
+        {
+         "label": "Second Wind",
+         "value": 1,
+         "emphasis": false
+        }
+       ],
+       "footprint": "compact",
+       "title": "Rest completed",
+       "details_label": "Resources recovered",
+       "summary": [
+        {
+         "label": "Creature",
+         "value": "Corin Ash",
+         "emphasis": false
+        },
+        {
+         "label": "Rest",
+         "value": "long",
+         "emphasis": false
+        },
+        {
+         "label": "Minutes rested",
+         "value": 480,
+         "emphasis": false
+        },
+        {
+         "label": "Interruptions",
+         "value": 0,
+         "emphasis": false
+        },
+        {
+         "label": "HP restored",
+         "value": 0,
+         "emphasis": false
+        },
+        {
+         "label": "Exhaustion removed",
+         "value": 0,
+         "emphasis": false
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "sequence": 10,
+   "canonical_sequence": 10,
+   "message_id": "talk-10",
+   "kind": "canonical_reference",
+   "content": {
+    "event_type": "talk",
+    "safe_payload": {
+     "text": "Morning comes grey and cold. Two wolves wait at the edge of the road.",
+     "response_blocks": [
+      {
+       "kind": "narration",
+       "text": "Morning comes grey and cold. Two wolves wait at the edge of the road."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "sequence": 11,
+   "canonical_sequence": 11,
+   "message_id": "tool-11",
+   "kind": "canonical_reference",
+   "content": {
+    "event_type": "tool_result",
+    "safe_payload": {
+     "tool_name": "resolve_combat_attack",
+     "status": "committed",
+     "result": {
+      "status": "committed",
+      "success": true,
+      "result_card": {
+       "version": 1,
+       "actions": [],
+       "details": [],
+       "footprint": "compact",
+       "title": "Attack",
+       "equation": {
+        "die_sides": 20,
+        "roll": 14,
+        "modifier": 4,
+        "total": 18
+       },
+       "summary": [
+        {
+         "label": "Outcome",
+         "value": "Hit",
+         "emphasis": true
+        },
+        {
+         "label": "Actor",
+         "value": "Gray wolf",
+         "emphasis": false
+        },
+        {
+         "label": "Target",
+         "value": "Bren Holt",
+         "emphasis": false
+        },
+        {
+         "label": "Weapon",
+         "value": "bite",
+         "emphasis": false
+        },
+        {
+         "label": "Damage",
+         "value": 5,
+         "emphasis": true
+        },
+        {
+         "label": "Target AC",
+         "value": 17,
+         "emphasis": false
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "sequence": 12,
+   "canonical_sequence": 12,
+   "message_id": "tool-12",
+   "kind": "canonical_reference",
+   "content": {
+    "event_type": "tool_result",
+    "safe_payload": {
+     "tool_name": "resolve_combat_attack",
+     "status": "committed",
+     "result": {
+      "status": "committed",
+      "success": true,
+      "result_card": {
+       "version": 1,
+       "actions": [],
+       "details": [],
+       "footprint": "compact",
+       "title": "Attack",
+       "equation": {
+        "die_sides": 20,
+        "roll": 6,
+        "modifier": 4,
+        "total": 10
+       },
+       "summary": [
+        {
+         "label": "Outcome",
+         "value": "Miss",
+         "emphasis": true
+        },
+        {
+         "label": "Actor",
+         "value": "Dark wolf",
+         "emphasis": false
+        },
+        {
+         "label": "Target",
+         "value": "Bren Holt",
+         "emphasis": false
+        },
+        {
+         "label": "Weapon",
+         "value": "bite",
+         "emphasis": false
+        },
+        {
+         "label": "Damage",
+         "value": 0,
+         "emphasis": true
+        },
+        {
+         "label": "Target AC",
+         "value": 17,
+         "emphasis": false
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "sequence": 13,
+   "canonical_sequence": 13,
+   "message_id": "tool-13",
+   "kind": "canonical_reference",
+   "content": {
+    "event_type": "tool_result",
+    "safe_payload": {
+     "tool_name": "move_srd_scene_creature",
+     "status": "committed",
+     "result": {
+      "status": "committed",
+      "success": true,
+      "result_card": {
+       "version": 1,
+       "actions": [],
+       "details": [],
+       "footprint": "compact",
+       "title": "Scene movement",
+       "summary": [
+        {
+         "label": "Creature",
+         "value": "Ada Quill",
+         "emphasis": false
+        },
+        {
+         "label": "Distance (feet)",
+         "value": 31.62,
+         "emphasis": false
+        },
+        {
+         "label": "Movement spent (feet)",
+         "value": 31.62,
+         "emphasis": false
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ ]
+}

@@ -369,6 +369,29 @@ pub struct CampaignSnapshot {
     pub continuity: CampaignContinuityView,
 }
 
+/// A campaign's current authority without its history: what a [`CampaignSnapshot`] holds besides
+/// its actions, events, mutations and consequences, plus the last event's sequence.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CampaignHead {
+    pub state: CampaignState,
+    /// Each turn's status, in insertion order.
+    pub turns: Vec<(String, TurnStatus)>,
+    pub continuity: CampaignContinuityView,
+    /// The last canonical event's sequence; 0 when there is none.
+    pub last_event_sequence: i64,
+}
+
+impl From<CampaignSnapshot> for CampaignHead {
+    fn from(snapshot: CampaignSnapshot) -> Self {
+        CampaignHead {
+            last_event_sequence: snapshot.events.last().map_or(0, |event| event.sequence),
+            state: snapshot.state,
+            turns: snapshot.turns,
+            continuity: snapshot.continuity,
+        }
+    }
+}
+
 /// One owner-safe actor included in a package-declared decision scope.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelDecisionActor {

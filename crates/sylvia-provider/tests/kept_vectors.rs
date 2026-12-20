@@ -256,6 +256,39 @@ fn expiry() {
     assert!(!kept.is_closed());
 }
 
+/// A request that finds no kept process says why it starts a fresh one.
+fn fresh_reasons() {
+    let pool = KeptProcesses::new(4, 60.0);
+    let held = vec![json!({"role": "user", "content": "a"}), json!({"role": "assistant", "content": "b"})];
+    // Nothing kept for this home: the conversation's first step, or a reply that was not kept.
+    let (chosen, closed) = pool.take(Path::new("home"), "m", "s", "t", &held);
+    assert!(chosen.is_none());
+    assert_eq!(KeptProcesses::fresh_reason(Path::new("home"), &closed), "none_kept");
+    // This conversation's kept process does not extend the request: it is closed for it.
+    let connection = ClaudeConnection::new(Path::new("claude"), Path::new("."), Vec::new(), Vec::new());
+    let kept = KeptProcess::new(
+        connection,
+        Path::new("home"),
+        "m",
+        "s",
+        "t",
+        "s",
+        Path::new("step"),
+        Path::new("cfg"),
+        None,
+        KeptState { held: held.clone(), ..KeptState::default() },
+    );
+    pool.keep(kept.clone(), 0);
+    let differs = vec![json!({"role": "user", "content": "a"}), json!({"role": "assistant", "content": "c"})];
+    let (chosen, closed) = pool.take(Path::new("home"), "m", "s", "t", &differs);
+    assert!(chosen.is_none());
+    assert!(closed.iter().any(|closing| Arc::ptr_eq(closing, &kept)));
+    assert_eq!(KeptProcesses::fresh_reason(Path::new("home"), &closed), "kept_not_extended");
+    // Another home's process closing is not this conversation's.
+    assert_eq!(KeptProcesses::fresh_reason(Path::new("elsewhere"), &closed), "none_kept");
+    kept.close();
+}
+
 // ── The native transcript ────────────────────────────────────────────────────────────────
 
 fn native() {
@@ -272,15 +305,11 @@ fn native() {
         if let Some(rows) = case["rows"].as_str() {
             std::fs::write(&file, rows).unwrap();
         }
-        let requests = case["requests"].as_u64().map(|count| count as usize);
-        let final_id = case["final"].as_str();
         let found = match case["op"].as_str().unwrap() {
-            "collect" => {
-                transcript::collect(case["rows"].is_string().then_some(file.as_path()), prompt, final_id)
-            }
-            "answer" => transcript::collect_answer(&config, session, "toolu_1", 0.1, final_id, requests),
+            "collect" => transcript::collect(case["rows"].is_string().then_some(file.as_path()), prompt),
+            "answer" => transcript::collect_answer(&config, session, "toolu_1", 0.1),
             _ => {
-                let flushed = transcript::wait_for_flush(&config, session, prompt, 0.5, requests);
+                let flushed = transcript::wait_for_flush(&config, session, prompt, 0.5);
                 assert_eq!(flushed, case["flushed"].as_bool().unwrap(), "{name}");
                 continue;
             }
@@ -300,58 +329,27 @@ fn native() {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
-/// #220 (differences row 72), beyond Python's cases: a ToolSearch round is kept as Claude Code
-/// sent it, so a fresh process replays it byte for byte: its text, its signature-only thinking
-/// and redacted thinking stay; thinking whose text can be read is still left out of the journal.
-fn native_signed_rounds() {
-    let vectors = vectors();
-    let prompt = &vectors["prompt"];
-    let root = folder("native-signed-rounds");
-    let file = root.join("session.jsonl");
-    let rows = [
-        json!({"type": "user", "message": {"role": "user", "content": prompt}}),
-        json!({"type": "assistant", "message": {"id": "msg_round", "role": "assistant", "content": [
-            {"type": "thinking", "thinking": "", "signature": "sig-1"},
-            {"type": "text", "text": "Loading the attack."},
-            {"type": "tool_use", "id": "ts", "name": "ToolSearch", "input": {"query": "select:x"}},
-        ]}}),
-        json!({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "ts"}]}}),
-        json!({"type": "assistant", "message": {"id": "msg_round_2", "role": "assistant", "content": [
-            {"type": "thinking", "thinking": "Readable reasoning.", "signature": "sig-2"},
-            {"type": "redacted_thinking", "data": "opaque"},
-            {"type": "tool_use", "id": "ts2", "name": "ToolSearch", "input": {"query": "select:y"}},
-        ]}}),
-        json!({"type": "assistant", "message": {"id": "msg_final", "content": [{"type": "text", "text": "done"}]}}),
+
+/// The loader tools carry the result-size declaration like any other listed tool, and keep
+/// their own metadata beside it.
+fn loader_tools_declare_result_size() {
+    let tools = [
+        json!({"name": "call_mechanic", "description": "Run a mechanic.", "inputSchema": {"type": "object"}}),
+        json!({"name": "read_tool_arguments", "inputSchema": {"type": "object"},
+               "_meta": {"sylvia/webSearch": true}}),
     ];
-    let text: String = rows
-        .iter()
-        .map(|row| {
-            format!(
-                "{row}
-"
-            )
-        })
-        .collect();
-    std::fs::write(&file, text).unwrap();
-    let found = transcript::collect(Some(file.as_path()), prompt, Some("msg_final"));
-    assert_eq!(found.status, "collected");
-    let contents: Vec<Value> = found
-        .records
-        .iter()
-        .filter(|record| record["type"] == "assistant")
-        .map(|record| record["message"]["content"].clone())
-        .collect();
-    assert_eq!(
-        contents,
-        vec![
-            json!([{"type": "thinking", "thinking": "", "signature": "sig-1"},
-                   {"type": "text", "text": "Loading the attack."},
-                   {"type": "tool_use", "id": "ts", "name": "ToolSearch", "input": {"query": "select:x"}}]),
-            json!([{"type": "redacted_thinking", "data": "opaque"},
-                   {"type": "tool_use", "id": "ts2", "name": "ToolSearch", "input": {"query": "select:y"}}]),
-        ]
-    );
-    assert!(!format!("{:?}", found.records).contains("Readable reasoning"));
+    let listed = transcript::listed_tools(&tools);
+    assert_eq!(listed.len(), 2);
+    for tool in &listed {
+        assert_eq!(
+            tool["_meta"][transcript::MAX_RESULT_SIZE],
+            json!(transcript::MAX_RESULT_SIZE_CHARS),
+            "{}",
+            tool["name"]
+        );
+    }
+    assert_eq!(listed[1]["_meta"][transcript::SYLVIA_WEB_SEARCH], json!(true));
+    assert_eq!(listed[0]["description"], tools[0]["description"]);
 }
 
 fn files_under(root: &Path) -> Vec<String> {
@@ -556,8 +554,9 @@ fn main() {
         ("continuations", continuations),
         ("pools", pools),
         ("expiry", expiry),
+        ("fresh_reasons", fresh_reasons),
         ("native", native),
-        ("native_signed_rounds", native_signed_rounds),
+        ("loader_tools_declare_result_size", loader_tools_declare_result_size),
         ("cleanup", cleanup),
         ("settings", settings),
     ];

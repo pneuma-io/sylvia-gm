@@ -69,6 +69,7 @@ fn outside_the_allowances(case: &J) -> Vec<(&'static str, J)> {
 
 #[test]
 fn departures_cover_only_their_allowances() {
+    common::use_041_gm_texts();
     let mut failures = Vec::new();
     for (label, trace) in [("legacy", case(LEGACY)), ("rounds", case(ROUNDS))] {
         let used = replayed(&trace).unwrap_or_else(|| panic!("the {label} trace replays as recorded"));

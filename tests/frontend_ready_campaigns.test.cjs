@@ -55,7 +55,28 @@ test('preview displays scenario and complete party as text; browsing creates not
     `Character preview${entries[0].party[0].profile}`);
   assert.match(text(party[1]), /Oren Reed, cleric 2 \(companion\)\. Prepared Cleric$/);
   const preview = party[0].children.at(-1);
-  assert.equal(preview.children[1].textContent, entries[0].party[0].profile);
+  // The profile is text in a paragraph, never parsed as markup.
+  assert.equal(preview.children[1].children[0].textContent, entries[0].party[0].profile);
+});
+
+test('a character preview reads as headings and paragraphs, with build notes folded away', async () => {
+  const profile = ['# Bram Alder', '', 'Human Fighter, level 2.', 'Steady and dry-witted.', '',
+    '## Playing Bram', '', 'Attack on your turn.', '', '- Second Wind', '- Action Surge', '',
+    '## Creation choices', '', 'Standard array.', '', '## Prepared level-two choices', '', 'Action Surge.'].join('\n');
+  const h = harness({ catalog: async () => [{ ...entries[0], party: [{ ...entries[0].party[0], profile }] }] });
+  await h.controller.open();
+  const body = h.node('ready-campaign-party').children[0].children.at(-1).children[1];
+  const text = node => node.children.length ? node.children.map(text).join('|') : node.textContent ?? '';
+  assert.equal(body.className, 'ready-character-profile');
+  assert.doesNotMatch(text(body), /#/);
+  // The name heading repeats the card, so the preview opens with the introduction.
+  assert.equal(body.children[0].textContent, 'Human Fighter, level 2. Steady and dry-witted.');
+  assert.equal(text(body.children[1]), 'Playing Bram|Attack on your turn.|Second Wind|Action Surge');
+  const more = body.children[2];
+  assert.equal(more.className, 'ready-build-details');
+  assert.equal(more.children[0].textContent, 'Build details');
+  assert.deepEqual(more.children.slice(1).map(part => part.children[0].textContent),
+    ['Creation choices', 'Prepared level-two choices']);
 });
 
 test('Start keeps provider setup separate and opens only after the local ready receipt', async () => {
@@ -63,7 +84,7 @@ test('Start keeps provider setup separate and opens only after the local ready r
   await h.controller.open();
   await h.controller.start();
   assert.equal(h.calls.length, 0);
-  assert.match(h.node('ready-campaign-status').textContent, /configured model/);
+  assert.match(h.node('ready-campaign-status').textContent, /Choose a model before starting/);
   h.options.model = () => ({ provider_id: 'test', model_id: 'test/model' });
   await h.controller.start();
   assert.equal(h.calls[0].expected_content_sha256, entries[0].content_sha256);
@@ -260,7 +281,7 @@ test('customization retry retains its original template binding when the catalog
   await resumed.open();
   assert.equal(h.node('ready-campaign-start').disabled, true);
   assert.equal(h.node('ready-campaign-customize').disabled, false);
-  assert.match(h.node('ready-campaign-status').textContent, /previous customization of Last Cart Through/);
+  assert.match(h.node('ready-campaign-status').textContent, /Customizing Last Cart Through didn’t finish/);
   await resumed.customize();
   assert.deepEqual(h.calls[1], h.calls[0]);
   assert.equal(h.calls[2].customize, 'last-cart-through');
@@ -346,7 +367,9 @@ test('shipped page, bridge and explicit frozen inventory contain the ready path'
 });
 
 for (const navigated of [false, true]) test(`an interrupted opening preserves its campaign and selected chat: ${navigated}`, async () => {
-  const code = section('  async function openReadyCampaign(result) {', '  async function startCampaignBuilder(');
+  const code =
+    section('  async function openReadyCampaign(result) {', '  async function startCampaignBuilder(') +
+    section('  // ---- The campaign start, after the level-up card ----', '  /**\n   * @typedef {{ session_id');
   const finishes = [], statuses = [], tutorialEvents = [];
   const context = {
     controllers: { tutorials: { notify: (...args) => tutorialEvents.push(args) } },

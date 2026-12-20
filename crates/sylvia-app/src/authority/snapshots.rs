@@ -7,7 +7,8 @@
 
 use std::collections::BTreeSet;
 use sylvia_domain::authority::{
-    CampaignDisplaySnapshot, CampaignSnapshot, ModelDecisionBoundary, ModelDecisionOwner, PackageLock,
+    CampaignDisplaySnapshot, CampaignHead, CampaignSnapshot, ModelDecisionBoundary, ModelDecisionOwner,
+    PackageLock,
 };
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
@@ -18,12 +19,32 @@ pub async fn snapshot(store: &StoreHandle, campaign_id: &str) -> StoreResult<Cam
     store.call(move |store| store.snapshot(&campaign_id)).await
 }
 
+/// The snapshot's head without its history (`AuthorityStore::campaign_head`).
+pub async fn campaign_head(store: &StoreHandle, campaign_id: &str) -> StoreResult<CampaignHead> {
+    let _operation = store.operation()?;
+    let campaign_id = campaign_id.to_owned();
+    store.call(move |store| store.campaign_head(&campaign_id)).await
+}
+
+/// The campaign head and one action's canonical events
+/// (`AuthorityStore::campaign_action_events`).
+pub async fn campaign_action_events(
+    store: &StoreHandle,
+    campaign_id: &str,
+    action_id: &str,
+) -> StoreResult<(CampaignHead, Vec<sylvia_domain::authority::CanonicalEvent>)> {
+    let _operation = store.operation()?;
+    let (campaign_id, action_id) = (campaign_id.to_owned(), action_id.to_owned());
+    store.call(move |store| store.campaign_action_events(&campaign_id, &action_id)).await
+}
+
 /// `package_id.key` of every state schema an exact locked package declares with `visibility:
 /// engine`.
 pub fn engine_private_keys(store: &AuthorityStore, lock: &PackageLock) -> StoreResult<BTreeSet<String>> {
     let mut keys = BTreeSet::new();
     for entry in lock.entries() {
-        let manifest = store.exact_package_manifest(entry.package_id(), entry.version(), entry.sha256())?;
+        let manifest =
+            store.exact_package_manifest_shared(entry.package_id(), entry.version(), entry.sha256())?;
         keys.extend(
             manifest
                 .state_schemas
@@ -43,25 +64,26 @@ pub async fn model_context_snapshot(
 ) -> StoreResult<(CampaignDisplaySnapshot, Option<ModelDecisionBoundary>)> {
     let _operation = store.operation()?;
     let campaign_id = campaign_id.to_owned();
-    store
-        .call(move |store| {
-            let query = DisplayQuery { include_continuity: true, ..DisplayQuery::default() };
-            let snapshot = store.display_snapshot(&campaign_id, &query)?;
-            let private_keys = engine_private_keys(store, &snapshot.state.package_lock)?;
-            let mut boundary = None;
-            if !private_keys.is_empty() {
-                if let Some(declared) =
-                    super::content_reads::decision_scope_declaration(store, &snapshot.state)?
-                {
-                    boundary = project_boundary(&snapshot.state, &declared)?;
-                }
-            }
-            // The boundary is projected from the full state; the model sees only the rest.
-            let mut visible = snapshot;
-            visible.state.state.retain(|key, _| !private_keys.contains(key));
-            Ok((visible, boundary))
-        })
-        .await
+    store.call(move |store| model_context_on(store, &campaign_id)).await
+}
+
+pub(super) fn model_context_on(
+    store: &AuthorityStore,
+    campaign_id: &str,
+) -> StoreResult<(CampaignDisplaySnapshot, Option<ModelDecisionBoundary>)> {
+    let query = DisplayQuery { include_continuity: true, ..DisplayQuery::default() };
+    let snapshot = store.display_snapshot(campaign_id, &query)?;
+    let private_keys = engine_private_keys(store, &snapshot.state.package_lock)?;
+    let mut boundary = None;
+    if !private_keys.is_empty() {
+        if let Some(declared) = super::content_reads::decision_scope_declaration(store, &snapshot.state)? {
+            boundary = project_boundary(&snapshot.state, &declared)?;
+        }
+    }
+    // The boundary is projected from the full state; the model sees only the rest.
+    let mut visible = snapshot;
+    visible.state.state.retain(|key, _| !private_keys.contains(key));
+    Ok((visible, boundary))
 }
 
 pub(super) fn projection_rejected(error: sylvia_domain::DomainError) -> StoreError {

@@ -20,7 +20,7 @@ use sylvia_domain::package_library::{
     canonical_json_bytes, parse_campaign_setting_knowledge_bytes, StatePredicate,
     CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
 };
-use sylvia_domain::session::{SessionContext, SessionStatus};
+use sylvia_domain::session::{SessionContext, SessionRecord, SessionStatus};
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
@@ -36,16 +36,12 @@ pub async fn ruleset_gm_operating_guide(
     let id = campaign_id.to_owned();
     store
         .call(move |store| {
-            let snapshot = store.snapshot(&id)?;
-            let Some(primary) = snapshot
-                .state
-                .package_lock
-                .entries()
-                .iter()
-                .find(|entry| entry.role() == PackageRole::Primary)
+            let head = store.campaign_head(&id)?;
+            let Some(primary) =
+                head.state.package_lock.entries().iter().find(|entry| entry.role() == PackageRole::Primary)
             else {
                 let entities = store.current_campaign_entities(&id)?;
-                return Ok(ruleless_gm_guide_for(&snapshot.state, &entities));
+                return Ok(ruleless_gm_guide_for(&head.state, &entities));
             };
             let Some(value) = store.package_file_bytes(
                 primary.package_id(),
@@ -311,34 +307,54 @@ fn materialize_tool(
     Ok(Some(tool))
 }
 
-/// One active campaign-bound DM session.
-pub(super) fn active_dm_context(store: &AuthorityStore, session_id: &str) -> StoreResult<SessionContext> {
-    let context = store.session_context(session_id)?;
-    let session = &context.session;
+/// Refused unless the session is an active campaign-bound DM session.
+fn require_active_dm(session: &SessionRecord) -> StoreResult<()> {
     if session.role() != WriterRole::Dm
         || session.fields().status != SessionStatus::Active
         || session.campaign_id().is_none()
     {
         return Err(rejected("Campaign narrative state requires an active DM session"));
     }
+    Ok(())
+}
+
+/// One active campaign-bound DM session.
+pub(super) fn active_dm_context(store: &AuthorityStore, session_id: &str) -> StoreResult<SessionContext> {
+    let context = store.session_context(session_id)?;
+    require_active_dm(&context.session)?;
     Ok(context)
 }
 
-/// The DM context and its structured plan, empty when there is no accepted one.
-pub(super) fn optional_dm_structured_plan(
+/// One active campaign-bound DM session, without its messages: [`active_dm_context`]'s session,
+/// for the readers that use only the session.
+pub(super) fn active_dm_session(store: &AuthorityStore, session_id: &str) -> StoreResult<SessionRecord> {
+    let session = store.session_record(session_id)?;
+    require_active_dm(&session)?;
+    Ok(session)
+}
+
+/// The campaign's accepted structured plan, empty when there is no accepted one.
+pub(super) fn accepted_structured_plan(
     store: &AuthorityStore,
-    session_id: &str,
-) -> StoreResult<(SessionContext, JsonMap)> {
-    let context = active_dm_context(store, session_id)?;
-    let campaign_id = context.session.campaign_id().expect("an active DM session has a campaign").to_owned();
-    let Some(accepted) = store.accepted_campaign_plan(&campaign_id)? else {
-        return Ok((context, JsonMap::new()));
-    };
-    match accepted.content().get("campaign_plan") {
-        None => Ok((context, JsonMap::new())),
-        Some(Json::Object(plan)) => Ok((context, plan.clone())),
+    session: &SessionRecord,
+) -> StoreResult<JsonMap> {
+    let campaign_id = session.campaign_id().expect("an active DM session has a campaign");
+    let accepted = store.accepted_campaign_plan(campaign_id)?;
+    match accepted.as_ref().and_then(|accepted| accepted.content().get("campaign_plan")) {
+        None => Ok(JsonMap::new()),
+        Some(Json::Object(plan)) => Ok(plan.clone()),
         Some(_) => Err(rejected("Campaign narrative state requires a structured plan")),
     }
+}
+
+/// The active DM session and its campaign's structured plan, empty when there is no accepted one.
+pub(super) fn optional_dm_session_plan(
+    store: &AuthorityStore,
+    session_id: &str,
+) -> StoreResult<(SessionRecord, JsonMap)> {
+    let session = active_dm_session(store, session_id)?;
+    let plan = accepted_structured_plan(store, &session)?;
+    Ok((session, plan))
 }
 
 /// Membership in a set of JSON identities, compared by value.
@@ -454,8 +470,8 @@ pub(super) fn campaign_setting_knowledge(
     else {
         return Err(rejected("Campaign Setting knowledge binding is invalid"));
     };
-    let snapshot = store.snapshot(campaign_id)?;
-    let entries = snapshot.state.package_lock.entries();
+    let head = store.campaign_head(campaign_id)?;
+    let entries = head.state.package_lock.entries();
     let locked = |version: &str, sha: &str| {
         entries.iter().any(|entry| {
             (entry.package_id(), entry.version(), entry.sha256()) == (package_id.as_str(), version, sha)
@@ -586,9 +602,8 @@ pub async fn campaign_knowledge_catalog(store: &StoreHandle, session_id: &str) -
     let id = session_id.to_owned();
     store
         .call(move |store| {
-            let (context, plan) = optional_dm_structured_plan(store, &id)?;
-            let campaign_id =
-                context.session.campaign_id().expect("an active DM session has a campaign").to_owned();
+            let (session, plan) = optional_dm_session_plan(store, &id)?;
+            let campaign_id = session.campaign_id().expect("an active DM session has a campaign").to_owned();
             knowledge_catalog(store, &campaign_id, &plan)
         })
         .await
@@ -606,29 +621,25 @@ pub async fn campaign_knowledge_catalog_for_plan(
 }
 
 /// The actor-control metadata the exact locked primary package declares, read from its runtime.
-/// The catalog's cached runtime bytes are the same immutable bytes, so reading them here gives
-/// the same answer.
+///
+/// The runtime bytes come from the owner's kept runtime bytes ([`AuthorityStore::tool_cache`]),
+/// as the package's tools read them: verified against their hash when first read, and kept by
+/// the exact package identity, whose content hash fixes them. Five store reads between model
+/// requests ask for the declaration, and reading the runtime from the database would hash all of
+/// it again each time (SRD Lite: 14.5 MB, over 100 ms).
 pub fn decision_scope_declaration(
     store: &AuthorityStore,
     state: &sylvia_domain::authority::CampaignState,
 ) -> StoreResult<Option<JsonMap>> {
-    use crate::package_runtime::{
-        package_model_decision_boundary, PackageRuntimeFailure, PACKAGE_RUNTIME_BYTE_LIMIT,
-        PACKAGE_RUNTIME_PATH,
-    };
+    use crate::package_runtime::{package_model_decision_boundary, PackageRuntimeFailure};
     let Some(primary) =
         state.package_lock.entries().iter().find(|entry| entry.role() == PackageRole::Primary)
     else {
         return Ok(None);
     };
-    let Some(runtime_bytes) = store.package_file_bytes(
-        primary.package_id(),
-        primary.version(),
-        primary.sha256(),
-        PACKAGE_RUNTIME_PATH,
-        PACKAGE_RUNTIME_BYTE_LIMIT as i64,
-    )?
-    else {
+    let package =
+        (primary.package_id().to_owned(), primary.version().to_owned(), primary.sha256().to_owned());
+    let Some(runtime_bytes) = crate::runtime_warmup::read_runtime(store, &package)? else {
         return Ok(None);
     };
     match package_model_decision_boundary(primary.package_id(), &runtime_bytes) {
@@ -747,5 +758,31 @@ mod tool_cache_tests {
         store.tool_cache().with(|cache| assert_eq!(cache.tools.len(), 1));
         drop(store);
         let _ = std::fs::remove_dir_all(folder("miss"));
+    }
+
+    #[test]
+    fn a_package_s_declarations_and_manifest_are_read_once_per_exact_identity() {
+        use std::sync::Arc;
+        let store = riichi("kept");
+        let first = store.package_catalog_basis("campaign-table").unwrap();
+        assert!(!first.declarations.is_empty());
+        let kept = store.tool_cache().with(|cache| cache.declarations.len());
+        assert!(kept >= 1);
+        let again = store.package_catalog_basis("campaign-table").unwrap();
+        assert_eq!(first, again, "a kept read is the one a fresh read gives");
+        assert!(
+            first.declarations.iter().zip(&again.declarations).all(|((_, a), (_, b))| Arc::ptr_eq(a, b)),
+            "the second read shares the kept declarations"
+        );
+        store.tool_cache().with(|cache| assert_eq!(cache.declarations.len(), kept));
+        let (entry, _) = &first.declarations[0];
+        let identity = (entry.package_id(), entry.version(), entry.sha256());
+        let shared = store.exact_package_manifest_shared(identity.0, identity.1, identity.2).unwrap();
+        assert_eq!(*shared, store.exact_package_manifest(identity.0, identity.1, identity.2).unwrap());
+        let shared_again = store.exact_package_manifest_shared(identity.0, identity.1, identity.2).unwrap();
+        assert!(Arc::ptr_eq(&shared, &shared_again));
+        store.tool_cache().with(|cache| assert_eq!(cache.manifests.len(), 1));
+        drop(store);
+        let _ = std::fs::remove_dir_all(folder("kept"));
     }
 }

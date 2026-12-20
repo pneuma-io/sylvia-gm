@@ -7,6 +7,7 @@ pub mod campaigns;
 pub mod character_chat;
 pub mod packages;
 pub mod params;
+pub mod portraits;
 pub mod provider_config;
 pub mod providers;
 pub mod sessions;

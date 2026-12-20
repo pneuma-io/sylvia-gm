@@ -6,7 +6,7 @@ use crate::builder_references::{DomainOwner, OwnerError};
 use crate::campaign_library_selection::{read_required_plan_characters, SelectionOwner};
 use crate::campaign_plan_sources::CampaignPlanToolAuthority;
 use crate::common::rejected;
-use crate::package_library::validate_admitted_package_runtimes;
+use crate::package_library::validate_admitted_package_runtimes_except;
 use crate::package_materialization::{materialize_package_archive, NormalizedPackageDraft, Payloads};
 use crate::package_materializer::{read_payloads, reject_reparse_chain, reparse_attribute, resolve};
 use crate::package_record_edits::apply_package_record_edits;
@@ -325,7 +325,15 @@ pub fn check_plan_draft<O: SelectionOwner, A: crate::library_sources::LibraryOwn
 ) -> Result<JsonMap, O::Error> {
     let materialized = materialize_plan_snapshot_draft(owner, workspace, candidate_id, expected_authority)?;
     let admitted = admit_package_archive(&materialized.archive)?;
-    validate_admitted_package_runtimes(&admitted)?;
+    // A package a published candidate already holds passed these runtime checks when it was
+    // published; checking SRD Lite's runtime again costs seconds on every plan check.
+    let mut published = Vec::new();
+    for manifest in &admitted.manifests {
+        if owner.holds_published_package(manifest.identity())? {
+            published.push(manifest.identity());
+        }
+    }
+    validate_admitted_package_runtimes_except(&admitted, |identity| published.contains(&identity))?;
     // `(setting,) = campaign_setting_entries(admitted.package_lock)`.
     let setting = match campaign_setting_entries(&admitted.package_lock).as_slice() {
         [setting] => *setting,

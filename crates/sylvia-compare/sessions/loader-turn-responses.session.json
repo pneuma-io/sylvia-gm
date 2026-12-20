@@ -347,7 +347,7 @@
   "ignore_pointers": [
    "/model_requests/6/headers/4/1",
    "/model_requests/6/body/input/27/output",
-   "/database/tables/agent_session_messages/rows/51/content_json/$json/entries/2/h"
+   "/database/tables/agent_session_messages/rows/55/content_json/$json/entries/2/h"
   ]
  }
 }

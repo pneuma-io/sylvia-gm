@@ -3601,6 +3601,7 @@ dependencies = [
  "scraper",
  "serde",
  "serde_json",
+ "sylvia-agent",
  "sylvia-app",
  "sylvia-base",
  "sylvia-domain",

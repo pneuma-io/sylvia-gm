@@ -383,7 +383,7 @@ fn read_transaction<T>(connection: &Connection, body: impl FnOnce() -> StoreResu
 impl AuthorityStore {
     /// The stored result for `activation_id` and its payload hash.
     pub fn activation_hit(&self, activation_id: &str) -> StoreResult<Option<(String, ActivationResult)>> {
-        activation_hit(&self.connect()?, activation_id)
+        activation_hit(&*self.connect()?, activation_id)
     }
 
     pub fn activation_basis(&self, campaign_id: &str, candidate_id: &str) -> StoreResult<ActivationBasis> {

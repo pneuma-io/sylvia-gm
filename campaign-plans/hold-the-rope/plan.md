@@ -126,7 +126,7 @@ All linked objective conditions are required, including the named closing event.
 
 Encounter one: Pell, solo baseline AC 12, HP 7, speed 30 ft, initiative +1, club +3 for 1d4+1 bludgeoning or shortbow +3 for 1d6+1 piercing. One attack, no special powers. He surrenders when outmatched or at 2 HP. Use the referenced Rift Raider as fiction, with this weaker lookout adaptation clearly stated.
 
-Encounter two: Sena uses the same baseline, fights from the far ledge and prioritises threatening the crossing. Her line-cutting uses a declared action and the rules for damaging that object; it never happens as a free off-turn punishment. For additional companions, add one assistant per side or use stronger admitted raiders before starting, retaining a safe retreat and exactly two prepared groups.
+Encounter two: Sena uses the same baseline, fights from the far ledge and prioritises threatening the crossing. Her line-cutting uses a declared action and the rules for damaging that object; it never happens as a free off-turn punishment. For additional companions, add one assistant per side with this same baseline before starting, retaining a safe retreat and exactly two prepared groups. Never use the full Rift Raider stat block for Pell, Sena or their assistants.
 
 ### Encounter adjudication
 

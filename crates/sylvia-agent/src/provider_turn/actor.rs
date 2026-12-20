@@ -1,5 +1,6 @@
-//! The engine's own turn work: a required automatic transition (`execute_required_transition`)
-//! and an isolated participant's decision (`run_required_actor_decision`).
+//! The engine's own turn work: a required automatic transition (`execute_required_transition`),
+//! the end of a GM-controlled actor's turn the player left (`leave_gm_actor_turn`) and an
+//! isolated participant's decision (`run_required_actor_decision`).
 //!
 //! A transition runs the package's one bookkeeping operation with no model call and reports its
 //! committed result to the GM. A participant decides in its own private model context: only
@@ -7,6 +8,7 @@
 //! `select_actor_action` and validated by the engine, and only a committed exchange kept.
 
 use super::state::ProviderTurnState;
+use super::tool_batch::without_replay_evidence;
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
@@ -32,6 +34,97 @@ use sylvia_provider::tool_delta::parse_tool_call_delta;
 
 fn canonical(value: &Json) -> String {
     json::dumps(value, Dump::CANONICAL)
+}
+
+/// An engine-run call with no model judgment: empty parameters, in the GM session's turn.
+struct AutomaticCall<'a> {
+    campaign_id: &'a str,
+    action_id: &'a str,
+    idempotency_key: String,
+    expected_revision: i64,
+    turn_id: &'a str,
+    package_id: &'a str,
+    tool_name: &'a str,
+}
+
+impl AutomaticCall<'_> {
+    fn command(self, adapter: &ProviderSessionAdapter, input: &SessionProviderInput) -> ActionCommand {
+        ActionCommand {
+            campaign_id: self.campaign_id.to_owned(),
+            action_id: self.action_id.to_owned(),
+            idempotency_key: self.idempotency_key,
+            owner_id: adapter.owner_id().to_owned(),
+            writer: input.session.role(),
+            expected_revision: self.expected_revision,
+            turn_id: self.turn_id.to_owned(),
+            package_id: self.package_id.to_owned(),
+            tool_name: self.tool_name.to_owned(),
+            parameters: JsonMap::new(),
+            initiating_session_id: Some(input.session.session_id().to_owned()),
+        }
+    }
+}
+
+// ── the left turn ───────────────────────────────────────────────────────────────────────────
+
+/// The player left a failed turn on a GM-controlled actor's turn in a fight (an enemy's or a
+/// companion's): the actor does nothing more, and its turn ends through the Ruleset's turn-end
+/// tool, run with an empty command and no model call, before the GM answers. The actor's name when
+/// its turn ended; `None` when the boundary is not such a turn or the Ruleset refused, which leaves
+/// the turn as it was. A turn end that stops at a mechanics choice ends the run there, as any
+/// action does.
+pub async fn leave_gm_actor_turn(
+    adapter: &ProviderSessionAdapter,
+    input: &SessionProviderInput,
+    campaign_id: &str,
+    turn_id: &str,
+    events: &mut dyn TurnEvents,
+) -> TurnResult<Option<String>> {
+    let owner = adapter.turn_owner()?;
+    let Some(end) = owner.gm_actor_turn_end(campaign_id).await? else { return Ok(None) };
+    let before = owner.campaign_head(campaign_id).await?;
+    // Only the actor whose turn it is: a GM-controlled reaction on another creature's turn ends
+    // nothing.
+    let combat = current_combat_state(&before.state.state);
+    let active = combat.get("active_actor").or_else(|| combat.get("current_actor")).and_then(Json::as_str);
+    if active != Some(end.actor_id.as_str()) {
+        return Ok(None);
+    }
+    let action_id = format!("action-{}", (adapter.ids)());
+    let session_id = input.session.session_id().to_owned();
+    owner.record_admin_full_audit(object(vec![
+        ("kind", json!("left_gm_actor_turn_requested")),
+        ("campaign_id", json!(campaign_id)),
+        ("session_id", json!(session_id)),
+        ("turn_id", json!(turn_id)),
+        ("action_id", json!(action_id)),
+        ("actor_id", json!(end.actor_id)),
+        ("tool_name", json!(end.tool_name)),
+        ("basis_revision", json!(before.state.revision)),
+    ]))?;
+    let feedback = ProviderActionFeedback::new();
+    let command = AutomaticCall {
+        campaign_id,
+        action_id: &action_id,
+        idempotency_key: format!("left-turn-{}", (adapter.ids)()),
+        expected_revision: before.state.revision,
+        turn_id,
+        package_id: &end.package_id,
+        tool_name: &end.tool_name,
+    }
+    .command(adapter, input);
+    events.emit(ProviderEvent::Action { command, feedback: Some(feedback.clone()) }).await?;
+    let rejection = feedback.rejection();
+    let code = rejection.as_ref().and_then(|rejection| rejection.get("code")).cloned().unwrap_or(Json::Null);
+    owner.record_admin_full_audit(object(vec![
+        ("kind", json!("left_gm_actor_turn_result")),
+        ("campaign_id", json!(campaign_id)),
+        ("action_id", json!(action_id)),
+        ("actor_id", json!(end.actor_id)),
+        ("ended", json!(rejection.is_none())),
+        ("rejection_code", code),
+    ]))?;
+    Ok(rejection.is_none().then_some(end.actor_name))
 }
 
 // ── the required transition ────────────────────────────────────────────────────────────────
@@ -66,7 +159,7 @@ pub async fn execute_required_transition(
     }
     let owner = adapter.turn_owner()?;
     let campaign_id = state.locals.campaign_id.clone();
-    let before = owner.snapshot(&campaign_id).await?;
+    let before = owner.campaign_head(&campaign_id).await?;
     let action_id = format!("action-{}", (adapter.ids)());
     let feedback = ProviderActionFeedback::new();
     let session_id = input.session.session_id().to_owned();
@@ -81,19 +174,16 @@ pub async fn execute_required_transition(
         ("tool_name", json!(transition.name)),
         ("basis_revision", json!(before.state.revision)),
     ]))?;
-    let command = ActionCommand {
-        campaign_id: campaign_id.clone(),
-        action_id: action_id.clone(),
+    let command = AutomaticCall {
+        campaign_id: &campaign_id,
+        action_id: &action_id,
         idempotency_key: format!("engine-transition-{}", (adapter.ids)()),
-        owner_id: adapter.owner_id().to_owned(),
-        writer: input.session.role(),
         expected_revision: before.state.revision,
-        turn_id: turn_id.to_owned(),
-        package_id: transition.package_id.clone(),
-        tool_name: transition.name.clone(),
-        parameters: JsonMap::new(),
-        initiating_session_id: Some(session_id.clone()),
-    };
+        turn_id,
+        package_id: &transition.package_id,
+        tool_name: &transition.name,
+    }
+    .command(adapter, input);
     events.emit(ProviderEvent::Action { command, feedback: Some(feedback.clone()) }).await?;
     if let Some(rejection) = feedback.rejection() {
         let code = rejection
@@ -101,9 +191,9 @@ pub async fn execute_required_transition(
             .map_or_else(|| "engine_transition_rejected".to_owned(), sylvia_domain::json_read::python_text);
         return Err(rejected_with("Automatic engine transition was rejected", &code).into());
     }
-    let after = owner.snapshot(&campaign_id).await?;
+    let (after, action_events) = owner.campaign_action_events(&campaign_id, &action_id).await?;
     let latest = |kinds: &[CanonicalEventType]| {
-        after.events.iter().rev().find(|event| {
+        action_events.iter().rev().find(|event| {
             event.action_id.as_deref() == Some(action_id.as_str()) && kinds.contains(&event.event_type)
         })
     };
@@ -149,6 +239,11 @@ pub async fn execute_required_transition(
         ("result", result_payload),
         ("current_entities", Json::Object(current_entities)),
     ]);
+    // The GM's copy leaves out the replay evidence; Full Audit below keeps the whole result.
+    let mut model_transition = transition_result.clone();
+    if let Some(result) = model_transition.get_mut("result") {
+        *result = without_replay_evidence(result.take());
+    }
     state.locals.messages.push(Tagged::plain(object(vec![
         ("role", json!("system")),
         (
@@ -156,7 +251,7 @@ pub async fn execute_required_transition(
             json!(format!(
                 "SYLVIA_GM_AUTOMATIC_ENGINE_TRANSITION_RESULT (authoritative application result; no model chose or \
                  called this bookkeeping operation):\n{}",
-                canonical(&Json::Object(transition_result.clone()))
+                canonical(&Json::Object(model_transition))
             )),
         ),
     ])));

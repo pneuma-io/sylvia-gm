@@ -47,7 +47,7 @@ function harness(playerControl, surface = partySurface()) {
   const button = element();
   button.dataset.panelActionId = 'act';
   button.dataset.panelActorId = 'bravo';
-  button.closest = () => ({ dataset: { panelId: surface.id } });
+  button.closest = (selector) => selector === '[data-panel-id]' ? { dataset: { panelId: surface.id } } : null;
   const panel = element(), scroll = element(), actorSelect = element(), targetSelect = element();
   const previewHost = element(), previewOverlay = element();
   panel.dataset.panelId = surface.id;
@@ -87,7 +87,8 @@ function harness(playerControl, surface = partySurface()) {
       'renderRulesetPanelProjection', 'dispatchPanelWindowRequest', 'applyPanelSelection'] },
     // The real renderRulesetPanels stays reachable as refreshPanels before the stand-in replaces it.
     inject: [['refreshSelectedCampaign', 'refreshSelectedCampaign = async () => {};'],
-      ['renderRulesetPanels', 'window.partyTest = { refreshPanels: renderRulesetPanels }; renderRulesetPanels = async () => {};']] });
+      ['renderRulesetPanels', 'window.partyTest = { refreshPanels: renderRulesetPanels }; ' +
+        'renderRulesetPanels = async (...args) => { (window.panelRenders ||= []).push({ args, sending: Boolean(state.panelIntentPending) }); };']] });
   const api = context.window.partyTest;
   Object.assign(api.state, {
     activeCampaignId: 'campaign', activeSessionId: 'gm', activeSessionRole: 'dm',
@@ -115,6 +116,7 @@ function harness(playerControl, surface = partySurface()) {
     host: node('ruleset-panel-host'),
     markup: () => api.panelMarkup(surface),
     click: () => button.listeners.get('click')(),
+    renders: () => context.window.panelRenders || [],
   };
 }
 
@@ -152,7 +154,7 @@ test('squad scope renders controls for two controlled members and disables the n
   assert.match(markup, /data-party-select-actor="bravo" aria-pressed="true"/);
   assert.equal((markup.match(/data-panel-actor-id="alpha"/g) || []).length, 1);
   assert.equal((markup.match(/data-panel-actor-id="bravo"/g) || []).length, 1);
-  assert.match(markup, /data-panel-actor-id="npc" disabled>Act<\/button>/);
+  assert.match(markup, /data-panel-actor-id="npc" disabled title="[^"]+" aria-description="[^"]+">Act<\/button>/);
   assert.equal((markup.match(/>Rest<\/button>/g) || []).length, 1);
   assert.equal((markup.match(/data-party-select-actor=/g) || []).length, 3);
   assert.match(markup, /data-party-select-actor="npc" aria-pressed="false"/);
@@ -485,7 +487,8 @@ test('successful map action retains valid identities across the refreshed map re
   surface.data.map_revision = 9;
   surface.data.entities = surface.data.entities.filter((entity) => entity.id === 'bravo');
   const unavailable = h.api.tacticalSelection(surface);
-  assert.equal(unavailable.actor, null);
+  // The chosen actor left the map: the acting selection falls to the player's only creature on it.
+  assert.equal(unavailable.actor, 'bravo');
   assert.equal(unavailable.target, null);
 });
 
@@ -535,7 +538,7 @@ test('single-character scope enables only its named actor and busy state disable
     { id: 'alpha', name: 'Asha' },
   ] });
   assert.match(h.markup(), /data-party-select-actor="alpha" aria-pressed="true"/);
-  assert.match(h.markup(), /data-panel-actor-id="bravo" disabled>Act<\/button>/);
+  assert.match(h.markup(), /data-panel-actor-id="bravo" disabled title="[^"]+" aria-description="[^"]+">Act<\/button>/);
   h.activity.phase = 'working';
   const busy = h.markup();
   assert.equal((busy.match(/data-panel-actor-id="[^"]+" disabled/g) || []).length, 3);
@@ -684,6 +687,40 @@ test('the actual Party action listener queues by default and still rejects an un
   assert.deepEqual(JSON.parse(JSON.stringify(composed[0].steps[0].selection)),{actor:'bravo'});
   h.projection.player_control.actors=[{id:'alpha'}];h.api.renderRulesetPanelProjection(h.projection);
   await h.click();assert.equal(composed.length,1,'Displayed actors do not grant control in default queue mode');
+});
+
+test('a queued feature tile is named without the uses left beside it', async () => {
+  const h=harness({available:true,actors:[{id:'bravo'}]});let saved=null;
+  Object.assign(h.api.state.bridge,{
+    action_sequence:async()=>saved,
+    compose_action_sequence:async command=>{saved={...command,version:1,status:'ready',steps:command.steps};return saved;},
+  });
+  // The tile reads "Second Wind" over its count "2"; its whole text runs them together.
+  h.button.textContent='Second Wind2';
+  h.button.querySelector=selector=>selector==='.feature-name'?{textContent:'Second Wind'}:null;
+  h.api.renderRulesetPanelProjection(h.projection);await h.click();
+  assert.equal(h.api.state.queueNote.text,'Queued Second Wind');
+});
+
+// Sending an action that runs the GM's turn begins a newer activity for the same session. The
+// controls drawn off while it was sending must be drawn again once it is sent, or they stay off.
+for (const away of [false, true]) test(`a queued action that outlasts its activity redraws the controls${away ? ', but not for a session left' : ''}`, async () => {
+  const h=harness({available:true,actors:[{id:'bravo'}]});let saved=null;
+  Object.assign(h.api.state.bridge,{
+    action_sequence:async()=>saved,
+    compose_action_sequence:async command=>{
+      const state=h.api.state;
+      state.sessionActivities.set('gm',{...state.sessionActivities.get('gm')});
+      if(away)state.activeSessionId='other';
+      saved={...command,version:1,status:'ready',steps:command.steps};return saved;
+    },
+  });
+  h.api.renderRulesetPanelProjection(h.projection);await h.click();
+  assert.equal(saved.steps[0].source.action_id,'act');
+  assert.equal(h.api.state.panelIntentPending,null);
+  const after=h.renders().filter(render=>!render.sending);
+  if(away)assert.equal(after.length,0);
+  else{assert.equal(after.length,1);assert.equal(JSON.stringify(after[0].args),'["campaign",true]');}
 });
 
 test('Party inspection preserves the acting character, target, aim and camera without an action', () => {

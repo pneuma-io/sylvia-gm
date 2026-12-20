@@ -392,7 +392,8 @@ fn handle_modify_field(
     Ok(())
 }
 
-/// Refuses the mechanic when the condition is false.
+/// Refuses the mechanic when the condition is false. The error is a template, so a refusal can
+/// name the values that decided it.
 fn handle_require(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let condition = match body {
         Value::Dict(map) => match map.get("condition") {
@@ -403,7 +404,9 @@ fn handle_require(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), Ex
     };
     if !ctx.with_eval(|eval| crate::expr::evaluate_condition(&condition, eval))? {
         let Value::Dict(map) = body else { unreachable!() };
-        let message = map.get("error").map_or_else(|| "Requirement not met".to_owned(), Value::to_str);
+        let message = map
+            .get("error")
+            .map_or_else(|| "Requirement not met".to_owned(), |error| resolve_template(&error.to_str(), ctx));
         return Err(ExecError::precondition(condition, message));
     }
     Ok(())

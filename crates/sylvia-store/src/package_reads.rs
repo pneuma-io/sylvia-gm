@@ -8,12 +8,12 @@
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::parse_canonical;
+use crate::display_changes::WatchedConnection;
 use crate::error::{rejected, value_error, StoreError, StoreResult};
 use crate::handle::StoreHandle;
 use crate::json_text::json_string;
 use crate::packages::{exact_manifest, verify_blob};
 use crate::rows::{named_rows, stored_text, value_int};
-use rusqlite::Connection;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::owned_payload;
 
@@ -40,7 +40,7 @@ impl AuthorityStore {
             .checked_add(1)
             .ok_or_else(|| StoreError::Other("Python int too large to convert to SQLite INTEGER".into()))?;
         let rows = named_rows(
-            &self.connect()?,
+            &*self.connect()?,
             "SELECT portable_path FROM package_manifest_files \
              WHERE package_id = ? AND version = ? AND content_sha256 = ? ORDER BY portable_path LIMIT ?",
             &[&package_id, &version, &sha256, &limit],
@@ -97,7 +97,7 @@ impl AuthorityStore {
 
     /// The exact manifest's canonical record, as `parse_canonical_json_bytes` reads it.
     fn manifest_record(&self, package_id: &str, version: &str, content_sha256: &str) -> StoreResult<Json> {
-        let manifest = exact_manifest(&self.connect()?, (package_id, version, content_sha256))?;
+        let manifest = exact_manifest(&*self.connect()?, (package_id, version, content_sha256))?;
         parse_canonical(&manifest.canonical_json)
     }
 
@@ -129,7 +129,7 @@ impl AuthorityStore {
 /// One connection for several exact package file reads, from
 /// [`AuthorityStore::package_file_reader`] (see the module note).
 pub struct PackageFileReader<'a> {
-    connection: Connection,
+    connection: WatchedConnection,
     _store: &'a AuthorityStore,
 }
 

@@ -58,23 +58,23 @@
       }
      },
      {
-      "candidate_id": "candidate-install-bundled-srd-f04ff6f16c95570ac9e272b8",
-      "install_id": "install-bundled-srd-f04ff6f16c95570ac9e272b8",
+      "candidate_id": "candidate-install-bundled-srd-929a52c6ec3910e11ff97979",
+      "install_id": "install-bundled-srd-929a52c6ec3910e11ff97979",
       "status": "validated",
-      "closure_sha256": "e9890f1db8c1d70bc9039366bc956b2f8306cfe98210e7ec62c981a736b61c23",
+      "closure_sha256": "a7818e51d484042f9fb60531b78d729e7f93caeef4074ca620ae8fbc12691fec",
       "package_lock": {
        "entries": [
         {
          "package_id": "sylvia.srd-lite.bg3",
-         "version": "0.3.32",
-         "sha256": "1c4c77f68017ac93375d37304728adb2a5ba2db1107adb9a330f799e7d1cc438",
+         "version": "0.3.41",
+         "sha256": "5e68819eb0f6f4d62ff5d5ff9874528e4ce5b6971284efb05ae6c071cb5e4b69",
          "role": "primary",
          "load_order": 0,
          "dependencies": [
           {
            "package_id": "pneuma.srd.5.2.1.reference",
            "version": "5.2.1",
-           "sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
+           "sha256": "a5af232e51e11302b02874c85a289031380c5c03ea967851f63f3f99a79d7ef3",
            "kind": "rules_reference",
            "namespace": "rules_reference"
           }
@@ -98,7 +98,7 @@
         {
          "package_id": "pneuma.srd.5.2.1.reference",
          "version": "5.2.1",
-         "sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
+         "sha256": "a5af232e51e11302b02874c85a289031380c5c03ea967851f63f3f99a79d7ef3",
          "role": "dependency",
          "load_order": 1,
          "dependencies": [],
@@ -120,20 +120,20 @@
    "id": "s1",
    "method": "inspect_package_candidate",
    "params": {
-    "candidate_id": "candidate-install-bundled-srd-f04ff6f16c95570ac9e272b8"
+    "candidate_id": "candidate-install-bundled-srd-929a52c6ec3910e11ff97979"
    },
    "reply": {
     "id": "s1",
     "ok": true,
     "result": {
-     "candidate_id": "candidate-install-bundled-srd-f04ff6f16c95570ac9e272b8",
+     "candidate_id": "candidate-install-bundled-srd-929a52c6ec3910e11ff97979",
      "status": "validated",
-     "closure_sha256": "e9890f1db8c1d70bc9039366bc956b2f8306cfe98210e7ec62c981a736b61c23",
+     "closure_sha256": "a7818e51d484042f9fb60531b78d729e7f93caeef4074ca620ae8fbc12691fec",
      "packages": [
       {
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.32",
-       "content_sha256": "1c4c77f68017ac93375d37304728adb2a5ba2db1107adb9a330f799e7d1cc438",
+       "version": "0.3.41",
+       "content_sha256": "5e68819eb0f6f4d62ff5d5ff9874528e4ce5b6971284efb05ae6c071cb5e4b69",
        "role": "primary",
        "load_order": 0,
        "label": "SRD Lite - reduced spell list (117 spells); no consumables",
@@ -168,7 +168,7 @@
          "kind": "rules_reference",
          "id": "pneuma.srd.5.2.1.reference",
          "version": "5.2.1",
-         "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461"
+         "content_sha256": "a5af232e51e11302b02874c85a289031380c5c03ea967851f63f3f99a79d7ef3"
         }
        ],
        "capabilities": [
@@ -953,6 +953,63 @@
           "type": "object"
          },
          "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "name": "award_srd_party_advancement",
+         "capability": "dnd.srd.5.2.1.advancement",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "award_id": {
+            "description": "Stable milestone ID, or unique XP event ID.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+           },
+           "evidence": {
+            "description": "Played event satisfying the policy, including allocation.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+           },
+           "members": {
+            "description": "Every party character who earns this award, by entity ID.",
+            "items": {
+             "type": "string",
+             "x-sylvia-gm-reference": "entity"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+           },
+           "xp": {
+            "description": "Allocated XP for each named character; 0 for milestones.",
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+           }
+          },
+          "required": [
+           "members",
+           "award_id",
+           "xp",
+           "evidence"
+          ],
+          "type": "object"
+         },
+         "state_predicates": [
+          {
+           "namespace": "sylvia.srd-lite.bg3",
+           "key": "combat.encounter_active",
+           "equals": true,
+           "negated": true
+          }
+         ],
          "turn_statuses": [
           "open"
          ],
@@ -5500,6 +5557,7 @@
             "x-sylvia-gm-role": "choice"
            },
            "mounted": {
+            "description": "Whether the attacker is mounted. Sylvia measures a rider of a summoned steed; leave it out for anyone not mounted, and give true from the fiction for any other mount.",
             "type": "boolean",
             "x-sylvia-gm-fact": {
              "fact": "mounted"
@@ -5524,6 +5582,12 @@
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"
+           },
+           "sneak_attack_ally": {
+            "description": "For a Rogue's Sneak Attack without Advantage, an ally of the attacker within 5 feet of the target when the fight isn't on the map. On the map leave it out; the engine finds the ally.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "ruling"
            },
            "stunning_forego_save": {
             "type": "boolean",
@@ -5647,7 +5711,6 @@
            "use_graze_on_miss",
            "attack_mode",
            "attack_ability",
-           "mounted",
            "circumstantial_modifier",
            "advantage",
            "disadvantage",
@@ -12500,7 +12563,7 @@
             "x-sylvia-gm-role": "ruling"
            },
            "all_targets_willing": {
-            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it. Left out, a party character casting on itself or other party characters treats them as willing; give false when one of them refuses.",
             "type": "boolean",
             "x-sylvia-gm-role": "choice"
            },
@@ -15711,6 +15774,11 @@
             "type": "string",
             "x-sylvia-gm-role": "choice"
            },
+           "recipient_center": {
+            "description": "Combat map group casts set this. Mass Cure Wounds then centers its Sphere on the first selected creature's space instead of environment_origin.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "choice"
+           },
            "recovery_choice": {
             "type": "string",
             "x-sylvia-gm-role": "choice"
@@ -16183,7 +16251,7 @@
             }
            },
            "target_willing": {
-            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it. Left out, a party character casting on itself or other party characters treats them as willing; give false when one of them refuses.",
             "type": "boolean",
             "x-sylvia-gm-role": "choice"
            },
@@ -16564,6 +16632,7 @@
             "x-sylvia-gm-role": "choice"
            },
            "true_strike_attack_mode": {
+            "description": "Left out, ranged for a ranged weapon and melee otherwise.",
             "enum": [
              "melee",
              "ranged",
@@ -16581,11 +16650,12 @@
             "x-sylvia-gm-role": "choice"
            },
            "true_strike_two_handed": {
+            "description": "Left out, true when the caster holds the weapon in both hands.",
             "type": "boolean",
             "x-sylvia-gm-role": "choice"
            },
            "true_strike_weapon": {
-            "description": "Choose only a weapon established in the active actor's authoritative inventory. Use the canonical singular weapon ID; an inventory entry of darts authorizes dart.",
+            "description": "The weapon True Strike attacks with: one in the caster's inventory, by its canonical singular ID (an inventory entry of darts allows dart). Left out, the weapon in the caster's main hand.",
             "enum": [
              "battleaxe",
              "blowgun",
@@ -16752,7 +16822,760 @@
            "spell",
            "caster_state"
           ],
-          "type": "object"
+          "type": "object",
+          "x-sylvia-gm-argument-contracts": {
+           "by_value": {
+            "acid_arrow": [
+             "material_component_available",
+             "minor_elementals_damage_type",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "acid_splash": [
+             "environment_origin",
+             "known_area",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "aid": [
+             "material_component_available"
+            ],
+            "alter_self": [
+             "all_targets_willing",
+             "target_willing",
+             "transformation_accept_temporary_hp",
+             "transformation_appearance",
+             "transformation_equipment",
+             "transformation_form",
+             "transformation_forms",
+             "transformation_option",
+             "transformation_same_basic_shape",
+             "transformation_same_size",
+             "transformation_seen_before"
+            ],
+            "arcane_eye": [
+             "information_kind",
+             "information_lighting",
+             "information_position",
+             "information_sense",
+             "information_subject",
+             "material_component_available"
+            ],
+            "aura_of_life": [],
+            "bane": [
+             "material_component_available"
+            ],
+            "beacon_of_hope": [
+             "actor_spell_weapon",
+             "all_targets_in_area",
+             "all_targets_willing",
+             "calm_allies",
+             "calm_indifference_targets",
+             "calm_indifferent_toward",
+             "target_willing"
+            ],
+            "befuddlement": [
+             "material_component_available",
+             "witness_state_ids"
+            ],
+            "bless": [
+             "material_component_available"
+            ],
+            "blight": [
+             "witness_state_ids"
+            ],
+            "blindness_deafness": [],
+            "blur": [
+             "all_targets_willing",
+             "target_willing"
+            ],
+            "burning_hands": [
+             "environment_origin",
+             "instant_area_apex",
+             "instant_area_direction",
+             "instant_area_include_origin",
+             "known_area",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "chain_lightning": [
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "charm_monster": [
+             "caster_allies",
+             "fighting_caster_targets"
+            ],
+            "chill_touch": [
+             "minor_elementals_damage_type",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "chromatic_orb": [
+             "material_component_available",
+             "minor_elementals_damage_type",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "circle_of_death": [
+             "environment_origin",
+             "known_area",
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "cloud_of_daggers": [
+             "environment_origin",
+             "known_area"
+            ],
+            "command": [
+             "activity_words",
+             "caster_allies",
+             "command",
+             "geas_command"
+            ],
+            "commune": [
+             "all_targets_willing",
+             "material_component_available",
+             "message_words"
+            ],
+            "cone_of_cold": [
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "contact_other_plane": [
+             "all_targets_willing",
+             "divination_contact_target",
+             "message_words",
+             "spellbook_readable"
+            ],
+            "counterspell": [
+             "reaction_trigger_id"
+            ],
+            "cure_wounds": [],
+            "darkvision": [
+             "all_targets_willing",
+             "material_component_available",
+             "target_willing"
+            ],
+            "daylight": [
+             "illumination_color",
+             "illumination_object",
+             "illumination_position"
+            ],
+            "death_ward": [],
+            "disintegrate": [
+             "disintegrate_source_id",
+             "disintegrate_source_kind",
+             "material_component_available",
+             "witness_state_ids"
+            ],
+            "dispel_magic": [
+             "recovery_choice",
+             "recovery_effect",
+             "recovery_item",
+             "recovery_position",
+             "recovery_source_id",
+             "recovery_surface"
+            ],
+            "dissonant_whispers": [
+             "witness_state_ids"
+            ],
+            "divine_smite": [
+             "rider_pending_action_id"
+            ],
+            "dragons_breath": [
+             "material_component_available",
+             "selected_damage_type",
+             "target_willing"
+            ],
+            "eldritch_blast": [
+             "attack_targets",
+             "minor_elementals_damage_type",
+             "object_target_id",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "enhance_ability": [
+             "all_targets_willing",
+             "material_component_available"
+            ],
+            "etherealness": [
+             "all_targets_willing"
+            ],
+            "false_life": [
+             "material_component_available"
+            ],
+            "fear": [
+             "environment_origin",
+             "fighting_caster_targets",
+             "instant_area_apex",
+             "instant_area_direction",
+             "instant_area_include_origin",
+             "known_area",
+             "material_component_available",
+             "sleepless_targets"
+            ],
+            "find_steed": [
+             "created_actor_height",
+             "created_actor_lighting",
+             "created_actor_position",
+             "created_creature_type",
+             "created_individual_id",
+             "return_created_individual"
+            ],
+            "finger_of_death": [
+             "witness_state_ids"
+            ],
+            "fire_bolt": [
+             "attack_targets",
+             "fire_bolt_object_facts",
+             "minor_elementals_damage_type",
+             "object_target_id",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "fire_shield": [
+             "actor_spell_choice",
+             "actor_spell_weapon",
+             "actor_spell_weapon_hand",
+             "all_targets_in_area",
+             "calm_allies",
+             "calm_indifference_targets",
+             "calm_indifferent_toward",
+             "material_component_available"
+            ],
+            "fire_storm": [
+             "fire_storm_cubes",
+             "known_area",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "fireball": [
+             "environment_origin",
+             "known_area",
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "flame_strike": [
+             "environment_origin",
+             "ice_storm_ground_zone_ids",
+             "known_area",
+             "material_component_available",
+             "witness_state_ids"
+            ],
+            "fly": [
+             "all_targets_willing",
+             "material_component_available",
+             "target_willing"
+            ],
+            "fog_cloud": [
+             "environment_origin",
+             "known_area"
+            ],
+            "foresight": [
+             "actor_spell_weapon",
+             "all_targets_in_area",
+             "all_targets_willing",
+             "calm_allies",
+             "calm_indifference_targets",
+             "calm_indifferent_toward",
+             "material_component_available",
+             "target_willing"
+            ],
+            "freedom_of_movement": [
+             "actor_spell_weapon",
+             "all_targets_in_area",
+             "all_targets_willing",
+             "calm_allies",
+             "calm_indifference_targets",
+             "calm_indifferent_toward",
+             "material_component_available",
+             "target_willing"
+            ],
+            "freezing_sphere": [
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "geas": [
+             "activity_words",
+             "caster_allies",
+             "command",
+             "geas_command",
+             "geas_suicidal"
+            ],
+            "greater_restoration": [
+             "material_component_available",
+             "recovery_choice",
+             "recovery_effect",
+             "recovery_item",
+             "recovery_position",
+             "recovery_source_id",
+             "recovery_surface"
+            ],
+            "guardian_of_faith": [
+             "created_actor_height",
+             "created_actor_lighting",
+             "created_actor_position",
+             "force_id"
+            ],
+            "guidance": [
+             "selected_skill",
+             "target_willing"
+            ],
+            "guiding_bolt": [
+             "minor_elementals_damage_type",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "harm": [
+             "witness_state_ids"
+            ],
+            "heal": [
+             "selected_restoration_condition",
+             "use_prone_reaction_to_stand"
+            ],
+            "healing_word": [],
+            "hex": [
+             "material_component_available",
+             "rider_ability"
+            ],
+            "hold_monster": [
+             "material_component_available"
+            ],
+            "hold_person": [
+             "material_component_available"
+            ],
+            "hunter_s_mark": [
+             "rider_ability"
+            ],
+            "hunters_mark": [
+             "rider_ability"
+            ],
+            "ice_knife": [
+             "material_component_available",
+             "target_can_see_caster"
+            ],
+            "ice_storm": [
+             "environment_origin",
+             "ice_storm_ground_zone_ids",
+             "known_area",
+             "material_component_available",
+             "witness_state_ids"
+            ],
+            "inflict_wounds": [
+             "witness_state_ids"
+            ],
+            "insect_plague": [
+             "environment_origin",
+             "known_area",
+             "material_component_available"
+            ],
+            "legend_lore": [
+             "all_targets_willing",
+             "divination_gm_answer",
+             "divination_subject",
+             "divination_subject_famous",
+             "material_component_available",
+             "message_words"
+            ],
+            "lesser_restoration": [
+             "selected_restoration_condition",
+             "use_prone_reaction_to_stand"
+            ],
+            "light": [
+             "illumination_color",
+             "illumination_combined",
+             "illumination_object",
+             "illumination_points",
+             "illumination_position",
+             "object_break_id"
+            ],
+            "lightning_bolt": [
+             "environment_origin",
+             "instant_area_apex",
+             "instant_area_direction",
+             "instant_area_height",
+             "instant_area_include_origin",
+             "instant_area_up",
+             "known_area",
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "longstrider": [
+             "material_component_available"
+            ],
+            "mage_armor": [
+             "all_targets_willing",
+             "material_component_available",
+             "target_willing"
+            ],
+            "mage_armour": [
+             "all_targets_willing",
+             "material_component_available",
+             "target_willing"
+            ],
+            "mage_hand": [
+             "utility_form_id",
+             "utility_object_id",
+             "utility_operation",
+             "utility_output_id",
+             "utility_point"
+            ],
+            "magic_missile": [
+             "attack_targets",
+             "projectile_targets"
+            ],
+            "mass_cure_wounds": [
+             "caster_can_see_origin",
+             "environment_origin",
+             "known_area"
+            ],
+            "mass_healing_word": [
+             "caster_can_see_origin"
+            ],
+            "mending": [
+             "object_break_id",
+             "object_cells",
+             "object_extent",
+             "object_form",
+             "object_materials",
+             "object_mode",
+             "object_point"
+            ],
+            "meteor_swarm": [
+             "ice_storm_ground_zone_ids",
+             "witness_state_ids"
+            ],
+            "misty_step": [
+             "all_targets_willing",
+             "travel_companion_destination",
+             "travel_destination",
+             "travel_exploration_destinations"
+            ],
+            "poison_spray": [
+             "attack_targets",
+             "minor_elementals_damage_type",
+             "object_target_id",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "polymorph": [
+             "all_targets_willing",
+             "material_component_available",
+             "target_willing",
+             "transformation_accept_temporary_hp",
+             "transformation_appearance",
+             "transformation_equipment",
+             "transformation_form",
+             "transformation_forms",
+             "transformation_seen_before"
+            ],
+            "power_word_heal": [
+             "selected_restoration_condition"
+            ],
+            "power_word_kill": [
+             "witness_state_ids"
+            ],
+            "power_word_stun": [],
+            "protection_from_energy": [
+             "selected_damage_type",
+             "target_willing"
+            ],
+            "protection_from_evil_and_good": [
+             "all_targets_willing",
+             "material_component_available",
+             "target_willing"
+            ],
+            "ray_of_frost": [
+             "attack_targets",
+             "minor_elementals_damage_type",
+             "object_target_id",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "ray_of_sickness": [
+             "minor_elementals_damage_type",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "revivify": [
+             "material_component_available",
+             "recovery_choice",
+             "recovery_effect",
+             "recovery_item",
+             "recovery_position",
+             "recovery_source_id",
+             "recovery_surface"
+            ],
+            "sacred_flame": [
+             "attack_targets",
+             "object_target_id",
+             "witness_state_ids"
+            ],
+            "scorching_ray": [
+             "attack_targets",
+             "minor_elementals_damage_type",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "shatter": [
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "shield": [
+             "reaction_trigger_id"
+            ],
+            "shield_of_faith": [
+             "material_component_available"
+            ],
+            "shillelagh": [
+             "actor_spell_weapon",
+             "actor_spell_weapon_hand",
+             "all_targets_in_area",
+             "calm_allies",
+             "calm_indifference_targets",
+             "calm_indifferent_toward",
+             "material_component_available"
+            ],
+            "shocking_grasp": [
+             "attack_targets",
+             "minor_elementals_damage_type",
+             "object_target_id",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "sleep": [
+             "environment_origin",
+             "fighting_caster_targets",
+             "instant_area_apex",
+             "instant_area_direction",
+             "instant_area_include_origin",
+             "known_area",
+             "material_component_available",
+             "sleepless_targets"
+            ],
+            "sleet_storm": [
+             "environment_cylinder_face",
+             "environment_origin",
+             "known_area",
+             "material_component_available"
+            ],
+            "spare_the_dying": [],
+            "speak_with_animals": [
+             "information_kind",
+             "information_sense",
+             "information_subject"
+            ],
+            "starry_wisp": [
+             "minor_elementals_damage_type",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "stinking_cloud": [
+             "environment_origin",
+             "known_area",
+             "material_component_available"
+            ],
+            "stoneskin": [
+             "material_component_available",
+             "selected_damage_type",
+             "target_willing"
+            ],
+            "suggestion": [
+             "activity_achievable",
+             "activity_harmful",
+             "activity_words",
+             "caster_allies",
+             "command",
+             "geas_command",
+             "material_component_available"
+            ],
+            "summon_dragon": [
+             "created_actor_height",
+             "created_actor_lighting",
+             "created_actor_position",
+             "material_component_available",
+             "selected_damage_type",
+             "summon_id"
+            ],
+            "sunburst": [
+             "caster_can_see_origin",
+             "material_component_available",
+             "sunburst_origin",
+             "sunburst_plane",
+             "witness_state_ids"
+            ],
+            "thaumaturgy": [
+             "minor_color",
+             "minor_cube_face",
+             "minor_description",
+             "minor_earth_material",
+             "minor_earth_mode",
+             "minor_form_id",
+             "minor_mode",
+             "minor_object_id",
+             "minor_operation",
+             "minor_output_id",
+             "minor_point",
+             "minor_retire_source_id",
+             "minor_same_plane",
+             "minor_scent",
+             "minor_water_mode"
+            ],
+            "thunderwave": [
+             "witness_state_ids"
+            ],
+            "tree_stride": [
+             "all_targets_willing"
+            ],
+            "true_strike": [
+             "material_component_available",
+             "minor_elementals_damage_type",
+             "true_strike_attack_mode",
+             "true_strike_damage_choice",
+             "true_strike_two_handed",
+             "true_strike_weapon"
+            ],
+            "vicious_mockery": [
+             "attack_targets",
+             "object_target_id",
+             "witness_state_ids"
+            ],
+            "vitriolic_sphere": [
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "wall_of_fire": [
+             "environment_fire_ring_diameter",
+             "environment_fire_wall_length",
+             "environment_fire_wall_shape",
+             "environment_fire_wall_side",
+             "environment_origin",
+             "environment_wall_axis",
+             "material_component_available"
+            ],
+            "wall_of_stone": [
+             "material_component_available",
+             "solid_wall_axis",
+             "solid_wall_origin"
+            ],
+            "web": [
+             "environment_origin",
+             "environment_web_anchor_ids",
+             "environment_web_layer",
+             "known_area",
+             "material_component_available"
+            ],
+            "zone_of_truth": [
+             "dialogue_position",
+             "known_area"
+            ]
+           },
+           "common": [
+            "advantage",
+            "all_attack_targets_have_clear_path",
+            "all_targets_have_clear_path",
+            "area_object_targets",
+            "attack_targets_unable_to_see_caster",
+            "attack_targets_within_5_feet",
+            "blinded_targets",
+            "caster",
+            "caster_can_hear_target",
+            "caster_can_see_all_targets",
+            "caster_can_see_target",
+            "caster_can_touch_all_targets",
+            "caster_can_touch_target",
+            "caster_state",
+            "caster_unseen_attack_targets",
+            "casting_mode",
+            "charisma_targets",
+            "close_enemy_can_see_caster",
+            "close_enemy_incapacitated",
+            "cover",
+            "created_actor_clear_path",
+            "created_actor_distance",
+            "created_actor_placement",
+            "created_actor_space_unoccupied",
+            "created_actor_space_visible",
+            "deafened_targets",
+            "dexterity_targets",
+            "disadvantage",
+            "dream_messenger",
+            "enemy_within_5_feet",
+            "force_target",
+            "forego_save_targets",
+            "half_cover_targets",
+            "intelligence_targets",
+            "known_spell_effect",
+            "lasting_state",
+            "mage_hand_caster_distance",
+            "mage_hand_clear_path",
+            "mage_hand_move_distance",
+            "mage_hand_object_contact",
+            "mage_hand_placement",
+            "material_item_ids",
+            "object_component_ids",
+            "origin_distance",
+            "origin_has_clear_path",
+            "shatter_object_targets",
+            "slot_resource",
+            "somatic_component_available",
+            "spell_grant",
+            "strength_targets",
+            "target",
+            "target_character",
+            "target_distance",
+            "targets",
+            "targets_max_distance",
+            "three_quarters_cover_targets",
+            "time_stop_state",
+            "verbal_component_available",
+            "wisdom_targets",
+            "wish_target"
+           ],
+           "derived_from_sha256": "a547e4384d1ef0f409f647de7c793888d73cc981f8c74918f6d670ebe2807413",
+           "field": "spell_arguments",
+           "selector": "spell",
+           "version": 1
+          }
          },
          "state_predicates": [
           {
@@ -26297,7 +27120,715 @@
            "spell",
            "caster_state"
           ],
-          "type": "object"
+          "type": "object",
+          "x-sylvia-gm-argument-contracts": {
+           "by_value": {
+            "acid_arrow": [
+             "material_component_available",
+             "minor_elementals_damage_type",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "acid_splash": [
+             "environment_origin",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "aid": [
+             "material_component_available"
+            ],
+            "alter_self": [
+             "all_targets_willing",
+             "target_willing",
+             "transformation_accept_temporary_hp",
+             "transformation_appearance",
+             "transformation_equipment",
+             "transformation_form",
+             "transformation_forms",
+             "transformation_option",
+             "transformation_same_basic_shape",
+             "transformation_same_size",
+             "transformation_seen_before"
+            ],
+            "arcane_eye": [
+             "information_kind",
+             "information_lighting",
+             "information_position",
+             "information_sense",
+             "information_subject",
+             "material_component_available"
+            ],
+            "aura_of_life": [],
+            "bane": [
+             "material_component_available"
+            ],
+            "beacon_of_hope": [
+             "actor_spell_weapon",
+             "all_targets_in_area",
+             "all_targets_willing",
+             "calm_allies",
+             "calm_indifference_targets",
+             "calm_indifferent_toward",
+             "target_willing"
+            ],
+            "befuddlement": [
+             "material_component_available",
+             "witness_state_ids"
+            ],
+            "bless": [
+             "material_component_available"
+            ],
+            "blight": [
+             "witness_state_ids"
+            ],
+            "blindness_deafness": [],
+            "blur": [
+             "all_targets_willing",
+             "target_willing"
+            ],
+            "burning_hands": [
+             "environment_origin",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "chain_lightning": [
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "charm_monster": [
+             "caster_allies",
+             "fighting_caster_targets"
+            ],
+            "chill_touch": [
+             "minor_elementals_damage_type",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "chromatic_orb": [
+             "material_component_available",
+             "minor_elementals_damage_type",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "circle_of_death": [
+             "environment_origin",
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "cloud_of_daggers": [
+             "environment_origin"
+            ],
+            "command": [
+             "activity_words",
+             "caster_allies",
+             "command",
+             "geas_command"
+            ],
+            "commune": [
+             "all_targets_willing",
+             "material_component_available",
+             "message_words"
+            ],
+            "cone_of_cold": [
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "contact_other_plane": [
+             "all_targets_willing",
+             "message_words",
+             "spellbook_readable"
+            ],
+            "counterspell": [
+             "reaction_trigger_id"
+            ],
+            "cure_wounds": [],
+            "darkvision": [
+             "all_targets_willing",
+             "material_component_available",
+             "target_willing"
+            ],
+            "daylight": [
+             "illumination_color",
+             "illumination_object",
+             "illumination_position"
+            ],
+            "death_ward": [],
+            "disintegrate": [
+             "disintegrate_source_id",
+             "disintegrate_source_kind",
+             "material_component_available",
+             "witness_state_ids"
+            ],
+            "dispel_magic": [
+             "recovery_choice",
+             "recovery_effect",
+             "recovery_item",
+             "recovery_position",
+             "recovery_source_id",
+             "recovery_surface"
+            ],
+            "dissonant_whispers": [
+             "witness_state_ids"
+            ],
+            "divine_smite": [
+             "rider_pending_action_id"
+            ],
+            "dragons_breath": [
+             "material_component_available",
+             "selected_damage_type",
+             "target_willing"
+            ],
+            "eldritch_blast": [
+             "attack_targets",
+             "minor_elementals_damage_type",
+             "object_target_id",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "enhance_ability": [
+             "all_targets_willing",
+             "material_component_available"
+            ],
+            "etherealness": [
+             "all_targets_willing"
+            ],
+            "false_life": [
+             "material_component_available"
+            ],
+            "fear": [
+             "environment_origin",
+             "fighting_caster_targets",
+             "material_component_available",
+             "sleepless_targets"
+            ],
+            "find_steed": [
+             "created_actor_height",
+             "created_actor_lighting",
+             "created_actor_position",
+             "created_creature_type",
+             "created_individual_id",
+             "return_created_individual"
+            ],
+            "finger_of_death": [
+             "witness_state_ids"
+            ],
+            "fire_bolt": [
+             "attack_targets",
+             "fire_bolt_object_facts",
+             "minor_elementals_damage_type",
+             "object_target_id",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "fire_shield": [
+             "actor_spell_choice",
+             "actor_spell_weapon",
+             "actor_spell_weapon_hand",
+             "all_targets_in_area",
+             "calm_allies",
+             "calm_indifference_targets",
+             "calm_indifferent_toward",
+             "material_component_available"
+            ],
+            "fire_storm": [
+             "fire_storm_cubes",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "fireball": [
+             "environment_origin",
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "flame_strike": [
+             "environment_origin",
+             "ice_storm_ground_zone_ids",
+             "material_component_available",
+             "witness_state_ids"
+            ],
+            "fly": [
+             "all_targets_willing",
+             "material_component_available",
+             "target_willing"
+            ],
+            "fog_cloud": [
+             "environment_origin"
+            ],
+            "foresight": [
+             "actor_spell_weapon",
+             "all_targets_in_area",
+             "all_targets_willing",
+             "calm_allies",
+             "calm_indifference_targets",
+             "calm_indifferent_toward",
+             "material_component_available",
+             "target_willing"
+            ],
+            "freedom_of_movement": [
+             "actor_spell_weapon",
+             "all_targets_in_area",
+             "all_targets_willing",
+             "calm_allies",
+             "calm_indifference_targets",
+             "calm_indifferent_toward",
+             "material_component_available",
+             "target_willing"
+            ],
+            "freezing_sphere": [
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "geas": [
+             "activity_words",
+             "caster_allies",
+             "command",
+             "geas_command",
+             "geas_suicidal"
+            ],
+            "greater_restoration": [
+             "material_component_available",
+             "recovery_choice",
+             "recovery_effect",
+             "recovery_item",
+             "recovery_position",
+             "recovery_source_id",
+             "recovery_surface"
+            ],
+            "guardian_of_faith": [
+             "created_actor_height",
+             "created_actor_lighting",
+             "created_actor_position",
+             "force_id"
+            ],
+            "guidance": [
+             "selected_skill",
+             "target_willing"
+            ],
+            "guiding_bolt": [
+             "minor_elementals_damage_type",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "harm": [
+             "witness_state_ids"
+            ],
+            "heal": [
+             "selected_restoration_condition",
+             "use_prone_reaction_to_stand"
+            ],
+            "healing_word": [],
+            "hex": [
+             "material_component_available",
+             "rider_ability"
+            ],
+            "hold_monster": [
+             "material_component_available"
+            ],
+            "hold_person": [
+             "material_component_available"
+            ],
+            "hunter_s_mark": [
+             "rider_ability"
+            ],
+            "hunters_mark": [
+             "rider_ability"
+            ],
+            "ice_knife": [
+             "material_component_available",
+             "target_can_see_caster"
+            ],
+            "ice_storm": [
+             "environment_origin",
+             "ice_storm_ground_zone_ids",
+             "material_component_available",
+             "witness_state_ids"
+            ],
+            "inflict_wounds": [
+             "witness_state_ids"
+            ],
+            "insect_plague": [
+             "environment_origin",
+             "material_component_available"
+            ],
+            "legend_lore": [
+             "all_targets_willing",
+             "divination_gm_answer",
+             "divination_subject",
+             "divination_subject_famous",
+             "material_component_available",
+             "message_words"
+            ],
+            "lesser_restoration": [
+             "selected_restoration_condition",
+             "use_prone_reaction_to_stand"
+            ],
+            "light": [
+             "illumination_color",
+             "illumination_combined",
+             "illumination_object",
+             "illumination_points",
+             "illumination_position",
+             "object_break_id"
+            ],
+            "lightning_bolt": [
+             "environment_origin",
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "longstrider": [
+             "material_component_available"
+            ],
+            "mage_armor": [
+             "all_targets_willing",
+             "material_component_available",
+             "target_willing"
+            ],
+            "mage_armour": [
+             "all_targets_willing",
+             "material_component_available",
+             "target_willing"
+            ],
+            "mage_hand": [
+             "utility_form_id",
+             "utility_object_id",
+             "utility_operation",
+             "utility_output_id",
+             "utility_point"
+            ],
+            "magic_missile": [
+             "attack_targets",
+             "projectile_targets"
+            ],
+            "mass_cure_wounds": [
+             "caster_can_see_origin",
+             "environment_origin"
+            ],
+            "mass_healing_word": [
+             "caster_can_see_origin"
+            ],
+            "mending": [
+             "object_break_id",
+             "object_cells",
+             "object_extent",
+             "object_form",
+             "object_materials",
+             "object_mode",
+             "object_point"
+            ],
+            "meteor_swarm": [
+             "ice_storm_ground_zone_ids",
+             "witness_state_ids"
+            ],
+            "misty_step": [
+             "all_targets_willing",
+             "travel_companion_destination",
+             "travel_destination",
+             "travel_exploration_destinations"
+            ],
+            "poison_spray": [
+             "attack_targets",
+             "minor_elementals_damage_type",
+             "object_target_id",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "polymorph": [
+             "all_targets_willing",
+             "material_component_available",
+             "target_willing",
+             "transformation_accept_temporary_hp",
+             "transformation_appearance",
+             "transformation_equipment",
+             "transformation_form",
+             "transformation_forms",
+             "transformation_seen_before"
+            ],
+            "power_word_heal": [
+             "selected_restoration_condition"
+            ],
+            "power_word_kill": [
+             "witness_state_ids"
+            ],
+            "power_word_stun": [],
+            "protection_from_energy": [
+             "selected_damage_type",
+             "target_willing"
+            ],
+            "protection_from_evil_and_good": [
+             "all_targets_willing",
+             "material_component_available",
+             "target_willing"
+            ],
+            "ray_of_frost": [
+             "attack_targets",
+             "minor_elementals_damage_type",
+             "object_target_id",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "ray_of_sickness": [
+             "minor_elementals_damage_type",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "revivify": [
+             "material_component_available",
+             "recovery_choice",
+             "recovery_effect",
+             "recovery_item",
+             "recovery_position",
+             "recovery_source_id",
+             "recovery_surface"
+            ],
+            "sacred_flame": [
+             "attack_targets",
+             "object_target_id",
+             "witness_state_ids"
+            ],
+            "scorching_ray": [
+             "attack_targets",
+             "minor_elementals_damage_type",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "shatter": [
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "shield": [
+             "reaction_trigger_id"
+            ],
+            "shield_of_faith": [
+             "material_component_available"
+            ],
+            "shillelagh": [
+             "actor_spell_weapon",
+             "actor_spell_weapon_hand",
+             "all_targets_in_area",
+             "calm_allies",
+             "calm_indifference_targets",
+             "calm_indifferent_toward",
+             "material_component_available"
+            ],
+            "shocking_grasp": [
+             "attack_targets",
+             "minor_elementals_damage_type",
+             "object_target_id",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "sleep": [
+             "environment_origin",
+             "fighting_caster_targets",
+             "material_component_available",
+             "sleepless_targets"
+            ],
+            "sleet_storm": [
+             "environment_cylinder_face",
+             "environment_origin",
+             "material_component_available"
+            ],
+            "spare_the_dying": [],
+            "speak_with_animals": [
+             "information_kind",
+             "information_sense",
+             "information_subject"
+            ],
+            "starry_wisp": [
+             "minor_elementals_damage_type",
+             "selected_damage_type",
+             "sorcerous_burst_extra_dice",
+             "sorcerous_burst_extra_dice_limit",
+             "target_can_see_caster",
+             "witness_state_ids"
+            ],
+            "stinking_cloud": [
+             "environment_origin",
+             "material_component_available"
+            ],
+            "stoneskin": [
+             "material_component_available",
+             "selected_damage_type",
+             "target_willing"
+            ],
+            "suggestion": [
+             "activity_achievable",
+             "activity_harmful",
+             "activity_words",
+             "caster_allies",
+             "command",
+             "geas_command",
+             "material_component_available"
+            ],
+            "summon_dragon": [
+             "created_actor_height",
+             "created_actor_lighting",
+             "created_actor_position",
+             "material_component_available",
+             "selected_damage_type",
+             "summon_id"
+            ],
+            "sunburst": [
+             "caster_can_see_origin",
+             "material_component_available",
+             "sunburst_origin",
+             "sunburst_plane",
+             "witness_state_ids"
+            ],
+            "thaumaturgy": [
+             "minor_color",
+             "minor_cube_face",
+             "minor_description",
+             "minor_earth_material",
+             "minor_earth_mode",
+             "minor_form_id",
+             "minor_mode",
+             "minor_object_id",
+             "minor_operation",
+             "minor_output_id",
+             "minor_point",
+             "minor_retire_source_id",
+             "minor_same_plane",
+             "minor_scent",
+             "minor_water_mode"
+            ],
+            "thunderwave": [
+             "witness_state_ids"
+            ],
+            "tree_stride": [
+             "all_targets_willing"
+            ],
+            "true_strike": [
+             "material_component_available",
+             "minor_elementals_damage_type",
+             "true_strike_attack_mode",
+             "true_strike_damage_choice",
+             "true_strike_two_handed",
+             "true_strike_weapon"
+            ],
+            "vicious_mockery": [
+             "attack_targets",
+             "object_target_id",
+             "witness_state_ids"
+            ],
+            "vitriolic_sphere": [
+             "material_component_available",
+             "thunderwave_unsecured_objects",
+             "witness_state_ids"
+            ],
+            "wall_of_fire": [
+             "environment_fire_ring_diameter",
+             "environment_fire_wall_length",
+             "environment_fire_wall_shape",
+             "environment_fire_wall_side",
+             "environment_origin",
+             "environment_wall_axis",
+             "material_component_available"
+            ],
+            "wall_of_stone": [
+             "material_component_available",
+             "solid_wall_axis",
+             "solid_wall_origin"
+            ],
+            "web": [
+             "environment_origin",
+             "material_component_available"
+            ],
+            "zone_of_truth": [
+             "dialogue_position"
+            ]
+           },
+           "common": [
+            "advantage",
+            "all_attack_targets_have_clear_path",
+            "all_targets_have_clear_path",
+            "area_object_targets",
+            "attack_targets_unable_to_see_caster",
+            "attack_targets_within_5_feet",
+            "blinded_targets",
+            "caster",
+            "caster_can_hear_target",
+            "caster_can_see_all_targets",
+            "caster_can_see_target",
+            "caster_can_touch_all_targets",
+            "caster_can_touch_target",
+            "caster_state",
+            "caster_unseen_attack_targets",
+            "casting_mode",
+            "charisma_targets",
+            "close_enemy_can_see_caster",
+            "close_enemy_incapacitated",
+            "cover",
+            "deafened_targets",
+            "dexterity_targets",
+            "disadvantage",
+            "dream_messenger",
+            "enemy_within_5_feet",
+            "force_target",
+            "forego_save_targets",
+            "half_cover_targets",
+            "intelligence_targets",
+            "known_spell_effect",
+            "lasting_state",
+            "material_item_ids",
+            "object_component_ids",
+            "origin_distance",
+            "origin_has_clear_path",
+            "shatter_object_targets",
+            "slot_resource",
+            "somatic_component_available",
+            "spell_grant",
+            "strength_targets",
+            "target",
+            "target_character",
+            "target_distance",
+            "targets",
+            "targets_max_distance",
+            "three_quarters_cover_targets",
+            "time_stop_state",
+            "verbal_component_available",
+            "wisdom_targets",
+            "wish_target"
+           ],
+           "derived_from_sha256": "a547e4384d1ef0f409f647de7c793888d73cc981f8c74918f6d670ebe2807413",
+           "field": "spell_arguments",
+           "selector": "spell",
+           "version": 1
+          }
          },
          "state_predicates": [],
          "turn_statuses": [
@@ -27501,14 +29032,18 @@
           "additionalProperties": false,
           "properties": {
            "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
            },
            "actor_state": {
             "type": "string",
-            "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "choice"
+            "x-sylvia-gm-derived": {
+             "kind": "copy",
+             "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
            },
            "lasting_state": {
             "type": "string",
@@ -27532,12 +29067,6 @@
            "namespace": "sylvia.srd-lite.bg3",
            "key": "combat.phase",
            "equals": "turn_active",
-           "negated": false
-          },
-          {
-           "namespace": "sylvia.srd-lite.bg3",
-           "key": "combat.active_actor_kind",
-           "equals": "character",
            "negated": false
           },
           {
@@ -28054,6 +29583,11 @@
             "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
            },
+           "narration": {
+            "description": "Optional. The words the player reads as this turn ends, in the scene's voice. Leave it out when the turn's results say enough.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+           },
            "self_restoration": {
             "description": "For a Monk of level 10 or higher, choose one condition to remove at the end of this turn. This is optional and does not spend an action.",
             "enum": [
@@ -28146,14 +29680,18 @@
             "x-sylvia-gm-role": "choice"
            },
            "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
            },
            "actor_state": {
             "type": "string",
-            "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "choice"
+            "x-sylvia-gm-derived": {
+             "kind": "copy",
+             "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
            },
            "advantage": {
             "type": "boolean",
@@ -28194,12 +29732,6 @@
            "namespace": "sylvia.srd-lite.bg3",
            "key": "combat.phase",
            "equals": "turn_active",
-           "negated": false
-          },
-          {
-           "namespace": "sylvia.srd-lite.bg3",
-           "key": "combat.active_actor_kind",
-           "equals": "character",
            "negated": false
           },
           {
@@ -28387,6 +29919,30 @@
            "key": "combat.attack_available",
            "equals": false,
            "negated": false
+          },
+          {
+           "namespace": "sylvia.srd-lite.bg3",
+           "key": "combat.dashes_taken",
+           "equals": 0,
+           "negated": false
+          },
+          {
+           "namespace": "sylvia.srd-lite.bg3",
+           "key": "combat.disengaged_actor",
+           "equals": null,
+           "negated": false
+          },
+          {
+           "namespace": "sylvia.srd-lite.bg3",
+           "key": "combat.active_actor_available_bonus_actions",
+           "equals": [],
+           "negated": false
+          },
+          {
+           "namespace": "sylvia.srd-lite.bg3",
+           "key": "combat.movement_remaining",
+           "equals": 0,
+           "negated": false
           }
          ],
          "turn_statuses": [
@@ -28403,14 +29959,18 @@
           "additionalProperties": false,
           "properties": {
            "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
            },
            "actor_state": {
             "type": "string",
-            "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "choice"
+            "x-sylvia-gm-derived": {
+             "kind": "copy",
+             "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
            },
            "ally_state": {
             "type": "string",
@@ -28515,12 +30075,6 @@
           },
           {
            "namespace": "sylvia.srd-lite.bg3",
-           "key": "combat.active_actor_kind",
-           "equals": "character",
-           "negated": false
-          },
-          {
-           "namespace": "sylvia.srd-lite.bg3",
            "key": "combat.active_actor_can_act",
            "equals": true,
            "negated": false
@@ -28546,16 +30100,21 @@
           "additionalProperties": false,
           "properties": {
            "actor": {
-            "type": "string",
-            "x-sylvia-gm-reference": "participant",
-            "x-sylvia-gm-role": "choice"
-           },
-           "actor_state": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
             "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
            },
+           "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+             "kind": "copy",
+             "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+           },
            "ally_state": {
+            "description": "The ally whose next attack against the target gains Advantage. Leave it out to give Advantage to the next attack roll against the target.",
             "type": "string",
             "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
@@ -28594,7 +30153,6 @@
           "required": [
            "actor",
            "actor_state",
-           "ally_state",
            "target_state",
            "target_distance"
           ],
@@ -28605,12 +30163,6 @@
            "namespace": "sylvia.srd-lite.bg3",
            "key": "combat.phase",
            "equals": "turn_active",
-           "negated": false
-          },
-          {
-           "namespace": "sylvia.srd-lite.bg3",
-           "key": "combat.active_actor_kind",
-           "equals": "character",
            "negated": false
           },
           {
@@ -28640,8 +30192,9 @@
           "additionalProperties": false,
           "properties": {
            "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
            },
            "actor_state": {
@@ -28731,12 +30284,6 @@
           },
           {
            "namespace": "sylvia.srd-lite.bg3",
-           "key": "combat.active_actor_kind",
-           "equals": "character",
-           "negated": false
-          },
-          {
-           "namespace": "sylvia.srd-lite.bg3",
            "key": "combat.active_actor_can_act",
            "equals": true,
            "negated": false
@@ -28762,8 +30309,9 @@
           "additionalProperties": false,
           "properties": {
            "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
            },
            "actor_state": {
@@ -28795,23 +30343,6 @@
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
            },
-           "proficiency_factor": {
-            "enum": [
-             "none",
-             "half",
-             "normal",
-             "double"
-            ],
-            "type": "string",
-            "x-sylvia-gm-derived": {
-             "absent": "none",
-             "field": "skill_proficiencies",
-             "kind": "participant_membership",
-             "participant": "actor",
-             "present": "normal",
-             "source": "skill"
-            }
-           },
            "skill": {
             "enum": [
              "animal_handling",
@@ -28839,7 +30370,6 @@
            "actor_state",
            "skill",
            "target_number",
-           "proficiency_factor",
            "circumstantial_modifier",
            "advantage",
            "disadvantage"
@@ -28851,12 +30381,6 @@
            "namespace": "sylvia.srd-lite.bg3",
            "key": "combat.phase",
            "equals": "turn_active",
-           "negated": false
-          },
-          {
-           "namespace": "sylvia.srd-lite.bg3",
-           "key": "combat.active_actor_kind",
-           "equals": "character",
            "negated": false
           },
           {
@@ -29929,6 +31453,36 @@
             "type": "string",
             "x-sylvia-gm-role": "choice"
            },
+           "expertise": {
+            "description": "The skills this level gives Expertise in, exactly as many as it grants, as listed under Expertise in the level-up choices. Leave it out when the level grants no Expertise.",
+            "items": {
+             "enum": [
+              "acrobatics",
+              "animal_handling",
+              "arcana",
+              "athletics",
+              "deception",
+              "history",
+              "insight",
+              "intimidation",
+              "investigation",
+              "medicine",
+              "nature",
+              "perception",
+              "performance",
+              "persuasion",
+              "religion",
+              "sleight_of_hand",
+              "stealth",
+              "survival"
+             ],
+             "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array",
+            "uniqueItems": true,
+            "x-sylvia-gm-role": "choice"
+           },
            "hp_method": {
             "enum": [
              "fixed",
@@ -30176,6 +31730,17 @@
             "maximum": 40,
             "minimum": 1,
             "type": "integer",
+            "x-sylvia-gm-role": "choice"
+           },
+           "bonus_actions": {
+            "description": "The Bonus Actions the stat block lists, one short name each, spent with spend_srd_bonus_action. Give dash, disengage or hide for one that lets the creature take that action as a Bonus Action (Nimble Escape gives disengage and hide). Omit when it lists none.",
+            "items": {
+             "minLength": 1,
+             "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array",
+            "uniqueItems": true,
             "x-sylvia-gm-role": "choice"
            },
            "cantrip_scaling_level": {
@@ -30518,6 +32083,30 @@
             "maximum": 100,
             "minimum": 0,
             "type": "integer",
+            "x-sylvia-gm-role": "choice"
+           },
+           "more_individuals": {
+            "description": "Other individuals of this same stat block, each prepared exactly like this one under its own stable ID and display name. Empty for a single creature.",
+            "items": {
+             "additionalProperties": false,
+             "properties": {
+              "creature_id": {
+               "minLength": 1,
+               "type": "string"
+              },
+              "name": {
+               "minLength": 1,
+               "type": "string"
+              }
+             },
+             "required": [
+              "creature_id",
+              "name"
+             ],
+             "type": "object"
+            },
+            "maxItems": 11,
+            "type": "array",
             "x-sylvia-gm-role": "choice"
            },
            "multiattack": {
@@ -31684,6 +33273,70 @@
           "required": [
            "target_state",
            "skill_checks"
+          ],
+          "type": "object"
+         },
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "name": "record_srd_expertise",
+         "capability": "dnd.srd.5.2.1.advancement",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "character": {
+            "type": "string",
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+           },
+           "character_state": {
+            "description": "The same character ID, selecting its live mechanical state.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+           },
+           "skills": {
+            "description": "The skills the character already has Expertise in.",
+            "items": {
+             "enum": [
+              "acrobatics",
+              "animal_handling",
+              "arcana",
+              "athletics",
+              "deception",
+              "history",
+              "insight",
+              "intimidation",
+              "investigation",
+              "medicine",
+              "nature",
+              "perception",
+              "performance",
+              "persuasion",
+              "religion",
+              "sleight_of_hand",
+              "stealth",
+              "survival"
+             ],
+             "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true,
+            "x-sylvia-gm-role": "choice"
+           }
+          },
+          "required": [
+           "character",
+           "character_state",
+           "skills"
           ],
           "type": "object"
          },
@@ -34051,6 +35704,21 @@
             "type": "integer",
             "x-sylvia-gm-role": "ruling"
            },
+           "on_hit": {
+            "description": "Optional. The words the player reads if this attack hits, in the scene's voice. Write them with on_miss before the roll; Sylvia shows only the line that matches it, with the attack's result. Never state damage numbers or hit points.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+           },
+           "on_kill": {
+            "description": "Optional. The words the player reads in place of on_hit if this attack takes the target from above 0 hit points to 0.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+           },
+           "on_miss": {
+            "description": "Optional. The words the player reads if this attack misses, in the scene's voice. Sylvia shows only the line that matches the roll.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+           },
            "target": {
             "description": "Exact authoritative entity ID of the living attack target; do not use its display name.",
             "type": "string",
@@ -34237,6 +35905,7 @@
             "x-sylvia-gm-role": "choice"
            },
            "mounted": {
+            "description": "Whether the attacker is mounted. Sylvia measures a rider of a summoned steed; leave it out for anyone not mounted, and give true from the fiction for any other mount.",
             "type": "boolean",
             "x-sylvia-gm-fact": {
              "fact": "mounted"
@@ -34257,6 +35926,12 @@
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"
+           },
+           "sneak_attack_ally": {
+            "description": "For a Rogue's Sneak Attack without Advantage, an ally of the attacker within 5 feet of the target when the fight isn't on the map. On the map leave it out; the engine finds the ally.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "ruling"
            },
            "stunning_forego_save": {
             "type": "boolean",
@@ -34380,7 +36055,6 @@
            "use_graze_on_miss",
            "attack_mode",
            "attack_ability",
-           "mounted",
            "circumstantial_modifier",
            "advantage",
            "disadvantage",
@@ -34517,6 +36191,7 @@
             "x-sylvia-gm-role": "choice"
            },
            "mounted": {
+            "description": "Whether the attacker is mounted. Sylvia measures a rider of a summoned steed; leave it out for anyone not mounted, and give true from the fiction for any other mount.",
             "type": "boolean",
             "x-sylvia-gm-fact": {
              "fact": "mounted"
@@ -34537,6 +36212,12 @@
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"
+           },
+           "sneak_attack_ally": {
+            "description": "For a Rogue's Sneak Attack without Advantage, an ally of the attacker within 5 feet of the target when the fight isn't on the map. On the map leave it out; the engine finds the ally.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "ruling"
            },
            "stunning_forego_save": {
             "type": "boolean",
@@ -34660,7 +36341,6 @@
            "use_graze_on_miss",
            "attack_mode",
            "attack_ability",
-           "mounted",
            "circumstantial_modifier",
            "advantage",
            "disadvantage",
@@ -34984,6 +36664,12 @@
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"
+           },
+           "sneak_attack_ally": {
+            "description": "For a Rogue's Sneak Attack without Advantage, an ally of the attacker within 5 feet of the target when the fight isn't on the map. On the map leave it out; the engine finds the ally.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "ruling"
            },
            "stunning_forego_save": {
             "type": "boolean",
@@ -36123,8 +37809,12 @@
              "focus_point",
              "hit_die",
              "indomitable",
+             "lay_on_hands",
+             "rage",
              "second_wind",
+             "sorcery_point",
              "wholeness_of_body",
+             "wild_shape",
              "spell_slot_1",
              "spell_slot_2",
              "spell_slot_3",
@@ -36166,8 +37856,9 @@
           "additionalProperties": false,
           "properties": {
            "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
            },
            "actor_state": {
@@ -36205,23 +37896,6 @@
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
            },
-           "proficiency_factor": {
-            "enum": [
-             "none",
-             "half",
-             "normal",
-             "double"
-            ],
-            "type": "string",
-            "x-sylvia-gm-derived": {
-             "absent": "none",
-             "field": "skill_proficiencies",
-             "kind": "participant_membership",
-             "participant": "actor",
-             "present": "normal",
-             "source": "skill"
-            }
-           },
            "skill": {
             "enum": [
              "insight",
@@ -36253,7 +37927,6 @@
            "actor_state",
            "skill",
            "target_number",
-           "proficiency_factor",
            "circumstantial_modifier",
            "advantage",
            "disadvantage"
@@ -36265,12 +37938,6 @@
            "namespace": "sylvia.srd-lite.bg3",
            "key": "combat.phase",
            "equals": "turn_active",
-           "negated": false
-          },
-          {
-           "namespace": "sylvia.srd-lite.bg3",
-           "key": "combat.active_actor_kind",
-           "equals": "character",
            "negated": false
           },
           {
@@ -36658,18 +38325,72 @@
           "additionalProperties": false,
           "properties": {
            "actor": {
-            "type": "string",
-            "x-sylvia-gm-reference": "participant",
-            "x-sylvia-gm-role": "choice"
-           },
-           "actor_state": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
             "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
            },
+           "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+             "kind": "copy",
+             "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+           },
+           "advantage": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+           },
            "bonus_action": {
             "type": "string",
             "x-sylvia-gm-role": "choice"
+           },
+           "circumstantial_modifier": {
+            "type": "integer",
+            "x-sylvia-gm-role": "ruling"
+           },
+           "cover": {
+            "description": "For a Bonus Action that grants Hide, the creature's cover.",
+            "enum": [
+             "none",
+             "three_quarters",
+             "total"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "ruling"
+           },
+           "disadvantage": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+           },
+           "enemy_states": {
+            "items": {
+             "type": "string",
+             "x-sylvia-gm-reference": "entity"
+            },
+            "maxItems": 64,
+            "type": "array",
+            "x-sylvia-gm-role": "ruling"
+           },
+           "enemy_within_5_feet": {
+            "description": "For a Bonus Action that grants Hide, whether an enemy is within 5 feet of it.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+           },
+           "heavily_obscured": {
+            "description": "For a Bonus Action that grants Hide, whether the creature is Heavily Obscured.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+           },
+           "known_spell_effect": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+           },
+           "outside_enemy_line_of_sight": {
+            "description": "For a Bonus Action that grants Hide, whether the creature is outside every enemy's line of sight.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
            },
            "time_stop_state": {
             "type": "string",
@@ -36689,12 +38410,6 @@
            "namespace": "sylvia.srd-lite.bg3",
            "key": "combat.phase",
            "equals": "turn_active",
-           "negated": false
-          },
-          {
-           "namespace": "sylvia.srd-lite.bg3",
-           "key": "combat.active_actor_kind",
-           "equals": "character",
            "negated": false
           },
           {
@@ -36795,8 +38510,12 @@
              "focus_point",
              "hit_die",
              "indomitable",
+             "lay_on_hands",
+             "rage",
              "second_wind",
+             "sorcery_point",
              "wholeness_of_body",
+             "wild_shape",
              "spell_slot_1",
              "spell_slot_2",
              "spell_slot_3",
@@ -37862,8 +39581,9 @@
           "additionalProperties": false,
           "properties": {
            "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
            },
            "actor_state": {
@@ -37895,23 +39615,6 @@
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
            },
-           "proficiency_factor": {
-            "enum": [
-             "none",
-             "half",
-             "normal",
-             "double"
-            ],
-            "type": "string",
-            "x-sylvia-gm-derived": {
-             "absent": "none",
-             "field": "skill_proficiencies",
-             "kind": "participant_membership",
-             "participant": "actor",
-             "present": "normal",
-             "source": "skill"
-            }
-           },
            "skill": {
             "enum": [
              "arcana",
@@ -37939,7 +39642,6 @@
            "actor_state",
            "skill",
            "target_number",
-           "proficiency_factor",
            "circumstantial_modifier",
            "advantage",
            "disadvantage"
@@ -37951,12 +39653,6 @@
            "namespace": "sylvia.srd-lite.bg3",
            "key": "combat.phase",
            "equals": "turn_active",
-           "negated": false
-          },
-          {
-           "namespace": "sylvia.srd-lite.bg3",
-           "key": "combat.active_actor_kind",
-           "equals": "character",
            "negated": false
           },
           {
@@ -37986,14 +39682,18 @@
           "additionalProperties": false,
           "properties": {
            "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
            },
            "actor_state": {
             "type": "string",
-            "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "choice"
+            "x-sylvia-gm-derived": {
+             "kind": "copy",
+             "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
            },
            "known_spell_effect": {
             "type": "boolean",
@@ -38021,12 +39721,6 @@
            "namespace": "sylvia.srd-lite.bg3",
            "key": "combat.phase",
            "equals": "turn_active",
-           "negated": false
-          },
-          {
-           "namespace": "sylvia.srd-lite.bg3",
-           "key": "combat.active_actor_kind",
-           "equals": "character",
            "negated": false
           },
           {
@@ -38056,14 +39750,18 @@
           "additionalProperties": false,
           "properties": {
            "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
             "type": "string",
-            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
            },
            "actor_state": {
             "type": "string",
-            "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "choice"
+            "x-sylvia-gm-derived": {
+             "kind": "copy",
+             "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
            },
            "known_spell_effect": {
             "type": "boolean",
@@ -38091,12 +39789,6 @@
            "namespace": "sylvia.srd-lite.bg3",
            "key": "combat.phase",
            "equals": "turn_active",
-           "negated": false
-          },
-          {
-           "namespace": "sylvia.srd-lite.bg3",
-           "key": "combat.active_actor_kind",
-           "equals": "character",
            "negated": false
           },
           {
@@ -39093,6 +40785,118 @@
             {
              "entity_field": "fighter_level",
              "op": "gte1"
+            }
+           ]
+          }
+         },
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "name": "use_srd_rage",
+         "capability": "dnd.srd.5.2.1.resources",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "actor": {
+            "type": "string",
+            "x-sylvia-gm-model-required": true,
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+           },
+           "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+             "kind": "copy",
+             "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+           },
+           "time_stop_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+           }
+          },
+          "required": [],
+          "type": "object",
+          "x-sylvia-gm-exposure": {
+           "any_of": [
+            {
+             "entity_field": "resources.rage",
+             "op": "not_null"
+            }
+           ]
+          }
+         },
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "name": "use_srd_lay_on_hands",
+         "capability": "dnd.srd.5.2.1.resources",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "actor": {
+            "type": "string",
+            "x-sylvia-gm-model-required": true,
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+           },
+           "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+             "kind": "copy",
+             "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+           },
+           "cure_poison": {
+            "description": "Spend 5 Hit Points from the pool to remove the Poisoned condition; they don't also restore Hit Points.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "choice"
+           },
+           "healing": {
+            "description": "Hit Points to restore from the pool, up to what is left in it.",
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+           },
+           "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+           },
+           "target_state": {
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+           },
+           "time_stop_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+           }
+          },
+          "required": [
+           "target_state"
+          ],
+          "type": "object",
+          "x-sylvia-gm-exposure": {
+           "any_of": [
+            {
+             "entity_field": "resources.lay_on_hands",
+             "op": "not_null"
             }
            ]
           }
@@ -40673,6 +42477,113 @@
          "writers": [
           "dm"
          ]
+        },
+        {
+         "name": "take_srd_party_rest",
+         "capability": "dnd.srd.5.2.1.resources",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "kind": {
+            "enum": [
+             "short",
+             "long"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+           },
+           "known_spell_effect": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+           },
+           "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+           },
+           "members": {
+            "description": "Every party character who rests, by entity ID.",
+            "items": {
+             "type": "string",
+             "x-sylvia-gm-reference": "entity"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+           }
+          },
+          "required": [
+           "kind",
+           "members"
+          ],
+          "type": "object"
+         },
+         "state_predicates": [
+          {
+           "namespace": "sylvia.srd-lite.bg3",
+           "key": "combat.encounter_active",
+           "equals": true,
+           "negated": true
+          }
+         ],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "name": "use_srd_healers_kit",
+         "capability": "dnd.srd.5.2.1.damage-healing-core",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
+            "type": "string",
+            "x-sylvia-gm-model-required": true,
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+           },
+           "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+             "kind": "copy",
+             "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+           },
+           "target_distance": {
+            "description": "Current target distance in feet when not supplied by saved combat geometry. Supply the established scene distance; self-targeting is distance zero.",
+            "type": "number",
+            "x-sylvia-gm-fact": {
+             "fact": "distance",
+             "from": "actor_state",
+             "to": "target_state"
+            }
+           },
+           "target_state": {
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+           }
+          },
+          "required": [
+           "actor",
+           "actor_state",
+           "target_state"
+          ],
+          "type": "object"
+         },
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
         }
        ],
        "private_mechanics": [
@@ -40702,6 +42613,7 @@
         "apply_srd_created_ghoul_bite_damage",
         "apply_srd_damage",
         "apply_srd_dash",
+        "apply_srd_disengage",
         "apply_srd_disintegrate_creature_damage",
         "apply_srd_divine_favor_weapon_damage",
         "apply_srd_dream_wake_damage",
@@ -41092,6 +43004,7 @@
         "continue_srd_spell_cast_internal",
         "continue_srd_spell_list_targeting",
         "continue_srd_spell_targeting",
+        "count_srd_expertise_grants",
         "count_srd_native_wight_controlled_zombies",
         "count_srd_native_wight_living_zombie",
         "create_srd_animated_skeleton_body",
@@ -41133,7 +43046,9 @@
         "deactivate_srd_information_proxy",
         "deactivate_srd_lite_retired_steed_proxy",
         "deactivate_srd_mage_hand_scene",
+        "derive_srd_class_resource_maxima",
         "derive_srd_control_character_facts",
+        "derive_srd_cunning_action",
         "derive_srd_disciplined_save",
         "derive_srd_equipped_weapon",
         "derive_srd_evasion",
@@ -41145,6 +43060,8 @@
         "derive_srd_scene_movement_budget",
         "derive_srd_spell_area_axis_bounds",
         "derive_srd_spell_area_blocker_bounds",
+        "describe_srd_attack_routes",
+        "describe_srd_weapon_pair",
         "destroy_srd_environment_fog",
         "detach_srd_displaced_otherworldly_pair",
         "detach_srd_lite_misty_exploration_mount",
@@ -41202,6 +43119,7 @@
         "drop_srd_floating_disk_cargo",
         "drop_srd_heated_object",
         "drop_srd_magic_jar_body_held_items",
+        "end_all_srd_rages",
         "end_hidden_state",
         "end_revised_srd_arcane_eye_expiry",
         "end_srd_affliction_concentration",
@@ -41241,6 +43159,7 @@
         "end_srd_passwall_source",
         "end_srd_prismatic_wall_source",
         "end_srd_progressive_turn",
+        "end_srd_rage",
         "end_srd_sanctuary_damage_source",
         "end_srd_sanctuary_for_actor",
         "end_srd_secret_chest_source",
@@ -41601,7 +43520,9 @@
         "measure_srd_action_record_fact",
         "measure_srd_animal_messenger_route_pieces",
         "measure_srd_body_grid_distance",
+        "measure_srd_character_medicine",
         "measure_srd_courier_chronology_route_pieces",
+        "measure_srd_creature_check",
         "measure_srd_grid_distance",
         "measure_srd_guardian_distance",
         "measure_srd_information_distance",
@@ -41632,6 +43553,7 @@
         "move_srd_whirlpool_subject",
         "move_srd_whirlpool_subject_node",
         "name_srd_saved_feast",
+        "name_srd_selected_creature",
         "normalize_srd_barrier_scene_subject",
         "normalize_srd_trace_creatures",
         "observe_srd_astral_receiving",
@@ -41699,6 +43621,7 @@
         "prepare_srd_astral_targets",
         "prepare_srd_contingency_cast",
         "prepare_srd_contingent_child",
+        "prepare_srd_creature_individual",
         "prepare_srd_creature_space_departure",
         "prepare_srd_creature_space_route",
         "prepare_srd_dragon_breath_source",
@@ -41933,12 +43856,16 @@
         "qualify_srd_otherworldly_follow_endpoint",
         "qualify_srd_otherworldly_rider_move",
         "qualify_srd_otherworldly_rider_segment",
+        "qualify_srd_party_award_member",
+        "qualify_srd_party_rest_member",
+        "qualify_srd_party_spell_recipient",
         "qualify_srd_phantom_steed_chosen_rider",
         "qualify_srd_phantom_steed_rider_move",
         "qualify_srd_plain_water_vial",
         "qualify_srd_planar_ally_body",
         "qualify_srd_prayer_target",
         "qualify_srd_produce_flame_close_enemy",
+        "qualify_srd_rage_damage",
         "qualify_srd_reincarnate_native_body",
         "qualify_srd_released_steed_rider_fall",
         "qualify_srd_retained_ice_storm_geometry",
@@ -41959,6 +43886,7 @@
         "qualify_srd_simulacrum_geometry",
         "qualify_srd_simulacrum_original",
         "qualify_srd_sleet_storm_support",
+        "qualify_srd_sneak_attack_ally",
         "qualify_srd_solid_spell_wall_source",
         "qualify_srd_source_insect",
         "qualify_srd_spell_area_target_cover",
@@ -42033,10 +43961,12 @@
         "queue_srd_tsunami_exit",
         "read_srd_actor_foresight",
         "read_srd_actor_weapon_spell",
+        "read_srd_advancement_options",
         "read_srd_apparent_subject",
         "read_srd_astral_projection_source",
         "read_srd_awaken_character_intelligence",
         "read_srd_barrier_body",
+        "read_srd_character_sheet",
         "read_srd_contact_damage_loss",
         "read_srd_contact_hit_points",
         "read_srd_creature_space_width",
@@ -42098,6 +44028,7 @@
         "read_srd_simulacrum_character_capabilities",
         "read_srd_simulacrum_original_character",
         "read_srd_simulacrum_source",
+        "read_srd_space_body_alive",
         "read_srd_summon_initiative_label",
         "read_srd_supply_source",
         "read_srd_time_stop_change_target",
@@ -42348,6 +44279,7 @@
         "remove_srd_summon_registry_entry",
         "remove_srd_timed_actor_mobility",
         "remove_srd_timed_condition_effect",
+        "renew_srd_rage",
         "repeat_srd_control_water_waves",
         "repeat_srd_enfeeblement_save",
         "reproject_srd_ghast_claw_paralysis",
@@ -42503,6 +44435,7 @@
         "resolve_srd_heat_metal_damage",
         "resolve_srd_heat_metal_grip",
         "resolve_srd_hellish_rebuke",
+        "resolve_srd_hide",
         "resolve_srd_holy_aura_hit",
         "resolve_srd_illumination_overlaps",
         "resolve_srd_illumination_point_sight",
@@ -42627,6 +44560,7 @@
         "resolve_srd_travel_geometry_face_placement",
         "resolve_srd_travel_perception",
         "resolve_srd_travel_placement",
+        "resolve_srd_true_strike_choices",
         "resolve_srd_truth_zone_geometry",
         "resolve_srd_truth_zone_segment",
         "resolve_srd_tsunami_body_segment",
@@ -43062,6 +44996,7 @@
         "roll_srd_prismatic_rays",
         "roll_srd_reincarnate_species",
         "roll_srd_smite_hit_component",
+        "roll_srd_sneak_attack",
         "roll_srd_telekinesis_save",
         "roll_srd_tsunami_event",
         "save_srd_affinity_release",
@@ -43273,7 +45208,7 @@
         {
          "kind": "player_character",
          "schema_id": "sylvia.srd-lite.bg3.player-character",
-         "schema_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91",
+         "schema_sha256": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a",
          "schema": {
           "$id": "sylvia.srd-lite.bg3.player-character",
           "additionalProperties": false,
@@ -46968,23 +48903,23 @@
        "files": [
         {
          "path": "ATTRIBUTION.md",
-         "bytes": 1833,
-         "sha256": "ce05e62160b94330f89556f3de06111633fb1805d73aa52a3d3207b45a0048bf"
+         "bytes": 1816,
+         "sha256": "12057a4119124c1e7ad87fae1c84e0cefce2b5f44d9fb9a7c3d5ae54c91bcc5b"
         },
         {
          "path": "COPYRIGHT",
-         "bytes": 268,
-         "sha256": "a98189c65a14b3272198b30922bcfcc73f1238b50fcb6ffe625ca84539f6600d"
+         "bytes": 737,
+         "sha256": "895c2877d0e2b64c1c4e2605cc6da4f62ebf35954860f4abb92fde293b29d144"
         },
         {
          "path": "LICENSE",
-         "bytes": 4563,
-         "sha256": "ffcca38841adb694b6f380647e15f17c446a4d1656fed51a1e2041d064c94cc8"
+         "bytes": 34523,
+         "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
         },
         {
          "path": "LICENSING-STATUS.md",
-         "bytes": 5552,
-         "sha256": "bb99fa06191abd529a0f1846ebb745295d85d453084cf6fc7ff2d9a376ebb979"
+         "bytes": 4898,
+         "sha256": "4dceabcd2e0baeac281f7124bb7e1b30bfb6c907e1a15ef05fc997fe28601445"
         },
         {
          "path": "LITE-ANCESTRY-ADAPTATIONS.md",
@@ -47003,8 +48938,8 @@
         },
         {
          "path": "SYLVIA-ADDITIONAL-PERMISSIONS.md",
-         "bytes": 7385,
-         "sha256": "1a75f6813d3d9a427e2ffac178b906f5da232a3388a7c7414df7dd441f41d4ca"
+         "bytes": 2412,
+         "sha256": "90814c9fff461ced5eeb91d19a1ff7255edc29d2a9fd1abdc719fe89d479269f"
         },
         {
          "path": "content/advancement-policy.schema.json",
@@ -47018,8 +48953,8 @@
         },
         {
          "path": "content/character-creation-state.json",
-         "bytes": 130072,
-         "sha256": "bdbd1b189be7a329299304aa81b352d2f9dfccf609aafa151518885efec94300"
+         "bytes": 130789,
+         "sha256": "016eefbb5cf6eaf3a898a74cf84aef5f7c2d4d7046cd54329766c811983316c1"
         },
         {
          "path": "content/combat-turn-core.source.json",
@@ -47028,8 +48963,8 @@
         },
         {
          "path": "content/content-declarations.json",
-         "bytes": 12165,
-         "sha256": "979038da43ac5677de94cba00e8bdfaed50e706573ce8fb1048628ecb18d92e2"
+         "bytes": 12300,
+         "sha256": "e23616110b397e624e5a961ccdb99476ed9bbc59be7fe93520b4d547e235e421"
         },
         {
          "path": "content/coverage-ledger.json",
@@ -47079,7 +49014,7 @@
         {
          "path": "content/spell-catalogue.json",
          "bytes": 93734,
-         "sha256": "e79f9fe21d382ea2213e914dc8e32a0d3c2567fcda3d1ca96cc0f1980ae3828c"
+         "sha256": "99bcf46c35867bf7367fbcefbe8782693af025c4c532a2a9862aeec6f78f6ba4"
         },
         {
          "path": "content/spell-mechanics-source.json",
@@ -47109,12 +49044,12 @@
         {
          "path": "package-identity.json",
          "bytes": 1640,
-         "sha256": "11a87f9b19dea4254e1687fd5a71300db46e5dae95664e432bb4da9cca4c7ba6"
+         "sha256": "09b98a065358f9834cc677c93871aad0fe048fd2d637871948400482084e0d98"
         },
         {
          "path": "prompts/gm-operating-guide.md",
-         "bytes": 25922,
-         "sha256": "8d6de3c0e5c6c7a85a7a9f5f8b0ef95e0323f5be77eb188306c2b84c115bb4ba"
+         "bytes": 28986,
+         "sha256": "0851f8e44ade6349dd79a39d676ce8f8fcaa092cf325c3ae9e1ef69a67bcc655"
         },
         {
          "path": "provenance/full-srd/spell-mechanics-source.json",
@@ -47133,8 +49068,8 @@
         },
         {
          "path": "runtime/ruleset.yaml",
-         "bytes": 14703346,
-         "sha256": "9053c116af63d5e4b5e8ef091b5072d2789c604e850e238cb4f99e0b9b8c239d"
+         "bytes": 15028255,
+         "sha256": "315bdaac45bf19a3a91bd0ecb0462a0a47c5b9d34d793f3ac97e9e0072caf751"
         },
         {
          "path": "support/gameplay-resolution.json",
@@ -47152,7 +49087,7 @@
       {
        "id": "pneuma.srd.5.2.1.reference",
        "version": "5.2.1",
-       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
+       "content_sha256": "a5af232e51e11302b02874c85a289031380c5c03ea967851f63f3f99a79d7ef3",
        "role": "dependency",
        "load_order": 1,
        "label": "D&D SRD 5.2.1 Reference",
@@ -47182,23 +49117,23 @@
        "files": [
         {
          "path": "ATTRIBUTION.md",
-         "bytes": 1833,
-         "sha256": "ce05e62160b94330f89556f3de06111633fb1805d73aa52a3d3207b45a0048bf"
+         "bytes": 1816,
+         "sha256": "12057a4119124c1e7ad87fae1c84e0cefce2b5f44d9fb9a7c3d5ae54c91bcc5b"
         },
         {
          "path": "COPYRIGHT",
-         "bytes": 268,
-         "sha256": "a98189c65a14b3272198b30922bcfcc73f1238b50fcb6ffe625ca84539f6600d"
+         "bytes": 737,
+         "sha256": "895c2877d0e2b64c1c4e2605cc6da4f62ebf35954860f4abb92fde293b29d144"
         },
         {
          "path": "LICENSE",
-         "bytes": 4563,
-         "sha256": "ffcca38841adb694b6f380647e15f17c446a4d1656fed51a1e2041d064c94cc8"
+         "bytes": 34523,
+         "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
         },
         {
          "path": "LICENSING-STATUS.md",
-         "bytes": 5552,
-         "sha256": "bb99fa06191abd529a0f1846ebb745295d85d453084cf6fc7ff2d9a376ebb979"
+         "bytes": 4898,
+         "sha256": "4dceabcd2e0baeac281f7124bb7e1b30bfb6c907e1a15ef05fc997fe28601445"
         },
         {
          "path": "MIT-PREVIOUS-GRANT.txt",
@@ -47207,8 +49142,8 @@
         },
         {
          "path": "SYLVIA-ADDITIONAL-PERMISSIONS.md",
-         "bytes": 7385,
-         "sha256": "1a75f6813d3d9a427e2ffac178b906f5da232a3388a7c7414df7dd441f41d4ca"
+         "bytes": 2412,
+         "sha256": "90814c9fff461ced5eeb91d19a1ff7255edc29d2a9fd1abdc719fe89d479269f"
         },
         {
          "path": "content/corpus-index.json",
@@ -48599,8 +50534,8 @@
      "chunk_sha256",
      "data"
     ],
-    "row_count": 342,
-    "rows_sha256": "ae1fbcc323e4b2914835c8f03b995614442726c4c9925a37bc7f9c427f1ef123"
+    "row_count": 347,
+    "rows_sha256": "a11fc77db143c5270145e84b6f2817e108d4b6be1c0bb37712757bfdfc763fe8"
    },
    "package_blobs": {
     "columns": [
@@ -48609,7 +50544,7 @@
      "chunk_count"
     ],
     "row_count": 58,
-    "rows_sha256": "15b12a071cd9428699d0296e4bbd10e72449dade6b53c0095fd4a4e075b22180"
+    "rows_sha256": "21bd44696500219ab683c82e9b2a809555f3e2c80628f5f728fe6a28d5f945ee"
    },
    "package_candidate_memberships": {
     "columns": [
@@ -48620,7 +50555,7 @@
      "content_sha256"
     ],
     "row_count": 4,
-    "rows_sha256": "013e0d10e57e9747617b5c221c557031f2393ce3b8456e1da870c150a36f137c"
+    "rows_sha256": "8f5203ddbb61d7ed4fac54413c27a32b0ca2f61177d1c0728246480e2b553258"
    },
    "package_candidates": {
     "columns": [
@@ -48631,7 +50566,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "047e556c129e924863432f3e79390be342c669ce93826f8f28290821a36069e3"
+    "rows_sha256": "e2d964f31592a11179403a61a736070f2f7c4ee38da23cb943a13b815ca16db6"
    },
    "package_capabilities": {
     "columns": [
@@ -48642,7 +50577,7 @@
      "capability"
     ],
     "row_count": 16,
-    "rows_sha256": "8791f59bfc5c959812fc608ec77630b3c3f2d00bd93be7c7c346c7c9875451d4"
+    "rows_sha256": "d0f0869ef1338201c78e2ffeeb67f364242efe4c6da8f5245b5b1a76ff6028bd"
    },
    "package_dependencies": {
     "columns": [
@@ -48657,7 +50592,7 @@
      "dependency_namespace"
     ],
     "row_count": 2,
-    "rows_sha256": "55826393ad4830041de39240526359df034b5151b100a725a3d88321ef67180a"
+    "rows_sha256": "f26cb57dfb32f77d381cf4e71fd96cbfc1e5eaea8657803bb103135973a569bf"
    },
    "package_exact_dependencies": {
     "columns": [
@@ -48672,7 +50607,7 @@
      "dependency_content_sha256"
     ],
     "row_count": 2,
-    "rows_sha256": "27e0687fec1c2aa1e93687a52a79bc6cd90507bf8706710919eb290bd0d699fd"
+    "rows_sha256": "017f4fcd6e93e98125cdcb4bf7530c9090bc0872360395e40d74a43b1700290a"
    },
    "package_manifest_files": {
     "columns": [
@@ -48685,7 +50620,7 @@
      "blob_sha256"
     ],
     "row_count": 64,
-    "rows_sha256": "17f4dd152bb74a5ebe183bf8c81e3a04267c3aff3216119351b63134d29cf917"
+    "rows_sha256": "e3afd79205d8bbae0f407f3fa7ebc56ce73cf34fbd59b4e1cf6962cfe6599003"
    },
    "package_manifests": {
     "columns": [
@@ -48700,7 +50635,7 @@
      "status"
     ],
     "row_count": 4,
-    "rows_sha256": "6d6764fe268369bed1ee5750789d0084ddbbb7a2a6e33974fc489f1b2802e454"
+    "rows_sha256": "ca5d6a143514dd59393a370d9ced8e75cc03c626ee3cf77d2614839c5e91d060"
    },
    "package_participant_artifacts": {
     "columns": [
@@ -48714,7 +50649,7 @@
      "schema_json"
     ],
     "row_count": 2,
-    "rows_sha256": "96841c58750f5b94925ea8904447c3b5c862096d325968453ebd7469b098c56a"
+    "rows_sha256": "a820b8c57d7d7bd4c2b428a49e3711a2a589eedd612b36c2c86f67629f262719"
    },
    "package_prompt_fragments": {
     "columns": [
@@ -48726,7 +50661,7 @@
      "capability"
     ],
     "row_count": 2,
-    "rows_sha256": "ce5d43df95c25a9e592d3e8d285960e87fc6221f0d2f3585aa78fd6f9a60145e"
+    "rows_sha256": "89d710839318a7aab0ec2acbd4bae4042fec1c11468273d73cf005110e7e4d79"
    },
    "package_read_leases": {
     "columns": [
@@ -48752,7 +50687,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "a6d7967b0a2dc42965a90f3a7e2f93765466248f36dbc8c26f92a3812d728fcc"
+    "rows_sha256": "f9c80d218940ea0abaf7bb03ef5c86f18326cae943d46edfea8ddf5d559b2de0"
    },
    "package_staging_chunks": {
     "columns": [
@@ -48766,8 +50701,8 @@
      "chunk_sha256",
      "data"
     ],
-    "row_count": 348,
-    "rows_sha256": "8b997dbd86b383920310f8de56010338b0c29e7cf15759e59484ebbb9a33f5d1"
+    "row_count": 353,
+    "rows_sha256": "402d831ee3cf23cbfc0c0a574a88af2cdb3c99b02f250cb3d655018ad3d09884"
    },
    "package_tools": {
     "columns": [
@@ -48782,8 +50717,8 @@
      "turn_statuses_json",
      "writers_json"
     ],
-    "row_count": 190,
-    "rows_sha256": "3fbc339308f0e1b4c252e5d14c6306ff0776d581e101eb30ec6cb95494bae93c"
+    "row_count": 196,
+    "rows_sha256": "242601410d433c5044a7fe0effc8d6d71f3c3db957fbc575df565708fcc7b053"
    },
    "package_ui_surfaces": {
     "columns": [
@@ -48795,7 +50730,7 @@
      "capability"
     ],
     "row_count": 6,
-    "rows_sha256": "0b8a5ab64ac304542588c4e66861431ab5d4c354536d71c5341dbd937832f172"
+    "rows_sha256": "3e3de9c359f8b1923c834cedc529e44e8da012252b21e4b032a87982e8c07c05"
    },
    "packages": {
     "columns": [
@@ -48805,7 +50740,7 @@
      "capabilities_json"
     ],
     "row_count": 4,
-    "rows_sha256": "746d961fa4f9966efa2669743d83bf6e72fd86ac165fc1ea55dac91ef50c0f89"
+    "rows_sha256": "781677e24f624828a5302919e7f997c0b4b5cdf610a08b8c2e768f6e1dd0cdd5"
    },
    "participant_adaptations": {
     "columns": [
@@ -49051,10 +50986,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "e172e3c5e3a34a07860d472ee54786c2",
-     "session": "dfed734017c244e2a98170e8becc9194",
-     "first_seen": 1796950870.5270865,
-     "last_seen": 1796950870.5270865,
+     "id": "ec9d4e09a88d488a90ad333932bf8b42",
+     "session": "69d1c7b071cc4c7f91ce83f460ce5089",
+     "first_seen": 1797695643.6217537,
+     "last_seen": 1797695643.6217537,
      "count": 1
     },
     {
@@ -49074,11 +51009,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 299.0,
-     "id": "bf696ca95e4c46738a73e6ca2296f727",
-     "session": "dfed734017c244e2a98170e8becc9194",
-     "first_seen": 1796950870.5271785,
-     "last_seen": 1796950870.5271785,
+     "duration_ms": 313.9,
+     "id": "9aa1f006d30241dcbff0a388246d6ced",
+     "session": "69d1c7b071cc4c7f91ce83f460ce5089",
+     "first_seen": 1797695643.6218429,
+     "last_seen": 1797695643.6218429,
      "count": 1
     },
     {
@@ -49098,11 +51033,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 65.8,
-     "id": "dfdc856abb6744cea6511536b3b97868",
-     "session": "dfed734017c244e2a98170e8becc9194",
-     "first_seen": 1796950870.5930278,
-     "last_seen": 1796950870.5930278,
+     "duration_ms": 61.0,
+     "id": "8659284d734e4837aaa02226b147c0ad",
+     "session": "69d1c7b071cc4c7f91ce83f460ce5089",
+     "first_seen": 1797695643.6828992,
+     "last_seen": 1797695643.6828992,
      "count": 1
     },
     {
@@ -49122,11 +51057,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2839.6,
-     "id": "d8540f9bcbb74c68bdb112e1aa3f4f17",
-     "session": "dfed734017c244e2a98170e8becc9194",
-     "first_seen": 1796950873.4326434,
-     "last_seen": 1796950873.4326434,
+     "duration_ms": 2571.8,
+     "id": "a3772a866bff47ce86ce077db690fe3a",
+     "session": "69d1c7b071cc4c7f91ce83f460ce5089",
+     "first_seen": 1797695646.2547798,
+     "last_seen": 1797695646.2547798,
      "count": 1
     },
     {
@@ -49146,11 +51081,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 12.4,
-     "id": "ee723ac0ae07425597bf85bb35a86e25",
-     "session": "dfed734017c244e2a98170e8becc9194",
-     "first_seen": 1796950873.432723,
-     "last_seen": 1796950873.432723,
+     "duration_ms": 12.5,
+     "id": "7769e347ff924617979c1a122d5a2ccd",
+     "session": "69d1c7b071cc4c7f91ce83f460ce5089",
+     "first_seen": 1797695646.2548738,
+     "last_seen": 1797695646.2548738,
      "count": 1
     },
     {
@@ -49170,11 +51105,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 222.5,
-     "id": "c1526cfcc4114c2da2d211ece798e3b5",
-     "session": "dfed734017c244e2a98170e8becc9194",
-     "first_seen": 1796950873.6552577,
-     "last_seen": 1796950873.6552577,
+     "duration_ms": 221.6,
+     "id": "0026a8919125410bb6f968fc2822b212",
+     "session": "69d1c7b071cc4c7f91ce83f460ce5089",
+     "first_seen": 1797695646.4765174,
+     "last_seen": 1797695646.4765174,
      "count": 1
     },
     {
@@ -49194,11 +51129,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.8,
-     "id": "84ea5c4354dc4c558f3a6eaa114ac69b",
-     "session": "dfed734017c244e2a98170e8becc9194",
-     "first_seen": 1796950873.658124,
-     "last_seen": 1796950873.658124,
+     "duration_ms": 2.3,
+     "id": "dcea2faf75cb4a8c9c65659cb61062ea",
+     "session": "69d1c7b071cc4c7f91ce83f460ce5089",
+     "first_seen": 1797695646.4788353,
+     "last_seen": 1797695646.4788353,
      "count": 1
     },
     {
@@ -49218,11 +51153,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.6,
-     "id": "f8afc24c6f9f456c8f4e4ec3491e250f",
-     "session": "dfed734017c244e2a98170e8becc9194",
-     "first_seen": 1796950873.6608355,
-     "last_seen": 1796950873.6608355,
+     "duration_ms": 1.8,
+     "id": "7b6cdd6691a14dc6990dfa9aa492aa01",
+     "session": "69d1c7b071cc4c7f91ce83f460ce5089",
+     "first_seen": 1797695646.480736,
+     "last_seen": 1797695646.480736,
      "count": 1
     },
     {
@@ -49242,11 +51177,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3434.9,
-     "id": "a334c12782d54c4fb6780b2e0efbce11",
-     "session": "dfed734017c244e2a98170e8becc9194",
-     "first_seen": 1796950873.6608646,
-     "last_seen": 1796950873.6608646,
+     "duration_ms": 3174.9,
+     "id": "8c6d54c1348d4eda85e1f08bbd4c6173",
+     "session": "69d1c7b071cc4c7f91ce83f460ce5089",
+     "first_seen": 1797695646.480773,
+     "last_seen": 1797695646.480773,
      "count": 1
     },
     {
@@ -49266,11 +51201,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 34.8,
-     "id": "34011165a9b34b5ea63f47bf3f1b399f",
-     "session": "dfed734017c244e2a98170e8becc9194",
-     "first_seen": 1796950873.6959507,
-     "last_seen": 1796950873.6959507,
+     "duration_ms": 34.5,
+     "id": "f694ca1227a14a3f8145a519dcb9300d",
+     "session": "69d1c7b071cc4c7f91ce83f460ce5089",
+     "first_seen": 1797695646.5154965,
+     "last_seen": 1797695646.5154965,
      "count": 1
     },
     {
@@ -49290,11 +51225,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2447.7,
-     "id": "d0ce8d2656634e34b9ea40ecbb25dbcf",
-     "session": "dfed734017c244e2a98170e8becc9194",
-     "first_seen": 1796950876.1439283,
-     "last_seen": 1796950876.1439283,
+     "duration_ms": 2373.7,
+     "id": "8c4d18ce94954692a887277f59d7856a",
+     "session": "69d1c7b071cc4c7f91ce83f460ce5089",
+     "first_seen": 1797695648.8894613,
+     "last_seen": 1797695648.8894613,
      "count": 1
     },
     {
@@ -49315,10 +51250,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "3574aadbd0ce46a9baafd8b64c2d1eb0",
-     "session": "dfed734017c244e2a98170e8becc9194",
-     "first_seen": 1796950876.1674876,
-     "last_seen": 1796950876.1674876,
+     "id": "541975aafb774fe39a653c4f54af9ad8",
+     "session": "69d1c7b071cc4c7f91ce83f460ce5089",
+     "first_seen": 1797695648.9118326,
+     "last_seen": 1797695648.9118326,
      "count": 1
     }
    ]

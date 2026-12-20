@@ -3,7 +3,8 @@
 
 use crate::initial_character_state::validate_initial_character_contract;
 use crate::package_runtime::{
-    validate_package_runtime, PackageRuntimeFailure, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
+    runtime_dot_less_write_diagnostics, validate_package_runtime, PackageRuntimeFailure,
+    PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
 };
 use crate::setting_character_requirements::{
     parse_setting_character_requirements, CHARACTER_REQUIREMENTS_PATH,
@@ -37,6 +38,12 @@ pub trait PackageStorePort {
         admitted: &AdmittedPackageArchive,
         install_id: &str,
     ) -> Result<PackageCandidate, Self::Error>;
+
+    /// Whether a published candidate already holds this exact package. Every publication admits
+    /// its packages first, so the same identity's runtime passed the same checks.
+    fn holds_admitted_package(&self, _identity: (&str, &str, &str)) -> Result<bool, Self::Error> {
+        Ok(false)
+    }
 }
 
 impl PackageStorePort for AuthorityStore {
@@ -57,6 +64,10 @@ impl PackageStorePort for AuthorityStore {
     ) -> Result<PackageCandidate, StoreError> {
         AuthorityStore::publish_package_archive(self, admitted, install_id)
     }
+
+    fn holds_admitted_package(&self, identity: (&str, &str, &str)) -> Result<bool, StoreError> {
+        AuthorityStore::holds_published_package(self, identity)
+    }
 }
 
 fn runtime_rejected(diagnostics: Vec<RulesetDiagnostic>) -> DomainError {
@@ -69,6 +80,15 @@ fn runtime_rejected(diagnostics: Vec<RulesetDiagnostic>) -> DomainError {
 
 /// Check executable declarations without acquiring publication or campaign authority.
 pub fn validate_admitted_package_runtimes(admitted: &AdmittedPackageArchive) -> DomainResult<()> {
+    validate_admitted_package_runtimes_except(admitted, |_| false)
+}
+
+/// [`validate_admitted_package_runtimes`], without repeating the runtime check of a package
+/// `published` already holds: its identity's content root covers the runtime and its tools.
+pub fn validate_admitted_package_runtimes_except(
+    admitted: &AdmittedPackageArchive,
+    published: impl Fn((&str, &str, &str)) -> bool,
+) -> DomainResult<()> {
     let settings: Vec<(&str, &str, &str)> =
         campaign_setting_entries(&admitted.package_lock).iter().map(|entry| entry.identity()).collect();
     for archive_file in &admitted.files {
@@ -96,6 +116,9 @@ pub fn validate_admitted_package_runtimes(admitted: &AdmittedPackageArchive) -> 
                 let validation = declaration.initial_state_validation.clone().map(Json::Object);
                 validate_initial_character_contract(schema, &calculations, validation.as_ref())?;
             }
+        }
+        if published(manifest.identity()) {
+            continue;
         }
         let Some(runtime_file) = admitted
             .files
@@ -164,6 +187,33 @@ pub fn validate_admitted_package_runtimes(admitted: &AdmittedPackageArchive) -> 
     Ok(())
 }
 
+/// The authoring corrections admission doesn't enforce, so packages already installed keep
+/// playing: the Builder's draft check and publication, and `cargo xtask srd-lite check`, run this
+/// after [`validate_admitted_package_runtimes`]. It refuses a runtime with a dot-less write
+/// (`runtime_dot_less_write_diagnostics`).
+pub fn validate_admitted_package_authoring(admitted: &AdmittedPackageArchive) -> DomainResult<()> {
+    let mut diagnostics = Vec::new();
+    for (index, manifest) in admitted.manifests.iter().enumerate() {
+        let Some(runtime_file) = admitted
+            .files
+            .iter()
+            .find(|file| file.manifest == index && file.file.path() == PACKAGE_RUNTIME_PATH)
+        else {
+            continue;
+        };
+        let runtime_bytes = admitted.read_file(runtime_file)?;
+        diagnostics.extend(runtime_dot_less_write_diagnostics(&manifest.package_id, &runtime_bytes));
+    }
+    if diagnostics.is_empty() {
+        return Ok(());
+    }
+    Err(DomainError::command_rejected_with(
+        "Package runtime writes fields the rules never read",
+        "package_runtime_invalid",
+        diagnostics,
+    ))
+}
+
 /// Bounded admission, then bytes-first staging before one authority publication.
 pub fn install_package_archive<S: PackageStorePort>(
     store: &S,
@@ -171,7 +221,15 @@ pub fn install_package_archive<S: PackageStorePort>(
     install_id: &str,
 ) -> Result<PackageCandidate, S::Error> {
     let admitted = admit_package_archive(source)?;
-    validate_admitted_package_runtimes(&admitted)?;
+    // A Plan's world snapshot usually repeats an installed Ruleset, whose runtime already passed
+    // these checks; checking it again costs seconds on the player's first adventure answer.
+    let mut published = Vec::new();
+    for manifest in &admitted.manifests {
+        if store.holds_admitted_package(manifest.identity())? {
+            published.push(manifest.identity());
+        }
+    }
+    validate_admitted_package_runtimes_except(&admitted, |identity| published.contains(&identity))?;
     store.stage_package_archive(&admitted, install_id)?;
     store.publish_package_archive(&admitted, install_id)
 }

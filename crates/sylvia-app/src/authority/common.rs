@@ -194,7 +194,7 @@ pub(super) async fn validate_required_plan_state(
     content: &JsonMap,
 ) -> StoreResult<()> {
     let lock_id = lock_id.to_owned();
-    let manifest = store.call(move |store| primary_manifest_for_lock(&store.connect()?, &lock_id)).await?;
+    let manifest = store.call(move |store| primary_manifest_for_lock(&*store.connect()?, &lock_id)).await?;
     let Some(manifest) =
         manifest.filter(|manifest| manifest.state_schemas.iter().any(|schema| schema.required))
     else {
@@ -226,7 +226,7 @@ pub(super) async fn model_guidance_for_lock(
     let lock_id = lock_id.to_owned();
     let minimum = store
         .call(move |store| {
-            Ok(primary_manifest_for_lock(&store.connect()?, &lock_id)?
+            Ok(primary_manifest_for_lock(&*store.connect()?, &lock_id)?
                 .map(|manifest| manifest.minimum_model_capability_tier))
         })
         .await?;
