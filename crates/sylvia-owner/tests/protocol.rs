@@ -147,3 +147,39 @@ fn a_launch_without_a_database_path_is_refused_by_the_update_check() {
     );
     assert_eq!(owner.exit_code(), Some(2));
 }
+
+#[test]
+fn an_owner_that_answered_the_update_state_closes_cleanly() {
+    // What the About page asks: the update state of an installed Windows copy. Its first answer
+    // reads the kept update status in the background; once that is done the owner holds the
+    // release service's connection, and closing must still end with `owner_stopped`.
+    let folder = scratch("update-state");
+    let mut owner = Session::start();
+    owner.launch(&folder);
+    let host = serde_json::json!({
+        "version": env!("CARGO_PKG_VERSION"), "target": "windows-x86_64", "distribution": "installed",
+    });
+    let mut phase = String::new();
+    for attempt in 0..200 {
+        let request = serde_json::json!({
+            "id": format!("s{attempt}"), "method": "desktop_update_state", "params": {"host": host},
+        });
+        owner.send(&request.to_string());
+        let reply: serde_json::Value = serde_json::from_str(&owner.read()).unwrap();
+        assert_eq!(reply["ok"], true, "{reply}");
+        phase = reply["result"]["phase"].as_str().unwrap_or_default().to_owned();
+        if phase != "recovering" {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert_eq!(phase, "idle", "the kept update status was read");
+
+    owner.send(r#"{"id":"f","method":"shutdown"}"#);
+    assert_eq!(owner.read(), r#"{"id":"f","ok":true,"result":{"status":"closed"}}"#);
+    assert_eq!(owner.exit_code(), Some(0));
+    let diagnostics = std::fs::read_to_string(folder.join("diagnostics").join("runtime.jsonl")).unwrap();
+    let last = diagnostics.lines().last().unwrap_or_default();
+    assert!(last.contains(r#""event":"owner_stopped""#), "{diagnostics}");
+    let _ = std::fs::remove_dir_all(folder);
+}
