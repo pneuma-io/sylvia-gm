@@ -689,6 +689,19 @@ test('the actual Party action listener queues by default and still rejects an un
   await h.click();assert.equal(composed.length,1,'Displayed actors do not grant control in default queue mode');
 });
 
+test('a queued feature tile is named without the uses left beside it', async () => {
+  const h=harness({available:true,actors:[{id:'bravo'}]});let saved=null;
+  Object.assign(h.api.state.bridge,{
+    action_sequence:async()=>saved,
+    compose_action_sequence:async command=>{saved={...command,version:1,status:'ready',steps:command.steps};return saved;},
+  });
+  // The tile reads "Second Wind" over its count "2"; its whole text runs them together.
+  h.button.textContent='Second Wind2';
+  h.button.querySelector=selector=>selector==='.feature-name'?{textContent:'Second Wind'}:null;
+  h.api.renderRulesetPanelProjection(h.projection);await h.click();
+  assert.equal(h.api.state.queueNote.text,'Queued Second Wind');
+});
+
 // Sending an action that runs the GM's turn begins a newer activity for the same session. The
 // controls drawn off while it was sending must be drawn again once it is sent, or they stay off.
 for (const away of [false, true]) test(`a queued action that outlasts its activity redraws the controls${away ? ', but not for a session left' : ''}`, async () => {

@@ -3396,12 +3396,14 @@
                 },
                 { flush: action.response_policy === 'automatic' },
               );
+            // A feature tile is named by its name alone, not with the uses left beside it.
+            const named = button.querySelector?.('.feature-name')?.textContent?.trim() || button.textContent?.trim();
             state.queueNote = {
               sessionId,
               surfaceId: surface.id,
               text: ['tactical_grid', 'coordinate_map'].includes(surface.renderer)
                 ? `Queued ${mapCommitLabel(surface, action)}`
-                : button.dataset.queueNote || `Queued ${button.textContent?.trim() || action.label || action.id}`,
+                : button.dataset.queueNote || `Queued ${named || action.label || action.id}`,
             };
             return;
           }
