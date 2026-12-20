@@ -1453,6 +1453,63 @@
       );
     return cards.length ? `<div class="action-outcomes"${key}>${cards.join('')}</div>` : '';
   }
+  // Stopgap: the owner can save a GM reply's words a second time under the same attempt, straight
+  // after them: the words its narrate calls showed, again when the turn settles, either as one reply
+  // repeated or as the turn's earlier replies joined into one. A saved reply that is, apart from the
+  // whitespace between them, the same attempt's earlier replies in order, ending with the reply
+  // saved immediately before it, with nothing left over, is that second copy and is not drawn. It
+  // stays in the history, so whatever follows it still has its place. Any other words and it is
+  // drawn in full. This goes when the owner saves each reply once.
+  /**
+   * @param {JsonRecord[]} messages
+   * @param {Map<unknown, JsonRecord>} projectionsBySequence
+   * @returns {Set<number>} the sequences of the saved replies that are not drawn
+   */
+  function repeatedReplies(messages, projectionsBySequence) {
+    /** @type {Set<number>} */
+    const repeated = new Set();
+    /** @type {Map<string, string[]>} */
+    const repliesByAttempt = new Map();
+    /** @type {{ sequence: number, attempt: string } | null} */
+    let previous = null;
+    for (const message of messages) {
+      if (message.kind !== 'user' && message.kind !== 'canonical_reference') continue;
+      const sequence = message.canonical_sequence;
+      const text = message.content?.safe_payload?.text;
+      const attempt = projectionsBySequence.get(sequence)?.attempt_id;
+      if (
+        message.kind !== 'canonical_reference' ||
+        message.content?.event_type !== 'talk' ||
+        !Number.isInteger(sequence) ||
+        typeof text !== 'string' ||
+        !text.trim() ||
+        typeof attempt !== 'string' ||
+        !attempt
+      ) {
+        previous = null;
+        continue;
+      }
+      const earlier = repliesByAttempt.get(attempt) || [];
+      if (previous && previous.sequence + 1 === sequence && previous.attempt === attempt) {
+        // Take the earlier replies off the end, latest first, until nothing is left.
+        let rest = text.trimEnd();
+        for (let index = earlier.length - 1; index >= 0; index -= 1) {
+          const words = earlier[index].trim();
+          if (!rest.endsWith(words)) break;
+          rest = rest.slice(0, rest.length - words.length);
+          if (!rest.trim()) {
+            repeated.add(sequence);
+            break;
+          }
+          if (!/\s$/.test(rest)) break;
+          rest = rest.trimEnd();
+        }
+      }
+      repliesByAttempt.set(attempt, [...earlier, text]);
+      previous = { sequence, attempt };
+    }
+    return repeated;
+  }
   /**
    * @param {JsonRecord} activity
    * @param {JsonRecord | null} context
@@ -1524,6 +1581,7 @@
     activity.acknowledgedSequence =
       context?.latest_canonical_sequence ?? (canonicalSequences.length ? Math.max(...canonicalSequences) : 0);
     if (!displayStatus) activity.retryBasis = null;
+    const notDrawn = repeatedReplies(messages, projectionsBySequence);
 
     const sequenceOutcomes = actionSequenceOutcomes(messages);
     /** @type {(JsonRecord | null)[]} */
@@ -1565,6 +1623,7 @@
       if (message.kind === 'canonical_reference') {
         const eventType = String(content.event_type || '');
         if (!['talk', 'think', 'tool_result'].includes(eventType)) return '';
+        if (eventType === 'talk' && notDrawn.has(message.canonical_sequence)) return '';
         const canonicalProjection = projectionsBySequence.get(message.canonical_sequence);
         const projectedPayload =
           canonicalProjection && canonicalProjection.safe_payload ? canonicalProjection.safe_payload : {};

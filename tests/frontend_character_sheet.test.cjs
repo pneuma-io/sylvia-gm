@@ -56,7 +56,7 @@ function setup({ fight = true, castable = [] } = {}) {
     activeSessionRole: 'dm',
     panelProjection: projection,
   });
-  return { api, sheet, inventory, hero: sheet.data.entities.hero, details: sheet.data.participants[0].data };
+  return { api, sheet, inventory, map, hero: sheet.data.entities.hero, details: sheet.data.participants[0].data };
 }
 
 /** @param {string} html */
@@ -105,6 +105,39 @@ test('in a fight, the map’s spells stay cards and only the others are asked of
     api.panelMarkup(sheet),
     /data-grimoire-spell="healing_word".*?<small class="grim-spell-summary">A creature you can see regains 2d4/,
   );
+});
+
+test('a spell whose offered cast lacks an input its cast requires is asked of the GM instead', () => {
+  const offered = (/** @type {string} */ action) => [
+    { spell: 'ice_knife', label: 'Ice Knife', slots: ['spell_slot_1'], targeting: { action } },
+    { spell: 'guidance', label: 'Guidance', slots: ['cantrip'], targeting: { action } },
+    { spell: 'magic_missile', label: 'Magic Missile', slots: ['spell_slot_1'], targeting: { action: 'cast' } },
+  ];
+  /** @param {string} html */
+  const cards = (html) => [...html.matchAll(/data-grimoire-spell="([^"]+)"/g)].map((match) => match[1]).sort();
+  const { api, sheet, hero, map } = setup({ castable: offered('cast') });
+  hero.prepared_spells = ['ice_knife', 'guidance', 'magic_missile'];
+  const html = api.panelMarkup(sheet);
+  assert.deepEqual(cards(html), ['magic_missile']);
+  assert.deepEqual(askedSpells(html), ['Ice Knife', 'Guidance']);
+  const mapped = api.panelMarkup(map);
+  assert.match(mapped, /data-cast-spell="magic_missile"/);
+  assert.doesNotMatch(mapped, /data-cast-spell="(ice_knife|guidance)"/);
+  // Offered on a cast that supplies what it needs, a spell is a card again: a target list for Ice
+  // Knife; Guidance still needs its skill.
+  const cast = map.actions.find((/** @type {any} */ action) => action.id === 'cast');
+  map.actions.push({
+    ...cast,
+    id: 'group',
+    bindings: { caster: 'actor', caster_state: 'actor', targets: 'targets', spell: 'spell', slot_resource: 'slot' },
+  });
+  map.data.entities.find((/** @type {any} */ entity) => entity.id === 'hero').castable_spells = offered('group');
+  const listed = api.panelMarkup(sheet);
+  assert.deepEqual(cards(listed), ['ice_knife', 'magic_missile']);
+  assert.deepEqual(askedSpells(listed), ['Guidance']);
+  map.actions.push({ ...cast, id: 'skilled', params: { ...cast.params, selected_skill: 'athletics' } });
+  map.data.entities.find((/** @type {any} */ entity) => entity.id === 'hero').castable_spells = offered('skilled');
+  assert.deepEqual(cards(api.panelMarkup(sheet)), ['guidance', 'magic_missile']);
 });
 
 test('a character with nothing the map can cast gets no empty spell heading', () => {

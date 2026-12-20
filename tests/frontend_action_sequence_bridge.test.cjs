@@ -59,11 +59,12 @@ test('paused native boundary explains the next step without exposing engine tool
         {step_id:'first',label:'Walk',status:'committed'},
         {step_id:'next',label:'Walk',status:'pending'}]}});
   const html=api.sequenceMarkup();
-  assert.match(html,/Paused for a rules decision\. Resolve it before continuing\./);
+  assert.match(html,/Paused for a rules decision the GM settles, such as a Reaction to your move\. Press Execute to carry on\./);
   assert.doesNotMatch(html,/prepare_srd_coordinate_opportunity|Required Ruleset decision/);
   assert.match(html,/Committed/);assert.match(html,/Pending/);
   assert.equal((html.match(/data-sequence-remove=/g)||[]).length,1);
-  assert.doesNotMatch(html,/data-sequence-run/,'A paused suffix cannot silently execute');
+  // Execute asks for the rest after the GM's decision: each step is read and checked again first.
+  assert.match(html,/data-sequence-run/,'Execute carries on a queue paused for the GM');
 });
 
 

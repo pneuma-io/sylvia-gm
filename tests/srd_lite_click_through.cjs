@@ -100,6 +100,15 @@ const fightMarkers = (
     ],
   })}]`;
 const endWolfTurn = 'The wolf circles. [call:end_combat_turn {}]';
+/** The GM's side of a Reaction to the hero leaving the wolf's reach: the wolf lets the hero go, and the
+ * saved movement carries on. The stand-in makes these calls only when the rules ask for them. */
+const reactionMarkers = () =>
+  `[call:prepare_srd_coordinate_opportunity ${JSON.stringify({
+    reactor_state: WOLF,
+    actor_can_see_target: true,
+    target_can_see_actor: true,
+    take_reaction: false,
+  })}] [call:complete_srd_coordinate_movement ${JSON.stringify({ continue_movement: true })}]`;
 
 /** @param {import('playwright').Page} page */
 async function combat(page, campaignId) {
@@ -541,6 +550,17 @@ test('click-through basic play: a caster and a martial character each play a who
           ?.disabled,
     );
     assert.match(await useRanged.getAttribute('aria-description'), /Already in the queue/);
+    // Bram's ranged pair holds a shortbow: with the switch to it queued, Ranged is a choice.
+    const ranged = mapPanel(page).locator('[data-tactical-action="attack-ranged-dexterity"]');
+    await page
+      .waitForFunction(
+        () => document.querySelector('[data-tactical-action="attack-ranged-dexterity"]')?.disabled === false,
+        null,
+        { timeout: 20000 },
+      )
+      .catch(async () =>
+        assert.fail(`Ranged is a choice once the switch is queued (${await ranged.getAttribute('aria-description')})`),
+      );
     await shot(page, 'martial-set-queued');
     await note.getByRole('button', { name: 'Show queue' }).click();
     await page.locator('[data-sequence-remove]').first().click();
@@ -551,9 +571,13 @@ test('click-through basic play: a caster and a martial character each play a who
           ?.disabled,
     );
 
-    // Bram's ranged pair holds a shortbow, so Ranged is a choice; he has no Fly Speed, so Fly is off.
-    const ranged = mapPanel(page).locator('[data-tactical-action="attack-ranged-dexterity"]');
-    assert.equal(await ranged.isDisabled(), false, 'Ranged is a choice with a shortbow ready');
+    // With the melee set in hand and no switch queued, Ranged is off and says what to do; he has
+    // no Fly Speed, so Fly is off.
+    await page.waitForFunction(() => document.querySelector('[data-tactical-action="attack-ranged-dexterity"]')?.disabled);
+    assert.equal(
+      await ranged.getAttribute('aria-description'),
+      'Your ranged set isn’t in hand. Use it from Inventory first.',
+    );
     const fly = mapPanel(page).locator('[data-tactical-action="move-fly"]');
     assert.equal(await fly.isDisabled(), true, 'Fly is off without a Fly Speed');
     assert.equal(await fly.getAttribute('aria-description'), 'No Fly Speed.');
@@ -577,7 +601,48 @@ test('click-through basic play: a caster and a martial character each play a who
     }
     assert.match(await stripReady(page, true), /action|attack/i, 'a second attack is off with its reason');
     await shot(page, 'martial-action-spent');
-    await endTurn(page, martial);
+    // Stepping away from the wolf draws its Reaction. The queue stops after the move for the GM's
+    // decision. The GM's answer to the move leaves it unsettled, so the rest of the queue waits with
+    // one sentence and Execute on; the player asks in the message box, the GM settles it, and Execute
+    // ends the turn. The player never needs Clear queue to get the turn back.
+    martial.wolfDistance = 5;
+    await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
+    await clickMapEast(page, martial, -10);
+    assert.match(await stripReady(page), /^Queue\b/);
+    await strip(page).click();
+    await mapPanel(page).getByRole('button', { name: 'Show queue' }).waitFor();
+    const endMove = mapPanel(page).locator('.map-end-turn:enabled').filter({ hasText: /end/i }).first();
+    await endMove.waitFor({ state: 'visible', timeout: 120000 });
+    await endMove.click();
+    // The queue sits behind the Character tab; the player opens it, as one would to see why.
+    await settled(page);
+    await page.locator('[role="tab"]', { hasText: 'Queued actions' }).first().click();
+    await page.waitForFunction(
+      () => /the rest of the queue waits/.test(document.querySelector('.ruleset-queue-panel')?.textContent || ''),
+      null,
+      { timeout: 120000 },
+    );
+    await settled(page);
+    const waiting = await page.locator('.ruleset-queue-panel').first().innerText();
+    assert.match(waiting, /Ask the GM about it in the message box, then press Execute\./);
+    assert.doesNotMatch(waiting, /selection is invalid|Resolve .*decision/);
+    assert.match(waiting, /End combat turn/, 'End turn is still queued');
+    await shot(page, 'martial-reaction-waiting');
+    await gm(page, `I ask whether the wolf lets Bram go. ${reactionMarkers()}`);
+    assert.match(
+      await page.locator('#chronology').innerText(),
+      /Saved movement completion/i,
+      'the GM settled the Reaction and the move finished',
+    );
+    const execute = page.locator('[data-sequence-run]').first();
+    await execute.waitFor({ timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector('[data-sequence-run]')?.disabled === false, null, {
+      timeout: 60000,
+    });
+    await execute.click();
+    await until(page, martial, (state) => (state.current_actor || state.active_actor) === WOLF, "the wolf's turn");
+    await settled(page);
+    await shot(page, 'martial-reaction-settled');
     await leaveWolfTurn(page, martial, 'stop');
 
     // Area spells aimed at a creature: Thunderwave from Neri through the wolf reaches the Briar Wolf
