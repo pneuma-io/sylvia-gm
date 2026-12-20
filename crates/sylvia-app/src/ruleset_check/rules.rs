@@ -317,49 +317,53 @@ fn parameter_property(parameter: &Data, authored: Option<&Json>) -> Option<(Stri
     Some((name, property, required))
 }
 
-/// The keys of a public tool's input schema that differ from what its runtime parameters give:
-/// `type` (an object), `properties` (one per parameter not bound from state, nothing else),
-/// `required` (the parameters the runtime requires, in order) and `additionalProperties` (false).
-fn drifted_keys(declared: &ToolDeclaration, runtime_tool: &Data) -> Vec<&'static str> {
-    let authored = declared.input_schema.get("properties");
+/// A public tool's whole input schema as its runtime parameters give it, the one derivation the
+/// check compares against and `cargo xtask srd-lite` writes. It is `existing` (the authored
+/// schema) with the keys the runtime owns set over it: `type` (an object), `properties` (one per
+/// parameter not bound from state, the last of a twice-declared name winning, built on the
+/// authored property of that name), `required` (the parameters the runtime requires, in order)
+/// and `additionalProperties` (false). A tool with no parameters gets empty `properties`.
+pub fn input_schema(runtime_tool: &Data, existing: &Json) -> Json {
+    let authored = existing.get("properties");
     let parameters = match runtime_tool.get_str("parameters") {
         Some(Data::List(parameters)) => parameters.as_slice(),
         _ => &[],
     };
-    // Each parameter's property, the last of a name winning, as the schema keeps one per name.
-    let mut expected: Vec<(String, Json)> = Vec::new();
+    let mut properties = json!({});
     let mut required = Vec::new();
     for parameter in parameters {
         let name = text_of(parameter.get_str("name")).unwrap_or_default();
         let existing = authored.and_then(|properties| properties.get(name));
         let Some((name, property, is_required)) = parameter_property(parameter, existing) else { continue };
         if is_required {
-            required.push(json!(name.clone()));
+            required.push(json!(name));
         }
-        match expected.iter_mut().find(|(known, _)| *known == name) {
-            Some(entry) => entry.1 = property,
-            None => expected.push((name, property)),
-        }
+        properties[name.as_str()] = property;
     }
-    let authored_count = authored.and_then(Json::as_object).map_or(0, |properties| properties.len());
-    let properties_match = authored_count == expected.len()
-        && expected
-            .iter()
-            .all(|(name, property)| authored.and_then(|properties| properties.get(name)) == Some(property));
-    let mut differ = Vec::new();
-    if declared.input_schema.get("additionalProperties") != Some(&json!(false)) {
-        differ.push("additionalProperties");
-    }
-    if !properties_match {
-        differ.push("properties");
-    }
-    if declared.input_schema.get("required") != Some(&Json::Array(required)) {
-        differ.push("required");
-    }
-    if declared.input_schema.get("type") != Some(&json!("object")) {
-        differ.push("type");
-    }
-    differ
+    let mut schema = if existing.is_object() { existing.clone() } else { json!({}) };
+    schema["type"] = json!("object");
+    schema["properties"] = properties;
+    schema["required"] = Json::Array(required);
+    schema["additionalProperties"] = json!(false);
+    schema
+}
+
+/// The runtime's tools by name, each parameter ID expanded into a copy of its pooled descriptor,
+/// for a caller that derives input schemas with [`input_schema`]; or why the pool doesn't resolve.
+pub fn resolved_runtime_tools(runtime: &Data) -> Result<Vec<(String, Data)>, String> {
+    let Data::Dict(pairs) = runtime else { return Ok(Vec::new()) };
+    let resolved = Data::Dict(resolve_parameter_declarations(pairs).map_err(|error| error.message)?);
+    Ok(runtime_tools(&resolved).into_iter().map(|(name, tool)| (name, tool.clone())).collect())
+}
+
+/// The keys of a public tool's input schema that differ from [`input_schema`]'s, alphabetically.
+fn drifted_keys(declared: &ToolDeclaration, runtime_tool: &Data) -> Vec<&'static str> {
+    let schema = json!(declared.input_schema);
+    let expected = input_schema(runtime_tool, &schema);
+    ["additionalProperties", "properties", "required", "type"]
+        .into_iter()
+        .filter(|key| schema.get(key) != expected.get(key))
+        .collect()
 }
 
 pub(super) fn schema_drift(

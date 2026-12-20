@@ -13,6 +13,8 @@
 pub mod locate;
 mod rules;
 
+pub use rules::{input_schema, resolved_runtime_tools};
+
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use locate::LineIndex;
 use sylvia_domain::error::RulesetDiagnostic;

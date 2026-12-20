@@ -236,6 +236,41 @@ fn a_public_schema_that_differs_from_its_runtime_parameters_is_found() {
 }
 
 #[test]
+fn a_tool_without_parameters_still_declares_its_empty_properties() {
+    let found = findings_with(
+        |text| text.to_owned(),
+        |record| {
+            record["tools"][0]["input_schema"].as_object_mut().unwrap().remove("properties");
+        },
+    );
+    let finding = only(&found, "tool_schema_drift");
+    assert!(finding.message.ends_with("in properties"), "{finding:?}");
+}
+
+#[test]
+fn the_input_schema_keeps_authored_keys_and_the_last_of_a_twice_declared_input() {
+    let tool = as_runtime(&serde_json::json!({"parameters": [
+        {"name": "side", "type": "string", "description": "first", "required": false},
+        {"name": "side", "type": "integer"},
+        {"name": "held", "type": "string", "from_state": "coin"},
+    ]}));
+    let existing =
+        serde_json::json!({"title": "kept", "properties": {"side": {"examples": [1]}, "gone": {}}});
+    assert_eq!(
+        input_schema(&tool, &existing),
+        serde_json::json!({
+            "title": "kept",
+            "properties": {"side": {"examples": [1], "type": "integer"}},
+            "type": "object",
+            "required": ["side"],
+            "additionalProperties": false,
+        })
+    );
+    let bare = as_runtime(&serde_json::json!({"parameters": []}));
+    assert_eq!(input_schema(&bare, &Json::Null)["properties"], serde_json::json!({}));
+}
+
+#[test]
 fn every_rule_is_listed_once() {
     let mut codes: Vec<&str> = RULES.iter().map(|rule| rule.code).collect();
     codes.sort_unstable();
