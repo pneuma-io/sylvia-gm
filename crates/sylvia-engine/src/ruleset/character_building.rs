@@ -789,7 +789,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
         (building.advancement.as_ref().map(|advancement| &advancement.flow), ".advancement.apply"),
     ] {
         if let Some(flow) = flow {
-            if !tools.iter().any(|tool| *tool == flow.apply) {
+            if !tools.contains(&flow.apply) {
                 reader.report(
                     "character_building_apply_tool",
                     path,
