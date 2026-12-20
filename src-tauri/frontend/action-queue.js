@@ -756,9 +756,13 @@
         : [];
     /** @type {ActionQueue} */
     let shown = result;
-    // After a pause for the GM's decision, a first step the rules refuse with nothing new done means
-    // the GM hasn't settled the decision yet: the steps wait for it instead of leaving the queue.
-    if (dropped.length && holdForGm && committedNow === committedBefore) {
+    // After a pause for the GM's decision, steps the rules all refuse for one same reason, an End turn
+    // among them, with nothing new done, mean the GM hasn't settled the decision yet: no action can run
+    // until it is. The steps wait for it instead of leaving the queue. A step refused for its own
+    // reason leaves the queue as any refused step does.
+    const warning = dropped[0]?.warning || '';
+    const gated = Boolean(warning) && dropped.some(stepEndsTurn) && dropped.every((step) => step.warning === warning);
+    if (gated && holdForGm && committedNow === committedBefore) {
       state.queueDropNote = {
         sessionId: context.sessionId,
         gmHold: true,

@@ -278,7 +278,8 @@ for(const away of [false,true])test(`a queued End turn redraws the controls afte
 // A move away from an enemy draws its Reaction: the owner commits the move, then pauses the run for a
 // decision only the GM makes. The map then has a new revision, and a step chosen on the old one is
 // refused at composition until it is read against the current map.
-function reacting(h,{lost=()=>false}={}){
+const GATE='Complete or cancel the saved movement before another player action.';
+function reacting(h,{lost=()=>false,refuse=()=>''}={}){
   const world={map:1,reaction:false};const compose=h.api.state.bridge.compose_action_sequence;
   h.api.state.bridge.compose_action_sequence=async command=>{
     const known=h.saved()?.sequence_id===command.sequence_id?h.saved().steps:[];
@@ -287,7 +288,10 @@ function reacting(h,{lost=()=>false}={}){
       if((step.selection&&'map_revision' in step.selection&&step.selection.map_revision!==world.map)||lost(step))
         throw new Error('Panel action selection is invalid');
     }
-    return compose(command);
+    const result=await compose(command);
+    // While the Reaction is unsettled the rules warn every step to come of the same gate.
+    for(const step of result.steps)if(step.status!=='committed')step.warning=world.reaction?GATE:refuse(step)||null;
+    h.setSaved(result);return plain(result);
   };
   h.api.state.bridge.campaign_panels=async()=>({campaign_id:'campaign',surfaces:[{id:'map',data:{map_revision:world.map}}]});
   h.api.state.bridge.execute_action_sequence=async command=>{
@@ -299,7 +303,8 @@ function reacting(h,{lost=()=>false}={}){
     }
     const steps=q.steps.map(step=>{
       if(step.status==='committed'||paused||refused)return step;
-      if(world.reaction){refused=true;return {...step,status:'failed',error:'Complete or cancel the saved movement before another player action.'};}
+      if(world.reaction){refused=true;return {...step,status:'failed',error:GATE};}
+      if(refuse(step)){refused=true;return {...step,status:'failed',error:refuse(step)};}
       if(step.source.action_id==='move'){world.map++;world.reaction=true;paused=true;}
       return {...step,status:'committed',receipt:{action_id:'saved-'+step.step_id,status:'committed'}};
     });
@@ -389,4 +394,15 @@ test('a GM answer that leaves the Reaction unsettled keeps the rest of the queue
   await h.api.flushQueuedActions();
   assert.deepEqual(h.saved().steps.map(step=>step.status),['committed','committed','committed']);
   assert.equal(h.api.state.queueDropNote,null,'the waiting sentence goes once the queue runs');
+});
+test('after the Reaction is settled, a step refused for its own reason leaves the queue and End turn still ends the turn',async()=>{
+  const h=harness(),world=reacting(h,{refuse:step=>step.source.action_id==='attack'?'The target is beyond the weapon’s reach.':''});
+  await h.api.appendQueuedAction(mapped('move',{actor:'hero',destination:[25,25,0]}));
+  await h.api.appendQueuedAction(mapped('attack',{actor:'hero',target:'warden'}));
+  await h.api.appendQueuedAction(h.action('end-turn'),{flush:true});
+  assert.equal(world.reaction,false);
+  assert.ok(!h.api.state.queueDropNote?.gmHold,'not held for the GM');
+  assert.match(h.api.state.queueDropNote.text,/^Not done: attack\. The target is beyond the weapon’s reach\. Your turn still ends\.$/);
+  assert.equal(h.saved().steps.at(-1).source.action_id,'end-turn');
+  assert.equal(h.saved().steps.at(-1).status,'committed');
 });
