@@ -1970,14 +1970,15 @@ test('GM history hides the system contract, ready reference and provider records
 
 /**
  * A reopened GM chat whose saved replies are `replies`, each [canonical sequence, attempt, text],
- * after one player message; the Story's markup.
+ * after one player message; the Story's markup. `page` adds to the saved history page.
  * @param {[number, string, string][]} replies
+ * @param {Record<string, unknown>} [page]
  */
-async function savedReplies(replies) {
+async function savedReplies(replies, page = {}) {
   const h = harness();
   configureGM(h);
   const reply = (/** @type {string} */ text) => ({ text, response_blocks: [{ kind: 'narration', text }] });
-  h.state.bridge.session_history_page = async () => ({ latest_sequence: 1 + replies.length * 2, messages: [
+  h.state.bridge.session_history_page = async () => ({ ...page, latest_sequence: 1 + replies.length * 2, messages: [
     { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We wake.' } },
     ...replies.flatMap(([canonical, , text], index) => [
       { sequence: 2 + index * 2, message_id: `reference-${index}`, kind: 'evidence',
@@ -1993,6 +1994,8 @@ async function savedReplies(replies) {
 }
 /** @param {string} html @param {string} text */
 const drawn = (html, text) => html.split(text).length - 1;
+/** @param {string} html */
+const replyCards = (html) => (html.match(/class="story-card talk" data-chronology-key="narration-/g) || []).length;
 
 test('a GM reply saved twice in a row under the same attempt is drawn once', async () => {
   const once = await savedReplies([[1, 'attempt-start', 'Green light comes through the leaves.']]);
@@ -2014,6 +2017,94 @@ test('different replies, and the same words under different attempts or apart, a
   ]);
   assert.equal(drawn(html, 'The road bends.'), one);
   assert.equal(drawn(html, 'A wolf howls.'), one * 3);
+});
+
+test('a GM reply that repeats the turn\'s earlier replies joined is not drawn; the replies stay', async () => {
+  const one = drawn(await savedReplies([[1, 'a', 'The wolf lunges.']]), 'The wolf lunges.');
+  for (const joined of ['The wolf lunges.\n\nIt misses.\n\nNeri steps back.', 'The wolf lunges. It misses.\n\nNeri steps back.']) {
+    const html = await savedReplies([
+      [1, 'a', 'The wolf lunges.'],
+      [3, 'a', 'It misses.'],
+      [4, 'a', 'Neri steps back.'],
+      [5, 'a', joined],
+    ]);
+    for (const words of ['The wolf lunges.', 'It misses.', 'Neri steps back.']) assert.equal(drawn(html, words), one, words);
+    assert.ok(html.indexOf('The wolf lunges.') < html.indexOf('It misses.'));
+    assert.ok(html.indexOf('It misses.') < html.indexOf('Neri steps back.'));
+    assert.equal(replyCards(html), 3);
+  }
+});
+
+test('a GM reply with any words of its own, or not straight after the replies it repeats, is drawn in full', async () => {
+  const one = drawn(await savedReplies([[1, 'a', 'The wolf lunges.']]), 'The wolf lunges.');
+  for (const [replies, label] of [
+    [[[1, 'a', 'The wolf lunges.'], [2, 'a', 'It misses.'], [3, 'a', 'The wolf lunges.\n\nIt misses.\n\nThe wolf flees.']], 'words after'],
+    [[[1, 'a', 'The wolf lunges.'], [2, 'a', 'It misses.'], [3, 'a', 'Then: The wolf lunges.\n\nIt misses.']], 'words before'],
+    [[[1, 'a', 'The wolf lunges.'], [2, 'a', 'It misses.'], [3, 'a', 'It misses.\n\nThe wolf lunges.']], 'out of order'],
+    [[[1, 'a', 'The wolf lunges.'], [2, 'a', 'It misses.'], [3, 'a', 'The wolf lunges.It misses.']], 'run together'],
+    [[[1, 'a', 'The wolf lunges.'], [2, 'a', 'It misses.'], [3, 'b', 'The wolf lunges.\n\nIt misses.']], 'another attempt'],
+    [[[1, 'a', 'The wolf lunges.'], [2, 'a', 'It misses.'], [4, 'a', 'The wolf lunges.\n\nIt misses.']], 'apart'],
+  ]) {
+    const html = await savedReplies(/** @type {[number, string, string][]} */ (replies));
+    assert.equal(drawn(html, 'The wolf lunges.'), one * 2, String(label));
+  }
+});
+
+test('what follows a GM reply that is not drawn keeps its place', async () => {
+  for (const copy of ['It misses.', 'The wolf lunges.\n\nIt misses.']) {
+    const html = await savedReplies(
+      [
+        [1, 'a', 'The wolf lunges.'],
+        [2, 'a', 'It misses.'],
+        [3, 'a', copy],
+      ],
+      {
+        campaign_ending: { ending_id: 'ending-1', act_number: null, after_message_id: 'reply-2', open_world: true },
+        act_markers: [{ act_number: 1, status: 'complete', after_message_id: 'reply-2' }],
+      },
+    );
+    assert.equal(replyCards(html), 2, copy);
+    assert.match(html, /Act 1 complete/, copy);
+    assert.match(html, /Continue adventuring/, copy);
+    assert.ok(html.indexOf('It misses.') < html.indexOf('Act 1 complete'), copy);
+  }
+});
+
+test('a GM reply that repeats the turn\'s earlier replies is not drawn when it arrives in play either', async () => {
+  const h = harness();
+  configureGM(h);
+  h.state.bridge.session_history_page = async () => ({ messages: [], latest_sequence: 0 });
+  await h.openCampaign('campaign', 'gm');
+  let completed = false;
+  const reply = (/** @type {string} */ text) => ({ text, response_blocks: [{ kind: 'narration', text }] });
+  const replies = /** @type {[number, string][]} */ ([
+    [1, 'The wolf lunges.'],
+    [2, 'It misses.'],
+    [3, 'The wolf lunges.\n\nIt misses.'],
+  ]);
+  h.state.bridge.session_history_page = async () => completed
+    ? { latest_sequence: 1 + replies.length, messages: [
+      { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We hold.' } },
+      ...replies.map(([canonical, text]) => ({ sequence: 1 + canonical, message_id: `reply-${canonical}`,
+        kind: 'canonical_reference', canonical_sequence: canonical, content: { event_type: 'talk', safe_payload: reply(text) } })),
+    ] }
+    : { messages: [], latest_sequence: 0 };
+  h.state.bridge.player_projection_page = async () => completed
+    ? replies.map(([sequence, text]) => ({ kind: 'talk', sequence, attempt_id: 'a', provisional: false, text, safe_payload: reply(text) }))
+    : [];
+  const submitting = h.submitInput('We hold.');
+  await h.flush();
+  completed = true;
+  h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
+  await submitting;
+  await h.flush();
+  const html = String(h.node('chronology').dataset.chronologyHtml);
+  const reopened = await savedReplies(replies.map(([sequence, text]) => [sequence, 'a', text]));
+  assert.ok(drawn(html, 'It misses.') > 0);
+  assert.equal(drawn(html, 'The wolf lunges.'), drawn(reopened, 'The wolf lunges.'));
+  assert.equal(drawn(html, 'It misses.'), drawn(reopened, 'It misses.'));
+  assert.equal(replyCards(html), 2);
+  assert.equal(replyCards(reopened), 2);
 });
 
 for (const pendingPoll of [false, true]) {

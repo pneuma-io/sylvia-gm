@@ -83,7 +83,7 @@ its test, and its detail to the record if it needs more than a line.
 | D219 | **The campaign title's ··· menu opens inside the window at any size.** Every item can be reached. | The menu opened past the window's left edge, cutting off **Compact context**. | 272 |
 | D220 | **A queued feature tile is named on its own.** Queuing Second Wind reads "Queued Second Wind". | The note ran the name into the uses left: "Queued Second Wind2". | 273 |
 | D221 | **Ice Knife and Guidance are asked of the GM, not cast from the map.** In a fight their cards move from the map's spells to **More prepared spells · ask the GM**, which starts the message to the GM; the GM casts them with what they need (Ice Knife's target list, the skill Guidance helps with). | The map offered both on **Cast a spell**, and every cast was refused: Ice Knife with "Parameter validation failed: Missing required parameter 'targets'", Guidance with "Missing required parameter 'selected_skill'; Missing required parameter 'target_willing'". | 274 |
-| D222 | **A GM reply is shown once.** | Some replies, the opening among them, showed twice in a row in the Story. The owner saves those replies twice; the page now skips the second copy until the owner saves each reply once. | 275 |
+| D222 | **A GM reply is shown once.** | Some replies, the opening among them, showed twice in the Story: once as said, then again, alone or joined with the turn's other replies, when the turn settled. The owner saves those words twice; the page now skips the saved reply that only repeats the turn's earlier replies, until the owner saves each reply once. | 275 |
 
 ## Rulesets, packages and other content
 
