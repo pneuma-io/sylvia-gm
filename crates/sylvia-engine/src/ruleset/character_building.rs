@@ -222,23 +222,49 @@ fn is_field_path(text: &str) -> bool {
         })
 }
 
+/// A piece of a reason template.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TemplatePart<'a> {
+    Text(&'a str),
+    /// A `{path}` placeholder: a plain field path, filled when the reason is shown.
+    Field(&'a str),
+}
+
+/// A reason template's pieces. Only a plain field path between braces is a placeholder; any other
+/// text, braces included, is literal. Admission and the page read templates through this alone.
+pub fn template_parts(text: &str) -> Vec<TemplatePart<'_>> {
+    let mut parts = Vec::new();
+    let mut start = 0;
+    let mut search = 0;
+    while let Some(offset) = text[search..].find('{') {
+        let open = search + offset;
+        let Some(length) = text[open + 1..].find('}') else { break };
+        let inner = &text[open + 1..open + 1 + length];
+        if is_field_path(inner) {
+            if start < open {
+                parts.push(TemplatePart::Text(&text[start..open]));
+            }
+            parts.push(TemplatePart::Field(inner));
+            start = open + length + 2;
+            search = start;
+        } else {
+            search = open + 1;
+        }
+    }
+    if start < text.len() {
+        parts.push(TemplatePart::Text(&text[start..]));
+    }
+    parts
+}
+
 /// The known key nearest to `key`, for "did you mean".
 fn nearest<'a>(key: &str, known: &[&'a str]) -> Option<&'a str> {
-    fn distance(a: &str, b: &str) -> usize {
-        let b: Vec<char> = b.chars().collect();
-        let mut row: Vec<usize> = (0..=b.len()).collect();
-        for (i, ca) in a.chars().enumerate() {
-            let mut previous = row[0];
-            row[0] = i + 1;
-            for (j, cb) in b.iter().enumerate() {
-                let current = row[j + 1];
-                row[j + 1] = (previous + usize::from(ca != *cb)).min(row[j] + 1).min(current + 1);
-                previous = current;
-            }
-        }
-        row[b.len()]
-    }
-    known.iter().copied().min_by_key(|candidate| distance(key, candidate)).filter(|c| distance(key, c) <= 3)
+    use super::schema_validator::levenshtein;
+    known
+        .iter()
+        .copied()
+        .min_by_key(|candidate| levenshtein(key, candidate))
+        .filter(|c| levenshtein(key, c) <= 3)
 }
 
 impl Reader {
@@ -358,15 +384,10 @@ impl Reader {
     }
 
     fn template(&mut self, text: &str, path: &str) {
-        let mut rest = text;
-        while let Some(open) = rest.find('{') {
-            let after = &rest[open + 1..];
-            let Some(close) = after.find('}') else { break };
-            let inner = &after[..close];
-            if is_field_path(inner) {
-                self.check_expression(inner, path);
+        for part in template_parts(text) {
+            if let TemplatePart::Field(field) = part {
+                self.check_expression(field, path);
             }
-            rest = &after[close + 1..];
         }
     }
 
@@ -744,7 +765,6 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
     match map.get("derive") {
         None | Some(Json::Null) => {}
         Some(Json::Array(items)) => {
-            let mut fields: Vec<String> = Vec::new();
             for (index, item) in items.iter().enumerate() {
                 let at = format!(".derive[{index}]");
                 let Some(item) = reader.object(item, &at, "A calculation") else { continue };
@@ -764,7 +784,6 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
                             "Name a state field, such as \"max_hp\".",
                         );
                     }
-                    fields.push(field.clone());
                 }
                 if let (Some(field), Some(value)) = (field, value) {
                     derive.push(Calculation { field, value, condition });
@@ -806,41 +825,81 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
     }
 }
 
-/// The text literals an apply tool compares a choice's answer or an option's id to, by the path
-/// of the expression in the tool. Every string under a `condition`, `value`, `collection` or
-/// `amount` key is read as an expression; one that doesn't parse is left to the other checks.
-pub fn apply_tool_literal_ids(tool: &Json, path: &str) -> Vec<Finding> {
-    let mut out = Vec::new();
-    let mut pending = vec![(tool, path.to_owned())];
-    while let Some((value, at)) = pending.pop() {
+/// Where an apply tool compares a choice's answer or an option's id to a literal: in the tool, and
+/// in every tool and procedure it calls, however deep. Every text in them that parses as an
+/// expression is read, which covers each position the executor evaluates (conditions,
+/// pre-conditions, `require`, `aoe` filters, evaluated values, amounts, call parameters) without
+/// keeping a list of them; a text that doesn't parse can't branch, and the other checks report it.
+pub fn apply_tool_literal_ids(ruleset: &sylvia_base::yaml::Data, tool: &str) -> Vec<Finding> {
+    use sylvia_base::yaml::Data;
+    fn section<'a>(ruleset: &'a Data, key: &str, name: &str) -> Option<&'a Data> {
+        match ruleset.get_str(key) {
+            Some(Data::Dict(pairs)) => {
+                pairs.iter().find(|(k, _)| matches!(k, Data::Str(k) if k == name)).map(|(_, value)| value)
+            }
+            _ => None,
+        }
+    }
+    fn walk(value: &Data, at: &str, out: &mut Vec<Finding>, calls: &mut Vec<String>) {
         match value {
-            Json::Object(map) => {
-                for (key, item) in map {
-                    let child = format!("{at}.{key}");
-                    if let (Json::String(text), true) =
-                        (item, matches!(key.as_str(), "condition" | "value" | "collection" | "amount"))
-                    {
-                        if let Ok(node) = parse_expression(text) {
-                            for literal in literal_id_comparisons(&node) {
-                                out.push(Finding {
-                                    code: "character_building_literal_id",
-                                    path: child.clone(),
-                                    message: format!("The apply tool compares a choice or an option to the literal '{literal}'."),
-                                    guidance: "What differs between options belongs in the table the options come from: add a column and read it, instead of naming an option.".into(),
-                                });
-                            }
-                        }
+            Data::Str(text) => {
+                if let Ok(node) = parse_expression(text) {
+                    for literal in literal_id_comparisons(&node) {
+                        out.push(Finding {
+                            code: "character_building_literal_id",
+                            path: at.to_owned(),
+                            message: format!(
+                                "The apply tool compares a choice or an option to the literal '{literal}'."
+                            ),
+                            guidance: "What differs between options belongs in the table the options come \
+                                       from: add a column and read it, instead of naming an option."
+                                .into(),
+                        });
                     }
-                    pending.push((item, child));
                 }
             }
-            Json::Array(items) => {
+            Data::Dict(pairs) => {
+                match value.get_str("call") {
+                    Some(Data::Str(target)) => calls.push(target.clone()),
+                    Some(body @ Data::Dict(_)) => {
+                        if let Some(Data::Str(target)) = body.get_str("name") {
+                            calls.push(target.clone());
+                        }
+                    }
+                    _ => {}
+                }
+                for (key, item) in pairs {
+                    let key = match key {
+                        Data::Str(key) => key.clone(),
+                        _ => continue,
+                    };
+                    walk(item, &format!("{at}.{key}"), out, calls);
+                }
+            }
+            Data::List(items) | Data::Tuple(items) => {
                 for (index, item) in items.iter().enumerate() {
-                    pending.push((item, format!("{at}[{index}]")));
+                    walk(item, &format!("{at}[{index}]"), out, calls);
                 }
             }
             _ => {}
         }
+    }
+    let mut out = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    let mut pending = vec![tool.to_owned()];
+    while let Some(name) = pending.pop() {
+        if seen.contains(&name) {
+            continue;
+        }
+        seen.push(name.clone());
+        let found =
+            section(ruleset, "tools", &name).map(|value| (value, format!("tools.{name}"))).or_else(|| {
+                section(ruleset, "procedures", &name).map(|value| (value, format!("procedures.{name}")))
+            });
+        let Some((value, at)) = found else { continue };
+        let mut calls = Vec::new();
+        walk(value, &at, &mut out, &mut calls);
+        pending.extend(calls);
     }
     out
 }
@@ -911,9 +970,7 @@ pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
                 ));
             }
         }
-        if let Ok(tool) = tool.to_loaded().to_json() {
-            findings.extend(apply_tool_literal_ids(&tool, &format!("tools.{}", flow.apply)));
-        }
+        findings.extend(apply_tool_literal_ids(ruleset, &flow.apply));
     }
     findings
 }
@@ -930,6 +987,28 @@ pub fn validate(ruleset: &sylvia_base::yaml::Data) -> Vec<String> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn only_a_plain_field_path_between_braces_is_a_placeholder() {
+        use TemplatePart::{Field, Text};
+        assert_eq!(
+            template_parts("Rank {next_level} costs {t[next_level].price}; has {state.marks}."),
+            [
+                Text("Rank "),
+                Field("next_level"),
+                Text(" costs {t[next_level].price}; has "),
+                Field("state.marks"),
+                Text(".")
+            ]
+        );
+        assert_eq!(template_parts("{a}{b}"), [Field("a"), Field("b")]);
+        assert_eq!(template_parts("{ open"), [Text("{ open")]);
+        // Admission checks a placeholder's root and leaves literal braces alone.
+        let mut section = minimal();
+        section["advancement"]["requires"][0]["reason"] = json!("Needs {secret.level} and {not a path}.");
+        assert!(codes(&section).iter().any(|(code, path)| *code == "character_building_expression_root"
+            && path == "character_building.advancement.requires[0].reason"));
+    }
 
     #[test]
     fn ruleset_admission_reports_the_section_and_its_apply_tools() {
@@ -1117,12 +1196,54 @@ tools:
     }
 
     #[test]
-    fn the_apply_tool_may_not_branch_on_a_choice() {
-        let tool = json!({"effects": [
-            {"condition": "picks.path == 'warrior'", "on_true": [{"set": {"field": "_x", "value": "1"}}]},
-            {"set": {"field": "_y", "value": "definitions.paths[picks.path].points"}}]});
-        let found = apply_tool_literal_ids(&tool, "tools.apply_level");
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].path, "tools.apply_level.effects[0].condition");
+    fn the_apply_tool_may_not_branch_on_a_choice_in_it_or_anything_it_calls() {
+        let yaml = r"
+sylvia_gm_runtime: {format: 1, state_namespace: practice.calls}
+character_building:
+  participant_kind: wanderer
+  creation: {choices: [], apply: create}
+tools:
+  create:
+    parameters:
+    - {name: character, resolve: participant}
+    - {name: character_state, resolve: entity}
+    pre_conditions:
+    - {condition: picks.path != 'rogue', error: Not a rogue.}
+    effects:
+    - require: {condition: 'picks.path in definitions.paths', error: Unknown.}
+    - require: {condition: picks.path != 'bard', error: Not a bard.}
+    - set: {field: _y, value: 'definitions.paths[picks.path].points'}
+    - call: grant
+  grant:
+    parameters: []
+    effects:
+    - call: finish
+      params: {flag: picks.path == 'monk'}
+    - call: grant
+  finish:
+    parameters: []
+    effects:
+    - condition: chosen.path.id == 'druid'
+      on_true: []
+      on_false: []
+  unrelated:
+    parameters: []
+    effects:
+    - condition: picks.path == 'ignored'
+      on_true: []
+      on_false: []
+";
+        let data = sylvia_base::yaml::safe_load(yaml).unwrap().to_data().unwrap().unwrap();
+        let mut found: Vec<String> = check(&data).into_iter().map(|finding| finding.path).collect();
+        found.sort();
+        assert_eq!(
+            found,
+            [
+                "tools.create.effects[1].require.condition",
+                "tools.create.pre_conditions[0].condition",
+                "tools.finish.effects[0].condition",
+                "tools.grant.effects[0].params.flag",
+            ]
+        );
     }
 }

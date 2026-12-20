@@ -205,8 +205,6 @@ pub struct BuildStop {
 /// A package's character rules, read from the package alone.
 pub struct Rules {
     package_id: String,
-    package_version: String,
-    package_sha256: String,
     host: Arc<PackageHost>,
     building: CharacterBuilding,
     participant: Option<ParticipantArtifactDeclaration>,
@@ -229,11 +227,10 @@ pub enum Unavailable {
 
 impl Rules {
     /// The rules of one package. `participant` is the package's character declaration, whose
-    /// schemas every result is checked against.
+    /// schemas every result is checked against. The package's version and hash play no part:
+    /// the same answers and seed roll the same dice after a data-only update.
     pub fn load(
         package_id: &str,
-        package_version: &str,
-        package_sha256: &str,
         runtime_bytes: &(impl RuntimeBytes + ?Sized),
         participant: Option<&ParticipantArtifactDeclaration>,
     ) -> Result<Self, Unavailable> {
@@ -267,8 +264,6 @@ impl Rules {
         })?;
         Ok(Self {
             package_id: package_id.to_owned(),
-            package_version: package_version.to_owned(),
-            package_sha256: package_sha256.to_owned(),
             host: PackageHost::shared(&runtime),
             building,
             participant: participant.cloned(),
@@ -537,7 +532,8 @@ impl Rules {
             }
             scope.insert("next_level".into(), Value::Int(level + 1));
             offer.next_level = Some(level + 1);
-            match self.unmet(&advancement.requires, &scope, &format!("{path}.requires")) {
+            match self.unmet(&advancement.requires, &scope, &format!("{path}.requires"), &mut offer.findings)
+            {
                 Ok(Some(reason)) => {
                     offer.reason = Some(reason);
                     return (None, offer);
@@ -596,7 +592,7 @@ impl Rules {
                     }
                 }
             }
-            let offered = match self.offered(choice, parent, &scope, &at) {
+            let offered = match self.offered(choice, parent, &scope, &at, &mut walk.findings) {
                 Ok(offered) => offered,
                 Err(finding) => {
                     walk.findings.push(finding);
@@ -646,6 +642,7 @@ impl Rules {
         parent: Option<&str>,
         scope: &Dict,
         at: &str,
+        defects: &mut Vec<Finding>,
     ) -> Result<(OfferedChoice, Vec<(String, Value)>), Finding> {
         let defect = |field: &str, error: String| {
             Finding::ruleset("ruleset_expression", Some(&choice.id), format!("{at}.{field}: {error}"))
@@ -711,7 +708,7 @@ impl Rules {
                     },
                 };
                 let reason =
-                    self.unmet(&options.requires, &option_scope, &format!("{at}.options.requires"))?;
+                    self.unmet(&options.requires, &option_scope, &format!("{at}.options.requires"), defects)?;
                 let max = match &options.max {
                     None => None,
                     Some(expression) => {
@@ -783,12 +780,22 @@ impl Rules {
         }
     }
 
-    /// The reason of the first requirement that doesn't hold, if any.
-    fn unmet(&self, requires: &[Requirement], scope: &Dict, path: &str) -> Result<Option<String>, Finding> {
+    /// The reason of the first requirement that doesn't hold, if any. A placeholder in it that
+    /// reads nothing is added to `defects`.
+    fn unmet(
+        &self,
+        requires: &[Requirement],
+        scope: &Dict,
+        path: &str,
+        defects: &mut Vec<Finding>,
+    ) -> Result<Option<String>, Finding> {
         for (index, requirement) in requires.iter().enumerate() {
             match self.eval(&requirement.condition, scope) {
                 Ok(value) if value.truthy() => {}
-                Ok(_) => return Ok(Some(self.fill(&requirement.reason, scope))),
+                Ok(_) => {
+                    let at = format!("{path}[{index}].reason");
+                    return Ok(Some(self.fill(&requirement.reason, scope, &at, defects)));
+                }
                 Err(error) => {
                     return Err(Finding::ruleset(
                         "ruleset_expression",
@@ -801,24 +808,29 @@ impl Rules {
         Ok(None)
     }
 
-    /// A requirement's reason with each `{path}` filled from the scope.
-    fn fill(&self, template: &str, scope: &Dict) -> String {
+    /// A requirement's reason with each placeholder filled from the scope
+    /// ([`format::template_parts`]). A placeholder that reads nothing is left out of the
+    /// sentence the player reads, and reported in `defects`.
+    fn fill(&self, template: &str, scope: &Dict, at: &str, defects: &mut Vec<Finding>) -> String {
         let mut out = String::new();
-        let mut rest = template;
-        while let Some(open) = rest.find('{') {
-            out.push_str(&rest[..open]);
-            let after = &rest[open + 1..];
-            let Some(close) = after.find('}') else {
-                out.push_str(&rest[open..]);
-                return out;
-            };
-            match self.eval(&after[..close], scope) {
-                Ok(value) => out.push_str(&render(&value)),
-                Err(_) => out.push_str(&rest[open..open + close + 2]),
+        for part in format::template_parts(template) {
+            match part {
+                format::TemplatePart::Text(text) => out.push_str(text),
+                format::TemplatePart::Field(field) => match self.eval(field, scope) {
+                    Ok(Value::None) => defects.push(Finding::ruleset(
+                        "ruleset_reason_placeholder",
+                        None,
+                        format!("{at}: {{{field}}} reads nothing for this character."),
+                    )),
+                    Ok(value) => out.push_str(&render(&value)),
+                    Err(error) => defects.push(Finding::ruleset(
+                        "ruleset_reason_placeholder",
+                        None,
+                        format!("{at}: {{{field}}}: {error}"),
+                    )),
+                },
             }
-            rest = &after[close + 1..];
         }
-        out.push_str(rest);
         out
     }
 
@@ -910,8 +922,6 @@ impl Rules {
         let mut basis = JsonMap::new();
         basis.insert("seed".into(), Json::from(seed));
         basis.insert("package_id".into(), Json::from(self.package_id.as_str()));
-        basis.insert("package_version".into(), Json::from(self.package_version.as_str()));
-        basis.insert("package_sha256".into(), Json::from(self.package_sha256.as_str()));
         basis.insert("stage".into(), Json::from(stage.name()));
         basis.insert("picks".into(), Json::Object(walk.pick_json()));
         let digest = sylvia_base::hash::sha256(canonical_json_bytes(&Json::Object(basis)));
@@ -1148,10 +1158,22 @@ fn judge(
                     ));
                     continue;
                 }
-                match cost(given.as_str(), amount) {
-                    Ok(cost) => total += cost,
+                let cost = match cost(given.as_str(), amount) {
+                    Ok(cost) => cost,
                     Err(finding) => return Err(vec![finding]),
-                }
+                };
+                // The amounts come from a player or a model: a sum past the integer range is a
+                // wrong total, never a crash.
+                let Some(sum) = total.checked_add(cost) else {
+                    return Err(vec![Finding::player(
+                        "allocation_total",
+                        id,
+                        answer.clone(),
+                        Json::from(offered.points.unwrap_or(0)),
+                        format!("Spend exactly {} on {}.", offered.points.unwrap_or(0), offered.label),
+                    )]);
+                };
+                total = sum;
                 value.insert(given.clone(), Value::Int(amount));
                 if amount > 0 {
                     ids.push(given.clone());

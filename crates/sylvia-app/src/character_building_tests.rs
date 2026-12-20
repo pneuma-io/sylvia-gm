@@ -56,7 +56,7 @@ character_building:
     maximum_level: '4'
     requires:
     - condition: state.marks >= definitions.ranks[next_level].price
-      reason: 'Rank {next_level} costs {definitions.ranks[next_level].price} marks; this wanderer has {state.marks}.'
+      reason: 'Rank {next_level} needs more marks than this wanderer has ({state.marks}).'
     choices:
     - id: oath
       label: Oath
@@ -123,7 +123,7 @@ tools:
 ";
 
 fn rules() -> Rules {
-    Rules::load(NAMESPACE, "1.0.0", &"d".repeat(64), RUNTIME.as_bytes(), None).unwrap()
+    Rules::load(NAMESPACE, RUNTIME.as_bytes(), None).unwrap()
 }
 
 fn map(value: Json) -> JsonMap {
@@ -238,7 +238,7 @@ fn ranks_are_bought_with_marks_and_a_closed_offer_says_why() {
     character.state.insert("marks".into(), json!(2));
     let offer = rules.offer(Stage::Advancement, &character, &JsonMap::new(), &campaign());
     assert!(!offer.open);
-    assert_eq!(offer.reason.as_deref(), Some("Rank 2 costs 3 marks; this wanderer has 2."));
+    assert_eq!(offer.reason.as_deref(), Some("Rank 2 needs more marks than this wanderer has (2)."));
     let refusal =
         rules.apply(Stage::Advancement, &character, &JsonMap::new(), &campaign(), "seed").unwrap_err();
     assert_eq!(codes(&refusal.findings), ["advancement_closed"]);
@@ -410,6 +410,31 @@ fn odd_saved_values_never_refuse_a_level() {
 }
 
 #[test]
+fn a_placeholder_that_reads_nothing_leaves_the_sentence_and_is_the_rulesets() {
+    let runtime =
+        RUNTIME.replace("'{option.name} belongs to another oath.'", "'{option.title}Not for this oath.'");
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let offer = rules.offer(Stage::Advancement, &created(), &map(json!({"oath": "mend"})), &campaign());
+    let boon = offer.choices.iter().find(|choice| choice.id == "boon").unwrap();
+    let bulwark = boon.options.iter().find(|option| option.id == "bulwark").unwrap();
+    assert_eq!(bulwark.reason.as_deref(), Some("Not for this oath."));
+    let defect = offer.findings.iter().find(|finding| finding.code == "ruleset_reason_placeholder").unwrap();
+    assert!(defect.reason.contains("{option.title}") && defect.is_ruleset_defect(), "{defect:?}");
+}
+
+#[test]
+fn an_allocation_too_large_to_add_up_is_a_wrong_total() {
+    // Without a max or a cost, each point costs one, so the amounts are summed as given.
+    let runtime = RUNTIME.replace(", max: '3', cost: 'definitions.point_costs[amount]'", "");
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let mut picks = creation_picks();
+    picks.insert("talents".into(), json!({"stealth": i64::MAX, "lore": 1}));
+    let refusal =
+        rules.apply(Stage::Creation, &rules.blank_character(), &picks, &campaign(), "seed").unwrap_err();
+    assert_eq!(codes(&refusal.findings), ["allocation_total"]);
+}
+
+#[test]
 fn a_creation_without_choices_goes_through_the_same_path() {
     let runtime = r"
 sylvia_gm_runtime: {format: 1, state_namespace: practice.table}
@@ -424,7 +449,7 @@ tools:
     effects:
     - set: {field: character_state.points, value: '25000'}
 ";
-    let rules = Rules::load("practice.table", "1.0.0", &"e".repeat(64), runtime.as_bytes(), None).unwrap();
+    let rules = Rules::load("practice.table", runtime.as_bytes(), None).unwrap();
     let offer = rules.offer(Stage::Creation, &rules.blank_character(), &JsonMap::new(), &JsonMap::new());
     assert!(offer.open && offer.choices.is_empty());
     let built = rules.build(None, Some(&JsonMap::new()), &[], &JsonMap::new(), "seed").unwrap();
@@ -438,18 +463,12 @@ tools:
 fn a_package_without_the_section_is_a_named_skip_and_a_broken_one_is_refused() {
     let runtime = "sylvia_gm_runtime: {format: 1, state_namespace: practice.none}\ntools:\n  noop:\n    parameters: []\n    effects:\n    - set: {field: _x, value: '1'}\n";
     assert_eq!(
-        Rules::load("practice.none", "1.0.0", &"f".repeat(64), runtime.as_bytes(), None).unwrap_err(),
+        Rules::load("practice.none", runtime.as_bytes(), None).unwrap_err(),
         Unavailable::NoCharacterBuilding
     );
     let broken = RUNTIME.replace("apply: advance_wanderer", "apply: advance_wandrer");
     // Package admission refuses both; the engine's tests read the findings themselves.
-    assert!(matches!(
-        Rules::load(NAMESPACE, "1.0.0", &"a".repeat(64), broken.as_bytes(), None),
-        Err(Unavailable::Invalid(_))
-    ));
+    assert!(matches!(Rules::load(NAMESPACE, broken.as_bytes(), None), Err(Unavailable::Invalid(_))));
     let branching = RUNTIME.replace("when: chosen.oath.grants_boon", "when: pick.oath == 'mend'");
-    assert!(matches!(
-        Rules::load(NAMESPACE, "1.0.0", &"b".repeat(64), branching.as_bytes(), None),
-        Err(Unavailable::Invalid(_))
-    ));
+    assert!(matches!(Rules::load(NAMESPACE, branching.as_bytes(), None), Err(Unavailable::Invalid(_))));
 }
