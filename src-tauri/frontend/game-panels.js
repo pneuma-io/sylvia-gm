@@ -11,6 +11,7 @@
     selectedActivityMatches,
     selectedSessionIsWorking,
     selectedStatus,
+    sessionStillOpen,
     setInlineStatus,
   } = window.SylviaSessionActivity;
   // Defined in scripts that load after this one: looked up when called.
@@ -887,7 +888,8 @@
       selectedStatus(activity, friendlyCommandError('Action recovery could not finish', error), 'panels');
     } finally {
       state.panelCommitPending = false;
-      if (selectedActivityMatches(activity)) await renderRulesetPanels(command.campaign_id, true);
+      if (sessionStillOpen(command.campaign_id, command.session_id))
+        await renderRulesetPanels(command.campaign_id, true);
     }
   }
   // Why no panel action can be taken now, whatever it is, or '' when the page allows actions.
@@ -1202,8 +1204,9 @@
   }
   /**
    * Why the acting creature's saved record rules out a map move or attack before anything is
-   * chosen, or ''. Only facts the record carries count: Fly with a Speed but no Fly Speed, and a
-   * ranged attack with saved weapon sets that hold nothing in the ranged pair.
+   * chosen, or ''. Only facts the record carries count: Fly with a Speed but no Fly Speed, a
+   * ranged attack with saved weapon sets that hold nothing in the ranged pair, and an action that
+   * spends a resource the record has neither a maximum nor any uses of (a fighter's Bardic Inspiration).
    * @param {JsonRecord} action @param {JsonRecord} entity
    */
   function mapActionMeansReason(action, entity) {
@@ -1221,6 +1224,17 @@
       !ranged.off_hand
     )
       return 'No ranged weapon ready.';
+    const resource = action.cost?.resource;
+    const maxima = entity.resource_maxima;
+    if (
+      typeof resource === 'string' &&
+      resource &&
+      maxima &&
+      typeof maxima === 'object' &&
+      !(Number(maxima[resource]) > 0) &&
+      !(Number(entity.resources?.[resource]) > 0)
+    )
+      return `No ${panelIdentifierLabel(resource)}.`;
     return '';
   }
   // An action that only offers the player words for the GM: it runs no rules of its own.
@@ -1820,6 +1834,11 @@
     // The owner refuses with these when the Ruleset doesn't offer the action at this point in play.
     if (/^Panel (?:action|mechanic) is unavailable\.?$/.test(reason)) {
       return 'This action isn’t available at this point in play.';
+    }
+    // A choice outside the action's own declared limits (a target beyond its reach) is refused in
+    // schema words. The page hasn't measured which limit it broke, so the words don't name one.
+    if (/^Tool parameters do not match the exposed operation schema\.?$/.test(reason)) {
+      return 'This action can’t be used on that target from where you are.';
     }
     // A Ruleset refusal can end with a hint for the GM model naming the input to fix.
     return reason
@@ -3420,7 +3439,9 @@
           if (state.panelIntentPending === pendingIntent) state.panelIntentPending = null;
           state.panelCommitPending = false;
           button.disabled = false;
-          if (selectedActivityMatches(activity)) await renderRulesetPanels(campaignId, true);
+          // The controls were drawn off while this action was sending; draw them again for the session
+          // even when the action ran the GM's turn and that turn is a newer activity.
+          if (sessionStillOpen(campaignId, sessionId)) await renderRulesetPanels(campaignId, true);
         }
       });
     });

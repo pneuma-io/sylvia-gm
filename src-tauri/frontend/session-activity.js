@@ -161,6 +161,19 @@
   function selectedActivityMatches(activity) {
     return currentActivity(activity) && state.view === 'session' && state.activeSessionId === activity.sessionId;
   }
+  /**
+   * Whether the play view still shows this campaign session. Work that ran the GM's turn (a queued
+   * action, an end of turn) began a new activity, so its closing redraw asks this, not the activity.
+   * @param {string | null | undefined} campaignId @param {string | null | undefined} sessionId
+   */
+  function sessionStillOpen(campaignId, sessionId) {
+    return (
+      Boolean(campaignId && sessionId) &&
+      state.view === 'session' &&
+      state.activeCampaignId === campaignId &&
+      state.activeSessionId === sessionId
+    );
+  }
   /** @param {SessionActivity | null | undefined} activity */
   function activityIsWorking(activity) {
     return activity?.phase === 'working' || activity?.phase === 'stopping';
@@ -288,6 +301,7 @@
     selectedActivityMatches,
     selectedSessionIsWorking,
     selectedStatus,
+    sessionStillOpen,
     setInlineStatus,
     setWebResearchPermission,
     webResearchPermission,

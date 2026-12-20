@@ -421,6 +421,18 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
     await inspect(page, fighter);
     await shot(page, 'cart-5-fighter-turn');
 
+    // The fighter has no Bardic Inspiration: the map's choice is off and says so.
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('.ruleset-map-panel [data-tactical-action="bardic-inspiration"]')
+          ?.getAttribute('aria-description') === 'No Bardic Inspiration.',
+    );
+    assert.equal(
+      await page.locator('.ruleset-map-panel [data-tactical-action="bardic-inspiration"]').isDisabled(),
+      true,
+    );
+
     // No rest in a fight.
     await offWith(page, 'long-rest', /Not during a fight/);
     await offWith(page, 'short-rest', /Not during a fight/);
@@ -490,8 +502,8 @@ test("a companion's features, a bard's Bardic Inspiration on an ally, and Help a
     page.on('pageerror', (error) => errors.push(error.message));
     await open(page, riftId);
     const start = await panels(page, riftId);
-    const { bard, fighter } = charactersByClass(start);
-    assert.ok(bard && fighter, 'the Rift party has a bard and a fighter');
+    const { bard, fighter, cleric } = charactersByClass(start);
+    assert.ok(bard && fighter && cleric, 'the Rift party has a bard, a fighter and a cleric');
     const inspiration = async () => entityOf(await panels(page, riftId), bard).resources?.bardic_inspiration;
 
     // Bram is the GM's companion here: his Second Wind is off, and says why.
@@ -510,6 +522,7 @@ test("a companion's features, a bard's Bardic Inspiration on an ally, and Help a
         combat_scenes: scene([
           body(bard, 'Neri Vale', [0, 0, 0]),
           body(fighter, 'Fighter', [0, 5, 0]),
+          body(cleric, 'Cleric', [25, 0, 0]),
           body(WOLF, 'Rift Wolf', [5, 0, 0]),
         ]),
       }) +
@@ -518,6 +531,20 @@ test("a companion's features, a bard's Bardic Inspiration on an ally, and Help a
     await turnOf(page, riftId, bard);
     await inspect(page, bard);
     const before = await inspiration();
+
+    // Help on the cleric 25 ft away is refused in player words, not the rules' schema words.
+    await mapAction(page, 'help', cleric);
+    await commitRefused(page, /^This action can’t be used on that target from where you are\.$/);
+    await shot(page, 'rift-1-help-out-of-reach');
+    await page.keyboard.press('Escape');
+
+    // The bard has Bardic Inspiration: the map's choice is not off for want of it.
+    assert.notEqual(
+      await page
+        .locator('.ruleset-map-panel [data-tactical-action="bardic-inspiration"]')
+        .getAttribute('aria-description'),
+      'No Bardic Inspiration.',
+    );
 
     // In the fight the tile readies the feature on the map; the fighter is chosen there.
     await feature(page, 'bardic-inspiration').click();
