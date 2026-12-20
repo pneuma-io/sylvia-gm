@@ -1,6 +1,6 @@
-//! A Plan whose party needs companions also offers the twelve built-in starters as
-//! companions, after the player's own; a Plan that doesn't need them is unchanged; and one party
-//! can't hold the same starter as both its Player Character and a Companion.
+//! A Plan whose party takes companions, needed or optional, also offers the twelve built-in
+//! starters as companions, after the player's own; and one party can't hold the same starter as
+//! both its Player Character and a Companion.
 //!
 //! Runs over the selection vectors' fake owner, with Rift Awakening's bundled snapshot (custom
 //! companions 1–5) beside Last Cart Through's (0–2).
@@ -28,7 +28,7 @@ fn rows<'a>(options: &'a serde_json::Map<String, Json>, key: &str) -> &'a Vec<Js
 }
 
 #[test]
-fn plans_that_need_companions_offer_the_starters_once_per_party() {
+fn plans_that_take_companions_offer_the_starters_once_per_party() {
     let root = repository();
     let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
     let snapshot = |plan_id: &str| bundled.bundled_plan(plan_id).unwrap().unwrap().package_snapshot.unwrap();
@@ -127,7 +127,7 @@ fn plans_that_need_companions_offer_the_starters_once_per_party() {
     let error = materialize_library_party(&owner, &rift, "party-operation", player, &[twin]).unwrap_err();
     assert_eq!(error.message(), "The Player Character can't also join the party as a Companion");
 
-    // Last Cart Through's companions are optional: only the player's own are offered, as before.
+    // Last Cart Through's companions are optional (0–2): the player's own, then the same starters.
     let cart = resolve_campaign_library_selection(
         &owner,
         &bundled,
@@ -138,9 +138,17 @@ fn plans_that_need_companions_offer_the_starters_once_per_party() {
     )
     .unwrap();
     let options = cart.party_options(&bundled).unwrap();
-    let ids: Vec<&Json> = rows(&options, "companions").iter().map(|row| &row["id"]).collect();
-    assert_eq!(ids, vec![&json!(cart_friend)]);
-    assert!(cart.participants.iter().all(|item| item.starter_player_character_id.is_none()));
+    let companions = rows(&options, "companions");
+    assert_eq!(companions.len(), 13);
+    assert_eq!(companions[0]["id"], json!(cart_friend));
+    assert!(companions[1..].iter().all(|row| row["builtin_starter"] == json!(true)));
+    let players = rows(&options, "player_archetypes");
+    let starters: Vec<&Json> = players.iter().filter(|row| row["builtin_starter"] == json!(true)).collect();
+    for (companion, player) in companions[1..].iter().zip(&starters) {
+        assert_eq!(companion["starter_player_character_id"], player["id"]);
+    }
+    // Every Player Character, the player's own included, carries the preview the party step shows.
+    assert!(players.iter().all(|row| row["starter_preview"]["participant"].is_object()));
 
     let _ = std::fs::remove_dir_all(&work);
 }

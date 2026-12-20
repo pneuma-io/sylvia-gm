@@ -88,8 +88,19 @@ function controls(page) {
 }
 
 // WCAG contrast ratio of an element's text colour against the first opaque background behind it.
-function contrast(locator) {
+// Playwright finds the element, then reads it in a second step; a poll that redraws Story in
+// between leaves a detached element, whose computed colours are empty. Find it again then.
+async function contrast(locator) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const ratio = await contrastOnce(locator);
+    if (ratio !== null) return ratio;
+  }
+  throw new Error(`contrast: ${locator} stayed detached across 20 reads`);
+}
+
+function contrastOnce(locator) {
   return locator.evaluate(element => {
+    if (!element.isConnected) return null;
     const rgb = value => (value.match(/[\d.]+/g) || []).map(Number);
     const luminance = ([r, g, b]) => [r, g, b].map(channel => {
       const value = channel / 255;

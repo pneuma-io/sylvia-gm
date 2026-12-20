@@ -59,6 +59,7 @@ pub mod plan_snapshot_materializer;
 pub mod plan_spatial_admission;
 pub mod plan_state_admission;
 pub mod player_actions;
+pub mod portraits;
 pub mod ready_campaigns;
 pub mod reference_text;
 pub mod result_card_admission;

@@ -147,6 +147,7 @@ impl LoopRetry<'_> {
         provider_input.basis_message_id = Some(basis.message_id().to_owned());
         provider_input.recovery_kind = recovery_kind;
         provider_input.retry_action_receipt = input.action_receipt.clone();
+        provider_input.whole_session = Some(Arc::new(self.context.clone()));
         let ids = AttemptIds {
             session_id: self.session_id,
             attempt_id: self.retry_id,
@@ -271,7 +272,10 @@ impl RetryEvents<'_> {
                     .map_err(failure)?;
                 Ok(())
             }
-            ProviderEvent::ProseComplete => Err(failure(type_error("Unknown provider event"))),
+            // A Retry is released whole, so it is never sent a beat.
+            ProviderEvent::ProseComplete | ProviderEvent::Present => {
+                Err(failure(type_error("Unknown provider event")))
+            }
         }
     }
 
@@ -326,13 +330,7 @@ impl CampaignSessionLoop {
         session_id: &str,
         request: RetryRequest,
     ) -> Result<ManualRetryResult, SessionFailure> {
-        {
-            let mut state = self.state();
-            if state.active.contains_key(session_id) || state.pending.contains(session_id) {
-                return Err(failure(rejected("Agent session already has active provider work")));
-            }
-            state.pending.insert(session_id.to_owned());
-        }
+        self.reserve_session(session_id).await?;
         let retry_id = request.retry_id.clone();
         let active_control = request.control.clone().unwrap_or_else(|| Arc::new(ProviderControl::new()));
         let failure_cancelled: Mutex<Option<bool>> = Mutex::new(None);
@@ -390,8 +388,8 @@ impl CampaignSessionLoop {
             return Err(failure(rejected("DM sessions require campaign authority")));
         };
         progress.campaign_id = Some(campaign_id.clone());
-        let snapshot = owner.snapshot(&campaign_id).await.map_err(failure)?;
-        progress.initial_high_water = snapshot.events.last().map_or(0, |event| event.sequence);
+        progress.initial_high_water =
+            owner.campaign_head(&campaign_id).await.map_err(failure)?.last_event_sequence;
         let interruption =
             owner.narration_interruption(&campaign_id, &interruption_id).await.map_err(owner_failure)?;
         let basis = resolve_interruption_basis(&context, &interruption).map_err(failure)?;

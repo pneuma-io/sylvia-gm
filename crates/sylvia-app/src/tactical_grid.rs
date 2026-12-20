@@ -236,7 +236,9 @@ pub const TACTICAL_SELECTION_BINDINGS: &[&str] = TACTICAL_UI_DYNAMIC_SELECTIONS;
 /// Whether a selection key may bind a tactical action's input: a tactical selection, or the
 /// coordinate map's cast choice.
 fn binding_source(source: &str) -> bool {
-    TACTICAL_SELECTION_BINDINGS.contains(&source) || CAST_CHOICE_SELECTIONS.contains(&source)
+    TACTICAL_SELECTION_BINDINGS.contains(&source)
+        || CAST_CHOICE_SELECTIONS.contains(&source)
+        || source == "targets"
 }
 const MAX_LABEL_BYTES: usize = 256;
 const MAX_PATH_POINTS: usize = 256;
@@ -690,31 +692,16 @@ fn selection_value_valid(source: &str, value: Option<&Json>, projection: &JsonMa
 
 /// A cast choice against the selected actor's projected `castable_spells`: the spell is one of
 /// them, and the slot is one that spell lists. Without a selected actor there is no list.
-fn cast_choice_valid(
-    source: &str,
-    value: Option<&Json>,
-    actor: Option<&str>,
-    spell: Option<&str>,
-    entities: &[Json],
-) -> bool {
-    let (Some(actor), Some(spell)) = (actor, spell) else { return false };
-    let Some(entity) = entities.iter().find(|item| item.get("id").and_then(Json::as_str) == Some(actor))
-    else {
-        return false;
-    };
-    let spells = entity.get("castable_spells").and_then(Json::as_array).map_or(&[][..], Vec::as_slice);
-    let Some(choice) = spells.iter().find(|item| item.get("spell").and_then(Json::as_str) == Some(spell))
-    else {
-        return false;
-    };
-    match source {
-        "spell" => true,
-        "slot" => {
-            let slots = choice.get("slots").and_then(Json::as_array).map(Vec::as_slice).unwrap_or(&[]);
-            matches!(value, Some(Json::String(slot)) if slots.iter().any(|item| item.as_str() == Some(slot)))
-        }
-        _ => false,
+fn cast_choice<'a>(selection: &JsonMap, entities: &'a [Json], action_id: &str) -> Option<&'a Json> {
+    let actor = selection.get("actor")?.as_str()?;
+    let spell = selection.get("spell")?.as_str()?;
+    let slot = selection.get("slot")?.as_str()?;
+    let entity = entities.iter().find(|item| item["id"] == actor)?;
+    let choice = entity.get("castable_spells")?.as_array()?.iter().find(|item| item["spell"] == spell)?;
+    if choice.get("targeting").is_some_and(|aim| aim["action"] != action_id) {
+        return None;
     }
+    choice["slots"].as_array()?.iter().any(|item| item == slot).then_some(choice)
 }
 
 /// A package's `castable_spells` declaration for one actor (`{"actors": {actor_ref: [choice]}}`),
@@ -732,7 +719,28 @@ fn project_castable_spells(value: &Json, actor_ref: Option<&Json>) -> Json {
     for item in choices {
         let Some(choice) = item.as_object() else { continue };
         let Some(Json::Array(slots)) = choice.get("slots") else { continue };
-        if choice.len() != 3
+        if let Some(aim) = choice.get("targeting") {
+            if !text(aim.get("action"))
+                || aim.as_object().is_none_or(|fields| {
+                    fields.keys().any(|key| !matches!(key.as_str(), "action" | "shape" | "size" | "limits"))
+                })
+                || aim.get("limits").is_some_and(|limits| {
+                    slots.iter().any(|slot| {
+                        !limits
+                            .get(slot.as_str().unwrap_or_default())
+                            .and_then(Json::as_u64)
+                            .is_some_and(|v| v > 0)
+                    })
+                })
+                || aim.get("shape").is_some_and(|shape| {
+                    !text(Some(shape))
+                        || !aim.get("size").and_then(Json::as_f64).is_some_and(|size| size > 0.0)
+                })
+            {
+                continue;
+            }
+        }
+        if choice.len() != 3 + usize::from(choice.contains_key("targeting"))
             || !text(choice.get("spell"))
             || !text(choice.get("label"))
             || slots.is_empty()
@@ -833,6 +841,8 @@ pub fn resolve_tactical_action_parameters(
     if bindings.keys().any(|key| parameters.contains_key(key)) {
         return Err(TacticalGridError::invalid("Tactical action binds a fixed parameter"));
     }
+    let entities = projection.get("entities").and_then(Json::as_array).map_or(&[][..], Vec::as_slice);
+    let choice = cast_choice(selection, entities, action_id);
     for (parameter, source) in bindings {
         let Json::String(source) = source else {
             return Err(TacticalGridError::invalid("Tactical selection binding is invalid"));
@@ -844,14 +854,39 @@ pub fn resolve_tactical_action_parameters(
             ("path", None) => return Err(TacticalGridError::invalid("Tactical owner path is unavailable")),
             _ => selection.get(source).cloned(),
         };
+        if source == "targets" {
+            let limit = choice
+                .and_then(|choice| choice["targeting"]["limits"].get(selection.get("slot")?.as_str()?))
+                .and_then(Json::as_u64)
+                .unwrap_or(0);
+            let ids = selected
+                .as_ref()
+                .and_then(Json::as_array)
+                .filter(|ids| !ids.is_empty() && ids.len() as u64 <= limit)
+                .ok_or_else(|| TacticalGridError::invalid("Choose the allowed number of recipients"))?;
+            let mut recipients = Vec::new();
+            for id in ids {
+                let Some(entity) = entities.iter().find(|e| e.get("id") == Some(id)) else {
+                    return Err(TacticalGridError::invalid("Choose a visible recipient"));
+                };
+                let reference = if let Some(reference) = action.get("target_reference") {
+                    if Some(reference) != projection.get("actor_reference") {
+                        return Err(TacticalGridError::invalid("Coordinate actor reference is unavailable"));
+                    }
+                    &entity["actor_ref"]
+                } else {
+                    id
+                };
+                if reference.as_str().is_none_or(str::is_empty) || recipients.contains(reference) {
+                    return Err(TacticalGridError::invalid("Choose distinct, unambiguous recipients"));
+                }
+                recipients.push(reference.clone());
+            }
+            parameters.insert(parameter.clone(), Json::Array(recipients));
+            continue;
+        }
         let valid = if CAST_CHOICE_SELECTIONS.contains(&source.as_str()) {
-            cast_choice_valid(
-                source,
-                selected.as_ref(),
-                selection.get("actor").and_then(Json::as_str),
-                selection.get("spell").and_then(Json::as_str),
-                projection.get("entities").and_then(Json::as_array).map_or(&[][..], Vec::as_slice),
-            )
+            choice.is_some()
         } else {
             selection_value_valid(source, selected.as_ref(), projection, action_id)
         };
@@ -866,7 +901,6 @@ pub fn resolve_tactical_action_parameters(
                 return Err(TacticalGridError::invalid("Coordinate actor reference is unavailable"));
             }
             let id = selected.as_ref().expect("a valid entity selection");
-            let entities = projection["entities"].as_array().expect("projected entities");
             let entity = entities.iter().find(|item| &item["id"] == id).expect("a valid entity selection");
             selected = entity.get("actor_ref").cloned();
             if !matches!(&selected, Some(Json::String(reference)) if !reference.is_empty()) {

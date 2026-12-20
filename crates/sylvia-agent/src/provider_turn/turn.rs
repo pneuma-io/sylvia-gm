@@ -13,15 +13,16 @@
 //!
 //! The control texts are data in `turn_texts.json`.
 
-use super::actor::{execute_required_transition, run_required_actor_decision};
+use super::actor::{execute_required_transition, leave_gm_actor_turn, run_required_actor_decision};
+use super::beats;
 use super::decisions::{
     actor_decision_can_be_requested, buffered_narration_is_settled, campaign_file_must_be_settled,
     campaign_file_needs_narration, held_campaign_file_narration_is_needed,
     narration_needs_private_correction, narration_repeats_previous_player_response,
     required_tool_call_is_missing, required_tool_correction_was_abandoned, required_transition_can_run,
-    round_needs_gm_decision, round_needs_player_intent_resolution,
-    settled_disposition_still_owes_ooc_acknowledgement, tool_round_can_release_narration,
-    tool_round_needs_correction,
+    round_closes_the_response, round_needs_gm_decision, round_needs_player_intent_resolution,
+    settled_disposition_still_owes_ooc_acknowledgement, shown_closing_completes_the_turn,
+    tool_round_can_release_narration, tool_round_needs_correction,
 };
 use super::mistakes::{ask_player, AfterMistake, Mistake, CORRECTIONS};
 use super::narration;
@@ -215,6 +216,11 @@ pub async fn prepare_turn_recovery(
     if let Some(redirected) = redirected.filter(|message| {
         message.content().get("redirect_interruption_id").is_some_and(sylvia_domain::json_read::is_set)
     }) {
+        let turn_id = redirected.content().get("turn_id").and_then(Json::as_str).unwrap_or_default();
+        let left = match input.leave_gm_actor_turn && !turn_id.is_empty() {
+            true => leave_gm_actor_turn(adapter, input, &campaign_id, turn_id, events).await?,
+            false => None,
+        };
         let start = redirected.content().get("canonical_start_sequence").cloned().unwrap_or(json!(0));
         // `isinstance(start_sequence, int)`: a boolean is one too.
         let start = match start {
@@ -245,6 +251,9 @@ pub async fn prepare_turn_recovery(
         }
         let facts = json::dumps(&Json::Array(saved_results), Dump::WIRE.ascii(false));
         state.locals.messages.push(system(format!("{}{facts}", text("redirected_continuation"))));
+        if let Some(name) = left {
+            state.locals.messages.push(system(text("left_gm_actor_turn").replace("{actor_name}", &name)));
+        }
     }
     if post_mechanics {
         let Some(receipt) = &input.retry_action_receipt else {
@@ -270,7 +279,7 @@ pub async fn prepare_turn_recovery(
             .iter()
             .any(|message| matches!(message.kind(), SessionMessageKind::User | SessionMessageKind::Talk));
     state.locals.opening_request = opening_request;
-    state.locals.participants = owner.snapshot(&campaign_id).await?.state.participants;
+    state.locals.participants = owner.campaign_head(&campaign_id).await?.state.participants;
     let footing = if opening_request {
         adapter.opening_footing_payload(input).await?.as_object().cloned()
     } else {
@@ -480,15 +489,19 @@ pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()>
     let resumed = state.locals.resumed_messages.clone();
     for message in resumed.iter().map(|tagged| &tagged.message) {
         if message.get("role") == Some(&json!("assistant")) {
-            if let Some(Json::String(content)) =
-                message.get("content").filter(|content| content != &&json!(""))
-            {
+            let raw_calls = message.get("tool_calls");
+            // A reply without calls is a held draft; words beside calls are the GM's own notes,
+            // never the response.
+            let draft = message
+                .get("content")
+                .filter(|content| content != &&json!(""))
+                .filter(|_| !raw_calls.is_some_and(sylvia_domain::json_read::is_set));
+            if let Some(Json::String(content)) = draft {
                 state.locals.buffered_narration = Some(content.clone());
                 state.locals.buffered_response_blocks = None;
                 state.locals.buffered_raw_response_blocks = None;
                 state.obligations.buffered_narration_needs_disposition = true;
             }
-            let raw_calls = message.get("tool_calls");
             if let Some(Json::Array(calls)) = raw_calls {
                 for call in calls {
                     let Some(Json::Object(function)) = call.as_object().and_then(|call| call.get("function"))
@@ -689,10 +702,13 @@ async fn provider_events(
         }
     }
     state.progress.sequence_execution_stopped = stopped;
+    beats::begin(adapter, state, input, events).await?;
     loop {
         prepare_round_catalog(adapter, state, input, turn_id).await?;
         if required_transition_can_run(state) {
+            input.control.progress.set_closing(false);
             execute_required_transition(adapter, state, input, turn_id, events).await?;
+            beats::show_transition(adapter, state, events).await?;
             continue;
         }
         if actor_decision_can_be_requested(state) {
@@ -702,11 +718,17 @@ async fn provider_events(
             let requested = request.is_some();
             state.locals.actor_request = request;
             if requested {
-                run_required_actor_decision(adapter, state, input, turn_id, events).await?;
+                input.control.progress.set_closing(false);
+                input.control.progress.set_actor(beats::actor_label(state).as_deref());
+                let decided = run_required_actor_decision(adapter, state, input, turn_id, events).await;
+                input.control.progress.set_actor(None);
+                decided?;
+                beats::show_carried_out(adapter, state, events).await?;
                 continue;
             }
         }
         prepare_provider_round(adapter, state, input, turn_id).await?;
+        input.control.progress.set_closing(round_closes_the_response(state));
         stream_provider_round(adapter, state, input, turn_id, events).await?;
         if state.locals.assemblies.is_empty() {
             state.locals.narration = state.locals.assistant_text.concat();
@@ -784,6 +806,9 @@ async fn provider_events(
         execute_tool_batch(adapter, state, input, turn_id, events).await?;
         reconcile_tool_batch(adapter, state, input, turn_id, events).await?;
         if tool_round_needs_correction(state) {
+            // The refused reply's words stay a draft; what its other calls committed is shown
+            // without them.
+            beats::show_carried_out(adapter, state, events).await?;
             input.control.progress.expect_correction();
             if state.locals.round_has_non_narrative_call {
                 state.locals.buffered_narration = None;
@@ -809,7 +834,11 @@ async fn provider_events(
             };
             if state.locals.required_tool_failures.is_empty() {
                 state.obligations.pending_failed_tool_call = false;
-                let control = system(text("optional_reference_recovery").to_owned()).message;
+                let mut recovery = text("optional_reference_recovery").to_owned();
+                if let Some(note) = super::shown_words::unshown_words_note(state) {
+                    recovery = format!("{} {}", recovery.trim_end(), note.trim_end());
+                }
+                let control = system(recovery).message;
                 state.locals.current_application_controls.push(control);
                 continue;
             }
@@ -818,11 +847,18 @@ async fn provider_events(
             continue;
         }
         state.mistakes.clear();
+        // Every call of this batch was carried out, so a correction an earlier round owed is made.
+        state.obligations.pending_failed_tool_call = false;
+        beats::after_carried_out_batch(adapter, state, events).await?;
         if tool_round_can_release_narration(state) {
             let text = state.locals.buffered_narration.clone().unwrap_or_default();
             let response_blocks = state.locals.buffered_response_blocks.clone();
             return events.emit(ProviderEvent::Talk { text, response_blocks, response_id: None }).await;
         }
-        state.obligations.pending_failed_tool_call = false;
+        if shown_closing_completes_the_turn(state) {
+            // The player has read the closing scene since it was shown; the disposition only
+            // recorded the file's changes.
+            return Ok(());
+        }
     }
 }

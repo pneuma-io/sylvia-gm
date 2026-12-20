@@ -104,3 +104,53 @@ pub(crate) async fn handle_player_projection_page(
     let items = projections.iter().map(crate::owner_json::player_projection_value).collect();
     crate::owner_json::json_value(&Json::Array(items))
 }
+
+params! {
+    pub(crate) struct PlayerProjectionUpdate {
+        campaign_id: String, after_sequence: Option<i64>, key: Option<String>, kept_cards: Json,
+    }
+}
+
+/// A page's projection after a sequence: its items, the newest event they cover, the key
+/// to give back and the kept cards' buttons, or `{"stale": true}` when the page reads its window
+/// again.
+pub(crate) async fn handle_player_projection_update(
+    ctx: &DispatchContext,
+    p: PlayerProjectionUpdate,
+) -> CodedResult<Json> {
+    use sylvia_app::authority::player_projection::{player_projection_update, ProjectionUpdate};
+    let after_sequence = p.after_sequence.map(Json::from);
+    let kept_cards = match p.kept_cards {
+        Json::Null => Json::Array(Vec::new()),
+        cards => cards,
+    };
+    let update = player_projection_update(
+        &ctx.store,
+        &p.campaign_id,
+        after_sequence.as_ref(),
+        p.key.as_deref(),
+        &kept_cards,
+    )
+    .await
+    .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
+    let reply = match update {
+        ProjectionUpdate::Stale => serde_json::json!({ "stale": true }),
+        ProjectionUpdate::Page { items, through, key, cards } => {
+            let cards: Vec<Json> = cards
+                .into_iter()
+                .map(|(action_id, controls)| {
+                    let available: Vec<bool> = controls.iter().map(|(available, _)| *available).collect();
+                    let reasons: Vec<Json> = controls.into_iter().map(|(_, reason)| reason).collect();
+                    serde_json::json!({
+                        "action_id": action_id,
+                        "result_card_action_availability": available,
+                        "result_card_action_reasons": reasons,
+                    })
+                })
+                .collect();
+            let items: Vec<Json> = items.iter().map(crate::owner_json::player_projection_value).collect();
+            serde_json::json!({ "items": items, "through": through, "key": key, "cards": cards })
+        }
+    };
+    crate::owner_json::json_value(&reply)
+}

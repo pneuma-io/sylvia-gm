@@ -1,4 +1,5 @@
 //! `/compact`: `run_compaction` admits only working-context checkpoints ([`CompactionEvents`]).
+//! `run_maintenance` runs the same compaction between turns, out of the player's way.
 
 use super::*;
 
@@ -38,13 +39,7 @@ impl CampaignSessionLoop {
         attempt_id: &str,
         provider: Arc<dyn SessionProvider>,
     ) -> Result<(), SessionFailure> {
-        {
-            let mut state = self.state();
-            if state.active.contains_key(session_id) || state.pending.contains(session_id) {
-                return Err(failure(rejected("Agent session already has active provider work")));
-            }
-            state.pending.insert(session_id.to_owned());
-        }
+        self.reserve_session(session_id).await?;
         let owner = self.owner.as_ref();
         let mut started = false;
         // The role is read inside the released block, so a failed read frees the reservation.
@@ -139,5 +134,73 @@ impl CampaignSessionLoop {
             state.stop_requested.remove(session_id);
         }
         outcome
+    }
+
+    /// Compaction between turns, ahead of need. It saves nothing but a complete checkpoint,
+    /// shows nothing to the player, and gives way at once to any new work for the session:
+    /// [`Self::reserve_session`] cancels it, and the provider's request is dropped mid-flight.
+    /// `Ok(true)` when it ran to its end; `Ok(false)` when the session was busy, the supervisor
+    /// refused new work, or it was cancelled.
+    pub async fn run_maintenance(
+        &self,
+        session_id: &str,
+        attempt_id: &str,
+        provider: Arc<dyn SessionProvider>,
+    ) -> Result<bool, SessionFailure> {
+        let control = Arc::new(ProviderControl::new());
+        let (finished, receiver) = tokio::sync::watch::channel(false);
+        {
+            let mut state = self.state();
+            if state.active.contains_key(session_id)
+                || state.pending.contains(session_id)
+                || state.preparing.contains(session_id)
+                || state.maintenance.contains_key(session_id)
+            {
+                return Ok(false);
+            }
+            state.maintenance.insert(
+                session_id.to_owned(),
+                Maintenance { control: Arc::clone(&control), finished: receiver },
+            );
+        }
+        // Declared before the session work, so the session is let go before new work is told.
+        let _guard = MaintenanceGuard { state: &self.state, session_id: session_id.to_owned(), finished };
+        let owner = self.owner.as_ref();
+        let held = tokio::select! {
+            biased;
+            _ = control.wait_cancelled(None) => return Ok(false),
+            held = owner.agent_session_work(session_id) => held.map_err(owner_failure)?,
+        };
+        let cancel_control = Arc::clone(&control);
+        let cancel: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+            let _ = cancel_control.cancel();
+        });
+        if let Some(started) = &self.hooks.on_provider_work_started {
+            if started(session_id, attempt_id, cancel).is_err() {
+                return Ok(false);
+            }
+        }
+        let input = SessionProviderInput::new(
+            held.context.session.clone(),
+            held.context.clone(),
+            Vec::new(),
+            Arc::clone(&control),
+        );
+        let mut events = CompactionEvents { owner, session_id, control: &control };
+        let ran = tokio::select! {
+            biased;
+            _ = control.wait_cancelled(None) => None,
+            outcome = provider.run(input, &mut events) => Some(outcome),
+        };
+        if let Some(finished) = &self.hooks.on_provider_work_finished {
+            finished(session_id, attempt_id);
+        }
+        drop(held);
+        match ran {
+            None => Ok(false),
+            Some(Ok(())) => Ok(true),
+            Some(Err(_)) if control.cancelled() => Ok(false),
+            Some(Err(error)) => Err(error.error),
+        }
     }
 }

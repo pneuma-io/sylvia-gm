@@ -188,20 +188,22 @@ pub(crate) fn append_message(
         &Json::Object(content.clone()),
         canonical_sequence,
     )?;
-    connection.execute(
-        &format!(
-            "INSERT INTO {table} (session_id, sequence, message_id, kind, content_json, canonical_sequence) \
-             VALUES (?, ?, ?, ?, ?, ?)"
-        ),
-        params![
-            session_id,
-            next,
-            message_id,
-            kind.as_str(),
-            dump(&Json::Object(content.clone())),
-            canonical_sequence
-        ],
-    )?;
+    crate::display_changes::inserting(&record, || {
+        connection.execute(
+            &format!(
+                "INSERT INTO {table} (session_id, sequence, message_id, kind, content_json, canonical_sequence) \
+                 VALUES (?, ?, ?, ?, ?, ?)"
+            ),
+            params![
+                session_id,
+                next,
+                message_id,
+                kind.as_str(),
+                dump(&Json::Object(content.clone())),
+                canonical_sequence
+            ],
+        )
+    })?;
     Ok(record)
 }
 
@@ -810,6 +812,95 @@ impl AuthorityStore {
         result
     }
 
+    /// The session without its messages: [`AuthorityStore::session_context`]'s `session`, refused
+    /// as that read refuses a missing session.
+    pub fn session_record(&self, session_id: &str) -> StoreResult<SessionRecord> {
+        self.ensure_session_schema()?;
+        let connection = self.connect()?;
+        read_session(&connection, session_id)
+    }
+
+    /// The session and its latest evidence message whose content `kind` is `content_kind` (and
+    /// whose `sequence_id` is the given one, when one is given), in one transaction: the message a
+    /// backwards scan of [`AuthorityStore::session_context`]'s messages finds first, read without
+    /// decoding the others.
+    pub fn latest_session_evidence(
+        &self,
+        session_id: &str,
+        content_kind: &str,
+        sequence_id: Option<&str>,
+    ) -> StoreResult<(SessionRecord, Option<SessionMessage>)> {
+        self.ensure_session_schema()?;
+        let connection = self.connect()?;
+        connection.execute_batch("BEGIN")?;
+        let result = (|| {
+            let session = read_session(&connection, session_id)?;
+            let table = message_table(&session);
+            let (columns, rows) = match sequence_id {
+                None => named_rows(
+                    &connection,
+                    &format!(
+                        "SELECT * FROM {table} WHERE session_id = ? AND kind = 'evidence' \
+                         AND json_type(content_json, '$.kind') = 'text' \
+                         AND json_extract(content_json, '$.kind') = ? ORDER BY sequence DESC LIMIT 1"
+                    ),
+                    &[&session_id, &content_kind],
+                )?,
+                Some(sequence_id) => named_rows(
+                    &connection,
+                    &format!(
+                        "SELECT * FROM {table} WHERE session_id = ? AND kind = 'evidence' \
+                         AND json_type(content_json, '$.kind') = 'text' \
+                         AND json_extract(content_json, '$.kind') = ? \
+                         AND json_type(content_json, '$.sequence_id') = 'text' \
+                         AND json_extract(content_json, '$.sequence_id') = ? ORDER BY sequence DESC LIMIT 1"
+                    ),
+                    &[&session_id, &content_kind, &sequence_id],
+                )?,
+            };
+            let message = rows
+                .into_iter()
+                .next()
+                .map(|values| message_from_row(&Named { columns: &columns, values }))
+                .transpose()?;
+            Ok((session, message))
+        })();
+        let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
+        result
+    }
+
+    /// The session's evidence messages whose content `kind` is one of `content_kinds`, in sequence
+    /// order: those of [`AuthorityStore::session_context`]'s messages, read without decoding the
+    /// others.
+    pub fn session_evidence_of_kinds(
+        &self,
+        session_id: &str,
+        content_kinds: &[&str],
+    ) -> StoreResult<Vec<SessionMessage>> {
+        self.ensure_session_schema()?;
+        let connection = self.connect()?;
+        connection.execute_batch("BEGIN")?;
+        let result = (|| -> StoreResult<Vec<SessionMessage>> {
+            let session = read_session(&connection, session_id)?;
+            let kinds = Json::Array(content_kinds.iter().map(|kind| Json::from(*kind)).collect());
+            let kinds = sylvia_base::json::dumps(&kinds, sylvia_base::json::Dump::DEFAULT);
+            let (columns, rows) = named_rows(
+                &connection,
+                &format!(
+                    "SELECT * FROM {} WHERE session_id = ? AND kind = 'evidence' \
+                     AND json_type(content_json, '$.kind') = 'text' \
+                     AND json_extract(content_json, '$.kind') IN (SELECT value FROM json_each(?)) \
+                     ORDER BY sequence",
+                    message_table(&session)
+                ),
+                &[&session_id, &kinds],
+            )?;
+            rows.into_iter().map(|values| message_from_row(&Named { columns: &columns, values })).collect()
+        })();
+        let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
+        result
+    }
+
     pub fn update_agent_session_status(
         &self,
         session_id: &str,
@@ -859,15 +950,19 @@ fn with_mechanics_activity(
     let session_id = &session.fields().session_id;
     let mut values: Vec<&dyn rusqlite::ToSql> = vec![session_id, &campaign_id];
     values.extend(sequences.iter().map(|sequence| sequence as &dyn rusqlite::ToSql));
+    // The session's mechanics activity is read once, not once per result on the page:
+    // each result still takes the first activity saved for its action.
     let (columns, rows) = named_rows(
         connection,
         &format!(
-            "SELECT event.sequence, (SELECT json_extract(message.content_json, '$.activity') \
+            "WITH saved AS MATERIALIZED (SELECT message.sequence, \
+             json_extract(message.content_json, '$.action_id') AS action_id, \
+             json_extract(message.content_json, '$.activity') AS activity \
              FROM agent_session_messages AS message WHERE message.session_id = ? \
              AND message.kind = 'evidence' \
-             AND json_extract(message.content_json, '$.kind') = 'mechanics_activity' \
-             AND json_extract(message.content_json, '$.action_id') = event.action_id \
-             ORDER BY message.sequence LIMIT 1) AS activity \
+             AND json_extract(message.content_json, '$.kind') = 'mechanics_activity') \
+             SELECT event.sequence, (SELECT saved.activity FROM saved \
+             WHERE saved.action_id = event.action_id ORDER BY saved.sequence LIMIT 1) AS activity \
              FROM canonical_events AS event WHERE event.campaign_id = ? \
              AND event.sequence IN ({placeholders}) AND event.event_type = 'tool_result'"
         ),
@@ -927,14 +1022,18 @@ fn read_activity_basis(
 ) -> StoreResult<SessionActivityBasis> {
     let session = read_session(connection, session_id)?;
     let table = message_table(&session);
-    let compaction = "json_extract(content_json, '$.kind') = 'context_compaction_requested'";
+    // A compaction request is always evidence; the kind column spares the JSON of every other
+    // message.
+    let compaction =
+        "(kind = 'evidence' AND json_extract(content_json, '$.kind') = 'context_compaction_requested')";
     let has_compaction = first(
         connection,
         &format!("SELECT 1 FROM {table} WHERE session_id = ? AND {compaction} LIMIT 1"),
         &[&session_id],
     )?
     .is_some();
-    let inputs = if session.role() == WriterRole::Builder {
+    let builder = session.role() == WriterRole::Builder;
+    let inputs = if builder {
         format!("({compaction} OR kind = 'user' OR json_extract(content_json, '$.kind') = 'builder_start')")
     } else {
         compaction.to_owned()
@@ -945,7 +1044,9 @@ fn read_activity_basis(
         "SELECT * FROM {table} WHERE session_id = ? AND {inputs} \
          AND json_type(content_json, '$.attempt_id') = 'text'{matching} ORDER BY sequence DESC LIMIT 1"
     );
+    // Outside the Builder only a compaction request is an input: with none saved, none matches.
     let accepted = match attempt_id {
+        _ if !builder && !has_compaction => Vec::new(),
         None => messages_of(connection, &query, &[&session_id])?,
         Some(attempt) => messages_of(connection, &query, &[&session_id, &attempt])?,
     }
@@ -1223,12 +1324,12 @@ impl AuthorityStore {
 
     pub fn campaign_plan_hit(&self, plan_id: &str) -> StoreResult<Option<CampaignPlan>> {
         self.ensure_session_schema()?;
-        read_plan(&self.connect()?, plan_id)
+        read_plan(&*self.connect()?, plan_id)
     }
 
     pub fn handoff_hit(&self, handoff_id: &str) -> StoreResult<Option<BuilderDMHandoff>> {
         self.ensure_session_schema()?;
-        read_handoff(&self.connect()?, handoff_id)
+        read_handoff(&*self.connect()?, handoff_id)
     }
 
     /// The latest accepted revision.

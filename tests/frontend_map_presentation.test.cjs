@@ -210,7 +210,15 @@ test('remaining movement never reads as more than is left (#282 follow-up)', () 
   assert.match(remaining(2.125), /Move remaining 2\.125</);
   assert.match(remaining(2.1250000000003), /Move remaining 2\.125</);
   // Cents just under a whole cent from float error are not knocked down one.
-  assert.match(remaining(0.29), /Move remaining 0\.29</);
+  assert.match(remaining(0.29), /Move remaining 0\.29</);  // On a map measured in feet the budget names its unit.
+  api.state.panelProjection.surfaces.push({renderer: 'coordinate_map', data: {map: {grid: {unit: 'ft'}}}});
+  assert.match(api.actionReadinessMarkup({}, 'hero'), />0 ft to move</);
+  // Whole feet, rounded down, and float residue of an exact budget still reads whole.
+  for (const [value, shown] of [[22.04350530481368, '22'], [4.9964, '4'], [4.999999999994998, '5'], [30, '30']]) {
+    remaining(value);
+    api.state.panelProjection.surfaces.push({renderer: 'coordinate_map', data: {map: {grid: {unit: 'ft'}}}});
+    assert.match(api.actionReadinessMarkup({}, 'hero'), new RegExp(`>${shown} ft to move<`));
+  }
 });
 
 function surface(id = 'map') {
@@ -331,6 +339,12 @@ test('selected actors show public posture and height beside their names', () => 
   assert.match(html, /aria-label="Asha, crouched, 1\.15 m high"/);
   assert.match(html, /title="Asha, crouched, 1\.15 m high"/);
   assert.doesNotMatch(html, /hidden body detail|private_note/);
+  // On another creature's turn the kept selection doesn't claim to act.
+  api.state.panelProjection.surfaces.push({ renderer: 'encounter', data: { combat: { encounter_active: true,
+    turn_active: true, current_actor: 'wolf', active_actor: 'wolf' }, entities: { wolf: { name: 'Wolf' } } } });
+  const waiting = api.renderTacticalGridPanel(map.data, map.id);
+  assert.match(waiting, /<strong>Selected: Asha<\/strong>/);
+  assert.doesNotMatch(waiting, /Acting: Asha/);
 });
 
 test('geometry remains visible and distinguishes occupied cells from edge barriers', () => {

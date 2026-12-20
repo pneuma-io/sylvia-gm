@@ -288,7 +288,7 @@ fn every_route_ships_the_ledger_and_one_list() {
         ("anthropic_messages", "openrouter", "anthropic/claude-opus-5-5", "loader", true),
         ("anthropic_messages", "anthropic", "claude-opus-5-5", "native", false),
         ("anthropic_messages", "anthropic", "claude-2.1", "loader", true),
-        ("claude_code", "claude_code", "claude-opus-5-5", "provider", false),
+        ("claude_code", "claude_code", "claude-opus-5-5", "loader", true),
         ("codex_app_server", "chatgpt", "gpt-6.2-sol", "loader", true),
     ] {
         let adapter = adapter_for(transport, provider_key, model_id, &[]);

@@ -2,6 +2,31 @@
   "purpose": "Minimized cases the action guarantee test found (crates/sylvia-owner/tests/action_guarantee.rs), each replayed on every run by saved_regressions_keep_the_promise. A case is a setting (a fixture of the test), its calls in order, and optionally an open state its last calls must close.",
   "cases": [
     {
+      "setting": "mapped",
+      "steps": [
+        {
+          "tool": "begin_srd_character_attack",
+          "parameters": {
+            "actor": "neri",
+            "actor_can_see_target": false,
+            "advantage": false,
+            "attack_ability": "dexterity",
+            "attack_distance": 25,
+            "attack_mode": "melee",
+            "attack_sequence": "primary",
+            "circumstantial_modifier": 19,
+            "disadvantage": false,
+            "fear_source_in_sight": false,
+            "target_can_see_actor": false,
+            "target": "neri",
+            "use_graze_on_miss": false,
+            "target_is_charmer": false
+          }
+        }
+      ],
+      "found": "A self-targeted weapon hit compared the attacker ID with the resolved target record during damage settlement"
+    },
+    {
       "found": "accepted_then_failed: spending a resource the target doesn't have",
       "setting": "mapped",
       "steps": [
@@ -198,6 +223,40 @@
             "advantage": false,
             "disadvantage": false,
             "fear_source_in_sight": false
+          }
+        }
+      ]
+    },
+    {
+      "found": "accepted_then_failed: a party award whose ID names no Plan milestone, with XP in a milestone campaign",
+      "setting": "exploring",
+      "steps": [
+        {
+          "tool": "award_srd_party_advancement",
+          "parameters": {
+            "award_id": "the north gate",
+            "evidence": "the north gate",
+            "members": [
+              "neri"
+            ],
+            "xp": 19
+          }
+        }
+      ]
+    },
+    {
+      "found": "accepted_then_failed: a party award whose ID names no Plan milestone, with XP in a milestone campaign",
+      "setting": "theatre",
+      "steps": [
+        {
+          "tool": "award_srd_party_advancement",
+          "parameters": {
+            "award_id": "the north gate",
+            "evidence": "the north gate",
+            "members": [
+              "neri"
+            ],
+            "xp": 19
           }
         }
       ]

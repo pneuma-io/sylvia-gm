@@ -1,7 +1,9 @@
 //! Command dispatch: each method's handler.
 
 use crate::commands::params::parse;
-use crate::commands::{actions, builder, campaigns, character_chat, packages, providers, sessions};
+use crate::commands::{
+    actions, builder, campaigns, character_chat, packages, portraits, providers, sessions,
+};
 pub use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use crate::method::Method;
 use sylvia_base::{CodedResult, Json, JsonMap};
@@ -28,7 +30,12 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
             return character_chat::handle_send_character_chat_message(context, parse(params)?).await
         }
         M::StartDmSession => {
-            return sessions::run_control::handle_start_dm_session(context, parse(params)?).await
+            return sessions::run_control::handle_start_dm_session(
+                context,
+                parse(params)?,
+                sessions::run_control::level_up_choice(params)?.map(Json::from),
+            )
+            .await
         }
         M::ManualRetrySession => {
             return sessions::run_control::handle_manual_retry_session(context, parse(params)?).await
@@ -38,12 +45,18 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::PlayerProjectionPage => {
             campaigns::opening::handle_player_projection_page(context, parse(params)?).await
         }
+        M::PlayerProjectionUpdate => {
+            campaigns::opening::handle_player_projection_update(context, parse(params)?).await
+        }
         M::Catalog => campaigns::opening::handle_catalog(context, parse(params)?).await,
         M::ExecuteAction => actions::handle_execute_action(context, parse(params)?).await,
         M::ResolveMechanicsChoice => actions::handle_resolve_mechanics_choice(context, parse(params)?).await,
         M::ExecutePlayerAction => actions::handle_execute_player_action(context, parse(params)?, false).await,
         M::PreviewPlayerAction => actions::handle_execute_player_action(context, parse(params)?, true).await,
         M::CampaignPanels => actions::handle_campaign_panels(context, parse(params)?).await,
+        M::CampaignPortraits => portraits::handle_campaign_portraits(context, parse(params)?).await,
+        M::PortraitImage => portraits::handle_portrait_image(context, parse(params)?).await,
+        M::DisplayChanges => sessions::reads::handle_display_changes(context, parse(params)?).await,
         M::ActionSequence => actions::handle_action_sequence(context, parse(params)?).await,
         M::ComposeActionSequence => actions::handle_compose_action_sequence(context, parse(params)?).await,
         M::ExecuteActionSequence => actions::handle_execute_action_sequence(context, parse(params)?).await,

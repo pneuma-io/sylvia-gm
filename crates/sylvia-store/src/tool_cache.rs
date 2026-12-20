@@ -7,10 +7,15 @@
 //! is the one a fresh
 //! materialization would give. The tools are `sylvia-app`'s `CatalogTool`s, held here as
 //! [`Arc<dyn Any + Send + Sync>`] because this crate cannot name them.
+//!
+//! The parsed tool declarations and manifests of the last 16 package identities read are kept
+//! the same way: an identity's stored rows never change, so a kept read is the one a fresh read
+//! would give.
 
 use std::any::Any;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
+use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 
 /// A tool's exact identity.
 pub type ToolIdentity = (String, String, String, String);
@@ -21,12 +26,35 @@ pub type PackageIdentity = (String, String, String);
 /// How many packages' runtime bytes are kept (`len(self._runtime_payloads) >= 16`).
 pub const RUNTIME_PAYLOADS_KEPT: usize = 16;
 
+/// How many packages' parsed declarations, and how many parsed manifests, are kept.
+pub const PACKAGE_READS_KEPT: usize = 16;
+
 /// What the tool cache lock guards.
 #[derive(Default)]
 pub struct ToolCacheInner {
     pub tools: HashMap<ToolIdentity, Arc<dyn Any + Send + Sync>>,
     /// Verified runtime bytes by package identity, oldest first.
     pub runtime_payloads: VecDeque<(PackageIdentity, Arc<Vec<u8>>)>,
+    /// Each package's tool declarations in their stored order, by package identity, oldest first.
+    pub declarations: VecDeque<(PackageIdentity, Arc<Vec<Arc<ToolDeclaration>>>)>,
+    /// Parsed manifests by package identity, oldest first.
+    pub manifests: VecDeque<(PackageIdentity, Arc<PackageManifest>)>,
+}
+
+/// The kept value for `identity`, if any.
+fn kept<T>(list: &VecDeque<(PackageIdentity, Arc<T>)>, identity: &PackageIdentity) -> Option<Arc<T>> {
+    list.iter().find(|(known, _)| known == identity).map(|(_, value)| Arc::clone(value))
+}
+
+/// Keep `value` for `identity`, dropping the oldest when `PACKAGE_READS_KEPT` are kept.
+fn keep<T>(list: &mut VecDeque<(PackageIdentity, Arc<T>)>, identity: PackageIdentity, value: Arc<T>) {
+    if list.iter().any(|(known, _)| *known == identity) {
+        return;
+    }
+    if list.len() >= PACKAGE_READS_KEPT {
+        list.pop_front();
+    }
+    list.push_back((identity, value));
 }
 
 impl std::fmt::Debug for ToolCacheInner {
@@ -35,6 +63,8 @@ impl std::fmt::Debug for ToolCacheInner {
             .debug_struct("ToolCacheInner")
             .field("tools", &self.tools.len())
             .field("runtime_payloads", &self.runtime_payloads.len())
+            .field("declarations", &self.declarations.len())
+            .field("manifests", &self.manifests.len())
             .finish()
     }
 }
@@ -50,6 +80,26 @@ impl ToolCacheInner {
             self.runtime_payloads.pop_front();
         }
         self.runtime_payloads.push_back((identity, bytes));
+    }
+
+    pub fn kept_declarations(&self, identity: &PackageIdentity) -> Option<Arc<Vec<Arc<ToolDeclaration>>>> {
+        kept(&self.declarations, identity)
+    }
+
+    pub fn keep_declarations(
+        &mut self,
+        identity: PackageIdentity,
+        declarations: Arc<Vec<Arc<ToolDeclaration>>>,
+    ) {
+        keep(&mut self.declarations, identity, declarations);
+    }
+
+    pub fn kept_manifest(&self, identity: &PackageIdentity) -> Option<Arc<PackageManifest>> {
+        kept(&self.manifests, identity)
+    }
+
+    pub fn keep_manifest(&mut self, identity: PackageIdentity, manifest: Arc<PackageManifest>) {
+        keep(&mut self.manifests, identity, manifest);
     }
 }
 

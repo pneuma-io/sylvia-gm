@@ -48,10 +48,10 @@ test('expired sessions recover active interview and Builder drafts without repla
         if (kind === 'interview') {
           await page.locator('#home-new-campaign-btn').click();
           await page.locator('#construction-package').waitFor({ state: 'visible', timeout: 30000 });
+          await page.locator('#construction-package').selectOption(''); // Choose narrative play explicitly.
           await page.locator('#construction-next-btn').click(); // Commit No Ruleset exactly once.
-          // The structured No Ruleset Interview asks for its Plan before the name.
+          // The adventure page collects the Plan and campaign name together.
           await page.locator('#construction-template').selectOption('open-story');
-          await page.locator('#construction-next-btn').click();
           textField = page.locator('#construction-name');
         } else {
           sessionId = await page.evaluate(async () => {
@@ -79,6 +79,7 @@ test('expired sessions recover active interview and Builder drafts without repla
           'submit_session_input', 'execute_panel_action',
         ].includes(item.method)).length;
         const committedBefore = committed();
+        const beforeExpiry = commands.length;
         const navigation = [];
         page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigation.push(frame.url()); });
         await page.getByRole('button', { name: kind === 'interview' ? 'Reload / reconnect' : 'Sign out', exact: true }).click();
@@ -116,12 +117,16 @@ test('expired sessions recover active interview and Builder drafts without repla
         if (kind === 'interview') {
           await page.locator('#construction-next-btn').click(); // Only this explicit click commits the name.
           await page.locator('#no-ruleset-player').waitFor({ state: 'visible' });
-          assert.equal(committed(), committedBefore + 1);
+          const savedSteps = commands.slice(beforeExpiry)
+            .filter(item => item.method === 'advance_guided_campaign_draft')
+            .map(item => item.params.currentStep);
+          assert.deepEqual(savedSteps, ['plan', 'name'], 'one explicit click saves each answer once');
+          assert.equal(committed(), committedBefore + 2);
           await page.getByRole('button', { name: 'Sign out', exact: true }).click();
           await page.getByRole('heading', { name: 'Signed out', exact: true }).waitFor();
           assert.equal((await context.cookies(origin)).filter(cookie => cookie.name === '__Host-sylvia_webui').length, 0);
           await signIn();
-          assert.equal(committed(), committedBefore + 1);
+          assert.equal(committed(), committedBefore + 2);
         } else {
           const saved = await page.evaluate(() => window.SylviaWebUI.rpc('load_desktop_drafts'));
           assert.equal(saved.sessions.find(row => row.session_id === sessionId).text, privateText);

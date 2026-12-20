@@ -17,6 +17,32 @@ pub(crate) async fn handle_resume_agent_session(ctx: &DispatchContext, p: Sessio
     Ok(crate::commands::builder::session_record_value(&record))
 }
 
+params! { pub(crate) struct DisplayChanges { campaign_id: String, session_id: String } }
+
+/// What the player's page checks before reading again while a response runs, without waiting for
+/// the store: the store's change counters (`sylvia_store::display_changes`), whether a live GM
+/// response holds the campaign's presentation point (changes behind it do not show), and the
+/// session loop's live parts of the history read, which the page takes from here.
+pub(crate) async fn handle_display_changes(ctx: &DispatchContext, p: DisplayChanges) -> CodedResult<Json> {
+    // Before the live parts: a change after this read shows at the next check.
+    let changes = sylvia_store::display_changes::display_changes();
+    let session_loop = &ctx.campaign_loop;
+    let live = serde_json::json!({
+        "run": session_loop.run_state(&p.session_id),
+        "activity_progress": session_loop.activity_progress(&p.session_id).await?,
+        "context_status_hint": session_loop.context_status_hint(&p.session_id),
+        "provisional": session_loop.provisional_session_projection(&p.session_id),
+    });
+    Ok(serde_json::json!({
+        "epoch": changes.epoch,
+        "messages": changes.messages,
+        "campaign": changes.campaign,
+        "gated": changes.gated,
+        "held": ctx.store.narration().presentation(&p.campaign_id).is_some(),
+        "live": live,
+    }))
+}
+
 /// A history page's `before_sequence` or `limit`, as the store reads it: an integer (not a
 /// bool) passes as itself; anything else is given a value the store refuses. An integer beyond
 /// 64 bits keeps its sign: a positive cursor past every sequence reads from the end, a limit past
@@ -55,6 +81,21 @@ params! {
 pub(crate) enum SessionRead {
     Context(SessionId),
     HistoryPage(SessionHistoryPage),
+}
+
+/// The history's saved TALK lines without their speakers' identities. The history keeps a line as
+/// it was saved; the page takes a speaker's identity only from the player projection, which labels
+/// each line as its speaker is shown now and never carries a hidden speaker's identity.
+fn without_saved_speaker_identities(messages: &mut Json) {
+    let Json::Array(messages) = messages else { return };
+    for message in messages.iter_mut() {
+        if message["kind"] != "canonical_reference" || message["content"]["event_type"] != "talk" {
+            continue;
+        }
+        if let Some(payload) = message.pointer_mut("/content/safe_payload") {
+            sylvia_domain::authority::without_speaker_identities(payload);
+        }
+    }
 }
 
 /// The chat's display history (a page of it for a history page, read after the activity basis
@@ -109,6 +150,16 @@ pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionR
             .cloned()
             .collect();
         page_fields.insert("builder_question_messages".into(), session_messages_value(&questions)?);
+        // Each player character's earned level, for the story's level-up card.
+        let offers = match page.session.campaign_id() {
+            Some(campaign_id) => ctx
+                .reads
+                .level_up_offers(campaign_id)
+                .await
+                .map_err(sylvia_app::authority::actions::ActionError::into_coded)?,
+            None => Vec::new(),
+        };
+        page_fields.insert("level_up_offers".into(), records(&offers)?);
         (page.session, page.messages)
     } else {
         let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
@@ -131,7 +182,9 @@ pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionR
     let fields = display_session.fields().clone();
     let mut reply = JsonMap::new();
     reply.insert("session".into(), crate::commands::builder::session_record_value(&display_session));
-    reply.insert("messages".into(), session_messages_value(&display_messages)?);
+    let mut messages = session_messages_value(&display_messages)?;
+    without_saved_speaker_identities(&mut messages);
+    reply.insert("messages".into(), messages);
     reply.insert(
         "thinking".into(),
         Json::Array(
@@ -215,4 +268,34 @@ pub(crate) async fn handle_narration_attempt_status(
     let mut reply = JsonMap::new();
     reply.insert("status".into(), status.into());
     Ok(Json::Object(reply))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_saved_speaker_identities;
+    use serde_json::json;
+
+    /// The history gives the page no speaker's identity: only the player projection does, labelled
+    /// as each speaker is shown now.
+    #[test]
+    fn the_history_gives_no_speaker_identity() {
+        let line = |speaker_id: &str, label: &str| json!({"kind": "npc_dialogue", "speaker_id": speaker_id, "speaker_label": label, "text": "Psst."});
+        let mut messages = json!([
+            {"kind": "canonical_reference", "canonical_sequence": 4, "content": {
+                "event_type": "talk", "visibility": "player_safe",
+                "safe_payload": {"text": "Unknown speaker: Psst.\n\nMara: Psst.", "response_blocks": [
+                    line("smuggler", "Unknown speaker"), line("mara", "Mara")]}}},
+            {"kind": "user", "canonical_sequence": null, "content": {"text": "speaker_id stays in what I wrote"}},
+        ]);
+        let before = messages.clone();
+        without_saved_speaker_identities(&mut messages);
+        let blocks = &messages[0]["content"]["safe_payload"]["response_blocks"];
+        assert_eq!(
+            blocks[0],
+            json!({"kind": "npc_dialogue", "speaker_label": "Unknown speaker", "text": "Psst."})
+        );
+        assert_eq!(blocks[1], json!({"kind": "npc_dialogue", "speaker_label": "Mara", "text": "Psst."}));
+        assert!(!messages.to_string().contains("smuggler"));
+        assert_eq!(messages[1], before[1], "other messages are left as they are");
+    }
 }

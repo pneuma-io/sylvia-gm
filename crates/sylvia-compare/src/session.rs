@@ -5,7 +5,7 @@ use crate::standin::{self, Standin};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use sylvia_base::{Json, JsonMap};
 use sylvia_compare::diff::Rules;
 use sylvia_compare::{dbdump, journal_chain};
@@ -198,6 +198,14 @@ pub(crate) struct Step {
     /// Stop the session unless the reply's `ok` equals this. Unset records either outcome.
     #[serde(default)]
     pub expect_ok: Option<bool>,
+    /// Send the request again while it is refused with one of these error codes, until
+    /// `timeout_s` has passed; only the last reply is recorded, and a step still refused that way
+    /// when the time is up fails the recording. For a step that must wait until work the owner
+    /// runs after an earlier reply has finished (`campaign_work_in_progress`), so every machine
+    /// records the same answer; only on a step whose reference reply is another refusal. A
+    /// foreground request only.
+    #[serde(default)]
+    pub retry_while: Vec<String>,
     /// Seconds to wait for the reply.
     #[serde(default = "default_step_timeout")]
     pub timeout_s: u64,
@@ -635,6 +643,11 @@ fn run_steps(
                 }
                 None => None,
             };
+            if step.background && !step.retry_while.is_empty() {
+                return Err(format!(
+                    "step {index} retries a refused request, which needs a foreground request"
+                ));
+            }
             owner.request(&id, method, &params)?;
             if step.background {
                 // A background shutdown is taken as closing; its reply is collected later.
@@ -642,8 +655,25 @@ fn run_steps(
                 entry.insert("background".into(), true.into());
                 None
             } else {
-                let reply =
+                let deadline = Instant::now() + Duration::from_secs(step.timeout_s);
+                let mut reply =
                     owner.reply_attached(&id, Duration::from_secs(step.timeout_s), attachment.as_ref())?;
+                while refused_with(&reply, &step.retry_while) && Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(100));
+                    owner.request(&id, method, &params)?;
+                    reply = owner.reply_attached(
+                        &id,
+                        deadline.saturating_duration_since(Instant::now()),
+                        attachment.as_ref(),
+                    )?;
+                }
+                if refused_with(&reply, &step.retry_while) {
+                    let code = reply.pointer("/error/code").and_then(Json::as_str).unwrap_or_default();
+                    return Err(format!(
+                        "step {index} ({method}) was still refused with {code} after {} s of retries",
+                        step.timeout_s
+                    ));
+                }
                 // Only a shutdown the owner accepted closes it; a refused one (the recovery-only
                 // owner refuses one with parameters) leaves it running.
                 closed_by_shutdown |= method == "shutdown" && reply.get("ok") == Some(&Json::Bool(true));
@@ -688,6 +718,15 @@ fn run_steps(
         None => refused_exit.flatten(),
     };
     Ok((ready, recorded, exit_code, stopped))
+}
+
+/// Whether `reply` is a refusal with one of `codes`.
+fn refused_with(reply: &Json, codes: &[String]) -> bool {
+    reply.get("ok") == Some(&Json::Bool(false))
+        && reply
+            .pointer("/error/code")
+            .and_then(Json::as_str)
+            .is_some_and(|code| codes.iter().any(|c| c == code))
 }
 
 /// Extra launch-envelope fields with their placeholders replaced.
@@ -797,6 +836,9 @@ fn run_webui_steps(
     let mut bodies: HashMap<String, Vec<u8>> = HashMap::new();
     for (index, step) in session.steps.iter().enumerate() {
         let id = step.id.clone().unwrap_or_else(|| format!("s{index}"));
+        if !step.retry_while.is_empty() {
+            return Err(format!("step {index} retries a refused request, which WebUI sessions don't do"));
+        }
         if step.relaunch {
             // The host stopped by an earlier step (`/api/stop`) is waited for, then started again
             // with the same command on the same data folder; its address, origin and cookie are
@@ -1154,6 +1196,21 @@ mod tests {
 
     fn session_with_env(env: Json) -> Result<Session, serde_json::Error> {
         serde_json::from_value(json!({"name": "s", "description": "d", "steps": [], "env": env}))
+    }
+
+    #[test]
+    fn a_step_retries_only_a_refusal_it_names() {
+        let codes = ["campaign_work_in_progress".to_owned()];
+        let busy = json!({"ok": false, "error": {"code": "campaign_work_in_progress"}});
+        let stale = json!({"ok": false, "error": {"code": "stale_revision"}});
+        assert!(refused_with(&busy, &codes));
+        assert!(!refused_with(&stale, &codes));
+        assert!(!refused_with(&json!({"ok": true, "result": {}}), &codes));
+        assert!(!refused_with(&busy, &[]));
+        let step: Step =
+            serde_json::from_value(json!({"method": "m", "retry_while": ["campaign_work_in_progress"]}))
+                .unwrap();
+        assert_eq!(step.retry_while, codes);
     }
 
     #[test]

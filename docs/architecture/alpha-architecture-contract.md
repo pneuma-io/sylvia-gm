@@ -494,6 +494,17 @@ commits the update through its single writer. The adapter releases the exact res
 successful disposition. Ruleset results already committed remain immutable input; this note
 update cannot replace an engine-owned outcome.
 
+Once Ruleset control is back with the player after committed work, the GM may show the closing
+scene first: `narrate` blocks in a reply with no other call are shown at once as the closing scene.
+The Campaign File interface then submits only the durable note changes, or an unchanged
+disposition, without a player-facing response; its narration argument is no longer offered, and one
+that supplies it is refused with nothing changed, so the update cannot revise what the player has
+read. Anything carried out after those words makes
+them an ordinary beat again, and the close is owed as before. The turn stays open until that
+disposition succeeds: a refused update is corrected inside the turn, so a message the player
+queued meanwhile runs only after the corrected disposition. Stop during the update leaves the
+shown scene in the story, and the next exchange's disposition records what this one did not.
+
 The same Campaign File interface accepts structured character bookkeeping separately from narrative
 attributes. A Ruleset may declare one internal mechanic using the input-schema annotation
 `x-sylvia-gm-character-update` (its owned entity-state namespace/key) and an `updates` array of
@@ -824,6 +835,18 @@ runs from fresh authority before every GM inference step. After a committed mech
 must rediscover tools because encounter, active actor, action budget, or another Ruleset-defined
 mode may have changed. Rejected, awaiting-choice, cancelled, and non-mutating results follow their
 explicit state semantics and do not masquerade as a successful transition.
+
+A reply may ask for several state-changing calls, such as a monster's move, its attack and the
+end of its turn. The first runs from the step's discovery. Each later mechanic of the reply runs
+only as the next step's first call would: tools are rediscovered after the earlier result, and the
+call runs only while the GM still decides for the same actor (the same owner, actor and side, no
+preparation), every earlier call of the reply committed, no engine transition is waiting, and the
+fresh discovery still offers the operation. Otherwise it is not run and changes nothing, and its
+result tells the model why (`earlier_call_not_carried_out`, `decision_moved` or
+`no_longer_offered`). A refused or failed call stops every state-changing call after it in the
+reply, so a turn is never ended behind a step that did not happen. Outside a GM actor's decision,
+and for the Campaign File, narrative state and action-sequence operations, one state-changing call
+runs per discovery and a later one is superseded as before.
 
 Tool discovery is independent of the wording of player dialogue. Campaign Plan prose and scene
 intent determine whether the GM should call an available tool; they do not make an unavailable
@@ -1734,8 +1757,11 @@ the ledger resets. Builder and participant requests do not use it.
   checks exactly as with the full schema, so a flat call that worked still works. SRD Lite
   0.3.28 declares contracts for `begin_srd_spell_action` and
   `cast_spell_outside_combat`, derived by `scripts.srd_lite_argument_contracts` as a sound
-  over-approximation and stamped by `scripts.update_srd_argument_contracts`. Saved-campaign
-  rules updates treat the declaration as model guidance.
+  over-approximation and stamped by `scripts.update_srd_argument_contracts`. SRD Lite 0.3.33
+  also gives `cast_spell` and `cast_srd_reaction_spell` contracts, derived from those two by
+  `cargo xtask srd-lite contracts`: each spell's inputs are the ones either source lists that the
+  tool has, over the spells it offers, and `srd-lite check` fails when one would change.
+  Saved-campaign rules updates treat the declaration as model guidance.
 - **Combat casting windows (SRD Lite 0.3.29, #279).** In combat `begin_srd_spell_action`
   reserves the Action and opens a casting window; `complete_srd_pending_action` resolves the
   spell. A begin that commits must not leave a window its completion refuses for a scene fact:
@@ -1764,7 +1790,7 @@ the ledger resets. Builder and participant requests do not use it.
   spells: at each turn start SRD Lite lists, per character, the prepared spells whose recipient
   is one creature, with the slots each can use (`state.castable_spells`), and the map's one cast
   template binds the spell and slot the player picks; the owner accepts only a listed spell and
-  slot for the acting character. Area and multi-target spells are cast through the GM.
+  slot for the acting character. At that version, area and multi-target spells went through the GM.
   `prepare_srd_creature` requires the six ability scores (the host refuses a call without them,
   naming the fields), so every save has a modifier; a creature saved without scores gets its
   missing saves at turn start, at +0 with a note on the creature when it has no scores. Saved
@@ -1785,6 +1811,29 @@ the ledger resets. Builder and participant requests do not use it.
   only the latest weapon. This holds for every package, older SRD Lite versions in saved campaigns
   included. `begin_srd_creature_attack` refuses a creature attacking itself before it commits;
   such a call was accepted and then failed (#836).
+- **Weapons chosen and the last slot (SRD Lite 0.3.33).** Every shipped ready-made character
+  starts with weapon sets chosen from what it carries: melee is the weapon its sheet fights with,
+  a shield goes in the off hand only beside a one-handed weapon, ranged is a carried ranged
+  weapon with ammunition, and melee is in hand. The guide asks the player for a weapon only when
+  an action needs one that isn't chosen, and no longer points at the Equipment controls during
+  setup (#952). Ice Knife spends the caster's last slot of its level, and with none left it is
+  refused as any spell is (#948). `cargo xtask srd-lite rebind` brings a shipped Plan's owned
+  Setting up to its sources (a Character File under `setting-files/`, and a Rift party
+  template's missing weapon sets and encounter-creature sizes); saved campaigns are not migrated.
+- **Weapon attack cards (SRD Lite 0.3.38).** The character attack summary shows Melee,
+  Ranged or Thrown from the resolved attack mode, including follow-up attacks and attacks
+  completed after a reaction. The GM guide asks for an explicit throw in the narration.
+  Saved cards keep their original wording.
+- **Map spell targeting (SRD Lite 0.3.40).** A projected spell can name its cast action in
+  `targeting.action`. The owner checks this alongside the actor, spell and slot. Self casts
+  need no target. Group casts take distinct visible recipients up to the selected slot's
+  limit. A point or direction places the footprint preview. The saved scene and the spell's
+  rules decide who is affected. Spells needing other choices still open a message to the GM.
+  Older single-target casts without this field retain their existing inputs.
+- **Waking from rest (SRD Lite 0.3.39).** Waking a living creature with positive HP removes
+  unconsciousness caused by that rest and clears its source. Refreshing a timed condition
+  later must not put the creature back to sleep. A separate cause of unconsciousness retains
+  its own rules.
 - **ChatGPT runtime thread.** On `codex_app_server` the provider keeps the Codex runtime process
   and thread between the requests of a GM turn and between turns. At a Sylvia tool call the turn
   is left waiting, and the next request, which brings the call's result, answers the call inside
@@ -1809,8 +1858,12 @@ the ledger resets. Builder and participant requests do not use it.
   host records the request adds after it; the sealed continue record is not sent. The player's
   own words are never put inside a tool result: when they follow a call (a turn that ended on a
   call), a fresh process serves the request, so they reach the model as a user message exactly as
-  in per-step mode. A reply with more than one Sylvia call is not kept, since only one call is
-  taken. A kept process serves a request only when the request holds exactly what the process
+  in per-step mode. A reply with more than one Sylvia call is not kept: Claude Code would send
+  each later call only once the one before it was answered, which Sylvia never does in the child.
+  Sylvia takes the call Claude Code sent and, in the reply's order, each later call that passes the
+  same check (a tool the step allows, the list `--allowedTools` admits; a non-empty id; an object
+  input); the first that does not is dropped with every call after it. A kept process serves a
+  request only when the request holds exactly what the process
   holds (same model, system text and tools, the same earlier messages, the model's own text, and
   only sealed records after a call); otherwise, or when the process has exited or its turn moved
   on, a fresh process starts from the saved transcript, and the `claude/process_reuse` audit

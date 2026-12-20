@@ -52,9 +52,11 @@ hmac = "0.12"
 hex = "0.4"
 # SQLite for the store and the comparison tool. 0.41 bundles SQLite 3.54.1 (3.54.0 fixed
 # CVE-2026-119375); sylvia-store's vector tests assert the version, so a later bump cannot move
-# it silently. `backup` is the online copy the store makes before schema migrations. The
-# comparison tool's stand-in model endpoint is std::net.
-rusqlite = { version = "0.41", features = ["bundled", "backup"] }
+# it silently. `backup` is the online copy the store makes before schema migrations. `hooks` is
+# SQLite's update and commit hooks, which tell the player's page which kind of thing changed
+# (`sylvia_store::display_changes`); not `preupdate_hook`, which needs bindgen and libclang at
+# build time. The comparison tool's stand-in model endpoint is std::net.
+rusqlite = { version = "0.41", features = ["bundled", "backup", "hooks"] }
 # DEFLATE through madler zlib, built from source by libz-sys's `static` feature (a C build, like
 # the bundled SQLite): package archives are hashed, so `zipfile`'s DEFLATE output must be zlib's
 # byte for byte, which miniz_oxide, zlib-ng and zlib-rs do not give. Also reads package archives
@@ -74,7 +76,7 @@ lopdf = { version = "=0.42.0", default-features = false }
 # unlinkat/renameat/fsync on descriptors. Windows: handle identity without unsafe code, and the
 # three kernel32 calls with no safe binding (GetDriveTypeW, the delete disposition, MoveFileExW).
 # Lane 4 adds `process` for `geteuid` (the Linux credential key file checks its owner).
-rustix = { version = "1", features = ["fs", "process"] }
+rustix = { version = "1", features = ["fs", "process", "thread"] }
 # (winapi-util, for handle identity, is declared once below with the owner's use.)
 # Lane 4 adds `Win32_Security_Cryptography` and `Win32_Foundation` for current-user DPAPI
 # (`CryptProtectData`, `CryptUnprotectData`, `LocalFree`), the saved-credential protection of

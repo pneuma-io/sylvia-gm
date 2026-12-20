@@ -3,9 +3,11 @@
 pub mod actions;
 pub mod activation;
 pub mod actor_decisions;
+pub mod advancement;
 pub mod campaign_creation;
 pub mod campaign_file;
 pub mod campaign_panels;
+pub mod campaign_reads;
 pub mod campaign_rules_update;
 pub mod campaign_sequels;
 pub mod common;
@@ -24,5 +26,6 @@ pub mod player_reads;
 pub mod portable;
 pub mod sequence_owner;
 pub mod snapshots;
+pub mod turn_end;
 pub mod turn_reads;
 pub mod turns;

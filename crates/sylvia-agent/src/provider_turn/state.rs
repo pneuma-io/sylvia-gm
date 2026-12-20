@@ -6,7 +6,7 @@ use crate::stateless_mcp::ModelMechanicsTool;
 use indexmap::{IndexMap, IndexSet};
 use sylvia_app::actor_decisions::ActorDecisionRequest;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
-use sylvia_domain::authority::{CampaignSnapshot, ModelDecisionBoundary, ModelToolBehavior, Participant};
+use sylvia_domain::authority::{CampaignHead, ModelDecisionBoundary, ModelToolBehavior, Participant};
 use sylvia_domain::session::SessionMessage;
 
 /// Independent obligations kept at their exchange or round boundary.
@@ -64,6 +64,14 @@ pub struct ToolCallAssembly {
     pub arguments: String,
 }
 
+/// What the player has been shown of the response: the latest canonical sequence and the
+/// combat's active actor at that point.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PresentedPoint {
+    pub sequence: i64,
+    pub actor: Option<String>,
+}
+
 /// The turn's shared locals. Its three groups are always assigned.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TurnLocals {
@@ -74,6 +82,10 @@ pub struct TurnLocals {
     pub assistant_reasoning: Vec<String>,
     pub assistant_text: Vec<String>,
     pub basis_message_id: Option<String>,
+    /// This reply's `narrate` blocks, projected for the player, in call order.
+    pub beat_blocks: Vec<JsonMap>,
+    /// Explicit narration on a loader mechanic, indexed by position in this reply only.
+    pub mechanic_narration: IndexMap<usize, Json>,
     pub behavior: Option<ModelToolBehavior>,
     pub buffered_narration: Option<String>,
     pub buffered_raw_response_blocks: Option<Vec<JsonMap>>,
@@ -96,8 +108,23 @@ pub struct TurnLocals {
     pub discovery_id: String,
     pub empty_collection_paths: Vec<String>,
     pub entity_display_names: IndexMap<String, String>,
+    /// The point the player has been shown, when the response is shown in beats.
+    pub presented: Option<PresentedPoint>,
+    /// Whether the player's last presentation showed results with no words from the GM since its
+    /// last words shown.
+    pub shown_without_words: bool,
+    /// Whether the closing scene is shown: `narrate` words shown on their own in the response's
+    /// closing round, with nothing carried out since. The Campaign File update then records only
+    /// the file's changes, and can't revise them.
+    pub closing_words_shown: bool,
+    /// The lines the Ruleset chose for the player in calls it carried out, not yet shown: shown as
+    /// their results are presented ([`super::beats::PLAYER_FACING_STYLE`]).
+    pub outcome_lines: Vec<String>,
     pub facts: Option<JsonMap>,
     pub finish_reason: String,
+    /// The campaign's head as a mechanic call is prepared: its parameters are derived and its
+    /// expected revision taken from it.
+    pub head: Option<CampaignHead>,
     pub inference_id: String,
     pub inference_messages: Vec<Tagged>,
     pub local_tool_failures: IndexSet<String>,
@@ -147,7 +174,6 @@ pub struct TurnLocals {
     pub selected_raw_blocks: Option<Vec<JsonMap>>,
     pub sequence_narration_facts: Vec<JsonMap>,
     pub settled_narration: Option<String>,
-    pub snapshot: Option<CampaignSnapshot>,
     pub tools: Vec<JsonMap>,
     pub unsupported_speakers: bool,
     pub update: JsonMap,

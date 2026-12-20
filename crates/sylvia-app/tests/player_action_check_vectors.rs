@@ -78,6 +78,18 @@ fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
     })
 }
 
+// D72. Keep the recorded answers and account only for SRD Lite's changed
+// cast refusal. Preview data, eligibility and all other reasons still compare exactly.
+fn expected_check(input: &Json, wanted: &Json) -> Json {
+    if input["package_id"] == "sylvia.srd-lite.bg3"
+        && input["declaration"]["name"] == "cast_spell"
+        && wanted == &json!({"reason": "Casting needs this creature's available combat action."})
+    {
+        return json!({"reason": "Action already used this turn."});
+    }
+    wanted.clone()
+}
+
 fn compare(name: &str, actual: &Json, wanted: &Json, failures: &mut Vec<String>) {
     let mut wanted = wanted.clone();
     if let Some(map) = wanted.as_object_mut() {
@@ -87,7 +99,10 @@ fn compare(name: &str, actual: &Json, wanted: &Json, failures: &mut Vec<String>)
             map.shift_remove(key);
         }
     }
-    let (a, w) = (serde_json::to_string(actual).unwrap(), serde_json::to_string(&wanted).unwrap());
+    // A refusal's `{path}` text is filled in where the recorded one kept it as written.
+    let mut actual = actual.clone();
+    sylvia_base::testing::accept_filled_templates(&mut actual, &wanted);
+    let (a, w) = (serde_json::to_string(&actual).unwrap(), serde_json::to_string(&wanted).unwrap());
     if a != w {
         failures.push(format!("{name}\n  python {w}\n  rust   {a}"));
     }
@@ -160,7 +175,7 @@ fn player_action_checks_and_previews_as_python() {
             input["package_id"].as_str().unwrap(),
             input["declaration"]["name"]
         );
-        compare(&name, &record(input, &runtimes), wanted, &mut failures);
+        compare(&name, &record(input, &runtimes), &expected_check(input, wanted), &mut failures);
     }
     assert!(cases.len() > 50);
     assert!(
@@ -211,12 +226,20 @@ fn recorded_test_checks_and_previews_as_python() {
     #[cfg(not(windows))]
     let overrides: Json =
         serde_json::from_str(include_str!("vectors/player_action_check_runs.linux-overrides.json")).unwrap();
+    // The port's deliberate differences (`docs/rust-port/ledger/port-differences.md`), on every
+    // platform.
+    let differences: Json =
+        serde_json::from_str(include_str!("vectors/player_action_check_runs.port-differences.json")).unwrap();
     let mut failures = Vec::new();
     for case in cases {
         let input = expand(case, shared);
         let name = format!("{} {} ({})", input["kind"], input["identity"], input["tests"]);
-        let wanted = overrides["records"].get(case["identity"].as_str().unwrap()).unwrap_or(&case["record"]);
-        compare(&name, &record(&input, &runtimes), wanted, &mut failures);
+        let identity = case["identity"].as_str().unwrap();
+        let wanted = differences["records"]
+            .get(identity)
+            .or_else(|| overrides["records"].get(identity))
+            .unwrap_or(&case["record"]);
+        compare(&name, &record(&input, &runtimes), &expected_check(&input, wanted), &mut failures);
     }
     assert!(
         failures.is_empty(),

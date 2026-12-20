@@ -63,7 +63,7 @@ Stamped in `Cargo.toml` (`[workspace.package]`), `Cargo.lock` (the workspace cra
 `User-Agent` read `CARGO_PKG_VERSION`. The channel is `RELEASE_CHANNEL` in `src-tauri/src/lib.rs`
 and `crates/sylvia-owner/src/desktop_update/manifest.rs`. `cargo xtask check-release source`
 refuses a release whose stamps disagree. The Python reference the port was recorded from is 0.4.1
-(tag `v0.4.1`); it left main with 0.4.2.
+(tag `v0.4.1`); it left main during development of 0.4.2.
 
 ## Notices
 

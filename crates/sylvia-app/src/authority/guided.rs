@@ -742,7 +742,7 @@ pub async fn finalize_campaign_construction(
     };
     let lock: PackageLockRecord = {
         let campaign_id = campaign_id.clone();
-        store.call(move |store| current_lock_record(&store.connect()?, &campaign_id)).await?
+        store.call(move |store| current_lock_record(&*store.connect()?, &campaign_id)).await?
     };
     if lock.lock_id != basis.package_lock_id {
         return Err(rejected_with(

@@ -11,8 +11,8 @@ use serde_json::Value as J;
 use std::sync::{Arc, Mutex};
 use sylvia_agent::request_data::{application_data_after_history, strip_data_markers};
 use sylvia_agent::working_context::{
-    durable_tool_result, estimate_tokens, safe_message, valid_checkpoint, WorkingContextOptions,
-    WorkingContextProvider,
+    durable_tool_result, estimate_tokens, safe_message, valid_checkpoint, CompactionMode,
+    WorkingContextOptions, WorkingContextProvider,
 };
 use sylvia_base::JsonMap;
 use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
@@ -156,13 +156,58 @@ async fn projected_origins_find_a_repeated_message_by_its_place() {
     // As the GM's working context: only the current player message is pinned.
     options.pin_first_user = false;
     let wrapper = WorkingContextProvider::new(Arc::new(Scripted::new(None, &J::Null)), options);
-    let projected = wrapper.prepare(&messages, None, false, &JsonMap::new()).await.unwrap();
+    let projected =
+        wrapper.prepare(&messages, None, CompactionMode::WhenFull, &JsonMap::new()).await.unwrap();
     let origins = wrapper.projected_origins(&projected).unwrap();
     assert_eq!(origins, vec![Some(0), None, Some(3), Some(4), Some(5)]);
     // A list the working context did not project is refused, not guessed.
     let mut changed = projected.clone();
     changed[2].insert("content".into(), "I run.".into());
     assert!(wrapper.projected_origins(&changed).is_err());
+}
+
+/// The level-up choices sent with a campaign's start reach the GM in the opening's application
+/// event, a system message. Compacting the opening keeps that message as it was, and no player
+/// message carries the choices afterwards.
+#[tokio::test]
+async fn compaction_keeps_the_starting_level_choices_an_application_event() {
+    let choices = "Level-up choices for Neri Vale, character level 2:\n- Class: Bard 2";
+    let event = format!(
+        "SYLVIA_GM_LIFECYCLE_EVENT (application-owned, not player speech):\n{}",
+        serde_json::json!({"event": "campaign_start", "player_starting_level_choices": choices})
+    );
+    let messages = maps(&serde_json::json!([
+        {"role": "system", "content": "Rules"},
+        {"role": "system", "content": event},
+        {"role": "assistant", "content": "Rain beads on the ferry rail."},
+        {"role": "user", "content": "I wait."},
+        {"role": "assistant", "content": "Time passes."},
+        {"role": "user", "content": "I leave."},
+    ]));
+    let key = |message: &JsonMap| {
+        sylvia_base::hash::sha256_hex(
+            sylvia_base::json::dumps(&J::Object(safe_message(message)), sylvia_base::json::Dump::CANONICAL)
+                .as_bytes(),
+        )
+    };
+    let mut options = WorkingContextOptions::new(Arc::new(|_| Box::pin(async { Ok(()) })));
+    options.records = vec![map(&serde_json::json!({
+        "kind": "working_context_checkpoint", "version": 1, "checkpoint_id": "opening",
+        "summary": "The party crossed on the ferry.", "source_archive": "[]",
+        "covered_keys": [key(&messages[2]), key(&messages[3]), key(&messages[4])],
+    }))];
+    options.pin_first_user = false;
+    let wrapper = WorkingContextProvider::new(Arc::new(Scripted::new(None, &J::Null)), options);
+    let projected =
+        wrapper.prepare(&messages, None, CompactionMode::WhenFull, &JsonMap::new()).await.unwrap();
+    assert!(!projected.contains(&messages[2]), "the opening was compacted");
+    assert!(projected.contains(&messages[1]), "the start event is kept as it was");
+    for message in &projected {
+        let said = message.get("content").and_then(J::as_str).unwrap_or_default();
+        if message.get("role").and_then(J::as_str) == Some("user") {
+            assert!(!said.contains("Level-up choices"), "a user message carries the choices: {said}");
+        }
+    }
 }
 
 /// `extend_source`: a source appended to after the request reads back as Python's list object
@@ -187,7 +232,7 @@ async fn extended_source_reads_as_the_appended_list() {
         async move {
             let options = WorkingContextOptions::new(Arc::new(|_| Box::pin(async { Ok(()) })));
             let wrapper = WorkingContextProvider::new(Arc::new(Scripted::new(None, &J::Null)), options);
-            wrapper.prepare(&messages, None, false, &JsonMap::new()).await.unwrap();
+            wrapper.prepare(&messages, None, CompactionMode::WhenFull, &JsonMap::new()).await.unwrap();
             wrapper
         }
     };
@@ -418,7 +463,15 @@ async fn scenarios_match_python() {
                     Err(error) => serde_json::json!({"error": error_json(&error)}),
                 }
             }
-            "prepare" => match wrapper.prepare(&messages, offered.as_deref(), force, &call_options).await {
+            "prepare" => match wrapper
+                .prepare(
+                    &messages,
+                    offered.as_deref(),
+                    if force { CompactionMode::Now } else { CompactionMode::WhenFull },
+                    &call_options,
+                )
+                .await
+            {
                 Ok(result) => {
                     // The ledger finds each projected message's tags through its origin.
                     let origins = wrapper.projected_origins(&result).expect("the projection's origins");
@@ -432,7 +485,10 @@ async fn scenarios_match_python() {
                 Err(error) => serde_json::json!({"error": error_json(&error)}),
             },
             "read_history" => {
-                wrapper.prepare(&messages, offered.as_deref(), false, &JsonMap::new()).await.unwrap();
+                wrapper
+                    .prepare(&messages, offered.as_deref(), CompactionMode::WhenFull, &JsonMap::new())
+                    .await
+                    .unwrap();
                 let pages: Vec<J> = case["params"]
                     .as_array()
                     .unwrap()

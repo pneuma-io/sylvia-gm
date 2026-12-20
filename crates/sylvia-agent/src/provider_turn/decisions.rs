@@ -2,6 +2,8 @@
 
 use super::state::ProviderTurnState;
 use crate::provider_session::context::{splitlines, SessionProviderInput};
+use crate::stateless_mcp::listing::NARRATE_CAPABILITY;
+use crate::stateless_mcp::ModelMechanicsTool;
 use sylvia_base::{text, Json};
 use sylvia_domain::authority::{ModelToolBehavior, WriterRole};
 
@@ -162,10 +164,20 @@ pub fn held_disposition_must_be_retried(state: &ProviderTurnState) -> bool {
         && (state.locals.buffered_narration.is_some() || state.locals.buffered_raw_response_blocks.is_some())
 }
 
+/// `narrate` changes no state: it shows the beat's speech, so it is offered at every step and runs
+/// beside the one state-changing call of its catalog snapshot.
+pub fn is_narrate(tool: &ModelMechanicsTool) -> bool {
+    tool.category == "narrative_state" && tool.capability == NARRATE_CAPABILITY
+}
+
 pub fn tool_call_needs_fresh_catalog(state: &ProviderTurnState, position: i64) -> bool {
     position > 0
         && state.progress.state_changing_call_submitted
-        && state.locals.catalog_tool.as_ref().is_some_and(|tool| tool.category != "reference")
+        && state
+            .locals
+            .catalog_tool
+            .as_ref()
+            .is_some_and(|tool| tool.category != "reference" && !is_narrate(tool))
 }
 
 pub fn exchange_has_committed_work(state: &ProviderTurnState) -> bool {
@@ -180,8 +192,25 @@ pub fn player_intent_remains_pending(state: &ProviderTurnState) -> bool {
     state.obligations.player_intent_pending
 }
 
-pub fn buffered_narration_can_be_replaced(state: &ProviderTurnState) -> bool {
-    !state.obligations.force_campaign_file_update
+/// The round is the response's closing one: the GM's decisions are done, and what remains is the
+/// scene and its Campaign File update.
+pub fn round_closes_the_response(state: &ProviderTurnState) -> bool {
+    player_boundary_prose_can_end_turn(state)
+        || campaign_file_must_be_settled(state)
+        || campaign_file_needs_narration(state)
+}
+
+/// The closing scene is shown and the Campaign File disposition has settled with no words of its
+/// own, so the response is complete: nothing more is shown.
+pub fn shown_closing_completes_the_turn(state: &ProviderTurnState) -> bool {
+    state.locals.closing_words_shown
+        && state.progress.campaign_file_disposition_in_exchange
+        && !state.obligations.force_campaign_file_update
+        && !state.obligations.campaign_file_narration_pending
+        && !state.obligations.buffered_narration_needs_disposition
+        && !state.obligations.pending_failed_tool_call
+        && state.locals.buffered_narration.is_none()
+        && state.locals.buffered_raw_response_blocks.is_none()
 }
 
 pub fn committed_tool_resolves_player_boundary(state: &ProviderTurnState) -> bool {

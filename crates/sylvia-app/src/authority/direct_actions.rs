@@ -560,14 +560,21 @@ pub(super) fn resolve_panel_control(
         return Err(unavailable());
     };
     let Some(Json::String(intent)) = action.get("intent") else { return Err(invalid()) };
-    let matching: Vec<super::content_reads::CatalogTool> =
-        super::content_reads::catalog_on(store, campaign_id, false, false)?
+    let named = |include_unexposed: bool| -> Result<Vec<super::content_reads::CatalogTool>, Failure> {
+        Ok(super::content_reads::catalog_on(store, campaign_id, false, include_unexposed)?
             .into_iter()
             .filter(|tool| tool.name == *intent)
-            .collect();
-    let [tool] = <[_; 1]>::try_from(matching).map_err(|_| {
-        rejected_with::<DomainError>("Panel mechanic is unavailable", "panel_action_unavailable")
-    })?;
+            .collect())
+    };
+    // A rule the game can't use right now still binds the selection, so the refusal can name why.
+    let (tool, callable_now) = match <[_; 1]>::try_from(named(false)?) {
+        Ok([tool]) => (tool, true),
+        Err(admitted) if admitted.is_empty() => {
+            let [tool] = <[_; 1]>::try_from(named(true)?).map_err(|_| no_rule())?;
+            (tool, false)
+        }
+        Err(_) => return Err(no_rule()),
+    };
     let Some(Json::Object(fixed)) = action.get("params") else { return Err(invalid()) };
     let renderer = Renderer::named(surface.get("renderer"));
     let surface_source = surface.get("source").unwrap_or(&Json::Null);
@@ -690,7 +697,57 @@ pub(super) fn resolve_panel_control(
     };
     let label = sylvia_domain::json_read::python_text(action.get("label").unwrap_or(&panel_action_id));
     let actor_parameter = tool.player_controls.actor_parameter.clone().or(binding_actor);
-    Ok(ResolvedControl { tool, parameters, label, actor_parameter })
+    let control = ResolvedControl { tool, parameters, label, actor_parameter };
+    if !callable_now {
+        return Err(not_callable_reason(store, snapshot, &control)?);
+    }
+    Ok(control)
+}
+
+/// A panel action whose package has no tool for its intent.
+fn no_rule() -> Failure {
+    rejected_with("This Ruleset has no rule for this action", "panel_action_unavailable")
+}
+
+/// Why a panel action's rule can't be used now, in the player's words: the game isn't in play,
+/// the Ruleset's feature is off, or the Ruleset's own check of the action names what is missing.
+fn not_callable_reason(
+    store: &AuthorityStore,
+    snapshot: &CampaignSnapshot,
+    control: &ResolvedControl,
+) -> Result<Failure, Failure> {
+    let (tool, parameters) = (&control.tool, &control.parameters);
+    let refuse = |reason: &str| -> Failure { rejected_with(reason, "panel_action_unavailable") };
+    let basis = store.package_catalog_basis(&snapshot.state.campaign_id)?;
+    let Some(declaration) =
+        basis.declarations.iter().map(|(_, declaration)| declaration).find(|item| item.name == tool.name)
+    else {
+        return Ok(no_rule());
+    };
+    if basis.lifecycle != "active"
+        || !declaration.writers.contains(&basis.writer)
+        || !declaration.turn_statuses.contains(&basis.turn_status)
+    {
+        return Ok(refuse("Gameplay is unavailable in this session"));
+    }
+    let feature_on = basis
+        .lock
+        .package_lock
+        .entries()
+        .iter()
+        .any(|entry| entry.capabilities().contains(&declaration.capability));
+    if !feature_on {
+        return Ok(refuse("This Ruleset feature is off in this campaign"));
+    }
+    // Measured as a callable action's check is, so the check meets the inputs execution would use.
+    let measured = match measured_parameters(tool, parameters, &snapshot.state) {
+        Ok(measured) => measured,
+        Err(reason) => return Ok(reason),
+    };
+    match check_player_action(tool, &measured, &snapshot.state, true) {
+        Err(reason) => Ok(reason),
+        Ok(()) => Ok(refuse("This action isn't available right now")),
+    }
 }
 
 /// Display-only paths bound to the known geometry (a panel's segment preview), then the package's

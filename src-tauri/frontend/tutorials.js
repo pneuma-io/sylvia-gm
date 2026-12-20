@@ -7,10 +7,10 @@
   /**
    * @typedef {{ title: string, copy: string, target?: string, ready?: string, interviewUntil?: string, require?: string,
    *   event?: string, click?: string, change?: string, waiting?: string, action?: [string, string],
-   *   routes?: [string, string][] }} TutorialStep
+   *   actionUnless?: string, routes?: [string, string][] }} TutorialStep
    * @typedef {{ title: string, summary: string, time: string, route: string, steps: TutorialStep[], connection?: boolean }} Lesson
    * @typedef {{ status: string, index: number }} LessonProgress
-   * @typedef {{ id: string, index: number, reviewing?: boolean }} ActiveLesson
+   * @typedef {{ id: string, index: number, reviewing?: boolean, alreadyDone?: string[] }} ActiveLesson
    * @typedef {{ document: Document, storage?: Storage, context: () => JsonRecord,
    *   navigate: (route: string) => unknown }} TutorialOptions
    */
@@ -73,9 +73,9 @@
         ),
         step(
           'Set your default',
-          'Found a model you like? Select it here and choose Save default. That’s what I’ll use for new chats. Existing chats keep their own model, so this won’t change an adventure already underway.',
+          'Found a model you like? Select it here and choose Save defaults. That’s what I’ll use for new chats. Existing chats keep their own model, so this won’t change an adventure already underway.',
           {
-            target: '#model-choice',
+            target: '.chat-default-fields, #model-choice',
             ready: 'modelReady',
             waiting: 'Save a default model to continue.',
             action: ['models', 'Open Models'],
@@ -106,7 +106,7 @@
         ),
         step(
           'Save an available model',
-          'There’s our model list! Pick one available to your account and select Save model. Advanced values can stay automatic unless you need to change them. Saving doesn’t send a campaign message.',
+          'There’s our model list! Pick one available to your account and choose Add model. Advanced values can stay automatic unless you need to change them. Adding a model doesn’t send a campaign message.',
           {
             target: '#chatgpt-model-choice, #models-overview',
             ready: 'subscriptionModel',
@@ -116,9 +116,9 @@
         ),
         step(
           'Use it for new chats',
-          'One last little choice: open Models, select your saved model, and choose Save default. Now new chats know what to use. Your existing campaigns keep their own model.',
+          'One last little choice: under Default for new chats, select your saved model and choose Save defaults. Now new chats know what to use. Your existing campaigns keep their own model.',
           {
-            target: '#model-choice',
+            target: '.chat-default-fields, #model-choice',
             ready: 'modelReady',
             waiting: 'Choose and save your default model.',
             action: ['models', 'Open Models'],
@@ -163,9 +163,9 @@
         ),
         step(
           'Choose your default',
-          'Nearly there! Select your saved model and choose Save default. When we play, your messages and relevant campaign content go to that service. Existing chats keep their own model.',
+          'Nearly there! Select your saved model and choose Save defaults. When we play, your messages and relevant campaign content go to that service. Existing chats keep their own model.',
           {
-            target: '#model-choice',
+            target: '.chat-default-fields, #model-choice',
             ready: 'modelReady',
             waiting: 'Save a default model to continue.',
             action: ['models', 'Open Models'],
@@ -200,9 +200,9 @@
         ),
         step(
           'Choose your default',
-          'Nearly there! Select your saved model and choose Save default. When we play, your messages and relevant campaign content go to that service. Existing chats keep their own model.',
+          'Nearly there! Select your saved model and choose Save defaults. When we play, your messages and relevant campaign content go to that service. Existing chats keep their own model.',
           {
-            target: '#model-choice',
+            target: '.chat-default-fields, #model-choice',
             ready: 'modelReady',
             waiting: 'Save a default model to continue.',
             action: ['models', 'Open Models'],
@@ -233,7 +233,7 @@
         ),
         step(
           'Start when you’re ready',
-          'This is the exciting bit! Choose Start this campaign when you’re ready, then confirm the model, effort and speed I should use. The prepared state loads locally; my opening response uses your AI service. If that response fails, your campaign is still saved so we can reopen it and recover.',
+          'This is the exciting bit! Choose Start this campaign when you’re ready, then confirm the model, effort and speed I should use. Your copy is set up on this computer first, then I set the opening scene with your AI service. If that fails, your campaign is still saved, so we can reopen it and carry on.',
           {
             target: '#ready-campaign-start',
             event: 'ready-started',
@@ -280,30 +280,31 @@
         ),
         step(
           'Check your character and belongings',
-          'Let’s check what you’ve got. Game panels show the state recorded by your game, including your character and inventory where available. Each Ruleset chooses its panels; narrative play has different controls from D&D.',
+          'Let’s check what you’ve got. Game panels show the state recorded by your game, including your character and inventory where available. Each Ruleset chooses its own panels, so a narrative campaign shows different ones.',
           { target: '#ruleset-panel-host', require: 'campaign' },
         ),
       ],
     },
     combat: {
-      title: 'Use D&D combat controls',
-      summary: 'Learn SRD Lite selection, actions and results.',
+      title: 'Use the combat controls',
+      summary: 'Learn SRD Lite selection, actions and results during a fight.',
       time: '5–8 min',
       route: 'session',
       steps: [
         step(
-          'Learn during an encounter',
-          'Time to learn the D&D controls! Open an SRD Lite campaign, using Sylvia’s bundled D&D Ruleset. We’ll practise in your actual game, so I won’t create an encounter or take an action for you. Other Rulesets can work differently.',
+          'Learn during a fight',
+          'Time to learn the combat controls! They belong to SRD Lite, Sylvia’s bundled Ruleset from the SRD, and they appear when a fight starts. We’ll practise in your actual game, so I won’t start a fight or take an action for you. Other Rulesets can work differently.',
           {
-            ready: 'combatGuide',
-            waiting: 'Open an SRD Lite campaign to follow this lesson.',
+            ready: 'combatActive',
+            waiting: 'Play on: this lesson continues when your next fight starts and the combat map appears.',
             action: ['home', 'Choose a campaign'],
+            actionUnless: 'combatGuide',
           },
         ),
         step(
           'Find the map and your character',
-          'First, find your character. The Party and map panels let you inspect resources and the current turn. Selecting a character or target doesn’t spend an action. We’re just getting our bearings.',
-          { target: '[data-tactical-actor], [data-party-select-actor], #ruleset-panel-host', require: 'combatGuide' },
+          'First, find your character on the combat map. The map and the Party panel show whose turn it is and what each character has left. Selecting a character or target doesn’t spend an action. We’re just getting our bearings.',
+          { target: '[data-tactical-actor], [data-party-select-actor], #ruleset-panel-host', require: 'combatActive' },
         ),
         step(
           'Movement and targets',
@@ -311,7 +312,7 @@
           {
             target: '[data-tactical-action], [data-tactical-target], #ruleset-panel-host',
             click: '[data-tactical-action], [data-tactical-target]',
-            require: 'combatGuide',
+            require: 'combatActive',
           },
         ),
         step(
@@ -320,19 +321,19 @@
           {
             target: '[data-sequence-run], [data-panel-action-id], #ruleset-panel-host',
             event: 'action-committed',
-            require: 'combatGuide',
+            require: 'combatActive',
             waiting: 'Commit an available action yourself, or skip this step.',
           },
         ),
         step(
           'Read the result',
           'Let’s see what happened. The recorded result is what counts, whether it’s a hit, a miss, or a rejected action. Expand the calculation if you’re curious. You don’t need a lucky roll to finish my lesson.',
-          { target: '#chronology .result-card, #chronology', require: 'combatGuide' },
+          { target: '#chronology .result-card, #chronology', require: 'combatActive' },
         ),
         step(
           'Finish your turn',
           'Before you hand the turn over, check your remaining resources. Use the game’s turn control when it’s available. If my response fails after an action is committed, recover the reply; we don’t want to take that action twice.',
-          { target: '.map-end-turn, #ruleset-panel-host', require: 'combatGuide' },
+          { target: '.map-end-turn, #ruleset-panel-host', require: 'combatActive' },
         ),
       ],
     },
@@ -352,33 +353,18 @@
           },
         ),
         step(
-          'Choose a Ruleset',
-          'How shall our game work? Choose a Ruleset, then Continue. SRD Lite provides D&D mechanics. No Ruleset gives us narrative play without D&D assumptions.',
-          { target: '#construction-package', interviewUntil: 'ruleset', require: 'interview' },
-        ),
-        step(
-          'Choose a Campaign Setting',
-          'Now, where are we going? Choose a compatible world. It brings its own saved copy of the rules. Continue when you’ve chosen, or open Builder if you want to make a world of your own.',
-          { target: '#construction-setting', interviewUntil: 'setting', require: 'interview' },
+          'Choose the rules and world',
+          'How shall our game work, and where are we going? SRD Lite, tabletop rules from the SRD for rolls, combat and spells, is chosen for you, with a world that suits it. Change either if you like. No Ruleset gives us narrative play without game mechanics. Continue when you’re happy.',
+          { target: '#construction-package, #construction-setting', interviewUntil: 'setting', require: 'interview' },
         ),
         step(
           'Choose an adventure',
-          'Pick a Campaign Plan using its public premise. Some adventures need a particular protagonist or companions, so check the party requirements. I’ll keep the private GM preparation out of this preview.',
-          { target: '#construction-template', interviewUntil: 'plan', require: 'interview' },
+          'Pick an adventure from its spoiler-free premise, and check what kind of party it needs. Keep the suggested campaign name or give it your own, then Continue. If a world or adventure has questions of its own, I’ll ask them next.',
+          { target: '#construction-template, #construction-name', interviewUntil: 'name', require: 'interview' },
         ),
         step(
-          'Answer the content questions',
-          'A few worlds and adventures have questions of their own. Answer the ones shown. With existing compatible content and no additional requests, we can finish setup without an AI inference.',
-          { target: '#construction-panel', interviewUntil: 'plan_contribution', require: 'interview' },
-        ),
-        step(
-          'Name your campaign',
-          'What shall we call this adventure? Keep the suggestion or give it your own name. Your Draft saves accepted answers, so we can pick this up later.',
-          { target: '#construction-name', interviewUntil: 'name', require: 'interview' },
-        ),
-        step(
-          'Use a starter character',
-          'This is where we meet your character! Preview a compatible starter or choose a saved one. Edit a copy in Builder if you like. A fixed protagonist stays required unless you revise the Plan. Choose any permitted companions, then Continue.',
+          'Choose your character',
+          'This is where we meet your character! Preview a starting character or choose a saved one, and edit a copy in Builder if you like. If the adventure is written around a main character, they stay; choose your companions, then Continue.',
           {
             target: '#starter-character-preview, #rift-archetype, #rift-companions, #no-ruleset-party',
             interviewUntil: 'participants',
@@ -386,15 +372,10 @@
           },
         ),
         step(
-          'Set Boundaries and Preferences',
-          'Tell me what’s off limits, and what you’d enjoy. Boundaries are hard limits; Preferences guide the experience more softly. Enter yours and Continue. Any unresolved Boundary conflict must be settled before we play.',
-          { target: '#construction-boundaries', interviewUntil: 'boundaries_preferences', require: 'interview' },
-        ),
-        step(
-          'Any other requests?',
-          'Anything else you want for this adventure? Add what the earlier questions missed, or choose No additional requests. If Builder interprets a request in a way that changes your intent, review and confirm it first.',
+          'Boundaries, preferences and requests',
+          'Tell me what’s off limits, what you’d enjoy, and anything else you want. Boundaries are hard limits; Preferences guide the experience more softly. Leave No additional requests ticked if that’s everything, then Continue.',
           {
-            target: '#construction-no-requests, #construction-premise',
+            target: '#construction-boundaries, #construction-no-requests',
             interviewUntil: 'specific_requests',
             require: 'interview',
           },
@@ -533,18 +514,7 @@
     ready: ['presenting', 'listening', 'warm-smile', 'sparkle'],
     play: ['welcome', 'reading', 'listening', 'reassuring', 'warm-smile'],
     combat: ['confident', 'reading', 'speaking', 'confident', 'thinking', 'thumbs-up'],
-    customize: [
-      'sparkle',
-      'thinking',
-      'reading',
-      'presenting',
-      'listening',
-      'speaking',
-      'reassuring',
-      'listening',
-      'thinking',
-      'thumbs-up',
-    ],
+    customize: ['sparkle', 'thinking', 'presenting', 'speaking', 'reassuring', 'thumbs-up'],
     builder: ['sparkle', 'listening', 'reading', 'celebrating'],
     layout: ['presenting', 'speaking', 'point', 'presenting', 'warm-smile'],
     manage: ['welcome', 'reassuring', 'reading', 'listening'],
@@ -593,7 +563,13 @@
       signature = '',
       generation = 0;
     const overlay = node('home-tutorial');
-    const context = () => options.context();
+    // The application's projections, plus whether a fight is on screen: the combat lesson waits
+    // for the map rather than pointing at panels that are not there.
+    /** @returns {JsonRecord} */
+    const context = () => {
+      const ctx = options.context();
+      return { ...ctx, combatActive: Boolean(ctx.combatGuide && targetFor('[data-tactical-entity]')) };
+    };
     const persist = () => {
       try {
         storage?.setItem(STORAGE_KEY, JSON.stringify({ welcomeSeen, journey, resumeId, lessons: progress }));
@@ -690,7 +666,8 @@
       node('tutorial-finished').showModal();
       updateOffers();
     }
-    function advance() {
+    /** @param {string[]} [alreadyDone]  earlier steps the player had already done, to name on the next one */
+    function advance(alreadyDone = []) {
       if (!active) return;
       if (active.index === lessons[active.id].steps.length - 1) {
         complete();
@@ -698,6 +675,7 @@
       }
       active.index += 1;
       active.reviewing = false;
+      active.alreadyDone = alreadyDone;
       signature = '';
       saveActive();
       render(true);
@@ -714,7 +692,8 @@
           ? ctx.interview && interviewOrder.indexOf(ctx.interviewStep) > interviewOrder.indexOf(current.interviewUntil)
           : false;
       if (!active.reviewing && satisfied) {
-        advance();
+        // Say which steps were already done instead of jumping the count silently.
+        advance([...(active.alreadyDone || []), current.title]);
         return;
       }
       const admitted = !current.require || ctx[current.require];
@@ -724,10 +703,24 @@
       if (overlay.parentElement !== parent) parent.append(overlay);
       overlay.hidden = false;
       overlay.setAttribute('aria-hidden', 'false');
-      const nextSignature = JSON.stringify([active.id, active.index, admitted, Boolean(target), satisfied]);
+      const actionShown = Boolean(
+        current.action && !routeOpen(current.action[0]) && !(current.actionUnless && ctx[current.actionUnless]),
+      );
+      const nextSignature = JSON.stringify([
+        active.id,
+        active.index,
+        admitted,
+        Boolean(target),
+        satisfied,
+        actionShown,
+      ]);
       if (nextSignature !== signature) {
         signature = nextSignature;
-        node('tutorial-step').textContent = item.title + ' · ' + (active.index + 1) + ' / ' + item.steps.length;
+        // The count never wraps on its own: "3 / 4" stays together.
+        const count = doc.createElement('span');
+        count.className = 'tutorial-step-count';
+        count.textContent = active.index + 1 + ' / ' + item.steps.length;
+        node('tutorial-step').replaceChildren(item.title + ' · ', count);
         node('tutorial-title').textContent = current.title;
         node('tutorial-copy').textContent = current.copy;
         const waits = Boolean(
@@ -737,14 +730,20 @@
           current.change ||
           !admitted,
         );
-        node('tutorial-waiting').textContent = !admitted
-          ? 'Return to the relevant campaign or chat to continue. You can also pause or skip this step.'
-          : current.waiting || (waits ? 'Take your time. Try the highlighted control, or choose Skip step.' : '');
+        const already = active.alreadyDone?.length ? `Already done: ${active.alreadyDone.join('; ')}. ` : '';
+        node('tutorial-waiting').textContent =
+          already +
+          (!admitted
+            ? current.require === 'combatActive'
+              ? 'This step needs a fight on screen. It continues when the combat map appears; you can also pause or skip it.'
+              : 'Return to the relevant campaign or chat to continue. You can also pause or skip this step.'
+            : current.waiting || (waits ? 'Take your time. Try the highlighted control, or choose Skip step.' : ''));
         node('tutorial-next-btn').disabled = waits;
         node('tutorial-next-btn').textContent = active.index === item.steps.length - 1 ? 'Finish' : 'Next';
         node('tutorial-back-btn').disabled = active.index === 0;
         node('tutorial-skip-step-btn').hidden = !waits;
-        node('tutorial-action-btn').hidden = !current.action;
+        // No "Open Models" while Models is already open.
+        node('tutorial-action-btn').hidden = !actionShown;
         node('tutorial-action-btn').textContent = current.action?.[1] || '';
         const routes = node('tutorial-routes');
         routes.replaceChildren();
@@ -760,11 +759,23 @@
       }
       position(target);
     }
-    // Keep the card away from its target where space permits, and within the viewport.
+    // Whether the page a step's button would open is the one already on screen.
+    /** @param {string} route */
+    function routeOpen(route) {
+      const settings = node('settings-overlay');
+      const tab = settings && !settings.hidden ? doc.querySelector('.settings-tab.active')?.dataset.settingsTab : null;
+      if (route === 'models' || route === 'accounts' || route === 'campaign-data') return tab === route;
+      if (route === 'ready') return Boolean(node('ready-campaign-dialog')?.open);
+      return false;
+    }
+    // Where the guide may sit, scored by what it would cover. It must never cover its target, and
+    // it keeps clear of other controls the player may need and of the newest story text; nearer the
+    // target is better. The guide is Sylvia and her card side by side, so both are measured.
     /** @param {any} target */
     function position(target) {
       const guide = node('tutorial-guide'),
         sprite = node('tutorial-sylvia'),
+        card = guide.querySelector('.tutorial-card'),
         light = node('tutorial-spotlight');
       const margin = 14,
         gap = 18,
@@ -780,46 +791,126 @@
           width: rect.width + 10 + 'px',
           height: rect.height + 10 + 'px',
         });
-      guide.dataset.placement = 'center';
-      let box = guide.getBoundingClientRect(),
-        placement = 'center';
+      /** @typedef {{ left: number, top: number, right: number, bottom: number }} Box */
+      // The guide's shape for each layout: its size, and Sylvia's and the card's boxes inside it.
+      /** @type {Record<string, { width: number, height: number, parts: Box[] }>} */
+      const shapes = {};
+      for (const layout of ['center', 'right', 'left']) {
+        guide.dataset.placement = layout;
+        const outer = guide.getBoundingClientRect();
+        const parts = [sprite, card]
+          .filter((part) => part && part.getClientRects().length)
+          .map((part) => {
+            const box = part.getBoundingClientRect();
+            return {
+              left: box.left - outer.left,
+              top: box.top - outer.top,
+              right: box.right - outer.left,
+              bottom: box.bottom - outer.top,
+            };
+          });
+        shapes[layout] = { width: outer.width, height: outer.height, parts };
+      }
+      // What the guide should keep clear of.
+      const modal = overlay.parentElement?.matches?.('dialog[open]') ? overlay.parentElement : null;
+      const scope = modal || doc.body;
+      /** @type {Box[]} */
+      const controls = [...scope.querySelectorAll('button, a[href], input, select, textarea, summary, [role="button"]')]
+        .filter((element) => !overlay.contains(element) && !target?.contains(element) && visible(element))
+        .map((element) => element.getBoundingClientRect())
+        .filter((box) => box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < height);
+      const story = node('chronology');
+      const storyBox = story && visible(story) && !modal ? story.getBoundingClientRect() : null;
+      // The newest story text: the lower half of Story, where replies arrive.
+      const newest = storyBox
+        ? {
+            left: storyBox.left,
+            right: storyBox.right,
+            top: storyBox.top + storyBox.height / 2,
+            bottom: storyBox.bottom,
+          }
+        : null;
+      const overlap = (/** @type {Box} */ a, /** @type {Box} */ b) =>
+        Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+        Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      const clampX = (/** @type {number} */ x, /** @type {number} */ w) =>
+        Math.max(margin, Math.min(x, width - w - margin));
+      const clampY = (/** @type {number} */ y, /** @type {number} */ h) =>
+        Math.max(margin, Math.min(y, height - h - margin));
+      /** @type {{ placement: string, layout: string, left: number, top: number }[]} */
+      const candidates = [];
+      const add = (
+        /** @type {string} */ placement,
+        /** @type {string} */ layout,
+        /** @type {number} */ x,
+        /** @type {number} */ y,
+      ) => {
+        const shape = shapes[layout];
+        candidates.push({ placement, layout, left: clampX(x, shape.width), top: clampY(y, shape.height) });
+      };
       if (rect) {
-        /** @type {Record<string, number>} */
-        const rooms = { right: width - rect.right, left: rect.left, below: height - rect.bottom, above: rect.top };
-        placement =
-          ['right', 'left', 'below', 'above'].find(
-            (side) =>
-              rooms[side] >=
-              (['left', 'right'].includes(side) ? Math.min(420, width - margin * 2) : box.height) + gap + margin,
-          ) || 'center';
+        const r = shapes.right,
+          l = shapes.left,
+          c = shapes.center;
+        for (const y of [rect.top, rect.bottom - r.height, rect.top + rect.height / 2 - r.height / 2]) {
+          add('right', 'right', rect.right + gap, y);
+          add('left', 'left', rect.left - l.width - gap, y);
+        }
+        for (const x of [rect.left, rect.right - c.width, rect.left + rect.width / 2 - c.width / 2]) {
+          add('below', 'left', x, rect.bottom + gap);
+          add('above', 'left', x, rect.top - c.height - gap);
+        }
       }
-      guide.dataset.placement = placement;
-      box = guide.getBoundingClientRect();
-      let left = (width - box.width) / 2,
-        top = height - box.height - margin;
-      if (placement === 'right') {
-        left = rect.right + gap;
-        top = rect.top;
+      // Corners of the window, and of Story when it is on screen (its older text, away from the newest).
+      for (const layout of ['center', 'left']) {
+        const shape = shapes[layout];
+        add('corner', layout, width - shape.width - margin, height - shape.height - margin);
+        add('corner', layout, margin, height - shape.height - margin);
+        add('corner', layout, width - shape.width - margin, margin);
+        if (storyBox) {
+          add('corner', layout, storyBox.right - shape.width - margin, storyBox.top + margin);
+          add('corner', layout, storyBox.left + margin, storyBox.top + margin);
+        }
       }
-      if (placement === 'left') {
-        left = rect.left - box.width - gap;
-        top = rect.top;
+      if (!rect) add('center', 'center', (width - shapes.center.width) / 2, height - shapes.center.height - margin);
+      const middle = rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
+      let best = candidates[0],
+        bestScore = Infinity;
+      for (const candidate of candidates) {
+        const parts = shapes[candidate.layout].parts.map((part) => ({
+          left: candidate.left + part.left,
+          top: candidate.top + part.top,
+          right: candidate.left + part.right,
+          bottom: candidate.top + part.bottom,
+        }));
+        let score = 0;
+        for (const part of parts) {
+          if (rect) score += overlap(part, rect) * 100;
+          for (const control of controls) if (overlap(part, control) > 0) score += 20000;
+          if (newest) score += overlap(part, newest);
+        }
+        if (middle) {
+          const shape = shapes[candidate.layout];
+          score +=
+            Math.hypot(candidate.left + shape.width / 2 - middle.x, candidate.top + shape.height / 2 - middle.y) * 20;
+        } else if (candidate.placement === 'center') score -= 1;
+        if (score < bestScore) {
+          best = candidate;
+          bestScore = score;
+        }
       }
-      if (placement === 'below') {
-        left = rect.left;
-        top = rect.bottom + gap;
-      }
-      if (placement === 'above') {
-        left = rect.left;
-        top = rect.top - box.height - gap;
-      }
-      guide.style.left = Math.max(margin, Math.min(left, width - box.width - margin)) + 'px';
-      guide.style.top = Math.max(margin, Math.min(top, height - box.height - margin)) + 'px';
+      guide.dataset.placement = best.layout;
+      guide.style.left = best.left + 'px';
+      guide.style.top = best.top + 'px';
       const shown = /** @type {ActiveLesson} */ (active);
       let expression = expressions[shown.id][shown.index];
       if (expression === 'point')
         expression =
-          placement === 'right' ? 'point-left-full' : placement === 'left' ? 'point-right-full' : 'presenting';
+          best.placement === 'right'
+            ? 'point-left-full'
+            : best.placement === 'left'
+              ? 'point-right-full'
+              : 'presenting';
       sprite.src = 'assets/tutorial/sylvia-' + expression + '.png';
     }
     function schedule() {
@@ -920,7 +1011,7 @@
     node('tutorial-next-btn').addEventListener('click', () => {
       if (!node('tutorial-next-btn').disabled) advance();
     });
-    node('tutorial-skip-step-btn').addEventListener('click', advance);
+    node('tutorial-skip-step-btn').addEventListener('click', () => advance());
     node('tutorial-back-btn').addEventListener('click', () => {
       if (!active || !active.index) return;
       active.index -= 1;

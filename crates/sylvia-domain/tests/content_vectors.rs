@@ -128,28 +128,28 @@ fn catalogue_matches_python_bytes() {
         (
             "package_runtime",
             "3348c2ab6e860580488206383ccd4c1306df23dd4b9e614969ed4ab0cfa0c5d7",
-            "VD11: a runtime may declare action_guarantees (#291); VD13: the play_effect step (#917)",
+            "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917)",
         ),
         (
             "package_archive",
-            "33a00644e7264962b6720543f92e6d92ab865b4cb4f48d5606e064e83eae96f9",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+            "44f2006e037fe53ac2a836383377d53bdee0b2da2eaf896bbed0cabab970464f",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message",
         ),
         (
             "package_draft_record",
-            "c1d76d5e22c3048a0bdf3a1bb4a46e4c2db84905e7debae34f9088087a2cc411",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+            "b4bc3f1030009f3eddd70d66bc6555799b048e2dfe4e27fffe68049d58e7d6e9",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message",
         ),
         (
             "panel_declaration",
-            "3da24deba71f688a05bc4729aca31aaae339f803977fca2467bf2af2425e195e",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+            "7ab5df3fd1e7159734b60ac04bad1bf0b0d44e79ab765564530f4aa66402475a",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message",
         ),
         (
             "ruleset_source",
-            "ce9cda95b69340c6d1b4109da15389e57c3183ecb809b992f96b2c79ca6a2882",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607); VD13: the play_effect step (#917); \
-             VD14: the effects section (#917)",
+            "24487db8b5e4284dc4cc71e15ba7db5dd44060b500fb08c56bee781c0fb41c08",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
+             VD16: the play_effect step (#917); VD17: the effects section (#917)",
         ),
     ];
     for (name, expected) in hashes {

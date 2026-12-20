@@ -146,6 +146,15 @@ impl DmEvents<'_> {
                     .map_err(failure)?;
                 Ok(())
             }
+            ProviderEvent::Present => {
+                // The owner gives the session its references, words first, before it moves the
+                // presentation point, so the story is never behind the panels.
+                owner
+                    .present_narration(&active.campaign_id, &active.attempt_id, &request.session_id)
+                    .await
+                    .map_err(owner_failure)?;
+                Ok(())
+            }
             ProviderEvent::ProseComplete => Err(failure(type_error("Unknown provider event"))),
         }
     }
@@ -196,6 +205,11 @@ impl SessionEvents for DmEvents<'_> {
             }
         })
     }
+
+    /// A DM response is shown as it is played.
+    fn shows_beats(&self) -> bool {
+        true
+    }
 }
 
 impl CampaignSessionLoop {
@@ -205,13 +219,7 @@ impl CampaignSessionLoop {
         request: SessionRunRequest,
         provider: Arc<dyn SessionProvider>,
     ) -> Result<SessionRunResult, SessionFailure> {
-        {
-            let mut state = self.state();
-            if state.active.contains_key(&request.session_id) || state.pending.contains(&request.session_id) {
-                return Err(failure(rejected("Agent session already has active provider work")));
-            }
-            state.pending.insert(request.session_id.clone());
-        }
+        self.reserve_session(&request.session_id).await?;
         let _reservation = Reservation { state: &self.state, session_id: request.session_id.clone() };
         let held = self.owner.agent_session_work(&request.session_id).await.map_err(owner_failure)?;
         let context = held.context.clone();
@@ -241,6 +249,20 @@ impl CampaignSessionLoop {
                 .map_err(owner_failure)?;
             request.ooc_text = Some(text);
         }
+        if let Some(choice) = request.level_up_choice.clone() {
+            let redirecting = request.redirect_interruption_id.as_deref().is_some_and(|id| !id.is_empty());
+            if request.input_kind != SessionInputKind::User
+                || redirecting
+                || request.campaign_ending_choice.is_some()
+            {
+                return Err(failure(rejected("Level-up choices require ordinary idle player input")));
+            }
+            let text = owner
+                .level_up_choice_text(&request.session_id, &request.message_id, &choice)
+                .await
+                .map_err(owner_failure)?;
+            request.ooc_text = Some(text);
+        }
         let terminal = context.messages.iter().any(|message| {
             content_is(message, "attempt_id", &request.attempt_id)
                 && ((content_is(message, "kind", "gm_turn_activity")
@@ -254,8 +276,8 @@ impl CampaignSessionLoop {
                     .with_error_type("IdempotencyConflict");
             return Err(failure(error));
         }
-        let snapshot = owner.snapshot(&campaign_id).await.map_err(failure)?;
-        let initial_high_water = snapshot.events.last().map_or(0, |event| event.sequence);
+        let initial_high_water =
+            owner.campaign_head(&campaign_id).await.map_err(failure)?.last_event_sequence;
         let application_event = matches!(
             request.input_kind,
             SessionInputKind::CampaignStart | SessionInputKind::PlayerActionResponse
@@ -263,6 +285,9 @@ impl CampaignSessionLoop {
         let ooc_given = request.ooc_text.as_deref().is_some_and(|text| !text.is_empty());
         if application_event && (!request.user_text.is_empty() || ooc_given) {
             return Err(failure(rejected("Application response requests do not contain player speech")));
+        }
+        if request.starting_level_choice.is_some() && request.input_kind != SessionInputKind::CampaignStart {
+            return Err(failure(rejected("Starting level choices belong to the campaign start")));
         }
         if request.input_kind == SessionInputKind::PlayerActionResponse {
             let Some(action_id) = request.player_action_id.clone().filter(|id| !id.is_empty()) else {
@@ -339,6 +364,8 @@ impl CampaignSessionLoop {
             Arc::new(ProviderControl::new()),
         );
         provider_input.basis_message_id = Some(request.message_id.clone());
+        // Leaving a failed turn behind the message also ends a GM-controlled actor's turn there.
+        provider_input.leave_gm_actor_turn = redirection.is_some() && request.discard_interruption;
         let last_action_id = redirection.as_ref().and_then(|redirected| redirected.last_action_id.clone());
         if let Some(action_id) = &last_action_id {
             provider_input.recovery_kind = Some("post_mechanics_narration".into());
@@ -456,6 +483,10 @@ impl CampaignSessionLoop {
                 content.insert("player_action_ids".into(), Json::Array(ids));
                 content.insert("automatic_response".into(), json!(request.automatic_response));
             }
+            if let Some(starting) = &request.starting_level_choice {
+                content.insert("level_up_choice".into(), starting.choice.clone());
+                content.insert("starting_level_text".into(), json!(starting.text));
+            }
         } else {
             content.insert("text".into(), json!(request.user_text));
             if let Some(ooc) = &request.ooc_text {
@@ -463,6 +494,9 @@ impl CampaignSessionLoop {
             }
             if let Some(choice) = &request.campaign_ending_choice {
                 content.insert("campaign_ending_choice".into(), Json::Object(choice.clone()));
+            }
+            if let Some(choice) = &request.level_up_choice {
+                content.insert("level_up_choice".into(), Json::Object(choice.clone()));
             }
         }
         for (key, value) in [

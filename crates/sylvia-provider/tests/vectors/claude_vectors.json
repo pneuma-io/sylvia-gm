@@ -453,9 +453,6 @@
         "type": "integer"
        }
       }
-     },
-     "_meta": {
-      "anthropic/alwaysLoad": true
      }
     },
     {
@@ -463,9 +460,6 @@
      "description": "Look.",
      "inputSchema": {
       "type": "object"
-     },
-     "_meta": {
-      "anthropic/alwaysLoad": true
      }
     },
     {
@@ -473,9 +467,6 @@
      "description": "Later.",
      "inputSchema": {
       "type": "object"
-     },
-     "_meta": {
-      "anthropic/alwaysLoad": false
      }
     }
    ]
@@ -1009,19 +1000,6 @@
        },
        "rendered": "Env.",
        "renderedRole": "user"
-      },
-      {
-       "type": "assistant",
-       "message": {
-        "role": "assistant",
-        "content": [
-         {
-          "type": "tool_use",
-          "id": "ts",
-          "name": "ToolSearch"
-         }
-        ]
-       }
       }
      ]
     }
@@ -2004,62 +1982,6 @@
     "InvalidResponseError",
     "Claude cannot represent this Sylvia input."
    ]
-  }
- ],
- "tool_search": [
-  {
-   "tools": [],
-   "search": false
-  },
-  {
-   "tools": [
-    {
-     "name": "a"
-    }
-   ],
-   "search": false
-  },
-  {
-   "tools": [
-    {
-     "name": "a",
-     "_meta": {
-      "anthropic/alwaysLoad": true
-     }
-    }
-   ],
-   "search": false
-  },
-  {
-   "tools": [
-    {
-     "name": "a",
-     "_meta": {
-      "anthropic/alwaysLoad": false
-     }
-    }
-   ],
-   "search": true
-  },
-  {
-   "tools": [
-    {
-     "name": "a",
-     "_meta": "x"
-    }
-   ],
-   "search": false
-  },
-  {
-   "tools": [
-    {
-     "name": "a",
-     "_meta": {
-      "anthropic/alwaysLoad": 0
-     }
-    }
-   ],
-   "search": false
   }
  ],
  "failures": [

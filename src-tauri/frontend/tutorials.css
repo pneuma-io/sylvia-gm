@@ -34,6 +34,9 @@
   color: #c1b8ff;
   letter-spacing: 0.04em;
 }
+.tutorial-step-count {
+  white-space: nowrap;
+}
 .tutorial-card #tutorial-waiting {
   font-size: 0.76rem;
   color: #e5dbff;

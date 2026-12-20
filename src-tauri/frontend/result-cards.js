@@ -39,6 +39,92 @@
    * @property {string} [testDetails]
    */
 
+  // A character's checks and saves, by what they check: a draft or file, or a character profile.
+  const CHARACTER_CHECKS = [
+    [
+      'check_participant_draft',
+      'check_participant_draft_file',
+      'publish_participant_artifact',
+      'publish_participant_artifact_file',
+    ],
+    ['check_character_profile_draft', 'publish_character_profile'],
+  ];
+  /**
+   * Whether a saved character check refused the draft (-1), passed it (1), or neither (0), and
+   * which kind of check it was.
+   * @param {ToolContent | null | undefined} content
+   * @returns {{ kind: number, outcome: number }}
+   */
+  function characterCheckOutcome(content) {
+    const toolName = String((content && content.tool_name) || '');
+    const kind = CHARACTER_CHECKS.findIndex((tools) => tools.includes(toolName));
+    const result = content && content.result && typeof content.result === 'object' ? content.result : content || {};
+    if (kind < 0) return { kind, outcome: 0 };
+    const status = String(result.status || (content && content.status) || '');
+    const failed = ['failed', 'error'].includes(status);
+    if (status === 'rejected' || (!failed && result.success === false)) return { kind, outcome: -1 };
+    const passed =
+      kind === 0 ? ['valid_draft', 'published'].includes(status) : result.valid === true || result.published === true;
+    return { kind, outcome: passed ? 1 : 0 };
+  }
+  /**
+   * The character draft a check names: the character's name (inside an inline draft, or as the
+   * owner reads it from a checked file) and the draft's file in the Builder workspace.
+   * @param {ToolContent | null | undefined} content
+   * @returns {{ name: string, path: string }}
+   */
+  function checkedDraft(content) {
+    let args = content && content.arguments;
+    if (typeof args === 'string') {
+      try {
+        args = JSON.parse(args);
+      } catch {
+        args = null;
+      }
+    }
+    const result = content && content.result && typeof content.result === 'object' ? content.result : {};
+    const first = (/** @type {unknown[]} */ values) =>
+      String(values.find((value) => typeof value === 'string' && value.trim()) || '').trim();
+    const participant = args && args.participant && typeof args.participant === 'object' ? args.participant : {};
+    return {
+      name: first([participant.name, result.character_name]).toLowerCase(),
+      path: first([args && args.path, result.draft_path])
+        .replace(/\\/g, '/')
+        .replace(/^(\.\/)+/, ''),
+    };
+  }
+  /**
+   * The places of refused character checks that a later check of the same kind passed for the same
+   * draft: the Builder has fixed what they asked for, so the chat hides them. A Builder chat makes
+   * several characters, so the draft is matched by its character's name when both checks name one,
+   * by its file otherwise; a refusal that names neither stays.
+   * @param {Array<ToolContent | null | undefined>} contents
+   * @returns {Set<number>}
+   */
+  function supersededCheckFailures(contents) {
+    /** @type {Set<number>} */
+    const superseded = new Set();
+    /** @type {Array<{ index: number, kind: number, name: string, path: string }>} */
+    let open = [];
+    const same = (/** @type {{ name: string, path: string }} */ a, /** @type {{ name: string, path: string }} */ b) =>
+      a.name && b.name ? a.name === b.name : Boolean(a.path && b.path && a.path === b.path);
+    contents.forEach((content, index) => {
+      const { kind, outcome } = characterCheckOutcome(content);
+      if (!outcome) return;
+      const draft = checkedDraft(content);
+      if (outcome < 0) {
+        if (draft.name || draft.path) open.push({ index, kind, ...draft });
+        return;
+      }
+      open = open.filter((refusal) => {
+        const fixed = refusal.kind === kind && same(refusal, draft);
+        if (fixed) superseded.add(refusal.index);
+        return !fixed;
+      });
+    });
+    return superseded;
+  }
+
   /**
    * @param {ToolContent | null | undefined} content
    * @returns {ResultPresentation | null}
@@ -231,7 +317,7 @@
         return {
           title: 'Character draft checked',
           summary: 'Draft is valid for the selected Ruleset',
-          detail: 'The computed starting values are ready for publication.',
+          detail: 'Its starting numbers are worked out, and it is ready to save.',
         };
       if (
         ['publish_participant_artifact', 'publish_participant_artifact_file'].includes(toolName) &&
@@ -469,28 +555,13 @@
    * @param {string} key  the card's chronology attributes
    */
   function toolResultMarkup(content, key) {
-    if (content?.kind === 'working_context_checkpoint') {
-      return applicationResultMarkup(
-        {
-          title: 'Context compacted',
-          summary: 'The saved conversation is kept.',
-          detail: 'Sylvia will continue with a shorter working context.',
-        },
-        key,
-      );
-    }
-    if (content?.kind === 'context_compaction_requested') return '';
-    if (content?.kind === 'context_compaction_terminal') {
-      return content.status === 'completed'
-        ? ''
-        : applicationResultMarkup(
-            {
-              title: 'Compaction interrupted',
-              summary: 'Saved conversation and the previous continuation note were kept.',
-            },
-            key,
-          );
-    }
+    // Context upkeep is Sylvia's housekeeping, not part of the story: nothing to show.
+    if (
+      content?.kind === 'working_context_checkpoint' ||
+      content?.kind === 'context_compaction_requested' ||
+      content?.kind === 'context_compaction_terminal'
+    )
+      return '';
     const savedCard = content && content.result && content.result.result_card;
     const cardMarkup = rulesetCardMarkup(
       savedCard,
@@ -511,6 +582,67 @@
     if (savedCard !== undefined && savedCard !== null)
       return applicationResultMarkup({ feedback: true, summary: 'The saved Ruleset result cannot be displayed.' }, key);
     return '';
+  }
+  /**
+   * A saved record card that can share one card with its neighbours: the same kind of record about
+   * a named creature, with no roll and no buttons. Returns what must match, and whom it is about.
+   * @param {ToolContent | null | undefined} content
+   * @returns {{ kind: string, name: string } | null}
+   */
+  function resultCardGroupMember(content) {
+    const card = content?.result?.result_card;
+    if (!resultCardValid(card) || card.equation || card.equations || card.actions.length) return null;
+    if (['rejected', 'failed', 'error', 'pending'].includes(String(content?.status || ''))) return null;
+    const subject = card.summary.find(
+      (/** @type {JsonRecord} */ row) =>
+        typeof row.label === 'string' && SUBJECT_LABEL.test(row.label.trim()) && typeof row.value === 'string',
+    );
+    if (!subject || card.summary.some((/** @type {JsonRecord} */ row) => row.equation)) return null;
+    return {
+      kind: JSON.stringify([
+        card.title ?? null,
+        card.subtitle ?? null,
+        card.footprint || 'compact',
+        card.details_label ?? null,
+        subject.label.trim(),
+      ]),
+      name: subject.value,
+    };
+  }
+  /**
+   * One card for a run of same-kind records about different creatures (a party's rest): what they
+   * share shows once, and each creature gets a line with what differs for it.
+   * @param {ToolContent[]} contents  members that resultCardGroupMember accepted, all of one kind
+   * @param {string} key
+   */
+  function groupedResultCardMarkup(contents, key) {
+    const cards = contents.map((content) => content.result.result_card);
+    const first = cards[0];
+    const isSubject = (/** @type {JsonRecord} */ row) =>
+      typeof row.label === 'string' && SUBJECT_LABEL.test(row.label.trim()) && typeof row.value === 'string';
+    const same = (/** @type {unknown} */ a, /** @type {unknown} */ b) => JSON.stringify(a) === JSON.stringify(b);
+    // Rows match by label: a row one member leaves out (a zero it omits) is that member's own.
+    const valueOf = (/** @type {JsonRecord} */ card, /** @type {unknown} */ label) =>
+      card.summary.find((/** @type {JsonRecord} */ row) => row.label === label);
+    const shared = new Set(
+      first.summary
+        .filter(
+          (/** @type {JsonRecord} */ row) =>
+            !isSubject(row) &&
+            cards.every((card) => {
+              const match = valueOf(card, row.label);
+              return Boolean(match) && same(match.value, row.value) && same(match.unit, row.unit);
+            }),
+        )
+        .map((/** @type {JsonRecord} */ row) => row.label),
+    );
+    const members = cards.map((card) => ({
+      name: card.summary.find(isSubject).value,
+      rows: card.summary.filter((/** @type {JsonRecord} */ row) => !isSubject(row) && !shared.has(row.label)),
+      details: card.details,
+    }));
+    const summary = first.summary.filter((/** @type {JsonRecord} */ row) => shared.has(row.label));
+    return rulesetCardMarkup({ ...first, summary, details: [], members }, key);
   }
   /**
    * @param {ResultPresentation | null} presentation
@@ -621,10 +753,11 @@
       return null;
     return typeof label === 'string' && label.trim() && label.length <= 80 ? label : null;
   }
-  /** @param {JsonRecord | null | undefined} equation */
-  function resultEquationMarkup(equation) {
-    if (!equation) return '';
-    const { die_sides: sides, roll, modifier, total } = equation;
+  /**
+   * @param {number} sides
+   * @param {unknown} face
+   */
+  function resultDieMarkup(sides, face) {
     /** @type {Record<number, string>} */
     const shapes = {
       4: '<polygon points="24,3 45,43 3,43"/>',
@@ -636,16 +769,22 @@
         '<polygon points="24,2 44,12 44,35 24,46 4,35 4,12"/>' +
         '<path class="result-die-facets" d="M24 2L24 9L4 12L8 35L24 46L40 35L44 12L24 9L8 35L40 35L24 9M4 35L8 35M40 35L44 35"/>',
     };
-    const signed = modifier >= 0 ? `+${modifier}` : String(modifier);
-    const die = (/** @type {unknown} */ face) => {
-      const label = `D${sides} roll: ${face}`;
-      return (
-        `<svg class="result-die" viewBox="0 0 48 48" role="img" aria-label="${escapeHtml(label)}">` +
-        `<title>${escapeHtml(label)}</title><g class="result-die-shape">` +
-        `${shapes[sides] || '<circle cx="24" cy="24" r="21"/>'}</g>` +
-        `<text x="24" y="30">${escapeHtml(String(face))}</text></svg>`
-      );
-    };
+    const label = `D${sides} roll: ${face}`;
+    return (
+      `<svg class="result-die" viewBox="0 0 48 48" role="img" aria-label="${escapeHtml(label)}">` +
+      `<title>${escapeHtml(label)}</title><g class="result-die-shape">` +
+      `${shapes[sides] || '<circle cx="24" cy="24" r="21"/>'}</g>` +
+      `<text x="24" y="30">${escapeHtml(String(face))}</text></svg>`
+    );
+  }
+  /**
+   * @param {JsonRecord | null | undefined} equation
+   * @param {string} [versusMarkup]  what the total was rolled against, after it
+   */
+  function resultEquationMarkup(equation, versusMarkup = '') {
+    if (!equation) return '';
+    const { die_sides: sides, roll, modifier, total } = equation;
+    const die = (/** @type {unknown} */ face) => resultDieMarkup(sides, face);
     const pool = Array.isArray(equation.rolls);
     const dice = pool ? `<div class="result-dice-pool">${equation.rolls.map(die).join('')}</div>` : die(roll);
     const rollLabel = pool ? `${equation.rolls.length}d${sides} · Rolled ${roll}` : `D${sides} roll`;
@@ -653,9 +792,10 @@
       `<div class="result-equation"><div class="result-roll">` +
       `${dice}<div class="result-equation-label">${escapeHtml(rollLabel)}</div></div>` +
       `<div class="result-equation-math">` +
-      `<div class="result-modifier">${escapeHtml(signed)}<div class="result-equation-label">Modifiers</div></div>` +
+      `<div class="result-modifier">${escapeHtml(signedNumber(modifier))}<div class="result-equation-label">Modifiers</div></div>` +
       `<div class="result-equals" aria-hidden="true">=</div>` +
-      `<div class="result-total">${escapeHtml(String(total))}<div class="result-equation-label">Total</div></div></div></div>`
+      `<div class="result-total">${escapeHtml(String(total))}<div class="result-equation-label">Total</div></div>` +
+      `${versusMarkup}</div></div>`
     );
   }
   /**
@@ -675,66 +815,8 @@
     actionReasons = null,
     extraMarkup = '',
   ) {
-    const scalar = (/** @type {unknown} */ value) =>
-      value === null ||
-      typeof value === 'string' ||
-      typeof value === 'boolean' ||
-      (typeof value === 'number' && Number.isFinite(value));
-    const equationValid = (/** @type {JsonRecord | null | undefined} */ equation) =>
-      equation &&
-      Number.isInteger(equation.die_sides) &&
-      equation.die_sides >= 2 &&
-      equation.die_sides <= 1000 &&
-      ['roll', 'modifier', 'total'].every(
-        (field) => typeof equation[field] === 'number' && Number.isFinite(equation[field]),
-      ) &&
-      (equation.rolls === undefined ||
-        (Array.isArray(equation.rolls) &&
-          equation.rolls.length >= 1 &&
-          equation.rolls.length <= 64 &&
-          equation.rolls.every(
-            (/** @type {number} */ face) => Number.isInteger(face) && face >= 1 && face <= equation.die_sides,
-          )));
-    const rowsValid = (/** @type {unknown} */ rows) =>
-      Array.isArray(rows) &&
-      rows.every(
-        (row) =>
-          row &&
-          typeof row === 'object' &&
-          Object.hasOwn(row, 'value') &&
-          (row.label === undefined || typeof row.label === 'string') &&
-          typeof row.emphasis === 'boolean' &&
-          (row.equation === undefined || equationValid(row.equation)) &&
-          (scalar(row.value) || (Array.isArray(row.value) && row.value.every(scalar))),
-      );
-    if (
-      !card ||
-      card.version !== 1 ||
-      (card.title !== undefined && typeof card.title !== 'string') ||
-      (card.footprint !== undefined && !['inline', 'compact'].includes(card.footprint)) ||
-      (card.details_label !== undefined && typeof card.details_label !== 'string') ||
-      (card.subtitle !== undefined && typeof card.subtitle !== 'string') ||
-      (card.equation !== undefined && !equationValid(card.equation)) ||
-      (card.equations !== undefined &&
-        (!rowsValid(card.equations) ||
-          card.equations.length > 16 ||
-          card.equations.some((/** @type {ToolContent} */ row) => !row.equation))) ||
-      !rowsValid(card.summary) ||
-      !rowsValid(card.details) ||
-      !Array.isArray(card.actions) ||
-      !card.actions.every(
-        (action) =>
-          action &&
-          typeof action.label === 'string' &&
-          typeof action.tool === 'string' &&
-          action.parameters &&
-          typeof action.parameters === 'object' &&
-          !Array.isArray(action.parameters),
-      )
-    )
-      return null;
-    const valueText = (/** @type {unknown} */ value) =>
-      value === null ? '—' : String(typeof value === 'number' ? presentNumber(value) : value);
+    if (!resultCardValid(card)) return null;
+    const valueText = cardValueText;
     const equationRowKey = (/** @type {JsonRecord} */ row) =>
       JSON.stringify([
         row.label,
@@ -759,8 +841,8 @@
     ) =>
       rows
         .map((row) => {
-          const value = Array.isArray(row.value) ? row.value.map(valueText).join(', ') : valueText(row.value);
-          const label = row.label === 'Actor' ? 'Character' : row.label;
+          const { label } = cardLabelUnit(row.label === 'Actor' ? 'Character' : row.label);
+          const value = cardRowValueText(row);
           const valueIncludesLabel =
             label &&
             typeof row.value === 'string' &&
@@ -805,7 +887,7 @@
     const actions = card.actions.length
       ? `<div class="result-actions">` +
         card.actions
-          .map((action, index) => {
+          .map((/** @type {JsonRecord} */ action, /** @type {number} */ index) => {
             const available =
               authoritativeActions &&
               actionAvailability[index] === true &&
@@ -829,14 +911,287 @@
           .join('') +
         `</div>`
       : '';
-    return (
-      `<div class="story-card result-card result-card-${card.footprint || 'compact'}"${key}>` +
-      `<div class="result-card-top"><div>` +
+    // The card's look comes from its own structure, never its title, so every Ruleset's cards share
+    // it. Who acted and against whom, the outcome, what the roll was against and the
+    // emphasised numbers are drawn apart from the other facts.
+    const rows = [...card.summary];
+    const take = (/** @type {(row: JsonRecord) => boolean} */ test) => {
+      const index = rows.findIndex((row) => !row.equation && test(row));
+      return index < 0 ? null : rows.splice(index, 1)[0];
+    };
+    const named = (/** @type {JsonRecord} */ row, /** @type {RegExp} */ pattern) =>
+      typeof row.label === 'string' && pattern.test(row.label.trim());
+    const subject = take((row) => named(row, SUBJECT_LABEL) && typeof row.value === 'string');
+    const target = take((row) => named(row, /^target$/i) && typeof row.value === 'string');
+    const outcome = take((row) => row.emphasis && named(row, /^(outcome|result)$/i));
+    const versusRow = (/** @type {JsonRecord} */ row) =>
+      named(row, /^((target )?ac|armou?r class|dc)$/i) && typeof row.value === 'number';
+    // A card whose one d20 sits on a summary row, beside what it was rolled against, shows that
+    // roll as its own: a begun attack completed later.
+    const rolledRows = rows.filter((row) => row.equation);
+    const rowRoll =
+      !card.equation &&
+      card.footprint !== 'inline' &&
+      rolledRows.length === 1 &&
+      rolledRows[0].equation.die_sides === 20 &&
+      rows.some(versusRow)
+        ? rows.splice(rows.indexOf(rolledRows[0]), 1)[0]
+        : null;
+    const mainEquation = card.equation || (rowRoll && rowRoll.equation);
+    const versus = mainEquation ? take(versusRow) : null;
+    const stats = rows.filter((row) => row.emphasis && !row.equation && typeof row.value === 'number');
+    const facts = rows.filter((row) => !stats.includes(row));
+    const outcomeText = outcome ? valueText(outcome.value).toLowerCase() : '';
+    const tone = /critical/.test(outcomeText)
+      ? 'critical'
+      : /^(hit|success|succeeded|passed)/.test(outcomeText)
+        ? 'up'
+        : /^(miss|fail)/.test(outcomeText)
+          ? 'down'
+          : 'neutral';
+    const hidden = (/** @type {string} */ text) =>
+      `<span class="result-card-label visually-hidden">${escapeHtml(text)}</span>`;
+    const outcomeMarkup = outcome
+      ? `<span class="result-card-outcome">${hidden('Outcome')}` +
+        `<span class="result-card-value">${escapeHtml(valueText(outcome.value))}</span></span>`
+      : '';
+    const name = (/** @type {JsonRecord} */ row, /** @type {string} */ label) =>
+      `${hidden(label)}<span class="result-card-value result-card-name">${escapeHtml(valueText(row.value))}</span>`;
+    const subjectMarkup =
+      subject || target
+        ? `<div class="result-card-subject">` +
+          (subject ? name(subject, 'Character') : '') +
+          (subject && target ? '<span class="result-card-arrow" aria-hidden="true">→</span>' : '') +
+          (target ? name(target, 'Target') : '') +
+          `</div>`
+        : '';
+    const titleMarkup =
       (card.title ? `<div class="story-header">${escapeHtml(card.title)}</div>` : '') +
-      (card.subtitle ? `<div class="result-card-subtitle">${escapeHtml(card.subtitle)}</div>` : '') +
-      `</div>${resultEquationMarkup(card.equation)}</div>` +
-      `${rowsMarkup(card.summary)}${rowsMarkup(card.equations || [])}${details}${actions}${extraMarkup}</div>`
+      (card.subtitle ? `<div class="result-card-subtitle">${escapeHtml(card.subtitle)}</div>` : '');
+    const root = (/** @type {string} */ layout, /** @type {string} */ body, /** @type {string} */ extra = '') =>
+      `<div class="story-card result-card result-card-${card.footprint || 'compact'}" ` +
+      `data-card-layout="${layout}" data-card-tone="${tone}"${extra}${key}>${body}</div>`;
+    const tail = `${details}${actions}${extraMarkup}`;
+
+    // A ranking, one total for each named creature with its roll: a turn order.
+    const ranked =
+      !card.equation &&
+      card.summary.length >= 2 &&
+      card.summary.every(
+        (/** @type {JsonRecord} */ row) =>
+          typeof row.value === 'number' &&
+          typeof row.label === 'string' &&
+          (card.equations || []).some((/** @type {JsonRecord} */ item) => item.label === row.label),
+      );
+    if (ranked) {
+      const ranks = card.summary
+        .map((/** @type {JsonRecord} */ row, /** @type {number} */ index) => {
+          const equation = card.equations.find((/** @type {JsonRecord} */ item) => item.label === row.label).equation;
+          return (
+            `<li><span class="result-card-rank">${index + 1}</span>` +
+            `<span class="result-card-label">${escapeHtml(row.label)}</span>` +
+            `<span class="result-card-rank-roll">${resultDieMarkup(equation.die_sides, equation.roll)}` +
+            `${escapeHtml(signedNumber(equation.modifier))}</span>` +
+            `<span class="result-card-value">${escapeHtml(valueText(row.value))}</span></li>`
+          );
+        })
+        .join('');
+      return root(
+        'order',
+        `<div class="result-card-band"><span class="result-card-rule"></span><div>${titleMarkup}</div>` +
+          `<span class="result-card-rule"></span></div><ol class="result-card-ranks">${ranks}</ol>${tail}`,
+      );
+    }
+    // Several creatures with the same kind of record in a row: one card, a line for each.
+    if (Array.isArray(card.members) && card.members.length >= 2) {
+      const members = card.members
+        .map(
+          (/** @type {JsonRecord} */ member) =>
+            `<li>${hidden('Character')}<span class="result-card-value result-card-name">${escapeHtml(valueText(member.name))}</span>` +
+            (member.rows.length ? `<div class="result-card-member-facts">${rowsMarkup(member.rows)}</div>` : '') +
+            '</li>',
+        )
+        .join('');
+      const memberDetails = card.members
+        .filter((/** @type {JsonRecord} */ member) => member.details.length)
+        .map(
+          (/** @type {JsonRecord} */ member) =>
+            `<div class="result-card-member-details"><div class="result-card-name">${escapeHtml(valueText(member.name))}</div>` +
+            `${rowsMarkup(member.details)}</div>`,
+        )
+        .join('');
+      return root(
+        'group',
+        `<div class="result-card-top"><div class="result-card-titles">${titleMarkup}</div>${outcomeMarkup}</div>` +
+          (facts.length || stats.length
+            ? `<div class="result-card-facts">${rowsMarkup([...stats, ...facts])}</div>`
+            : '') +
+          `<ul class="result-card-members">${members}</ul>` +
+          (memberDetails
+            ? `<details class="result-card-details"><summary>${escapeHtml(card.details_label || 'Details')}</summary>` +
+              `${memberDetails}</details>`
+            : '') +
+          `${actions}${extraMarkup}`,
+      );
+    }
+    // An inline card about no one: something that happened to the scene itself.
+    if (card.footprint === 'inline' && !subject && !target) {
+      return root(
+        'scene',
+        `<div class="result-card-band"><span class="result-card-rule"></span><div>${titleMarkup}` +
+          `${outcomeMarkup}${rowsMarkup([...stats, ...facts])}</div><span class="result-card-rule"></span></div>${tail}`,
+        ' role="note"',
+      );
+    }
+    // An inline card about a creature: one line, with longer text under it.
+    if (card.footprint === 'inline') {
+      const long = (/** @type {JsonRecord} */ row) => typeof row.value === 'string' && row.value.length > 34;
+      return root(
+        'event',
+        `<div class="result-card-line">${titleMarkup}${subjectMarkup}${outcomeMarkup}` +
+          `${rowsMarkup([...stats, ...facts].filter((row) => !long(row)))}</div>` +
+          `${rowsMarkup(facts.filter(long))}${rowsMarkup(card.equations || [])}${tail}`,
+      );
+    }
+    // A roll, or a record of what changed.
+    const versusMarkup = versus
+      ? `<div class="result-versus">vs ${escapeHtml(/^dc$/i.test(versus.label.trim()) ? 'DC' : 'AC')} ` +
+        `<span class="result-card-value">${escapeHtml(valueText(versus.value))}</span></div>`
+      : '';
+    const statsMarkup = stats
+      .map(
+        (row) =>
+          `<div class="result-card-stat${row.value === 0 ? ' result-card-stat-zero' : ''}">` +
+          `<span class="result-card-label">${escapeHtml(cardLabelUnit(row.label).label)}</span>` +
+          `<span class="result-card-value">${escapeHtml(cardRowValueText(row, false))}</span></div>`,
+      )
+      .join('');
+    const numbers =
+      mainEquation || stats.length
+        ? `<div class="result-card-numbers">${resultEquationMarkup(mainEquation, versusMarkup)}${statsMarkup}</div>`
+        : '';
+    const factsMarkup = facts.length ? `<div class="result-card-facts">${rowsMarkup(facts)}</div>` : '';
+    return root(
+      mainEquation ? 'roll' : 'record',
+      `<div class="result-card-top"><div class="result-card-titles">${titleMarkup}</div>${outcomeMarkup}</div>` +
+        `${subjectMarkup}${numbers}${factsMarkup}${rowsMarkup(card.equations || [])}${tail}`,
     );
+  }
+  // Who a card is about, when its first such row names them.
+  const SUBJECT_LABEL = /^(actor|character|creature)$/i;
+  /**
+   * The checks a saved Ruleset card must pass before anything renders it.
+   * @param {JsonRecord | null | undefined} card  unvalidated
+   * @returns {card is JsonRecord}
+   */
+  function resultCardValid(card) {
+    const scalar = (/** @type {unknown} */ value) =>
+      value === null ||
+      typeof value === 'string' ||
+      typeof value === 'boolean' ||
+      (typeof value === 'number' && Number.isFinite(value));
+    const equationValid = (/** @type {JsonRecord | null | undefined} */ equation) =>
+      equation &&
+      Number.isInteger(equation.die_sides) &&
+      equation.die_sides >= 2 &&
+      equation.die_sides <= 1000 &&
+      ['roll', 'modifier', 'total'].every(
+        (field) => typeof equation[field] === 'number' && Number.isFinite(equation[field]),
+      ) &&
+      (equation.rolls === undefined ||
+        (Array.isArray(equation.rolls) &&
+          equation.rolls.length >= 1 &&
+          equation.rolls.length <= 64 &&
+          equation.rolls.every(
+            (/** @type {number} */ face) => Number.isInteger(face) && face >= 1 && face <= equation.die_sides,
+          )));
+    const rowsValid = (/** @type {unknown} */ rows) =>
+      Array.isArray(rows) &&
+      rows.every(
+        (row) =>
+          row &&
+          typeof row === 'object' &&
+          Object.hasOwn(row, 'value') &&
+          (row.label === undefined || typeof row.label === 'string') &&
+          typeof row.emphasis === 'boolean' &&
+          (row.equation === undefined || equationValid(row.equation)) &&
+          (scalar(row.value) || (Array.isArray(row.value) && row.value.every(scalar))),
+      );
+    return !(
+      !card ||
+      card.version !== 1 ||
+      (card.title !== undefined && typeof card.title !== 'string') ||
+      (card.footprint !== undefined && !['inline', 'compact'].includes(card.footprint)) ||
+      (card.details_label !== undefined && typeof card.details_label !== 'string') ||
+      (card.subtitle !== undefined && typeof card.subtitle !== 'string') ||
+      (card.equation !== undefined && !equationValid(card.equation)) ||
+      (card.equations !== undefined &&
+        (!rowsValid(card.equations) ||
+          card.equations.length > 16 ||
+          card.equations.some((/** @type {ToolContent} */ row) => !row.equation))) ||
+      !rowsValid(card.summary) ||
+      !rowsValid(card.details) ||
+      !Array.isArray(card.actions) ||
+      !card.actions.every(
+        (action) =>
+          action &&
+          typeof action.label === 'string' &&
+          typeof action.tool === 'string' &&
+          action.parameters &&
+          typeof action.parameters === 'object' &&
+          !Array.isArray(action.parameters),
+      )
+    );
+  }
+  /**
+   * A card value as the player reads it. A bare engine identifier ("long", "all_enemies_fled")
+   * reads as words.
+   * @param {unknown} value
+   */
+  function cardValueText(value) {
+    if (value === null) return '—';
+    if (value === true) return 'Yes';
+    if (value === false) return 'No';
+    if (typeof value === 'number') return String(presentNumber(value));
+    const text = String(value);
+    return /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(text)
+      ? (text.charAt(0).toUpperCase() + text.slice(1)).replaceAll('_', ' ')
+      : text;
+  }
+  /**
+   * A row's value with its unit. Distances in feet read in whole feet; what is left never reads as
+   * more than there is.
+   * @param {JsonRecord} row
+   */
+  function cardRowValueText(row, withUnit = true) {
+    const { unit } = cardLabelUnit(row.label);
+    const rounded = (/** @type {unknown} */ value) =>
+      unit === 'ft' && typeof value === 'number' && Number.isFinite(value)
+        ? /remaining|left/i.test(String(row.label))
+          ? Math.floor(value + 1e-9)
+          : Math.round(value)
+        : value;
+    const value = Array.isArray(row.value)
+      ? row.value.map((item) => cardValueText(rounded(item))).join(', ')
+      : cardValueText(rounded(row.value));
+    return value + (withUnit && unit && typeof row.value === 'number' ? ` ${unit}` : '');
+  }
+  /**
+   * "Moved (feet)" reads as "Moved", with "ft" after its number.
+   * @param {any} label
+   * @returns {{ label: any, unit: string }}
+   */
+  function cardLabelUnit(label) {
+    if (typeof label !== 'string') return { label, unit: '' };
+    const match = /^(.*\S)\s*\((feet|foot|metres|meters|miles)\)$/i.exec(label);
+    if (!match) return { label, unit: '' };
+    /** @type {Record<string, string>} */
+    const units = { feet: 'ft', foot: 'ft', metres: 'm', meters: 'm', miles: 'mi' };
+    return { label: match[1], unit: units[match[2].toLowerCase()] };
+  }
+  /** @param {number} value */
+  function signedNumber(value) {
+    return value >= 0 ? `+${value}` : String(value);
   }
   // Execute saved card requests through current owner admission, never through DOM tool arguments.
   /** @param {any} container  the chronology, whose result cards this file rendered */
@@ -916,8 +1271,11 @@
   // ---- Public API ----
   window.SylviaResultCards = {
     applicationResultMarkup,
+    groupedResultCardMarkup,
     packageActivityLabel,
+    resultCardGroupMember,
     rulesetCardMarkup,
+    supersededCheckFailures,
     toolResultMarkup,
     wireBuilderResultActions,
     wireResultCardActions,

@@ -21,6 +21,7 @@
     archivingItems: new Set(),
     sessionDrafts: new Map(), // unsent compose text isolated by exact session identity
     builderQuestionDrafts: new Map(), // pending question fields isolated by Builder session
+    levelUpDrafts: new Map(), // unsent level-up card picks, by session, character and level
     desktopDrafts: null,
     sessionActivities: new Map(), // one stream/retry lifecycle record per exact session identity
     modelChoices: [], // safe owner-projected model metadata
@@ -72,6 +73,9 @@
     characterCardBusy: false,
     hasDerivedCampaignPlan: false,
     activeCreationSubflow: null,
+    builderCampaignReturn: null, // the Interview an open Builder chat was started from, and what it saved
+    pendingPartyChoice: null, // that saved character, chosen when its party step next lists it
+    newCampaignChatStart: null, // a Draft's model, effort and speed, chosen once for New Campaign
     builderLaunchPending: new Set(),
     constructionPanelHome: null,
     constructionPanelNext: null,
@@ -81,6 +85,8 @@
     panelActionChecks: new Map(),
     panelCommitPending: false,
     panelIntentPending: null,
+    queueDropNote: null, // what a refused queued step stopped, shown in the queue until the next queue change
+    queueNote: null, // what the last Queue press in a panel added, shown in that panel until the queue runs
     panelRecoveryAbsent: null,
     panelTabs: {},
     tacticalSelections: {},

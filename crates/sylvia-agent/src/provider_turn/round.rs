@@ -27,11 +27,14 @@ pub(crate) fn current_combat_state(state: &JsonMap) -> JsonMap {
         .unwrap_or_default()
 }
 
-/// The GM's one settled response becomes part of its final Campaign File decision.
-pub(crate) fn require_checked_campaign_file_narration(
+/// The GM's one settled response becomes part of its final Campaign File decision. Once the
+/// closing scene is shown (`closing_words_shown`), the update is offered without the narration
+/// argument: it records the file's changes and can't revise what the player has read.
+pub fn require_checked_campaign_file_narration(
     tools: &mut [Json],
     aliases: &ToolAliases,
     narration_held: bool,
+    closing_words_shown: bool,
 ) {
     for provider_tool in tools.iter_mut() {
         let Some(Json::Object(function)) = provider_tool.get_mut("function") else { continue };
@@ -43,10 +46,15 @@ pub(crate) fn require_checked_campaign_file_narration(
             continue;
         }
         let Some(Json::Object(parameters)) = function.get_mut("parameters") else { continue };
+        if closing_words_shown {
+            if let Some(Json::Object(properties)) = parameters.get_mut("properties") {
+                properties.shift_remove(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT);
+            }
+        }
         let required = parameters.entry("required").or_insert_with(|| Json::Array(Vec::new()));
         if let Json::Array(required) = required {
             required.retain(|name| name.as_str() != Some(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT));
-            if !narration_held {
+            if !narration_held && !closing_words_shown {
                 required.push(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT.into());
             }
         }
@@ -77,7 +85,7 @@ pub async fn prepare_round_catalog(
         let queue_tools = action_sequence_model_tools();
         if !queue_tools.is_empty() {
             let campaign_id = state.locals.campaign_id.clone();
-            if !owner.snapshot(&campaign_id).await?.state.package_lock.entries().is_empty() {
+            if !owner.campaign_head(&campaign_id).await?.state.package_lock.entries().is_empty() {
                 let mut added = Vec::new();
                 for tool in queue_tools {
                     if !state.progress.sequence_execution_stopped || tool.category == "reference" {
@@ -111,7 +119,7 @@ pub async fn prepare_round_catalog(
         && state.locals.current_catalog.iter().any(|tool| tool.name == "end_combat_encounter")
     {
         let campaign_id = state.locals.campaign_id.clone();
-        let combat = current_combat_state(&owner.snapshot(&campaign_id).await?.state.state);
+        let combat = current_combat_state(&owner.campaign_head(&campaign_id).await?.state.state);
         // A new instruction can end the fight at the just-resolved NPC action. Read it before
         // finishing that turn or advancing to a Death Save.
         state.obligations.engine_transition_review_pending = combat.get("turn_active")
@@ -262,6 +270,7 @@ pub async fn prepare_provider_round(
                     .filter(|tool| {
                         tool.category == "reference"
                             || is_campaign_file_update(tool)
+                            || d::is_narrate(tool)
                             || matches!(
                                 tool.model_behavior,
                                 ModelToolBehavior::ResolvesPlayerIntent
@@ -290,7 +299,7 @@ pub async fn prepare_provider_round(
                 .locals
                 .current_catalog
                 .iter()
-                .filter(|tool| tool.category != "narrative_state")
+                .filter(|tool| tool.category != "narrative_state" || d::is_narrate(tool))
                 .cloned()
                 .collect();
             assign_tools(state, &selected)?;
@@ -302,7 +311,8 @@ pub async fn prepare_provider_round(
         let aliases = state.locals.aliases.clone();
         let tools = &mut state.locals.tools;
         let mut as_json: Vec<Json> = tools.drain(..).map(Json::Object).collect();
-        require_checked_campaign_file_narration(&mut as_json, &aliases, narration_held);
+        let closing_words_shown = state.locals.closing_words_shown;
+        require_checked_campaign_file_narration(&mut as_json, &aliases, narration_held, closing_words_shown);
         tools.extend(as_json.into_iter().filter_map(|tool| match tool {
             Json::Object(map) => Some(map),
             _ => None,
@@ -332,6 +342,7 @@ pub async fn prepare_provider_round(
     state.locals.mechanics_pre_entities = IndexMap::new();
     state.locals.local_tool_results = IndexMap::new();
     state.locals.local_tool_failures = IndexSet::new();
+    state.locals.beat_blocks = Vec::new();
     state.locals.sequence_narration_facts = Vec::new();
     state.locals.assistant_text = Vec::new();
     state.locals.assistant_reasoning = Vec::new();
@@ -405,8 +416,22 @@ pub async fn stream_provider_round(
         } else {
             ""
         };
+        // In a fight shown in beats, where narrate is offered: the player has just seen results
+        // with no words, or a GM-controlled actor acts now.
+        let in_fight = state.locals.presented.as_ref().is_some_and(|point| point.actor.is_some())
+            && state.locals.current_catalog.iter().any(d::is_narrate);
+        let unworded = if in_fight && state.locals.shown_without_words {
+            gm_text("narration_facts_unworded")
+        } else {
+            ""
+        };
+        let gm_actor = if in_fight && state.decisions.gm_boundary_decision {
+            gm_text("narration_facts_gm_actor")
+        } else {
+            ""
+        };
         let content = format!(
-            "{}{data}{}{provisional}{}",
+            "{}{data}{}{provisional}{unworded}{gm_actor}{}",
             gm_text("narration_facts_prefix"),
             gm_text("narration_facts_continue"),
             gm_text("narration_facts_suffix")

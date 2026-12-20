@@ -2,7 +2,9 @@
 //!
 //! The child manages ChatGPT credentials. Sylvia never reads its credential files, inherits
 //! another Codex profile, or forwards a server request to a host tool. Raw server errors and
-//! standard error are never surfaced, because they may contain secrets.
+//! standard error are never surfaced, because they may contain secrets. A JSON-RPC error's code
+//! and its message, scrubbed by [`crate::runtime_text::scrub`], are kept as the connection's
+//! [`RuntimeFault`] for the provider's lifecycle audit; the player never reads them.
 
 use crate::runtime_process::which;
 use crate::runtime_process::{self, allowed_variables, set_variable, Spawn, TextLines};
@@ -59,6 +61,24 @@ impl std::error::Error for CodexError {}
 
 fn connection_error(message: &str) -> CodexError {
     CodexError::Connection(message.to_owned())
+}
+
+/// Why a connection's last call or start failed, beyond the [`CodexError`] the caller saw.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RuntimeFault {
+    /// No runtime was found, or it could not be started: waiting will not bring it.
+    Local,
+    /// The runtime answered `method` with a JSON-RPC error: its code, if it gave a number, and
+    /// its message through [`crate::runtime_text::scrub`].
+    Rejected { method: String, code: Option<i64>, message: String },
+}
+
+impl RuntimeFault {
+    /// A JSON-RPC protocol refusal (invalid request, unknown method, invalid parameters): this
+    /// runtime cannot serve the call, however often it is asked.
+    pub fn is_protocol_refusal(&self) -> bool {
+        matches!(self, Self::Rejected { code: Some(-32602..=-32600), .. })
+    }
 }
 
 /// Requests that change which account a runtime home is signed in to.
@@ -207,8 +227,20 @@ pub fn find_codex_runtime() -> Option<PathBuf> {
     None
 }
 
+/// The budget Codex cuts each tool result to before the model reads it, in its tokens of four
+/// bytes: about the 500,000 a Claude sign-in GM receives whole
+/// ([`crate::claude::transcript::MAX_RESULT_SIZE_CHARS`]). Written into [`APP_SERVER_ARGUMENTS`]
+/// as `tool_output_token_limit`; a Codex older than 0.59 ignores the setting.
+pub const TOOL_OUTPUT_TOKEN_LIMIT: usize = 125_000;
+
+/// Whether Codex would still cut a tool result of `bytes`: it keeps the budget and a fifth more
+/// for serialization, counting a token for every four bytes or part of them.
+pub fn codex_cuts(bytes: usize) -> bool {
+    bytes.div_ceil(4) > TOOL_OUTPUT_TOKEN_LIMIT + TOOL_OUTPUT_TOKEN_LIMIT / 5
+}
+
 /// The arguments the App Server starts with.
-pub const APP_SERVER_ARGUMENTS: [&str; 46] = [
+pub const APP_SERVER_ARGUMENTS: [&str; 48] = [
     "app-server",
     "--stdio",
     "-c",
@@ -255,6 +287,8 @@ pub const APP_SERVER_ARGUMENTS: [&str; 46] = [
     "features.sleep_tool=false",
     "-c",
     "web_search=\"disabled\"",
+    "-c",
+    "tool_output_token_limit=125000",
 ];
 
 /// The notifications a connection keeps for its reader.
@@ -301,6 +335,8 @@ struct Inner {
     observer: Mutex<Option<LifecycleObserver>>,
     /// Which process the reader belongs to.
     generation: AtomicU64,
+    /// Why the last start or call failed, until taken.
+    fault: Mutex<Option<RuntimeFault>>,
 }
 
 /// RPC calls one at a time, with notifications and failures drained independently. Unexpected server requests are denied; only the Sylvia tools named in
@@ -321,6 +357,10 @@ impl Inner {
             return Err(CodexError::Cancelled("The ChatGPT response was cancelled.".into()));
         }
         Ok(())
+    }
+
+    fn note_fault(&self, fault: RuntimeFault) {
+        *self.fault.lock().expect("fault lock") = Some(fault);
     }
 
     fn running(&self) -> bool {
@@ -418,7 +458,10 @@ impl Inner {
         let resolved = self.executable.clone().or_else(find_codex_runtime);
         let resolved = match resolved {
             Some(path) if !cfg!(windows) || is_exe(&path) => path,
-            _ => return Err(CodexError::Connection(missing_runtime_message(cfg!(windows)))),
+            _ => {
+                self.note_fault(RuntimeFault::Local);
+                return Err(CodexError::Connection(missing_runtime_message(cfg!(windows))));
+            }
         };
         std::fs::create_dir_all(&self.workspace).map_err(|error| CodexError::Io(error.to_string()))?;
         let (queues, responses, notifications) = Queues::new();
@@ -433,7 +476,10 @@ impl Inner {
             environment: &isolated_environment(&self.home),
             dies_with_owner: false,
         })
-        .map_err(|_| connection_error("The Codex runtime could not be started."))?;
+        .map_err(|_| {
+            self.note_fault(RuntimeFault::Local);
+            connection_error("The Codex runtime could not be started.")
+        })?;
         let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         let stdout = child.stdout.take().expect("a piped stdout");
         *self.stdin.lock().expect("stdin lock") = child.stdin.take();
@@ -469,7 +515,15 @@ impl Inner {
                 return Err(connection_error("The ChatGPT connection ended before replying."));
             }
         };
-        if response.contains_key("error") {
+        if let Some(error) = response.get("error") {
+            let field = |key: &str| error.as_object().and_then(|error| error.get(key));
+            self.note_fault(RuntimeFault::Rejected {
+                method: method.to_owned(),
+                code: field("code").and_then(Json::as_i64),
+                message: crate::runtime_text::scrub(
+                    field("message").and_then(Json::as_str).unwrap_or_default(),
+                ),
+            });
             return Err(connection_error(
                 "The Codex runtime rejected this operation. Check sign-in and runtime compatibility.",
             ));
@@ -510,6 +564,7 @@ impl CodexConnection {
                 stop_requested: AtomicBool::new(false),
                 observer: Mutex::new(None),
                 generation: AtomicU64::new(0),
+                fault: Mutex::new(None),
             }),
         }
     }
@@ -621,6 +676,12 @@ impl CodexConnection {
     pub fn close(&self) {
         let _calls = self.inner.calls.lock().expect("call lock");
         self.inner.close_locked();
+    }
+
+    /// Why the last start or call failed, if the runtime said or it could not start; taking it
+    /// clears it.
+    pub fn take_fault(&self) -> Option<RuntimeFault> {
+        self.inner.fault.lock().expect("fault lock").take()
     }
 
     /// The process id, while it runs.

@@ -34,6 +34,17 @@ fn hashed_like(mut record: Json, wanted: &Json, key: &str) -> Json {
     record
 }
 
+/// Cases where circle bodies only touch, by less than the engine's touch tolerance, and 0.4.1's
+/// recorded answer counts an overlap (port difference D61): the engine's answer, as a result hash.
+/// Moves of 1e-9 to 1e-6 starting 5e-14 inside a body and leaving it are the same answer as
+/// case 947's, which only touches; a route ending 3e-12 into a passable body doesn't pass it.
+const TOUCHING: [(usize, &str); 4] = [
+    (950, "f89e7b32533d8849c918aea208c9984ab1c1b7902a6708d1f776a8e0ae550eab"),
+    (953, "f89e7b32533d8849c918aea208c9984ab1c1b7902a6708d1f776a8e0ae550eab"),
+    (956, "f89e7b32533d8849c918aea208c9984ab1c1b7902a6708d1f776a8e0ae550eab"),
+    (8906, "c3fb4ef9c7622063b912152511a8fd851cebc2fbd3100a77ea633df346c5ba17"),
+];
+
 #[test]
 fn engine_resolves_as_python() {
     let vectors: Json = serde_json::from_str(VECTORS).expect("valid JSON");
@@ -59,6 +70,13 @@ fn engine_resolves_as_python() {
         let fields = wanted.as_object_mut().unwrap();
         fields.shift_remove("scene");
         fields.shift_remove("query");
+        if let Some((_, hash)) = TOUCHING.iter().find(|(case, _)| *case == index) {
+            let python = hashed_like(wanted.clone(), &json!({"result_sha256": ""}), "result");
+            let actual = hashed_like(actual, &json!({"result_sha256": ""}), "result");
+            assert_ne!(actual, python, "case {index} now resolves as Python: take it out of TOUCHING");
+            assert_eq!(actual, json!({"result_sha256": hash}), "case {index}");
+            continue;
+        }
         let actual = hashed_like(actual, &wanted, "result");
         let (actual, wanted) =
             (serde_json::to_string(&actual).unwrap(), serde_json::to_string(&wanted).unwrap());

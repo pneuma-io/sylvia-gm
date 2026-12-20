@@ -326,6 +326,11 @@ fn relative(path: &Path, base: &Path) -> String {
     }
 }
 
+/// [`relative`] with `/` between the parts on every platform: a sort key for a search's files.
+fn portable(path: &Path, base: &Path) -> String {
+    relative(path, base).replace(std::path::MAIN_SEPARATOR, "/")
+}
+
 const PURGE_PENDING: &str = ".builder-sources-purge-pending";
 
 /// `tool_search_files`: files by glob, or lines by regular expression.
@@ -389,7 +394,12 @@ pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json,
         vec![search_path.clone()]
     } else {
         match rglob(&search_path, "*") {
-            Ok(found) => found,
+            // By path, so the matches (and which ones the cap keeps) are the same on every
+            // filesystem: a directory lists its entries in its own order.
+            Ok(mut found) => {
+                found.sort_by_cached_key(|path| portable(path, &search_path));
+                found
+            }
             Err(failure) => return error(failure.to_string()),
         }
     };

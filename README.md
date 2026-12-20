@@ -64,7 +64,7 @@ Sylvia.
 ## Included content
 
 SRD Lite is based on the D&D SRD 5.2.1, with 117 supported spells and a deliberately limited launch
-scope. Consumables are outside this Lite release. The bundled version is SRD Lite 0.3.32; an
+scope. Consumables are outside this Lite release. The bundled version is SRD Lite 0.3.41. An
 existing campaign keeps its own version until you choose **Update campaign rules** in Settings >
 Campaign data. That update is one-way, so export the campaign first if you might want the earlier
 rules back. Severed Lands supplies the included setting and adventures.
@@ -220,7 +220,7 @@ explains the checks, the comparison sessions and the extra speech-runtime checks
 For a focused check while working, run the tests of one crate, for example
 `cargo test -p sylvia-owner`.
 
-The Python reference the Rust port was compared with left the repository before 0.4.2 shipped; tag
+The Python reference the Rust port was compared with left the repository during development of 0.4.2; tag
 `v0.4.1` keeps it. Its recorded behaviour stays as the comparison sessions and test vectors.
 
 ## Documentation
@@ -234,8 +234,9 @@ The Python reference the Rust port was compared with left the repository before 
 - [Alpha readiness and remaining release work](docs/plans/alpha-rebuild-readiness-plan.md)
 - [Website](https://pneuma-io.dev/sylvia-gm/)
 
-Sylvia GM uses [PolyForm Noncommercial 1.0.0](LICENSE) with
-[Sylvia Additional Permissions](SYLVIA-ADDITIONAL-PERMISSIONS.md); see
+Sylvia GM is open source under the [GNU Affero General Public License version 3 only](LICENSE)
+(AGPL-3.0-only), with [one additional permission](SYLVIA-ADDITIONAL-PERMISSIONS.md) under its
+section 7 for the Windows dictation libraries; see
 [licensing scope and preserved grants](LICENSING-STATUS.md). Included content retains its
 [SRD 5.2.1 attribution](rulesets/srd-lite/ATTRIBUTION.md) and
 [Severed Lands attribution](campaign-settings/severed-lands/ATTRIBUTION.md).

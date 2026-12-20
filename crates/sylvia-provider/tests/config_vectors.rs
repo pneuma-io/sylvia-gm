@@ -145,9 +145,14 @@ fn load_config_matches_python() {
         }
         let after = std::fs::read(&user_path).ok().map(|bytes| token(&String::from_utf8(bytes).unwrap()));
         actual.insert("file_after".into(), json!(after));
+        let mut expected = case.clone();
+        // The recorded defaults carry the version of the build that supplied them.
+        // Keep comparing the real shipped config, including its current release number.
+        if expected["config"]["app"]["version"] == "0.4.2" {
+            expected["config"]["app"]["version"] = json!(env!("CARGO_PKG_VERSION"));
+        }
         // differences.md D47: a YAML value Sylvia can't build is refused in Sylvia's words, where
         // 0.4.1 showed the `int()` error's own text. The class stays `ValueError`.
-        let mut expected = case.clone();
         if name == "constructor-value-error" {
             expected["error"]["message"] = json!("`x` is not an integer at line 1, column 4");
         }

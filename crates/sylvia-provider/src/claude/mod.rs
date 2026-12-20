@@ -10,6 +10,13 @@
 //! with their audits; a stream dropped mid-step does the same from a guard, which cannot await
 //! the `claude/process_reuse` audit.
 //!
+//! Claude Code retries a failed model request itself, saying so in `system/api_retry` events,
+//! which the player sees as a wait to retry. When it gives up on a connection failure or a
+//! timeout before anything reached the caller, Sylvia starts the step again on a new process
+//! under the one retry policy ([`crate::retry::Retries::bounded`]: one hour for the whole
+//! request, its attempts included). What Claude Code said, scrubbed, goes in a
+//! `claude/runtime_error` audit.
+//!
 //! [`install`] downloads and checks Sylvia's copy.
 
 pub mod install;
@@ -22,33 +29,39 @@ use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
 use crate::json_value::{is_set, text_of, Malformed};
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
+use crate::retry::{Retries, RetryReason, RetrySleep, RuntimeRetries};
 use crate::runtime_process::resolve_path;
+use crate::types::RetryConfig;
 use crate::types::{
     CacheUsage, LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall,
 };
 use futures_util::StreamExt;
 use process::{
     continuation, documented_context_window, find_runtime, kept_processes, native_environment,
-    process_setting, runtime_version, ClaudeConnection, ContinuationError, ContinuationMismatch, Delivery,
-    KeptProcess, KeptState, RuntimeEvent, DOCUMENTED_CONTEXT_WINDOW_AT, KEPT_SESSION, PERSISTENT,
-    PROCESS_SWITCH,
+    process_setting, step_version, ClaudeConnection, ContinuationError, ContinuationMismatch, Delivery,
+    KeptProcess, KeptProcesses, KeptState, RuntimeEvent, DOCUMENTED_CONTEXT_WINDOW_AT, KEPT_SESSION,
+    PERSISTENT, PROCESS_SWITCH, VERSION_CHECK_LIMIT,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use transcript::{
     collect, collect_answer, delete_session, object, prepare_request, random_uuid4, remove_debug_logs,
-    remove_step_folder, session_files, sweep, take_native_route, tool_search, wait_for_flush,
-    NativeCollection, NativeRoute, RecordIds, PREFIX, TOOL_SEARCH, TRANSIENT_SESSION, WEB_SEARCH,
+    remove_step_folder, session_files, sweep, take_native_route, wait_for_flush, NativeCollection,
+    NativeRoute, RecordIds, PREFIX, TRANSIENT_SESSION, WEB_SEARCH,
 };
 
 /// The context ledger's continue record text, which a kept process may skip.
 pub const CONTINUE_RECORD_TEXT: &str = "SYLVIA_GM_CONTINUE (application invocation, not player speech): Continue the response to the saved Sylvia conversation, using the committed tool results above.";
+
+/// The runtime log's code for a tool result Claude Code would save to a file instead of giving
+/// it to the GM.
+pub const RESULT_OVER_LIMIT: &str = "provider_result_over_limit";
 
 /// Session ids of steps running in this process, by runtime home (kept out of the sweep).
 fn active_steps() -> &'static Mutex<BTreeMap<PathBuf, BTreeSet<String>>> {
@@ -97,8 +110,6 @@ struct Step {
     not_kept: Option<&'static str>,
     model_usage_before: JsonMap,
     model_usage_after: Option<JsonMap>,
-    searches: Vec<JsonMap>,
-    final_message_id: Option<String>,
 }
 
 impl Step {
@@ -121,13 +132,12 @@ impl Step {
             not_kept: None,
             model_usage_before,
             model_usage_after: None,
-            searches: Vec::new(),
-            final_message_id: None,
         }
     }
 }
 
 /// What a kept process must hold to serve one ledger request, and its reuse audit.
+#[derive(Clone)]
 struct KeepPlan {
     home: PathBuf,
     model: String,
@@ -143,6 +153,8 @@ struct KeepPlan {
 /// `TypeError` or `ValueError` a value of the wrong kind, `JSONDecodeError` bad tool input).
 enum Fault {
     Provider(ProviderError),
+    /// A failure Claude Code reported in its result, passed on with its kind.
+    Reported(ProviderError),
     Malformed(&'static str),
 }
 
@@ -195,6 +207,41 @@ fn hashable(value: &Json) -> Read<Json> {
 /// Whether a value is this text.
 fn is_text(value: Option<&Json>, literal: &str) -> bool {
     value.and_then(Json::as_str) == Some(literal)
+}
+
+/// The Sylvia calls a reply makes, in the reply's order, given `dispatched`: the one Claude Code
+/// sent over MCP, which shows the reply finished and was admitted. Claude Code would send each
+/// later call only once the one before it was answered, so a later call is taken when it passes
+/// the same check as the dispatched one: a tool this step allows (the list `--allowedTools`
+/// admits), a non-empty id and an object input. The first that does not is dropped with every
+/// call after it. When the dispatched call is not the reply's first, it is taken alone.
+fn reply_calls(pending: &[Json], allowed: &BTreeSet<String>, dispatched: ToolCall) -> Vec<ToolCall> {
+    let dispatched_id = dispatched.id.as_text().unwrap_or_default().to_owned();
+    let mut seen = BTreeSet::new();
+    let mut order = Vec::new();
+    for block in pending {
+        let id = block.get("id").and_then(Json::as_str).unwrap_or_default();
+        if seen.insert(id.to_owned()) {
+            order.push(block);
+        }
+    }
+    if order.first().and_then(|block| block.get("id")).and_then(Json::as_str) != Some(dispatched_id.as_str())
+    {
+        return vec![dispatched];
+    }
+    let mut taken = vec![dispatched];
+    for block in &order[1..] {
+        let id = block.get("id").and_then(Json::as_str).filter(|id| !id.is_empty());
+        let name = block
+            .get("name")
+            .and_then(Json::as_str)
+            .and_then(|name| name.strip_prefix(PREFIX))
+            .filter(|name| allowed.contains(*name));
+        let input = block.get("input").filter(|input| input.is_object());
+        let (Some(id), Some(name), Some(input)) = (id, name, input) else { break };
+        taken.push(ToolCall::new(id, name, json::dumps(input, Dump::DEFAULT)));
+    }
+    taken
 }
 
 /// One native message's ordered blocks, built from Claude Code's stream events and complete at
@@ -377,6 +424,14 @@ impl Drop for KeptGuard {
 type Uuid4 = Box<dyn FnMut() -> [u8; 16] + Send>;
 type Clock = Box<dyn Fn() -> String + Send + Sync>;
 
+/// The seconds a failed attempt counts toward its request's hour, from the seconds it took;
+/// tests supply a longer time.
+pub type AttemptTime = Arc<dyn Fn(f64) -> f64 + Send + Sync>;
+
+fn cancelled() -> ProviderError {
+    ProviderError::new(ErrorKind::Cancelled, "The Claude response was cancelled.")
+}
+
 fn utc_now() -> String {
     crate::hooks::utc_now_isoformat()
 }
@@ -393,6 +448,14 @@ pub struct ClaudeProvider {
     reported_window_refused: AtomicBool,
     uuid4: Mutex<Uuid4>,
     clock: Clock,
+    retry_config: RetryConfig,
+    retry_sleep: RetrySleep,
+    attempt_time: AttemptTime,
+    /// Counts [`Provider::close`] calls, so a wait to retry ends when the provider closes.
+    closes: AtomicU64,
+    closed: tokio::sync::Notify,
+    /// What Claude Code said about the last step's connection failure or timeout, scrubbed.
+    runtime_error: Mutex<Option<String>>,
 }
 
 impl ClaudeProvider {
@@ -411,6 +474,14 @@ impl ClaudeProvider {
             reported_window_refused: AtomicBool::new(false),
             uuid4: Mutex::new(Box::new(random_uuid4)),
             clock: Box::new(utc_now),
+            retry_config: RetryConfig::default(),
+            retry_sleep: Arc::new(|seconds| {
+                Box::pin(tokio::time::sleep(Duration::from_secs_f64(seconds.max(0.0))))
+            }),
+            attempt_time: Arc::new(|seconds| seconds),
+            closes: AtomicU64::new(0),
+            closed: tokio::sync::Notify::new(),
+            runtime_error: Mutex::new(None),
         };
         if provider.model.runtime_context_window().is_none() {
             // A model saved before this figure existed, or by a caller that named none.
@@ -431,6 +502,50 @@ impl ClaudeProvider {
         self.uuid4 = Mutex::new(uuid4);
         self.clock = clock;
         self
+    }
+
+    /// Replace the retry policy, the wait between retries and the time an attempt counts
+    /// (tests).
+    pub fn with_retries(mut self, config: RetryConfig, sleep: RetrySleep, attempt_time: AttemptTime) -> Self {
+        self.retry_config = config;
+        self.retry_sleep = sleep;
+        self.attempt_time = attempt_time;
+        self
+    }
+
+    /// Wait `seconds` before a retry; `false` when the provider was closed first.
+    async fn wait_to_retry(&self, seconds: f64, closes: u64) -> bool {
+        let closed = self.closed.notified();
+        if self.closes.load(Ordering::SeqCst) != closes {
+            return false;
+        }
+        let sleep = (self.retry_sleep)(seconds);
+        futures_util::pin_mut!(closed);
+        futures_util::future::select(sleep, closed).await;
+        self.closes.load(Ordering::SeqCst) == closes
+    }
+
+    /// What Claude Code said about the attempt's connection failure or timeout, if it said it.
+    fn take_runtime_error(&self) -> Option<String> {
+        self.runtime_error.lock().expect("runtime error").take()
+    }
+
+    /// One attempt's connection failure or timeout as Claude Code reported it, and whether the
+    /// request tries again.
+    async fn audit_runtime_error(&self, attempt: u32, error: &ProviderError, said: String, again: bool) {
+        self.audit(object(vec![
+            ("method", text("claude/runtime_error")),
+            (
+                "params",
+                serde_json::json!({
+                    "attempt": attempt,
+                    "failure": failure_code(Some(error), false),
+                    "runtime_error": said,
+                    "retry": again,
+                }),
+            ),
+        ]))
+        .await;
     }
 
     fn wire(&self) -> &str {
@@ -522,6 +637,29 @@ impl ClaudeProvider {
         .await;
     }
 
+    /// A waiting call's answer longer than Claude Code takes as text even at the declared
+    /// maximum: Claude Code saves it to a file the GM cannot read. It is still sent, and never
+    /// silently: the Audit gets the call and the size, the runtime log a `provider_warning`
+    ///.
+    async fn note_result_over_limit(&self, pending: &Json, content: Option<&Json>, is_error: Option<&Json>) {
+        let Some(characters) = transcript::result_characters(content, is_error) else { return };
+        if characters <= transcript::MAX_RESULT_SIZE_CHARS {
+            return;
+        }
+        let params = pending
+            .get("request")
+            .and_then(|request| request.get("message"))
+            .and_then(|message| message.get("params"));
+        let tool = params.and_then(|params| params.get("name")).cloned().unwrap_or(Json::Null);
+        let params = serde_json::json!({
+            "tool": tool,
+            "characters": characters,
+            "limit": transcript::MAX_RESULT_SIZE_CHARS,
+        });
+        self.audit(object(vec![("method", text("claude/result_over_limit")), ("params", params)])).await;
+        crate::log::warning_code(RESULT_OVER_LIMIT);
+    }
+
     async fn audit_failure(&self, plan: &mut KeepPlan, error: &ProviderError) {
         plan.reuse.insert("kept".into(), Json::Bool(false));
         plan.reuse.insert("failure".into(), text(failure_code(Some(error), false)));
@@ -541,6 +679,11 @@ impl ClaudeProvider {
         let timeout = Duration::from_secs_f64(request.timeout.max(0.0));
         let keep =
             route.is_some() && process_setting(std::env::var(PROCESS_SWITCH).ok().as_deref()) == PERSISTENT;
+        let closes = self.closes.load(Ordering::SeqCst);
+        let mut retries = Retries::bounded(&self.retry_config);
+        let mut attempt = 0u32;
+        let mut started = Instant::now();
+        self.take_runtime_error();
         let mut plan = None;
         if keep {
             let route = route.as_ref().expect("a route");
@@ -552,6 +695,11 @@ impl ClaudeProvider {
                 &planned.tools_key,
                 &planned.history,
             );
+            if kept.is_none() {
+                // A fresh process always says why it is fresh.
+                let reason = KeptProcesses::fresh_reason(&planned.home, &stale);
+                planned.reuse.insert("fresh_reason".into(), text(reason));
+            }
             Self::close_kept(stale).await;
             if let Some(kept) = kept {
                 let delivery = {
@@ -567,10 +715,14 @@ impl ClaudeProvider {
                     Err(ContinuationError::Raw(message)) => return Err(local(message)),
                     Ok(delivery) => {
                         let mut yielded = false;
-                        match self
+                        attempt += 1;
+                        let outcome = self
                             .continue_kept(&kept, delivery, route, &mut planned, timeout, co, &mut yielded)
-                            .await
-                        {
+                            .await;
+                        if let (Err(error), Some(said)) = (&outcome, self.take_runtime_error()) {
+                            self.audit_runtime_error(attempt, error, said, !yielded).await;
+                        }
+                        match outcome {
                             Ok(()) => return Ok(()),
                             Err(error)
                                 if error.is(ErrorKind::IncompleteStream)
@@ -597,7 +749,25 @@ impl ClaudeProvider {
             }
             plan = Some(planned);
         }
-        self.fresh(messages, tools, route.as_ref(), timeout, plan, co).await
+        loop {
+            attempt += 1;
+            let mut yielded = false;
+            let outcome =
+                self.fresh(messages, tools, route.as_ref(), timeout, plan.clone(), co, &mut yielded).await;
+            let Err(error) = outcome else { return outcome };
+            // Only a connection failure or a timeout Claude Code itself reported, before the
+            // caller saw anything, is tried again; nothing reached the caller, so nothing was
+            // saved. A process that exited or fell silent is not.
+            let Some(said) = self.take_runtime_error() else { return Err(error) };
+            retries.spent((self.attempt_time)(started.elapsed().as_secs_f64()));
+            let delay = if yielded { None } else { retries.wait_after(&error) };
+            self.audit_runtime_error(attempt, &error, said, delay.is_some()).await;
+            let Some(delay) = delay else { return Err(error) };
+            if !self.wait_to_retry(delay, closes).await {
+                return Err(cancelled());
+            }
+            started = Instant::now();
+        }
     }
 
     /// Serve the request in the kept process, a new prompt or the waiting call's
@@ -628,7 +798,6 @@ impl ClaudeProvider {
         let answered = matches!(delivery, Delivery::Answer(_));
         plan.reuse.insert("continued".into(), Json::Bool(true));
         plan.reuse.insert("answered_in_place".into(), Json::Bool(answered));
-        let searching = tool_search(&step.tools);
         let outcome: ProviderResult<()> = async {
             let prompt = match delivery {
                 Delivery::Prompt(content) => {
@@ -636,14 +805,15 @@ impl ClaudeProvider {
                         ("type", text("user")),
                         ("message", Json::Object(object(vec![("role", text("user")), ("content", Json::Array(content))]))),
                     ]);
-                    self.audit_continued(Json::Object(prompt.clone()), searching).await;
+                    self.audit_continued(Json::Object(prompt.clone())).await;
                     connection.write(&Json::Object(prompt.clone()))?;
                     Some(prompt)
                 }
                 Delivery::Answer(payload) => {
                     let pending = Json::Object(state.pending.clone().unwrap_or_default());
-                    self.audit_continued(Json::Object(object(vec![("tool_result", Json::Object(payload.clone()))])), searching)
+                    self.audit_continued(Json::Object(object(vec![("tool_result", Json::Object(payload.clone()))])))
                         .await;
+                    self.note_result_over_limit(&pending, payload.get("content"), payload.get("isError")).await;
                     let request_id = pending.get("request_id").cloned().ok_or_else(|| local("'request_id'"))?;
                     let message_id = pending
                         .get("request")
@@ -708,7 +878,7 @@ impl ClaudeProvider {
         }
     }
 
-    async fn audit_continued(&self, given: Json, searching: bool) {
+    async fn audit_continued(&self, given: Json) {
         self.audit(object(vec![
             ("method", text("claude/native_step")),
             ("continued", Json::Bool(true)),
@@ -717,10 +887,7 @@ impl ClaudeProvider {
                 "controls",
                 Json::Object(object(vec![
                     ("safe_mode", Json::Bool(true)),
-                    (
-                        "builtin_tools",
-                        Json::Array(if searching { vec![text(TOOL_SEARCH)] } else { Vec::new() }),
-                    ),
+                    ("builtin_tools", Json::Array(Vec::new())),
                     ("persist_session", text(KEPT_SESSION)),
                     ("output_allowance", text("runtime_managed")),
                     ("tool_choice", text("runtime_managed")),
@@ -733,6 +900,10 @@ impl ClaudeProvider {
 
     /// Start a process from the saved transcript; keep it afterwards when `plan`
     /// says so.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     async fn fresh(
         &self,
         messages: &[Json],
@@ -741,15 +912,19 @@ impl ClaudeProvider {
         timeout: Duration,
         mut plan: Option<KeepPlan>,
         co: &Co<ProviderResult<ProviderStreamChunk>>,
+        yielded: &mut bool,
     ) -> ProviderResult<()> {
         let Some(executable) = find_runtime(&self.home) else {
             return Err(ProviderError::new(
                 ErrorKind::Connection,
                 "Set up Claude Code for Sylvia in Settings > Accounts, then try again.",
-            ));
+            )
+            .at_local_runtime());
         };
+        // Once per unchanged executable, not before every step; a check that does not answer in
+        // time is not a connection failure, so the step goes ahead and the start decides.
         let (checked, home) = (executable.clone(), self.home.clone());
-        tokio::task::spawn_blocking(move || runtime_version(&checked, &home))
+        tokio::task::spawn_blocking(move || step_version(&checked, &home, VERSION_CHECK_LIMIT))
             .await
             .map_err(|error| local(error.to_string()))??;
         std::fs::create_dir_all(&self.home).map_err(|error| local(error.to_string()))?;
@@ -759,7 +934,7 @@ impl ClaudeProvider {
         make_dir(&workspace)?;
         let steps = self.home.join("steps");
         make_dir(&steps)?;
-        let mut environment = native_environment(&self.home);
+        let environment = native_environment(&self.home);
         let variable = |environment: &[(OsString, OsString)], name: &str| {
             environment
                 .iter()
@@ -801,8 +976,9 @@ impl ClaudeProvider {
                 &mut files,
                 &executable,
                 &workspace,
-                &mut environment,
+                &environment,
                 running,
+                yielded,
             )
             .await;
         if files.armed || files.connection.is_some() {
@@ -841,8 +1017,9 @@ impl ClaudeProvider {
         files: &mut StepFiles,
         executable: &Path,
         workspace: &Path,
-        environment: &mut Vec<(OsString, OsString)>,
+        environment: &[(OsString, OsString)],
         mut running: BTreeSet<String>,
+        yielded: &mut bool,
     ) -> ProviderResult<()> {
         let config = files.config.clone();
         let session_id = files.session_id.clone();
@@ -852,16 +1029,7 @@ impl ClaudeProvider {
         sweep(&config, &self.home.join("steps"), &running, &self.home, None);
         std::fs::create_dir(&step_folder).map_err(|error| local(error.to_string()))?;
         let prepared = self.prepare(messages, tools, route)?;
-        let searching = tool_search(&prepared.native_tools);
         let builtins = transcript::builtin_tools(&prepared.native_tools);
-        if searching {
-            // Claude Code's own tool search loads deferred tools.
-            let value = OsString::from("true");
-            match environment.iter_mut().find(|(key, _)| key == "ENABLE_TOOL_SEARCH") {
-                Some((_, existing)) => *existing = value,
-                None => environment.push(("ENABLE_TOOL_SEARCH".into(), value)),
-            }
-        }
         let system_path = step_folder.join("system.txt");
         let history_path = step_folder.join("history.jsonl");
         std::fs::write(&system_path, prepared.system.as_bytes()).map_err(|error| local(error.to_string()))?;
@@ -939,7 +1107,7 @@ impl ClaudeProvider {
             executable,
             workspace,
             arguments.into_iter().map(OsString::from).collect(),
-            environment.clone(),
+            environment.to_vec(),
         );
         files.connection = Some(connection.clone());
         *self.active.lock().expect("active connection") = Some(connection.clone());
@@ -949,7 +1117,6 @@ impl ClaudeProvider {
             (Some(_), true) => text(KEPT_SESSION),
             (Some(_), false) => text(TRANSIENT_SESSION),
         };
-        let mut yielded = false;
         let outcome: ProviderResult<()> = async {
             self.audit(object(vec![
                 ("method", text("claude/native_step")),
@@ -982,7 +1149,7 @@ impl ClaudeProvider {
             }))?;
             connection.write(&Json::Object(prepared.prompt.clone()))?;
             let session = Session { config: &config, session_id: &session_id, route };
-            self.run_events(&connection, &mut step, &session, Some(&prepared.prompt), timeout, plan.is_some(), None, co, &mut yielded)
+            self.run_events(&connection, &mut step, &session, Some(&prepared.prompt), timeout, plan.is_some(), None, co, yielded)
                 .await
         }
         .await;
@@ -1079,7 +1246,7 @@ impl ClaudeProvider {
             Err(Fault::Provider(error)) if error.is(ErrorKind::Connection) => {
                 Err(ProviderError::new(ErrorKind::IncompleteStream, error.message))
             }
-            Err(Fault::Provider(error)) => Err(error),
+            Err(Fault::Provider(error) | Fault::Reported(error)) => Err(error),
         }
     }
 
@@ -1117,13 +1284,11 @@ impl ClaudeProvider {
         let mut input_usage = JsonMap::new();
         let mut streamed_text = false;
         let mut resolved_model: Option<Json> = None;
-        // With deferred tools a step may hold several model requests, each ToolSearch call
-        // answered by Claude Code itself before the model calls a Sylvia tool or narrates.
-        let searching = tool_search(&step.tools);
-        // In Builder research Claude Code answers its own WebSearch calls inside the step.
+        // In Builder research a step may hold several model requests, Claude Code answering its
+        // own WebSearch calls inside the step.
         let web = transcript::web_search(&step.tools);
-        let mut searched_here = false;
-        let mut said_here = false;
+        // Claude Code's own waits to retry, shown until it goes on or the step ends.
+        let mut runtime_retries = RuntimeRetries::default();
         loop {
             let event = match deferred_call.take() {
                 Some(call) if native_state.completed => call,
@@ -1136,6 +1301,17 @@ impl ClaudeProvider {
             let whole = Json::Object(event.clone());
             let kind = event.get("type").and_then(Json::as_str);
             let parent = is_set(event.get("parent_tool_use_id"));
+            if kind == Some("system") && is_text(event.get("subtype"), "api_retry") {
+                // A 429 is the service asking to slow down; anything else may pass.
+                let reason = if event.get("error_status").and_then(Json::as_i64) == Some(429) {
+                    RetryReason::RateLimited
+                } else {
+                    RetryReason::Failed
+                };
+                runtime_retries.waiting(reason);
+                continue;
+            }
+            runtime_retries.went_on();
             match kind {
                 Some("control_request") => {
                     let request = get_or_empty(&whole, "request")?;
@@ -1207,7 +1383,7 @@ impl ClaudeProvider {
                         // Reaching the actual MCP call means native permissions admitted it. No
                         // result is sent to Claude and no game action runs in this child: a kept
                         // process waits on the call until the next request answers it.
-                        let flushed = await_flush(session, prompt, step.searches.len()).await;
+                        let flushed = await_flush(session, prompt).await;
                         // Claude Code can report one call twice (its stream and an assistant
                         // event), so the calls of the reply are counted by id.
                         let ids: BTreeSet<String> = step
@@ -1216,8 +1392,9 @@ impl ClaudeProvider {
                             .map(|block| text_of(block.get("id").unwrap_or(&Json::Null)))
                             .collect();
                         if keep && ids.len() > 1 {
-                            // Sylvia takes one call; a kept process would later send the dropped
-                            // ones. Close it here, as a per-step process is.
+                            // Claude Code would send the reply's later calls only once the first
+                            // was answered, which Sylvia never does in the child. Close it here, as
+                            // a per-step process is.
                             step.keepable = false;
                             step.not_kept = Some("parallel_calls");
                         } else if keep && web {
@@ -1225,11 +1402,6 @@ impl ClaudeProvider {
                             // journal, so its process is not kept.
                             step.keepable = false;
                             step.not_kept = Some("web_research");
-                        } else if keep && searched_here {
-                            // A ToolSearch call beside this one stays in the process's own
-                            // message, which the journal does not keep (it holds the call).
-                            step.keepable = false;
-                            step.not_kept = Some("search_beside_call");
                         }
                         if keep && step.keepable {
                             step.call_event = Some(event.clone());
@@ -1238,23 +1410,26 @@ impl ClaudeProvider {
                         } else {
                             Self::close_owned(connection).await;
                         }
-                        self.collect(session, prompt, flushed, !keep, step).await;
-                        self.collect_answer(session, answered_call, step).await;
-                        self.audit_searches(step).await;
-                        step.response.tool_calls = vec![call.clone()];
+                        self.collect(session, prompt, flushed, !keep).await;
+                        self.collect_answer(session, answered_call).await;
+                        let taken = reply_calls(&step.pending, &step.allowed, call);
+                        step.response.tool_calls = taken.clone();
                         step.response.finish_reason = PyValue::from_json(text("tool_calls"));
                         if let Some(content) = &native_content {
                             let mut continuation_blocks = Vec::new();
                             for block in content {
-                                let keep_block = !is_text(block.get("type"), "tool_use")
-                                    || is_text(block.get("id"), &call_id);
-                                if keep_block {
-                                    let mut block = block.clone();
-                                    if is_text(block.get("type"), "tool_use") {
-                                        block["name"] = call.name.to_json();
-                                    }
-                                    continuation_blocks.push(block);
+                                let call = taken.iter().find(|call| {
+                                    is_text(block.get("id"), call.id.as_text().unwrap_or_default())
+                                });
+                                let tool_use = is_text(block.get("type"), "tool_use");
+                                if tool_use && call.is_none() {
+                                    continue;
                                 }
+                                let mut block = block.clone();
+                                if let (true, Some(call)) = (tool_use, call) {
+                                    block["name"] = call.name.to_json();
+                                }
+                                continuation_blocks.push(block);
                             }
                             step.response.anthropic_content = Some(continuation_blocks.clone());
                             Self::emit(
@@ -1267,17 +1442,19 @@ impl ClaudeProvider {
                             )
                             .await;
                         }
-                        Self::emit(
-                            co,
-                            yielded,
-                            ProviderStreamChunk::tool_call(serde_json::json!({
-                                "index": 0,
-                                "id": call.id.to_json(),
-                                "type": "function",
-                                "function": {"name": call.name.to_json(), "arguments": call.arguments.to_json()},
-                            })),
-                        )
-                        .await;
+                        for (index, call) in taken.iter().enumerate() {
+                            Self::emit(
+                                co,
+                                yielded,
+                                ProviderStreamChunk::tool_call(serde_json::json!({
+                                    "index": index,
+                                    "id": call.id.to_json(),
+                                    "type": "function",
+                                    "function": {"name": call.name.to_json(), "arguments": call.arguments.to_json()},
+                                })),
+                            )
+                            .await;
+                        }
                         break;
                     }
                     let result = match method.as_str() {
@@ -1286,7 +1463,9 @@ impl ClaudeProvider {
                             "capabilities": {"tools": {}},
                             "serverInfo": {"name": "sylvia", "version": "1"},
                         }),
-                        Some("tools/list") => serde_json::json!({"tools": step.tools}),
+                        Some("tools/list") => {
+                            serde_json::json!({"tools": transcript::listed_tools(&step.tools)})
+                        }
                         Some("notifications/initialized" | "ping") => Json::Object(JsonMap::new()),
                         _ => {
                             hashable(&method)?;
@@ -1308,9 +1487,6 @@ impl ClaudeProvider {
                     let exposed = event.get("tools");
                     let mut expected: BTreeSet<String> =
                         step.allowed.iter().map(|name| format!("{PREFIX}{name}")).collect();
-                    if searching {
-                        expected.insert(TOOL_SEARCH.into());
-                    }
                     if web {
                         expected.insert(WEB_SEARCH.into());
                     }
@@ -1348,19 +1524,11 @@ impl ClaudeProvider {
                     let subtype = get(&native, "type")?.cloned();
                     let subtype = subtype.as_ref().and_then(Json::as_str).map(str::to_owned);
                     has_native_stream = true;
-                    if (searching || web) && subtype.as_deref() == Some("message_start") {
+                    if web && subtype.as_deref() == Some("message_start") {
                         // Each model request of the step is its own native message; only the
                         // last one is the step's reply.
                         native_state = NativeContent::default();
                         native_content = None;
-                        searched_here = false;
-                        said_here = false;
-                        let message = native.get("message").filter(|message| is_set(Some(message)));
-                        let message_id = match message {
-                            None => None,
-                            Some(message) => get(message, "id")?.cloned(),
-                        };
-                        step.final_message_id = message_id.and_then(|id| id.as_str().map(str::to_owned));
                     }
                     if let Some(completed) = native_state.accept(&as_dict(&native)?)? {
                         native_content = Some(completed);
@@ -1402,7 +1570,6 @@ impl ClaudeProvider {
                                     };
                                     step.text_parts.push(piece.clone());
                                     streamed_text = true;
-                                    said_here = true;
                                     Self::emit(co, yielded, ProviderStreamChunk::content(piece)).await;
                                 }
                                 Some("thinking_delta") => {
@@ -1457,21 +1624,7 @@ impl ClaudeProvider {
                                         block.insert("input".into(), input);
                                     }
                                 }
-                                if searching && is_text(block.get("name"), TOOL_SEARCH) {
-                                    // Claude Code answers it itself; it is no Sylvia call. Text
-                                    // the model wrote before it was streamed as it came.
-                                    if !searched_here {
-                                        let mut round = object(vec![
-                                            ("loaded", Json::Array(Vec::new())),
-                                            ("usage", Json::Object(JsonMap::new())),
-                                        ]);
-                                        if said_here {
-                                            round.insert("said".into(), Json::Bool(true));
-                                        }
-                                        step.searches.push(round);
-                                    }
-                                    searched_here = true;
-                                } else if web && is_text(block.get("name"), WEB_SEARCH) {
+                                if web && is_text(block.get("name"), WEB_SEARCH) {
                                     // Claude Code's own web search: answered inside the
                                     // step, never a Sylvia call.
                                 } else {
@@ -1483,45 +1636,8 @@ impl ClaudeProvider {
                             let more = get_or_empty(&native, "usage")?;
                             input_usage.extend(as_dict(&more)?);
                             usage(&mut step.response, &Json::Object(input_usage.clone()));
-                            if searched_here {
-                                if let Some(round) = step.searches.last_mut() {
-                                    let counts = input_usage
-                                        .iter()
-                                        .filter(|(_, value)| matches!(value, Json::Number(number) if !number.is_f64()))
-                                        .map(|(key, value)| (key.clone(), value.clone()))
-                                        .collect();
-                                    round.insert("usage".into(), Json::Object(counts));
-                                }
-                            }
                         }
                         _ => {}
-                    }
-                }
-                Some("user") if searching && !parent && !step.searches.is_empty() => {
-                    // Claude Code's answer to a ToolSearch call: the tools it loaded.
-                    let message = event
-                        .get("message")
-                        .filter(|message| is_set(Some(message)))
-                        .cloned()
-                        .unwrap_or_else(|| Json::Object(JsonMap::new()));
-                    let content = get(&message, "content")?.cloned();
-                    if let Some(Json::Array(content)) = content {
-                        for block in &content {
-                            let found = block.as_object().and_then(|block| block.get("content"));
-                            if let Some(Json::Array(found)) = found {
-                                for entry in found {
-                                    if entry.is_object() && is_text(entry.get("type"), "tool_reference") {
-                                        let name = text_of(entry.get("tool_name").unwrap_or(&text("")));
-                                        let loaded = name.strip_prefix(PREFIX).unwrap_or(&name).to_owned();
-                                        if let Some(Json::Array(list)) =
-                                            step.searches.last_mut().and_then(|round| round.get_mut("loaded"))
-                                        {
-                                            list.push(Json::String(loaded));
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
                 Some("assistant") if !parent => {
@@ -1531,9 +1647,6 @@ impl ClaudeProvider {
                         .map_err(|_| Fault::Malformed("TypeError"))?
                         .to_vec()
                     {
-                        if searching && is_text(get(&block, "name")?, TOOL_SEARCH) {
-                            continue;
-                        }
                         if web && is_text(get(&block, "name")?, WEB_SEARCH) {
                             continue;
                         }
@@ -1557,7 +1670,11 @@ impl ClaudeProvider {
                         if failure.is(ErrorKind::TokenLimit) {
                             self.refuse_reported_window();
                         }
-                        return Err(failure.into());
+                        if failure.is(ErrorKind::Connection) || failure.is(ErrorKind::Timeout) {
+                            *self.runtime_error.lock().expect("runtime error") =
+                                Some(runtime_text(event.get("result"), event.get("errors")));
+                        }
+                        return Err(Fault::Reported(failure));
                     }
                     if is_set(event.get("permission_denials")) || !step.pending.is_empty() {
                         return Err(invalid(
@@ -1600,13 +1717,12 @@ impl ClaudeProvider {
             }
         }
         if step.response.tool_calls.is_empty() {
-            let flushed = await_flush(session, prompt, step.searches.len()).await;
+            let flushed = await_flush(session, prompt).await;
             if !keep {
                 Self::close_owned(connection).await;
             }
-            self.collect(session, prompt, flushed, !keep, step).await;
-            self.collect_answer(session, answered_call, step).await;
-            self.audit_searches(step).await;
+            self.collect(session, prompt, flushed, !keep).await;
+            self.collect_answer(session, answered_call).await;
         }
         let spoken = step.text_parts.concat();
         step.response.content = (!spoken.is_empty()).then_some(spoken);
@@ -1631,38 +1747,16 @@ impl ClaudeProvider {
         Ok(())
     }
 
-    /// A step's ToolSearch rounds, tools loaded and each round's usage.
-    async fn audit_searches(&self, step: &Step) {
-        if step.searches.is_empty() {
-            return;
-        }
-        let rounds = step.searches.iter().cloned().map(Json::Object).collect();
-        self.audit(object(vec![
-            ("direction", text("receive")),
-            ("method", text("claude/tool_search")),
-            ("params", Json::Object(object(vec![("rounds", Json::Array(rounds))]))),
-        ]))
-        .await;
-    }
-
     /// Save the tool-result message a kept process stored for the call it
     /// was answered on. Never fatal.
-    async fn collect_answer(&self, session: &Session<'_>, call_id: Option<&str>, step: &Step) {
+    async fn collect_answer(&self, session: &Session<'_>, call_id: Option<&str>) {
         let Some(route) = session.route else { return };
         let Some(on_collected) = route.on_collected.clone() else { return };
         let Some(call_id) = call_id.filter(|id| !id.is_empty()) else { return };
         let (config, session_id, call_id) =
             (session.config.to_owned(), session.session_id.to_owned(), call_id.to_owned());
-        let (final_id, requests) = if step.searches.is_empty() {
-            (None, None)
-        } else {
-            // The ToolSearch rounds after the answer are replayed with it.
-            (step.final_message_id.clone(), Some(step.searches.len() + 1))
-        };
-        let result = tokio::task::spawn_blocking(move || {
-            collect_answer(&config, &session_id, &call_id, 2.0, final_id.as_deref(), requests)
-        })
-        .await;
+        let result =
+            tokio::task::spawn_blocking(move || collect_answer(&config, &session_id, &call_id, 2.0)).await;
         let Ok(result) = result else { return };
         if result.status != "collected" {
             crate::log::warning(&format!(
@@ -1676,22 +1770,14 @@ impl ClaudeProvider {
 
     /// Copy the CLI's context records for the ledger, then delete its session file.
     /// Never fatal.
-    async fn collect(
-        &self,
-        session: &Session<'_>,
-        prompt: Option<&JsonMap>,
-        flushed: bool,
-        delete: bool,
-        step: &Step,
-    ) {
+    async fn collect(&self, session: &Session<'_>, prompt: Option<&JsonMap>, flushed: bool, delete: bool) {
         let (Some(route), Some(prompt)) = (session.route, prompt) else { return };
         let files: Vec<PathBuf> = session_files(session.config, session.session_id)
             .into_iter()
             .filter(|path| path.extension().is_some_and(|ext| ext == "jsonl"))
             .collect();
         let content = &prompt["message"]["content"];
-        let final_id = if step.searches.is_empty() { None } else { step.final_message_id.as_deref() };
-        let mut result = collect(files.first().map(PathBuf::as_path), content, final_id);
+        let mut result = collect(files.first().map(PathBuf::as_path), content);
         if !flushed && result.status == "collected" {
             // The CLI may still have had records queued: what was read may be incomplete.
             result = NativeCollection::unknown("flush_incomplete");
@@ -1907,12 +1993,11 @@ async fn next_event(connection: &ClaudeConnection, timeout: Duration) -> Result<
 }
 
 /// Let the CLI finish writing this step's records before its process closes.
-async fn await_flush(session: &Session<'_>, prompt: Option<&JsonMap>, searches: usize) -> bool {
+async fn await_flush(session: &Session<'_>, prompt: Option<&JsonMap>) -> bool {
     let (Some(_), Some(prompt)) = (session.route, prompt) else { return true };
     let (config, session_id, content) =
         (session.config.to_owned(), session.session_id.to_owned(), prompt["message"]["content"].clone());
-    let requests = (searches > 0).then_some(searches + 1);
-    tokio::task::spawn_blocking(move || wait_for_flush(&config, &session_id, &content, 2.0, requests))
+    tokio::task::spawn_blocking(move || wait_for_flush(&config, &session_id, &content, 2.0))
         .await
         .unwrap_or(false)
 }
@@ -1954,6 +2039,9 @@ impl Provider for ClaudeProvider {
 
     fn close(&self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
+            // A request waiting to retry ends instead of starting another process.
+            self.closes.fetch_add(1, Ordering::SeqCst);
+            self.closed.notify_waiters();
             let active = self.active.lock().expect("active connection").clone();
             if let Some(active) = active {
                 Self::close_owned(&active).await;
@@ -2020,10 +2108,62 @@ pub fn runtime_failure(event: &JsonMap) -> ProviderError {
             "This model is unavailable to the selected Claude account. Choose another model.",
         );
     }
+    // A status, when Claude Code gives one, says more than its words.
+    if status.is_none() {
+        if let Some(failure) = connection_failure(&text) {
+            return failure;
+        }
+    }
     ProviderError::new(
         ErrorKind::Provider,
         "Claude did not complete its response. Saved work is kept; no API fallback was started.",
     )
+}
+
+/// System error codes for a network or a server name that cannot be reached.
+const UNREACHABLE_CODES: [&str; 5] = ["enotfound", "eai_again", "enetunreach", "ehostunreach", "enetdown"];
+/// System error codes for a connection that failed or was cut.
+const CONNECTION_CODES: [&str; 5] = ["econnrefused", "econnreset", "etimedout", "epipe", "econnaborted"];
+/// Claude Code's own words for each, as it writes them in a failed result.
+const UNREACHABLE_PHRASES: [&str; 1] = ["can't reach the api server"];
+const CONNECTION_PHRASES: [&str; 3] = ["api error: connection error", "socket hang up", "fetch failed"];
+const TIMEOUT_PHRASES: [&str; 1] = ["request timed out"];
+
+/// A failed result's connection failure or timeout, from Claude Code's error codes and fixed
+/// phrases only (`text` lower-cased). The player reads Sylvia's own sentence.
+fn connection_failure(text: &str) -> Option<ProviderError> {
+    let text = text.replace('\u{2019}', "'");
+    let code = |codes: &[&str]| codes.iter().any(|code| has_word(&text, code));
+    let phrase = |phrases: &[&str]| phrases.iter().any(|phrase| text.contains(phrase));
+    let lost = "Claude couldn't reach its service. Saved work is kept.";
+    if code(&UNREACHABLE_CODES) || phrase(&UNREACHABLE_PHRASES) {
+        return Some(ProviderError { unreachable: true, ..ProviderError::connection(lost, None) });
+    }
+    if code(&CONNECTION_CODES) || phrase(&CONNECTION_PHRASES) {
+        return Some(ProviderError::connection(lost, None));
+    }
+    if phrase(&TIMEOUT_PHRASES) {
+        return Some(ProviderError::new(
+            ErrorKind::Timeout,
+            "Claude's request timed out. Saved work is kept.",
+        ));
+    }
+    None
+}
+
+/// Whether `word` stands in `text` on its own, not inside a longer name.
+fn has_word(text: &str, word: &str) -> bool {
+    let part = |c: char| c.is_alphanumeric() || c == '_';
+    text.match_indices(word).any(|(at, _)| {
+        !text[..at].chars().next_back().is_some_and(part)
+            && !text[at + word.len()..].chars().next().is_some_and(part)
+    })
+}
+
+/// What a failed result said, for the audit: its `result` and `errors`, scrubbed.
+fn runtime_text(result: Option<&Json>, errors: Option<&Json>) -> String {
+    let said: Vec<String> = [result, errors].into_iter().flatten().map(failure_words).collect();
+    crate::runtime_text::scrub(&said.join(" "))
 }
 
 /// The adapter's own refusals of a response, as audit codes.
@@ -2198,5 +2338,92 @@ pub fn reported_window(
             number.as_i64().filter(|value| (512..=10_000_000).contains(value))
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A failed result as Claude Code 2.1.346 ends a step, saying `said`, with `status`.
+    fn failed(said: &str, status: Json) -> JsonMap {
+        let event = serde_json::json!({
+            "type": "result",
+            "subtype": "success",
+            "is_error": true,
+            "api_error_status": status,
+            "result": said,
+        });
+        event.as_object().unwrap().clone()
+    }
+
+    fn kind_of(said: &str) -> (ErrorKind, bool) {
+        let error = runtime_failure(&failed(said, Json::Null));
+        (error.kind, error.unreachable)
+    }
+
+    #[test]
+    fn claude_codes_own_connection_failures_are_connection_errors() {
+        let unreachable = (ErrorKind::Connection, true);
+        let refused = (ErrorKind::Connection, false);
+        // As Claude Code 2.1.346 wrote them with no network, a refused port and a silent one.
+        assert_eq!(
+            kind_of("API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"),
+            unreachable
+        );
+        assert_eq!(
+            kind_of("API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)"),
+            refused
+        );
+        assert_eq!(
+            kind_of("Request timed out. If the API is slow to answer, or a proxy or gateway holds responses, set API_TIMEOUT_MS above 4000."),
+            (ErrorKind::Timeout, false)
+        );
+        assert_eq!(kind_of("API Error: Connection error."), refused);
+        assert_eq!(kind_of("API Error: Can\u{2019}t reach the API server"), unreachable);
+        assert_eq!(kind_of("API Error: socket hang up"), refused);
+        // The code in the `errors` list counts too.
+        let mut event = failed("API Error", Json::Null);
+        event.insert("errors".into(), serde_json::json!(["getaddrinfo EAI_AGAIN api.anthropic.com"]));
+        assert!(runtime_failure(&event).unreachable);
+        // The player reads Sylvia's sentence, never the runtime's.
+        let error = runtime_failure(&failed("API Error: (ENOTFOUND) secret-host.example", Json::Null));
+        assert_eq!(error.message, "Claude couldn't reach its service. Saved work is kept.");
+    }
+
+    #[test]
+    fn near_misses_stay_provider_errors() {
+        for said in [
+            "Claude did not finish (ENOTFOUNDATION)",
+            "the reconnection plan failed",
+            "a tool timed out",
+            "econnrefusedness",
+            "connection",
+            "",
+        ] {
+            assert_eq!(kind_of(said), (ErrorKind::Provider, false), "{said}");
+        }
+        // A status says more than the words: a server error with a code in its text is not a
+        // connection failure.
+        let error = runtime_failure(&failed("API Error: 500 upstream (ECONNRESET)", Json::from(500)));
+        assert_eq!(error.kind, ErrorKind::Provider);
+        // Sign-in and limits come first.
+        let error = runtime_failure(&failed("API Error: (ECONNRESET)", Json::from(401)));
+        assert_eq!(error.kind, ErrorKind::Authentication);
+        let error = runtime_failure(&failed("API Error: (ECONNRESET)", Json::from(429)));
+        assert_eq!(error.kind, ErrorKind::RateLimit);
+    }
+
+    #[test]
+    fn what_claude_code_said_is_scrubbed_for_the_audit() {
+        let mut event = failed(
+            "API Error: Can't reach https://user:pw@api.example.test/v1?key=abc (ENOTFOUND) for me@example.com",
+            Json::Null,
+        );
+        event.insert("errors".into(), serde_json::json!(["Bearer sk-ant-0123456789abcdefghij"]));
+        assert_eq!(
+            runtime_text(event.get("result"), event.get("errors")),
+            "API Error: Can't reach https://api.example.test/v1?<redacted> (ENOTFOUND) for <email> <redacted> <redacted>"
+        );
     }
 }
