@@ -300,25 +300,28 @@
   function castTemplate(action) {
     return Boolean(action?.bindings) && Object.values(action.bindings).includes('spell');
   }
-  // Stopgap: SRD Lite offers these spells on a cast that sends one `target`, but their cast takes
-  // only a `targets` list, so the Ruleset refuses every such cast. They are left to the GM, as the
-  // spells the map doesn't offer are, until the Ruleset sends them to a cast that carries a list;
-  // then this list goes.
-  const TARGET_LIST_SPELLS = new Set(['ice_knife']);
+  // Stopgap: SRD Lite offers these spells on a cast that can't supply an input their cast requires,
+  // so the Ruleset refuses every such cast: Ice Knife needs a `targets` list and the one-target cast
+  // sends `target`; Guidance needs the skill it helps with (`selected_skill`), which no map cast
+  // asks for. They are left to the GM, as the spells the map doesn't offer are, while their
+  // offered cast lacks the input; this list goes when the Ruleset offers them on a cast that has it.
+  /** @type {Record<string, string[]>} */
+  const MAP_CAST_NEEDS = { ice_knife: ['targets'], guidance: ['selected_skill'] };
   /**
-   * The spells `entity` can cast from the map, without those whose offered cast can't carry them.
+   * The spells `entity` can cast from the map, without those whose offered cast can't supply them.
    * @param {JsonRecord | undefined} surface @param {JsonRecord | undefined} entity
    * @returns {JsonRecord[]}
    */
   function mapCastableSpells(surface, entity) {
     if (!Array.isArray(entity?.castable_spells)) return [];
     return entity.castable_spells.filter((/** @type {JsonRecord} */ choice) => {
-      if (!TARGET_LIST_SPELLS.has(choice?.spell)) return true;
+      const needs = Object.hasOwn(MAP_CAST_NEEDS, choice?.spell) ? MAP_CAST_NEEDS[choice.spell] : [];
+      if (!needs.length) return true;
       const route = (surface?.actions || []).find(
         (/** @type {JsonRecord} */ action) => action.id === choice.targeting?.action,
       );
-      const bound = Object.values(route?.bindings || {});
-      return !(bound.includes('target') && !bound.includes('targets'));
+      const supplied = [...Object.keys(route?.bindings || {}), ...Object.keys(route?.params || {})];
+      return needs.every((input) => supplied.includes(input));
     });
   }
   /** @param {JsonRecord} surface @param {string | null} actorId @param {JsonRecord} [action] */
