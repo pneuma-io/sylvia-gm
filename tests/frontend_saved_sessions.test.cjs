@@ -1968,6 +1968,54 @@ test('GM history hides the system contract, ready reference and provider records
   assert.doesNotMatch(html, /SECRET/);
 });
 
+/**
+ * A reopened GM chat whose saved replies are `replies`, each [canonical sequence, attempt, text],
+ * after one player message; the Story's markup.
+ * @param {[number, string, string][]} replies
+ */
+async function savedReplies(replies) {
+  const h = harness();
+  configureGM(h);
+  const reply = (/** @type {string} */ text) => ({ text, response_blocks: [{ kind: 'narration', text }] });
+  h.state.bridge.session_history_page = async () => ({ latest_sequence: 1 + replies.length * 2, messages: [
+    { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We wake.' } },
+    ...replies.flatMap(([canonical, , text], index) => [
+      { sequence: 2 + index * 2, message_id: `reference-${index}`, kind: 'evidence',
+        content: { kind: 'provider_final_response_reference', response_id: `r-${index}` } },
+      { sequence: 3 + index * 2, message_id: `reply-${index}`, kind: 'canonical_reference',
+        canonical_sequence: canonical, content: { event_type: 'talk', safe_payload: reply(text) } },
+    ]),
+  ] });
+  h.state.bridge.player_projection_page = async () => replies.map(([sequence, attempt, text]) => (
+    { kind: 'talk', sequence, attempt_id: attempt, provisional: false, text, safe_payload: reply(text) }));
+  await h.openCampaign('campaign', 'gm');
+  return String(h.node('chronology').dataset.chronologyHtml);
+}
+/** @param {string} html @param {string} text */
+const drawn = (html, text) => html.split(text).length - 1;
+
+test('a GM reply saved twice in a row under the same attempt is drawn once', async () => {
+  const once = await savedReplies([[1, 'attempt-start', 'Green light comes through the leaves.']]);
+  const twice = await savedReplies([
+    [1, 'attempt-start', 'Green light comes through the leaves.'],
+    [2, 'attempt-start', 'Green light comes through the leaves.'],
+  ]);
+  assert.ok(drawn(once, 'Green light comes through the leaves.') > 0);
+  assert.equal(drawn(twice, 'Green light comes through the leaves.'), drawn(once, 'Green light comes through the leaves.'));
+});
+
+test('different replies, and the same words under different attempts or apart, are all drawn', async () => {
+  const one = drawn(await savedReplies([[1, 'a', 'The road bends.']]), 'The road bends.');
+  const html = await savedReplies([
+    [1, 'a', 'The road bends.'],
+    [2, 'a', 'A wolf howls.'],
+    [3, 'b', 'A wolf howls.'],
+    [5, 'b', 'A wolf howls.'],
+  ]);
+  assert.equal(drawn(html, 'The road bends.'), one);
+  assert.equal(drawn(html, 'A wolf howls.'), one * 3);
+});
+
 for (const pendingPoll of [false, true]) {
   test(`completed GM reply refreshes history after submission (pending poll: ${pendingPoll})`, async () => {
     const h = harness();

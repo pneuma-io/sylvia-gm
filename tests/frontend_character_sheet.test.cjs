@@ -56,7 +56,7 @@ function setup({ fight = true, castable = [] } = {}) {
     activeSessionRole: 'dm',
     panelProjection: projection,
   });
-  return { api, sheet, inventory, hero: sheet.data.entities.hero, details: sheet.data.participants[0].data };
+  return { api, sheet, inventory, map, hero: sheet.data.entities.hero, details: sheet.data.participants[0].data };
 }
 
 /** @param {string} html */
@@ -105,6 +105,37 @@ test('in a fight, the map’s spells stay cards and only the others are asked of
     api.panelMarkup(sheet),
     /data-grimoire-spell="healing_word".*?<small class="grim-spell-summary">A creature you can see regains 2d4/,
   );
+});
+
+test('a spell offered on a one-target cast that needs a target list is asked of the GM instead', () => {
+  const offered = (/** @type {string} */ action) => [
+    { spell: 'ice_knife', label: 'Ice Knife', slots: ['spell_slot_1'], targeting: { action } },
+    { spell: 'magic_missile', label: 'Magic Missile', slots: ['spell_slot_1'], targeting: { action: 'cast' } },
+  ];
+  const { api, sheet, hero, map } = setup({ castable: offered('cast') });
+  hero.prepared_spells = ['ice_knife', 'magic_missile'];
+  const html = api.panelMarkup(sheet);
+  assert.deepEqual(
+    [...html.matchAll(/data-grimoire-spell="([^"]+)"/g)].map((match) => match[1]),
+    ['magic_missile'],
+  );
+  assert.deepEqual(askedSpells(html), ['Ice Knife']);
+  const mapped = api.panelMarkup(map);
+  assert.match(mapped, /data-cast-spell="magic_missile"/);
+  assert.doesNotMatch(mapped, /data-cast-spell="ice_knife"/);
+  // Once the Ruleset offers it on a cast that carries a list, it is a card again.
+  map.actions.push({
+    ...map.actions.find((/** @type {any} */ action) => action.id === 'cast'),
+    id: 'group',
+    bindings: { caster: 'actor', caster_state: 'actor', targets: 'targets', spell: 'spell', slot_resource: 'slot' },
+  });
+  map.data.entities.find((/** @type {any} */ entity) => entity.id === 'hero').castable_spells = offered('group');
+  const listed = api.panelMarkup(sheet);
+  assert.deepEqual([...listed.matchAll(/data-grimoire-spell="([^"]+)"/g)].map((match) => match[1]).sort(), [
+    'ice_knife',
+    'magic_missile',
+  ]);
+  assert.deepEqual(askedSpells(listed), []);
 });
 
 test('a character with nothing the map can cast gets no empty spell heading', () => {

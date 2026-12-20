@@ -1453,6 +1453,42 @@
       );
     return cards.length ? `<div class="action-outcomes"${key}>${cards.join('')}</div>` : '';
   }
+  // Stopgap: the owner can save one GM reply twice, back to back under the same attempt (the words
+  // its narrate call showed, then the same words again when the turn settles). A saved reply whose
+  // attempt and text both match the reply saved immediately before it is that second copy, and is
+  // not drawn. This goes when the owner saves each reply once.
+  /**
+   * @param {JsonRecord[]} messages
+   * @param {Map<unknown, JsonRecord>} projectionsBySequence
+   * @returns {JsonRecord[]}
+   */
+  function withoutRepeatedReply(messages, projectionsBySequence) {
+    /** @type {{ sequence: number, attempt: unknown, text: string } | null} */
+    let previous = null;
+    return messages.filter((message) => {
+      if (message.kind !== 'user' && message.kind !== 'canonical_reference') return true;
+      const sequence = message.canonical_sequence;
+      const text = message.content?.safe_payload?.text;
+      const attempt = projectionsBySequence.get(sequence)?.attempt_id;
+      const reply =
+        message.kind === 'canonical_reference' &&
+        message.content?.event_type === 'talk' &&
+        Number.isInteger(sequence) &&
+        typeof text === 'string' &&
+        text !== '' &&
+        typeof attempt === 'string' &&
+        attempt !== '';
+      const repeated = Boolean(
+        reply &&
+        previous &&
+        previous.sequence + 1 === sequence &&
+        previous.attempt === attempt &&
+        previous.text === text,
+      );
+      previous = reply ? { sequence, attempt, text } : null;
+      return !repeated;
+    });
+  }
   /**
    * @param {JsonRecord} activity
    * @param {JsonRecord | null} context
@@ -1524,6 +1560,7 @@
     activity.acknowledgedSequence =
       context?.latest_canonical_sequence ?? (canonicalSequences.length ? Math.max(...canonicalSequences) : 0);
     if (!displayStatus) activity.retryBasis = null;
+    messages = withoutRepeatedReply(messages, projectionsBySequence);
 
     const sequenceOutcomes = actionSequenceOutcomes(messages);
     /** @type {(JsonRecord | null)[]} */

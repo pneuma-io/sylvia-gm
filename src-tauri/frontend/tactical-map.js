@@ -300,14 +300,33 @@
   function castTemplate(action) {
     return Boolean(action?.bindings) && Object.values(action.bindings).includes('spell');
   }
+  // Stopgap: SRD Lite offers these spells on a cast that sends one `target`, but their cast takes
+  // only a `targets` list, so the Ruleset refuses every such cast. They are left to the GM, as the
+  // spells the map doesn't offer are, until the Ruleset sends them to a cast that carries a list;
+  // then this list goes.
+  const TARGET_LIST_SPELLS = new Set(['ice_knife']);
+  /**
+   * The spells `entity` can cast from the map, without those whose offered cast can't carry them.
+   * @param {JsonRecord | undefined} surface @param {JsonRecord | undefined} entity
+   * @returns {JsonRecord[]}
+   */
+  function mapCastableSpells(surface, entity) {
+    if (!Array.isArray(entity?.castable_spells)) return [];
+    return entity.castable_spells.filter((/** @type {JsonRecord} */ choice) => {
+      if (!TARGET_LIST_SPELLS.has(choice?.spell)) return true;
+      const route = (surface?.actions || []).find(
+        (/** @type {JsonRecord} */ action) => action.id === choice.targeting?.action,
+      );
+      const bound = Object.values(route?.bindings || {});
+      return !(bound.includes('target') && !bound.includes('targets'));
+    });
+  }
   /** @param {JsonRecord} surface @param {string | null} actorId @param {JsonRecord} [action] */
   function tacticalCastChoices(surface, actorId, action) {
     const entity = (surface?.data?.entities || []).find((/** @type {JsonRecord} */ item) => item.id === actorId);
-    return Array.isArray(entity?.castable_spells)
-      ? entity.castable_spells.filter(
-          (/** @type {JsonRecord} */ item) => !action || !item.targeting || item.targeting.action === action.id,
-        )
-      : [];
+    return mapCastableSpells(surface, entity).filter(
+      (/** @type {JsonRecord} */ item) => !action || !item.targeting || item.targeting.action === action.id,
+    );
   }
   /** @param {JsonRecord} surface */
   function selectedCastAim(surface) {
@@ -1934,6 +1953,7 @@
     captureTacticalPreviewHeights,
     tacticalBodyName,
     castTemplate,
+    mapCastableSpells,
     tacticalCastChoice,
     tacticalCastChoices,
     disconnectTacticalObservers,

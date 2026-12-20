@@ -47,7 +47,10 @@
   } = window.SylviaGamePanels;
   const { weaponCardMarkup, weaponReloadPlan } = window.SylviaRigMotion;
   // Defined in scripts that load after this one: looked up when called.
-  const { tacticalPostureText } = lateBound('SylviaTacticalMap', ['tacticalPostureText']);
+  const { mapCastableSpells, tacticalPostureText } = lateBound('SylviaTacticalMap', [
+    'mapCastableSpells',
+    'tacticalPostureText',
+  ]);
   const { sequenceModeActive } = lateBound('SylviaActionQueue', ['sequenceModeActive']);
   // ---- End of imports ----
   /**
@@ -788,7 +791,7 @@
       (/** @type {JsonRecord} */ item) => item.actor_ref === actorId || item.id === actorId,
     );
     const choicesFor = (/** @type {JsonRecord} */ action) =>
-      (Array.isArray(body?.castable_spells) ? body.castable_spells : []).filter(
+      mapCastableSpells(map, body).filter(
         (/** @type {JsonRecord} */ item) => !item.targeting || item.targeting.action === action.id,
       );
     const castCards = (/** @type {JsonRecord} */ action) => {
