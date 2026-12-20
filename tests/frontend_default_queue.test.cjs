@@ -406,3 +406,13 @@ test('after the Reaction is settled, a step refused for its own reason leaves th
   assert.equal(h.saved().steps.at(-1).source.action_id,'end-turn');
   assert.equal(h.saved().steps.at(-1).status,'committed');
 });
+test('a lone move paused for the GM shows no decision for the player once nothing is left to run',async()=>{
+  const h=harness();reacting(h);h.win.onRespond=null;
+  await h.api.appendQueuedAction(mapped('move',{actor:'hero',destination:[25,25,0]}),{flush:true});
+  assert.equal(h.saved().status,'paused');
+  h.api.state.actionSequence=h.saved();
+  const markup=h.api.sequenceMarkup();
+  assert.doesNotMatch(markup,/rules decision|Resolve|Waiting for the GM/);
+  assert.doesNotMatch(markup,/data-sequence-run/,'nothing to run');
+  assert.equal(h.responses.length,1,'the GM was asked to settle it');
+});

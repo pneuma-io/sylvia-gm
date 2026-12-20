@@ -365,10 +365,13 @@
         ? 'The GM is settling a rules decision first, such as a Reaction to your move. The rest of the queue carries on after.'
         : 'Paused for a rules decision the GM settles, such as a Reaction to your move. Press Execute to carry on.'
       : panelPlayerReason(queue?.error || queue?.pause_summary || queue?.pause_reason);
+    // A pause for the GM's decision with nothing left to run has nothing for the player to resolve.
+    const settledForGm = decisionPause(queue) && !steps.some((step) => step.status !== 'committed');
     const showQueueReason =
       queueReason &&
       !automaticQueueCommitted(queue) &&
       !resolvedChoicePause(queue) &&
+      !settledForGm &&
       !steps.some((step) => stepReason(step) === queueReason);
     const explanation = (/** @type {string} */ reason, /** @type {string} */ label) =>
       reason
