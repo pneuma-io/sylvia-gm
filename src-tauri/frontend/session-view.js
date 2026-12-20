@@ -602,6 +602,18 @@
       selection.removeAllRanges();
     settleChronology(container);
   }
+  // The markup each Story card was last drawn from. A card is drawn again only when its markup
+  // changes, not when its page differs from it: a speaker's portrait filled in, a section the
+  // player opened or a button a click is waiting on are not changes. Drawing such a card again
+  // took its portraits off and put them back, and the Story, shorter for that moment, pulled a
+  // reader at the bottom up by their height on every poll while the GM worked.
+  /** @type {WeakMap<Element, string>} */
+  const drawnFrom = new WeakMap();
+  // A card whose contents were written outside updateChronology: compare its page next time.
+  /** @param {Element} card */
+  function forgetDrawnMarkup(card) {
+    drawnFrom.delete(card);
+  }
   // Update only chronology cards whose authoritative projection changed.
   // Keeping stable card elements prevents streaming polls from replaying every
   // entrance animation or resetting the player's expanded cards and scroll.
@@ -646,6 +658,7 @@
       const atIndex = container.children[index];
       const currentCard = nextKey ? retained.get(nextKey)?.shift() : atIndex;
       if (!currentCard) {
+        drawnFrom.set(nextCard, nextKey ? nextCard.innerHTML : nextCard.outerHTML);
         if (atIndex) container.insertBefore(nextCard, atIndex);
         else container.appendChild(nextCard);
         return;
@@ -655,14 +668,22 @@
         else container.insertBefore(currentCard, atIndex);
       }
       if (nextKey) {
-        if (currentCard.classList.contains('agent-activity') && syncActivityRow(currentCard, nextCard)) return;
-        if (currentCard.innerHTML !== nextCard.innerHTML) {
-          currentCard.className = nextCard.className;
+        if (currentCard.classList.contains('agent-activity')) {
+          // The activity row is kept current in place, by its timer and syncActivityRow.
+          forgetDrawnMarkup(currentCard);
+          if (syncActivityRow(currentCard, nextCard)) return;
+        }
+        if (currentCard.className !== nextCard.className) currentCard.className = nextCard.className;
+        if ((drawnFrom.get(currentCard) ?? currentCard.innerHTML) !== nextCard.innerHTML) {
           currentCard.innerHTML = nextCard.innerHTML;
         }
+        drawnFrom.set(currentCard, nextCard.innerHTML);
         return;
       }
-      if (currentCard.outerHTML !== nextCard.outerHTML) currentCard.replaceWith(nextCard);
+      if ((drawnFrom.get(currentCard) ?? currentCard.outerHTML) !== nextCard.outerHTML) {
+        drawnFrom.set(nextCard, nextCard.outerHTML);
+        currentCard.replaceWith(nextCard);
+      }
     });
     while (container.children.length > nextCards.length) {
       container.lastElementChild.remove();
@@ -975,16 +996,24 @@
           });
         }
         if (!answers.length) return;
-        if (submitButton) submitButton.disabled = true;
-        formControls.forEach((control) => {
+        // Held while the answers are sent. Answered questions are drawn again without the form; a
+        // form still on screen afterwards wasn't answered and gets its controls back.
+        const held = [submitButton, ...formControls].filter((control) => control && !control.disabled);
+        held.forEach((control) => {
           control.disabled = true;
         });
-        void submitInput(builderQuestionAnswerMessage(answers), {
-          builderQuestionAnswers: answers.map(({ question_message_id, value, custom }) => ({
-            question_message_id,
-            value,
-            custom,
-          })),
+        void Promise.resolve(
+          submitInput(builderQuestionAnswerMessage(answers), {
+            builderQuestionAnswers: answers.map(({ question_message_id, value, custom }) => ({
+              question_message_id,
+              value,
+              custom,
+            })),
+          }),
+        ).finally(() => {
+          held.forEach((control) => {
+            control.disabled = false;
+          });
         });
       };
       if (form.sylviaQuestionSubmitHandler) {
@@ -1024,6 +1053,7 @@
     chronologyKeyAttribute,
     clearCampaignFrame,
     followStoryLatest,
+    forgetDrawnMarkup,
     openCampaign,
     participantRejectionDetail,
     readableToolName,
