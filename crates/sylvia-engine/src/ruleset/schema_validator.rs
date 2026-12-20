@@ -164,6 +164,7 @@ pub fn validate_ruleset_data(data: &Data) -> EngineResult<Errors> {
     if let (Some(section), Data::Dict(tool_pairs)) = (get(&data, "action_guarantees"), tools) {
         errors.extend(super::action_guarantees::validate(section, tool_pairs));
     }
+    errors.extend(super::character_building::validate(&data));
 
     if let Some(narrative) = get(&data, "narrative") {
         if !matches!(narrative, Data::None | Data::Dict(_)) {
