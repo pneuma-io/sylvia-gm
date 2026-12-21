@@ -10,9 +10,14 @@
 //!   declares (tool names, state keys, schema property names and enum values, surface and action
 //!   ids), and the compound keys its runtime writes into data (`value`, `definitions` and the
 //!   like), less the runtime keys the host's own crates also use (the host's contract);
-//! - less every name another bundled ruleset uses, the package format's own definitions use, or
-//!   JSON Schema itself uses;
+//! - less every name another bundled ruleset uses, the package format's own definitions use (the
+//!   definitions folder, and the keys the engine accepts for a section it defines in code, such as
+//!   `character_building`), or JSON Schema itself uses;
 //! - each package's id and short label, and each bundled campaign's id, file name and title.
+//!
+//! Packages are read from their bundled archives. Where the bundled descriptor and the sources
+//! differ (data changed on a branch that isn't bumped yet), the package is read from its sources
+//! and the ratchet says so; `srd-lite check` still fails there, as it should.
 //!
 //! Single words are left out: a measure can't tell a ruleset's "subclass" from the host's own
 //! words, so those are counted by review, not here. (Tried: single words a ruleset declares,
@@ -45,6 +50,9 @@ use crate::util::{files_under, read_json, Context, Result};
 /// The one data file of roles the format doesn't declare yet.
 pub(crate) const DATA_FILE: &str = "rulesets/undeclared-roles.json";
 const FORMAT_DEFINITIONS: &str = "crates/sylvia-domain/src/content/definitions";
+/// Package-format sections the engine defines in code rather than in the definitions folder (the
+/// folder admits them as open objects). The keys each accepts are the format's own words.
+const ENGINE_FORMAT_FILES: [&str; 1] = ["crates/sylvia-engine/src/ruleset/character_building.rs"];
 const HOST_CRATES: [&str; 3] =
     ["crates/sylvia-domain/src", "crates/sylvia-engine/src", "crates/sylvia-store/src"];
 const CAMPAIGNS: &str = "app-data/campaign";
@@ -227,40 +235,86 @@ struct Package {
     all: BTreeSet<String>,
 }
 
-fn archive_packages(bundled: &BundledPackages, id: &str) -> Result<Vec<Package>> {
-    let Some(archive) =
-        bundled.bundled_ruleset_update_archive(id).map_err(|e| crate::util::error(e.message()))?
-    else {
-        crate::fail!("{DATA_FILE}: no bundled archive holds {id}");
+/// A package's names, from its bundled archive; or, when the bundled archive's descriptor and the
+/// sources differ (data changed on a branch that isn't bumped yet), from the sources, with a note
+/// saying so.
+fn archive_packages(bundled: &BundledPackages, id: &str) -> Result<(Vec<Package>, Option<String>)> {
+    let archive = match bundled.bundled_ruleset_update_archive(id) {
+        Ok(Some(archive)) => archive,
+        Ok(None) => crate::fail!("{DATA_FILE}: no bundled archive holds {id}"),
+        Err(error) if error.message().contains("descriptor") => {
+            let (primary, reference) =
+                bundled.srd_source_drafts().map_err(|e| crate::util::error(e.message()))?;
+            if primary.record.get("id").and_then(Json::as_str) != Some(id) {
+                return Err(crate::util::error(error.message()));
+            }
+            let note = format!(
+                "{id}: bundled descriptor doesn't match the sources ({}); reading the package from its sources",
+                error.message()
+            );
+            let mut packages = Vec::new();
+            for draft in [primary, reference] {
+                let record = serde_json::to_value(&draft.record).context("a package record")?;
+                let yaml: Vec<(String, Vec<u8>)> =
+                    draft.payloads.iter().filter(|(path, _)| path.ends_with(".yaml")).cloned().collect();
+                packages.push(package_from(&record, &yaml)?);
+            }
+            return Ok((packages, Some(note)));
+        }
+        Err(error) => return Err(crate::util::error(error.message())),
     };
     let admitted = admit_package_archive(&archive).map_err(|e| crate::util::error(e.message()))?;
     let mut packages = Vec::new();
     for (index, manifest) in admitted.manifests.iter().enumerate() {
         let record: Json = serde_json::from_str(&manifest.canonical_json).context(&manifest.package_id)?;
-        let mut all = BTreeSet::new();
-        all_ids(&record, &mut all);
-        let mut written = BTreeSet::new();
+        let mut yaml = Vec::new();
         for file in admitted.files.iter().filter(|file| file.manifest == index) {
-            if !file.file.path().ends_with(".yaml") {
-                continue;
+            if file.file.path().ends_with(".yaml") {
+                let bytes = admitted.read_file(file).map_err(|e| crate::util::error(e.message()))?;
+                yaml.push((file.file.path().to_owned(), bytes));
             }
-            let bytes = admitted.read_file(file).map_err(|e| crate::util::error(e.message()))?;
-            let runtime = load_bounded_runtime_yaml(&bytes)
-                .map_err(|_| crate::util::error(format!("{}: unreadable runtime", file.file.path())))?;
-            runtime_names(&runtime, false, &mut all, &mut written);
         }
-        let label = manifest.metadata.get("label").and_then(Json::as_str).map(|label| {
-            label.split(" - ").next().unwrap_or(label).split(" (").next().unwrap_or(label).trim().to_owned()
-        });
-        packages.push(Package {
-            id: manifest.package_id.clone(),
-            label,
-            declared: declared(&record),
-            written,
-            all,
-        });
+        packages.push(package_from(&record, &yaml)?);
     }
-    Ok(packages)
+    Ok((packages, None))
+}
+
+/// One package's names from its record and its runtime files.
+fn package_from(record: &Json, yaml: &[(String, Vec<u8>)]) -> Result<Package> {
+    let mut all = BTreeSet::new();
+    all_ids(record, &mut all);
+    let mut written = BTreeSet::new();
+    for (path, bytes) in yaml {
+        let runtime = load_bounded_runtime_yaml(bytes)
+            .map_err(|_| crate::util::error(format!("{path}: unreadable runtime")))?;
+        runtime_names(&runtime, false, &mut all, &mut written);
+    }
+    let label = record["metadata"]["label"].as_str().map(|label| {
+        label.split(" - ").next().unwrap_or(label).split(" (").next().unwrap_or(label).trim().to_owned()
+    });
+    Ok(Package {
+        id: record["id"].as_str().unwrap_or_default().to_owned(),
+        label,
+        declared: declared(record),
+        written,
+        all,
+    })
+}
+
+/// The keys a format section defined in engine code accepts: the quoted words in its
+/// `known_keys(..., &[...])` lists and in its string constants.
+fn engine_format_words(text: &str) -> BTreeSet<String> {
+    let lists = Regex::new(
+        r"(?s)known_keys\([^;]*?&\[([^\]]*)\]|pub const [A-Z_]+: (?:\[&str; \d+\]|&str) = ([^;]*);",
+    )
+    .expect("a valid pattern");
+    let quoted = Regex::new(r#""([a-z][a-z0-9_.\-]*)""#).expect("a valid pattern");
+    let mut out = BTreeSet::new();
+    for found in lists.captures_iter(text) {
+        let list = found.get(1).or_else(|| found.get(2)).map_or("", |list| list.as_str());
+        out.extend(quoted.captures_iter(list).map(|word| word[1].to_owned()));
+    }
+    out
 }
 
 /// Compound names the host's own crates use.
@@ -335,13 +389,21 @@ pub(crate) fn names(root: &Path) -> Result<Names> {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(root));
     let mut packages = Vec::new();
     for id in &ids {
-        packages.extend(archive_packages(&bundled, id)?);
+        let (found, note) = archive_packages(&bundled, id)?;
+        if let Some(note) = note {
+            eprintln!("ratchet: {note}");
+        }
+        packages.extend(found);
     }
     let mut format = BTreeSet::new();
     for relative in files_under(&root.join(FORMAT_DEFINITIONS))? {
         if relative.ends_with(".json") {
             all_ids(&read_json(&root.join(FORMAT_DEFINITIONS).join(&relative))?, &mut format);
         }
+    }
+    for relative in ENGINE_FORMAT_FILES {
+        let text = fs::read_to_string(root.join(relative)).context(relative)?;
+        format.extend(engine_format_words(&text));
     }
     let host = host_words(root, &token)?;
     let (mut words, mut phrases) = campaign_names(root)?;
@@ -449,6 +511,76 @@ mod tests {
         let mut out = BTreeSet::new();
         schema_names(&schema, &mut out);
         assert_eq!(out.into_iter().collect::<Vec<_>>(), ["a_b", "c_d", "f", "g-h"]);
+    }
+
+    fn copy_tree(from: &Path, to: &Path) {
+        fs::create_dir_all(to).unwrap();
+        for entry in fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            let target = to.join(entry.file_name());
+            if entry.file_type().unwrap().is_dir() {
+                copy_tree(&entry.path(), &target);
+            } else {
+                fs::copy(entry.path(), &target).unwrap();
+            }
+        }
+    }
+
+    /// Data changed on a branch that isn't bumped: the bundled descriptor and the sources differ,
+    /// and the names still come, from the sources, with a note saying so.
+    #[test]
+    fn sources_changed_without_a_bump_still_give_names_from_the_sources() {
+        let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf();
+        let shipped = BundledPackages::new(BundledSources::from_repository_root(&repository));
+        let (primary_draft, _) = shipped.srd_source_drafts().map_err(|e| e.message().to_owned()).unwrap();
+        let id = primary_draft.record["id"].as_str().unwrap().to_owned();
+        // One of the package's own JSON files, changed by a trailing newline.
+        let (changed, _) = primary_draft
+            .payloads
+            .iter()
+            .find(|(path, _)| path.ends_with(".json") && path.contains('/'))
+            .expect("a JSON payload")
+            .clone();
+        let source = BundledSources::from_repository_root(&repository).srd_root;
+        let relative = source.strip_prefix(&repository).unwrap().to_path_buf();
+        let root = std::env::temp_dir().join(format!("xtask-ruleset-names-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        copy_tree(&source, &root.join(&relative));
+        let changed = root.join(&relative).join(&changed);
+        let mut text = fs::read_to_string(&changed).unwrap();
+        text.push('\n');
+        fs::write(&changed, text).unwrap();
+        let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+        let result = archive_packages(&bundled, &id);
+        let _ = fs::remove_dir_all(&root);
+        let (packages, note) = result.unwrap();
+        let note = note.expect("the fallback says so");
+        assert!(note.contains("bundled descriptor doesn't match the sources"), "{note}");
+        // A trailing newline changes no name: the sources give what the bundled archive gives.
+        let (archived, none) = archive_packages(&shipped, &id).unwrap();
+        assert!(none.is_none());
+        assert_eq!(packages.len(), archived.len());
+        for from_archive in &archived {
+            let from_sources =
+                packages.iter().find(|package| package.id == from_archive.id).expect("same packages");
+            assert_eq!(from_sources.label, from_archive.label);
+            assert_eq!(from_sources.declared, from_archive.declared);
+            assert_eq!(from_sources.written, from_archive.written);
+            assert_eq!(from_sources.all, from_archive.all);
+        }
+        let primary = packages.iter().find(|package| package.id == id).expect("the package");
+        assert!(!primary.declared.is_empty() && !primary.written.is_empty());
+    }
+
+    #[test]
+    fn engine_format_words_read_key_lists_and_string_constants() {
+        let text = "pub const SECTION: &str = \"a_section\";\npub const ROOTS: [&str; 2] = [\"x\", \"next_level\"];\n\
+                    reader.known_keys(\n    map,\n    \".path\",\n    &[\"level\", \"maximum_level\"],\n);\nlet other = \"not_a_key\";";
+        let words = engine_format_words(text);
+        assert_eq!(
+            words.into_iter().collect::<Vec<_>>(),
+            ["a_section", "level", "maximum_level", "next_level", "x"]
+        );
     }
 
     #[test]

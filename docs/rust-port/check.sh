@@ -37,7 +37,8 @@
 #   try-everything-sample   the try-everything check (crates/sylvia-owner/tests/try_everything):
 #                        every offered control of a seeded sample of each bundled ruleset's
 #                        characters, in each situation the ruleset's roles allow, through the
-#                        real owner; failures named and held by its ratchet (about ten minutes)
+#                        real owner; failures named and held by its ratchet (about ten minutes).
+#                        The seed comes from the commit (printed; TRY_EVERYTHING_SEED overrides)
 #   try-everything-complete the same check on everything: every character, situation, pair and
 #                        seeded sequence (the only run that records the ratchet)
 #   update-vectors       the desktop update's fault-plan vectors (target/faults)
@@ -196,7 +197,20 @@ part_action_guarantee() {
 }
 
 part_try_everything() {
-  cargo test -p sylvia-owner --test try_everything -- --ignored --exact "try_everything_$1" --nocapture
+  # The sample's seed comes from the commit under test, so the sample moves across characters
+  # from one commit to the next; a sample fails only on a cause the ratchet doesn't know, so any
+  # seed is safe. The complete run keeps the test's own seed: its sequences are recorded.
+  local seed="${TRY_EVERYTHING_SEED:-}"
+  if [ "$1" = sample ] && [ -z "$seed" ]; then
+    local commit
+    commit=$(git rev-parse --short=8 HEAD 2>/dev/null) && seed=$((16#$commit))
+  fi
+  if [ -n "$seed" ]; then
+    echo "try-everything $1: seed $seed (TRY_EVERYTHING_SEED=$seed runs it again)"
+    TRY_EVERYTHING_SEED="$seed" cargo test -p sylvia-owner --test try_everything -- --ignored --exact "try_everything_$1" --nocapture
+  else
+    cargo test -p sylvia-owner --test try_everything -- --ignored --exact "try_everything_$1" --nocapture
+  fi
 }
 
 # The fault scenarios in the preparation and helper vectors run only in their own build, in
