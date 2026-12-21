@@ -67,11 +67,11 @@ error-class-names crates/sylvia-store 10
 
 # ruleset-names: code and test lines naming a campaign or a ruleset's content (xtask/src/ruleset_names.rs)
 ruleset-names crates/sylvia-agent 173
-ruleset-names crates/sylvia-app 463
+ruleset-names crates/sylvia-app 440
 ruleset-names crates/sylvia-base 4
-ruleset-names crates/sylvia-domain 100
-ruleset-names crates/sylvia-engine 84
-ruleset-names crates/sylvia-owner 1341
+ruleset-names crates/sylvia-domain 99
+ruleset-names crates/sylvia-engine 72
+ruleset-names crates/sylvia-owner 1340
 ruleset-names crates/sylvia-provider 51
 ruleset-names crates/sylvia-store 26
 ruleset-names xtask 55
