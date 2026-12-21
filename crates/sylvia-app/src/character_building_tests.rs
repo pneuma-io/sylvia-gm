@@ -116,6 +116,7 @@ tools:
       on_true:
       - set: {field: character_state.boon, value: chosen.boon.name}
       on_false: []
+    - publish: {fields: {rank: _next}}
     - condition: picks.drop != null
       on_true:
       - set: {field: character_state.burdens, value: 'without(character_state.burdens, picks.drop)'}
@@ -288,6 +289,7 @@ fn a_choice_follows_the_pick_it_depends_on() {
         .unwrap();
     assert_eq!(applied.character.state["oaths"], json!(["mend"]));
     assert_eq!(applied.character.state["boon"], json!("Salve"));
+    assert_eq!(applied.context, json!({"rank": 2}));
     assert_eq!(applied.character.state["rank"], json!(2));
     assert_eq!(applied.character.state["marks"], json!(17));
     assert_eq!(applied.level, Some(2));
@@ -417,6 +419,41 @@ fn a_placeholder_that_reads_nothing_leaves_the_sentence_and_is_the_rulesets() {
     assert_eq!(bulwark.reason.as_deref(), Some("Not for this oath."));
     let defect = offer.findings.iter().find(|finding| finding.code == "ruleset_reason_placeholder").unwrap();
     assert!(defect.reason.contains("{option.title}") && defect.is_ruleset_defect(), "{defect:?}");
+    // A defect in the wording never refuses: what is allowed is still known.
+    let picks = map(json!({"oath": "mend", "boon": "salve"}));
+    assert_eq!(rules.check(Stage::Advancement, &created(), &picks, &campaign()), []);
+    let applied = rules.apply(Stage::Advancement, &created(), &picks, &campaign(), "seed").unwrap();
+    assert_eq!(applied.character.state["boon"], json!("Salve"));
+    assert_eq!(codes(&applied.defects), ["ruleset_reason_placeholder"]);
+    // A closed level stays closed, with the sentence the player reads.
+    let runtime = RUNTIME.replace("({state.marks})", "({state.coins})");
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let mut poor = created();
+    poor.state["marks"] = json!(2);
+    let refusal = rules.apply(Stage::Advancement, &poor, &json!({}), &campaign(), "seed").unwrap_err();
+    assert_eq!(codes(&refusal.findings), ["advancement_closed"]);
+    assert_eq!(refusal.findings[0].reason, "Rank 2 needs more marks than this wanderer has ().");
+    let offer = rules.offer(Stage::Advancement, &poor, &json!({}), &campaign());
+    assert_eq!(codes(&offer.findings), ["ruleset_reason_placeholder"]);
+}
+
+#[test]
+fn a_result_that_cannot_be_written_is_refused_and_never_blanks_the_character() {
+    // The apply tool reports a number too large to write.
+    let runtime = RUNTIME.replace(
+        "    - set: {field: character_state.oaths, value: []}\n",
+        "    - set: {field: character_state.oaths, value: []}\n    - set: {field: _spread, value: '10.0 ** 300 * 10.0 ** 300'}\n    - publish: {fields: {spread: _spread}}\n",
+    );
+    assert_ne!(runtime, RUNTIME);
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let refusal = rules
+        .apply(Stage::Creation, &rules.blank_character(), &creation_picks(), &campaign(), "seed")
+        .unwrap_err();
+    assert_eq!(codes(&refusal.findings), ["ruleset_unwritable"], "{refusal:?}");
+    assert!(refusal.findings[0].is_ruleset_defect() && refusal.findings[0].refuses());
+    let mut values = Dict::new();
+    values.insert("vigor".into(), Value::Float(f64::NAN));
+    assert!(to_json(&values).is_err());
 }
 
 #[test]

@@ -112,7 +112,16 @@ impl Finding {
     pub fn is_ruleset_defect(&self) -> bool {
         self.code.starts_with("ruleset_") || self.code == "checked_then_refused"
     }
+
+    /// Whether it stops an apply. A defect in the wording only ([`TEXT_DEFECTS`]) is reported
+    /// with the offer and the result, and never refuses: what is allowed is still known.
+    pub fn refuses(&self) -> bool {
+        !TEXT_DEFECTS.contains(&self.code)
+    }
 }
+
+/// Defects that leave a sentence short but what is allowed known.
+pub const TEXT_DEFECTS: [&str; 1] = ["ruleset_reason_placeholder"];
 
 /// One option of an offered choice.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -158,7 +167,8 @@ pub struct Offer {
     /// The choices the answers so far reach, in order; a `then` choice appears once its parent
     /// is answered.
     pub choices: Vec<OfferedChoice>,
-    /// Defects met while offering (an expression that failed), for the checks and Builder.
+    /// Defects met while offering (an expression that failed, or a wording defect from
+    /// [`TEXT_DEFECTS`]), for the checks and Builder.
     pub findings: Vec<Finding>,
 }
 
@@ -181,8 +191,10 @@ pub struct Applied {
     /// The picks as the apply tool received them (no text answers).
     pub picks: Json,
     pub disagreements: Vec<Disagreement>,
-    /// What the apply tool said it did, for the card's summary.
+    /// What the apply tool said it did (its `publish` fields), for the card's summary.
     pub context: Json,
+    /// Defects in the rules' wording met on the way ([`TEXT_DEFECTS`]); none of them refused.
+    pub defects: Vec<Finding>,
 }
 
 /// Why nothing changed.
@@ -292,11 +304,12 @@ impl Rules {
         offer
     }
 
-    /// Every problem with `picks`: nothing missing, nothing extra, every answer allowed. Empty
-    /// means `apply` takes them.
+    /// Every problem with `picks` that stops `apply`: nothing missing, nothing extra, every
+    /// answer allowed. Empty means `apply` takes them. Defects in the wording alone are on the
+    /// offer, not here.
     pub fn check(&self, stage: Stage, character: &Character, picks: &Json, campaign: &Json) -> Vec<Finding> {
         let (walk, offer) = self.walk(stage, character, picks, campaign);
-        let mut findings = offer.findings;
+        let mut findings: Vec<Finding> = offer.findings.into_iter().filter(Finding::refuses).collect();
         let Some(walk) = walk else {
             if findings.is_empty() {
                 findings.push(Finding::ruleset("closed", None, offer.reason.unwrap_or_default()));
@@ -370,7 +383,7 @@ impl Rules {
                 )));
             }
         }
-        next.data = to_json(&data);
+        next.data = to_json(&data).map_err(unwritable("sheet"))?;
         let after = self.derive(&next, campaign);
         let mut disagreements = Vec::new();
         for (field, now) in &after {
@@ -417,15 +430,16 @@ impl Rules {
                     format!("'{field}': {}", error.message()),
                 )));
             }
-            next.state = to_json(&state);
+            next.state = to_json(&state).map_err(unwritable("state"))?;
         }
         self.check_schemas(&next)?;
         Ok(Applied {
             character: next,
             level: offer.next_level,
-            picks: walk.pick_json(),
+            picks: walk.pick_json().map_err(unwritable("answers"))?,
             disagreements,
             context,
+            defects: offer.findings.into_iter().filter(|finding| !finding.refuses()).collect(),
         })
     }
 
@@ -932,7 +946,7 @@ impl Rules {
             "seed": seed,
             "package_id": self.package_id,
             "stage": stage.name(),
-            "picks": walk.pick_json(),
+            "picks": walk.pick_json().map_err(unwritable("answers"))?,
         });
         let digest = sylvia_base::hash::sha256(canonical_json_bytes(&basis));
         let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
@@ -974,20 +988,18 @@ impl Rules {
         let (Some(data), true) = (participant.get("data"), state.is_object()) else {
             return Err(defect("The apply tool left no character.".into()));
         };
-        let published = match &result.public_context {
-            None => result.context.clone(),
+        // What the tool published; its variables, parameters included, stay with the run.
+        let context = match &result.public_context {
             Some(Value::Dict(map)) => (**map).clone(),
-            Some(_) => Dict::new(),
+            _ => Dict::new(),
         };
-        // Local variables stay with the run.
-        let context: Dict = published.into_iter().filter(|(key, _)| !key.starts_with('_')).collect();
         let next = Character {
             kind: character.kind.clone(),
             schema_id: character.schema_id.clone(),
             data: data.clone(),
             state,
         };
-        Ok((next, to_json(&context)))
+        Ok((next, to_json(&context).map_err(unwritable("summary"))?))
     }
 
     /// The result against the package's participant and state schemas.
@@ -1034,7 +1046,7 @@ impl Walk {
         scope
     }
 
-    fn pick_json(&self) -> Json {
+    fn pick_json(&self) -> Result<Json, String> {
         to_json(&self.pick)
     }
 }
@@ -1317,9 +1329,20 @@ fn to_dict(value: &Json) -> Dict {
     }
 }
 
-/// Engine values as JSON. They came from JSON, so they always convert.
-fn to_json(dict: &Dict) -> Json {
-    json_safe(&Value::dict(dict.clone())).unwrap_or_else(|_| json!({}))
+/// Engine values as JSON, or why they can't be written (a number that isn't finite, a function).
+fn to_json(dict: &Dict) -> Result<Json, String> {
+    json_safe(&Value::dict(dict.clone())).map_err(|error| error.message())
+}
+
+/// A refusal for a result that can't be written: the character is never blanked instead.
+fn unwritable(what: &'static str) -> impl Fn(String) -> Refusal {
+    move |error| {
+        Refusal::one(Finding::ruleset(
+            "ruleset_unwritable",
+            None,
+            format!("The {what} the rules made can't be written: {error}"),
+        ))
+    }
 }
 
 /// A dotted field of a JSON value, `null` when absent.
