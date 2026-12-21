@@ -14,11 +14,12 @@
 //! (`docs/rust-port/ledger/port-differences.md`) has an id no other row in that document uses.
 //!
 //! Test code is left out of the code counts: `tests/` folders, `tests.rs` files, and everything
-//! after a `#[cfg(test)]` that opens an inline module.
+//! after a `#[cfg(test)]` that opens an inline module. The ruleset-name count takes tests too: no
+//! code and no test names a campaign or a ruleset's content (xtask/src/ruleset_names.rs). Its data
+//! file's entries are counted by package, and a second data file of that kind fails.
 //!
-//! Counts another command computes ([`COMPUTED`]) are kept in the same file, in their own
-//! section: this command keeps their lines as they are, and the command that computes them
-//! compares and records them ([`record_computed`]).
+//! `ruleset-check` is computed, not scanned: the ruleset check's findings in the bundled rulesets,
+//! by `<package>:<rule>` (xtask/src/ruleset.rs).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -26,9 +27,10 @@ use std::path::Path;
 
 use regex::Regex;
 
+use crate::ruleset_names::{self, Names};
 use crate::util::{files_under, Context, Result};
 
-pub(crate) const RATCHET: &str = "xtask/ratchet.txt";
+const RATCHET: &str = "xtask/ratchet.txt";
 const REGISTER: &str = "docs/architecture/harness-limits.md";
 const FRONTEND: &str = "src-tauri/frontend";
 const HARNESS_CRATES: [&str; 3] = ["crates/sylvia-provider", "crates/sylvia-agent", "crates/sylvia-owner"];
@@ -36,20 +38,25 @@ const DIFFERENCE_DOCUMENTS: [&str; 2] =
     ["docs/rust-port/differences.md", "docs/rust-port/ledger/port-differences.md"];
 
 /// What each count measures, in the order `ratchet.txt` lists them.
-const MEASURES: [(&str, &str); 5] = [
+const MEASURES: [(&str, &str); 8] = [
     ("python-comments", "comment lines naming Python or its libraries"),
     ("history-comments", "comment lines citing issues, port rows, lanes or what code used to do"),
     ("name-only-docs", "doc comments that only repeat a name"),
     ("json-maps", "untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests"),
     ("error-class-names", "Python exception class names given to errors (with_error_type) outside tests"),
+    (
+        "ruleset-names",
+        "code and test lines naming a campaign or a ruleset's content (xtask/src/ruleset_names.rs)",
+    ),
+    ("undeclared-roles", "entries in rulesets/undeclared-roles.json, by package"),
+    (
+        "ruleset-check",
+        "ruleset check findings per bundled package and rule (`cargo xtask ruleset check --counts`)",
+    ),
 ];
 
-/// Counts other commands compute, with what they measure. Their areas are their own (a ruleset
-/// check count's is `<package>:<rule>`).
-pub(crate) const COMPUTED: [(&str, &str); 1] = [(
-    "ruleset-check",
-    "ruleset check findings per bundled package and rule (`cargo xtask ruleset check --ratchet`)",
-)];
+/// The measures computed from something other than source lines.
+const COMPUTED: [&str; 2] = ["undeclared-roles", "ruleset-check"];
 
 pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let outcome = match arguments {
@@ -199,9 +206,17 @@ fn lines<'a>(file: &'a str, text: &'a str) -> Vec<Line<'a>> {
 }
 
 /// The lines (or files) each measure matches in one area.
-fn matches(root: &Path, area: &str, patterns: &Patterns) -> Result<BTreeMap<&'static str, Vec<String>>> {
-    let mut found: BTreeMap<&'static str, Vec<String>> =
-        MEASURES.iter().map(|(name, _)| (*name, Vec::new())).collect();
+fn matches(
+    root: &Path,
+    area: &str,
+    patterns: &Patterns,
+    names: &Names,
+) -> Result<BTreeMap<&'static str, Vec<String>>> {
+    let mut found: BTreeMap<&'static str, Vec<String>> = MEASURES
+        .iter()
+        .filter(|(name, _)| !COMPUTED.contains(name))
+        .map(|(name, _)| (*name, Vec::new()))
+        .collect();
     for file in sources(root, area)? {
         let text = fs::read_to_string(root.join(&file)).context(&file)?;
         for line in lines(&file, &text) {
@@ -223,6 +238,9 @@ fn matches(root: &Path, area: &str, patterns: &Patterns) -> Result<BTreeMap<&'st
                 }
                 continue;
             }
+            if names.names_any(line.text) {
+                hit("ruleset-names", 1);
+            }
             if !line.file.ends_with(".rs") {
                 continue;
             }
@@ -236,7 +254,7 @@ fn matches(root: &Path, area: &str, patterns: &Patterns) -> Result<BTreeMap<&'st
 }
 
 /// `ratchet.txt`: `<measure> <area> <count>` lines; `#` starts a comment.
-pub(crate) fn read_ratchet(path: &Path) -> Result<BTreeMap<(String, String), usize>> {
+fn read_ratchet(path: &Path) -> Result<BTreeMap<(String, String), usize>> {
     let text = fs::read_to_string(path).context(path.display())?;
     let mut counts = BTreeMap::new();
     for (index, line) in text.lines().enumerate() {
@@ -267,11 +285,9 @@ fn write_ratchet(path: &Path, counts: &BTreeMap<(String, String), usize>, areas:
                 text.push_str(&format!("{measure} {area} {count}\n"));
             }
         }
-    }
-    for (measure, meaning) in COMPUTED {
-        text.push_str(&format!("\n# {measure}: {meaning}\n"));
-        for ((recorded, area), count) in counts {
-            if recorded == measure {
+        // Rows kept by something other than a code area (a package, for undeclared-roles).
+        for ((named, area), count) in counts {
+            if named == measure && !areas.contains(area) {
                 text.push_str(&format!("{measure} {area} {count}\n"));
             }
         }
@@ -279,33 +295,40 @@ fn write_ratchet(path: &Path, counts: &BTreeMap<(String, String), usize>, areas:
     fs::write(path, text).context(path.display())
 }
 
-/// Replaces a computed measure's lines with `counts` (areas with no count are dropped), keeping
-/// every other line.
-pub(crate) fn record_computed(root: &Path, measure: &str, counts: &BTreeMap<String, usize>) -> Result<()> {
-    let path = root.join(RATCHET);
-    let mut all = if path.is_file() { read_ratchet(&path)? } else { BTreeMap::new() };
-    all.retain(|(recorded, _), _| recorded != measure);
-    for (area, &count) in counts.iter().filter(|(_, &count)| count > 0) {
-        all.insert((measure.to_owned(), area.clone()), count);
-    }
-    write_ratchet(&path, &all, &areas(root)?)
-}
-
 fn check(root: &Path, update: bool) -> Result<bool> {
     let patterns = Patterns::new();
     let areas = areas(root)?;
     let path = root.join(RATCHET);
     let recorded = if path.is_file() { read_ratchet(&path)? } else { BTreeMap::new() };
-    // Computed counts are another command's to compare; keep their lines.
-    let mut next: BTreeMap<(String, String), usize> = recorded
-        .iter()
-        .filter(|((measure, _), _)| COMPUTED.iter().any(|(computed, _)| computed == measure))
-        .map(|(key, &count)| (key.clone(), count))
-        .collect();
+    let mut next = BTreeMap::new();
     let mut passed = true;
+    let names = ruleset_names::names(root)?;
+    let mut counted: Vec<(&'static str, String, usize)> = Vec::new();
     for area in &areas {
-        for (measure, found) in matches(root, area, &patterns)? {
-            let count = found.len();
+        for (measure, found) in matches(root, area, &patterns, &names)? {
+            counted.push((measure, area.clone(), found.len()));
+        }
+    }
+    for (package, count) in &names.entries {
+        counted.push(("undeclared-roles", package.clone(), *count));
+    }
+    for (key, count) in crate::ruleset::bundled_counts(root)? {
+        counted.push(("ruleset-check", key, count));
+    }
+    for problem in ruleset_names::check_ratchet_problems(root)? {
+        passed = false;
+        println!("{problem}");
+    }
+    for second in ruleset_names::second_data_files(root)? {
+        passed = false;
+        println!(
+            "{second}: a second file of undeclared roles; {} is the one place for them",
+            ruleset_names::DATA_FILE
+        );
+    }
+    for (measure, area, count) in counted {
+        {
+            let area = &area;
             let key = (measure.to_owned(), area.clone());
             match recorded.get(&key) {
                 Some(&limit) if count > limit => {
@@ -414,7 +437,16 @@ fn check_register(root: &Path, patterns: &Patterns) -> Result<bool> {
 }
 
 fn show(root: &Path, measure: &str, area: &str) -> Result<bool> {
-    let Some(found) = matches(root, area, &Patterns::new())?.remove(measure) else {
+    if measure == "ruleset-check" {
+        let found = crate::ruleset::bundled_findings(root, area)?;
+        for finding in &found {
+            println!("{finding}");
+        }
+        println!("{} in {area}", found.len());
+        return Ok(true);
+    }
+    let names = ruleset_names::names(root)?;
+    let Some(found) = matches(root, area, &Patterns::new(), &names)?.remove(measure) else {
         crate::fail!("unknown measure {measure:?}; the measures are {:?}", MEASURES.map(|(name, _)| name));
     };
     for place in &found {
@@ -460,20 +492,6 @@ mod tests {
         );
         assert!(Patterns::limit_name("GM_MODE_MINIMUM_CONTEXT_TOKENS", false));
         assert!(!Patterns::limit_name("STORY_MINIMUM_WIDTH", true));
-    }
-
-    #[test]
-    fn written_counts_keep_a_computed_measures_lines() {
-        let folder = crate::util::TempDir::new("ratchet-").unwrap();
-        let path = folder.path().join("ratchet.txt");
-        let counts: BTreeMap<(String, String), usize> = [
-            (("json-maps".to_owned(), "sylvia-app".to_owned()), 3),
-            (("ruleset-check".to_owned(), "example.rules:tool_schema_drift".to_owned()), 2),
-        ]
-        .into_iter()
-        .collect();
-        write_ratchet(&path, &counts, &["sylvia-app".to_owned()]).unwrap();
-        assert_eq!(read_ratchet(&path).unwrap(), counts);
     }
 
     #[test]

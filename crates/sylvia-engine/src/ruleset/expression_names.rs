@@ -612,7 +612,7 @@ mod tests {
     #[test]
     fn a_templated_entity_field_is_no_variable() {
         let found = names(
-            "tools:\n  t:\n    parameters:\n    - name: who\n      resolve: entity\n    effects:\n    - set:\n        field: '{_who_id}.hit_points'\n        value: _unset\n",
+            "tools:\n  t:\n    parameters:\n    - name: who\n      resolve: entity\n    effects:\n    - set:\n        field: '{_who_id}.glow'\n        value: _unset\n",
         );
         assert_eq!(
             found,

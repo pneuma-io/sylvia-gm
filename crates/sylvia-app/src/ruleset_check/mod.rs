@@ -78,7 +78,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         code: "character_building_apply_tool",
-        requires: "each apply tool declares the parameters character and character_state",
+        requires: "each apply tool declares the two parameters the engine passes it the character by",
     },
     Rule {
         code: "character_building_literal_id",

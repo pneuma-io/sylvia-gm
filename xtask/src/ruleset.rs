@@ -8,14 +8,11 @@
 //! `--counts` prints only each package's count per rule. The command fails when there is any
 //! finding.
 //!
-//! `cargo xtask ruleset check --ratchet [--update]` holds the bundled rulesets' findings to their
-//! `ruleset-check <package>:<rule> <count>` lines in `xtask/ratchet.txt` (part `lint` runs it). A
-//! count above its line fails. So does one below it, until `--update` records it, so the lines
-//! always say what the check finds and a count can never rise back.
+//! The bundled rulesets' counts per rule are held in `xtask/ratchet.txt` as the `ruleset-check`
+//! measure of `cargo xtask ratchet` ([`bundled_counts`], [`bundled_findings`]).
 
-use crate::ratchet::{read_ratchet, record_computed, RATCHET};
 use crate::util::{error, Result};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::package_materialization::materialize_package_archive;
@@ -25,37 +22,9 @@ use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_archive::{admit_package_archive, AdmittedPackageArchive};
 
-const USAGE: &str =
-    "usage: cargo xtask ruleset check [PACKAGE...] [--counts]\n       cargo xtask ruleset check --ratchet [--update]";
-
-/// The ratchet measure of the bundled rulesets' findings.
-const MEASURE: &str = "ruleset-check";
+const USAGE: &str = "usage: cargo xtask ruleset check [PACKAGE...] [--counts]";
 
 pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
-    if arguments.iter().any(|argument| argument == "--ratchet") {
-        let update = match arguments {
-            [check, ratchet] if check == "check" && ratchet == "--ratchet" => false,
-            [check, a, b]
-                if check == "check"
-                    && [a.as_str(), b.as_str()].contains(&"--ratchet")
-                    && [a.as_str(), b.as_str()].contains(&"--update") =>
-            {
-                true
-            }
-            _ => {
-                eprintln!("{USAGE}");
-                return 2;
-            }
-        };
-        return match ratchet(root, update) {
-            Ok(true) => 0,
-            Ok(false) => 1,
-            Err(failure) => {
-                eprintln!("ruleset check: {failure}");
-                1
-            }
-        };
-    }
     let (counts, packages): (Vec<&String>, Vec<&String>) =
         arguments.iter().skip(1).partition(|argument| *argument == "--counts");
     if arguments.first().map(String::as_str) != Some("check") || packages.iter().any(|p| p.starts_with("--"))
@@ -124,14 +93,13 @@ fn run(root: &Path, packages: &[&String], counts_only: bool) -> Result<usize> {
     Ok(total)
 }
 
-/// Every bundled package's count per rule (`<package>:<rule>`), only those above zero.
-fn bundled_counts(root: &Path) -> Result<BTreeMap<String, usize>> {
+/// Every bundled package's count per rule, keyed `<package>:<rule>`, only those above zero.
+pub(crate) fn bundled_counts(root: &Path) -> Result<BTreeMap<String, usize>> {
     let mut counts = BTreeMap::new();
     for Checked { findings, .. } in bundled(root)? {
         let mut by_package: BTreeMap<String, Vec<RulesetDiagnostic>> = BTreeMap::new();
         for finding in findings {
-            let package = finding.package_id.clone().unwrap_or_else(|| "(archive)".into());
-            by_package.entry(package).or_default().push(finding);
+            by_package.entry(package_of(&finding)).or_default().push(finding);
         }
         for (package, found) in by_package {
             for (rule, count) in counts_by_rule(&found).into_iter().filter(|(_, count)| *count > 0) {
@@ -142,62 +110,21 @@ fn bundled_counts(root: &Path) -> Result<BTreeMap<String, usize>> {
     Ok(counts)
 }
 
-/// The `ruleset-check` lines of `xtask/ratchet.txt`, by area.
-fn recorded(root: &Path) -> Result<BTreeMap<String, usize>> {
-    Ok(read_ratchet(&root.join(RATCHET))?
-        .into_iter()
-        .filter(|((measure, _), _)| measure == MEASURE)
-        .map(|((_, area), count)| (area, count))
-        .collect())
-}
-
-/// Compares the bundled counts with their lines, after recording the falls with `update`.
-fn ratchet(root: &Path, update: bool) -> Result<bool> {
-    let counts = bundled_counts(root)?;
-    if update {
-        // Only falls are recorded; a rise or a new line is a hand edit a reviewer sees. With no
-        // line yet, the first recording takes every count.
-        let lines = recorded(root)?;
-        let next: BTreeMap<String, usize> = if lines.is_empty() {
-            counts.clone()
-        } else {
-            lines
-                .iter()
-                .map(|(area, &limit)| (area.clone(), limit.min(counts.get(area).copied().unwrap_or(0))))
-                .collect()
-        };
-        record_computed(root, MEASURE, &next)?;
-    }
-    let lines = recorded(root)?;
-    let mut passed = true;
-    let areas: BTreeSet<&String> = lines.keys().chain(counts.keys()).collect();
-    for area in areas {
-        let found = counts.get(area).copied().unwrap_or(0);
-        match lines.get(area).copied() {
-            Some(limit) if found > limit => {
-                passed = false;
-                println!("{area}: rose from {limit} to {found}; `cargo xtask ruleset check` lists them.");
+/// The bundled findings of one `<package>:<rule>`, each as [`describe`] writes it.
+pub(crate) fn bundled_findings(root: &Path, key: &str) -> Result<Vec<String>> {
+    let mut found = Vec::new();
+    for Checked { findings, .. } in bundled(root)? {
+        for finding in findings {
+            if format!("{}:{}", package_of(&finding), finding.code) == key {
+                found.push(describe(&finding));
             }
-            Some(limit) if found < limit => {
-                passed = false;
-                println!(
-                    "{area}: fell from {limit} to {found}; `cargo xtask ruleset check --ratchet --update` records it."
-                );
-            }
-            None if found > 0 => {
-                passed = false;
-                println!(
-                    "{area}: {found} finding(s) and no `{MEASURE}` line in {RATCHET}; fix them, or add the line \
-                     by hand and say why in the pull request."
-                );
-            }
-            _ => {}
         }
     }
-    if passed {
-        println!("ruleset check: every bundled package's findings per rule match {RATCHET}");
-    }
-    Ok(passed)
+    Ok(found)
+}
+
+fn package_of(finding: &RulesetDiagnostic) -> String {
+    finding.package_id.clone().unwrap_or_else(|| "(archive)".into())
 }
 
 /// `file:line path: message (code)`, then the guidance.

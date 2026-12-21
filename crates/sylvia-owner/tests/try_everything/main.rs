@@ -1,0 +1,893 @@
+//! The try-everything check. Given a ruleset package and nothing else, it makes the ruleset's
+//! characters, puts each in every situation the ruleset's roles allow, and tries everything the
+//! player is offered through the real owner: each offer alone, ordered pairs, and seeded
+//! sequences, each followed by the player's way out and, where only the Game Master can decide,
+//! a stand-in GM. It names every failure (`verdict::Kind`), counts each distinct cause once with a
+//! shrunk example kept as a vector, and holds the counts in a ratchet (`ratchet.json`).
+//!
+//! - `try_everything_sample`: a seeded sample, about ten minutes, for a pull request.
+//! - `try_everything_complete`: everything; the only run that moves the ratchet.
+//!
+//! Both are `#[ignore]`d in `cargo test`; `docs/rust-port/check.sh` runs them as the parts
+//! `try-everything-sample` and `try-everything-complete`. Settings, all optional:
+//! `TRY_EVERYTHING_SEED`, `TRY_EVERYTHING_WORKERS`, `TRY_EVERYTHING_OUT` (the report folder),
+//! `TRY_EVERYTHING_SCRATCH`, `TRY_EVERYTHING_PACKAGES` and `TRY_EVERYTHING_CHARACTERS` (comma
+//! lists, to narrow a run by hand; a narrowed run never moves the ratchet),
+//! `TRY_EVERYTHING_UPDATE=1` (record a passing complete run), `TRY_EVERYTHING_REPLAY` (a kept
+//! vector, or its file, to run again with a trace), `TRY_EVERYTHING_TRACE_PLAY` (print the timing
+//! and state of a play-through's set-up).
+
+mod characters;
+mod common;
+mod offers;
+mod ratchet;
+mod report;
+mod roles;
+mod run;
+mod situations;
+mod verdict;
+
+use crate::characters::{character_source, Character};
+use crate::common::{close, gm_call, open, participant_artifacts, repository, runtime_part, GmCall};
+use crate::offers::{offers, Offer};
+use crate::report::{Coverage, Finding, PackageReport, Place};
+use crate::roles::{data_file, Roles};
+use crate::run::{
+    availability, end_turn_lit, end_turn_step, fight_can_end, hero_turn_open, is_end_turn, restore,
+    run_queue, way_out, Exit,
+};
+use crate::situations::{Fixture, Situation};
+use crate::verdict::{cause, engine_words, Kind};
+use serde_json::{json, Value as J};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Instant;
+use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_store::StoreHandle;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Sample,
+    Complete,
+}
+
+#[derive(Debug, Clone)]
+struct Config {
+    mode: Mode,
+    seed: u64,
+    workers: usize,
+    out: PathBuf,
+    scratch: PathBuf,
+    update: bool,
+    packages: Option<Vec<String>>,
+    characters: Option<Vec<String>>,
+    /// Sample: how many characters per package, and pairs per situation.
+    sample_characters: usize,
+    sample_pairs: usize,
+    /// Complete: seeded sequences of 3 to 6 per situation.
+    sequences: usize,
+    /// A kept vector to run again, with a trace, instead of a check.
+    replay: Option<J>,
+}
+
+impl Config {
+    fn from_env(mode: Mode) -> Config {
+        let var = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+        let list =
+            |name: &str| var(name).map(|value| value.split(',').map(str::trim).map(str::to_owned).collect());
+        let number =
+            |name: &str, default: usize| var(name).and_then(|value| value.parse().ok()).unwrap_or(default);
+        let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let stamp = std::process::id();
+        Config {
+            mode,
+            seed: var("TRY_EVERYTHING_SEED").and_then(|value| value.parse().ok()).unwrap_or(20_261_221),
+            workers: number("TRY_EVERYTHING_WORKERS", (cores / 2).max(1)),
+            out: var("TRY_EVERYTHING_OUT")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| std::env::temp_dir().join(format!("sylvia-try-everything-{stamp}"))),
+            scratch: var("TRY_EVERYTHING_SCRATCH")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| std::env::temp_dir().join(format!("sylvia-try-scratch-{stamp}"))),
+            update: var("TRY_EVERYTHING_UPDATE").as_deref() == Some("1"),
+            packages: list("TRY_EVERYTHING_PACKAGES"),
+            characters: list("TRY_EVERYTHING_CHARACTERS"),
+            sample_characters: number("TRY_EVERYTHING_SAMPLE_CHARACTERS", 4),
+            sample_pairs: number("TRY_EVERYTHING_SAMPLE_PAIRS", 24),
+            sequences: number("TRY_EVERYTHING_SEQUENCES", 40),
+            replay: var("TRY_EVERYTHING_REPLAY").map(|value| {
+                let text = if value.trim_start().starts_with('{') {
+                    value
+                } else {
+                    std::fs::read_to_string(&value).expect("the vector file reads")
+                };
+                serde_json::from_str(&text).expect("the vector is JSON")
+            }),
+        }
+    }
+
+    fn narrowed(&self) -> bool {
+        self.packages.is_some() || self.characters.is_some()
+    }
+}
+
+/// A small seeded generator (splitmix64), so a seed names a run.
+#[derive(Debug, Clone)]
+struct Seeded(u64);
+
+impl Seeded {
+    fn new(seed: u64, salt: &str) -> Seeded {
+        Seeded(salt.bytes().fold(seed ^ 0x9E37_79B9_7F4A_7C15, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01B3)
+        }))
+    }
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+    fn below(&mut self, n: usize) -> usize {
+        usize::try_from(self.next() % u64::try_from(n.max(1)).unwrap_or(1)).unwrap_or(0)
+    }
+    fn shuffle<T>(&mut self, items: &mut [T]) {
+        for index in (1..items.len()).rev() {
+            items.swap(index, self.below(index + 1));
+        }
+    }
+}
+
+/// A stable short name for a case, so its queue and action ids (and so its dice) repeat.
+fn case_id(parts: &[&str]) -> String {
+    let hash = parts.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, part| {
+        part.bytes()
+            .chain([0u8])
+            .fold(hash, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01B3))
+    });
+    format!("q{hash:016x}")
+}
+
+/// One character in one situation.
+struct Job {
+    config: Config,
+    roles: Arc<Roles>,
+    archive: Arc<Vec<u8>>,
+    hero: Option<Character>,
+    ally: Option<Character>,
+    situation: Situation,
+}
+
+/// What one job found.
+#[derive(Default)]
+struct JobResult {
+    place: Option<Place>,
+    findings: Vec<Finding>,
+    coverage: Coverage,
+    skips: BTreeSet<String>,
+    not_built: BTreeSet<String>,
+}
+
+struct Context<'a> {
+    job: &'a Job,
+    store: &'a StoreHandle,
+    fixture: &'a Fixture,
+    surfaces: Vec<J>,
+    place: Place,
+}
+
+impl Context<'_> {
+    fn vector(&self, steps: &[&Offer], kind: Kind, cause: &str) -> J {
+        json!({
+            "package": self.job.roles.package,
+            "character": self.place.character,
+            "level": self.place.level,
+            "situation": self.job.situation.key(),
+            "steps": steps.iter().map(|offer| json!({"surface": offer.surface, "action": offer.action, "selection": offer.selection})).collect::<Vec<_>>(),
+            "expect": {"kind": kind.name(), "cause": cause},
+        })
+    }
+
+    fn finding(&self, kind: Kind, text: &str, control: &str, steps: &[&Offer], detail: String) -> Finding {
+        let cause = cause(text);
+        let alone = steps.len() <= 1;
+        Finding {
+            kind,
+            vector: self.vector(steps, kind, &cause),
+            cause,
+            control: control.to_owned(),
+            detail,
+            steps: steps.len(),
+            alone,
+        }
+    }
+}
+
+/// What a case is asked to compare: the owner's verdict for an offer run alone.
+#[derive(Clone, Copy)]
+enum Checked<'a> {
+    Alone(&'a (bool, String)),
+    Several,
+}
+
+/// Runs `steps` as one queue (then End turn on the character's own turn), and everything after:
+/// the verdicts, the way out, the fight still endable. Returns the findings and whether every
+/// chosen step committed.
+async fn case(context: &Context<'_>, steps: &[&Offer], checked: Checked<'_>) -> (Vec<Finding>, bool) {
+    let mut found = Vec::new();
+    let labels: Vec<&str> = steps.iter().map(|offer| offer.label.as_str()).collect();
+    let control = labels.join(" + ");
+    if let Err(error) = restore(context.store, &context.fixture.path).await {
+        found.push(context.finding(Kind::Unclassified, &error, &control, steps, error.clone()));
+        return (found, false);
+    }
+    let roles = &context.job.roles;
+    let mut raw: Vec<J> =
+        steps.iter().enumerate().map(|(index, offer)| offer.step(&format!("s{index}"))).collect();
+    let own_turn = context.job.situation.own_turn();
+    // Every run on the character's own turn ends with End turn, unless it is End turn already.
+    if own_turn && !steps.last().is_some_and(|offer| is_end_turn(roles, offer)) {
+        if let Some(end) = end_turn_step(roles, &context.surfaces, "end") {
+            raw.push(end);
+        }
+    }
+    let mut parts = vec![context.job.situation.key(), context.place.character.as_str()];
+    parts.extend(labels.iter().copied());
+    let sequence_id = case_id(&parts);
+    let ran = run_queue(context.store, &sequence_id, J::from(0), raw.clone()).await;
+    if let Some(refused) = &ran.compose_refused {
+        // Refusing at compose, before anything commits, is what a refusal should do; for an offer
+        // alone it still has to match the owner's check.
+        if let Checked::Alone((true, _)) = checked {
+            found.push(context.finding(
+                Kind::CheckedThenRefused,
+                refused,
+                &control,
+                steps,
+                format!("compose: {refused}"),
+            ));
+        }
+        if engine_words(refused) {
+            found.push(context.finding(
+                Kind::EngineWords,
+                refused,
+                &control,
+                steps,
+                format!("compose: {refused}"),
+            ));
+        }
+        return (found, false);
+    }
+    let all = ran.steps.iter().take(steps.len()).all(|(status, _)| status == "committed");
+    for (index, (status, error)) in ran.steps.iter().enumerate().take(steps.len()) {
+        let Some(error) = error else { continue };
+        let offer_control = steps.get(index).map_or(control.as_str(), |offer| offer.label.as_str());
+        let detail = format!("step {index} ({status}): {error}");
+        if error == "Native action did not commit" {
+            found.push(context.finding(
+                Kind::AcceptedThenFailed,
+                &format!("{}: {error}", steps[index].action),
+                offer_control,
+                steps,
+                detail,
+            ));
+        } else {
+            match checked {
+                Checked::Alone((true, _)) => {
+                    found.push(context.finding(Kind::CheckedThenRefused, error, offer_control, steps, detail))
+                }
+                Checked::Alone((false, _)) => {}
+                Checked::Several if index > 0 => found.push(context.finding(
+                    Kind::OfferedRefused,
+                    &format!("refused after an earlier step committed: {error}"),
+                    offer_control,
+                    steps,
+                    detail,
+                )),
+                Checked::Several => {}
+            }
+        }
+        if engine_words(error) {
+            found.push(context.finding(
+                Kind::EngineWords,
+                error,
+                offer_control,
+                steps,
+                format!("step {index}: {error}"),
+            ));
+        }
+    }
+    if let Checked::Alone((false, reason)) = checked {
+        if all {
+            found.push(context.finding(
+                Kind::CheckedThenRefused,
+                &format!("the owner's check said no, the run committed it: {reason}"),
+                &control,
+                steps,
+                reason.clone(),
+            ));
+        }
+    }
+    if let Some(error) = ran.error.as_deref().filter(|error| error.starts_with("execute refused")) {
+        found.push(context.finding(Kind::Unclassified, error, &control, steps, error.to_owned()));
+    }
+    if let Some(reason) = ran.shown_pause().filter(|reason| engine_words(reason)) {
+        found.push(context.finding(Kind::EngineWords, reason, &control, steps, format!("pause: {reason}")));
+    }
+    // A waiting state shows its way out: on the character's own turn, End turn is lit.
+    if own_turn && roles.get("end_turn_control").is_some() && hero_turn_open(context.store, roles).await {
+        let now = offers(context.store, roles, context.fixture).await;
+        if !end_turn_lit(roles, &now.surfaces) {
+            let text = format!(
+                "the turn is still open and End turn isn't lit (queue {}{})",
+                ran.status,
+                ran.pause_reason.as_deref().map(|reason| format!(": {reason}")).unwrap_or_default()
+            );
+            found.push(context.finding(Kind::NoExit, &text, &control, steps, text.clone()));
+        }
+    }
+    match way_out(context.store, roles, context.fixture, &sequence_id, &raw, &context.surfaces).await {
+        Exit::Clear | Exit::Player => {}
+        Exit::NeedsGm(tool) => {
+            let text = format!("only a Game Master decision gets out ({tool})");
+            found.push(context.finding(Kind::NeedsGm, &text, &control, steps, text.clone()));
+        }
+        Exit::Jam(blocked) => {
+            let detail =
+                format!("queue {} ({}); {blocked}", ran.status, ran.pause_reason.clone().unwrap_or_default());
+            found.push(context.finding(Kind::Jam, &blocked, &control, steps, detail));
+        }
+    }
+    if context.job.situation.in_fight() {
+        if let Err(blocked) = fight_can_end(context.store, roles).await {
+            found.push(context.finding(Kind::Jam, &blocked, &control, steps, blocked.clone()));
+        }
+    }
+    (found, all)
+}
+
+/// The smallest sub-list of `steps` (dropping one step at a time) that still shows `kind` with
+/// `wanted` as its cause.
+async fn shrink<'a>(
+    context: &Context<'_>,
+    steps: Vec<&'a Offer>,
+    kind: Kind,
+    wanted: &str,
+) -> Vec<&'a Offer> {
+    let mut current = steps;
+    'outer: while current.len() > 1 {
+        for drop in 0..current.len() {
+            let mut smaller = current.clone();
+            smaller.remove(drop);
+            let (found, _) = case(context, &smaller, Checked::Several).await;
+            if found.iter().any(|finding| finding.kind == kind && finding.cause == wanted) {
+                current = smaller;
+                continue 'outer;
+            }
+        }
+        break;
+    }
+    current
+}
+
+/// A kept vector run again, with the trace on: its steps, found among today's offers by control
+/// and selection, as one queue.
+async fn replay(context: &Context<'_>, offered: &offers::Offered, vector: &J) -> Vec<Finding> {
+    let mut steps = Vec::new();
+    for step in vector["steps"].as_array().into_iter().flatten() {
+        let found = offered.offers.iter().find(|offer| {
+            step["surface"] == offer.surface.as_str()
+                && step["action"] == offer.action.as_str()
+                && step["selection"] == offer.selection
+        });
+        match found {
+            Some(offer) => steps.push(offer),
+            None => {
+                println!("not offered now: {step}");
+                return Vec::new();
+            }
+        }
+    }
+    run::TRACE.store(true, std::sync::atomic::Ordering::Relaxed);
+    let (found, committed) = case(context, &steps, Checked::Several).await;
+    run::TRACE.store(false, std::sync::atomic::Ordering::Relaxed);
+    println!("every step committed: {committed}; expected {}", vector["expect"]);
+    for finding in &found {
+        println!("found {}: {}\n  detail: {}", finding.kind.name(), finding.cause, finding.detail);
+    }
+    found
+}
+
+/// Whether an offer moves the character to a point (the `aim_point` role's move intents).
+fn is_move(roles: &Roles, offer: &Offer) -> bool {
+    roles.selection("aim_point").and_then(|entry| entry["move_intents"].as_array()).is_some_and(|moves| {
+        offer.intent.as_ref().is_some_and(|intent| moves.iter().any(|known| known == intent.as_str()))
+    })
+}
+
+async fn run_job(job: Job) -> JobResult {
+    let started = Instant::now();
+    let name = format!(
+        "{} {} {}",
+        job.roles.package,
+        job.hero.as_ref().map_or("(no character)", |hero| hero.label.as_str()),
+        job.situation.key()
+    );
+    let result = run_job_inner(job).await;
+    println!("job {name}: {:.0} s", started.elapsed().as_secs_f64());
+    result
+}
+
+async fn run_job_inner(job: Job) -> JobResult {
+    let mut result = JobResult::default();
+    let label = job.hero.as_ref().map_or("(no character)".to_owned(), |hero| hero.label.clone());
+    let level = job.hero.as_ref().map_or(0, |hero| hero.level);
+    let place = Place { character: label.clone(), level, situation: job.situation.key().to_owned() };
+    result.place = Some(place.clone());
+    let tag = format!("{}-{label}-{level}-{}", job.roles.package.replace('.', "_"), job.situation.key());
+    let fixture = match situations::build(
+        &job.config.scratch,
+        &tag,
+        &job.archive,
+        &job.roles,
+        job.hero.as_ref(),
+        job.ally.as_ref(),
+        job.situation,
+    )
+    .await
+    {
+        Ok(fixture) => fixture,
+        Err(reason) if reason.contains(" skipped: ") => {
+            result.skips.insert(reason);
+            return result;
+        }
+        Err(reason) => {
+            let text = format!("the situation couldn't be set up: {reason}");
+            result.findings.push(Finding {
+                kind: Kind::Unclassified,
+                cause: cause(&text),
+                control: "(set-up)".into(),
+                detail: text,
+                vector: json!({"package": job.roles.package, "character": label, "level": level, "situation": job.situation.key(), "steps": []}),
+                steps: 0,
+                alone: true,
+            });
+            return result;
+        }
+    };
+    let work = job.config.scratch.join(format!("{tag}-work.sqlite3"));
+    if let Err(error) = std::fs::copy(&fixture.path, &work) {
+        result
+            .skips
+            .insert(format!("{}: the saved campaign couldn't be copied: {error}", job.situation.name()));
+        return result;
+    }
+    let (store, thread) = open(&work).await;
+    let _ = restore(&store, &fixture.path).await;
+    let offered = offers(&store, &job.roles, &fixture).await;
+    let context = Context {
+        job: &job,
+        store: &store,
+        fixture: &fixture,
+        surfaces: offered.surfaces.clone(),
+        place: place.clone(),
+    };
+    if job.hero.is_some() {
+        result.coverage.characters.insert(label.clone());
+        result.coverage.character_levels.insert((label.clone(), level));
+        result.coverage.situations.insert(format!("{label} level {level} {}", job.situation.key()));
+    } else {
+        result.coverage.situations.insert(format!("{label} {}", job.situation.key()));
+    }
+    result.coverage.offers += offered.offers.len();
+    result.coverage.texts += offered.texts.len();
+    result.not_built.extend(offered.not_built.iter().cloned());
+    result
+        .coverage
+        .controls
+        .extend(offered.offers.iter().map(|offer| format!("{}/{}", offer.surface, offer.action)));
+    let mut seen_texts = BTreeSet::new();
+    for (place_text, text) in &offered.texts {
+        if engine_words(text) && seen_texts.insert(text.clone()) {
+            result.findings.push(context.finding(
+                Kind::EngineWords,
+                text,
+                place_text,
+                &[],
+                format!("{place_text}: {text}"),
+            ));
+        }
+    }
+    // With no End turn control, a turn ends with the move that ends it (the way out reads lit
+    // controls instead).
+    if job.situation.own_turn()
+        && job.roles.get("end_turn_control").is_some()
+        && !end_turn_lit(&job.roles, &offered.surfaces)
+    {
+        let text = "the character's own turn is open and End turn isn't lit";
+        result.findings.push(context.finding(Kind::NoExit, text, "(start)", &[], text.into()));
+    }
+    if let Some(vector) = &job.config.replay {
+        result.findings.extend(replay(&context, &offered, vector).await);
+        close(store, thread).await;
+        let _ = std::fs::remove_file(&work);
+        let _ = std::fs::remove_file(&fixture.path);
+        return result;
+    }
+    let lit: Vec<&Offer> = offered.offers.iter().filter(|offer| offer.lit).collect();
+    // A dark control the character would act through: its tool takes the character.
+    let dark: Vec<&Offer> = offered
+        .offers
+        .iter()
+        .filter(|offer| !offer.lit && offer.intent.is_some())
+        .filter(|offer| offer.bindings.values().any(|source| source == "actor" || source == "party"))
+        .collect();
+    let verdicts = match availability(&store, &lit).await {
+        Ok(verdicts) => verdicts,
+        Err(error) => {
+            result.findings.push(context.finding(
+                Kind::Unclassified,
+                &format!("the owner's check failed: {error}"),
+                "(check)",
+                &[],
+                error,
+            ));
+            vec![(true, String::new()); lit.len()]
+        }
+    };
+    result.coverage.checked += lit.len();
+    for (offer, (yes, reason)) in lit.iter().zip(&verdicts) {
+        if !yes {
+            result.findings.push(context.finding(
+                Kind::OfferedRefused,
+                reason,
+                &offer.label,
+                &[*offer],
+                reason.clone(),
+            ));
+            if engine_words(reason) {
+                result.findings.push(context.finding(
+                    Kind::EngineWords,
+                    reason,
+                    &offer.label,
+                    &[*offer],
+                    reason.clone(),
+                ));
+            }
+        }
+    }
+    // Each offer alone.
+    let mut worked: Vec<&Offer> = Vec::new();
+    for (offer, verdict) in lit.iter().zip(&verdicts) {
+        let (found, committed) = case(&context, &[*offer], Checked::Alone(verdict)).await;
+        result.coverage.alone += 1;
+        result.findings.extend(found);
+        // One selection per control in pairs and sequences (the first spell that worked, say).
+        if committed
+            && !worked.iter().any(|known| known.action == offer.action && known.surface == offer.surface)
+        {
+            worked.push(offer);
+        }
+    }
+    // Each dark control's tool, called for the character as the Game Master would.
+    for offer in &dark {
+        if restore(&store, &fixture.path).await.is_err() {
+            continue;
+        }
+        let mut sequence = 3000;
+        let tool = offer.intent.as_deref().unwrap_or_default();
+        result.coverage.dark_called += 1;
+        if gm_call(&store, &mut sequence, &job.roles.package, tool, &offer.parameters()).await
+            == GmCall::Committed
+        {
+            let text =
+                format!("{}: the control is dark, and its tool commits for the character", offer.action);
+            result.findings.push(context.finding(
+                Kind::HiddenCapability,
+                &text,
+                &offer.label,
+                &[*offer],
+                text.clone(),
+            ));
+        }
+    }
+    // Ordered pairs, then seeded sequences, on the character's own turn.
+    // End turn closes every run already, so it isn't combined. A move made twice would go to the
+    // point it already reached; the player picks a new point, so a list holds each move once.
+    worked.retain(|offer| !is_end_turn(&job.roles, offer));
+    let moves: Vec<bool> = worked.iter().map(|offer| is_move(&job.roles, offer)).collect();
+    if job.situation.own_turn() && !worked.is_empty() {
+        let mut pairs: Vec<(usize, usize)> = (0..worked.len())
+            .flat_map(|first| (0..worked.len()).map(move |second| (first, second)))
+            .filter(|(first, second)| first != second || !moves[*first])
+            .collect();
+        let mut seeded = Seeded::new(job.config.seed, &tag);
+        if job.config.mode == Mode::Sample {
+            seeded.shuffle(&mut pairs);
+            pairs.truncate(job.config.sample_pairs);
+        }
+        let mut lists: Vec<Vec<&Offer>> = pairs.iter().map(|(a, b)| vec![worked[*a], worked[*b]]).collect();
+        let pair_count = lists.len();
+        if job.config.mode == Mode::Complete && worked.len() > 1 {
+            for _ in 0..job.config.sequences {
+                let length = 3 + seeded.below(4);
+                let mut picks: Vec<usize> = Vec::new();
+                while picks.len() < length {
+                    let pick = seeded.below(worked.len());
+                    if moves[pick] && picks.contains(&pick) {
+                        // Only moves left to draw: the list ends here.
+                        if (0..worked.len()).all(|other| moves[other] && picks.contains(&other)) {
+                            break;
+                        }
+                        continue;
+                    }
+                    picks.push(pick);
+                }
+                lists.push(picks.into_iter().map(|pick| worked[pick]).collect());
+            }
+        }
+        let mut shrunk: BTreeSet<(Kind, String)> = BTreeSet::new();
+        for (index, list) in lists.into_iter().enumerate() {
+            if index < pair_count {
+                result.coverage.pairs += 1;
+            } else {
+                result.coverage.sequences += 1;
+            }
+            let (found, _) = case(&context, &list, Checked::Several).await;
+            for mut finding in found {
+                if list.len() > 1 && shrunk.insert((finding.kind, finding.cause.clone())) {
+                    let smaller = shrink(&context, list.clone(), finding.kind, &finding.cause).await;
+                    finding.vector = context.vector(&smaller, finding.kind, &finding.cause);
+                    finding.steps = smaller.len();
+                }
+                result.findings.push(finding);
+            }
+        }
+    }
+    close(store, thread).await;
+    let _ = std::fs::remove_file(&work);
+    let _ = std::fs::remove_file(&fixture.path);
+    result
+}
+
+/// Everything for one package.
+async fn run_package(config: &Config, data: &roles::DataFile, package: &str) -> PackageReport {
+    let started = Instant::now();
+    let mut report = PackageReport { package: package.to_owned(), ..PackageReport::default() };
+    let mut roles = Roles::new(package, data);
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
+    let archive = match bundled.bundled_ruleset_update_archive(package) {
+        Ok(Some(archive)) => archive,
+        Ok(None) => {
+            report.notes.push("nothing checked: no bundled archive holds this package".into());
+            return report;
+        }
+        Err(error) => {
+            report.notes.push(format!("nothing checked: the archive couldn't be read: {}", error.message()));
+            return report;
+        }
+    };
+    match runtime_part(&archive, package, "model_decision_boundary") {
+        Ok(declared) => roles.declared = declared,
+        Err(error) => report.notes.push(format!("the package's declarations couldn't be read: {error}")),
+    }
+    match participant_artifacts(&archive, package) {
+        Ok(participants) => roles.participants = participants,
+        Err(error) => report.notes.push(format!("the package's participants couldn't be read: {error}")),
+    }
+    for entry in &roles.undeclared {
+        report.notes.push(format!(
+            "leaned on {} ({} role, for {}): the format should declare it as {}; retired by {}",
+            entry.id, entry.role, entry.needed_by, entry.declare_as, entry.retired_by
+        ));
+    }
+    if roles.declared.is_none() {
+        report
+            .notes
+            .push("the package declares no decision boundary (active creature, creatures' state)".into());
+    }
+    let source = character_source(&roles);
+    report.possible = source.possible;
+    report.notes.extend(source.notes.iter().cloned());
+    let mut characters: Vec<Character> = source.characters.clone();
+    if let Some(only) = &config.characters {
+        characters.retain(|character| only.iter().any(|name| character.label.contains(name.as_str())));
+    }
+    if let Some(vector) = &config.replay {
+        characters.retain(|character| vector["character"] == character.label.as_str());
+    }
+    if config.mode == Mode::Sample {
+        let mut seeded = Seeded::new(config.seed, package);
+        seeded.shuffle(&mut characters);
+        characters.truncate(config.sample_characters);
+        characters.sort_by(|a, b| a.label.cmp(&b.label));
+    }
+    let roles = Arc::new(roles);
+    let archive = Arc::new(archive);
+    let all = source.characters.clone();
+    let semaphore = Arc::new(tokio::sync::Semaphore::new(config.workers));
+    let mut handles = Vec::new();
+    let heroes: Vec<Option<Character>> =
+        if characters.is_empty() { vec![None] } else { characters.iter().cloned().map(Some).collect() };
+    for hero in heroes {
+        // The ally is the next character the source makes.
+        let ally = hero.as_ref().and_then(|hero| {
+            let at = all.iter().position(|known| known.label == hero.label)?;
+            (all.len() > 1).then(|| all[(at + 1) % all.len()].clone())
+        });
+        for situation in Situation::ALL {
+            if config.replay.as_ref().is_some_and(|vector| vector["situation"] != situation.key()) {
+                continue;
+            }
+            let job = Job {
+                config: config.clone(),
+                roles: Arc::clone(&roles),
+                archive: Arc::clone(&archive),
+                hero: hero.clone(),
+                ally: ally.clone(),
+                situation,
+            };
+            let semaphore = Arc::clone(&semaphore);
+            handles.push(tokio::spawn(async move {
+                let _permit = semaphore.acquire_owned().await.expect("the semaphore stays open");
+                run_job(job).await
+            }));
+        }
+    }
+    for handle in handles {
+        let result = match handle.await {
+            Ok(result) => result,
+            Err(error) => {
+                report.skips.insert(format!("a job stopped: {error}"));
+                continue;
+            }
+        };
+        report.coverage.add(&result.coverage);
+        report.skips.extend(result.skips);
+        report.not_built.extend(result.not_built);
+        if let Some(place) = &result.place {
+            for finding in result.findings {
+                report.add_finding(place, finding);
+            }
+        }
+    }
+    // Owed: every character-level allowed that wasn't checked, its own level included if its
+    // situations couldn't run.
+    let mut owed: Vec<String> = source.owed.clone();
+    for character in &source.characters {
+        if !report.coverage.character_levels.contains(&(character.label.clone(), character.level)) {
+            owed.push(format!("{} level {}", character.label, character.level));
+        }
+    }
+    if source.characters.is_empty() && source.possible == 0 {
+        report.notes.push("no character-levels: the package declares no characters".into());
+    }
+    report.owed = owed;
+    report.seconds = started.elapsed().as_secs_f64();
+    report
+}
+
+fn run_check(mode: Mode) {
+    let config = Config::from_env(mode);
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("a runtime");
+    let _ = std::fs::remove_dir_all(&config.scratch);
+    std::fs::create_dir_all(&config.scratch).expect("the scratch folder");
+    std::fs::create_dir_all(&config.out).expect("the report folder");
+    let started = Instant::now();
+    let reports: Vec<PackageReport> = runtime.block_on(async {
+        let data = data_file().expect("the data file reads");
+        let mut reports = Vec::new();
+        for package in &data.packages {
+            if config.packages.as_ref().is_some_and(|only| !only.contains(package))
+                || config.replay.as_ref().is_some_and(|vector| vector["package"] != package.as_str())
+            {
+                continue;
+            }
+            reports.push(run_package(&config, &data, package).await);
+        }
+        reports
+    });
+    let _ = std::fs::remove_dir_all(&config.scratch);
+    if config.replay.is_some() {
+        return;
+    }
+    let seconds = started.elapsed().as_secs_f64();
+    let mut markdown = String::from("# Try-everything check\n\n");
+    for report in &reports {
+        markdown.push_str(&format!("**{}**\n\n", report.owed_line()));
+    }
+    markdown.push_str(&format!(
+        "Mode: {:?}, seed {}, {} workers, {:.0} s in all.\n\n",
+        config.mode, config.seed, config.workers, seconds
+    ));
+    for report in &reports {
+        markdown.push_str(&report.to_markdown());
+    }
+    let json = json!({
+        "mode": format!("{:?}", config.mode),
+        "seed": config.seed,
+        "workers": config.workers,
+        "seconds": seconds,
+        "packages": reports.iter().map(PackageReport::to_json).collect::<Vec<_>>(),
+    });
+    std::fs::write(config.out.join("report.md"), &markdown).expect("the report writes");
+    std::fs::write(config.out.join("report.json"), serde_json::to_vec_pretty(&json).expect("JSON"))
+        .expect("the report writes");
+    for report in &reports {
+        println!("{}", report.owed_line());
+    }
+    println!("report: {}", config.out.join("report.md").display());
+    for report in &reports {
+        let totals: BTreeMap<&str, usize> =
+            report.totals().iter().map(|(kind, count)| (kind.name(), *count)).collect();
+        println!(
+            "{}: {:?} coverage {:?} in {:.0} s",
+            report.package,
+            totals,
+            report.coverage.counts(),
+            report.seconds
+        );
+    }
+    // The ratchet.
+    let recorded = ratchet::read().expect("the ratchet file reads");
+    let mut problems = Vec::new();
+    for report in &reports {
+        let Some(previous) = recorded.as_ref().and_then(|file| file["packages"].get(&report.package)) else {
+            if !(config.mode == Mode::Complete && config.update) {
+                problems.push(format!(
+                    "{}: no ratchet record; a complete run with TRY_EVERYTHING_UPDATE=1 makes it",
+                    report.package
+                ));
+            }
+            continue;
+        };
+        problems.extend(match config.mode {
+            Mode::Complete => ratchet::compare_complete(previous, report),
+            Mode::Sample => ratchet::compare_sample(previous, report),
+        });
+    }
+    if config.mode == Mode::Complete && config.update && problems.is_empty() && !config.narrowed() {
+        let file = ratchet::file(&reports, recorded.as_ref());
+        let path = repository().join(ratchet::RATCHET_FILE);
+        std::fs::write(&path, format!("{}\n", serde_json::to_string_pretty(&file).expect("JSON")))
+            .expect("the ratchet writes");
+        println!("ratchet recorded: {}", path.display());
+    }
+    assert!(problems.is_empty(), "the try-everything ratchet:\n{}", problems.join("\n"));
+}
+
+#[test]
+#[ignore = "the try-everything sample (about ten minutes): docs/rust-port/check.sh --part try-everything-sample"]
+fn try_everything_sample() {
+    run_check(Mode::Sample);
+}
+
+#[test]
+#[ignore = "the complete try-everything run: docs/rust-port/check.sh --part try-everything-complete"]
+fn try_everything_complete() {
+    run_check(Mode::Complete);
+}
+
+#[test]
+#[ignore = "runs one kept vector again with a trace: TRY_EVERYTHING_REPLAY=<file or JSON>"]
+fn try_everything_replay() {
+    assert!(
+        std::env::var("TRY_EVERYTHING_REPLAY").is_ok(),
+        "set TRY_EVERYTHING_REPLAY to a vector file or its JSON"
+    );
+    run_check(Mode::Complete);
+}
+
+/// The data file and the ratchet read, and agree on the packages.
+#[test]
+fn the_data_file_and_the_ratchet_read() {
+    let data = data_file().expect("the data file reads");
+    assert!(!data.packages.is_empty(), "the data file names the packages the check runs on");
+    if let Some(file) = ratchet::read().expect("the ratchet reads") {
+        for package in &data.packages {
+            assert!(file["packages"].get(package).is_some(), "the ratchet has no record for {package}");
+        }
+    }
+    let _ = Path::new(roles::DATA_FILE);
+}

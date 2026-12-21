@@ -34,6 +34,12 @@
 #                        docs/design/engine-actions.md. `cargo test` skips the sweep (#[ignore]);
 #                        these parts run it, a third of the tools each
 #                        (SYLVIA_ACTION_GUARANTEE_SHARD=i/3)
+#   try-everything-sample   the try-everything check (crates/sylvia-owner/tests/try_everything):
+#                        every offered control of a seeded sample of each bundled ruleset's
+#                        characters, in each situation the ruleset's roles allow, through the
+#                        real owner; failures named and held by its ratchet (about ten minutes)
+#   try-everything-complete the same check on everything: every character, situation, pair and
+#                        seeded sequence (the only run that records the ratchet)
 #   update-vectors       the desktop update's fault-plan vectors (target/faults)
 #   desktop              the desktop host's tests (src-tauri, its own target folder), against
 #                        the Rust owner and the scripted owner of src-tauri/examples
@@ -66,10 +72,12 @@ declare -A WEIGHT=(
   [tests-sylvia-compare]=3 [tests-sylvia-update-signing]=1 [tests-xtask]=8
   [srd-scenarios-1]=8 [srd-scenarios-2]=8 [srd-scenarios-3]=8
   [action-guarantee-1]=5 [action-guarantee-2]=5 [action-guarantee-3]=5
+  [try-everything-sample]=10 [try-everything-complete]=60
 )
 PARTS=(lint release-inputs)
 for crate in "${CRATES[@]}"; do PARTS+=("tests-$crate"); done
 PARTS+=(srd-scenarios-1 srd-scenarios-2 srd-scenarios-3 action-guarantee-1 action-guarantee-2 action-guarantee-3)
+PARTS+=(try-everything-sample try-everything-complete)
 PARTS+=(update-vectors desktop sessions browser frontend)
 
 # Greedy balancing: the heaviest part first, each to the share with the least so far.
@@ -156,8 +164,6 @@ part_lint() {
   cargo xtask cycles || return 1
   # Counts that may only fall, and every harness limit registered (xtask/src/ratchet.rs).
   cargo xtask ratchet || return 1
-  # The bundled rulesets' findings per package and rule may only fall (xtask/src/ruleset.rs).
-  cargo xtask ruleset check --ratchet || return 1
   # The shipped owner carries no test-only features or crates (xtask/src/owner_features.rs).
   cargo xtask owner-features || return 1
   # Every dependency between workspace crates is in xtask/crate-deps.txt (xtask/src/deps.rs).
@@ -187,6 +193,10 @@ part_srd_scenarios() {
 
 part_action_guarantee() {
   SYLVIA_ACTION_GUARANTEE_SHARD="$1/3" cargo test -p sylvia-owner --test action_guarantee -- --ignored
+}
+
+part_try_everything() {
+  cargo test -p sylvia-owner --test try_everything -- --ignored --exact "try_everything_$1" --nocapture
 }
 
 # The fault scenarios in the preparation and helper vectors run only in their own build, in
@@ -319,6 +329,7 @@ run_part() {
     tests-*) part_tests "${part#tests-}" || status=$? ;;
     srd-scenarios-*) part_srd_scenarios "${part#srd-scenarios-}" || status=$? ;;
     action-guarantee-*) part_action_guarantee "${part#action-guarantee-}" || status=$? ;;
+    try-everything-*) part_try_everything "${part#try-everything-}" || status=$? ;;
     update-vectors) part_update_vectors || status=$? ;;
     desktop) part_desktop || status=$? ;;
     sessions) part_sessions || status=$? ;;
@@ -342,7 +353,8 @@ if [ "$whole" = 1 ]; then
     failed+=(tests)
   fi
   for part in srd-scenarios-1 srd-scenarios-2 srd-scenarios-3 action-guarantee-1 action-guarantee-2 \
-    action-guarantee-3 update-vectors desktop sessions browser frontend; do
+    action-guarantee-3 try-everything-sample try-everything-complete update-vectors desktop sessions browser \
+    frontend; do
     run_part "$part"
   done
 else
