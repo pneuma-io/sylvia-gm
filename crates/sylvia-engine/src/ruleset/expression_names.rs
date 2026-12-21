@@ -83,6 +83,75 @@ pub const PLACEHOLDER_NAME_UNKNOWN: &str = "runtime_placeholder_name_unknown";
 /// Every name a tool's value fields, conditions and placeholders read that nothing in its scope
 /// provides, in tool order. `ruleset` is the runtime with its parameter declarations resolved.
 pub fn unknown_names(ruleset: &Data) -> Vec<UnknownName> {
+    names_unknown(ruleset, true)
+}
+
+/// A tool that has every private name in scope, and what that leaves unchecked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnyPrivate {
+    pub tool: String,
+    /// The templated fields the tool writes that can render as a variable's name.
+    pub templated: Vec<String>,
+    /// The tools a call exports everything from that have every private name in scope.
+    pub exported_from: Vec<String>,
+    /// The reads nothing would provide if the tool had only the names it writes by name.
+    pub covered: Vec<UnknownName>,
+}
+
+/// Every tool that has every private name in scope (see the module notes), by name.
+pub fn any_private(ruleset: &Data) -> Vec<AnyPrivate> {
+    let Some(Data::Dict(tools)) = ruleset.get_str("tools") else { return Vec::new() };
+    let by_name: BTreeMap<String, &Data> = tools
+        .iter()
+        .filter(|(_, tool)| matches!(tool, Data::Dict(_)))
+        .map(|(name, tool)| (to_str(name), tool))
+        .collect();
+    let borrowed: BTreeMap<&str, &Data> = by_name.iter().map(|(name, tool)| (name.as_str(), *tool)).collect();
+    let mut written = BTreeMap::new();
+    let open: Vec<String> = by_name
+        .keys()
+        .filter(|name| writes(name, &borrowed, &mut written, &mut BTreeSet::new()).contains(ANY_PRIVATE))
+        .cloned()
+        .collect();
+    let checked = names_unknown(ruleset, true);
+    let mut covered: BTreeMap<String, Vec<UnknownName>> = BTreeMap::new();
+    for unknown in names_unknown(ruleset, false) {
+        if !checked.contains(&unknown) {
+            let tool =
+                unknown.path.trim_start_matches("$.tools.").split(['.', '[']).next().unwrap_or_default();
+            covered.entry(tool.to_owned()).or_default().push(unknown);
+        }
+    }
+    open.into_iter()
+        .map(|tool| {
+            let mut templated = Vec::new();
+            let mut exported_from = Vec::new();
+            each_effect(by_name[&tool].get_str("effects"), &mut |effect| {
+                for handler in ["set", "increment", "decrement"] {
+                    if let Some(Data::Str(field)) =
+                        effect.get_str(handler).and_then(|body| body.get_str("field"))
+                    {
+                        if field.contains('{') && may_name_a_variable(field) && !templated.contains(field) {
+                            templated.push(field.clone());
+                        }
+                    }
+                }
+                if matches!(effect.get_str("export_context"), Some(Data::Str(all)) if all == "*") {
+                    if let Some((callee, _)) = call_of(effect) {
+                        if written.get(&callee).is_some_and(|names| names.contains(ANY_PRIVATE))
+                            && !exported_from.contains(&callee)
+                        {
+                            exported_from.push(callee);
+                        }
+                    }
+                }
+            });
+            AnyPrivate { covered: covered.remove(&tool).unwrap_or_default(), tool, templated, exported_from }
+        })
+        .collect()
+}
+
+fn names_unknown(ruleset: &Data, any_private: bool) -> Vec<UnknownName> {
     let Some(Data::Dict(tools)) = ruleset.get_str("tools") else { return Vec::new() };
     let tools: Vec<(String, &Data)> = tools
         .iter()
@@ -100,6 +169,9 @@ pub fn unknown_names(ruleset: &Data) -> Vec<UnknownName> {
         let mut scope = declared(tool);
         scope.extend(passed.get(name.as_str()).into_iter().flatten().cloned());
         scope.extend(writes(name, &by_name, &mut written, &mut BTreeSet::new()));
+        if !any_private {
+            scope.remove(ANY_PRIVATE);
+        }
         let mut reads = Reads { scope: &scope, found: &mut found };
         if let Some(Data::List(conditions)) = tool.get_str("pre_conditions") {
             for (index, condition) in conditions.iter().enumerate() {
@@ -617,6 +689,31 @@ mod tests {
         assert_eq!(
             found,
             vec![(EXPRESSION_NAME_UNKNOWN.into(), "$.tools.t.effects[0].set.value".into(), "_unset".into())]
+        );
+    }
+
+    #[test]
+    fn a_tool_with_every_private_name_lists_what_that_leaves_unchecked() {
+        let found = any_private(&ruleset(
+            "tools:\n  restore:\n    parameters: []\n    effects:\n    - for_each:\n        collection: _saved\n        as: _row\n        do:\n        - set:\n            field: '{_row.key}'\n            value: _row.value\n    - set:\n        field: _shown\n        value: _glow\n  outer:\n    parameters: []\n    effects:\n    - call: restore\n      export_context: '*'\n    - set:\n        field: _x\n        value: _dim\n  plain:\n    parameters: []\n    effects:\n    - set:\n        field: _y\n        value: _y\n",
+        ));
+        let tools: Vec<(&str, Vec<&str>, Vec<&str>, Vec<&str>)> = found
+            .iter()
+            .map(|open| {
+                (
+                    open.tool.as_str(),
+                    open.templated.iter().map(String::as_str).collect(),
+                    open.exported_from.iter().map(String::as_str).collect(),
+                    open.covered.iter().map(|unknown| unknown.name.as_str()).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            tools,
+            vec![
+                ("outer", vec![], vec!["restore"], vec!["_dim"]),
+                ("restore", vec!["{_row.key}"], vec![], vec!["_glow"]),
+            ]
         );
     }
 
