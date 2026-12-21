@@ -127,9 +127,9 @@ fn catalogue_matches_python_bytes() {
     const CHANGED: [(&str, &str, &str); 5] = [
         (
             "package_runtime",
-            "fd37d494011d462794653e766f4fb93a62380d27ea4dfdf03c1e285f74a95c88",
+            "8d0a0d59bd23f7886944085b585f9097ad89c0d851459b8567115fe9ee00a3eb",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
-             VD18: a runtime may declare character_building (#1158)",
+             VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152)",
         ),
         (
             "package_archive",
@@ -148,9 +148,9 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "24487db8b5e4284dc4cc71e15ba7db5dd44060b500fb08c56bee781c0fb41c08",
+            "94e9247daddc1299e423bff53380dc70be224a5f34ac89665f2638785dc0e2b7",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD16: the play_effect step (#917); VD17: the effects section (#917)",
+             VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152)",
         ),
     ];
     for (name, expected) in hashes {

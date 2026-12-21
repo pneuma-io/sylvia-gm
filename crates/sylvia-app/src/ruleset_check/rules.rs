@@ -129,8 +129,38 @@ impl Package<'_> {
         found.extend(refusal_inputs(id, tools, &runtime_tools));
         found.extend(contract_inputs(id, tools));
         found.extend(card_engine_fields(id, &runtime_tools));
+        found.extend(
+            resolved.as_ref().map(|resolved| state(id, &raw, resolved, self.manifest)).unwrap_or_default(),
+        );
         found
     }
+}
+
+/// The runtime's state declarations against what its tools read and write.
+fn state(id: &str, raw: &Data, resolved: &Data, manifest: &PackageManifest) -> Vec<RulesetDiagnostic> {
+    let record: Json = serde_json::from_str(&manifest.canonical_json).unwrap_or(Json::Null);
+    let declared = super::state_draft::declared(&record);
+    sylvia_engine::ruleset::state_kinds::check(raw, resolved, &declared)
+        .into_iter()
+        .map(|found| {
+            let guidance = match found.code {
+                "state_kinds_missing" => {
+                    "Declare each kind of state the tools hold under state_kinds; `cargo xtask ruleset draft-state` \
+                     drafts them from the tools."
+                }
+                "state_field_undeclared" => "Declare the field in its kind, or correct the name.",
+                "state_field_never_written" => {
+                    "Write the field where the state is made, or remove the declaration and what reads it."
+                }
+                "state_field_type_undeclared" => "Write a value of the declared type, or widen the declaration.",
+                "state_holder_kind_missing" => "Give the parameter or the create_entity step a 'kind:'.",
+                "state_kind_unknown" => "Declare the kind under state_kinds, or correct its name.",
+                "state_engine_field_declared" => "Remove the declaration: the engine declares the field.",
+                _ => "Write the declaration with type, properties, items, additionalProperties and required only.",
+            };
+            finding(found.code, id, PACKAGE_RUNTIME_PATH, Some(found.path), found.message, guidance)
+        })
+        .collect()
 }
 
 /// Names expressions and placeholders read that nothing in their tool's scope provides.

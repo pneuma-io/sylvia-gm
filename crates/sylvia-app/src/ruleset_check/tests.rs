@@ -307,10 +307,26 @@ fn a_character_building_section_that_declares_nothing_is_found() {
 fn a_character_building_section_with_its_apply_tool_has_no_findings() {
     let section = "character_building:\n  participant_kind: hero\n  creation:\n    choices:\n    - id: side\n      label: Lucky side\n      pick: one\n      options: {from: definitions.sides, label: option.name}\n    apply: apply_creation\n";
     let [character, state] = sylvia_engine::ruleset::character_building::APPLY_PARAMETERS;
-    let tool = format!("tools:\n  apply_creation:\n    parameters:\n    - name: {character}\n      resolve: participant\n    - name: {state}\n      resolve: entity\n    effects:\n    - set:\n        field: '{{_{state}_id}}.lucky_side'\n        value: picks.side\n    - set:\n        field: _side_label\n        value: chosen.side.name\n");
-    let edit = guaranteed(move |text: &str| format!("{}{section}", runtime_edit("tools:\n", &tool)(text)));
+    let tool = format!("tools:\n  apply_creation:\n    parameters:\n    - name: {character}\n      resolve: participant\n    - name: {state}\n      resolve: entity\n      kind: hero\n    effects:\n    - set:\n        field: '{{_{state}_id}}.lucky_side'\n        value: picks.side\n    - set:\n        field: _side_label\n        value: chosen.side.name\n");
+    let kinds =
+        "state_kinds:\n  hero:\n    type: object\n    properties:\n      lucky_side: {type: string}\n";
+    let edit =
+        guaranteed(move |text: &str| format!("{}{section}{kinds}", runtime_edit("tools:\n", &tool)(text)));
     let found = findings_with(edit, |_| {});
     assert_eq!(found, Vec::new());
+}
+
+/// A tool reading a field its holder's kind doesn't declare is found where it reads it.
+#[test]
+fn a_field_its_kind_does_not_declare_is_found_where_it_is_read() {
+    let tool = "tools:\n  polish:\n    parameters:\n    - name: coin\n      resolve: entity\n      kind: token\n    effects:\n    - set:\n        field: coin.shine\n        value: '1'\n    - require:\n        condition: coin.shine > 0 and coin.dents == 0\n";
+    let kinds = "state_kinds:\n  token:\n    type: object\n    properties:\n      shine: {type: integer}\n";
+    let edit = guaranteed(move |text: &str| format!("{}{kinds}", runtime_edit("tools:\n", tool)(text)));
+    let found = findings_with(edit, |_| {});
+    let finding = only(&found, "state_field_undeclared");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.polish.effects[1].require.condition"));
+    assert!(finding.message.contains("dents"), "{finding:?}");
+    assert_eq!(found.len(), 1, "{found:#?}");
 }
 
 #[test]

@@ -25,6 +25,7 @@ mod ruleset_names;
 mod skills;
 mod srd_lite;
 mod stage;
+mod state_draft;
 mod update_key;
 mod util;
 
