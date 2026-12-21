@@ -98,6 +98,10 @@ impl<O: LibraryOwner> CampaignPlanToolAuthority<'_, O> {
                     calculations,
                     item.get("initial_state_validation").and_then(Json::as_object).cloned(),
                 )
+                .map(|declaration| {
+                    declaration
+                        .with_entity_kind(item.get("entity_kind").and_then(Json::as_str).map(str::to_owned))
+                })
             })
             .collect()
     }

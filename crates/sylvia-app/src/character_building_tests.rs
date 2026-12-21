@@ -594,6 +594,7 @@ fn declared_rules(runtime: &str) -> Rules {
         entity_state_schema: state.as_object().cloned(),
         initial_state_calculations: Vec::new(),
         initial_state_validation: None,
+        entity_kind: None,
     };
     Rules::load(NAMESPACE, runtime.as_bytes(), Some(&declaration)).unwrap()
 }
