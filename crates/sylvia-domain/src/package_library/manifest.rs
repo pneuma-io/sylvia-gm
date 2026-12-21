@@ -1337,6 +1337,41 @@ mod tests {
         assert!(!admitted(&with_action(members)));
     }
 
+    /// A made-up crew panel whose one control raises a flag, with `action` as its action.
+    fn crew_panel(action: Json) -> Json {
+        json!({"id": "crew", "capability": "example.crew", "title": "Crew", "icon": "x",
+               "renderer": "unit_list", "source": {"kind": "literal", "value": {}}, "group": null,
+               "order": 0, "default_size": 180, "minimum_size": 96, "default_placement": "docked",
+               "allowed_placements": ["docked"], "actions": [action]})
+    }
+
+    fn crew_admitted(action: Json) -> bool {
+        ui_surface(&crew_panel(action), &["example.crew".to_owned()], &["raise_flag".to_owned()]).is_ok()
+    }
+
+    /// A control may say who has it and where its choices come from; their shapes are checked on
+    /// admission and what they say by the ruleset check.
+    #[test]
+    fn a_control_may_declare_who_has_it_and_its_choices() {
+        let control = |extra: Json| {
+            let mut action = json!({"id": "raise", "label": "Raise a flag", "intent": "raise_flag", "params": {},
+                                    "bindings": {"sailor": "actor"}});
+            for (key, value) in extra.as_object().unwrap() {
+                action[key] = value.clone();
+            }
+            action
+        };
+        assert!(crew_admitted(control(json!({"granted_when": "actor_state.rank >= 1",
+            "choices": {"flag": {"from": "state.flags", "label": "value"},
+                        "height": {"range": {"min": "1", "max": "actor_state.rank"}}}}))));
+        assert!(crew_admitted(json!({"id": "hail", "label": "Hail", "say": "I hail.", "granted_when": "true"})));
+        assert!(!crew_admitted(json!({"id": "hail", "label": "Hail", "say": "I hail.", "choices": {}})));
+        assert!(!crew_admitted(control(json!({"granted_when": ""}))));
+        assert!(!crew_admitted(control(json!({"granted_when": 1}))));
+        assert!(!crew_admitted(control(json!({"choices": {"flag": {"from": "state.flags", "pick": "one"}}}))));
+        assert!(!crew_admitted(control(json!({"choices": {"height": {"range": {"min": "1"}}}}))));
+    }
+
     /// A surface may declare up to 24 actions.
     #[test]
     fn a_surface_declares_at_most_24_actions() {
