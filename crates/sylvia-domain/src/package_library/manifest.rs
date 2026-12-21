@@ -116,6 +116,8 @@ const MAX_SURFACE_ACTIONS: usize = 24;
 const ACTION_COST_KEYS: &[&str] = &["economy", "resource", "item", "when", "class"];
 const ACTION_ECONOMIES: &[&str] = &["action", "bonus_action", "reaction", "movement", "none"];
 const ACTION_WHEN: &[&str] = &["own_turn", "in_combat", "outside_combat", "any"];
+/// What a rules action may declare about who has it and where its choices come from.
+const CONTROL_DECLARATION_KEYS: &[&str] = &["granted_when", "choices"];
 
 fn validate_action_cost(cost: &Json) -> DomainResult<()> {
     let cost = object(cost, "UI surface action cost")?;
@@ -705,6 +707,9 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
                 fields.push("cost");
                 validate_action_cost(&action["cost"])?;
             }
+            if action.contains_key("granted_when") {
+                fields.push("granted_when");
+            }
             exact_keys(action, &fields, "UI surface action")?;
             validate_authority_identity_value(&action["id"], "UI surface action identity", false)?;
             safe_small_label(&action["label"], "UI surface action label")?;
@@ -720,6 +725,13 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
         if action.contains_key("say") {
             action_fields.push("say");
             validate_action_say(&action["say"])?;
+        }
+        // Who has the control, and where its list choices come from. The panel declaration's
+        // schema holds their shape; the ruleset check holds what they say.
+        for key in CONTROL_DECLARATION_KEYS {
+            if action.contains_key(*key) {
+                action_fields.push(key);
+            }
         }
         let binding_values: Option<Vec<&Json>> = match action.get("bindings") {
             Some(Json::Object(bindings)) => Some(bindings.values().collect()),

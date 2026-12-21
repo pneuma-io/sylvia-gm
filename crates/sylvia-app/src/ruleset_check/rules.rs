@@ -16,13 +16,14 @@ use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::ruleset::authoring_shape::runtime_effect_field_errors;
 use sylvia_engine::ruleset::expression_names::unknown_names;
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
+use sylvia_engine::ruleset::state_kinds::Declarations;
 use sylvia_engine::ruleset::{resolve_parameter_declarations, validate_ruleset_problems, RulesetProblem};
 
 /// The schema key of a tool's argument contract.
 const CONTRACT_KEY: &str = "x-sylvia-gm-argument-contracts";
 
 /// A finding about `file`.
-fn finding(
+pub(super) fn finding(
     code: &str,
     package_id: &str,
     file: &str,
@@ -132,6 +133,9 @@ impl Package<'_> {
         found.extend(
             resolved.as_ref().map(|resolved| state(id, &raw, resolved, self.manifest)).unwrap_or_default(),
         );
+        let record: Json = serde_json::from_str(&self.manifest.canonical_json).unwrap_or(Json::Null);
+        let declarations = Declarations::read(&raw, &super::state_draft::declared(&record));
+        found.extend(super::rules_controls::controls(id, self.manifest, declarations.as_ref(), &runtime_tools));
         found
     }
 }
@@ -282,7 +286,7 @@ fn runtime_tools(resolved: &Data) -> Vec<(String, &Data)> {
     }
 }
 
-fn runtime_tool<'a>(runtime: &[(String, &'a Data)], name: &str) -> Option<&'a Data> {
+pub(super) fn runtime_tool<'a>(runtime: &[(String, &'a Data)], name: &str) -> Option<&'a Data> {
     runtime.iter().find(|(known, _)| known == name).map(|(_, tool)| *tool)
 }
 

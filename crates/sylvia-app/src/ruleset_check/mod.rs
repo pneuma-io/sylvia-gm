@@ -16,6 +16,7 @@
 
 pub mod locate;
 mod rules;
+mod rules_controls;
 pub mod state_draft;
 
 pub use rules::{input_schema, resolved_runtime_tools};
@@ -125,6 +126,23 @@ pub const RULES: &[Rule] = &[
         code: "state_field_type_undeclared",
         requires: "every value a tool writes has a type its field's declaration allows",
     },
+    Rule { code: "control_granted_when_missing", requires: "every control says who has it (granted_when)" },
+    Rule {
+        code: "control_granted_when_invalid",
+        requires: "a control's granted_when parses and reads only the character (actor, actor_state)",
+    },
+    Rule {
+        code: "control_input_unfilled",
+        requires: "every input a control's tool requires is filled by params, a binding, a choice or a measured fact",
+    },
+    Rule {
+        code: "control_choice_invalid",
+        requires: "each choice names an input of the tool filled no other way, and gives a list (from) or a range",
+    },
+    Rule {
+        code: "precondition_reason_missing",
+        requires: "every precondition of a tool a control runs has a reason in the player's words",
+    },
 ];
 
 /// Every finding for every package in `admitted`, rule by rule in [`RULES`] order, then in the
@@ -216,3 +234,5 @@ fn order(mut findings: Vec<RulesetDiagnostic>) -> Vec<RulesetDiagnostic> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_controls;

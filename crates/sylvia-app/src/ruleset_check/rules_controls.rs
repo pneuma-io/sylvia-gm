@@ -1,0 +1,335 @@
+//! The rules about a package's controls, the actions its panels offer a player:
+//! - who has each one at all (`granted_when`);
+//! - where each input the player picks gets its values (`choices`), and that every input the
+//!   control's tool requires is filled;
+//! - the player's words for each precondition of a tool a control runs (`reason`).
+//!
+//! The owner answers "can this be done now" from these declarations and the tools' own
+//! preconditions; nothing here names a ruleset, a tool or a control.
+
+use super::rules::{finding, runtime_tool};
+use super::PACKAGE_RECORD_PATH;
+use crate::package_runtime::PACKAGE_RUNTIME_PATH;
+use std::collections::BTreeMap;
+use sylvia_base::yaml::Data;
+use sylvia_base::{Json, JsonMap};
+use sylvia_domain::error::RulesetDiagnostic;
+use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
+use sylvia_engine::expr::parse_expression;
+use sylvia_engine::ruleset::state_kinds::{Declarations, Root, COMBAT_KIND, STATE_KIND};
+
+pub const GRANTED_WHEN_MISSING: &str = "control_granted_when_missing";
+pub const GRANTED_WHEN_INVALID: &str = "control_granted_when_invalid";
+pub const INPUT_UNFILLED: &str = "control_input_unfilled";
+pub const CHOICE_INVALID: &str = "control_choice_invalid";
+pub const REASON_MISSING: &str = "precondition_reason_missing";
+
+/// The schema key of an input the engine measures before the tool runs (a distance, a sight line).
+const MEASURED_FACT: &str = "x-sylvia-gm-fact";
+/// What the player's selection on the panel binds a character to.
+const ACTOR_SELECTION: &str = "actor";
+
+/// What a control's texts may read, and how the state check reads each root.
+struct Scopes {
+    /// `granted_when`: the character and nothing else.
+    granted: BTreeMap<&'static str, Root>,
+    /// A choice's values and limits: the character, the campaign's state, the fight and the
+    /// ruleset's definitions.
+    choice: BTreeMap<&'static str, Root>,
+    /// A listed value's label: a choice's scope and the value itself.
+    label: BTreeMap<&'static str, Root>,
+}
+
+impl Scopes {
+    /// The scopes of one control, whose character's entity is of `actor_kind` when it is known.
+    /// Without declared kinds every root is read unchecked, so only the roots matter.
+    fn new(actor_kind: Option<&str>, declared: bool) -> Self {
+        let kind = |name: Option<&str>| match (declared, name) {
+            (true, Some(name)) => Root::Kind(name.to_owned()),
+            _ => Root::Unchecked,
+        };
+        let participant = if declared { Root::ParticipantRecord } else { Root::Unchecked };
+        let granted = BTreeMap::from([("actor", participant), ("actor_state", kind(actor_kind))]);
+        let mut choice = granted.clone();
+        choice.insert("state", kind(Some(STATE_KIND)));
+        choice.insert("combat", kind(Some(COMBAT_KIND)));
+        choice.insert("definitions", Root::Unchecked);
+        let mut label = choice.clone();
+        label.insert("value", Root::Unchecked);
+        Self { granted, choice, label }
+    }
+}
+
+/// The findings about every control of the package's panels.
+pub(super) fn controls(
+    id: &str,
+    manifest: &PackageManifest,
+    declarations: Option<&Declarations>,
+    runtime: &[(String, &Data)],
+) -> Vec<RulesetDiagnostic> {
+    let empty = Declarations::default();
+    let read = declarations.unwrap_or(&empty);
+    let mut found = Vec::new();
+    let mut reached: Vec<&str> = Vec::new();
+    for (surface_index, surface) in manifest.ui_surfaces.iter().enumerate() {
+        for (action_index, action) in surface.actions.iter().enumerate() {
+            let path = format!("$.ui_surfaces[{surface_index}].actions[{action_index}]");
+            let intent = action.get("intent").and_then(Json::as_str);
+            let tool = intent.and_then(|name| manifest.tools.iter().find(|tool| tool.name == name));
+            let runtime_tool = intent.and_then(|name| runtime_tool(runtime, name));
+            let actor_kind = runtime_tool.and_then(|tool| actor_kind(action, tool));
+            let scopes = Scopes::new(actor_kind.as_deref(), declarations.is_some());
+            let control = Control { id, action, path: &path, read, scopes: &scopes };
+            found.extend(control.granted_when());
+            if let Some(tool) = tool {
+                found.extend(control.inputs(tool));
+                if !reached.contains(&tool.name.as_str()) {
+                    reached.push(&tool.name);
+                }
+            }
+        }
+    }
+    for name in reached {
+        if let Some(tool) = runtime_tool(runtime, name) {
+            found.extend(reasons(id, name, tool));
+        }
+    }
+    found
+}
+
+/// The kind of the entity a control's tool takes its character as: the kind of the entity
+/// parameter the panel binds to the selected character.
+fn actor_kind(action: &JsonMap, tool: &Data) -> Option<String> {
+    let bound: Vec<&str> = action
+        .get("bindings")
+        .and_then(Json::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(_, selection)| selection.as_str() == Some(ACTOR_SELECTION))
+        .map(|(parameter, _)| parameter.as_str())
+        .collect();
+    let Some(Data::List(parameters)) = tool.get_str("parameters") else { return None };
+    parameters.iter().find_map(|parameter| {
+        let name = text(parameter.get_str("name"))?;
+        let entity = text(parameter.get_str("resolve")) == Some("entity");
+        (entity && bound.contains(&name)).then(|| text(parameter.get_str("kind")).map(str::to_owned))?
+    })
+}
+
+fn text(value: Option<&Data>) -> Option<&str> {
+    match value {
+        Some(Data::Str(text)) => Some(text),
+        _ => None,
+    }
+}
+
+/// One control and where its findings go.
+struct Control<'a> {
+    id: &'a str,
+    action: &'a JsonMap,
+    path: &'a str,
+    read: &'a Declarations,
+    scopes: &'a Scopes,
+}
+
+impl Control<'_> {
+    fn label(&self) -> String {
+        let name = self.action.get("id").and_then(Json::as_str).unwrap_or_default();
+        format!("control '{name}'")
+    }
+
+    fn finding(&self, code: &str, at: &str, message: String, guidance: &str) -> RulesetDiagnostic {
+        finding(code, self.id, PACKAGE_RECORD_PATH, Some(at.to_owned()), message, guidance)
+    }
+
+    fn granted_when(&self) -> Vec<RulesetDiagnostic> {
+        let Some(granted) = self.action.get("granted_when") else {
+            return vec![self.finding(
+                GRANTED_WHEN_MISSING,
+                self.path,
+                format!("{} doesn't say who has it, so every character is offered it", self.label()),
+                "Add granted_when: the condition on the character (actor, actor_state) under which it has this \
+                 control at all; write \"true\" when every character has it.",
+            )];
+        };
+        let at = format!("{}.granted_when", self.path);
+        let text = granted.as_str().unwrap_or_default();
+        self.expression(text, &at, &self.scopes.granted, GRANTED_WHEN_INVALID, "granted_when")
+    }
+
+    /// The findings about one expression of the control: it doesn't parse, it reads a name outside
+    /// `scope`, or it reads a field its root's kind doesn't declare.
+    fn expression(
+        &self,
+        text: &str,
+        at: &str,
+        scope: &BTreeMap<&'static str, Root>,
+        code: &str,
+        what: &str,
+    ) -> Vec<RulesetDiagnostic> {
+        let names = || scope.keys().copied().collect::<Vec<_>>().join(", ");
+        if parse_expression(text).is_err() {
+            return vec![self.finding(
+                code,
+                at,
+                format!("{}: its {what} {text:?} doesn't parse", self.label()),
+                "Write it as an expression, such as actor_state.rank >= 2.",
+            )];
+        }
+        let (fields, outside) = self.read.reads(text, at, scope);
+        let mut found: Vec<RulesetDiagnostic> = outside
+            .into_iter()
+            .map(|root| {
+                self.finding(
+                    code,
+                    at,
+                    format!("{}: its {what} {text:?} reads '{root}', which it can't: it reads only {}", self.label(), names()),
+                    "Read the value through one of the names the message lists, or correct the name.",
+                )
+            })
+            .collect();
+        found.extend(fields.into_iter().map(|field| {
+            finding(
+                field.code,
+                self.id,
+                PACKAGE_RECORD_PATH,
+                Some(field.path),
+                field.message,
+                "Declare the field in its kind, or correct the name.",
+            )
+        }));
+        found
+    }
+
+    /// Every required input of the control's tool is filled, and each choice is well formed.
+    fn inputs(&self, tool: &ToolDeclaration) -> Vec<RulesetDiagnostic> {
+        let keys = |field: &str| -> Vec<&str> {
+            self.action.get(field).and_then(Json::as_object).into_iter().flatten().map(|(key, _)| key.as_str()).collect()
+        };
+        let (params, bindings, choices) = (keys("params"), keys("bindings"), keys("choices"));
+        let properties = tool.input_schema.get("properties").and_then(Json::as_object);
+        let required = tool.input_schema.get("required").and_then(Json::as_array).into_iter().flatten();
+        let mut found: Vec<RulesetDiagnostic> = required
+            .filter_map(Json::as_str)
+            .filter(|input| {
+                let measured = properties
+                    .and_then(|properties| properties.get(*input))
+                    .is_some_and(|property| property.get(MEASURED_FACT).is_some_and(|fact| !fact.is_null()));
+                !measured && ![&params, &bindings, &choices].iter().any(|filled| filled.contains(input))
+            })
+            .map(|input| {
+                self.finding(
+                    INPUT_UNFILLED,
+                    self.path,
+                    format!(
+                        "{}: tool '{}' requires input '{input}', and the control fills it from no params, binding \
+                         or choice, so the tool always refuses it",
+                        self.label(),
+                        tool.name
+                    ),
+                    "Fill the input: a fixed value in params, a binding to the panel's selection, or a choices entry \
+                     that says where its values come from.",
+                )
+            })
+            .collect();
+        let Some(Json::Object(declared)) = self.action.get("choices") else { return found };
+        for (input, choice) in declared {
+            let at = format!("{}.choices.{input}", self.path);
+            found.extend(self.choice(tool, input, choice, &at, properties, [&params, &bindings]));
+        }
+        found
+    }
+
+    fn choice(
+        &self,
+        tool: &ToolDeclaration,
+        input: &str,
+        choice: &Json,
+        at: &str,
+        properties: Option<&JsonMap>,
+        filled: [&Vec<&str>; 2],
+    ) -> Vec<RulesetDiagnostic> {
+        let invalid = |message: String, guidance: &str| self.finding(CHOICE_INVALID, at, message, guidance);
+        let label = self.label();
+        if !properties.is_some_and(|properties| properties.contains_key(input)) {
+            return vec![invalid(
+                format!("{label}: a choice is given for '{input}', which isn't an input of tool '{}'", tool.name),
+                "Name one of the tool's own inputs, or remove the choice.",
+            )];
+        }
+        if filled.iter().any(|filled| filled.contains(&input)) {
+            return vec![invalid(
+                format!("{label}: input '{input}' is filled twice, by a choice and by params or a binding"),
+                "Fill each input one way: remove it from params or bindings, or remove the choice.",
+            )];
+        }
+        let part = |key: &str| choice.get(key).and_then(Json::as_str);
+        let range = choice.get("range");
+        let mut found = Vec::new();
+        match (part("from"), range) {
+            (Some(from), None) => {
+                found.extend(self.expression(from, &format!("{at}.from"), &self.scopes.choice, CHOICE_INVALID, "choice's values"));
+                if let Some(label_text) = part("label") {
+                    found.extend(self.expression(
+                        label_text,
+                        &format!("{at}.label"),
+                        &self.scopes.label,
+                        CHOICE_INVALID,
+                        "choice's label",
+                    ));
+                }
+            }
+            (None, Some(range)) => {
+                if part("label").is_some() {
+                    found.push(invalid(
+                        format!("{label}: the choice for '{input}' is a range, which has no label for its values"),
+                        "Remove label: a range's values are numbers.",
+                    ));
+                }
+                for limit in ["min", "max"] {
+                    let limit_text = range.get(limit).and_then(Json::as_str).unwrap_or_default();
+                    found.extend(self.expression(
+                        limit_text,
+                        &format!("{at}.range.{limit}"),
+                        &self.scopes.choice,
+                        CHOICE_INVALID,
+                        "range limit",
+                    ));
+                }
+            }
+            _ => found.push(invalid(
+                format!("{label}: the choice for '{input}' gives both or neither of from and range"),
+                "Give from (the list of values, with label for each) or range (a number between min and max).",
+            )),
+        }
+        found
+    }
+}
+
+/// Every precondition of a tool a control runs has the player's words for when it fails.
+fn reasons(id: &str, name: &str, tool: &Data) -> Vec<RulesetDiagnostic> {
+    let Some(Data::List(conditions)) = tool.get_str("pre_conditions") else { return Vec::new() };
+    conditions
+        .iter()
+        .enumerate()
+        .filter(|(_, condition)| {
+            matches!(condition, Data::Dict(_))
+                && !text(condition.get_str("reason")).is_some_and(|reason| !reason.trim().is_empty())
+        })
+        .map(|(index, condition)| {
+            let shown = text(condition.get_str("condition")).unwrap_or_default();
+            finding(
+                REASON_MISSING,
+                id,
+                PACKAGE_RUNTIME_PATH,
+                Some(format!("$.tools.{name}.pre_conditions[{index}]")),
+                format!(
+                    "tool '{name}', which a control runs: the precondition {shown:?} has no reason, so a player \
+                     can't be told why the control is unavailable"
+                ),
+                "Add reason: why the action can't be taken now, in the player's words and the game's own terms \
+                 (error stays the Game Master's words).",
+            )
+        })
+        .collect()
+}
