@@ -8,7 +8,6 @@ use sylvia_app::character_building::{Character, OfferedChoice, Rules, Stage};
 use sylvia_app::initial_character_state::{
     initialize_campaign_character_state, materialize_initial_character_state,
 };
-use sylvia_base::yaml::safe_load;
 use sylvia_base::Json;
 use sylvia_domain::package_library::{manifest_from_record, ParticipantArtifactDeclaration};
 
@@ -138,6 +137,27 @@ enum Outcome {
     Refused(String),
 }
 
+/// A choice's answer in `picks`: under its id, or a repeated choice's row under `<id>.<row>`.
+fn answer_of<'a>(picks: &'a Json, choice: &OfferedChoice) -> Option<&'a Json> {
+    let given = picks.get(&choice.id)?;
+    match &choice.row {
+        None => Some(given),
+        Some(row) => given.get(row),
+    }
+}
+
+fn set_answer(picks: &mut Json, choice: &OfferedChoice, answer: Json) {
+    match &choice.row {
+        None => picks[&choice.id] = answer,
+        Some(row) => {
+            if picks.get(&choice.id).is_none() {
+                picks[&choice.id] = json!({});
+            }
+            picks[&choice.id][row] = answer;
+        }
+    }
+}
+
 /// Answers every choice the offer reaches, drawn at random from what it offers; the `class`
 /// choice only from `classes`.
 fn draw_answers(
@@ -152,12 +172,12 @@ fn draw_answers(
         if !offer.open {
             return Err(Outcome::Closed(offer.reason.unwrap_or_default()));
         }
-        let Some(choice) = offer.choices.iter().find(|choice| picks.get(&choice.id).is_none()) else {
+        let Some(choice) = offer.choices.iter().find(|choice| answer_of(&picks, choice).is_none()) else {
             return Ok(picks);
         };
         let answer = draw_answer(srd, character, &picks, choice, draw, classes)
             .ok_or_else(|| Outcome::NothingToDraw(choice.id.clone()))?;
-        picks[&choice.id] = answer;
+        set_answer(&mut picks, choice, answer);
     }
 }
 
@@ -210,7 +230,7 @@ fn draw_answer(
                 let mut trial = picks.clone();
                 trial[&choice.id] = candidate.clone();
                 let findings = srd.rules.check(Stage::Advancement, character, &trial, &campaign());
-                if !findings.iter().any(|finding| finding.choice.as_deref() == Some(choice.id.as_str())) {
+                if !findings.iter().any(|finding| finding.choice.as_deref() == Some(choice.key().as_str())) {
                     return Some(candidate);
                 }
             }
@@ -262,9 +282,24 @@ fn draw_level(
     }
 }
 
+/// What play leaves in a character's state that its schema doesn't declare: tools write in
+/// play without a schema check, and placement adds fields of its own. A level answers only for
+/// what it writes, so none of this may stop one.
+fn played(character: &mut Character, draw: &mut Draw) {
+    for index in 0..1 + draw.below(4) {
+        let value = match draw.below(4) {
+            0 => json!(draw.below(100)),
+            1 => json!(format!("left by play {index}")),
+            2 => json!({"x": draw.below(30), "y": draw.below(30)}),
+            _ => json!([draw.below(10), {"nested": true}]),
+        };
+        character.state[format!("play_residue_{index}")] = value;
+    }
+}
+
 /// Levels every SRD Lite level-1 character from 2 to 20, each level's class drawn from
 /// `classes` (mostly one it has, sometimes another) and every pick at random; `runs` times over.
-/// Counts each outcome.
+/// A third start from a state play has left fields in ([`played`]). Counts each outcome.
 fn fuzz(classes: &[&str], runs: u64, seed: u64) -> BTreeMap<Outcome, usize> {
     let srd = srd();
     let starts = level_one_characters(&srd);
@@ -273,6 +308,9 @@ fn fuzz(classes: &[&str], runs: u64, seed: u64) -> BTreeMap<Outcome, usize> {
     for run in 0..runs {
         for (id, start) in &starts {
             let mut character = start.clone();
+            if draw.below(3) == 0 {
+                played(&mut character, &mut draw);
+            }
             for level in 2..=20 {
                 character.state["advancement_target"] = json!(level);
                 let held: Vec<&str> = character.data["classes"]
@@ -316,28 +354,6 @@ fn levels_drawn_from_the_offer_apply_without_spells() {
         .map(|(_, count)| count)
         .sum();
     assert_eq!(refused, 0, "{counts:#?}");
-}
-
-/// Every class level's choices, the multiclass entry's included, fit the tree's four slots, and
-/// every feature has its id.
-#[test]
-fn every_class_level_fits_the_choice_slots() {
-    let text = std::fs::read_to_string(repository("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
-    let definitions = safe_load(&text).unwrap().to_json().unwrap()["definitions"].clone();
-    let levels = definitions["srd_advancement_class_levels"].as_object().unwrap();
-    for (class, rows) in levels {
-        let entry = definitions["srd_advancement_multiclass_entry"][class].as_array().map_or(0, Vec::len);
-        for row in rows.as_array().unwrap() {
-            let own = row["choices"].as_array().unwrap().len();
-            assert!(own + entry <= 4, "{class} level {} has {} choices", row["level"], own + entry);
-            assert_eq!(
-                row["features"].as_array().unwrap().len(),
-                row["feature_ids"].as_array().unwrap().len(),
-                "{class} level {}",
-                row["level"]
-            );
-        }
-    }
 }
 
 #[test]

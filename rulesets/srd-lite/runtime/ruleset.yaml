@@ -39274,14 +39274,16 @@ character_building:
         then:
         - id: subclass_choice
           label: Subclass choice
-          label_from: chosen.subclass.choices[0].label
+          label_from: item.label
           pick: many
-          when: len(chosen.subclass.choices) > 0
+          each:
+            from: chosen.subclass.choices
+            id: item.id
           count:
-            min: chosen.subclass.choices[0].choose
-            max: chosen.subclass.choices[0].choose
+            min: item.choose
+            max: item.choose
           options:
-            from: chosen.subclass.choices[0].options
+            from: item.options
             label: option.name
       - id: fighting_style
         label: Fighting Style
@@ -39303,87 +39305,37 @@ character_building:
         - id: increase
           label: Ability increase
           pick: allocate
-          when: chosen.feat.increase.amount > 0 and chosen.feat.increase.split == true
+          when: chosen.feat.increase.amount > 0
           points: chosen.feat.increase.amount
           options:
             from: chosen.feat.increase.abilities
             label: definitions.srd_advancement_ability_names[option.id]
             max: max(0, min(chosen.feat.increase.amount, chosen.feat.increase.maximum - character.data.abilities[option.id]))
-        - id: increase_whole
-          label: Ability increase
-          pick: allocate
-          when: chosen.feat.increase.amount > 0 and chosen.feat.increase.split != true
-          points: chosen.feat.increase.amount * chosen.feat.increase.amount
-          options:
-            from: chosen.feat.increase.abilities
-            label: definitions.srd_advancement_ability_names[option.id]
-            max: max(0, min(chosen.feat.increase.amount, chosen.feat.increase.maximum - character.data.abilities[option.id]))
-            cost: amount * amount
-        - id: feat_choice_1
+        - id: feat_choice
           label: Feat choice
-          label_from: chosen.feat.choices[0].label
+          label_from: item.label
           pick: many
-          when: len(chosen.feat.choices) >= 1
+          each:
+            from: chosen.feat.choices
+            id: item.id
           count:
-            min: chosen.feat.choices[0].choose
-            max: chosen.feat.choices[0].choose
+            min: item.choose
+            max: item.choose
           options:
-            from: chosen.feat.choices[0].options
+            from: item.options
             label: option.name
-        - id: feat_choice_2
-          label: Feat choice
-          label_from: chosen.feat.choices[1].label
-          pick: many
-          when: len(chosen.feat.choices) >= 2
-          count:
-            min: chosen.feat.choices[1].choose
-            max: chosen.feat.choices[1].choose
-          options:
-            from: chosen.feat.choices[1].options
-            label: option.name
-      - id: choice_1
+      - id: choice
         label: Choice
-        label_from: chosen.class.choices[0].label
+        label_from: item.label
         pick: many
-        when: len(chosen.class.choices) >= 1
+        each:
+          from: chosen.class.choices
+          id: item.id
         count:
-          min: chosen.class.choices[0].choose
-          max: chosen.class.choices[0].choose
+          min: item.choose
+          max: item.choose
         options:
-          from: chosen.class.choices[0].options
-          label: option.name
-      - id: choice_2
-        label: Choice
-        label_from: chosen.class.choices[1].label
-        pick: many
-        when: len(chosen.class.choices) >= 2
-        count:
-          min: chosen.class.choices[1].choose
-          max: chosen.class.choices[1].choose
-        options:
-          from: chosen.class.choices[1].options
-          label: option.name
-      - id: choice_3
-        label: Choice
-        label_from: chosen.class.choices[2].label
-        pick: many
-        when: len(chosen.class.choices) >= 3
-        count:
-          min: chosen.class.choices[2].choose
-          max: chosen.class.choices[2].choose
-        options:
-          from: chosen.class.choices[2].options
-          label: option.name
-      - id: choice_4
-        label: Choice
-        label_from: chosen.class.choices[3].label
-        pick: many
-        when: len(chosen.class.choices) >= 4
-        count:
-          min: chosen.class.choices[3].choose
-          max: chosen.class.choices[3].choose
-        options:
-          from: chosen.class.choices[3].options
+          from: item.options
           label: option.name
     apply: advance_srd_character
 tools:
@@ -44631,10 +44583,6 @@ tools:
         value: merge(_zero, picks.increase)
       condition: picks.increase != null
     - set:
-        field: _up
-        value: merge(_zero, picks.increase_whole)
-      condition: picks.increase_whole != null
-    - set:
         field: _grant
         value: merge(_zero, _row.ability_grants)
     - set:
@@ -44727,21 +44675,37 @@ tools:
         field: _descriptors
         value: _offer.choices
     - set:
-        field: _slots
-        value: indices(len(_descriptors))
+        field: _choice_ids
+        value: {}
+    - set:
+        field: _choice_ids
+        value: picks.choice
+      condition: picks.choice != null
+    - set:
+        field: _choice_rows
+        value: {}
+    - set:
+        field: _choice_rows
+        value: chosen.choice
+      condition: chosen.choice != null
     - for_each:
-        collection: _slots
-        as: _slot
+        collection: _descriptors
+        as: _descriptor
         do:
         - set:
-            field: _descriptor
-            value: _descriptors[_slot]
+            field: _slot_ids
+            value: _choice_ids[_descriptor.id]
         - set:
             field: _slot_ids
-            value: picks['choice_' + text(_slot + 1)]
+            value: []
+          condition: _slot_ids == null
         - set:
             field: _slot_rows
-            value: chosen['choice_' + text(_slot + 1)]
+            value: _choice_rows[_descriptor.id]
+        - set:
+            field: _slot_rows
+            value: []
+          condition: _slot_rows == null
         - set:
             field: _slot_names
             value: ''''''
@@ -44787,6 +44751,7 @@ tools:
               id: _descriptor.id
               names: _slot_names
           store_as: _answered
+          condition: _slot_names != ''
     - set:
         field: _features
         value: []
@@ -44864,33 +44829,41 @@ tools:
       - condition: picks.subclass_choice != null
         on_true:
         - set:
-            field: _subclass_descriptor
-            value: chosen.subclass.choices[0]
-        - set:
-            field: _subclass_rows
-            value: chosen.subclass_choice
-        - set:
-            field: _subclass_names
-            value: ''''''
+            field: _subclass_descriptors
+            value: chosen.subclass.choices
         - for_each:
-            collection: _subclass_rows
-            as: _subclass_row
+            collection: _subclass_descriptors
+            as: _subclass_descriptor
             do:
             - set:
-                field: _subclass_names
-                value: _subclass_names + ', ' + _subclass_row.name
-              condition: _subclass_names != ''
-            - set:
-                field: _subclass_names
-                value: _subclass_row.name
-              condition: _subclass_names == ''
-        - list_push:
-            list: _features
-            value:
-              id: _subclass_descriptor.id
-              source: chosen.subclass.id
-              choice: _subclass_names
-          store_as: _features
+                field: _subclass_rows
+                value: chosen.subclass_choice[_subclass_descriptor.id]
+            - condition: _subclass_rows != null
+              on_true:
+              - set:
+                  field: _subclass_names
+                  value: ''''''
+              - for_each:
+                  collection: _subclass_rows
+                  as: _subclass_row
+                  do:
+                  - set:
+                      field: _subclass_names
+                      value: _subclass_names + ', ' + _subclass_row.name
+                    condition: _subclass_names != ''
+                  - set:
+                      field: _subclass_names
+                      value: _subclass_row.name
+                    condition: _subclass_names == ''
+              - list_push:
+                  list: _features
+                  value:
+                    id: _subclass_descriptor.id
+                    source: chosen.subclass.id
+                    choice: _subclass_names
+                store_as: _features
+                condition: _subclass_names != ''
+              on_false: []
         on_false: []
       on_false: []
     - set:
@@ -44946,21 +44919,37 @@ tools:
           field: _feat_descriptors
           value: chosen.feat.choices
       - set:
-          field: _feat_slots
-          value: indices(min(2, len(_feat_descriptors)))
+          field: _feat_choice_ids
+          value: {}
+      - set:
+          field: _feat_choice_ids
+          value: picks.feat_choice
+        condition: picks.feat_choice != null
+      - set:
+          field: _feat_choice_rows
+          value: {}
+      - set:
+          field: _feat_choice_rows
+          value: chosen.feat_choice
+        condition: chosen.feat_choice != null
       - for_each:
-          collection: _feat_slots
-          as: _feat_slot
+          collection: _feat_descriptors
+          as: _feat_descriptor
           do:
           - set:
-              field: _feat_descriptor
-              value: _feat_descriptors[_feat_slot]
+              field: _feat_ids
+              value: _feat_choice_ids[_feat_descriptor.id]
           - set:
               field: _feat_ids
-              value: picks['feat_choice_' + text(_feat_slot + 1)]
+              value: []
+            condition: _feat_ids == null
           - set:
               field: _feat_rows
-              value: chosen['feat_choice_' + text(_feat_slot + 1)]
+              value: _feat_choice_rows[_feat_descriptor.id]
+          - set:
+              field: _feat_rows
+              value: []
+            condition: _feat_rows == null
           - for_each:
               collection: _feat_rows
               as: _feat_row
