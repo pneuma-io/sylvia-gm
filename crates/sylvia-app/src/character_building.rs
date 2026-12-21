@@ -736,7 +736,7 @@ impl Rules {
 
     /// One choice, or one row of a repeated choice (`row`), asked in `scope`. Returns the
     /// answer and its option rows when a row was answered.
-    #[allow(
+    #[expect(
         clippy::too_many_arguments,
         reason = "the walk state a choice and its rows are asked in; a struct for one call adds nothing"
     )]
