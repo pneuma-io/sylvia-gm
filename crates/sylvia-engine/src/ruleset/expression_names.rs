@@ -8,9 +8,9 @@
 //!   input a calling tool passes it (the executor keeps undeclared inputs);
 //! - every name the tool writes anywhere: a `store_as`, a dot-less `set`, `increment` or
 //!   `decrement` field, a loop's `as`, a list it pushes to, and what a call exports to it;
-//! - every private (`_`) name, when the tool writes a field whose name is itself a
-//!   `{placeholder}` that can name a variable (restoring saved variables by name), or a call
-//!   exports everything from a tool that does: which names those are is data, not text;
+//! - every private (`_`) name, when the tool writes a field whose whole name is a
+//!   `{placeholder}` or starts with `_` (restoring saved variables by name), or a call exports
+//!   everything from a tool that does: which names those are is data, not text;
 //! - the names the engine provides ([`ENGINE_NAMES`], [`ENGINE_PREFIXES`]).
 //!
 //! The check doesn't follow the order of steps or branches: a name written anywhere in the tool
@@ -203,7 +203,7 @@ fn writes(
                 match handler.as_str() {
                     "set" | "increment" | "decrement" => match field("field") {
                         Some(name) if name.contains('{') => {
-                            if name.starts_with(['{', '_']) {
+                            if may_name_a_variable(&name) {
                                 names.insert(ANY_PRIVATE.to_owned());
                             }
                         }
@@ -237,6 +237,13 @@ fn writes(
     visiting.remove(tool);
     written.insert(tool.to_owned(), names.clone());
     names
+}
+
+/// Whether a templated field name can render as a variable's name: it starts with `_`, or it is
+/// one placeholder with nothing after it. `{_who_id}.hit_points` is an entity's field.
+fn may_name_a_variable(field: &str) -> bool {
+    field.starts_with('_')
+        || (field.starts_with('{') && field.find('}').is_some_and(|end| end + 1 == field.len()))
 }
 
 /// Calls `visit` on every effect in a list of effects, nested ones included.
@@ -580,6 +587,17 @@ mod tests {
         assert_eq!(
             found,
             vec![(EXPRESSION_NAME_UNKNOWN.into(), "$.tools.t.effects[2].set.value".into(), "hostile".into())]
+        );
+    }
+
+    #[test]
+    fn a_templated_entity_field_is_no_variable() {
+        let found = names(
+            "tools:\n  t:\n    parameters:\n    - name: who\n      resolve: entity\n    effects:\n    - set:\n        field: '{_who_id}.hit_points'\n        value: _unset\n",
+        );
+        assert_eq!(
+            found,
+            vec![(EXPRESSION_NAME_UNKNOWN.into(), "$.tools.t.effects[0].set.value".into(), "_unset".into())]
         );
     }
 

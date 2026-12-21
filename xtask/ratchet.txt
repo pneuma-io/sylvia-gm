@@ -67,6 +67,6 @@ error-class-names crates/sylvia-store 10
 
 # ruleset-check: ruleset check findings per bundled package and rule (`cargo xtask ruleset check --ratchet`)
 ruleset-check pneuma.riichi-mahjong:action_guarantees_missing 1
-ruleset-check sylvia.srd-lite.bg3:runtime_expression_name_unknown 750
+ruleset-check sylvia.srd-lite.bg3:runtime_expression_name_unknown 751
 ruleset-check sylvia.srd-lite.bg3:runtime_placeholder_name_unknown 13
 ruleset-check sylvia.srd-lite.bg3:tool_schema_drift 4
