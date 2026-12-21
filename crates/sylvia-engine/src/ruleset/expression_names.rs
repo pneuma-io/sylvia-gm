@@ -5,7 +5,8 @@
 //!
 //! A tool's scope, as the executor builds it (`exec/tool.rs`, `exec/effects.rs`):
 //! - its declared parameters, `_<name>_id` for each entity or participant parameter, and every
-//!   input a calling tool passes it (the executor keeps undeclared inputs);
+//!   input a calling tool passes it (the executor keeps undeclared inputs), and, for a
+//!   `character_building` flow's apply tool, the answers the engine passes it;
 //! - every name the tool writes anywhere: a `store_as`, a dot-less `set`, `increment` or
 //!   `decrement` field, a loop's `as`, a list it pushes to, and what a call exports to it;
 //! - every private (`_`) name, when the tool writes a field whose whole name is a
@@ -89,7 +90,10 @@ pub fn unknown_names(ruleset: &Data) -> Vec<UnknownName> {
         .map(|(name, tool)| (to_str(name), tool))
         .collect();
     let by_name: BTreeMap<&str, &Data> = tools.iter().map(|(name, tool)| (name.as_str(), *tool)).collect();
-    let passed = passed_inputs(&tools);
+    let mut passed = passed_inputs(&tools);
+    for apply in super::character_building::apply_tools(ruleset) {
+        passed.entry(apply).or_default().extend(super::character_building::APPLY_INPUTS.map(String::from));
+    }
     let mut written = BTreeMap::new();
     let mut found = Vec::new();
     for (name, tool) in &tools {
@@ -577,6 +581,17 @@ mod tests {
             "tools:\n  outer:\n    parameters: []\n    effects:\n    - call: inner\n      params:\n        extra: 3\n      export_context: '*'\n    - set:\n        field: _out\n        value: _inner_result\n  inner:\n    parameters: []\n    effects:\n    - set:\n        field: _inner_result\n        value: extra\n",
         );
         assert_eq!(found, Vec::new());
+    }
+
+    #[test]
+    fn a_character_building_apply_tool_reads_the_answers_the_engine_passes() {
+        let found = names(
+            "character_building:\n  participant_kind: hero\n  creation:\n    choices: []\n    apply: create\ntools:\n  create:\n    parameters: []\n    effects:\n    - set:\n        field: _path\n        value: picks.path\n    - set:\n        field: _row\n        value: chosen.path\n  other:\n    parameters: []\n    effects:\n    - set:\n        field: _path\n        value: picks.path\n",
+        );
+        assert_eq!(
+            found,
+            vec![(EXPRESSION_NAME_UNKNOWN.into(), "$.tools.other.effects[0].set.value".into(), "picks".into())]
+        );
     }
 
     #[test]

@@ -908,6 +908,26 @@ pub fn apply_tool_literal_ids(ruleset: &sylvia_base::yaml::Data, tool: &str) -> 
 /// The parameters every apply tool declares. The engine adds `picks` and `chosen`.
 pub const APPLY_PARAMETERS: [&str; 2] = ["character", "character_state"];
 
+/// The inputs the engine passes an apply tool besides its parameters: the checked answers by
+/// choice id, and the option rows they picked.
+pub const APPLY_INPUTS: [&str; 2] = ["picks", "chosen"];
+
+/// The tools a Ruleset's `character_building` flows name as their `apply` tool, as written.
+pub fn apply_tools(ruleset: &sylvia_base::yaml::Data) -> Vec<String> {
+    use sylvia_base::yaml::Data;
+    let Some(section) = ruleset.get_str(SECTION) else { return Vec::new() };
+    let creation = section.get_str("creation");
+    let advancement = section.get_str("advancement");
+    [creation, advancement]
+        .into_iter()
+        .flatten()
+        .filter_map(|flow| match flow.get_str("apply") {
+            Some(Data::Str(name)) => Some(name.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
 /// Every finding about a Ruleset's `character_building` section and its apply tools (their
 /// parameters, and no branch on a choice). `ruleset` is the whole resolved Ruleset; a Ruleset
 /// without the section has none. The ruleset check (`check_package`) reports these.

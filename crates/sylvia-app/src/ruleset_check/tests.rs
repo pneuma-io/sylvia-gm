@@ -301,6 +301,17 @@ fn a_character_building_section_that_declares_nothing_is_found() {
     assert_eq!(finding.file.as_deref(), Some(PACKAGE_RUNTIME_PATH));
 }
 
+/// A runtime with a `character_building` section is admitted and checks clean, its apply tool
+/// reading the answers the engine passes it.
+#[test]
+fn a_character_building_section_with_its_apply_tool_has_no_findings() {
+    let section = "character_building:\n  participant_kind: hero\n  creation:\n    choices:\n    - id: side\n      label: Lucky side\n      pick: one\n      options: {from: definitions.sides, label: option.name}\n    apply: apply_creation\n";
+    let tool = "tools:\n  apply_creation:\n    parameters:\n    - name: character\n      resolve: participant\n    - name: character_state\n      resolve: entity\n    effects:\n    - set:\n        field: '{_character_state_id}.lucky_side'\n        value: picks.side\n    - set:\n        field: _side_label\n        value: chosen.side.name\n";
+    let edit = guaranteed(move |text: &str| format!("{}{section}", runtime_edit("tools:\n", tool)(text)));
+    let found = findings_with(edit, |_| {});
+    assert_eq!(found, Vec::new());
+}
+
 #[test]
 fn every_rule_is_listed_once() {
     let mut codes: Vec<&str> = RULES.iter().map(|rule| rule.code).collect();
