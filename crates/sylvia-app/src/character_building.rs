@@ -110,18 +110,24 @@ impl Finding {
 
     /// Whether the Ruleset, not the answer, is at fault.
     pub fn is_ruleset_defect(&self) -> bool {
-        self.code.starts_with("ruleset_") || self.code == "checked_then_refused"
+        self.code.starts_with("ruleset_") || self.code == "checked_then_refused" || self.code == UNANSWERABLE
     }
 
-    /// Whether it stops an apply. A defect in the wording only ([`TEXT_DEFECTS`]) is reported
-    /// with the offer and the result, and never refuses: what is allowed is still known.
+    /// Whether it stops an apply. A defect in the wording only ([`TEXT_DEFECTS`]) and a choice
+    /// nothing could answer ([`UNANSWERABLE`]) are reported with the offer and the result, and
+    /// never refuse: the player can do nothing about either.
     pub fn refuses(&self) -> bool {
-        !TEXT_DEFECTS.contains(&self.code)
+        !TEXT_DEFECTS.contains(&self.code) && self.code != UNANSWERABLE
     }
 }
 
 /// Defects that leave a sentence short but what is allowed known.
 pub const TEXT_DEFECTS: [&str; 2] = ["ruleset_reason_placeholder", "ruleset_label"];
+
+/// A choice none of its options could answer (every one taken already, say). It isn't offered,
+/// and the level goes ahead without a pick for it; an apply tool that can't do without the pick
+/// refuses, and that is `checked_then_refused`.
+pub const UNANSWERABLE: &str = "choice_unanswerable";
 
 /// One option of an offered choice.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -167,8 +173,8 @@ pub struct Offer {
     /// The choices the answers so far reach, in order; a `then` choice appears once its parent
     /// is answered.
     pub choices: Vec<OfferedChoice>,
-    /// Defects met while offering (an expression that failed, or a wording defect from
-    /// [`TEXT_DEFECTS`]), for the checks and Builder.
+    /// Defects met while offering (an expression that failed, a wording defect from
+    /// [`TEXT_DEFECTS`], or a choice left out as [`UNANSWERABLE`]), for the checks and Builder.
     pub findings: Vec<Finding>,
 }
 
@@ -193,7 +199,8 @@ pub struct Applied {
     pub disagreements: Vec<Disagreement>,
     /// What the apply tool said it did (its `publish` fields), for the card's summary.
     pub context: Json,
-    /// Defects in the rules' wording met on the way ([`TEXT_DEFECTS`]); none of them refused.
+    /// Defects met on the way that didn't refuse: the rules' wording ([`TEXT_DEFECTS`]) and
+    /// choices left out because nothing could answer them ([`UNANSWERABLE`]).
     pub defects: Vec<Finding>,
 }
 
@@ -634,6 +641,16 @@ impl Rules {
             };
             let answer = picks.get(&choice.id);
             let (offered_choice, rows) = offered;
+            if !answerable(&offered_choice) {
+                // Nothing on offer can answer it: not the player's to fix, so it isn't offered
+                // and the level goes ahead without it.
+                walk.findings.push(Finding::ruleset(
+                    UNANSWERABLE,
+                    Some(&choice.id),
+                    format!("{at}: nothing is left to choose for {}.", offered_choice.label),
+                ));
+                continue;
+            }
             walk.offered.push(offered_choice.clone());
             let Some(answer) = answer else { continue };
             match judge(choice, &offered_choice, answer, |option, amount| {
@@ -1107,6 +1124,18 @@ impl Walk {
 enum Judged {
     Pick(Value, Vec<String>),
     Text(String),
+}
+
+/// Whether the options on offer can answer `choice` at all: one available option for `one` and
+/// `allocate`, enough of them for `many`'s least count, one slot per value for `assign`.
+fn answerable(choice: &OfferedChoice) -> bool {
+    let available = choice.options.iter().filter(|option| option.available).count();
+    match choice.pick {
+        "text" => true,
+        "many" => available as i64 >= choice.count.map_or(1, |(min, _)| min),
+        "assign" => available == choice.values.as_ref().map_or(0, Vec::len),
+        _ => available > 0,
+    }
 }
 
 fn allowed_of(choice: &OfferedChoice) -> Json {

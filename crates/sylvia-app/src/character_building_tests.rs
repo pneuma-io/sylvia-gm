@@ -345,6 +345,30 @@ fn a_rank_can_grant_nothing_and_a_rank_can_take_something_away() {
 }
 
 #[test]
+fn a_choice_nothing_can_answer_is_left_out_and_reported_and_the_level_goes_ahead() {
+    let rules = rules();
+    let built = rules
+        .build(None, Some(&creation_picks()), &[map(json!({"oath": "ward"})), json!({})], &campaign(), "seed")
+        .unwrap();
+    let mut third = built.last().unwrap().clone();
+    third.state["burdens"] = json!([]);
+    let offer = rules.offer(Stage::Advancement, &third, &json!({}), &campaign());
+    assert!(offer.open && offer.choices.is_empty(), "{offer:?}");
+    assert_eq!(codes(&offer.findings), [UNANSWERABLE]);
+    let defect = &offer.findings[0];
+    assert!(defect.is_ruleset_defect() && !defect.refuses());
+    assert_eq!(defect.choice.as_deref(), Some("drop"));
+    assert!(defect.reason.ends_with("nothing is left to choose for Burden to set down."), "{defect:?}");
+    assert!(rules.check(Stage::Advancement, &third, &json!({}), &campaign()).is_empty());
+    let applied = rules.apply(Stage::Advancement, &third, &json!({}), &campaign(), "seed").unwrap();
+    assert_eq!(applied.character.state["rank"], json!(4));
+    assert_eq!(codes(&applied.defects), [UNANSWERABLE]);
+    // A pick for it is for a choice that isn't on offer.
+    let refusal = rules.apply(Stage::Advancement, &third, &map(json!({"drop": []})), &campaign(), "seed").unwrap_err();
+    assert_eq!(codes(&refusal.findings), ["choice_unknown"]);
+}
+
+#[test]
 fn a_build_is_one_character_per_step_and_repeats_with_its_seed() {
     let rules = rules();
     let levels =
