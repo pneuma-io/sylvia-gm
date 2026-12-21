@@ -1010,7 +1010,7 @@ pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
         let Some(flow) = flow else { continue };
         for (key, tool_name) in [("apply", Some(&flow.apply)), ("facts", flow.facts.as_ref())] {
             let Some(tool_name) = tool_name else { continue };
-            findings.extend(tool_parameters(tools, tool_name, &format!(".{name}.{key}")));
+            findings.extend(tool_parameters(ruleset, tools, tool_name, &format!(".{name}.{key}")));
         }
         // Only the apply tool reads the picks; the facts tool runs before there are any.
         findings.extend(apply_tool_literal_ids(ruleset, &flow.apply));
@@ -1018,21 +1018,36 @@ pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
     findings
 }
 
-/// The findings for a flow tool missing one of [`APPLY_PARAMETERS`].
+/// The findings for a flow tool missing one of [`APPLY_PARAMETERS`]. A parameter is written in
+/// the tool, or named by its id in the Ruleset's `parameter_declarations`.
 fn tool_parameters(
+    ruleset: &sylvia_base::yaml::Data,
     tools: &[(sylvia_base::yaml::Data, sylvia_base::yaml::Data)],
     name: &str,
     path: &str,
 ) -> Vec<Finding> {
     use sylvia_base::yaml::Data;
+    let declared = |id: &str| match ruleset.get_str("parameter_declarations") {
+        Some(Data::Dict(pairs)) => pairs
+            .iter()
+            .find(|(key, _)| matches!(key, Data::Str(key) if key == id))
+            .and_then(|(_, declaration)| match declaration.get_str("name") {
+                Some(Data::Str(name)) => Some(name.clone()),
+                _ => None,
+            }),
+        _ => None,
+    };
     let mut findings = Vec::new();
     if let Some((_, tool)) = tools.iter().find(|(key, _)| matches!(key, Data::Str(key) if key == name)) {
         let parameters: Vec<String> = match tool.get_str("parameters") {
             Some(Data::List(items)) => items
                 .iter()
-                .filter_map(|item| match item.get_str("name") {
-                    Some(Data::Str(name)) => Some(name.clone()),
-                    _ => None,
+                .filter_map(|item| match item {
+                    Data::Str(id) => declared(id),
+                    _ => match item.get_str("name") {
+                        Some(Data::Str(name)) => Some(name.clone()),
+                        _ => None,
+                    },
                 })
                 .collect(),
             _ => Vec::new(),
@@ -1310,11 +1325,14 @@ sylvia_gm_runtime: {format: 1, state_namespace: practice.calls}
 character_building:
   participant_kind: wanderer
   creation: {choices: [], apply: create}
+parameter_declarations:
+  param_sheet: {name: character, resolve: participant}
+  param_state: {name: character_state, resolve: entity}
 tools:
   create:
     parameters:
-    - {name: character, resolve: participant}
-    - {name: character_state, resolve: entity}
+    - param_sheet
+    - param_state
     pre_conditions:
     - {condition: picks.path != 'rogue', error: Not a rogue.}
     effects:
