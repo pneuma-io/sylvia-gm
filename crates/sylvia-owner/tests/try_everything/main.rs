@@ -14,7 +14,9 @@
 //! character's highest level and `TRY_EVERYTHING_MIDDLE_LEVELS` (1) more drawn from those
 //! between; in the sample, one level drawn for one sampled character. A character-level nobody
 //! played at is owed. After the fight, the character also levels up once from the state the
-//! fight left.
+//! fight left. A level-up's causes count at the level it builds, so the record covers them
+//! where its rules were built to. A level-up's vector keeps its picks and its run's seed;
+//! replaying it builds the level again (after the fight, the fight first).
 //!
 //! Both are `#[ignore]`d in `cargo test`; `docs/rust-port/check.sh` runs them as the parts
 //! `try-everything-sample` and `try-everything-complete`. Settings, all optional:
@@ -132,6 +134,20 @@ impl Config {
                 serde_json::from_str(&text).expect("the vector is JSON")
             }),
         }
+        .with_the_vectors_seed()
+    }
+
+    /// A vector that names its run's seed replays with it.
+    fn with_the_vectors_seed(mut self) -> Config {
+        if let Some(seed) = self.replay.as_ref().and_then(|vector| vector["run_seed"].as_u64()) {
+            self.seed = seed;
+        }
+        self
+    }
+
+    /// A kept level-up's vector: it is replayed by building the level again, not by steps.
+    fn replays_a_level_up(&self) -> bool {
+        self.replay.as_ref().is_some_and(|vector| vector.get("picks").is_some())
     }
 
     fn narrowed(&self) -> bool {
@@ -255,10 +271,16 @@ async fn level_up_after_fight(job: &Job, store: &StoreHandle, result: &mut JobRe
         Step::Undrawn(choice) => println!("levels: {tag}: the draw found no answer for {choice}"),
         Step::Failed => println!("levels: {tag}: refused"),
     }
-    for (_, mut finding) in found {
+    // A level-up's causes stay at the level-up's place, where the record's levels built say
+    // whether it covers them; the vector replays the fight that came before.
+    for (level_up, mut finding) in found {
         finding.vector["situation"] = json!(place.situation);
         finding.vector["level"] = json!(place.level);
-        result.findings.push(finding);
+        finding.vector["run_seed"] = json!(job.config.seed);
+        if job.config.replay.is_some() {
+            println!("found {}: {}\n  detail: {}", finding.kind.name(), finding.cause, finding.detail);
+        }
+        result.level_ups.push((level_up, finding));
     }
 }
 
@@ -279,6 +301,8 @@ struct Job {
 struct JobResult {
     place: Option<Place>,
     findings: Vec<Finding>,
+    /// What the level-up after the fight found, at the level-up's place.
+    level_ups: Vec<(Place, Finding)>,
     coverage: Coverage,
     skips: BTreeSet<String>,
     not_built: BTreeSet<String>,
@@ -647,7 +671,9 @@ async fn run_job_inner(
             ));
         }
     }
-    if job.situation == Situation::AfterFight && job.config.replay.is_none() {
+    if job.situation == Situation::AfterFight
+        && (job.config.replay.is_none() || job.config.replays_a_level_up())
+    {
         level_up_after_fight(&job, &store, &mut result).await;
     }
     // With no End turn control, a turn ends with the move that ends it (the way out reads lit
@@ -660,7 +686,9 @@ async fn run_job_inner(
         result.findings.push(context.finding(Kind::NoExit, text, "(start)", &[], text.into()));
     }
     if let Some(vector) = &job.config.replay {
-        result.findings.extend(replay(&context, &offered, vector).await);
+        if !job.config.replays_a_level_up() {
+            result.findings.extend(replay(&context, &offered, vector).await);
+        }
         close(store, thread).await;
         let _ = std::fs::remove_file(&work);
         let _ = std::fs::remove_file(&fixture.path);
@@ -982,10 +1010,26 @@ async fn run_package(config: &Config, data: &roles::DataFile, package: &str) -> 
     report.starting =
         source.characters.iter().map(|character| (character.label.clone(), character.level)).collect();
     report.coverage.levels_built = source.built.iter().filter(|(label, _)| wanted(label)).cloned().collect();
-    if config.replay.is_none() {
-        for (place, finding) in source.findings.iter().filter(|(place, _)| wanted(&place.character)) {
-            report.add_finding(place, finding.clone());
+    match &config.replay {
+        None => {
+            for (place, finding) in source.findings.iter().filter(|(place, _)| wanted(&place.character)) {
+                report.add_finding(place, finding.clone());
+            }
         }
+        // A level the climb built: the climb above ran again with the vector's seed.
+        Some(vector) if vector["situation"] == levels::LEVELLING => {
+            for (place, finding) in &source.findings {
+                if vector["character"] == place.character.as_str() && vector["level"] == place.level {
+                    println!(
+                        "found {}: {}\n  detail: {}",
+                        finding.kind.name(),
+                        finding.cause,
+                        finding.detail
+                    );
+                }
+            }
+        }
+        Some(_) => {}
     }
     let mut characters: Vec<Character> = source.characters.clone();
     characters.retain(|character| wanted(&character.label));
@@ -1050,6 +1094,9 @@ async fn run_package(config: &Config, data: &roles::DataFile, package: &str) -> 
             for finding in result.findings {
                 report.add_finding(place, finding);
             }
+        }
+        for (place, finding) in result.level_ups {
+            report.add_finding(&place, finding);
         }
     }
     // Owed: every character-level allowed that nobody played at.

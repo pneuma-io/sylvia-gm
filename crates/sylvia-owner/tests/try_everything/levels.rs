@@ -3,8 +3,10 @@
 //! character goes up one level at a time, every pick drawn, seeded, from what the rules offer it.
 //!
 //! - A pick repeats the answer the same choice got at the level before, when the offer still
-//!   allows it, four times in five; otherwise it is drawn from the options on offer. Advancement
-//!   stays mostly on one path, with a turn now and then, whatever the rules call their choices.
+//!   allows it, four times in five; at the first level built, a single pick takes an option the
+//!   sheet already holds (an id among its texts or keys) four times in five; otherwise it is
+//!   drawn from the options on offer. Advancement stays mostly on one path, with a turn now and
+//!   then, whatever the rules call their choices.
 //! - Each level is classed under the check's failure names: answers drawn from the offer that the
 //!   rules' own check refuses are `offered_refused`; a refusal after that check passed is
 //!   `checked_then_refused`; offer text that shows engine words is `engine_words`. Defects that
@@ -230,6 +232,18 @@ impl Levelling {
             if seeded.below(5) > 0 && self.takes(campaign, character, picks, choice, again) {
                 return Some(again.clone());
             }
+        } else if choice.pick == "one" {
+            let held: Vec<&str> = available
+                .iter()
+                .copied()
+                .filter(|id| holds(&character.data, id) || holds(&character.state, id))
+                .collect();
+            if !held.is_empty() && seeded.below(5) > 0 {
+                let again = json!(held[seeded.below(held.len())]);
+                if self.takes(campaign, character, picks, choice, &again) {
+                    return Some(again);
+                }
+            }
         }
         match choice.pick {
             "one" => (!available.is_empty()).then(|| json!(available[seeded.below(available.len())])),
@@ -335,6 +349,16 @@ fn set(picks: &mut J, choice: &OfferedChoice, given: J) {
             }
             picks[&choice.id][row] = given;
         }
+    }
+}
+
+/// Whether `id` is among `value`'s texts or keys, however deep.
+fn holds(value: &J, id: &str) -> bool {
+    match value {
+        J::String(text) => text == id,
+        J::Array(items) => items.iter().any(|item| holds(item, id)),
+        J::Object(fields) => fields.iter().any(|(key, field)| key == id || holds(field, id)),
+        _ => false,
     }
 }
 
@@ -465,6 +489,21 @@ tools:
         let picks =
             |climb: &Climb| climb.levels.iter().map(|(_, _, picks)| picks.clone()).collect::<Vec<_>>();
         assert_eq!(picks(&again), picks(&climb));
+    }
+
+    /// With no earlier answer to repeat, a single pick mostly takes what the sheet holds.
+    #[test]
+    fn the_first_level_mostly_keeps_to_the_path_the_sheet_holds() {
+        let levelling = levelling(RUNTIME, due());
+        let mut sheet = start();
+        sheet.state["paths"] = json!(["river"]);
+        let kept = (0..40)
+            .filter(|seed| {
+                let climb = levelling.climb("wren", &sheet, 1, *seed);
+                climb.levels[0].2["path"] == "river"
+            })
+            .count();
+        assert!(kept >= 28, "the held path was taken {kept} times in 40");
     }
 
     #[test]

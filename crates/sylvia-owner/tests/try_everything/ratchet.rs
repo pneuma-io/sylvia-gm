@@ -209,3 +209,55 @@ pub fn file(reports: &[PackageReport], previous: Option<&J>) -> J {
         "packages": packages,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::report::Finding;
+
+    fn found(report: &mut PackageReport, character: &str, level: i64, situation: &str, cause: &str) {
+        let place = Place { character: character.into(), level, situation: situation.into() };
+        report.add_finding(
+            &place,
+            Finding {
+                kind: Kind::CheckedThenRefused,
+                vector: json!({}),
+                cause: cause.into(),
+                control: "(level-up)".into(),
+                detail: String::new(),
+                steps: 0,
+                alone: true,
+            },
+        );
+    }
+
+    /// A new cause fails where the record covers it and is reported where it doesn't: a level-up
+    /// by the levels the record built, anything else by the character-levels it played.
+    #[test]
+    fn a_new_cause_fails_only_where_the_record_covers_it() {
+        let starting = BTreeSet::from([("hero".to_owned(), 1)]);
+        let recorded = json!({"causes": {}, "skips": [], "played": ["hero level 1", "hero level 7"],
+                              "built_to": {"hero": 4}});
+        let compare = |character: &str, level: i64, situation: &str| {
+            let mut report = PackageReport { package: "practice".into(), ..PackageReport::default() };
+            found(&mut report, character, level, situation, "a cause");
+            let (problems, reported) = compare_sample(&recorded, &report, &starting);
+            (problems.len(), reported.len())
+        };
+        assert_eq!(compare("hero", 4, LEVELLING), (1, 0), "a level-up the record built to");
+        assert_eq!(compare("hero", 5, LEVELLING), (0, 1), "a level-up past what the record built");
+        assert_eq!(compare("hero", 7, "after_fight"), (1, 0), "a character-level the record played");
+        assert_eq!(compare("hero", 2, "after_fight"), (0, 1), "a character-level it didn't play");
+        assert_eq!(compare("ally", 1, LEVELLING), (0, 1), "a character the record never built");
+        let old = json!({"causes": {}, "skips": []});
+        let mut report = PackageReport { package: "practice".into(), ..PackageReport::default() };
+        found(&mut report, "hero", 2, LEVELLING, "a cause");
+        found(&mut report, "hero", 1, "own_turn_near", "another cause");
+        let (problems, reported) = compare_sample(&old, &report, &starting);
+        assert_eq!(
+            (problems.len(), reported.len()),
+            (1, 1),
+            "a record from before levels covers the starting levels"
+        );
+    }
+}

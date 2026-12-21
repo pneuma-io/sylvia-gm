@@ -157,7 +157,11 @@ fn climb(roles: &Roles, archive: &[u8], seed: u64, source: &mut CharacterSource)
                 state: built.state,
             });
         }
-        source.findings.extend(climbed.findings);
+        // The run's seed goes with each finding, so its vector climbs the same way again.
+        source.findings.extend(climbed.findings.into_iter().map(|(place, mut finding)| {
+            finding.vector["run_seed"] = json!(seed);
+            (place, finding)
+        }));
         if let Some(stopped) = climbed.stopped {
             source.notes.push(format!("{}: the climb stopped at {stopped}", start.label));
         }
