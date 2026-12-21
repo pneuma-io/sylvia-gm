@@ -106,7 +106,7 @@ impl PackageHost {
 
     /// One host per parsed runtime, for the 16 most recently used runtimes. The host is
     /// immutable, so sharing it cannot change a result.
-    fn shared(runtime: &Arc<RuntimeTables>) -> Arc<Self> {
+    pub(crate) fn shared(runtime: &Arc<RuntimeTables>) -> Arc<Self> {
         type Entries = Vec<(Arc<RuntimeTables>, Arc<PackageHost>)>;
         static HOSTS: OnceLock<Mutex<Entries>> = OnceLock::new();
         let hosts = HOSTS.get_or_init(|| Mutex::new(Vec::new()));

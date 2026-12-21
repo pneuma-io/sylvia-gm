@@ -25,6 +25,7 @@ pub mod campaign_records;
 pub mod campaign_repair;
 pub mod campaign_rift;
 pub mod campaign_starting_world;
+pub mod character_building;
 pub mod character_card_import;
 pub mod character_chat;
 pub mod character_profiles;
