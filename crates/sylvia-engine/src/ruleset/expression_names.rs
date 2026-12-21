@@ -697,24 +697,21 @@ mod tests {
         let found = any_private(&ruleset(
             "tools:\n  restore:\n    parameters: []\n    effects:\n    - for_each:\n        collection: _saved\n        as: _row\n        do:\n        - set:\n            field: '{_row.key}'\n            value: _row.value\n    - set:\n        field: _shown\n        value: _glow\n  outer:\n    parameters: []\n    effects:\n    - call: restore\n      export_context: '*'\n    - set:\n        field: _x\n        value: _dim\n  plain:\n    parameters: []\n    effects:\n    - set:\n        field: _y\n        value: _y\n",
         ));
-        let tools: Vec<(&str, Vec<&str>, Vec<&str>, Vec<&str>)> = found
+        let strs = |items: &[String]| items.iter().map(String::as_str).collect::<Vec<_>>().join(" ");
+        let tools: Vec<String> = found
             .iter()
             .map(|open| {
-                (
-                    open.tool.as_str(),
-                    open.templated.iter().map(String::as_str).collect(),
-                    open.exported_from.iter().map(String::as_str).collect(),
-                    open.covered.iter().map(|unknown| unknown.name.as_str()).collect(),
+                let covered: Vec<String> = open.covered.iter().map(|unknown| unknown.name.clone()).collect();
+                format!(
+                    "{}: {} | {} | {}",
+                    open.tool,
+                    strs(&open.templated),
+                    strs(&open.exported_from),
+                    strs(&covered)
                 )
             })
             .collect();
-        assert_eq!(
-            tools,
-            vec![
-                ("outer", vec![], vec!["restore"], vec!["_dim"]),
-                ("restore", vec!["{_row.key}"], vec![], vec!["_glow"]),
-            ]
-        );
+        assert_eq!(tools, ["outer:  | restore | _dim", "restore: {_row.key} |  | _glow"]);
     }
 
     #[test]
