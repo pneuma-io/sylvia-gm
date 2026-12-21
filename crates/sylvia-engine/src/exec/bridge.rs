@@ -11,6 +11,9 @@ use std::sync::Arc;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{ParticipantMutation, StateMutation};
 
+/// The entity field healing stops at.
+pub const MAX_HP: &str = "max_hp";
+
 /// What the effect handlers and the tool executor ask of state.
 pub trait StateBridge {
     /// `"state"` always exists.
@@ -42,7 +45,7 @@ pub trait StateBridge {
     }
 
     fn heal(&mut self, entity_id: &str, amount: i64) -> Result<i64, ExecError> {
-        let (hp, maximum) = (self.read_field(entity_id, "hp")?, self.read_field(entity_id, "max_hp")?);
+        let (hp, maximum) = (self.read_field(entity_id, "hp")?, self.read_field(entity_id, MAX_HP)?);
         let (Value::Int(hp), Value::Int(maximum)) = (hp, maximum) else {
             return Err(ExecError::package_runtime("Healing target has no integer hp/max_hp"));
         };

@@ -276,7 +276,7 @@ fn field_yaml(text: &mut String, name: &str, node: &Node<'_>, indent: usize) {
     let label = if name == ELEMENT { "each".to_owned() } else { key(name) };
     let types: Vec<&str> =
         node.used.map(|used| used.types.iter().map(|kind| kind.name()).collect()).unwrap_or_default();
-    let type_line = match types.as_slice() {
+    let declared_type = match types.as_slice() {
         [] => None,
         [one] => Some((*one).to_owned()),
         many => Some(format!("[{}]", many.join(", "))),
@@ -285,12 +285,12 @@ fn field_yaml(text: &mut String, name: &str, node: &Node<'_>, indent: usize) {
         let _ = writeln!(
             text,
             "{pad}{label}: {{{}}}",
-            type_line.map(|kind| format!("type: {kind}")).unwrap_or_default()
+            declared_type.map(|kind| format!("type: {kind}")).unwrap_or_default()
         );
         return;
     }
     let _ = writeln!(text, "{pad}{label}:");
-    if let Some(kind) = type_line {
+    if let Some(kind) = declared_type {
         let _ = writeln!(text, "{pad}  type: {kind}");
     }
     let (each, named): (Vec<_>, Vec<_>) = node.children.iter().partition(|(name, _)| **name == ELEMENT);

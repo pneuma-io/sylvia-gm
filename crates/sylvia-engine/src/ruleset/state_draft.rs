@@ -29,6 +29,7 @@
 use super::authoring_shape::EVALUATED_VALUE_FIELDS;
 use super::data_ops::to_str;
 use super::expression_names::placeholders;
+use crate::exec::bridge::MAX_HP;
 use crate::expr::parser::{parse_expression, BinaryOp, Function, Literal, Node, UnaryOp};
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::yaml::Data;
@@ -39,7 +40,7 @@ pub const ENGINE_COMBAT_FIELDS: &[&str] = &["round", "order", "order_length", "t
 
 /// The entity fields the engine's own steps write: damage and healing, conditions, and where a
 /// body is (`exec/bridge.rs`, the spatial steps). Every other entity field is the Ruleset's.
-pub const ENGINE_ENTITY_FIELDS: &[&str] = &["hp", "max_hp", "conditions", "position"];
+pub const ENGINE_ENTITY_FIELDS: &[&str] = &["hp", MAX_HP, "conditions", "position"];
 
 /// The roots the engine gives every tool that hold state.
 const ENGINE_HOLDERS: [&str; 3] = ["combat", "combatants", "party_members"];
@@ -150,7 +151,7 @@ pub enum Reach {
     EntityId,
     /// `combat`, `combatants`, `party_members`.
     Engine,
-    /// The entities a tool creates with an id it works out (`_player_id + ".seat"`): one holder
+    /// The entities a tool creates with an id it works out from other values: one holder
     /// per tool, grouped with the holders that share its fields.
     Created,
 }
@@ -950,8 +951,8 @@ fn holder_path(mut rest: Vec<String>) -> Vec<String> {
 fn segment_names(segments: &[(String, Option<Box<Node>>)]) -> (String, Vec<String>) {
     let Some(((root, root_index), rest)) = segments.split_first() else { return (String::new(), Vec::new()) };
     let mut names = Vec::new();
-    // `_melds[0]` is an element of what `_melds` holds; `combatants[0]` is one holder, and
-    // `holder_path` drops the element again.
+    // An index on a variable picks an element of what the variable holds; on `combatants` it
+    // picks one holder, and `holder_path` drops the element again.
     if root_index.is_some() {
         names.push(ELEMENT.to_owned());
     }
