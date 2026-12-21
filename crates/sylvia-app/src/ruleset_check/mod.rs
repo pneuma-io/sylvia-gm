@@ -17,6 +17,7 @@
 pub mod locate;
 mod rules;
 pub mod rules_controls;
+mod rules_resources;
 pub mod state_draft;
 
 pub use rules::{input_schema, resolved_runtime_tools};
@@ -147,6 +148,22 @@ pub const RULES: &[Rule] = &[
         code: "control_actor_kind",
         requires: "a control's tool takes its character as the entity kind of every character who can see it",
     },
+    Rule {
+        code: "resource_invalid",
+        requires: "a resource is an integer field (or a map of integers) of a declared kind, refreshed at turn start \
+                   and refilled from one other resource, and given back only by tools that write it",
+    },
+    Rule { code: "spends_resource_unknown", requires: "a tool spends only declared resources" },
+    Rule {
+        code: "spends_invalid",
+        requires: "a spend's holder is an input of the resource's kind, its amount a positive number, an integer \
+                   input or an integer measured fact, and its key given exactly when the resource is keyed",
+    },
+    Rule {
+        code: "resource_written_outside_spends",
+        requires: "a tool writes a resource's field only as one of the tools the resource names in granted_by",
+    },
+    Rule { code: "control_cost_hint", requires: "a package that declares resources states no control's cost by hand" },
 ];
 
 /// Every finding for every package in `admitted`, rule by rule in [`RULES`] order, then in the
@@ -240,3 +257,5 @@ fn order(mut findings: Vec<RulesetDiagnostic>) -> Vec<RulesetDiagnostic> {
 mod tests;
 #[cfg(test)]
 mod tests_controls;
+#[cfg(test)]
+mod tests_resources;

@@ -1,6 +1,7 @@
 //! The package runtime's content definition admits the `action_guarantees` section
 //! (docs/design/engine-actions.md, section 8), the `character_building` section and the
-//! `state_kinds` section with a parameter's `kind`; the Ruleset check validates their contents.
+//! `state_kinds` section with a parameter's `kind`, and the `resources` section with a tool's `spends`;
+//! the Ruleset check validates their contents.
 
 use serde_json::json;
 use sylvia_domain::content::validation::validate_content_shape;
@@ -45,4 +46,43 @@ fn a_runtime_may_declare_state_kinds() {
     let mut empty_kind = runtime.clone();
     empty_kind["tools"]["polish"]["parameters"][0]["kind"] = json!("");
     assert!(validate_content_shape("package_runtime", &empty_kind, None).is_err());
+}
+
+/// It admits the `resources` section and a tool's `spends`; the Ruleset check validates them
+/// against the kinds and the tools' inputs.
+#[test]
+fn a_runtime_may_declare_resources_and_what_its_tools_spend() {
+    let runtime = json!({
+        "sylvia_gm_runtime": {"format": 1, "state_namespace": "test.ns"},
+        "tools": {"polish": {
+            "parameters": [{"name": "item", "type": "entity_id", "kind": "token"}],
+            "spends": [
+                {"one_of": [{"resource": "cloth", "amount": 1, "holder": "item"},
+                            {"resource": "wax", "amount": "effort", "holder": "item"}]},
+                {"resource": "charm_use", "amount": 1, "holder": "item", "key": "charm"}
+            ]
+        }},
+        "state_kinds": {"token": {"type": "object", "properties": {"cloth": {"type": "integer"}}}},
+        "resources": {
+            "cloth": {"label": "Cloth", "kind": "token", "field": "cloth",
+                      "refresh": {"at": "turn_start", "to": 2},
+                      "refill": {"from": "wax", "spend": 1, "gives": "3"}},
+            "wax": {"label": "Wax", "kind": "token", "field": "kit.wax", "granted_by": ["restock"]},
+            "charm_use": {"label": "Charm use", "kind": "token", "field": "charms", "keyed": true}
+        }
+    });
+    assert!(validate_content_shape("package_runtime", &runtime, None).is_ok());
+    let refused = |edit: fn(&mut serde_json::Value)| {
+        let mut changed = runtime.clone();
+        edit(&mut changed);
+        validate_content_shape("package_runtime", &changed, None).is_err()
+    };
+    assert!(refused(|runtime| runtime["resources"]["cloth"]["holder"] = json!("token")));
+    assert!(refused(|runtime| runtime["resources"]["cloth"]["field"] = json!("Cloth")));
+    assert!(refused(|runtime| runtime["tools"]["polish"]["spends"][1]["amount"] = json!(0)));
+    assert!(refused(|runtime| runtime["tools"]["polish"]["spends"][0]["one_of"]
+        .as_array_mut()
+        .unwrap()
+        .truncate(1)));
+    assert!(refused(|runtime| runtime["tools"]["polish"]["spends"] = json!([])));
 }
