@@ -13,6 +13,12 @@
 //! `TRY_EVERYTHING_SEED`, `TRY_EVERYTHING_WORKERS`, `TRY_EVERYTHING_OUT` (the report folder),
 //! `TRY_EVERYTHING_SCRATCH`, `TRY_EVERYTHING_PACKAGES` and `TRY_EVERYTHING_CHARACTERS` (comma
 //! lists, to narrow a run by hand; a narrowed run never moves the ratchet),
+//! `TRY_EVERYTHING_SAMPLE_CHARACTERS` (2) and `TRY_EVERYTHING_SAMPLE_PAIRS` (12 per situation):
+//! the sample's size; each case costs the owner's queue about ten worker-seconds, so these hold
+//! the sample to about ten minutes on eight workers,
+//! `TRY_EVERYTHING_TIMING=1` (print where the cases' time went),
+//! `TRY_EVERYTHING_CHUNK` (cases per chunk, 32: a situation's cases run in chunks, each on its own
+//! copy of the saved campaign, under the worker limit),
 //! `TRY_EVERYTHING_UPDATE=1` (record a passing complete run), `TRY_EVERYTHING_REPLAY` (a kept
 //! vector, or its file, to run again with a trace), `TRY_EVERYTHING_TRACE_PLAY` (print the timing
 //! and state of a play-through's set-up).
@@ -69,6 +75,8 @@ struct Config {
     sequences: usize,
     /// A kept vector to run again, with a trace, instead of a check.
     replay: Option<J>,
+    /// How many cases one chunk runs.
+    chunk: usize,
 }
 
 impl Config {
@@ -93,9 +101,10 @@ impl Config {
             update: var("TRY_EVERYTHING_UPDATE").as_deref() == Some("1"),
             packages: list("TRY_EVERYTHING_PACKAGES"),
             characters: list("TRY_EVERYTHING_CHARACTERS"),
-            sample_characters: number("TRY_EVERYTHING_SAMPLE_CHARACTERS", 4),
-            sample_pairs: number("TRY_EVERYTHING_SAMPLE_PAIRS", 24),
+            sample_characters: number("TRY_EVERYTHING_SAMPLE_CHARACTERS", 2),
+            sample_pairs: number("TRY_EVERYTHING_SAMPLE_PAIRS", 12),
             sequences: number("TRY_EVERYTHING_SEQUENCES", 40),
+            chunk: number("TRY_EVERYTHING_CHUNK", 32),
             replay: var("TRY_EVERYTHING_REPLAY").map(|value| {
                 let text = if value.trim_start().starts_with('{') {
                     value
@@ -218,7 +227,10 @@ async fn case(context: &Context<'_>, steps: &[&Offer], checked: Checked<'_>) -> 
     let mut found = Vec::new();
     let labels: Vec<&str> = steps.iter().map(|offer| offer.label.as_str()).collect();
     let control = labels.join(" + ");
-    if let Err(error) = restore(context.store, &context.fixture.path).await {
+    let clock = Instant::now();
+    let restored = restore(context.store, &context.fixture.path).await;
+    phase(0, clock);
+    if let Err(error) = restored {
         found.push(context.finding(Kind::Unclassified, &error, &control, steps, error.clone()));
         return (found, false);
     }
@@ -235,7 +247,9 @@ async fn case(context: &Context<'_>, steps: &[&Offer], checked: Checked<'_>) -> 
     let mut parts = vec![context.job.situation.key(), context.place.character.as_str()];
     parts.extend(labels.iter().copied());
     let sequence_id = case_id(&parts);
+    let clock = Instant::now();
     let ran = run_queue(context.store, &sequence_id, J::from(0), raw.clone()).await;
+    phase(1, clock);
     if let Some(refused) = &ran.compose_refused {
         // Refusing at compose, before anything commits, is what a refusal should do; for an offer
         // alone it still has to match the owner's check.
@@ -327,7 +341,10 @@ async fn case(context: &Context<'_>, steps: &[&Offer], checked: Checked<'_>) -> 
             found.push(context.finding(Kind::NoExit, &text, &control, steps, text.clone()));
         }
     }
-    match way_out(context.store, roles, context.fixture, &sequence_id, &raw, &context.surfaces).await {
+    let clock = Instant::now();
+    let exit = way_out(context.store, roles, context.fixture, &sequence_id, &raw, &context.surfaces).await;
+    phase(2, clock);
+    match exit {
         Exit::Clear | Exit::Player => {}
         Exit::NeedsGm(tool) => {
             let text = format!("only a Game Master decision gets out ({tool})");
@@ -340,11 +357,28 @@ async fn case(context: &Context<'_>, steps: &[&Offer], checked: Checked<'_>) -> 
         }
     }
     if context.job.situation.in_fight() {
-        if let Err(blocked) = fight_can_end(context.store, roles).await {
+        let clock = Instant::now();
+        let ended = fight_can_end(context.store, roles).await;
+        phase(3, clock);
+        if let Err(blocked) = ended {
             found.push(context.finding(Kind::Jam, &blocked, &control, steps, blocked.clone()));
         }
     }
     (found, all)
+}
+
+/// Time spent in each part of a case, across the run (`TRY_EVERYTHING_TIMING=1` prints it):
+/// restoring the saved campaign, the queue run, the way out, and ending the fight.
+static PHASES: [std::sync::atomic::AtomicU64; 4] = [
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+];
+
+fn phase(index: usize, since: Instant) {
+    let micros = u64::try_from(since.elapsed().as_micros()).unwrap_or(u64::MAX);
+    PHASES[index].fetch_add(micros, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// The smallest sub-list of `steps` (dropping one step at a time) that still shows `kind` with
@@ -406,7 +440,11 @@ fn is_move(roles: &Roles, offer: &Offer) -> bool {
     })
 }
 
-async fn run_job(job: Job) -> JobResult {
+async fn run_job(
+    job: Arc<Job>,
+    permit: tokio::sync::OwnedSemaphorePermit,
+    semaphore: Arc<tokio::sync::Semaphore>,
+) -> JobResult {
     let started = Instant::now();
     let name = format!(
         "{} {} {}",
@@ -414,12 +452,16 @@ async fn run_job(job: Job) -> JobResult {
         job.hero.as_ref().map_or("(no character)", |hero| hero.label.as_str()),
         job.situation.key()
     );
-    let result = run_job_inner(job).await;
+    let result = run_job_inner(job, permit, semaphore).await;
     println!("job {name}: {:.0} s", started.elapsed().as_secs_f64());
     result
 }
 
-async fn run_job_inner(job: Job) -> JobResult {
+async fn run_job_inner(
+    job: Arc<Job>,
+    permit: tokio::sync::OwnedSemaphorePermit,
+    semaphore: Arc<tokio::sync::Semaphore>,
+) -> JobResult {
     let mut result = JobResult::default();
     let label = job.hero.as_ref().map_or("(no character)".to_owned(), |hero| hero.label.clone());
     let level = job.hero.as_ref().map_or(0, |hero| hero.level);
@@ -557,19 +599,6 @@ async fn run_job_inner(job: Job) -> JobResult {
             }
         }
     }
-    // Each offer alone.
-    let mut worked: Vec<&Offer> = Vec::new();
-    for (offer, verdict) in lit.iter().zip(&verdicts) {
-        let (found, committed) = case(&context, &[*offer], Checked::Alone(verdict)).await;
-        result.coverage.alone += 1;
-        result.findings.extend(found);
-        // One selection per control in pairs and sequences (the first spell that worked, say).
-        if committed
-            && !worked.iter().any(|known| known.action == offer.action && known.surface == offer.surface)
-        {
-            worked.push(offer);
-        }
-    }
     // Each dark control's tool, called for the character as the Game Master would.
     for offer in &dark {
         if restore(&store, &fixture.path).await.is_err() {
@@ -592,11 +621,50 @@ async fn run_job_inner(job: Job) -> JobResult {
             ));
         }
     }
+    let all: Arc<Vec<Offer>> = Arc::new(offered.offers.clone());
+    let lit_at: Vec<usize> = (0..all.len()).filter(|index| all[*index].lit).collect();
+    let surfaces = Arc::new(offered.surfaces.clone());
+    drop(context);
+    close(store, thread).await;
+    let _ = std::fs::remove_file(&work);
+    // The cases run in chunks, each on its own copy of the saved campaign and under the worker
+    // limit, so one situation with many controls doesn't hold the whole run to one worker.
+    drop(permit);
+    let fixture = Arc::new(fixture);
+    let chunks = Chunks {
+        job: Arc::clone(&job),
+        fixture: Arc::clone(&fixture),
+        offers: Arc::clone(&all),
+        surfaces,
+        place,
+        semaphore,
+        tag: tag.clone(),
+    };
+    // Each offer alone.
+    let alone: Vec<CaseSpec> = lit_at
+        .iter()
+        .zip(&verdicts)
+        .map(|(index, verdict)| CaseSpec { steps: vec![*index], verdict: Some(verdict.clone()) })
+        .collect();
+    result.coverage.alone += alone.len();
+    let mut worked: Vec<usize> = Vec::new();
+    for (spec, (found, committed)) in alone.iter().zip(chunks.run("a", alone.clone()).await) {
+        result.findings.extend(found);
+        let offer = &all[spec.steps[0]];
+        // One selection per control in pairs and sequences (the first spell that worked, say).
+        if committed
+            && !worked
+                .iter()
+                .any(|known| all[*known].action == offer.action && all[*known].surface == offer.surface)
+        {
+            worked.push(spec.steps[0]);
+        }
+    }
     // Ordered pairs, then seeded sequences, on the character's own turn.
     // End turn closes every run already, so it isn't combined. A move made twice would go to the
     // point it already reached; the player picks a new point, so a list holds each move once.
-    worked.retain(|offer| !is_end_turn(&job.roles, offer));
-    let moves: Vec<bool> = worked.iter().map(|offer| is_move(&job.roles, offer)).collect();
+    worked.retain(|index| !is_end_turn(&job.roles, &all[*index]));
+    let moves: Vec<bool> = worked.iter().map(|index| is_move(&job.roles, &all[*index])).collect();
     if job.situation.own_turn() && !worked.is_empty() {
         let mut pairs: Vec<(usize, usize)> = (0..worked.len())
             .flat_map(|first| (0..worked.len()).map(move |second| (first, second)))
@@ -607,8 +675,8 @@ async fn run_job_inner(job: Job) -> JobResult {
             seeded.shuffle(&mut pairs);
             pairs.truncate(job.config.sample_pairs);
         }
-        let mut lists: Vec<Vec<&Offer>> = pairs.iter().map(|(a, b)| vec![worked[*a], worked[*b]]).collect();
-        let pair_count = lists.len();
+        let mut lists: Vec<Vec<usize>> = pairs.iter().map(|(a, b)| vec![worked[*a], worked[*b]]).collect();
+        result.coverage.pairs += lists.len();
         if job.config.mode == Mode::Complete && worked.len() > 1 {
             for _ in 0..job.config.sequences {
                 let length = 3 + seeded.below(4);
@@ -625,30 +693,139 @@ async fn run_job_inner(job: Job) -> JobResult {
                     picks.push(pick);
                 }
                 lists.push(picks.into_iter().map(|pick| worked[pick]).collect());
-            }
-        }
-        let mut shrunk: BTreeSet<(Kind, String)> = BTreeSet::new();
-        for (index, list) in lists.into_iter().enumerate() {
-            if index < pair_count {
-                result.coverage.pairs += 1;
-            } else {
                 result.coverage.sequences += 1;
             }
-            let (found, _) = case(&context, &list, Checked::Several).await;
-            for mut finding in found {
-                if list.len() > 1 && shrunk.insert((finding.kind, finding.cause.clone())) {
-                    let smaller = shrink(&context, list.clone(), finding.kind, &finding.cause).await;
+        }
+        let specs: Vec<CaseSpec> = lists.into_iter().map(|steps| CaseSpec { steps, verdict: None }).collect();
+        for (found, _) in chunks.run("p", specs).await {
+            result.findings.extend(found);
+        }
+    }
+    let _ = std::fs::remove_file(&fixture.path);
+    result
+}
+
+/// One case for a chunk: offers by their place in the job's list, and for an offer run alone the
+/// owner's verdict on it.
+#[derive(Debug, Clone)]
+struct CaseSpec {
+    steps: Vec<usize>,
+    verdict: Option<(bool, String)>,
+}
+
+/// What every chunk of one job shares.
+struct Chunks {
+    job: Arc<Job>,
+    fixture: Arc<Fixture>,
+    offers: Arc<Vec<Offer>>,
+    surfaces: Arc<Vec<J>>,
+    place: Place,
+    semaphore: Arc<tokio::sync::Semaphore>,
+    tag: String,
+}
+
+impl Chunks {
+    /// Runs `cases` in chunks of `TRY_EVERYTHING_CHUNK` (32), each a task with its own copy of
+    /// the saved campaign; the results come back in the cases' order. A list of several offers
+    /// that shows a cause is shrunk, once per cause in each chunk.
+    async fn run(&self, prefix: &str, cases: Vec<CaseSpec>) -> Vec<(Vec<Finding>, bool)> {
+        let size = self.job.config.chunk.max(1);
+        let mut handles = Vec::new();
+        for (number, chunk) in cases.chunks(size).enumerate() {
+            let (job, fixture, offers, surfaces, place, semaphore) = (
+                Arc::clone(&self.job),
+                Arc::clone(&self.fixture),
+                Arc::clone(&self.offers),
+                Arc::clone(&self.surfaces),
+                self.place.clone(),
+                Arc::clone(&self.semaphore),
+            );
+            let chunk = chunk.to_vec();
+            let name = format!("{}-{prefix}{number}", self.tag);
+            handles.push(tokio::spawn(async move {
+                let _permit = semaphore.acquire_owned().await.expect("the semaphore stays open");
+                run_chunk(&job, &fixture, &offers, &surfaces, place, chunk, &name).await
+            }));
+        }
+        let mut out = Vec::new();
+        for handle in handles {
+            match handle.await {
+                Ok(results) => out.extend(results),
+                Err(error) => {
+                    let text = format!("a chunk of cases stopped: {error}");
+                    out.push((vec![self.stopped(&text)], false));
+                }
+            }
+        }
+        out
+    }
+
+    fn stopped(&self, text: &str) -> Finding {
+        Finding {
+            kind: Kind::Unclassified,
+            cause: cause(text),
+            control: "(chunk)".into(),
+            detail: text.to_owned(),
+            vector: json!({"package": self.job.roles.package, "character": self.place.character, "level": self.place.level, "situation": self.job.situation.key(), "steps": []}),
+            steps: 0,
+            alone: true,
+        }
+    }
+}
+
+async fn run_chunk(
+    job: &Job,
+    fixture: &Fixture,
+    offers: &[Offer],
+    surfaces: &[J],
+    place: Place,
+    cases: Vec<CaseSpec>,
+    name: &str,
+) -> Vec<(Vec<Finding>, bool)> {
+    let work = job.config.scratch.join(format!("{name}.sqlite3"));
+    if let Err(error) = std::fs::copy(&fixture.path, &work) {
+        let text = format!("the saved campaign couldn't be copied for a chunk of cases: {error}");
+        let finding = Finding {
+            kind: Kind::Unclassified,
+            cause: cause(&text),
+            control: "(chunk)".into(),
+            detail: text,
+            vector: json!({"package": job.roles.package, "character": place.character, "level": place.level, "situation": job.situation.key(), "steps": []}),
+            steps: 0,
+            alone: true,
+        };
+        let mut out: Vec<(Vec<Finding>, bool)> = cases.iter().map(|_| (Vec::new(), false)).collect();
+        if let Some(first) = out.first_mut() {
+            first.0.push(finding);
+        }
+        return out;
+    }
+    let (store, thread) = open(&work).await;
+    let context = Context { job, store: &store, fixture, surfaces: surfaces.to_vec(), place };
+    let mut shrunk: BTreeSet<(Kind, String)> = BTreeSet::new();
+    let mut out = Vec::new();
+    for spec in cases {
+        let steps: Vec<&Offer> = spec.steps.iter().map(|index| &offers[*index]).collect();
+        let checked = match &spec.verdict {
+            Some(verdict) => Checked::Alone(verdict),
+            None => Checked::Several,
+        };
+        let (mut found, committed) = case(&context, &steps, checked).await;
+        if spec.verdict.is_none() && steps.len() > 1 {
+            for finding in &mut found {
+                if shrunk.insert((finding.kind, finding.cause.clone())) {
+                    let smaller = shrink(&context, steps.clone(), finding.kind, &finding.cause).await;
                     finding.vector = context.vector(&smaller, finding.kind, &finding.cause);
                     finding.steps = smaller.len();
                 }
-                result.findings.push(finding);
             }
         }
+        out.push((found, committed));
     }
+    drop(context);
     close(store, thread).await;
     let _ = std::fs::remove_file(&work);
-    let _ = std::fs::remove_file(&fixture.path);
-    result
+    out
 }
 
 /// Everything for one package.
@@ -730,8 +907,8 @@ async fn run_package(config: &Config, data: &roles::DataFile, package: &str) -> 
             };
             let semaphore = Arc::clone(&semaphore);
             handles.push(tokio::spawn(async move {
-                let _permit = semaphore.acquire_owned().await.expect("the semaphore stays open");
-                run_job(job).await
+                let permit = Arc::clone(&semaphore).acquire_owned().await.expect("the semaphore stays open");
+                run_job(Arc::new(job), permit, semaphore).await
             }));
         }
     }
@@ -818,6 +995,16 @@ fn run_check(mode: Mode) {
         println!("{}", report.owed_line());
     }
     println!("report: {}", config.out.join("report.md").display());
+    if std::env::var("TRY_EVERYTHING_TIMING").is_ok() {
+        let seconds: Vec<String> = ["restore", "queue", "way out", "fight end"]
+            .iter()
+            .zip(&PHASES)
+            .map(|(name, total)| {
+                format!("{name} {:.0} s", total.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6)
+            })
+            .collect();
+        println!("case time by part, summed over workers: {}", seconds.join(", "));
+    }
     for report in &reports {
         let totals: BTreeMap<&str, usize> =
             report.totals().iter().map(|(kind, count)| (kind.name(), *count)).collect();
