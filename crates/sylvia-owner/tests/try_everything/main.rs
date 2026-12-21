@@ -559,12 +559,17 @@ async fn run_job_inner(
         return result;
     }
     let lit: Vec<&Offer> = offered.offers.iter().filter(|offer| offer.lit).collect();
-    // A dark control the character would act through: its tool takes the character.
+    // Every dark control: its tool called with the selection the page would send. While the
+    // decision is the Game Master's, a control that takes no character isn't the character's to
+    // use at all (its tool commits for the Game Master), so only the character's own are called.
     let dark: Vec<&Offer> = offered
         .offers
         .iter()
         .filter(|offer| !offer.lit && offer.intent.is_some())
-        .filter(|offer| offer.bindings.values().any(|source| source == "actor" || source == "party"))
+        .filter(|offer| {
+            offered.player_decides
+                || offer.bindings.values().any(|source| source == "actor" || source == "party")
+        })
         .collect();
     let verdicts = match availability(&store, &lit).await {
         Ok(verdicts) => verdicts,

@@ -1,12 +1,19 @@
 //! Spending a tool's declared cost and refreshing per-turn resources (`sylvia_engine::exec::
 //! spending`), run through the package mechanic on a small made-up runtime: sailors on a watch
-//! who fire loaded shots, refilled from stamina, and spend nerve.
+//! who fire loaded shots, refilled from stamina, and spend nerve. Then the player's check of the
+//! same tools, as the owner's availability check and options projection run it: the cost it
+//! gives as data, and an option's check before the player picks every input.
 
 use serde_json::{json, Value as Json};
-use sylvia_app::package_mechanic::{materialize_package_mechanic, MechanicFailure, PackageMechanic};
+use std::collections::BTreeSet;
+use sylvia_app::package_mechanic::{
+    materialize_package_mechanic, materialize_player_action_checker, MechanicFailure, PackageMechanic,
+    PlayerActionChecker, PlayerDecision,
+};
 use sylvia_base::JsonMap;
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::package_library::ToolDeclaration;
+use sylvia_engine::exec::spending::{Cost, Price};
 
 const NAMESPACE: &str = "test.tidewatch";
 
@@ -84,6 +91,26 @@ tools:
     effects:
       - trigger: {name: on_salute, context: {sailor: '{_sailor_id}'}}
       - defer: {call: fire_shot, params: {sailor: '{_sailor_id}'}}
+  aim_shot:
+    parameters:
+      - {name: sailor, type: string, resolve: entity, kind: sailor}
+      - {name: mark, type: string, resolve: entity}
+    pre_conditions:
+      - {condition: sailor.nerve >= 1, error: The sailor is too shaken to aim.}
+      - {condition: mark.range <= 3, error: The mark is out of range.}
+    spends:
+      - {resource: shots, amount: 1, holder: sailor}
+    effects:
+      - set: {field: state.aimed, value: true}
+  heave:
+    parameters:
+      - {name: sailor, type: string, resolve: entity, kind: sailor}
+      - {name: effort, type: integer}
+    spends:
+      - {resource: stamina, amount: 1, holder: sailor}
+      - {resource: nerve, amount: effort, holder: sailor}
+    effects:
+      - set: {field: state.heaved, value: true}
   begin_turn:
     parameters:
       - {name: sailor, type: string, resolve: entity, kind: sailor}
@@ -111,7 +138,26 @@ fn mechanic(name: &str) -> PackageMechanic {
     if name == "fire_shot" {
         properties.insert("lands".into(), json!({"type": "boolean"}));
     }
-    let declaration = ToolDeclaration {
+    if name == "aim_shot" {
+        properties.insert("mark".into(), json!({"type": "string", "x-sylvia-gm-reference": "entity"}));
+        required.push("mark");
+    }
+    if name == "heave" {
+        properties.insert("effort".into(), json!({"type": "integer"}));
+        required.push("effort");
+    }
+    materialize_package_mechanic(
+        NAMESPACE,
+        "1.0.0",
+        &"a".repeat(64),
+        &declaration(name, properties, required),
+        RUNTIME.as_bytes(),
+    )
+    .unwrap_or_else(|error| panic!("{name} materializes: {error:?}"))
+}
+
+fn declaration(name: &str, properties: JsonMap, required: Vec<&str>) -> ToolDeclaration {
+    ToolDeclaration {
         name: name.into(),
         capability: NAMESPACE.into(),
         input_schema: json!({"type": "object", "properties": properties, "required": required,
@@ -122,9 +168,18 @@ fn mechanic(name: &str) -> PackageMechanic {
         state_predicates: Vec::new(),
         turn_statuses: vec!["open".into()],
         writers: vec!["dm".into()],
-    };
-    materialize_package_mechanic(NAMESPACE, "1.0.0", &"a".repeat(64), &declaration, RUNTIME.as_bytes())
-        .unwrap_or_else(|error| panic!("{name} materializes: {error:?}"))
+    }
+}
+
+/// A player's check of `name`, as the owner's availability check and options projection run it.
+fn checker(name: &str) -> PlayerActionChecker {
+    let properties = JsonMap::new();
+    materialize_player_action_checker(
+        NAMESPACE,
+        &declaration(name, properties, Vec::new()),
+        RUNTIME.as_bytes(),
+    )
+    .unwrap_or_else(|error| panic!("{name}'s check materializes: {error:?}"))
 }
 
 /// The campaign's roots: `state`, `entities` and `combat`.
@@ -145,16 +200,26 @@ impl Watch {
         self
     }
 
-    fn context(&self, parameters: Json) -> MechanicContext {
+    fn roots(&self) -> JsonMap {
         let mut roots = JsonMap::new();
         roots.insert(format!("{NAMESPACE}.state"), self.state.clone());
         roots.insert(format!("{NAMESPACE}.entities"), self.entities.clone());
         roots.insert(format!("{NAMESPACE}.combat"), self.combat.clone());
+        roots
+    }
+
+    /// The player's check of `name` with these inputs, the inputs in `open` still to pick.
+    fn decide(&self, name: &str, parameters: Json, open: &[&str]) -> PlayerDecision {
+        let open: BTreeSet<String> = open.iter().map(|input| (*input).to_owned()).collect();
+        checker(name).decide(parameters.as_object().unwrap(), &self.roots(), &JsonMap::new(), &open)
+    }
+
+    fn context(&self, parameters: Json) -> MechanicContext {
         MechanicContext {
             campaign_id: "campaign".into(),
             turn_id: "turn".into(),
             action_id: "action".into(),
-            state: roots,
+            state: self.roots(),
             parameters: parameters.as_object().unwrap().clone(),
             participants: JsonMap::new(),
             choice_resolution: None,
@@ -326,4 +391,68 @@ fn a_fight_end_refreshes_every_holder_and_stops_the_turns() {
     // Turns not running: a fight end writes no flag it doesn't change.
     let quiet = Watch::new(json!({"bo": {"shots": 1, "stamina": 2, "max_stamina": 2}}));
     assert_eq!(quiet.after("end_fight", json!({})).combat, quiet.combat);
+}
+
+fn price(resource: &str, label: &str, amount: i64) -> Price {
+    Price { resource: resource.into(), label: label.into(), amount, key: None }
+}
+
+#[test]
+fn the_players_check_gives_the_cost_as_data() {
+    let watch = Watch::new(json!({"ann": {"shots": 2, "stamina": 3, "nerve": 1}})).running();
+    let decision = watch.decide("steady", ann(), &[]);
+    assert_eq!(decision.reason, None);
+    assert_eq!(
+        decision.cost,
+        vec![Cost { alternatives: vec![price("nerve", "Nerve", 1), price("stamina", "Stamina", 2)] }]
+    );
+    assert_eq!(sylvia_engine::exec::spending::cost_text(&decision.cost), "1 Nerve or 2 Stamina");
+}
+
+#[test]
+fn a_cost_the_player_cannot_pay_is_refused_in_the_engines_own_words() {
+    let watch = Watch::new(json!({"ann": {"shots": 0, "stamina": 0, "nerve": 0}})).running();
+    let decision = watch.decide("steady", ann(), &[]);
+    assert_eq!(decision.reason.as_deref(), Some("Not enough Nerve or Stamina left"));
+    assert_eq!(decision.cost.len(), 1, "the refusing cost comes with it");
+}
+
+#[test]
+fn an_options_check_leaves_what_reads_an_input_still_to_pick_to_the_check_on_the_pick() {
+    let watch = Watch::new(json!({
+        "ann": {"shots": 1, "stamina": 0, "nerve": 1},
+        "far": {"range": 9},
+        "near": {"range": 2},
+    }))
+    .running();
+    // Before the mark is picked: not missing, and its range isn't read.
+    let option = watch.decide("aim_shot", ann(), &["mark"]);
+    assert_eq!((option.reason, option.cost.len()), (None, 1));
+    // On the pick, the mark's precondition decides.
+    let far = watch.decide("aim_shot", json!({"sailor": "ann", "mark": "far"}), &[]);
+    assert!(far.reason.is_some_and(|reason| reason.contains("out of range")));
+    let near = watch.decide("aim_shot", json!({"sailor": "ann", "mark": "near"}), &[]);
+    assert_eq!(near.reason, None);
+    // Without the mark and without it open, the check refuses as before.
+    assert!(watch.decide("aim_shot", ann(), &[]).reason.is_some());
+}
+
+#[test]
+fn an_options_check_still_refuses_on_what_it_can_read_now() {
+    let shaken = Watch::new(json!({"ann": {"shots": 1, "nerve": 0}})).running();
+    let option = shaken.decide("aim_shot", ann(), &["mark"]);
+    assert!(option.reason.is_some_and(|reason| reason.contains("too shaken")));
+    let unloaded = Watch::new(json!({"ann": {"shots": 0, "stamina": 0, "nerve": 1}})).running();
+    let option = unloaded.decide("aim_shot", ann(), &["mark"]);
+    assert_eq!(option.reason.as_deref(), Some("Not enough Loaded shot left"));
+}
+
+#[test]
+fn a_payment_whose_amount_is_still_to_pick_is_left_to_the_pick() {
+    let watch = Watch::new(json!({"ann": {"stamina": 1, "nerve": 1}})).running();
+    let option = watch.decide("heave", ann(), &["effort"]);
+    assert_eq!(option.reason, None);
+    assert_eq!(option.cost, vec![Cost { alternatives: vec![price("stamina", "Stamina", 1)] }]);
+    let picked = watch.decide("heave", json!({"sailor": "ann", "effort": 2}), &[]);
+    assert_eq!(picked.reason.as_deref(), Some("Not enough Nerve left"));
 }

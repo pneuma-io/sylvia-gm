@@ -16,10 +16,10 @@
 //! Nothing here commits: a charge or a refresh writes the counts on the tool's own bridge, which
 //! the caller keeps only when the whole tool succeeds.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::bridge::StateBridge;
-pub use super::charges::{Charge, Refilled};
+pub use super::charges::{Charge, Cost, Price, Refilled};
 use super::error::ExecError;
 use crate::expr::value::{Dict, Value};
 use crate::ruleset::action_guarantees::ActionGuarantees;
@@ -106,22 +106,6 @@ pub fn set_turns_running(bridge: &mut dyn StateBridge, running: bool) {
     }
 }
 
-/// One payable alternative, as the player is told it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Price {
-    pub resource: String,
-    pub label: String,
-    pub amount: i64,
-    /// The key's value for a keyed resource (the charm, the slot).
-    pub key: Option<String>,
-}
-
-/// One entry of a tool's cost: a payment, or alternatives of which the first payable pays.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Cost {
-    pub alternatives: Vec<Price>,
-}
-
 /// A tool's cost, ready to charge, or the cost and the entries that can't be paid.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Plan {
@@ -193,6 +177,31 @@ fn held(resource: &Resource, entity: &str, field: &str, counts: &dyn Counts) -> 
         Some(refresh) if per_turn(resource) => count_value(&refresh.to, entity, counts).unwrap_or(0),
         _ => 0,
     })
+}
+
+/// The part of a cost an option's check can decide before the player picks its open inputs: a
+/// payment whose holder, amount or key is still to pick is left to the check on the pick, and
+/// an entry left with no payment goes. Every payment when nothing is open.
+pub fn decided_part(spends: &[Spend], open: &BTreeSet<String>) -> Vec<Spend> {
+    let decided = |payment: &&Payment| {
+        let named = |name: &str| open.contains(name);
+        let amount = match &payment.amount {
+            Amount::Number(_) => false,
+            Amount::Text(name) => named(name),
+        };
+        !(named(&payment.holder) || amount || payment.key.as_deref().is_some_and(named))
+    };
+    spends
+        .iter()
+        .filter_map(|spend| {
+            let kept: Vec<Payment> = spend.payments().iter().filter(decided).cloned().collect();
+            match (spend, kept.len()) {
+                (_, 0) => None,
+                (Spend::Pay(_), _) => Some(Spend::Pay(kept.into_iter().next().expect("one kept"))),
+                (Spend::OneOf { .. }, _) => Some(Spend::OneOf { one_of: kept }),
+            }
+        })
+        .collect()
 }
 
 /// The plan of `spends` for these inputs: every entry payable, each with its charge, or the

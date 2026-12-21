@@ -8,7 +8,7 @@ use crate::package_runtime::{parse_runtime, validate_runtime_declaration, Packag
 use crate::player_actions::{PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
@@ -19,8 +19,8 @@ use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
-use sylvia_engine::exec::spending::Ledger;
-use sylvia_engine::exec::tool::{prepare_tool_context, Prepared, ToolResult};
+use sylvia_engine::exec::spending::{Cost, Ledger};
+use sylvia_engine::exec::tool::{prepare_tool_context, reads_open, Prepared, ToolResult};
 use sylvia_engine::exec::ExecutionContext;
 use sylvia_engine::exec::{
     execute_tool, Combat, ExecError, ExecTool, MemoryStateBridge, StateBridge, ToolHost,
@@ -948,6 +948,7 @@ fn player_preflight(
     parameters: &Dict,
     bridge: &mut (dyn StateBridge + 'static),
     player_view: bool,
+    open: &BTreeSet<String>,
 ) -> Control<(Dict, Value)> {
     let budget = ExecutionBudget { preflight_only: true, ..ExecutionBudget::default() };
     let mut dice = Dice::new();
@@ -957,6 +958,10 @@ fn player_preflight(
     for name in &policy.preflight {
         let target = host.tool(name).ok_or(ControlError::Other)?;
         let names: Vec<String> = target.parameters.iter().map(|parameter| parameter.name.to_str()).collect();
+        // A preflight that takes an input still to pick runs on the pick.
+        if names.iter().any(|name| open.contains(name) && !parameters.contains_key(name)) {
+            continue;
+        }
         let values: Dict = parameters
             .iter()
             .filter(|(key, _)| names.contains(key))
@@ -1090,28 +1095,82 @@ pub fn materialize_player_action_previewer(
     Ok(PlayerActionPreviewer(Arc::new(ControlInner::new(package_id, declaration, runtime_bytes)?)))
 }
 
+/// The owner's answer for one control and the inputs given: why it can't be done now, if it
+/// can't, and its declared cost as the player is told it (empty when the tool declares none).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PlayerDecision {
+    pub reason: Option<String>,
+    pub cost: Vec<Cost>,
+}
+
 impl PlayerActionChecker {
     /// `None` when the action is available, or the reason it is not.
     pub fn check(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Option<String> {
+        self.decide(parameters, state, participants, &BTreeSet::new()).reason
+    }
+
+    /// An expression of the control's own declaration (who has it, where a choice's values come
+    /// from) over `names`, with the Ruleset's definitions and configuration. `None` when it
+    /// doesn't evaluate: such an expression can't grant a control or offer a value.
+    pub fn evaluate(&self, expression: &str, names: &JsonMap) -> Option<Json> {
+        let host = self.0.host();
+        let vars = dict_of(names);
+        let combat = vars.get("combat").cloned().unwrap_or_else(|| Value::dict(Dict::new()));
+        let empty = Dict::new();
+        let eval = sylvia_engine::expr::eval::EvalContext {
+            params: &empty,
+            vars: &vars,
+            entities: &empty,
+            combat_state: &combat,
+            ruleset_config: host.ruleset_config(),
+            definitions: host.definitions(),
+            budget: None,
+            required_inputs: false,
+        };
+        let value = sylvia_engine::expr::eval::evaluate_expression(expression, &eval).ok()?;
+        json_safe(&value).ok()
+    }
+
+    /// The decision for these inputs. `open` names the inputs the player hasn't picked yet (an
+    /// option's check): what reads one of them is left to the check on the pick.
+    pub fn decide(
+        &self,
+        parameters: &JsonMap,
+        state: &JsonMap,
+        participants: &JsonMap,
+        open: &BTreeSet<String>,
+    ) -> PlayerDecision {
         if !self.0.policy.available {
-            return Some("This Ruleset's player controls are unavailable".into());
+            return PlayerDecision {
+                reason: Some("This Ruleset's player controls are unavailable".into()),
+                cost: Vec::new(),
+            };
         }
-        match self.run(parameters, state, participants) {
+        let mut cost = Vec::new();
+        let reason = match self.run(parameters, state, participants, open, &mut cost) {
             Ok(reason) => reason,
             Err(ControlError::Rejected(reason)) => Some(reason),
             // An invalid expression or missing state cannot enable a control or expose its inputs.
             Err(ControlError::Other) => Some("This action's availability could not be determined".into()),
-        }
+        };
+        PlayerDecision { reason, cost }
     }
 
-    fn run(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Control<Option<String>> {
+    fn run(
+        &self,
+        parameters: &JsonMap,
+        state: &JsonMap,
+        participants: &JsonMap,
+        open: &BTreeSet<String>,
+        cost: &mut Vec<Cost>,
+    ) -> Control<Option<String>> {
         let inner = &*self.0;
         let host = inner.host();
         let tool = host.tool(&inner.tool_name).ok_or(ControlError::Other)?;
         let mut bridge =
             MemoryStateBridge::new(&inner.package_id, &dict_of(state), Some(&dict_of(participants)))?;
         let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
-        let budget = ExecutionBudget::default();
+        let budget = ExecutionBudget { open_inputs: open.clone(), ..ExecutionBudget::default() };
         let mut dice = Dice::new();
         {
             let prepared = prepare_tool_context(
@@ -1127,30 +1186,49 @@ impl PlayerActionChecker {
                 NestedMode::Preflight,
             )?;
             let mut ctx = match prepared {
-                Prepared::Result(result) => return Ok(Some(unmet_reason(&result, &tool.pre_conditions))),
+                Prepared::Result(result) => {
+                    cost.clone_from(&result.cost);
+                    return Ok(Some(unmet_reason(&result, &tool.pre_conditions)));
+                }
                 Prepared::Context(ctx) => ctx,
             };
+            cost.clone_from(&ctx.extras.cost);
             prepare_player_control_values(&inner.policy, &mut ctx)?;
             for check in &inner.policy.checks {
+                if reads_open(&check.condition, open) {
+                    continue;
+                }
                 if !condition_holds(&check.condition, &ctx)? {
                     return Ok(Some(check.reason.clone()));
                 }
             }
         }
         let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
-        player_preflight(&host, &inner.policy, &bound, &mut bridge, false)?;
+        player_preflight(&host, &inner.policy, &bound, &mut bridge, false, open)?;
         Ok(None)
     }
 }
 
 /// Why a control is off when its tool refuses before running: the first failed pre-condition's
-/// words, without the hint that names the GM's input. Only a rule's fixed words reach the player;
-/// a reason filled in from state, one naming an id, and any other failure (an input the player
-/// didn't choose, an unavailable tool) give general words instead, since those can carry what the
-/// player isn't meant to see.
+/// `reason`, the words its author wrote for the player, when it declares one; a cost that can't be
+/// paid in the engine's words; otherwise its `error` without the hint that names the GM's input.
+/// Of an `error`, only a rule's fixed words reach the player; one filled in from state, any text
+/// naming an id, and any other failure (an input the player didn't choose, an unavailable tool)
+/// give general words instead, since those can carry what the player isn't meant to see.
 fn unmet_reason(result: &ToolResult, conditions: &Value) -> String {
     const GENERAL: &str = "This action's prerequisites are not currently met";
     let reason = match (result.failure_kind.as_deref(), result.error.as_deref()) {
+        // A cost the holder can't pay: the engine's own words, made from the cost's labels.
+        (Some("precondition"), Some(reason)) if !result.cost.is_empty() => return reason.into(),
+        // The precondition's own words for the player, unless they name an internal id.
+        (Some("precondition"), Some(_)) if result.player_reason.is_some() => {
+            let reason = result.player_reason.as_deref().unwrap_or_default().trim();
+            return if reason.is_empty() || names_an_internal_id(reason) {
+                GENERAL.into()
+            } else {
+                reason.into()
+            };
+        }
         (Some("precondition"), Some(reason)) => without_input_hint(reason),
         _ => return GENERAL.into(),
     };
@@ -1252,7 +1330,8 @@ impl PlayerActionPreviewer {
         };
         let (calculated, queries, results) = calculated;
         let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
-        let (preflight, selected_route) = player_preflight(&host, policy, &bound, &mut bridge, true)?;
+        let (preflight, selected_route) =
+            player_preflight(&host, policy, &bound, &mut bridge, true, &BTreeSet::new())?;
         let mut map_preview = Json::Null;
         if let Some(path) = &policy.preflight_path {
             // The preflight path, projected through its scene's engine.
