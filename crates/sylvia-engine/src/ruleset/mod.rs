@@ -7,6 +7,7 @@ pub mod data_ops;
 pub mod expression_names;
 pub mod model;
 pub mod parameter_declarations;
+pub mod resources;
 pub mod runtime_tables;
 pub mod schema_validator;
 pub mod state_draft;

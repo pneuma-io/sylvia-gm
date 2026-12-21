@@ -16,6 +16,7 @@ use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::ruleset::authoring_shape::runtime_effect_field_errors;
 use sylvia_engine::ruleset::expression_names::unknown_names;
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
+use sylvia_engine::ruleset::state_draft::Access;
 use sylvia_engine::ruleset::state_kinds::Declarations;
 use sylvia_engine::ruleset::{resolve_parameter_declarations, validate_ruleset_problems, RulesetProblem};
 
@@ -130,9 +131,9 @@ impl Package<'_> {
         found.extend(refusal_inputs(id, tools, &runtime_tools));
         found.extend(contract_inputs(id, tools));
         found.extend(card_engine_fields(id, &runtime_tools));
-        found.extend(
-            resolved.as_ref().map(|resolved| state(id, &raw, resolved, self.manifest)).unwrap_or_default(),
-        );
+        let (state_found, writes) =
+            resolved.as_ref().map(|resolved| state(id, &raw, resolved, self.manifest)).unwrap_or_default();
+        found.extend(state_found);
         let record: Json = serde_json::from_str(&self.manifest.canonical_json).unwrap_or(Json::Null);
         let declarations = Declarations::read(&raw, &super::state_draft::declared(&record));
         found.extend(super::rules_controls::controls(
@@ -142,15 +143,30 @@ impl Package<'_> {
             declarations.as_ref(),
             &runtime_tools,
         ));
+        found.extend(super::rules_resources::resources(
+            id,
+            self.manifest,
+            &raw,
+            declarations.as_ref(),
+            &writes,
+            &runtime_tools,
+        ));
         found
     }
 }
 
-/// The runtime's state declarations against what its tools read and write.
-fn state(id: &str, raw: &Data, resolved: &Data, manifest: &PackageManifest) -> Vec<RulesetDiagnostic> {
+/// The runtime's state declarations against what its tools read and write, and each write to a
+/// declared kind's field.
+fn state(
+    id: &str,
+    raw: &Data,
+    resolved: &Data,
+    manifest: &PackageManifest,
+) -> (Vec<RulesetDiagnostic>, Vec<(String, Access)>) {
     let record: Json = serde_json::from_str(&manifest.canonical_json).unwrap_or(Json::Null);
     let declared = super::state_draft::declared(&record);
-    sylvia_engine::ruleset::state_kinds::check(raw, resolved, &declared)
+    let (found, writes) = sylvia_engine::ruleset::state_kinds::check_with_writes(raw, resolved, &declared);
+    let found = found
         .into_iter()
         .map(|found| {
             let guidance = match found.code {
@@ -184,7 +200,8 @@ fn state(id: &str, raw: &Data, resolved: &Data, manifest: &PackageManifest) -> V
             };
             finding(found.code, id, file, Some(found.path), found.message, guidance)
         })
-        .collect()
+        .collect();
+    (found, writes)
 }
 
 /// Names expressions and placeholders read that nothing in their tool's scope provides.

@@ -217,6 +217,53 @@ params, binding or choice fills, a malformed choice, a missing `reason`, and a c
 input of the wrong kind, each with its file, line and what to change. A package without
 these declarations still installs and plays as before, with the findings listed.
 
+## What a tool costs: resources and spends
+
+A runtime's `resources` names each counted resource a tool can spend. A resource is a field
+of a state kind (`kind`, `field`): an integer, or with `keyed: true` a map of integers, one
+count per key. The engine owns the field. It spends it, refills it, refreshes it and states
+the cost to the player; no tool's effects write it, except the tools the resource lists in
+`granted_by` (a rest, a feature that gives it back). It never goes below zero: a cost the
+holder can't pay refuses the action.
+
+- `refresh: {at: turn_start, to: ...}` sets the count at the holder's own turn start, to a
+  number or an expression over `actor_state` (the holder's entity).
+- `refill: {from, spend, gives}`: paying with none left first converts `spend` of resource
+  `from` (same holder, not itself refilled or keyed) into `gives`, a number or an expression
+  over `actor_state`.
+
+A tool's `spends` lists what it costs. Each entry is a payment, `{resource, amount, holder}`,
+or `one_of`, a list of payments of which the first the holder can pay pays, in the order
+written; the player doesn't choose which. `holder` is the tool input holding the resource,
+and its `kind` must be the resource's. `amount` is a positive number, an integer input of
+the tool, or an integer measured fact the tool declares (`x-sylvia-gm-fact`, such as the
+length of a path). A keyed resource's payment names the input that picks the count in `key`.
+
+```yaml
+resources:
+  stamina: {label: Stamina, kind: sailor, field: stamina,
+            refresh: {at: turn_start, to: actor_state.max_stamina}}
+  shots:   {label: Loaded shot, kind: sailor, field: loaded_shots,
+            refill: {from: stamina, spend: 1, gives: actor_state.hands}}
+  nerve:   {label: Nerve, kind: sailor, field: nerve, granted_by: [take_shore_leave]}
+tools:
+  brace:
+    spends:
+    - one_of:
+      - {resource: nerve, amount: 1, holder: sailor}
+      - {resource: stamina, amount: 2, holder: sailor}
+```
+
+The ruleset check reports a resource that isn't an integer field of a declared kind, a
+give-back tool that doesn't write it, a spend of an undeclared resource or with a holder,
+amount or key the tool lacks, a tool that writes a resource's field outside its cost, and a
+control that still states its own `cost`. These can't be declared yet, and each is a
+finding that says so: a resource shared by a party or side (held by `state` or `combat`), a
+refresh at any time but the holder's turn start, and a refill from a resource that is
+itself refilled. A package without `resources` spends and refreshes through its own tools,
+as before; a package never does both. The engine doesn't spend declared resources in play
+yet: until it does, the declarations are checked and nothing else.
+
 ## Rich unbound profiles
 
 V1 and v2 have distinct published definitions. A v1 source keeps its original

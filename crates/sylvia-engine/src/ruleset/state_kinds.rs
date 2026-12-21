@@ -373,6 +373,15 @@ fn kept(kind: &str) -> &'static [&'static str] {
 /// Every finding about `raw`'s state declarations against its tools. `resolved` is the runtime
 /// with its parameter declarations resolved; `declared` is what the record declares.
 pub fn check(raw: &Data, resolved: &Data, declared: &Declared) -> Vec<StateFinding> {
+    check_with_writes(raw, resolved, declared).0
+}
+
+/// [`check`]'s findings, and every write to a declared kind's field: the kind, and the access.
+pub fn check_with_writes(
+    raw: &Data,
+    resolved: &Data,
+    declared: &Declared,
+) -> (Vec<StateFinding>, Vec<(String, Access)>) {
     let drafted = draft(resolved, declared);
     let Some((mut kinds, mut found)) = declared_kinds(raw) else {
         let holds_state = drafted.accesses.iter().any(|access| {
@@ -390,7 +399,7 @@ pub fn check(raw: &Data, resolved: &Data, declared: &Declared) -> Vec<StateFindi
             });
         }
         found.extend(declared.artifacts.iter().map(unknown_entity_kind));
-        return found;
+        return (found, Vec::new());
     };
     for (name, shape) in &kinds {
         for field in shape.properties.keys() {
@@ -561,6 +570,8 @@ pub fn check(raw: &Data, resolved: &Data, declared: &Declared) -> Vec<StateFindi
             }
         }
     }
+    // A resource's field is the engine's to write: spending, refilling and refreshing it.
+    let engine_written = super::resources::engine_written(raw);
     for (name, shape) in &kinds {
         let mut fields = Vec::new();
         shape.named(Vec::new(), &format!("$.{STATE_KINDS}.{name}"), &mut fields);
@@ -584,7 +595,10 @@ pub fn check(raw: &Data, resolved: &Data, declared: &Declared) -> Vec<StateFindi
             .collect();
         let written = writes.get(name.as_str()).map(Vec::as_slice).unwrap_or_default();
         for (field, path) in fields {
-            if outside.contains(field[0].as_str()) || written.iter().any(|access| writes_to(access, &field)) {
+            if outside.contains(field[0].as_str())
+                || written.iter().any(|access| writes_to(access, &field))
+                || engine_written.iter().any(|(kind, path)| kind == name && field.starts_with(path))
+            {
                 continue;
             }
             found.push(StateFinding {
@@ -597,7 +611,13 @@ pub fn check(raw: &Data, resolved: &Data, declared: &Declared) -> Vec<StateFindi
             });
         }
     }
-    found
+    let writes = writes
+        .into_iter()
+        .flat_map(|(kind, accesses)| {
+            accesses.into_iter().map(move |access| (kind.to_owned(), access.clone()))
+        })
+        .collect();
+    (found, writes)
 }
 
 fn unknown_entity_kind(artifact: &ArtifactKind) -> StateFinding {
@@ -922,7 +942,7 @@ impl Declarations {
 
 /// Whether a write gives `field` a value: it writes the field, a field inside it, or an object or
 /// list the field is in (or a value whose type it can't tell).
-fn writes_to(access: &Access, field: &[String]) -> bool {
+pub fn writes_to(access: &Access, field: &[String]) -> bool {
     let written = &access.field;
     if written.len() >= field.len() {
         return written[..field.len()] == *field;
@@ -985,6 +1005,27 @@ mod tests {
             findings(&yaml, &declared),
             [(FIELD_NEVER_WRITTEN, "$.state_kinds.lantern.properties.soot".to_owned())]
         );
+    }
+
+    #[test]
+    fn a_resource_field_is_written_by_the_engine() {
+        let kinds = "state_kinds:\n  lantern:\n    properties:\n      glow: {type: integer}\n      wick: {}\n      oil: {type: integer}\n      charms: {additionalProperties: {type: integer}}\n";
+        let undeclared = format!("{TOOLS}{kinds}");
+        assert_eq!(
+            findings(&undeclared, &Declared::default()),
+            [
+                (FIELD_NEVER_WRITTEN, "$.state_kinds.lantern.properties.charms".to_owned()),
+                (FIELD_NEVER_WRITTEN, "$.state_kinds.lantern.properties.oil".to_owned()),
+            ]
+        );
+        let declared = format!(
+            "{undeclared}resources:\n  oil: {{label: Oil, kind: lantern, field: oil}}\n  charm: {{label: Charm, kind: lantern, field: charms, keyed: true}}\n"
+        );
+        assert_eq!(findings(&declared, &Declared::default()), []);
+        let (_, writes) = check_with_writes(&data(&declared), &data(&declared), &Declared::default());
+        let written: Vec<(&str, String)> =
+            writes.iter().map(|(kind, access)| (kind.as_str(), access.field.join("."))).collect();
+        assert_eq!(written, [("lantern", "glow".to_owned()), ("lantern", "wick.length".to_owned())]);
     }
 
     #[test]
