@@ -276,6 +276,10 @@ pub struct ParticipantArtifactDeclaration {
     pub entity_state_schema: Option<JsonMap>,
     pub initial_state_calculations: Vec<JsonMap>,
     pub initial_state_validation: Option<JsonMap>,
+    /// The kind in the runtime's `state_kinds` that describes this participant's entity in full:
+    /// every field its tools keep, where `entity_state_schema` is what creation and the player
+    /// see. Outside the schema hash, so naming it moves no saved character's schema identity.
+    pub entity_kind: Option<String>,
 }
 
 impl ParticipantArtifactDeclaration {
@@ -307,8 +311,28 @@ impl ParticipantArtifactDeclaration {
             entity_state_schema,
             initial_state_calculations,
             initial_state_validation,
+            entity_kind: None,
         })
     }
+
+    /// The declaration naming `entity_kind` as its entity's full kind.
+    pub fn with_entity_kind(self, entity_kind: Option<String>) -> Self {
+        Self { entity_kind, ..self }
+    }
+
+    /// Whether `other` declares the same character contract: everything but the entity kind,
+    /// which says where the full shape is declared and changes no saved character.
+    pub fn same_contract(&self, other: &Self) -> bool {
+        self.clone().with_entity_kind(None) == other.clone().with_entity_kind(None)
+    }
+}
+
+/// Whether `name` can name a state kind: lowercase letters, digits and underscores, starting with
+/// a letter.
+fn is_state_kind_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
 /// One validated package record (`PackageManifest`).
@@ -1093,6 +1117,14 @@ pub fn manifest_from_record(
         if validation.is_some() {
             expected.push("initial_state_validation");
         }
+        let entity_kind = match item.get("entity_kind") {
+            None => None,
+            Some(Json::String(name)) if is_state_kind_name(name) => Some(name.clone()),
+            Some(_) => return Err(value("Participant artifact entity kind is not a lowercase name")),
+        };
+        if entity_kind.is_some() {
+            expected.push("entity_kind");
+        }
         exact_keys(item, &expected, "Participant artifact")?;
         let schema = object(&item["schema"], "Participant artifact schema")?;
         let entity_state_schema = if has_state_contract {
@@ -1131,15 +1163,18 @@ pub fn manifest_from_record(
         {
             return Err(value("Participant artifact schema hash does not match canonical schema"));
         }
-        participant_artifacts.push(ParticipantArtifactDeclaration::new(
-            &item["kind"],
-            &item["schema_id"],
-            &item["schema_sha256"],
-            schema.clone(),
-            entity_state_schema,
-            calculations,
-            validation,
-        )?);
+        participant_artifacts.push(
+            ParticipantArtifactDeclaration::new(
+                &item["kind"],
+                &item["schema_id"],
+                &item["schema_sha256"],
+                schema.clone(),
+                entity_state_schema,
+                calculations,
+                validation,
+            )?
+            .with_entity_kind(entity_kind),
+        );
     }
     let mut kinds: Vec<&str> = participant_artifacts.iter().map(|item| item.kind.as_str()).collect();
     kinds.sort_unstable();
@@ -1241,8 +1276,35 @@ fn surfaces(
 
 #[cfg(test)]
 mod tests {
-    use super::ui_surface;
+    use super::{manifest_from_record, ui_surface};
     use serde_json::{json, Value as Json};
+
+    /// A participant artifact may name the kind describing its entity in full. The name is outside
+    /// the schema hash, so the artifact's schema identity stays as it was; a name that isn't a
+    /// lowercase name is refused.
+    #[test]
+    fn a_participant_artifact_may_name_its_entity_kind() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../rulesets/srd-lite/package-record.json");
+        let mut record: Json = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let before = manifest_from_record(&record, None).expect("the shipped record");
+        assert_eq!(before.participant_artifacts[0].entity_kind, None);
+        let named = |record: &mut Json, kind: Json| {
+            record["participant_artifacts"][0]["entity_kind"] = kind;
+            let root = super::super::content_root_for_record(record.as_object().unwrap());
+            record["content_sha256"] = json!(root);
+        };
+        named(&mut record, json!("hero_2"));
+        let after = manifest_from_record(&record, None).expect("a named entity kind");
+        let (old, new) = (&before.participant_artifacts[0], &after.participant_artifacts[0]);
+        assert_eq!(new.entity_kind.as_deref(), Some("hero_2"));
+        assert_eq!(new.schema_sha256, old.schema_sha256);
+        assert!(new.same_contract(old), "naming the kind changes no character contract");
+        for bad in [json!("Hero"), json!(""), json!(3), json!("2nd")] {
+            named(&mut record, bad.clone());
+            assert!(manifest_from_record(&record, None).is_err(), "{bad}");
+        }
+    }
 
     /// SRD Lite's shipped Character surface, with its capabilities and tools.
     fn shipped_character() -> (Json, Vec<String>, Vec<String>) {

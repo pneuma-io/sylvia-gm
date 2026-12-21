@@ -133,13 +133,15 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "44f2006e037fe53ac2a836383377d53bdee0b2da2eaf896bbed0cabab970464f",
-            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message",
+            "eb8d66c15b6636cdac094047bd4fa2a2c9cc20b3d9e05387b57eedbad60749a7",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
+             VD20: a participant artifact may name its entity kind (#1152)",
         ),
         (
             "package_draft_record",
-            "b4bc3f1030009f3eddd70d66bc6555799b048e2dfe4e27fffe68049d58e7d6e9",
-            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message",
+            "4e51059ab6cd7fbf9b15330c0fd6e13af7e3509760e2ecd2098e017d58faa563",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
+             VD20: a participant artifact may name its entity kind (#1152)",
         ),
         (
             "panel_declaration",
@@ -148,9 +150,10 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "94e9247daddc1299e423bff53380dc70be224a5f34ac89665f2638785dc0e2b7",
+            "48179b10c5cdedbd974c93077d40d7e11d5f3d7febb4000927eb8c934a7332c3",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152)",
+             VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
+             VD20: a participant artifact may name its entity kind (#1152)",
         ),
     ];
     for (name, expected) in hashes {

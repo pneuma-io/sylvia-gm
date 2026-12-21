@@ -912,6 +912,11 @@
        "type": "object",
        "additionalProperties": true
       },
+      "entity_kind": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]*$",
+       "description": "The kind in the runtime's state_kinds that describes this participant's entity in full; entity_state_schema must fit within it."
+      },
       "entity_state_schema": {
        "type": "object",
        "additionalProperties": true

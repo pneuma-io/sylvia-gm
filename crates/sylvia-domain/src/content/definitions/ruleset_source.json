@@ -2256,6 +2256,11 @@
       "additionalProperties": true,
       "description": "The supported participant schema subset; its $id must equal schema_id."
      },
+     "entity_kind": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "The kind in the runtime's state_kinds that describes this participant's entity in full; entity_state_schema must fit within it."
+     },
      "entity_state_schema": {
       "type": "object",
       "description": "Complete starting entity state using the supported schema subset."

@@ -107,7 +107,10 @@ pub const RULES: &[Rule] = &[
         code: "state_kind_schema_invalid",
         requires: "each kind is declared in the JSON Schema subset: type, properties, items, additionalProperties, required",
     },
-    Rule { code: "state_kind_unknown", requires: "every kind a parameter or a created entity names is declared" },
+    Rule {
+        code: "state_kind_unknown",
+        requires: "every kind a parameter, a created entity or a participant artifact names is declared",
+    },
     Rule {
         code: "state_holder_kind_missing",
         requires: "every parameter, created entity and entity id whose fields a tool uses has a kind",
@@ -124,6 +127,10 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "state_field_type_undeclared",
         requires: "every value a tool writes has a type its field's declaration allows",
+    },
+    Rule {
+        code: "state_kind_schema_outside_kind",
+        requires: "a participant artifact's entity_state_schema fits within the kind its entity_kind names",
     },
 ];
 
