@@ -277,7 +277,11 @@ impl Control<'_> {
                 self.finding(
                     code,
                     at,
-                    format!("{}: its {what} {text:?} reads '{root}', which it can't: it reads only {}", self.label(), names()),
+                    format!(
+                        "{}: its {what} {text:?} reads '{root}', which it can't: it reads only {}",
+                        self.label(),
+                        names()
+                    ),
                     "Read the value through one of the names the message lists, or correct the name.",
                 )
             })
@@ -298,7 +302,13 @@ impl Control<'_> {
     /// Every required input of the control's tool is filled, and each choice is well formed.
     fn inputs(&self, tool: &ToolDeclaration) -> Vec<RulesetDiagnostic> {
         let keys = |field: &str| -> Vec<&str> {
-            self.action.get(field).and_then(Json::as_object).into_iter().flatten().map(|(key, _)| key.as_str()).collect()
+            self.action
+                .get(field)
+                .and_then(Json::as_object)
+                .into_iter()
+                .flatten()
+                .map(|(key, _)| key.as_str())
+                .collect()
         };
         let (params, bindings, choices) = (keys("params"), keys("bindings"), keys("choices"));
         let properties = tool.input_schema.get("properties").and_then(Json::as_object);
@@ -347,7 +357,10 @@ impl Control<'_> {
         let label = self.label();
         if !properties.is_some_and(|properties| properties.contains_key(input)) {
             return vec![invalid(
-                format!("{label}: a choice is given for '{input}', which isn't an input of tool '{}'", tool.name),
+                format!(
+                    "{label}: a choice is given for '{input}', which isn't an input of tool '{}'",
+                    tool.name
+                ),
                 "Name one of the tool's own inputs, or remove the choice.",
             )];
         }

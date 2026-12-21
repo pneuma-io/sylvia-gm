@@ -135,7 +135,10 @@ fn only(findings: &[RulesetDiagnostic], code: &str) -> RulesetDiagnostic {
     let finding = found[0].clone();
     assert!(finding.file.is_some(), "{finding:?} names its file");
     assert!(finding.line.is_some(), "{finding:?} names its line");
-    assert!(finding.guidance.as_deref().is_some_and(|text| !text.is_empty()), "{finding:?} says what to change");
+    assert!(
+        finding.guidance.as_deref().is_some_and(|text| !text.is_empty()),
+        "{finding:?} says what to change"
+    );
     assert_eq!(finding.package_id.as_deref(), Some("example.watch-rules"), "{finding:?}");
     finding
 }
@@ -178,10 +181,8 @@ fn a_granted_when_reading_more_than_the_character_is_found() {
 
 #[test]
 fn a_required_input_no_control_fills_is_found() {
-    let found = findings_after(replaced(
-        "      flag:\n        from: state.flags\n        label: value\n",
-        "",
-    ));
+    let found =
+        findings_after(replaced("      flag:\n        from: state.flags\n        label: value\n", ""));
     let finding = only(&found, "control_input_unfilled");
     assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0]"));
     assert!(finding.message.contains("'flag'"), "{finding:?}");
@@ -197,14 +198,20 @@ fn a_choice_for_an_input_the_tool_lacks_is_found() {
 
 #[test]
 fn an_input_filled_twice_is_found() {
-    let found = findings_after(replaced("    params: {}\n    bindings:", "    params:\n      flag: red\n    bindings:"));
+    let found = findings_after(replaced(
+        "    params: {}\n    bindings:",
+        "    params:\n      flag: red\n    bindings:",
+    ));
     let finding = only(&found, "control_choice_invalid");
     assert!(finding.message.contains("filled twice"), "{finding:?}");
 }
 
 #[test]
 fn a_choice_with_both_a_list_and_a_range_is_found() {
-    let found = findings_after(replaced("        label: value\n", "        label: value\n        range:\n          min: '1'\n          max: '3'\n"));
+    let found = findings_after(replaced(
+        "        label: value\n",
+        "        label: value\n        range:\n          min: '1'\n          max: '3'\n",
+    ));
     let finding = only(&found, "control_choice_invalid");
     assert!(finding.message.contains("both or neither"), "{finding:?}");
 }
@@ -276,8 +283,7 @@ fn two_crews(kind: &'static str) -> (impl FnOnce(&str) -> String, impl FnOnce(&s
     let runtime = move |text: &str| {
         let at = text.find("name: sailor\n").expect("the sailor input is in the runtime");
         let line_start = text[..at].rfind('\n').map_or(0, |index| index + 1);
-        let indent: String =
-            text[line_start..at].chars().map(|c| if c == '-' { ' ' } else { c }).collect();
+        let indent: String = text[line_start..at].chars().map(|c| if c == '-' { ' ' } else { c }).collect();
         let end = at + "name: sailor\n".len();
         format!("{}{indent}kind: {kind}\n{}", &text[..end], &text[end..])
     };
