@@ -16,6 +16,7 @@ use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::expr::parse_expression;
+use sylvia_engine::ruleset::resources::ENTITY_ROOT;
 use sylvia_engine::ruleset::state_kinds::{Declarations, Root, COMBAT_KIND, STATE_KIND};
 
 const GRANTED_WHEN_MISSING: &str = "control_granted_when_missing";
@@ -30,7 +31,7 @@ const MEASURED_FACT: &str = "x-sylvia-gm-fact";
 /// What the player's selection on the panel binds a character to.
 const ACTOR_SELECTION: &str = "actor";
 /// The names a control's `granted_when` reads: the character's participant record and its entity.
-pub const CHARACTER_ROOTS: [&str; 2] = ["actor", "actor_state"];
+pub const CHARACTER_ROOTS: [&str; 2] = ["actor", ENTITY_ROOT];
 /// The further names a choice's values and limits read: the campaign's state, the fight and the
 /// ruleset's definitions; a listed value's label also reads the value.
 pub const CHOICE_ROOTS: [&str; 4] = ["state", "combat", "definitions", "value"];
