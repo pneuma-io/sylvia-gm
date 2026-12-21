@@ -19,7 +19,9 @@ mod effects;
 mod spatial;
 mod tools;
 
-pub use common::{levenshtein, suggest, EffectKind, VALID_EFFECT_KEYS, VALID_PARAM_TYPES, VALID_TRIGGERS};
+pub use common::{
+    levenshtein, suggest, EffectKind, RulesetProblem, VALID_EFFECT_KEYS, VALID_PARAM_TYPES, VALID_TRIGGERS,
+};
 pub use effects::validate_effects;
 pub use tools::validate_parameter_declarations;
 
@@ -60,15 +62,25 @@ pub fn validate_ruleset(yaml_content: &str) -> Result<Errors, RulesetTextError> 
 }
 
 pub fn validate_ruleset_data(data: &Data) -> EngineResult<Errors> {
+    Ok(validate_ruleset_problems(data)?.into_iter().map(|problem| problem.message).collect())
+}
+
+/// [`validate_ruleset_data`]'s messages in the same order, each with the runtime path of the
+/// part it is about: the tool or procedure for theirs, otherwise the section.
+pub fn validate_ruleset_problems(data: &Data) -> EngineResult<Vec<RulesetProblem>> {
+    let section = |key: &str| if key.is_empty() { "$".to_owned() } else { format!("$.{key}") };
+    let mut problems: Vec<RulesetProblem> = Vec::new();
+    let mut add = |key: &str, errors: Errors| problems.extend(at(section(key), errors));
     let Data::Dict(pairs) = data else {
-        return Ok(vec!["Ruleset YAML must be a mapping (dict) at top level".into()]);
+        add("", vec!["Ruleset YAML must be a mapping (dict) at top level".into()]);
+        return Ok(problems);
     };
-    let mut errors = validate_parameter_declarations(pairs)?;
+    add("parameter_declarations", validate_parameter_declarations(pairs)?);
     let resolved = match resolve_parameter_declarations(pairs) {
         Ok(resolved) => resolved,
         Err(ParameterDeclarationError { message }) => {
-            errors.push(message);
-            return Ok(errors);
+            add("parameter_declarations", vec![message]);
+            return Ok(problems);
         }
     };
     let data = Data::Dict(resolved);
@@ -76,22 +88,23 @@ pub fn validate_ruleset_data(data: &Data) -> EngineResult<Errors> {
     let is_package_runtime = contains(pairs, "sylvia_gm_runtime");
     if is_package_runtime {
         if contains(pairs, "meta") {
-            errors.push("'meta' is manifest-owned and is not allowed in package runtime YAML".into());
+            add("meta", vec!["'meta' is manifest-owned and is not allowed in package runtime YAML".into()]);
         }
     } else {
         match get(&data, "meta") {
             Some(meta @ Data::Dict(meta_pairs)) => match meta.get_str("id") {
                 None if !contains(meta_pairs, "id") => {
-                    errors.push("meta.id is required (canonical ruleset identifier)".into());
+                    add("meta", vec!["meta.id is required (canonical ruleset identifier)".into()]);
                 }
                 Some(id) if !is_kebab(&to_str(id)) => {
-                    errors.push(format!("meta.id '{}' must be lowercase kebab-case", to_str(id)));
+                    add("meta", vec![format!("meta.id '{}' must be lowercase kebab-case", to_str(id))]);
                 }
                 _ => {}
             },
-            _ => errors.push("Missing required section: 'meta'".into()),
+            _ => add("", vec!["Missing required section: 'meta'".into()]),
         }
     }
+    drop(add);
 
     let empty = Data::Dict(Vec::new());
     let tools = get(&data, "tools").unwrap_or(&empty);
@@ -99,52 +112,79 @@ pub fn validate_ruleset_data(data: &Data) -> EngineResult<Errors> {
     match tools {
         Data::Dict(tool_pairs) => {
             all_tool_names = keys(tool_pairs);
-            errors.extend(validate_tools(tool_pairs)?);
+            problems.extend(validate_tools(tool_pairs)?);
         }
-        _ => errors.push("'tools' section must be a mapping".into()),
+        _ => problems.extend(at(section("tools"), vec!["'tools' section must be a mapping".into()])),
     }
+    let mut add = |key: &str, errors: Errors| problems.extend(at(section(key), errors));
 
     if is_package_runtime && contains(pairs, "model_tool_availability") {
-        errors.push("'model_tool_availability' is manifest-owned and is not allowed in runtime YAML".into());
+        add(
+            "model_tool_availability",
+            vec!["'model_tool_availability' is manifest-owned and is not allowed in runtime YAML".into()],
+        );
     } else if !is_package_runtime {
-        errors.extend(validate_model_tool_availability(
-            get(&data, "model_tool_availability").unwrap_or(&empty),
-            &all_tool_names,
-        ));
+        add(
+            "model_tool_availability",
+            validate_model_tool_availability(
+                get(&data, "model_tool_availability").unwrap_or(&empty),
+                &all_tool_names,
+            ),
+        );
     }
     let boundary = get(&data, "model_decision_boundary");
     let scope = get(&data, "model_decision_scope");
     let present = |value: Option<&Data>| value.is_some_and(|v| !matches!(v, Data::None));
     if present(boundary) && present(scope) {
-        errors.push("Ruleset may declare only one model decision boundary form".into());
+        add(
+            "model_decision_boundary",
+            vec!["Ruleset may declare only one model decision boundary form".into()],
+        );
     }
-    errors.extend(validate_model_decision_boundary(boundary.unwrap_or(&Data::None))?);
-    errors.extend(validate_model_decision_scope(scope.unwrap_or(&Data::None)));
+    add("model_decision_boundary", validate_model_decision_boundary(boundary.unwrap_or(&Data::None))?);
+    add("model_decision_scope", validate_model_decision_scope(scope.unwrap_or(&Data::None)));
+    drop(add);
 
     let procedures = get(&data, "procedures").unwrap_or(&empty);
     match procedures {
-        Data::Dict(procedure_pairs) => errors.extend(validate_procedures(procedure_pairs, &all_tool_names)?),
-        _ => errors.push("'procedures' section must be a mapping".into()),
+        Data::Dict(procedure_pairs) => {
+            problems.extend(validate_procedures(procedure_pairs, &all_tool_names)?)
+        }
+        _ => {
+            problems.extend(at(section("procedures"), vec!["'procedures' section must be a mapping".into()]))
+        }
     }
 
     let definitions = match get(&data, "definitions") {
         None | Some(Data::None) => Vec::new(),
         Some(Data::Dict(definition_pairs)) => definition_pairs.clone(),
         Some(_) => {
-            errors.push("'definitions' section must be a mapping or null".into());
+            problems.extend(at(
+                section("definitions"),
+                vec!["'definitions' section must be a mapping or null".into()],
+            ));
             Vec::new()
         }
     };
     match get(&data, "definition_row_schemas").unwrap_or(&empty) {
         Data::Dict(schemas) => {
-            errors.extend(validate_definition_row_schemas(&definitions, schemas)?);
-            let mut owners: Vec<(String, Data, Data)> = Vec::new();
+            problems.extend(at(
+                section("definition_row_schemas"),
+                validate_definition_row_schemas(&definitions, schemas)?,
+            ));
+            let mut owners: Vec<(String, String, Data, Data)> = Vec::new();
             if let Data::Dict(tool_pairs) = tools {
                 for (name, definition) in tool_pairs {
                     if matches!(definition, Data::Dict(_)) {
                         let effects =
                             definition.get_str("effects").cloned().unwrap_or(Data::List(Vec::new()));
-                        owners.push((format!("Tool '{}'", to_str(name)), definition.clone(), effects));
+                        let name = to_str(name);
+                        owners.push((
+                            format!("$.tools.{name}"),
+                            format!("Tool '{name}'"),
+                            definition.clone(),
+                            effects,
+                        ));
                     }
                 }
             }
@@ -152,25 +192,40 @@ pub fn validate_ruleset_data(data: &Data) -> EngineResult<Errors> {
                 for (name, definition) in procedure_pairs {
                     if matches!(definition, Data::Dict(_)) {
                         let steps = definition.get_str("steps").cloned().unwrap_or(Data::List(Vec::new()));
-                        owners.push((format!("Procedure '{}'", to_str(name)), Data::Dict(Vec::new()), steps));
+                        let name = to_str(name);
+                        owners.push((
+                            format!("$.procedures.{name}"),
+                            format!("Procedure '{name}'"),
+                            Data::Dict(Vec::new()),
+                            steps,
+                        ));
                     }
                 }
             }
-            errors.extend(validate_definition_lookups(&owners, &definitions, schemas)?);
+            problems.extend(validate_definition_lookups(&owners, &definitions, schemas)?);
         }
-        _ => errors.push("'definition_row_schemas' section must be a mapping".into()),
+        _ => problems.extend(at(
+            section("definition_row_schemas"),
+            vec!["'definition_row_schemas' section must be a mapping".into()],
+        )),
     }
 
-    if let (Some(section), Data::Dict(tool_pairs)) = (get(&data, "action_guarantees"), tools) {
-        errors.extend(super::action_guarantees::validate(section, tool_pairs));
+    if let (Some(guarantees), Data::Dict(tool_pairs)) = (get(&data, "action_guarantees"), tools) {
+        problems.extend(at(
+            section("action_guarantees"),
+            super::action_guarantees::validate(guarantees, tool_pairs),
+        ));
     }
 
     if let Some(narrative) = get(&data, "narrative") {
         if !matches!(narrative, Data::None | Data::Dict(_)) {
-            errors.push("'narrative' section must be a mapping or null".into());
+            problems.extend(at(
+                section("narrative"),
+                vec!["'narrative' section must be a mapping or null".into()],
+            ));
         }
     }
-    Ok(errors)
+    Ok(problems)
 }
 
 #[cfg(test)]
@@ -210,6 +265,19 @@ mod tests {
         assert!(invalid(&format!("{good}    prompt: hi\n")));
         assert!(invalid(&good.replace("read_options", "read options")));
         assert!(invalid(&good.replace("level_up", "")));
+    }
+
+    /// Each problem names the part it is about as data, in the same order as the messages.
+    #[test]
+    fn problems_carry_the_path_of_the_tool_procedure_or_section() {
+        let text = "meta:\n  id: ok\ntools:\n  Bad_Name:\n    effects: []\nprocedures:\n  tidy:\n    steps: []\nnarrative: 5\n";
+        let data = yaml::safe_load(text).unwrap().to_data().unwrap().unwrap();
+        let problems = validate_ruleset_problems(&data).unwrap();
+        let mut paths: Vec<&str> = problems.iter().map(|problem| problem.path.as_str()).collect();
+        paths.dedup();
+        assert_eq!(paths, ["$.tools.Bad_Name", "$.procedures.tidy", "$.narrative"]);
+        let messages: Vec<String> = problems.into_iter().map(|problem| problem.message).collect();
+        assert_eq!(messages, validate_ruleset_data(&data).unwrap());
     }
 
     #[test]

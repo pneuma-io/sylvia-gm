@@ -212,14 +212,24 @@ fn validate_request_choice_effect(
 pub(super) fn validate_procedures(
     procedures: &[(Data, Data)],
     all_tool_names: &[Data],
-) -> EngineResult<Errors> {
+) -> EngineResult<Vec<RulesetProblem>> {
+    let mut problems = Vec::new();
+    for (proc_name, proc_def) in procedures {
+        let path = format!("$.procedures.{}", to_str(proc_name));
+        problems.extend(at(path, validate_procedure(proc_name, proc_def, all_tool_names)?));
+    }
+    Ok(problems)
+}
+
+/// One procedure's problems.
+fn validate_procedure(proc_name: &Data, proc_def: &Data, all_tool_names: &[Data]) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     let triggers: Vec<Data> = VALID_TRIGGERS.iter().map(|name| Data::Str((*name).to_owned())).collect();
-    for (proc_name, proc_def) in procedures {
+    {
         let name = to_str(proc_name);
         let Data::Dict(_) = proc_def else {
             errors.push(format!("Procedure '{name}': must be a mapping"));
-            continue;
+            return Ok(errors);
         };
         let trigger = proc_def.get_str("trigger").cloned().unwrap_or(Data::None);
         if !declared(&trigger) {

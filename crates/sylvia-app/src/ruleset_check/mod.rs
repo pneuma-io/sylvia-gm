@@ -1,11 +1,15 @@
 //! The ruleset check: every mistake in a ruleset package, as findings an author or Builder can
 //! act on, each with the file, the path and line, and what to change.
 //!
-//! [`check_package`] is the one entry point. Builder's draft check and publication, install and
-//! import, load, and `cargo xtask ruleset check` all call it, and none runs a rule on its own.
-//! It returns every finding instead of stopping at the first, and it never refuses anything
-//! itself: what a caller does with the findings (refuse a draft, list them beside a saved
-//! campaign, hold bundled rulesets to a ratchet) is the caller's.
+//! [`check_package`] is the one entry point. It returns every finding instead of stopping at the
+//! first, and it never refuses anything itself: what a caller does with the findings (refuse a
+//! draft, list them beside a saved campaign, hold bundled rulesets to a ratchet) is the caller's.
+//!
+//! Who calls it today: `cargo xtask ruleset check` and `cargo xtask srd-lite check`. Builder's
+//! draft check (`builder/ruleset_tools.rs`), import (`import_repair.rs`), the setting and Plan
+//! snapshot materializers and the bundled preinstall still call package admission and the
+//! authoring check themselves; they move onto `check_package` in a later change of #1152, after
+//! which no caller runs a rule on its own.
 //!
 //! The rules are listed in [`RULES`]. Each finding's `code` is its rule's code. A rule reads only
 //! what the package declares; nothing here names a ruleset, a tool or a campaign.
@@ -52,6 +56,14 @@ pub const RULES: &[Rule] = &[
         requires: "every written field is a '_' variable, an entity's field or a combat field",
     },
     Rule { code: "runtime_expression_unparsed", requires: "every expression parses" },
+    Rule {
+        code: "runtime_expression_name_unknown",
+        requires: "every name an expression reads is a parameter, a variable the tool sets, or an engine value",
+    },
+    Rule {
+        code: "runtime_placeholder_name_unknown",
+        requires: "every name a {placeholder} in text reads is a parameter, a variable the tool sets, or an engine value",
+    },
     Rule { code: "action_guarantees_missing", requires: "the runtime declares its action guarantees" },
     Rule {
         code: "action_guarantees_invalid",
@@ -122,19 +134,30 @@ pub fn counts_by_rule(findings: &[RulesetDiagnostic]) -> Vec<(&'static str, usiz
 }
 
 /// The findings without repeats: admission repeats some of the findings a rule makes in full.
-/// A repeat keeps the first finding, with the line of whichever copy has one.
+/// A repeat keeps the first finding, with the line and the package of whichever copy has one.
+/// Admission names no package for some of its diagnostics, so a copy without a package matches
+/// the same finding of any package.
 fn dedupe(findings: Vec<RulesetDiagnostic>) -> Vec<RulesetDiagnostic> {
     let mut kept: Vec<RulesetDiagnostic> = Vec::with_capacity(findings.len());
     for finding in findings {
+        let same_package = |seen: &RulesetDiagnostic| {
+            seen.package_id == finding.package_id || seen.package_id.is_none() || finding.package_id.is_none()
+        };
         let repeat = kept.iter_mut().find(|seen| {
             seen.code == finding.code
-                && seen.package_id == finding.package_id
+                && same_package(seen)
+                && seen.file == finding.file
                 && seen.path == finding.path
                 && seen.message == finding.message
         });
         match repeat {
-            // Admission's copy has no line; the rule's copy does.
-            Some(seen) => seen.line = seen.line.or(finding.line),
+            // Admission's copy may have no line or package; the rule's copy has both.
+            Some(seen) => {
+                seen.line = seen.line.or(finding.line);
+                if seen.package_id.is_none() {
+                    seen.package_id = finding.package_id;
+                }
+            }
             None => kept.push(finding),
         }
     }

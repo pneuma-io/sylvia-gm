@@ -14,8 +14,9 @@ use sylvia_domain::error::{named_inputs, RulesetDiagnostic};
 use sylvia_domain::package_archive::AdmittedPackageArchive;
 use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::ruleset::authoring_shape::runtime_effect_field_errors;
+use sylvia_engine::ruleset::expression_names::unknown_names;
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
-use sylvia_engine::ruleset::{resolve_parameter_declarations, validate_ruleset_data};
+use sylvia_engine::ruleset::{resolve_parameter_declarations, validate_ruleset_problems, RulesetProblem};
 
 /// The schema key of a tool's argument contract.
 const CONTRACT_KEY: &str = "x-sylvia-gm-argument-contracts";
@@ -109,6 +110,7 @@ impl Package<'_> {
         found.extend(executable(id, &raw));
         found.extend(runtime_dot_less_write_diagnostics(id, bytes));
         found.extend(runtime_unparsed_expression_diagnostics(id, bytes));
+        found.extend(resolved.as_ref().map(|resolved| names(id, resolved)).unwrap_or_default());
         found.extend(guarantees_missing(id, &raw));
         found.extend(package_problems_at(id, &self.manifest.tools, bytes).into_iter().map(|problem| {
             finding(
@@ -128,6 +130,23 @@ impl Package<'_> {
         found.extend(card_engine_fields(id, &runtime_tools));
         found
     }
+}
+
+/// Names expressions and placeholders read that nothing in their tool's scope provides.
+fn names(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
+    unknown_names(resolved)
+        .into_iter()
+        .map(|unknown| {
+            let guidance = if unknown.code == "runtime_expression_name_unknown" {
+                "Write literal text as a quoted string ('text'); otherwise declare the name as a parameter, set it \
+                 earlier in the tool, or correct it."
+            } else {
+                "Declare the name as a parameter, set it earlier in the tool, or correct it; a placeholder with \
+                 no value is shown to the reader as it is."
+            };
+            finding(unknown.code, id, PACKAGE_RUNTIME_PATH, Some(unknown.path), unknown.message, guidance)
+        })
+        .collect()
 }
 
 fn effect_fields(id: &str, raw: &Data) -> Vec<RulesetDiagnostic> {
@@ -167,33 +186,23 @@ fn configuration(id: &str, resolved: Option<&Data>) -> Vec<RulesetDiagnostic> {
 }
 
 fn executable(id: &str, raw: &Data) -> Vec<RulesetDiagnostic> {
-    let messages = match validate_ruleset_data(raw) {
-        Ok(messages) => messages,
-        Err(error) => vec![error.to_string()],
+    let problems = match validate_ruleset_problems(raw) {
+        Ok(problems) => problems,
+        Err(error) => vec![RulesetProblem { path: "$".into(), message: error.to_string() }],
     };
-    messages
+    problems
         .into_iter()
-        .map(|message| {
-            let path = quoted_after(&message, "Tool '")
-                .map(|name| format!("$.tools.{name}"))
-                .or_else(|| quoted_after(&message, "Procedure '").map(|name| format!("$.procedures.{name}")))
-                .or_else(|| quoted_after(&message, "'").map(|section| format!("$.{section}")));
+        .map(|problem| {
             finding(
                 "ruleset_executable_invalid",
                 id,
                 PACKAGE_RUNTIME_PATH,
-                path,
-                message,
+                Some(problem.path),
+                problem.message,
                 "Correct the named tool, procedure or declaration as the message says.",
             )
         })
         .collect()
-}
-
-/// The text between `prefix` and the next `'`, when `message` starts with `prefix`.
-fn quoted_after<'m>(message: &'m str, prefix: &str) -> Option<&'m str> {
-    let rest = message.strip_prefix(prefix)?;
-    rest.split_once('\'').map(|(name, _)| name)
 }
 
 fn guarantees_missing(id: &str, raw: &Data) -> Vec<RulesetDiagnostic> {

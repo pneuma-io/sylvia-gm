@@ -172,6 +172,28 @@ fn a_runtime_without_action_guarantees_is_found_and_one_with_them_is_not() {
 }
 
 #[test]
+fn a_bare_word_a_value_reads_is_found() {
+    let finding = only(
+        &with_effect("    - set:\n        field: _attitude\n        value: hostile\n"),
+        "runtime_expression_name_unknown",
+    );
+    assert_eq!(finding.path.as_deref(), Some("$.tools.flip_coin.effects[1].set.value"));
+    assert!(finding.message.contains("'hostile'"), "{finding:?}");
+    assert!(finding.line.is_some(), "{finding:?}");
+}
+
+#[test]
+fn a_placeholder_naming_nothing_is_found() {
+    let finding = only(
+        &with_effect("    - log:\n        message: The coin lands for {nobody}.\n"),
+        "runtime_placeholder_name_unknown",
+    );
+    assert_eq!(finding.path.as_deref(), Some("$.tools.flip_coin.effects[1].log.message"));
+    assert!(finding.message.contains("{nobody}"), "{finding:?}");
+    assert!(finding.line.is_some(), "{finding:?}");
+}
+
+#[test]
 fn a_runtime_admission_refuses_is_found_with_admissions_message() {
     let edit =
         runtime_edit("  state_namespace: example.coin-rules\n", "  state_namespace: example.other-rules\n");
@@ -337,4 +359,25 @@ fn refusals_name_only_their_tools_inputs() {
     let found = rules::refusal_inputs("p", &[declaration], &tools_of(&tools));
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].path.as_deref(), Some("$.tools.t.effects[0].on_true[0].require.error"));
+}
+
+/// With two runtime packages in an archive, admission names no package for its diagnostic; the
+/// rule's copy of the same finding does. The finding is listed once, under its package.
+#[test]
+fn a_finding_admission_names_no_package_for_is_listed_once_under_its_package() {
+    let rule = RulesetDiagnostic {
+        code: "runtime_effect_field_invalid".into(),
+        phase: "runtime".into(),
+        message: "a field the effect doesn't define".into(),
+        file: Some(PACKAGE_RUNTIME_PATH.into()),
+        path: Some("$.tools.t.effects[0].dice.sides".into()),
+        line: Some(7),
+        package_id: Some("example.second".into()),
+        ..Default::default()
+    };
+    let admission = RulesetDiagnostic { package_id: None, line: None, ..rule.clone() };
+    let kept = dedupe(vec![admission, rule]);
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert_eq!(kept[0].package_id.as_deref(), Some("example.second"));
+    assert_eq!(kept[0].line, Some(7));
 }
