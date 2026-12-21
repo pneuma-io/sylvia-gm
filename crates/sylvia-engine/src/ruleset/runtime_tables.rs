@@ -39,6 +39,8 @@ pub struct ToolDef {
     pub narrative: Data,
     pub metadata: Data,
     pub range: Data,
+    /// What a run the player or GM decided pays (`resources.rs`); `None` when it pays nothing.
+    pub spends: Data,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -141,6 +143,7 @@ pub fn load_runtime_tables(data: &[(Data, Data)]) -> EngineResult<RuntimeTables>
                 narrative: get_or(definition, "narrative", Data::Dict(Vec::new())),
                 metadata: get_or(definition, "metadata", Data::Dict(Vec::new())),
                 range: get(definition, "range", Data::None),
+                spends: get(definition, "spends", Data::None),
             };
             // A later duplicate key replaces the earlier tool in place, as a dict assignment does.
             match tools

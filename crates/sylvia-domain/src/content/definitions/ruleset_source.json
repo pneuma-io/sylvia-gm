@@ -223,6 +223,11 @@
      "$ref": "#/$defs/resource"
     }
    },
+   "action_guarantees": {
+    "type": "object",
+    "additionalProperties": true,
+    "description": "Copied to the runtime as is: the host's action guarantees (docs/design/engine-actions.md), among them the boundaries that begin a turn, end one and end a fight. The Ruleset check validates its contents."
+   },
    "tests": {
     "$ref": "urn:sylvia-gm:content:ruleset-tests:1"
    }

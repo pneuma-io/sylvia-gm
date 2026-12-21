@@ -261,8 +261,48 @@ control that still states its own `cost`. These can't be declared yet, and each 
 finding that says so: a resource shared by a party or side (held by `state` or `combat`), a
 refresh at any time but the holder's turn start, and a refill from a resource that is
 itself refilled. A package without `resources` spends and refreshes through its own tools,
-as before; a package never does both. The engine doesn't spend declared resources in play
-yet: until it does, the declarations are checked and nothing else.
+as before; a package never does both.
+
+### Spending in play
+
+The engine checks and takes a tool's cost only on a run someone decided: a player's action,
+a Game Master's call, a queued step or the automatic turn end. Its preconditions pass first;
+then a cost the holder can't pay refuses the action in the player's words ("Not enough Nerve
+or Stamina left"), and one it can pay is taken before the tool's effects run, so the effects
+see the counts already paid. A tool refused after paying, by its own effects, spends nothing:
+nothing it did is kept. A tool run from another tool's effects, a procedure, a trigger or a
+deferred call never pays, so a tool with `spends` that another tool or a procedure calls is
+a finding: put the cost on the tool the player or Game Master runs.
+
+### Turn starts
+
+A resource refreshed at `turn_start` needs the ruleset to say which tools begin a turn, in
+`action_guarantees.boundaries.turn_start`, each with the input naming whose turn it is (an
+input whose `kind` is a declared entity kind). When one runs and its preconditions pass, on
+any run, the engine refreshes that holder's `turn_start` resources before its effects. A
+Builder source may declare `action_guarantees` at the top level; its inputs then carry their
+roles (a `choice` input is the player's choice, a `gm_judgment` one the Game Master's ruling).
+
+```yaml
+action_guarantees:
+  format: 1
+  boundaries:
+    turn_start: [{tool: stand_watch, holder: sailor}]
+    fight_end: [end_watch]
+```
+
+Turns are running from the first turn-start run until a `fight_end` run: the engine keeps
+that in the combat state's `turns_running`, which a ruleset may read but not declare. While
+turns aren't running a `turn_start` resource costs nothing and isn't checked; every other
+resource is spent as stored. A `fight_end` run refreshes every entity holding a `turn_start`
+resource's field, so no other kind may keep a field of that name for something else. A
+count is written only when it changes, and a `turn_start` resource whose field is absent
+reads as its refresh, so creating a holder needn't write it; an absent field of any other
+resource reads as 0.
+
+The ruleset check reports a resource refreshed at `turn_start` in a runtime that declares no
+turn start, a turn start whose holder has no declared kind, a tool with a cost that another
+tool or a procedure calls, and a per-turn field another kind holds for itself.
 
 ## Rich unbound profiles
 

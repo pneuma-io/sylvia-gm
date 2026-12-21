@@ -1283,7 +1283,7 @@
    "action_guarantees": {
     "type": "object",
     "additionalProperties": true,
-    "description": "The host's action guarantees (docs/design/engine-actions.md): pending kinds with their exits and lifetimes, boundary tools and the facts tool. The Ruleset check validates its contents."
+    "description": "The host's action guarantees (docs/design/engine-actions.md): pending kinds with their exits and lifetimes, the boundary tools that begin a turn (each with the input whose turn it is), end one and end a fight, and the facts tool. The Ruleset check validates its contents."
    },
    "character_building": {
     "type": "object",

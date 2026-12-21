@@ -37,7 +37,8 @@ use sylvia_base::Json;
 
 /// The combat fields the engine itself keeps: the initiative order and whose turn it is
 /// (`exec/time.rs`). Every other combat field is the Ruleset's.
-pub const ENGINE_COMBAT_FIELDS: &[&str] = &["round", "order", "order_length", "turn_index", "current_actor"];
+pub const ENGINE_COMBAT_FIELDS: &[&str] =
+    &["round", "order", "order_length", "turn_index", "current_actor", "turns_running"];
 
 /// The entity fields the engine's own steps write: damage and healing, conditions, and where a
 /// body is (`exec/bridge.rs`, the spatial steps). Every other entity field is the Ruleset's.
