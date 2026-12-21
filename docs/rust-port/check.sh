@@ -156,6 +156,8 @@ part_lint() {
   cargo xtask cycles || return 1
   # Counts that may only fall, and every harness limit registered (xtask/src/ratchet.rs).
   cargo xtask ratchet || return 1
+  # The bundled rulesets' findings per package and rule may only fall (xtask/src/ruleset.rs).
+  cargo xtask ruleset check --ratchet || return 1
   # The shipped owner carries no test-only features or crates (xtask/src/owner_features.rs).
   cargo xtask owner-features || return 1
   # Every dependency between workspace crates is in xtask/crate-deps.txt (xtask/src/deps.rs).

@@ -15,6 +15,10 @@
 //!
 //! Test code is left out of the code counts: `tests/` folders, `tests.rs` files, and everything
 //! after a `#[cfg(test)]` that opens an inline module.
+//!
+//! Counts another command computes ([`COMPUTED`]) are kept in the same file, in their own
+//! section: this command keeps their lines as they are, and the command that computes them
+//! compares and records them ([`record_computed`]).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -24,7 +28,7 @@ use regex::Regex;
 
 use crate::util::{files_under, Context, Result};
 
-const RATCHET: &str = "xtask/ratchet.txt";
+pub(crate) const RATCHET: &str = "xtask/ratchet.txt";
 const REGISTER: &str = "docs/architecture/harness-limits.md";
 const FRONTEND: &str = "src-tauri/frontend";
 const HARNESS_CRATES: [&str; 3] = ["crates/sylvia-provider", "crates/sylvia-agent", "crates/sylvia-owner"];
@@ -39,6 +43,13 @@ const MEASURES: [(&str, &str); 5] = [
     ("json-maps", "untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests"),
     ("error-class-names", "Python exception class names given to errors (with_error_type) outside tests"),
 ];
+
+/// Counts other commands compute, with what they measure. Their areas are their own (a ruleset
+/// check count's is `<package>:<rule>`).
+pub(crate) const COMPUTED: [(&str, &str); 1] = [(
+    "ruleset-check",
+    "ruleset check findings per bundled package and rule (`cargo xtask ruleset check --ratchet`)",
+)];
 
 pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let outcome = match arguments {
@@ -225,7 +236,7 @@ fn matches(root: &Path, area: &str, patterns: &Patterns) -> Result<BTreeMap<&'st
 }
 
 /// `ratchet.txt`: `<measure> <area> <count>` lines; `#` starts a comment.
-fn read_ratchet(path: &Path) -> Result<BTreeMap<(String, String), usize>> {
+pub(crate) fn read_ratchet(path: &Path) -> Result<BTreeMap<(String, String), usize>> {
     let text = fs::read_to_string(path).context(path.display())?;
     let mut counts = BTreeMap::new();
     for (index, line) in text.lines().enumerate() {
@@ -257,7 +268,27 @@ fn write_ratchet(path: &Path, counts: &BTreeMap<(String, String), usize>, areas:
             }
         }
     }
+    for (measure, meaning) in COMPUTED {
+        text.push_str(&format!("\n# {measure}: {meaning}\n"));
+        for ((recorded, area), count) in counts {
+            if recorded == measure {
+                text.push_str(&format!("{measure} {area} {count}\n"));
+            }
+        }
+    }
     fs::write(path, text).context(path.display())
+}
+
+/// Replaces a computed measure's lines with `counts` (areas with no count are dropped), keeping
+/// every other line.
+pub(crate) fn record_computed(root: &Path, measure: &str, counts: &BTreeMap<String, usize>) -> Result<()> {
+    let path = root.join(RATCHET);
+    let mut all = if path.is_file() { read_ratchet(&path)? } else { BTreeMap::new() };
+    all.retain(|(recorded, _), _| recorded != measure);
+    for (area, &count) in counts.iter().filter(|(_, &count)| count > 0) {
+        all.insert((measure.to_owned(), area.clone()), count);
+    }
+    write_ratchet(&path, &all, &areas(root)?)
 }
 
 fn check(root: &Path, update: bool) -> Result<bool> {
@@ -265,7 +296,12 @@ fn check(root: &Path, update: bool) -> Result<bool> {
     let areas = areas(root)?;
     let path = root.join(RATCHET);
     let recorded = if path.is_file() { read_ratchet(&path)? } else { BTreeMap::new() };
-    let mut next = BTreeMap::new();
+    // Computed counts are another command's to compare; keep their lines.
+    let mut next: BTreeMap<(String, String), usize> = recorded
+        .iter()
+        .filter(|((measure, _), _)| COMPUTED.iter().any(|(computed, _)| computed == measure))
+        .map(|(key, &count)| (key.clone(), count))
+        .collect();
     let mut passed = true;
     for area in &areas {
         for (measure, found) in matches(root, area, &patterns)? {
@@ -424,6 +460,20 @@ mod tests {
         );
         assert!(Patterns::limit_name("GM_MODE_MINIMUM_CONTEXT_TOKENS", false));
         assert!(!Patterns::limit_name("STORY_MINIMUM_WIDTH", true));
+    }
+
+    #[test]
+    fn written_counts_keep_a_computed_measures_lines() {
+        let folder = crate::util::TempDir::new("ratchet-").unwrap();
+        let path = folder.path().join("ratchet.txt");
+        let counts: BTreeMap<(String, String), usize> = [
+            (("json-maps".to_owned(), "sylvia-app".to_owned()), 3),
+            (("ruleset-check".to_owned(), "example.rules:tool_schema_drift".to_owned()), 2),
+        ]
+        .into_iter()
+        .collect();
+        write_ratchet(&path, &counts, &["sylvia-app".to_owned()]).unwrap();
+        assert_eq!(read_ratchet(&path).unwrap(), counts);
     }
 
     #[test]
