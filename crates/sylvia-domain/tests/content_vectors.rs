@@ -127,10 +127,11 @@ fn catalogue_matches_python_bytes() {
     const CHANGED: [(&str, &str, &str); 5] = [
         (
             "package_runtime",
-            "e65f6bcb914a7ea05cee64aa6bf28cba930f1d84e3721613cc5cc61f88e7ffbb",
+            "0dd46ac721d92f0c862b7c42b48703e3e12f29f4fc10b624cfe6065817cde769",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
-             VD20: a precondition's reason (#1152)",
+             VD20: a precondition's reason (#1152); \
+             VD21: resources and what a tool spends (#1152)",
         ),
         (
             "package_archive",
@@ -152,10 +153,11 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "1869c64140536ebf6d7a1d0662f5096b31d6839320d9c10d34f2f2e248e33d8e",
+            "a7af9cb8f95d065efcbd0a0cbdfbb3741dde83bb60021266e8fbc0857fae3a4a",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             VD21: resources and what a tool spends (#1152)",
         ),
     ];
     for (name, expected) in hashes {
