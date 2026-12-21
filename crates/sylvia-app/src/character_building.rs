@@ -982,8 +982,10 @@ impl Rules {
         let mut bridge = MemoryStateBridge::new(&self.package_id, &roots, Some(&participants))
             .map_err(|error| error.message())?;
         let mut given = extra;
-        given.insert("character".into(), Value::str(CHARACTER_ID));
-        given.insert("character_state".into(), Value::str(CHARACTER_ID));
+        // The format's character parameters both name the one character of the run.
+        for name in format::APPLY_PARAMETERS {
+            given.insert(name.into(), Value::str(CHARACTER_ID));
+        }
         let parameters = runtime_parameters(tool, &given, &bridge, false).map_err(|error| error.message())?;
         let mut dice = Dice::new();
         let host = self.host.clone();
@@ -1040,10 +1042,12 @@ impl Rules {
         });
         let digest = sylvia_base::hash::sha256(canonical_json_bytes(&basis));
         let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
-        // Supplied by the engine, never by a caller, so the tool doesn't declare them.
+        // Supplied by the engine, never by a caller, so the tool doesn't declare them; the
+        // ruleset check's name rule reads the same list.
+        let [picks, chosen] = format::APPLY_INPUTS;
         let mut extra = Dict::new();
-        extra.insert("picks".into(), Value::dict(walk.pick.clone()));
-        extra.insert("chosen".into(), Value::dict(walk.chosen.clone()));
+        extra.insert(picks.into(), Value::dict(walk.pick.clone()));
+        extra.insert(chosen.into(), Value::dict(walk.chosen.clone()));
         let (result, bridge) =
             self.run_tool(&flow.apply, character, campaign, extra, seed).map_err(defect)?;
         let participant = bridge
