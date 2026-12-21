@@ -910,7 +910,7 @@ pub const APPLY_PARAMETERS: [&str; 2] = ["character", "character_state"];
 
 /// Every finding about a Ruleset's `character_building` section and its apply tools (their
 /// parameters, and no branch on a choice). `ruleset` is the whole resolved Ruleset; a Ruleset
-/// without the section has none. The strict check and package admission both read this.
+/// without the section has none. The ruleset check (`check_package`) reports these.
 pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
     use sylvia_base::yaml::Data;
     let Some(section) = ruleset.get_str(SECTION).filter(|section| !matches!(section, Data::None)) else {
@@ -976,14 +976,6 @@ pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
     findings
 }
 
-/// Package admission: [`check`]'s findings as `path: message guidance` lines.
-pub fn validate(ruleset: &sylvia_base::yaml::Data) -> Vec<String> {
-    check(ruleset)
-        .iter()
-        .map(|finding| format!("{}: {} {}", finding.path, finding.message, finding.guidance))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1012,7 +1004,7 @@ mod tests {
     }
 
     #[test]
-    fn ruleset_admission_reports_the_section_and_its_apply_tools() {
+    fn the_check_reports_the_section_and_its_apply_tools() {
         let yaml = r"
 sylvia_gm_runtime: {format: 1, state_namespace: practice.admission}
 character_building:
@@ -1033,14 +1025,17 @@ tools:
       on_true: [{set: {field: _x, value: '1'}}]
       on_false: []
 ";
-        let errors = super::super::schema_validator::validate_ruleset(yaml).unwrap();
-        let joined = errors.join("\n");
+        let findings = |text: &str| {
+            let data = sylvia_base::yaml::safe_load(text).unwrap().to_data().unwrap().unwrap();
+            check(&data)
+                .iter()
+                .map(|finding| format!("{}: {} {}", finding.path, finding.message, finding.guidance))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let joined = findings(yaml);
         assert!(joined.contains("character_building.creation.apply: No tool 'create'"), "{joined}");
-        let errors = super::super::schema_validator::validate_ruleset(
-            &yaml.replace("apply: create", "apply: advance"),
-        )
-        .unwrap();
-        let joined = errors.join("\n");
+        let joined = findings(&yaml.replace("apply: create", "apply: advance"));
         assert!(joined.contains("has no parameter 'character_state'"), "{joined}");
         assert!(
             joined.contains("tools.advance.effects[0].condition") && joined.contains("'warrior'"),

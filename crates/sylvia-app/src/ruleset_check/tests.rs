@@ -293,6 +293,15 @@ fn the_input_schema_keeps_authored_keys_and_the_last_of_a_twice_declared_input()
 }
 
 #[test]
+fn a_character_building_section_that_declares_nothing_is_found() {
+    let found =
+        findings_with(|text| format!("{text}character_building:\n  participant_kind: hero\n"), |_| {});
+    let finding = only(&found, "character_building_empty");
+    assert_eq!(finding.path.as_deref(), Some("$.character_building"));
+    assert_eq!(finding.file.as_deref(), Some(PACKAGE_RUNTIME_PATH));
+}
+
+#[test]
 fn every_rule_is_listed_once() {
     let mut codes: Vec<&str> = RULES.iter().map(|rule| rule.code).collect();
     codes.sort_unstable();

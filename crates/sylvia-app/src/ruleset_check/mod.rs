@@ -65,6 +65,25 @@ pub const RULES: &[Rule] = &[
         requires: "every name a {placeholder} in text reads is a parameter, a variable the tool sets, or an engine value",
     },
     Rule { code: "action_guarantees_missing", requires: "the runtime declares its action guarantees" },
+    Rule { code: "character_building_shape", requires: "each part of character_building is a mapping" },
+    Rule { code: "character_building_unknown_key", requires: "character_building uses only the fields its format defines" },
+    Rule { code: "character_building_field", requires: "each text field of character_building is non-empty text" },
+    Rule { code: "character_building_empty", requires: "character_building declares creation, advancement or both" },
+    Rule { code: "character_building_choice_id", requires: "each choice has a usable id" },
+    Rule { code: "character_building_pick", requires: "each choice is answered by a part that exists" },
+    Rule { code: "character_building_expression_invalid", requires: "every character_building expression parses" },
+    Rule {
+        code: "character_building_expression_root",
+        requires: "every character_building expression reads only the names available where it is",
+    },
+    Rule {
+        code: "character_building_apply_tool",
+        requires: "each apply tool declares the parameters character and character_state",
+    },
+    Rule {
+        code: "character_building_literal_id",
+        requires: "no expression compares a choice or an option to a literal id",
+    },
     Rule {
         code: "action_guarantees_invalid",
         requires: "the public tools annotate the inputs the action guarantees need",

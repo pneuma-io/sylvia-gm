@@ -111,6 +111,7 @@ impl Package<'_> {
         found.extend(runtime_dot_less_write_diagnostics(id, bytes));
         found.extend(runtime_unparsed_expression_diagnostics(id, bytes));
         found.extend(resolved.as_ref().map(|resolved| names(id, resolved)).unwrap_or_default());
+        found.extend(resolved.as_ref().map(|resolved| character_building(id, resolved)).unwrap_or_default());
         found.extend(guarantees_missing(id, &raw));
         found.extend(package_problems_at(id, &self.manifest.tools, bytes).into_iter().map(|problem| {
             finding(
@@ -145,6 +146,23 @@ fn names(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
                  no value is shown to the reader as it is."
             };
             finding(unknown.code, id, PACKAGE_RUNTIME_PATH, Some(unknown.path), unknown.message, guidance)
+        })
+        .collect()
+}
+
+/// The `character_building` section and its apply tools.
+fn character_building(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
+    sylvia_engine::ruleset::character_building::check(resolved)
+        .into_iter()
+        .map(|found| {
+            finding(
+                found.code,
+                id,
+                PACKAGE_RUNTIME_PATH,
+                Some(format!("$.{}", found.path)),
+                found.message,
+                &found.guidance,
+            )
         })
         .collect()
 }
