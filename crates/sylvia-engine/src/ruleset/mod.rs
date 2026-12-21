@@ -2,6 +2,7 @@
 
 pub mod action_guarantees;
 pub mod authoring_shape;
+pub mod character_building;
 pub mod data_ops;
 pub mod expression_names;
 pub mod model;

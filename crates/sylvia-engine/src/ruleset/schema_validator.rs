@@ -216,6 +216,7 @@ pub fn validate_ruleset_problems(data: &Data) -> EngineResult<Vec<RulesetProblem
             super::action_guarantees::validate(guarantees, tool_pairs),
         ));
     }
+    errors.extend(super::character_building::validate(&data));
 
     if let Some(narrative) = get(&data, "narrative") {
         if !matches!(narrative, Data::None | Data::Dict(_)) {
