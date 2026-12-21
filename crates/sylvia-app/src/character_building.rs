@@ -110,9 +110,24 @@ impl Finding {
 
     /// Whether the Ruleset, not the answer, is at fault.
     pub fn is_ruleset_defect(&self) -> bool {
-        self.code.starts_with("ruleset_") || self.code == "checked_then_refused"
+        self.code.starts_with("ruleset_") || self.code == "checked_then_refused" || self.code == UNANSWERABLE
+    }
+
+    /// Whether it stops an apply. A defect in the wording only ([`TEXT_DEFECTS`]) and a choice
+    /// nothing could answer ([`UNANSWERABLE`]) are reported with the offer and the result, and
+    /// never refuse: the player can do nothing about either.
+    pub fn refuses(&self) -> bool {
+        !TEXT_DEFECTS.contains(&self.code) && self.code != UNANSWERABLE
     }
 }
+
+/// Defects that leave a sentence short but what is allowed known.
+pub const TEXT_DEFECTS: [&str; 2] = ["ruleset_reason_placeholder", "ruleset_label"];
+
+/// A choice none of its options could answer (every one taken already, say). It isn't offered,
+/// and the level goes ahead without a pick for it; an apply tool that can't do without the pick
+/// refuses, and that is `checked_then_refused`.
+pub const UNANSWERABLE: &str = "choice_unanswerable";
 
 /// One option of an offered choice.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -135,6 +150,8 @@ pub struct OfferedChoice {
     pub pick: &'static str,
     /// The choice this one was asked under (`then`), if any.
     pub parent: Option<String>,
+    /// A repeated choice's row: its answer goes under `picks.<id>.<row>`.
+    pub row: Option<String>,
     pub options: Vec<OfferedOption>,
     /// `many`: how many to take.
     pub count: Option<(i64, i64)>,
@@ -144,6 +161,26 @@ pub struct OfferedChoice {
     pub values: Option<Vec<Json>>,
     /// `text`: the longest answer.
     pub max_length: Option<usize>,
+}
+
+impl OfferedChoice {
+    /// Where its answer goes, and how findings name it: the id, or `<id>.<row>` for a row of a
+    /// repeated choice.
+    pub fn key(&self) -> String {
+        match &self.row {
+            None => self.id.clone(),
+            Some(row) => format!("{}.{row}", self.id),
+        }
+    }
+
+    /// Its answer in `picks`, if given.
+    fn answer<'a>(&self, picks: &'a Json) -> Option<&'a Json> {
+        let given = picks.get(&self.id)?;
+        match &self.row {
+            None => Some(given),
+            Some(row) => given.get(row),
+        }
+    }
 }
 
 /// What a character may choose now. Closed offers always say why.
@@ -158,7 +195,8 @@ pub struct Offer {
     /// The choices the answers so far reach, in order; a `then` choice appears once its parent
     /// is answered.
     pub choices: Vec<OfferedChoice>,
-    /// Defects met while offering (an expression that failed), for the checks and Builder.
+    /// Defects met while offering (an expression that failed, a wording defect from
+    /// [`TEXT_DEFECTS`], or a choice left out as [`UNANSWERABLE`]), for the checks and Builder.
     pub findings: Vec<Finding>,
 }
 
@@ -181,8 +219,11 @@ pub struct Applied {
     /// The picks as the apply tool received them (no text answers).
     pub picks: Json,
     pub disagreements: Vec<Disagreement>,
-    /// What the apply tool said it did, for the card's summary.
+    /// What the apply tool said it did (its `publish` fields), for the card's summary.
     pub context: Json,
+    /// Defects met on the way that didn't refuse: the rules' wording ([`TEXT_DEFECTS`]) and
+    /// choices left out because nothing could answer them ([`UNANSWERABLE`]).
+    pub defects: Vec<Finding>,
 }
 
 /// Why nothing changed.
@@ -292,11 +333,12 @@ impl Rules {
         offer
     }
 
-    /// Every problem with `picks`: nothing missing, nothing extra, every answer allowed. Empty
-    /// means `apply` takes them.
+    /// Every problem with `picks` that stops `apply`: nothing missing, nothing extra, every
+    /// answer allowed. Empty means `apply` takes them. Defects in the wording alone are on the
+    /// offer, not here.
     pub fn check(&self, stage: Stage, character: &Character, picks: &Json, campaign: &Json) -> Vec<Finding> {
         let (walk, offer) = self.walk(stage, character, picks, campaign);
-        let mut findings = offer.findings;
+        let mut findings: Vec<Finding> = offer.findings.into_iter().filter(Finding::refuses).collect();
         let Some(walk) = walk else {
             if findings.is_empty() {
                 findings.push(Finding::ruleset("closed", None, offer.reason.unwrap_or_default()));
@@ -307,10 +349,10 @@ impl Rules {
         };
         findings.extend(walk.findings);
         for choice in &walk.offered {
-            if picks.get(&choice.id).is_none() {
+            if choice.answer(picks).is_none() {
                 findings.push(Finding::player(
                     "choice_missing",
-                    &choice.id,
+                    &choice.key(),
                     Json::Null,
                     allowed_of(choice),
                     format!("Choose {}.", choice.label),
@@ -326,15 +368,44 @@ impl Rules {
                 reason: "Give the answers as a mapping from each choice to its answer.".into(),
             });
         }
+        let offered_keys =
+            || Json::Array(walk.offered.iter().map(|choice| Json::from(choice.key())).collect());
         for (id, given) in picks.as_object().into_iter().flatten() {
-            if !walk.offered.iter().any(|choice| &choice.id == id) {
+            let rows: Vec<&OfferedChoice> = walk.offered.iter().filter(|choice| &choice.id == id).collect();
+            if rows.is_empty() {
                 findings.push(Finding::player(
                     "choice_unknown",
                     id,
                     given.clone(),
-                    Json::Array(walk.offered.iter().map(|choice| Json::from(choice.id.as_str())).collect()),
+                    offered_keys(),
                     "This isn't one of the choices on offer now.",
                 ));
+            } else if rows.iter().any(|choice| choice.row.is_some()) {
+                // A repeated choice: a mapping from each row to its answer, and only those rows.
+                let Some(answers) = given.as_object() else {
+                    findings.push(Finding::player(
+                        "answer_type",
+                        id,
+                        given.clone(),
+                        Json::Array(rows.iter().map(|choice| Json::from(choice.key())).collect()),
+                        format!(
+                            "Answer {} with a mapping from each of its rows to that row's answer.",
+                            rows[0].label
+                        ),
+                    ));
+                    continue;
+                };
+                for (row, answer) in answers {
+                    if !rows.iter().any(|choice| choice.row.as_ref() == Some(row)) {
+                        findings.push(Finding::player(
+                            "choice_unknown",
+                            &format!("{id}.{row}"),
+                            answer.clone(),
+                            offered_keys(),
+                            "This isn't one of the choices on offer now.",
+                        ));
+                    }
+                }
             }
         }
         findings
@@ -370,7 +441,7 @@ impl Rules {
                 )));
             }
         }
-        next.data = to_json(&data);
+        next.data = to_json(&data).map_err(unwritable("sheet"))?;
         let after = self.derive(&next, campaign);
         let mut disagreements = Vec::new();
         for (field, now) in &after {
@@ -417,15 +488,16 @@ impl Rules {
                     format!("'{field}': {}", error.message()),
                 )));
             }
-            next.state = to_json(&state);
+            next.state = to_json(&state).map_err(unwritable("state"))?;
         }
-        self.check_schemas(&next)?;
+        self.check_schemas(character, &next)?;
         Ok(Applied {
             character: next,
             level: offer.next_level,
-            picks: walk.pick_json(),
+            picks: walk.pick_json().map_err(unwritable("answers"))?,
             disagreements,
             context,
+            defects: offer.findings.into_iter().filter(|finding| !finding.refuses()).collect(),
         })
     }
 
@@ -550,6 +622,21 @@ impl Rules {
                 }
             }
         }
+        match self.facts(flow, character, campaign) {
+            Ok(Some(facts)) => {
+                scope.insert("facts".into(), facts);
+            }
+            Ok(None) => {}
+            Err(error) => {
+                offer.reason = Some("The rules couldn't work out what this character can choose.".into());
+                offer.findings.push(Finding::ruleset(
+                    "ruleset_facts",
+                    None,
+                    format!("{}.{}.facts: {error}", format::SECTION, stage.name()),
+                ));
+                return (None, offer);
+            }
+        }
         offer.open = true;
         let mut walk = Walk {
             scope,
@@ -582,33 +669,130 @@ impl Rules {
         for (index, choice) in choices.iter().enumerate() {
             let at = format!("{path}[{index}]");
             let scope = walk.scope_now();
-            if let Some(when) = &choice.when {
-                match self.eval(when, &scope) {
-                    Ok(value) if value.truthy() => {}
-                    Ok(_) => continue,
-                    Err(error) => {
-                        walk.findings.push(Finding::ruleset(
-                            "ruleset_expression",
-                            Some(&choice.id),
-                            format!("{at}.when: {error}"),
-                        ));
-                        continue;
-                    }
-                }
-            }
-            let offered = match self.offered(choice, parent, &scope, &at, &mut walk.findings) {
-                Ok(offered) => offered,
+            let Some(each) = &choice.each else {
+                self.walk_choice(choice, None, scope, parent, picks, walk, &at);
+                continue;
+            };
+            // A repeated choice: once per row, each reading its row as `item`. Its answers are
+            // kept by row id.
+            let rows = match self.each_rows(choice, each, &scope, &at) {
+                Ok(rows) => rows,
                 Err(finding) => {
                     walk.findings.push(finding);
                     continue;
                 }
             };
-            let answer = picks.get(&choice.id);
-            let (offered_choice, rows) = offered;
+            let (mut picked, mut chosen) = (Dict::new(), Dict::new());
+            for (row, item) in rows {
+                let mut row_scope = scope.clone();
+                row_scope.insert("item".into(), item);
+                let at = format!("{at}[{row}]");
+                if let Some((value, rows)) =
+                    self.walk_choice(choice, Some(&row), row_scope, parent, picks, walk, &at)
+                {
+                    picked.insert(row.clone(), value);
+                    chosen.insert(row, rows);
+                }
+            }
+            if !picked.is_empty() {
+                walk.pick.insert(choice.id.clone(), Value::dict(picked));
+                walk.chosen.insert(choice.id.clone(), Value::dict(chosen));
+            }
+        }
+    }
+
+    /// The rows a repeated choice is asked for, by id, in order.
+    fn each_rows(
+        &self,
+        choice: &Choice,
+        each: &format::Each,
+        scope: &Dict,
+        at: &str,
+    ) -> Result<Vec<(String, Value)>, Finding> {
+        let defect = |field: &str, error: String| {
+            Finding::ruleset("ruleset_expression", Some(&choice.id), format!("{at}.each.{field}: {error}"))
+        };
+        let from = self.eval(&each.from, scope).map_err(|error| defect("from", error))?;
+        let mut rows: Vec<(String, Value)> = Vec::new();
+        for item in option_rows(&from) {
+            let mut item_scope = scope.clone();
+            item_scope.insert("item".into(), item.clone());
+            let id = match self.eval(&each.id, &item_scope) {
+                Ok(Value::Str(id)) => id.to_string(),
+                Ok(Value::Int(id)) => id.to_string(),
+                Ok(_) => return Err(defect("id", "gives no text or whole number for a row".into())),
+                Err(error) => return Err(defect("id", error)),
+            };
+            if !format::is_identifier(&id) {
+                return Err(defect("id", format!("gives '{id}', which can't key an answer")));
+            }
+            if rows.iter().any(|(known, _)| *known == id) {
+                return Err(defect("id", format!("gives the id '{id}' to two rows")));
+            }
+            rows.push((id, item));
+        }
+        Ok(rows)
+    }
+
+    /// One choice, or one row of a repeated choice (`row`), asked in `scope`. Returns the
+    /// answer and its option rows when a row was answered.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the walk state a choice and its rows are asked in; a struct for one call adds nothing"
+    )]
+    fn walk_choice(
+        &self,
+        choice: &Choice,
+        row: Option<&str>,
+        scope: Dict,
+        parent: Option<&str>,
+        picks: &Json,
+        walk: &mut Walk,
+        at: &str,
+    ) -> Option<(Value, Value)> {
+        let key = match row {
+            None => choice.id.clone(),
+            Some(row) => format!("{}.{row}", choice.id),
+        };
+        {
+            if let Some(when) = &choice.when {
+                match self.eval(when, &scope) {
+                    Ok(value) if value.truthy() => {}
+                    Ok(_) => return None,
+                    Err(error) => {
+                        walk.findings.push(Finding::ruleset(
+                            "ruleset_expression",
+                            Some(&key),
+                            format!("{at}.when: {error}"),
+                        ));
+                        return None;
+                    }
+                }
+            }
+            let offered = match self.offered(choice, parent, &scope, at, &mut walk.findings) {
+                Ok(offered) => offered,
+                Err(mut finding) => {
+                    finding.choice = Some(key);
+                    walk.findings.push(finding);
+                    return None;
+                }
+            };
+            let (mut offered_choice, rows) = offered;
+            offered_choice.row = row.map(str::to_owned);
+            if !answerable(&offered_choice) {
+                // Nothing on offer can answer it: not the player's to fix, so it isn't offered
+                // and the level goes ahead without it.
+                walk.findings.push(Finding::ruleset(
+                    UNANSWERABLE,
+                    Some(&key),
+                    format!("{at}: nothing is left to choose for {}.", offered_choice.label),
+                ));
+                return None;
+            }
             walk.offered.push(offered_choice.clone());
-            let Some(answer) = answer else { continue };
+            let answer = offered_choice.answer(picks)?;
             match judge(choice, &offered_choice, answer, |option, amount| {
-                self.cost(choice, option, amount, &scope, &at)
+                self.cost(choice, option, amount, &scope, at)
             }) {
                 Ok(Judged::Pick(value, ids)) => {
                     let chosen: Vec<Value> = ids
@@ -622,6 +806,9 @@ impl Rules {
                     } else {
                         Value::list(chosen)
                     };
+                    if row.is_some() {
+                        return Some((value, chosen));
+                    }
                     walk.pick.insert(choice.id.clone(), value);
                     walk.chosen.insert(choice.id.clone(), chosen);
                 }
@@ -631,11 +818,15 @@ impl Rules {
                     }
                 }
                 Err(findings) => {
-                    walk.findings.extend(findings);
-                    continue;
+                    walk.findings.extend(findings.into_iter().map(|mut finding| {
+                        finding.choice = Some(key.clone());
+                        finding
+                    }));
+                    return None;
                 }
             }
             self.walk_choices(&choice.then, Some(&choice.id), picks, walk, &format!("{at}.then"));
+            None
         }
     }
 
@@ -657,11 +848,27 @@ impl Rules {
                 Err(error) => Err(defect(field, error)),
             }
         };
+        let label = match &choice.label_from {
+            None => choice.label.clone(),
+            Some(expression) => match self.eval(expression, scope) {
+                Ok(Value::None) => choice.label.clone(),
+                Ok(label) => render(&label),
+                Err(error) => {
+                    defects.push(Finding::ruleset(
+                        "ruleset_label",
+                        Some(&choice.id),
+                        format!("{at}.label_from: {error}"),
+                    ));
+                    choice.label.clone()
+                }
+            },
+        };
         let mut offered = OfferedChoice {
             id: choice.id.clone(),
-            label: choice.label.clone(),
+            label,
             pick: choice.pick.name(),
             parent: parent.map(str::to_owned),
+            row: None,
             options: Vec::new(),
             count: None,
             points: None,
@@ -889,19 +1096,19 @@ impl Rules {
         out
     }
 
-    /// Run the flow's apply tool on a copy of `character`.
-    fn run_apply(
+    /// Run one of the Ruleset's tools on an in-memory copy of `character`, with the apply tool's
+    /// two parameters and `extra`. Dice come from `seed`. The run's bridge is returned with the
+    /// result, so the caller decides what, if anything, is kept.
+    fn run_tool(
         &self,
-        flow: &Flow,
+        tool_name: &str,
         character: &Character,
-        walk: &Walk,
         campaign: &Json,
-        seed: &str,
-        stage: Stage,
-    ) -> Result<(Character, Json), Refusal> {
-        let defect = |reason: String| Refusal::one(Finding::ruleset("checked_then_refused", None, reason));
-        let Some(tool) = self.host.tool(&flow.apply) else {
-            return Err(defect(format!("The apply tool '{}' is not in the runtime.", flow.apply)));
+        extra: Dict,
+        seed: u64,
+    ) -> Result<(sylvia_engine::exec::ToolResult, MemoryStateBridge), String> {
+        let Some(tool) = self.host.tool(tool_name) else {
+            return Err(format!("The tool '{tool_name}' is not in the runtime."));
         };
         // The bridge holds mappings only: a missing sheet, state or campaign is an empty one.
         let mapping = |value: &Json| if value.is_object() { value.clone() } else { json!({}) };
@@ -919,29 +1126,19 @@ impl Rules {
         roots.insert(format!("{}.state", self.package_id), Value::from_json(&mapping(campaign)));
         roots.insert(format!("{}.entities", self.package_id), Value::dict(entities));
         let mut bridge = MemoryStateBridge::new(&self.package_id, &roots, Some(&participants))
-            .map_err(|error| defect(error.message()))?;
-        let mut given = Dict::new();
-        given.insert("character".into(), Value::str(CHARACTER_ID));
-        given.insert("character_state".into(), Value::str(CHARACTER_ID));
-        // Supplied by the engine, never by a caller, so the tool doesn't declare them.
-        given.insert("picks".into(), Value::dict(walk.pick.clone()));
-        given.insert("chosen".into(), Value::dict(walk.chosen.clone()));
-        let parameters =
-            runtime_parameters(tool, &given, &bridge, false).map_err(|error| defect(error.message()))?;
-        let basis = json!({
-            "seed": seed,
-            "package_id": self.package_id,
-            "stage": stage.name(),
-            "picks": walk.pick_json(),
-        });
-        let digest = sylvia_base::hash::sha256(canonical_json_bytes(&basis));
-        let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
+            .map_err(|error| error.message())?;
+        let mut given = extra;
+        // The format's character parameters both name the one character of the run.
+        for name in format::APPLY_PARAMETERS {
+            given.insert(name.into(), Value::str(CHARACTER_ID));
+        }
+        let parameters = runtime_parameters(tool, &given, &bridge, false).map_err(|error| error.message())?;
         let mut dice = Dice::new();
         let host = self.host.clone();
         let executed = dice
             .use_roll_source(Box::new(sylvia_engine::dice_stream::DiceStream::from_u64(seed)), |dice| {
                 execute_tool(
-                    &flow.apply,
+                    tool_name,
                     &parameters,
                     &*host,
                     Some(&mut bridge),
@@ -954,15 +1151,51 @@ impl Rules {
                 )
             })
             .0;
-        let result = match executed {
-            Ok(result) => result,
-            Err(error) => return Err(defect(error.message())),
-        };
+        let result = executed.map_err(|error| error.message())?;
         if !result.success {
-            let reason =
-                result.error.clone().unwrap_or_else(|| "The apply tool refused without a reason.".into());
-            return Err(defect(reason));
+            return Err(result.error.clone().unwrap_or_else(|| "The tool refused without a reason.".into()));
         }
+        Ok((result, bridge))
+    }
+
+    /// What the flow's facts tool publishes for `character`, as the `facts` root; nothing it
+    /// writes is kept. `None` when the flow declares none.
+    fn facts(&self, flow: &Flow, character: &Character, campaign: &Json) -> Result<Option<Value>, String> {
+        let Some(tool) = &flow.facts else { return Ok(None) };
+        let (result, _) = self.run_tool(tool, character, campaign, Dict::new(), 0)?;
+        Ok(Some(match result.public_context {
+            Some(published @ Value::Dict(_)) => published,
+            _ => Value::dict(Dict::new()),
+        }))
+    }
+
+    /// Run the flow's apply tool on a copy of `character`.
+    fn run_apply(
+        &self,
+        flow: &Flow,
+        character: &Character,
+        walk: &Walk,
+        campaign: &Json,
+        seed: &str,
+        stage: Stage,
+    ) -> Result<(Character, Json), Refusal> {
+        let defect = |reason: String| Refusal::one(Finding::ruleset("checked_then_refused", None, reason));
+        let basis = json!({
+            "seed": seed,
+            "package_id": self.package_id,
+            "stage": stage.name(),
+            "picks": walk.pick_json().map_err(unwritable("answers"))?,
+        });
+        let digest = sylvia_base::hash::sha256(canonical_json_bytes(&basis));
+        let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
+        // Supplied by the engine, never by a caller, so the tool doesn't declare them; the
+        // ruleset check's name rule reads the same list.
+        let [picks, chosen] = format::APPLY_INPUTS;
+        let mut extra = Dict::new();
+        extra.insert(picks.into(), Value::dict(walk.pick.clone()));
+        extra.insert(chosen.into(), Value::dict(walk.chosen.clone()));
+        let (result, bridge) =
+            self.run_tool(&flow.apply, character, campaign, extra, seed).map_err(defect)?;
         let participant = bridge
             .get_participant(CHARACTER_ID)
             .and_then(|value| json_safe(&value))
@@ -974,24 +1207,26 @@ impl Rules {
         let (Some(data), true) = (participant.get("data"), state.is_object()) else {
             return Err(defect("The apply tool left no character.".into()));
         };
-        let published = match &result.public_context {
-            None => result.context.clone(),
+        // What the tool published; its variables, parameters included, stay with the run.
+        let context = match &result.public_context {
             Some(Value::Dict(map)) => (**map).clone(),
-            Some(_) => Dict::new(),
+            _ => Dict::new(),
         };
-        // Local variables stay with the run.
-        let context: Dict = published.into_iter().filter(|(key, _)| !key.starts_with('_')).collect();
         let next = Character {
             kind: character.kind.clone(),
             schema_id: character.schema_id.clone(),
             data: data.clone(),
             state,
         };
-        Ok((next, to_json(&context)))
+        Ok((next, to_json(&context).map_err(unwritable("summary"))?))
     }
 
     /// The result against the package's participant and state schemas.
-    fn check_schemas(&self, character: &Character) -> Result<(), Refusal> {
+    /// The sheet against its schema, and the state fields this level wrote against theirs. A
+    /// field another tool wrote earlier, declared or not, is that tool's and never refuses a
+    /// level here: tool writes in play aren't checked against the schema, and placement leaves
+    /// the state open for the same reason.
+    fn check_schemas(&self, before: &Character, character: &Character) -> Result<(), Refusal> {
         let Some(declaration) = &self.participant else { return Ok(()) };
         let refuse = |what: &str, error: String| {
             Refusal::one(Finding::ruleset(
@@ -1007,11 +1242,68 @@ impl Rules {
         )
         .map_err(|error| refuse("sheet", error.message().to_string()))?;
         if let Some(schema) = &declaration.entity_state_schema {
-            sylvia_domain::schema_admission::validate_json_value(&character.state, schema, "character state")
+            let schema = Json::from(schema.clone());
+            let (old, new) = (&before.state, &character.state);
+            let mut written: Vec<String> = Vec::new();
+            for state in [old, new] {
+                for field in state.as_object().into_iter().flat_map(|fields| fields.keys()) {
+                    if old.get(field) != new.get(field) {
+                        written.push(field.clone());
+                    }
+                }
+            }
+            written.sort();
+            written.dedup();
+            let declared = |field: &str| schema["properties"].get(field).is_some();
+            if schema["additionalProperties"] == Json::Bool(false) {
+                if let Some(field) =
+                    written.iter().find(|field| new.get(field.as_str()).is_some() && !declared(field))
+                {
+                    return Err(refuse("state", format!("this level wrote the undeclared field '{field}'")));
+                }
+            }
+            let scoped = written_scope(&schema, &written);
+            let scoped = scoped.as_object().expect("a narrowed object schema is an object");
+            sylvia_domain::schema_admission::validate_json_value(&character.state, scoped, "character state")
                 .map_err(|error| refuse("state", error.message().to_string()))?;
         }
         Ok(())
     }
+}
+
+/// An object schema narrowed to the `written` fields: their declared schemas and requirements
+/// stay, every other field is left open. `allOf` branches and an `if`'s `then` are narrowed the
+/// same way. An undeclared written field is checked by the caller.
+fn written_scope(schema: &Json, written: &[String]) -> Json {
+    let mut scoped = schema.clone();
+    let is_written = |field: &str| written.iter().any(|known| known == field);
+    if let Some(properties) = scoped.get_mut("properties").and_then(Json::as_object_mut) {
+        properties.retain(|field, _| is_written(field));
+    }
+    // A written field the schema doesn't name meets the schema it gives every other field.
+    if let Some(extra) = schema.get("additionalProperties").filter(|extra| extra.as_object().is_some()) {
+        if scoped.get("properties").and_then(Json::as_object).is_none() {
+            scoped["properties"] = json!({});
+        }
+        for field in written.iter().filter(|field| schema["properties"].get(field.as_str()).is_none()) {
+            scoped["properties"][field.as_str()] = extra.clone();
+        }
+    }
+    if let Some(required) = scoped.get_mut("required").and_then(Json::as_array_mut) {
+        required.retain(|field| field.as_str().is_some_and(is_written));
+    }
+    if scoped.get("additionalProperties").is_some() {
+        scoped["additionalProperties"] = Json::Bool(true);
+    }
+    if let Some(branches) = scoped.get_mut("allOf").and_then(Json::as_array_mut) {
+        for branch in branches.iter_mut().filter(|branch| branch.as_object().is_some()) {
+            *branch = written_scope(branch, written);
+        }
+    }
+    if let Some(consequence) = schema.get("then").filter(|then| then.as_object().is_some()) {
+        scoped["then"] = written_scope(consequence, written);
+    }
+    scoped
 }
 
 /// The walk's running answers.
@@ -1034,7 +1326,7 @@ impl Walk {
         scope
     }
 
-    fn pick_json(&self) -> Json {
+    fn pick_json(&self) -> Result<Json, String> {
         to_json(&self.pick)
     }
 }
@@ -1043,6 +1335,18 @@ impl Walk {
 enum Judged {
     Pick(Value, Vec<String>),
     Text(String),
+}
+
+/// Whether the options on offer can answer `choice` at all: one available option for `one` and
+/// `allocate`, enough of them for `many`'s least count, one slot per value for `assign`.
+fn answerable(choice: &OfferedChoice) -> bool {
+    let available = choice.options.iter().filter(|option| option.available).count();
+    match choice.pick {
+        "text" => true,
+        "many" => available as i64 >= choice.count.map_or(1, |(min, _)| min),
+        "assign" => available == choice.values.as_ref().map_or(0, Vec::len),
+        _ => available > 0,
+    }
 }
 
 fn allowed_of(choice: &OfferedChoice) -> Json {
@@ -1317,9 +1621,20 @@ fn to_dict(value: &Json) -> Dict {
     }
 }
 
-/// Engine values as JSON. They came from JSON, so they always convert.
-fn to_json(dict: &Dict) -> Json {
-    json_safe(&Value::dict(dict.clone())).unwrap_or_else(|_| json!({}))
+/// Engine values as JSON, or why they can't be written (a number that isn't finite, a function).
+fn to_json(dict: &Dict) -> Result<Json, String> {
+    json_safe(&Value::dict(dict.clone())).map_err(|error| error.message())
+}
+
+/// A refusal for a result that can't be written: the character is never blanked instead.
+fn unwritable(what: &'static str) -> impl Fn(String) -> Refusal {
+    move |error| {
+        Refusal::one(Finding::ruleset(
+            "ruleset_unwritable",
+            None,
+            format!("The {what} the rules made can't be written: {error}"),
+        ))
+    }
 }
 
 /// A dotted field of a JSON value, `null` when absent.
