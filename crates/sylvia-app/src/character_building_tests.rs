@@ -57,11 +57,13 @@ character_building:
     requires:
     - condition: state.marks >= definitions.ranks[next_level].price
       reason: 'Rank {next_level} needs more marks than this wanderer has ({state.marks}).'
+    facts: survey_wanderer
     choices:
     - id: oath
       label: Oath
+      label_from: facts.oath_label
       pick: one
-      when: definitions.ranks[next_level].oath == true
+      when: definitions.ranks[next_level].oath == true and facts.oaths_taken < 2
       options: {from: definitions.oaths, label: option.name}
       then:
       - id: boon
@@ -95,6 +97,19 @@ tools:
     - set: {field: character_state.talents, value: picks.talents}
     - set: {field: character_state.burdens, value: definitions.starting_burdens}
     - set: {field: character_state.oaths, value: []}
+  survey_wanderer:
+    parameters:
+    - {name: character, resolve: participant}
+    - {name: character_state, resolve: entity}
+    effects:
+    - set: {field: _taken, value: '0'}
+    - for_each:
+        collection: character_state.oaths
+        as: _oath
+        do:
+        - set: {field: _taken, value: '_taken + 1'}
+    - set: {field: character_state.rank, value: '99'}
+    - publish: {fields: {oaths_taken: _taken, oath_label: Oath sworn at this rank}}
   advance_wanderer:
     parameters:
     - {name: character, resolve: participant}
@@ -264,6 +279,9 @@ fn a_choice_follows_the_pick_it_depends_on() {
     let offer = rules.offer(Stage::Advancement, &character, &map(json!({"oath": "mend"})), &campaign());
     let boon = offer.choices.iter().find(|choice| choice.id == "boon").unwrap();
     assert_eq!(boon.parent.as_deref(), Some("oath"));
+    // The label comes from the data, read by the facts tool; its writes are thrown away.
+    assert_eq!(offer.choices[0].label, "Oath sworn at this rank");
+    assert_eq!(character.state["rank"], json!(1));
     let bulwark = boon.options.iter().find(|option| option.id == "bulwark").unwrap();
     assert!(!bulwark.available);
     assert_eq!(bulwark.reason.as_deref(), Some("Bulwark belongs to another oath."));
@@ -454,6 +472,24 @@ fn a_result_that_cannot_be_written_is_refused_and_never_blanks_the_character() {
     let mut values = Dict::new();
     values.insert("vigor".into(), Value::Float(f64::NAN));
     assert!(to_json(&values).is_err());
+}
+
+#[test]
+fn a_facts_tool_that_fails_closes_the_flow_and_says_why() {
+    let runtime = RUNTIME.replace(
+        "    - set: {field: character_state.rank, value: '99'}",
+        "    - require: {condition: character_state.rank > 5, error: Not yet.}",
+    );
+    assert_ne!(runtime, RUNTIME);
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let offer = rules.offer(Stage::Advancement, &created(), &json!({}), &campaign());
+    assert!(!offer.open);
+    assert_eq!(offer.reason.as_deref(), Some("The rules couldn't work out what this character can choose."));
+    assert_eq!(codes(&offer.findings), ["ruleset_facts"]);
+    let refusal = rules
+        .apply(Stage::Advancement, &created(), &json!({"oath": "ward"}), &campaign(), "seed")
+        .unwrap_err();
+    assert_eq!(codes(&refusal.findings), ["ruleset_facts"]);
 }
 
 #[test]

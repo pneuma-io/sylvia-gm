@@ -121,7 +121,7 @@ impl Finding {
 }
 
 /// Defects that leave a sentence short but what is allowed known.
-pub const TEXT_DEFECTS: [&str; 1] = ["ruleset_reason_placeholder"];
+pub const TEXT_DEFECTS: [&str; 2] = ["ruleset_reason_placeholder", "ruleset_label"];
 
 /// One option of an offered choice.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -564,6 +564,21 @@ impl Rules {
                 }
             }
         }
+        match self.facts(flow, character, campaign) {
+            Ok(Some(facts)) => {
+                scope.insert("facts".into(), facts);
+            }
+            Ok(None) => {}
+            Err(error) => {
+                offer.reason = Some("The rules couldn't work out what this character can choose.".into());
+                offer.findings.push(Finding::ruleset(
+                    "ruleset_facts",
+                    None,
+                    format!("{}.{}.facts: {error}", format::SECTION, stage.name()),
+                ));
+                return (None, offer);
+            }
+        }
         offer.open = true;
         let mut walk = Walk {
             scope,
@@ -671,9 +686,24 @@ impl Rules {
                 Err(error) => Err(defect(field, error)),
             }
         };
+        let label = match &choice.label_from {
+            None => choice.label.clone(),
+            Some(expression) => match self.eval(expression, scope) {
+                Ok(Value::None) => choice.label.clone(),
+                Ok(label) => render(&label),
+                Err(error) => {
+                    defects.push(Finding::ruleset(
+                        "ruleset_label",
+                        Some(&choice.id),
+                        format!("{at}.label_from: {error}"),
+                    ));
+                    choice.label.clone()
+                }
+            },
+        };
         let mut offered = OfferedChoice {
             id: choice.id.clone(),
-            label: choice.label.clone(),
+            label,
             pick: choice.pick.name(),
             parent: parent.map(str::to_owned),
             options: Vec::new(),
@@ -903,19 +933,19 @@ impl Rules {
         out
     }
 
-    /// Run the flow's apply tool on a copy of `character`.
-    fn run_apply(
+    /// Run one of the Ruleset's tools on an in-memory copy of `character`, with the apply tool's
+    /// two parameters and `extra`. Dice come from `seed`. The run's bridge is returned with the
+    /// result, so the caller decides what, if anything, is kept.
+    fn run_tool(
         &self,
-        flow: &Flow,
+        tool_name: &str,
         character: &Character,
-        walk: &Walk,
         campaign: &Json,
-        seed: &str,
-        stage: Stage,
-    ) -> Result<(Character, Json), Refusal> {
-        let defect = |reason: String| Refusal::one(Finding::ruleset("checked_then_refused", None, reason));
-        let Some(tool) = self.host.tool(&flow.apply) else {
-            return Err(defect(format!("The apply tool '{}' is not in the runtime.", flow.apply)));
+        extra: Dict,
+        seed: u64,
+    ) -> Result<(sylvia_engine::exec::ToolResult, MemoryStateBridge), String> {
+        let Some(tool) = self.host.tool(tool_name) else {
+            return Err(format!("The tool '{tool_name}' is not in the runtime."));
         };
         // The bridge holds mappings only: a missing sheet, state or campaign is an empty one.
         let mapping = |value: &Json| if value.is_object() { value.clone() } else { json!({}) };
@@ -933,29 +963,17 @@ impl Rules {
         roots.insert(format!("{}.state", self.package_id), Value::from_json(&mapping(campaign)));
         roots.insert(format!("{}.entities", self.package_id), Value::dict(entities));
         let mut bridge = MemoryStateBridge::new(&self.package_id, &roots, Some(&participants))
-            .map_err(|error| defect(error.message()))?;
-        let mut given = Dict::new();
+            .map_err(|error| error.message())?;
+        let mut given = extra;
         given.insert("character".into(), Value::str(CHARACTER_ID));
         given.insert("character_state".into(), Value::str(CHARACTER_ID));
-        // Supplied by the engine, never by a caller, so the tool doesn't declare them.
-        given.insert("picks".into(), Value::dict(walk.pick.clone()));
-        given.insert("chosen".into(), Value::dict(walk.chosen.clone()));
-        let parameters =
-            runtime_parameters(tool, &given, &bridge, false).map_err(|error| defect(error.message()))?;
-        let basis = json!({
-            "seed": seed,
-            "package_id": self.package_id,
-            "stage": stage.name(),
-            "picks": walk.pick_json().map_err(unwritable("answers"))?,
-        });
-        let digest = sylvia_base::hash::sha256(canonical_json_bytes(&basis));
-        let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
+        let parameters = runtime_parameters(tool, &given, &bridge, false).map_err(|error| error.message())?;
         let mut dice = Dice::new();
         let host = self.host.clone();
         let executed = dice
             .use_roll_source(Box::new(sylvia_engine::dice_stream::DiceStream::from_u64(seed)), |dice| {
                 execute_tool(
-                    &flow.apply,
+                    tool_name,
                     &parameters,
                     &*host,
                     Some(&mut bridge),
@@ -968,15 +986,49 @@ impl Rules {
                 )
             })
             .0;
-        let result = match executed {
-            Ok(result) => result,
-            Err(error) => return Err(defect(error.message())),
-        };
+        let result = executed.map_err(|error| error.message())?;
         if !result.success {
-            let reason =
-                result.error.clone().unwrap_or_else(|| "The apply tool refused without a reason.".into());
-            return Err(defect(reason));
+            return Err(result.error.clone().unwrap_or_else(|| "The tool refused without a reason.".into()));
         }
+        Ok((result, bridge))
+    }
+
+    /// What the flow's facts tool publishes for `character`, as the `facts` root; nothing it
+    /// writes is kept. `None` when the flow declares none.
+    fn facts(&self, flow: &Flow, character: &Character, campaign: &Json) -> Result<Option<Value>, String> {
+        let Some(tool) = &flow.facts else { return Ok(None) };
+        let (result, _) = self.run_tool(tool, character, campaign, Dict::new(), 0)?;
+        Ok(Some(match result.public_context {
+            Some(published @ Value::Dict(_)) => published,
+            _ => Value::dict(Dict::new()),
+        }))
+    }
+
+    /// Run the flow's apply tool on a copy of `character`.
+    fn run_apply(
+        &self,
+        flow: &Flow,
+        character: &Character,
+        walk: &Walk,
+        campaign: &Json,
+        seed: &str,
+        stage: Stage,
+    ) -> Result<(Character, Json), Refusal> {
+        let defect = |reason: String| Refusal::one(Finding::ruleset("checked_then_refused", None, reason));
+        let basis = json!({
+            "seed": seed,
+            "package_id": self.package_id,
+            "stage": stage.name(),
+            "picks": walk.pick_json().map_err(unwritable("answers"))?,
+        });
+        let digest = sylvia_base::hash::sha256(canonical_json_bytes(&basis));
+        let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
+        // Supplied by the engine, never by a caller, so the tool doesn't declare them.
+        let mut extra = Dict::new();
+        extra.insert("picks".into(), Value::dict(walk.pick.clone()));
+        extra.insert("chosen".into(), Value::dict(walk.chosen.clone()));
+        let (result, bridge) =
+            self.run_tool(&flow.apply, character, campaign, extra, seed).map_err(defect)?;
         let participant = bridge
             .get_participant(CHARACTER_ID)
             .and_then(|value| json_safe(&value))

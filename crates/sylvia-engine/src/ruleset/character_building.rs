@@ -9,17 +9,21 @@
 //! ```yaml
 //! character_building:
 //!   participant_kind: player_character
-//!   creation:   {choices: [...], apply: <tool>}
+//!   creation:   {facts: <tool>, choices: [...], apply: <tool>}
 //!   advancement:
 //!     level: <expression>            # the character's current level
 //!     maximum_level: <expression>
 //!     requires: [{condition: <expression>, reason: <player words>}]
+//!     facts: <tool>                  # optional: read-only, publishes what the choices read
 //!     choices: [...]
 //!     apply: <tool>
 //!   derive: [{set: {field, value}, condition}]   # computed state, after every apply
 //! ```
 //!
-//! A choice is `{id, label, pick, when, options, then, ...}`; `pick` is one of [`Pick`]. This
+//! A choice is `{id, label, label_from, pick, when, options, then, ...}`; `pick` is one of
+//! [`Pick`]. A flow's `facts` tool runs before its choices are offered, on a copy of the character
+//! that is thrown away; what it publishes is read as `facts` (a loop over the character's lists,
+//! which an expression can't write, belongs there). This
 //! module parses the declaration and reports every structural mistake as a [`Finding`] with its
 //! path. Applying the answers lives with the package runtime (`sylvia-app`).
 
@@ -33,8 +37,9 @@ pub const SECTION: &str = "character_building";
 pub const TEXT_LIMIT: usize = 200;
 
 /// The roots an expression in the declaration may read. `option` only in option-level fields.
-pub const EXPRESSION_ROOTS: [&str; 10] = [
+pub const EXPRESSION_ROOTS: [&str; 11] = [
     "character",
+    "facts",
     "state",
     "campaign",
     "pick",
@@ -113,6 +118,9 @@ pub struct Count {
 pub struct Choice {
     pub id: String,
     pub label: String,
+    /// The label as an expression, when it comes from the data (a table's own wording); `label`
+    /// is shown when it gives nothing.
+    pub label_from: Option<String>,
     pub pick: Pick,
     /// The choice exists only when this holds.
     pub when: Option<String>,
@@ -134,6 +142,9 @@ pub struct Choice {
 /// A set of choices and the tool that applies their answers.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Flow {
+    /// An internal tool, with the apply tool's two parameters, that publishes what the choices
+    /// read as `facts`. It runs on a copy of the character; nothing it writes is kept.
+    pub facts: Option<String>,
     pub choices: Vec<Choice>,
     /// An internal tool of the Ruleset with the parameters `character` (`resolve: participant`)
     /// and `character_state` (`resolve: entity`). The engine also gives it `picks`, the checked
@@ -474,6 +485,7 @@ impl Reader {
             &[
                 "id",
                 "label",
+                "label_from",
                 "pick",
                 "when",
                 "options",
@@ -501,6 +513,7 @@ impl Reader {
             }
         }
         let label = self.text(map, "label", path, true);
+        let label_from = self.expression(map, "label_from", path, false);
         let pick = match map.get("pick") {
             Some(Json::String(name)) => match Pick::ALL.iter().find(|(known, _)| known == name) {
                 Some((_, pick)) => Some(*pick),
@@ -625,6 +638,7 @@ impl Reader {
         Some(Choice {
             id: id?,
             label: label?,
+            label_from,
             pick,
             when,
             options,
@@ -639,9 +653,10 @@ impl Reader {
 
     fn flow(&mut self, map: &Json, path: &str) -> Option<Flow> {
         let mut seen = Vec::new();
+        let facts = self.text(map, "facts", path, false);
         let choices = self.choices(map.get("choices"), &format!("{path}.choices"), &mut seen);
         let apply = self.text(map, "apply", path, true);
-        Some(Flow { choices, apply: apply? })
+        Some(Flow { facts, choices, apply: apply? })
     }
 }
 
@@ -735,7 +750,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
     let creation = match map.get("creation") {
         None | Some(Json::Null) => None,
         Some(value) => reader.object(value, ".creation", "'creation'").and_then(|creation| {
-            reader.known_keys(creation, ".creation", &["choices", "apply"]);
+            reader.known_keys(creation, ".creation", &["facts", "choices", "apply"]);
             reader.flow(creation, ".creation")
         }),
     };
@@ -745,7 +760,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             reader.known_keys(
                 advancement,
                 ".advancement",
-                &["level", "maximum_level", "requires", "choices", "apply"],
+                &["level", "maximum_level", "requires", "facts", "choices", "apply"],
             );
             let level = reader.expression(advancement, "level", ".advancement", true);
             let maximum_level = reader.expression(advancement, "maximum_level", ".advancement", true);
@@ -805,17 +820,19 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
         derive,
     };
     for (flow, path) in [
-        (building.creation.as_ref(), ".creation.apply"),
-        (building.advancement.as_ref().map(|advancement| &advancement.flow), ".advancement.apply"),
+        (building.creation.as_ref(), ".creation"),
+        (building.advancement.as_ref().map(|advancement| &advancement.flow), ".advancement"),
     ] {
-        if let Some(flow) = flow {
-            if !tools.contains(&flow.apply) {
-                reader.report(
+        let Some(flow) = flow else { continue };
+        for (key, tool) in [("apply", Some(&flow.apply)), ("facts", flow.facts.as_ref())] {
+            match tool {
+                Some(tool) if !tools.contains(tool) => reader.report(
                     "character_building_apply_tool",
-                    path,
-                    format!("No tool '{}' is declared.", flow.apply),
+                    &format!("{path}.{key}"),
+                    format!("No tool '{tool}' is declared."),
                     "Name an internal tool of this Ruleset that takes character and character_state.",
-                );
+                ),
+                _ => {}
             }
         }
     }
@@ -1011,11 +1028,25 @@ pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
     ];
     for (flow, name) in flows {
         let Some(flow) = flow else { continue };
-        let Some((_, tool)) =
-            tools.iter().find(|(key, _)| matches!(key, Data::Str(key) if *key == flow.apply))
-        else {
-            continue;
-        };
+        for (key, tool_name) in [("apply", Some(&flow.apply)), ("facts", flow.facts.as_ref())] {
+            let Some(tool_name) = tool_name else { continue };
+            findings.extend(tool_parameters(tools, tool_name, &format!(".{name}.{key}")));
+        }
+        // Only the apply tool reads the picks; the facts tool runs before there are any.
+        findings.extend(apply_tool_literal_ids(ruleset, &flow.apply));
+    }
+    findings
+}
+
+/// The findings for a flow tool missing one of [`APPLY_PARAMETERS`].
+fn tool_parameters(
+    tools: &[(sylvia_base::yaml::Data, sylvia_base::yaml::Data)],
+    name: &str,
+    path: &str,
+) -> Vec<Finding> {
+    use sylvia_base::yaml::Data;
+    let mut findings = Vec::new();
+    if let Some((_, tool)) = tools.iter().find(|(key, _)| matches!(key, Data::Str(key) if key == name)) {
         let parameters: Vec<String> = match tool.get_str("parameters") {
             Some(Data::List(items)) => items
                 .iter()
@@ -1030,13 +1061,12 @@ pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
             if !parameters.iter().any(|parameter| parameter == expected) {
                 findings.push(Finding::new(
                     "character_building_apply_tool",
-                    &format!(".{name}.apply"),
-                    format!("The tool '{}' has no parameter '{expected}'.", flow.apply),
+                    path,
+                    format!("The tool '{name}' has no parameter '{expected}'."),
                     "Give it the parameters character (resolve: participant) and character_state (resolve: entity).",
                 ));
             }
         }
-        findings.extend(apply_tool_literal_ids(ruleset, &flow.apply));
     }
     findings
 }
@@ -1102,10 +1132,42 @@ tools:
         assert!(joined.contains("character_building.creation.apply: No tool 'create'"), "{joined}");
         let joined = findings(&yaml.replace("apply: create", "apply: advance"));
         assert!(joined.contains("has no parameter 'character_state'"), "{joined}");
+        let errors = super::super::schema_validator::validate_ruleset(
+            &yaml
+                .replace("apply: create", "apply: advance")
+                .replace("    apply: advance\n", "    facts: advance\n    apply: advance\n"),
+        )
+        .unwrap();
+        assert!(
+            errors.iter().any(|line| line
+                .starts_with("character_building.advancement.facts: The tool 'advance' has no parameter")),
+            "{errors:?}"
+        );
         assert!(
             joined.contains("tools.advance.effects[0].condition") && joined.contains("'warrior'"),
             "{joined}"
         );
+    }
+
+    #[test]
+    fn a_flow_reads_facts_from_a_declared_tool_and_labels_from_data() {
+        let mut section = minimal();
+        section["advancement"]["facts"] = json!("apply_creation");
+        section["advancement"]["choices"][1]["label_from"] = json!("facts.spell_label");
+        let building = parse(&section, &tools()).unwrap();
+        let flow = &building.advancement.unwrap().flow;
+        assert_eq!(flow.facts.as_deref(), Some("apply_creation"));
+        assert_eq!(flow.choices[1].label_from.as_deref(), Some("facts.spell_label"));
+        section["advancement"]["facts"] = json!("gather");
+        section["advancement"]["choices"][1]["label_from"] = json!("sheet.label");
+        let found = codes(&section);
+        assert!(
+            found.contains(&("character_building_apply_tool", "character_building.advancement.facts".into()))
+        );
+        assert!(found.contains(&(
+            "character_building_expression_root",
+            "character_building.advancement.choices[1].label_from".into()
+        )));
     }
 
     fn tools() -> Vec<String> {
