@@ -204,6 +204,13 @@
     "type": "object",
     "description": "The Ruleset's ui/effects.json: palettes, sounds, recipes and lasting looks (docs/design/effects-system.md, section 8). Checked in full when the source is compiled."
    },
+   "state_kinds": {
+    "type": "object",
+    "description": "The kinds of state the tools read and write: each a JSON Schema subset (type, properties, items, additionalProperties, required). The Ruleset check validates its contents.",
+    "additionalProperties": {
+     "type": "object"
+    }
+   },
    "tests": {
     "$ref": "urn:sylvia-gm:content:ruleset-tests:1"
    }
@@ -1903,6 +1910,17 @@
         "type": "object",
         "description": "Open runtime item schema.",
         "additionalProperties": true
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1
        },
        {
         "$ref": "#/$defs/template"

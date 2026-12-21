@@ -192,6 +192,20 @@ fn without_added<'a>(items: &[&'a str]) -> Vec<&'a str> {
     items.iter().copied().filter(|item| !ADDED_STEPS.contains(item)).collect()
 }
 
+/// Fields added to existing steps since 0.4.1 (row VE6): a step's kind of entity. The comparison
+/// leaves each out after checking it is the step's last field.
+const ADDED_FIELDS: [(&str, &str); 1] = [("create_entity", "kind")];
+
+fn without_added_fields<'a>(step: &str, fields: &[&'a str]) -> Vec<&'a str> {
+    let mut fields = fields.to_vec();
+    for (added_to, added) in ADDED_FIELDS {
+        if added_to == step {
+            assert_eq!(fields.pop(), Some(added), "{step} declares {added} last");
+        }
+    }
+    fields
+}
+
 #[test]
 fn declarations_match_python() {
     let vectors = vectors();
@@ -224,7 +238,7 @@ fn declarations_match_python() {
     let fields: serde_json::Map<String, Json> = EFFECT_BODY_FIELDS
         .iter()
         .filter(|(name, _)| !ADDED_STEPS.contains(name))
-        .map(|(name, fields)| ((*name).to_owned(), json!(fields)))
+        .map(|(name, fields)| ((*name).to_owned(), json!(without_added_fields(name, fields))))
         .collect();
     assert_same_json(
         &Json::Object(fields),
