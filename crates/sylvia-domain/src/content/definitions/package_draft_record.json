@@ -666,6 +666,60 @@
           }
          }
         },
+        "granted_when": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 2000,
+         "description": "Who has this control at all: an expression over the character (actor, the participant's record, and actor_state, its entity). A character for whom it is false isn't shown the control."
+        },
+        "choices": {
+         "type": "object",
+         "minProperties": 1,
+         "maxProperties": 16,
+         "description": "Where each tool input the player picks gets its values: from a list (from, with each value's label) or a bounded number (range). The owner runs the tool's preconditions for each value.",
+         "propertyNames": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+         },
+         "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+           },
+           "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+           },
+           "range": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "min",
+             "max"
+            ],
+            "properties": {
+             "min": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+             },
+             "max": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+             }
+            }
+           }
+          }
+         }
+        },
         "say": {
          "type": "string",
          "minLength": 1,
@@ -916,6 +970,13 @@
        "type": "object",
        "additionalProperties": true
       },
+      "entity_kind": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64,
+       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+       "description": "The name of the state kind this participant's entity is. entity_state_schema owns its shape; state_kinds does not declare it again."
+      },
       "initial_state_validation": {
        "type": "object",
        "required": [
@@ -983,6 +1044,9 @@
      },
      "additionalProperties": false,
      "dependentRequired": {
+      "entity_kind": [
+       "entity_state_schema"
+      ],
       "entity_state_schema": [
        "initial_state_calculations"
       ],
