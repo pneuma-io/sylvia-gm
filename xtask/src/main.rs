@@ -21,6 +21,7 @@ mod owner_features;
 mod public;
 mod ratchet;
 mod ruleset;
+mod ruleset_names;
 mod skills;
 mod srd_lite;
 mod stage;

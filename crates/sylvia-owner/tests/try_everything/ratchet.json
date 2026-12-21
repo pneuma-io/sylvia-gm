@@ -1,0 +1,149 @@
+{
+  "format": 1,
+  "about": "The try-everything check's ratchet (crates/sylvia-owner/tests/try_everything/ratchet.rs). Coverage can't fall, possible character-levels can't fall (owed levels close only by being checked), a skip the record doesn't list fails, failure counts can't rise, and a sample may only find causes recorded here. Only the complete run with TRY_EVERYTHING_UPDATE=1 moves it, and only when it passes; raising a failure count is a hand edit a reviewer sees.",
+  "failure_names": [
+    "offered_refused",
+    "checked_then_refused",
+    "accepted_then_failed",
+    "jam",
+    "no_exit",
+    "engine_words",
+    "hidden_capability",
+    "needs_gm",
+    "unclassified"
+  ],
+  "packages": {
+    "sylvia.srd-lite.bg3": {
+      "coverage": {
+        "alone": 1179,
+        "character_levels_checked": 12,
+        "characters": 12,
+        "dark_controls_called": 613,
+        "offers": 1804,
+        "owner_checks": 1179,
+        "pairs": 3256,
+        "player_texts": 3072,
+        "sequences": 1440,
+        "situations": 72
+      },
+      "possible": 240,
+      "owed": 228,
+      "skips": [],
+      "not_built": [
+        "dnd-inventory/prepare-melee",
+        "dnd-inventory/prepare-ranged"
+      ],
+      "failures": {
+        "offered_refused": 3297,
+        "checked_then_refused": 364,
+        "accepted_then_failed": 0,
+        "jam": 0,
+        "no_exit": 0,
+        "engine_words": 40,
+        "hidden_capability": 0,
+        "needs_gm": 656,
+        "unclassified": 0
+      },
+      "causes": {
+        "offered_refused": [
+          "Action Surge requires at least two Fighter levels.",
+          "Bardic Inspiration goes to another creature, not the bard.",
+          "No Healer's Kit carried.",
+          "Only a dying creature at # Hit Points can be stabilized.",
+          "Swimming in this mode needs a Swim Speed.",
+          "The bard has no Bardic Inspiration use left; uses return on a Long Rest.",
+          "The character has no authoritative Fighter level.",
+          "The creature has no Fly Speed.",
+          "The creature must be alive and wounded.",
+          "This mode requires a Climb Speed; ordinary climbing requires separately accounting for its extra movement cost.",
+          "Tool parameters do not match the exposed operation schema",
+          "refused after an earlier step committed: Action already used this turn.",
+          "refused after an earlier step committed: Bonus action already used this turn.",
+          "refused after an earlier step committed: Help requires the creature's available Action.",
+          "refused after an earlier step committed: No attacks left this turn.",
+          "refused after an earlier step committed: Prepare a main-hand weapon before activating this set.",
+          "refused after an earlier step committed: That creature already holds a Bardic Inspiration die.",
+          "refused after an earlier step committed: The actual combat recipient is beyond range or lacks a clear path on this plane.",
+          "refused after an earlier step committed: The combat action for this turn has already been spent.",
+          "refused after an earlier step committed: The creature has already spent its Bonus Action this turn.",
+          "refused after an earlier step committed: The creature has no action remaining on this turn.",
+          "refused after an earlier step committed: The selected attack mode is not available for this weapon.",
+          "refused after an earlier step committed: There is no item worn in that slot.",
+          "refused after an earlier step committed: This action's prerequisites are not currently met"
+        ],
+        "checked_then_refused": [
+          "Clear the prepared melee off-hand weapon before equipping a shield.",
+          "Only a Rogue of level # or higher (Cunning Action) can take Dash, Disengage or Hide as a Bonus Action. Check input 'bonus_action'.",
+          "Parameter validation failed: Missing required parameter 'selected_skill'; Missing required parameter 'target_willing'",
+          "Parameter validation failed: Missing required parameter 'targets'",
+          "Prepare a main-hand weapon before activating this set.",
+          "Stabilization requires a creature at # Hit Points.",
+          "The actual combat recipient is beyond range or lacks a clear path on this plane.",
+          "The actual spell-attack target is beyond range or lacks a clear path on this plane.",
+          "The prepared melee weapon uses two hands; change that set before equipping a shield.",
+          "The selected ability is not permitted for this weapon attack.",
+          "The selected attack mode is not available for this weapon.",
+          "The target is beyond the weapon's long range. Target # ft away; melee reach # ft; # ft of movement left. In hand: greataxe (melee). Other prepared set: shortbow (ranged #/# ft). Unarmed Strike: melee reach. Move within reach first if the movement covers it, then attack; otherwise use a mode that rea…",
+          "The target is beyond the weapon's long range. Target # ft away; melee reach # ft; # ft of movement left. In hand: greatsword (melee). Other prepared set: shortbow (ranged #/# ft). Unarmed Strike: melee reach. Move within reach first if the movement covers it, then attack; otherwise use a mode that r…",
+          "The target is beyond the weapon's long range. Target # ft away; melee reach # ft; # ft of movement left. In hand: longsword (melee). Other prepared set: shortbow (ranged #/# ft). Unarmed Strike: melee reach. Move within reach first if the movement covers it, then attack; otherwise use a mode that re…",
+          "The target is beyond the weapon's long range. Target # ft away; melee reach # ft; # ft of movement left. In hand: mace (melee). Unarmed Strike: melee reach. Move within reach first if the movement covers it, then attack; otherwise use a mode that reaches from here.",
+          "The target is beyond the weapon's long range. Target # ft away; melee reach # ft; # ft of movement left. In hand: quarterstaff (melee). Unarmed Strike: melee reach. Move within reach first if the movement covers it, then attack; otherwise use a mode that reaches from here.",
+          "The target is beyond this melee weapon's reach. Target # ft away; melee reach # ft; # ft of movement left. In hand: dagger (melee or thrown #/# ft). Unarmed Strike: melee reach. Move within reach first if the movement covers it, then attack; otherwise use a mode that reaches from here.",
+          "The target is beyond this melee weapon's reach. Target # ft away; melee reach # ft; # ft of movement left. In hand: spear (melee or thrown #/# ft). Other prepared set: shortbow (ranged #/# ft). Unarmed Strike: melee reach. Move within reach first if the movement covers it, then attack; otherwise use…",
+          "The target is beyond this melee weapon's reach. Target # ft away; melee reach # ft; # ft of movement left. In hand: spear (melee or thrown #/# ft). Unarmed Strike: melee reach. Move within reach first if the movement covers it, then attack; otherwise use a mode that reaches from here.",
+          "There is no item worn in that slot.",
+          "Wholeness of Body requires Open Hand Monk level #",
+          "Worn equipment must belong to a carried inventory item."
+        ],
+        "engine_words": [
+          "Only a Rogue of level # or higher (Cunning Action) can take Dash, Disengage or Hide as a Bonus Action. Check input 'bonus_action'.",
+          "Parameter validation failed: Missing required parameter 'selected_skill'; Missing required parameter 'target_willing'",
+          "Tool parameters do not match the exposed operation schema"
+        ],
+        "needs_gm": [
+          "only a Game Master decision gets out (prepare_srd_coordinate_opportunity, complete_srd_coordinate_movement)",
+          "only a Game Master decision gets out (prepare_srd_coordinate_opportunity, complete_srd_coordinate_movement, prepare_srd_coordinate_opportunity, complete_srd_coordinate_movement)",
+          "only a Game Master decision gets out (prepare_srd_coordinate_opportunity, complete_srd_coordinate_movement, prepare_srd_coordinate_opportunity, resolve_opportunity_attack, complete_srd_coordinate_movement)",
+          "only a Game Master decision gets out (prepare_srd_coordinate_opportunity, resolve_opportunity_attack, complete_srd_coordinate_movement)"
+        ]
+      }
+    },
+    "pneuma.riichi-mahjong": {
+      "coverage": {
+        "alone": 14,
+        "character_levels_checked": 1,
+        "characters": 1,
+        "dark_controls_called": 0,
+        "offers": 14,
+        "owner_checks": 14,
+        "pairs": 1,
+        "player_texts": 4,
+        "sequences": 0,
+        "situations": 4
+      },
+      "possible": 1,
+      "owed": 0,
+      "skips": [
+        "own turn, ally present skipped: no second character to be the ally",
+        "own turn, enemy far skipped: no scene role (declared or in rulesets/undeclared-roles.json)"
+      ],
+      "not_built": [],
+      "failures": {
+        "offered_refused": 0,
+        "checked_then_refused": 0,
+        "accepted_then_failed": 0,
+        "jam": 0,
+        "no_exit": 0,
+        "engine_words": 15,
+        "hidden_capability": 0,
+        "needs_gm": 0,
+        "unclassified": 0
+      },
+      "causes": {
+        "engine_words": [
+          "Native action reached a control or turn boundary"
+        ]
+      }
+    }
+  }
+}
