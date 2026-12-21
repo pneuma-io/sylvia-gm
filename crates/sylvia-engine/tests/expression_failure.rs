@@ -41,6 +41,7 @@ fn run_with(failure: ExpressionFailure, pre_conditions: Json, effects: Json) -> 
         pre_conditions: Value::from_json(&pre_conditions),
         effects: Value::from_json(&effects),
         range: Value::None,
+        spends: None,
     };
     let host = Host { tools: HashMap::from([("probe".to_owned(), tool)]), nothing: Value::None, failure };
     let mut params = Dict::new();

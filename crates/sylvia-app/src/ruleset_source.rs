@@ -793,6 +793,9 @@ fn check_effect_recipes(effects: Option<&[u8]>, runtime: &Py, package: &str) -> 
 /// The state collected across operations.
 #[derive(Default)]
 struct Operations {
+    /// The source declares `action_guarantees`, which need each model input's role: a player's
+    /// choice is a `choice`, a GM's judgment a `ruling`.
+    roles: bool,
     runtime_tools: Vec<(String, Py)>,
     manifest_tools: Vec<Py>,
     capabilities: BTreeSet<String>,
@@ -857,6 +860,14 @@ fn compile_operation(
         let (parameter, schema) =
             runtime_parameter(raw_parameter, &format!("{path}.parameters[{index}]"), package_id)?;
         if let Some(schema) = schema {
+            if state.roles {
+                let role = if schema.item("x-sylvia-gm-input-source").eq_str("choice") {
+                    "choice"
+                } else {
+                    "ruling"
+                };
+                schema.set("x-sylvia-gm-role", text(role));
+            }
             let parameter_name = parameter.item("name").as_str().expect("checked").to_owned();
             model_properties.set(&parameter_name, schema);
             if parameter.get("required").is_none_or(|required| required.is_true()) {
@@ -976,6 +987,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         "procedures",
         "state_kinds",
         "resources",
+        "action_guarantees",
     ];
     require_fields(&source, &SOURCE_KEYS, &optional, "$", package)?;
     if !matches!(source.get("format"), Some(Py::Int(1))) {
@@ -1052,7 +1064,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         Err(error) => return Err(error),
     }
 
-    let mut state = Operations::default();
+    let mut state = Operations { roles: source.get("action_guarantees").is_some(), ..Operations::default() };
     let private_mechanics = sequence(&source.item("private_mechanics"), "$.private_mechanics", package)?;
     for (index, operation) in private_mechanics.iter().enumerate() {
         compile_operation(
@@ -1158,6 +1170,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     }
     if let Some(resources) = source.get("resources") {
         runtime.set("resources", resources);
+    }
+    if let Some(guarantees) = source.get("action_guarantees") {
+        runtime.set("action_guarantees", guarantees);
     }
     let mut support_records = state.support_records.clone();
     support_records.sort_by_key(|record| record.item("id").as_str().unwrap_or_default().to_owned());

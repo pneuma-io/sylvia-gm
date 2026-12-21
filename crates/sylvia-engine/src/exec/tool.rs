@@ -2,12 +2,15 @@
 
 use super::bridge::StateBridge;
 use super::context::{ChoiceControl, Combat, ExecutionContext, Extras, NestedMode, ProcedureExecutor};
-use super::effects::execute_effects;
+use super::effects::{execute_effects, refresh_entity_snapshots};
 use super::error::ExecError;
+use super::spending::{self, BridgeCounts, Ledger, Plan};
 use super::template::resolve_template;
 use crate::dice::Dice;
+use crate::expr::eval::{evaluate_expression, EvalContext};
 use crate::expr::value::{py_eq, Dict, Object, Value};
 use crate::expr::ExecutionBudget;
+use crate::ruleset::resources::{spends_of, Spend, ENTITY_ROOT};
 use crate::ruleset::runtime_tables::{ToolDef, ToolParameter};
 use sylvia_base::yaml::Data;
 
@@ -154,6 +157,8 @@ pub struct ExecTool {
     pub pre_conditions: Value,
     pub effects: Value,
     pub range: Value,
+    /// What a decided run pays (`exec/spending.rs`).
+    pub spends: Option<Vec<Spend>>,
 }
 
 impl ExecTool {
@@ -164,6 +169,7 @@ impl ExecTool {
             pre_conditions: data_value(&tool.pre_conditions),
             effects: data_value(&tool.effects),
             range: data_value(&tool.range),
+            spends: spends_of(&tool.spends),
         }
     }
 }
@@ -190,6 +196,11 @@ pub trait ToolHost {
     /// What a failed expression gives in this ruleset's calls.
     fn expression_failure(&self) -> super::context::ExpressionFailure {
         super::context::ExpressionFailure::KeepText
+    }
+    /// The Ruleset's resources and the turn boundaries that refresh them; `None` when it
+    /// declares no resources, so nothing is spent or refreshed.
+    fn ledger(&self) -> Option<&Ledger> {
+        None
     }
 }
 
@@ -697,7 +708,86 @@ pub fn prepare_tool_context<'a>(
             "precondition_evaluation",
         ))));
     }
+    if let Some(ledger) = host.ledger() {
+        if let Some(unpaid) = settle(tool, ledger, host, &mut ctx)? {
+            let mut result = failure_with_context(&ctx, unpaid.clone(), "precondition")?;
+            result.failure_reasons = vec![unpaid];
+            return Ok(Prepared::Result(Box::new(result)));
+        }
+    }
     Ok(Prepared::Context(Box::new(ctx)))
+}
+
+/// A count expression over a holder's entity (`actor_state`), as a refresh or refill gives it.
+fn holder_count(host: &dyn ToolHost) -> impl Fn(&Value, &str) -> Option<i64> + '_ {
+    move |holder, expression| {
+        let mut vars = Dict::new();
+        vars.insert(ENTITY_ROOT.into(), holder.clone());
+        let empty = Dict::new();
+        let combat = Value::dict(Dict::new());
+        let eval = EvalContext {
+            params: &empty,
+            vars: &vars,
+            entities: &empty,
+            combat_state: &combat,
+            ruleset_config: host.ruleset_config(),
+            definitions: host.definitions(),
+            budget: None,
+            required_inputs: false,
+        };
+        match evaluate_expression(expression, &eval).ok()? {
+            Value::Int(count) => Some(count),
+            _ => None,
+        }
+    }
+}
+
+/// The turn boundaries and the cost of a run whose preconditions passed. A fight end refreshes
+/// every holder and stops the turns; a turn start refreshes its holder and starts them; both on
+/// any run, nested or not. Only a decided run (the outermost: a player's action, a GM call, a
+/// queued step, the automatic turn end) pays: its plan's charges are kept for [`execute_tool`],
+/// or the player's words for what it can't pay are returned. A run from another tool's effects,
+/// a procedure or a trigger is a level deeper and never pays. Nothing here commits.
+fn settle(
+    tool: &ExecTool,
+    ledger: &Ledger,
+    host: &dyn ToolHost,
+    ctx: &mut ExecutionContext<'_>,
+) -> Result<Option<String>, ExecError> {
+    let evaluate = holder_count(host);
+    let decided = ctx.budget.call_depth.get() == 0;
+    let Some(bridge) = ctx.state_bridge.as_deref_mut() else {
+        return Ok(None);
+    };
+    let mut wrote = false;
+    if ledger.ends_fight(&tool.name) {
+        for entity in bridge.entity_ids() {
+            wrote |= spending::refresh(bridge, &ledger.resources, None, &entity, &evaluate)?;
+        }
+        spending::set_turns_running(bridge, false);
+    }
+    if let Some(start) = ledger.turn_start.get(&tool.name) {
+        if let Some(Value::Str(entity)) = ctx.params.get(&start.holder) {
+            if bridge.entity_exists(entity) {
+                wrote |=
+                    spending::refresh(bridge, &ledger.resources, start.kind.as_deref(), entity, &evaluate)?;
+            }
+        }
+        spending::set_turns_running(bridge, true);
+    }
+    let mut unpaid = None;
+    if let (true, Some(spends)) = (decided, &tool.spends) {
+        let running = spending::turns_running(bridge.combat());
+        let counts = BridgeCounts { bridge: &*bridge, evaluate: &evaluate };
+        match spending::plan(spends, &ledger.resources, &ctx.params, &counts, running)? {
+            Plan::Pay { charges, .. } => ctx.extras.charges = charges,
+            Plan::Unpaid { short, .. } => unpaid = Some(spending::unpaid_text(&short)),
+        }
+    }
+    if wrote {
+        refresh_entity_snapshots(ctx)?;
+    }
+    Ok(unpaid)
 }
 
 /// Runs one tool. A suspended choice is the only exception that leaves it.
@@ -726,6 +816,14 @@ pub fn execute_tool(
         Prepared::Result(result) => return Ok(*result),
         Prepared::Context(ctx) => ctx,
     };
+    // A preflight only looks: its run is thrown away and is never the decided one.
+    let charges = std::mem::take(&mut ctx.extras.charges);
+    if mode != NestedMode::Preflight && !charges.is_empty() {
+        if let Some(bridge) = ctx.state_bridge.as_deref_mut() {
+            spending::charge(bridge, &charges)?;
+        }
+        refresh_entity_snapshots(&mut ctx)?;
+    }
     let effects = host.tool(tool_name).expect("prepared tools exist").effects.clone();
     match execute_effects(&effects, &mut ctx, host) {
         Ok(()) => {}

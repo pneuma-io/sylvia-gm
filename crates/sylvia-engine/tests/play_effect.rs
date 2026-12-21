@@ -80,6 +80,7 @@ fn run(body: Json) -> MemoryStateBridge {
         pre_conditions: Value::None,
         effects: Value::from_json(&effects),
         range: Value::None,
+        spends: None,
     };
     let host = Host { tools: HashMap::from([("cast".to_owned(), tool)]), nothing: Value::None };
     let mut bridge = bridge();

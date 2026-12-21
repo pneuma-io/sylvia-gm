@@ -4,6 +4,7 @@
 
 pub mod aoe;
 pub mod bridge;
+pub mod charges;
 pub mod context;
 pub mod effect_events;
 pub mod effects;
