@@ -9,17 +9,21 @@
 //! ```yaml
 //! character_building:
 //!   participant_kind: player_character
-//!   creation:   {choices: [...], apply: <tool>}
+//!   creation:   {facts: <tool>, choices: [...], apply: <tool>}
 //!   advancement:
 //!     level: <expression>            # the character's current level
 //!     maximum_level: <expression>
 //!     requires: [{condition: <expression>, reason: <player words>}]
+//!     facts: <tool>                  # optional: read-only, publishes what the choices read
 //!     choices: [...]
 //!     apply: <tool>
 //!   derive: [{set: {field, value}, condition}]   # computed state, after every apply
 //! ```
 //!
-//! A choice is `{id, label, pick, when, options, then, ...}`; `pick` is one of [`Pick`]. This
+//! A choice is `{id, label, label_from, pick, when, options, then, ...}`; `pick` is one of
+//! [`Pick`]. A flow's `facts` tool runs before its choices are offered, on a copy of the character
+//! that is thrown away; what it publishes is read as `facts` (a loop over the character's lists,
+//! which an expression can't write, belongs there). This
 //! module parses the declaration and reports every structural mistake as a [`Finding`] with its
 //! path. Applying the answers lives with the package runtime (`sylvia-app`).
 
@@ -32,15 +36,18 @@ pub const SECTION: &str = "character_building";
 /// The longest answer a `text` choice may take.
 pub const TEXT_LIMIT: usize = 200;
 
-/// The roots an expression in the declaration may read. `option` only in option-level fields.
-pub const EXPRESSION_ROOTS: [&str; 10] = [
+/// The roots an expression in the declaration may read. `option` only in option-level fields,
+/// `item` only in a repeated choice ([`Each`]).
+pub const EXPRESSION_ROOTS: [&str; 12] = [
     "character",
+    "facts",
     "state",
     "campaign",
     "pick",
     "chosen",
     "option",
     "amount",
+    "item",
     "next_level",
     "definitions",
     "ruleset",
@@ -113,6 +120,9 @@ pub struct Count {
 pub struct Choice {
     pub id: String,
     pub label: String,
+    /// The label as an expression, when it comes from the data (a table's own wording); `label`
+    /// is shown when it gives nothing.
+    pub label_from: Option<String>,
     pub pick: Pick,
     /// The choice exists only when this holds.
     pub when: Option<String>,
@@ -129,11 +139,27 @@ pub struct Choice {
     pub into: Option<String>,
     /// Asked once this choice is answered, reading `pick.<id>` and `chosen.<id>`.
     pub then: Vec<Choice>,
+    /// Asked once per row of a list rather than once.
+    pub each: Option<Each>,
+}
+
+/// A choice repeated over a list: one declaration, one offered choice per row. Every field of
+/// the choice reads the row as `item`. The answer is a mapping from each row's id to that row's
+/// answer, so `pick.<id>` and `chosen.<id>` are keyed by row id too.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Each {
+    /// The rows: a list, or a mapping whose keys become each row's `id`.
+    pub from: String,
+    /// Each row's stable id, read from `item`.
+    pub id: String,
 }
 
 /// A set of choices and the tool that applies their answers.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Flow {
+    /// An internal tool, with the apply tool's two parameters, that publishes what the choices
+    /// read as `facts`. It runs on a copy of the character; nothing it writes is kept.
+    pub facts: Option<String>,
     pub choices: Vec<Choice>,
     /// An internal tool of the Ruleset with the parameters `character` (`resolve: participant`)
     /// and `character_state` (`resolve: entity`). The engine also gives it `picks`, the checked
@@ -206,7 +232,9 @@ struct Reader {
     findings: Vec<Finding>,
 }
 
-fn is_identifier(text: &str) -> bool {
+/// Whether `text` can key an answer: a lower-case letter, then lower-case letters, digits and
+/// underscores, up to 64 in all. Choice ids and a repeated choice's row ids.
+pub fn is_identifier(text: &str) -> bool {
     let mut chars = text.chars();
     chars.next().is_some_and(|c| c.is_ascii_lowercase())
         && text.len() <= 64
@@ -474,6 +502,7 @@ impl Reader {
             &[
                 "id",
                 "label",
+                "label_from",
                 "pick",
                 "when",
                 "options",
@@ -483,6 +512,7 @@ impl Reader {
                 "max_length",
                 "into",
                 "then",
+                "each",
             ],
         );
         let id = self.text(map, "id", path, true);
@@ -501,6 +531,7 @@ impl Reader {
             }
         }
         let label = self.text(map, "label", path, true);
+        let label_from = self.expression(map, "label_from", path, false);
         let pick = match map.get("pick") {
             Some(Json::String(name)) => match Pick::ALL.iter().find(|(known, _)| known == name) {
                 Some((_, pick)) => Some(*pick),
@@ -614,6 +645,27 @@ impl Reader {
             None
         };
         let then = self.choices(map.get("then"), &format!("{path}.then"), seen);
+        let each = match map.get("each") {
+            None | Some(Json::Null) => None,
+            Some(value) => {
+                let at = format!("{path}.each");
+                let each = self.object(value, &at, "'each'");
+                each.and_then(|each| {
+                    self.known_keys(each, &at, &["from", "id"]);
+                    let from = self.expression(each, "from", &at, true);
+                    let id = self.expression(each, "id", &at, true);
+                    Some(Each { from: from?, id: id? })
+                })
+            }
+        };
+        if each.is_some() && (pick == Pick::Text || !then.is_empty()) {
+            self.report(
+                "character_building_field",
+                &format!("{path}.each"),
+                "A repeated choice can't be a text answer or lead to further choices.",
+                "Answer it by one, many, allocate or assign, and declare any further choice as its own repeated choice over the same rows.",
+            );
+        }
         if pick == Pick::Text && !then.is_empty() {
             self.report(
                 "character_building_field",
@@ -625,6 +677,7 @@ impl Reader {
         Some(Choice {
             id: id?,
             label: label?,
+            label_from,
             pick,
             when,
             options,
@@ -634,14 +687,16 @@ impl Reader {
             max_length,
             into,
             then,
+            each,
         })
     }
 
     fn flow(&mut self, map: &Json, path: &str) -> Option<Flow> {
         let mut seen = Vec::new();
+        let facts = self.text(map, "facts", path, false);
         let choices = self.choices(map.get("choices"), &format!("{path}.choices"), &mut seen);
         let apply = self.text(map, "apply", path, true);
-        Some(Flow { choices, apply: apply? })
+        Some(Flow { facts, choices, apply: apply? })
     }
 }
 
@@ -677,7 +732,7 @@ fn names_a_choice(node: &Node) -> bool {
     let names: Vec<&str> = segments.iter().map(|(name, _)| name.as_str()).collect();
     match names.as_slice() {
         ["pick" | "picks", _, ..] => true,
-        [root, .., "id"] => matches!(*root, "option" | "chosen" | "row"),
+        [root, .., "id"] => matches!(*root, "option" | "chosen" | "row" | "item"),
         _ => false,
     }
 }
@@ -735,7 +790,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
     let creation = match map.get("creation") {
         None | Some(Json::Null) => None,
         Some(value) => reader.object(value, ".creation", "'creation'").and_then(|creation| {
-            reader.known_keys(creation, ".creation", &["choices", "apply"]);
+            reader.known_keys(creation, ".creation", &["facts", "choices", "apply"]);
             reader.flow(creation, ".creation")
         }),
     };
@@ -745,7 +800,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             reader.known_keys(
                 advancement,
                 ".advancement",
-                &["level", "maximum_level", "requires", "choices", "apply"],
+                &["level", "maximum_level", "requires", "facts", "choices", "apply"],
             );
             let level = reader.expression(advancement, "level", ".advancement", true);
             let maximum_level = reader.expression(advancement, "maximum_level", ".advancement", true);
@@ -805,17 +860,19 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
         derive,
     };
     for (flow, path) in [
-        (building.creation.as_ref(), ".creation.apply"),
-        (building.advancement.as_ref().map(|advancement| &advancement.flow), ".advancement.apply"),
+        (building.creation.as_ref(), ".creation"),
+        (building.advancement.as_ref().map(|advancement| &advancement.flow), ".advancement"),
     ] {
-        if let Some(flow) = flow {
-            if !tools.contains(&flow.apply) {
-                reader.report(
+        let Some(flow) = flow else { continue };
+        for (key, tool) in [("apply", Some(&flow.apply)), ("facts", flow.facts.as_ref())] {
+            match tool {
+                Some(tool) if !tools.contains(tool) => reader.report(
                     "character_building_apply_tool",
-                    path,
-                    format!("No tool '{}' is declared.", flow.apply),
+                    &format!("{path}.{key}"),
+                    format!("No tool '{tool}' is declared."),
                     "Name an internal tool of this Ruleset that takes character and character_state.",
-                );
+                ),
+                _ => {}
             }
         }
     }
@@ -827,21 +884,32 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
 }
 
 /// Where an apply tool compares a choice's answer or an option's id to a literal: in the tool, and
-/// in every tool and procedure it calls, however deep. Every text in them that parses as an
+/// in every tool and procedure it runs, however deep: by `call`, by `defer`, by a `trigger`
+/// (every procedure that answers it) and by an initiative trigger's procedure. Every text in them that parses as an
 /// expression is read, which covers each position the executor evaluates (conditions,
 /// pre-conditions, `require`, `aoe` filters, evaluated values, amounts, call parameters) without
 /// keeping a list of them; a text that doesn't parse can't branch, and the other checks report it.
 pub fn apply_tool_literal_ids(ruleset: &sylvia_base::yaml::Data, tool: &str) -> Vec<Finding> {
     use sylvia_base::yaml::Data;
-    fn section<'a>(ruleset: &'a Data, key: &str, name: &str) -> Option<&'a Data> {
-        match ruleset.get_str(key) {
-            Some(Data::Dict(pairs)) => {
-                pairs.iter().find(|(k, _)| matches!(k, Data::Str(k) if k == name)).map(|(_, value)| value)
-            }
+    /// What the apply tool runs besides its own effects.
+    enum Runs {
+        /// A tool or a procedure by name: `call`, `defer` (`call` or `tool`), and an initiative
+        /// trigger's `procedure` or `procedure_name`.
+        Named(String),
+        /// Every procedure whose `trigger` is this: the `trigger` effect.
+        Trigger(String),
+    }
+    fn named(value: Option<&Data>, keys: &[&str]) -> Option<String> {
+        match value? {
+            Data::Str(name) => Some(name.clone()),
+            body @ Data::Dict(_) => keys.iter().find_map(|key| match body.get_str(key) {
+                Some(Data::Str(name)) => Some(name.clone()),
+                _ => None,
+            }),
             _ => None,
         }
     }
-    fn walk(value: &Data, at: &str, out: &mut Vec<Finding>, calls: &mut Vec<String>) {
+    fn walk(value: &Data, at: &str, out: &mut Vec<Finding>, runs: &mut Vec<Runs>) {
         match value {
             Data::Str(text) => {
                 if let Ok(node) = parse_expression(text) {
@@ -860,47 +928,81 @@ pub fn apply_tool_literal_ids(ruleset: &sylvia_base::yaml::Data, tool: &str) -> 
                 }
             }
             Data::Dict(pairs) => {
-                match value.get_str("call") {
-                    Some(Data::Str(target)) => calls.push(target.clone()),
-                    Some(body @ Data::Dict(_)) => {
-                        if let Some(Data::Str(target)) = body.get_str("name") {
-                            calls.push(target.clone());
-                        }
-                    }
-                    _ => {}
+                runs.extend(named(value.get_str("call"), &["name"]).map(Runs::Named));
+                if let Some(body @ Data::Dict(_)) = value.get_str("defer") {
+                    runs.extend(named(Some(body), &["call", "tool"]).map(Runs::Named));
                 }
+                if let Some(body @ Data::Dict(_)) = value.get_str("register_initiative_trigger") {
+                    runs.extend(named(Some(body), &["procedure", "procedure_name"]).map(Runs::Named));
+                }
+                runs.extend(named(value.get_str("trigger"), &["name", "trigger"]).map(Runs::Trigger));
                 for (key, item) in pairs {
                     let key = match key {
                         Data::Str(key) => key.clone(),
                         _ => continue,
                     };
-                    walk(item, &format!("{at}.{key}"), out, calls);
+                    walk(item, &format!("{at}.{key}"), out, runs);
                 }
             }
             Data::List(items) | Data::Tuple(items) => {
                 for (index, item) in items.iter().enumerate() {
-                    walk(item, &format!("{at}[{index}]"), out, calls);
+                    walk(item, &format!("{at}[{index}]"), out, runs);
                 }
             }
             _ => {}
         }
     }
+    let section = |key: &str| -> &[(Data, Data)] {
+        match ruleset.get_str(key) {
+            Some(Data::Dict(pairs)) => pairs,
+            _ => &[],
+        }
+    };
+    let find = |key: &str, name: &str| {
+        section(key).iter().find(|(k, _)| matches!(k, Data::Str(k) if k == name)).map(|(_, value)| value)
+    };
     let mut out = Vec::new();
     let mut seen: Vec<String> = Vec::new();
-    let mut pending = vec![tool.to_owned()];
-    while let Some(name) = pending.pop() {
-        if seen.contains(&name) {
-            continue;
+    let mut pending = vec![Runs::Named(tool.to_owned())];
+    while let Some(runs) = pending.pop() {
+        // A name is a tool, else a procedure; a trigger is every procedure that answers it.
+        let targets: Vec<(String, &Data)> = match runs {
+            Runs::Named(name) => find("tools", &name)
+                .map(|value| (format!("tools.{name}"), value))
+                .or_else(|| find("procedures", &name).map(|value| (format!("procedures.{name}"), value)))
+                .into_iter()
+                .collect(),
+            Runs::Trigger(trigger) => section("procedures")
+                .iter()
+                .filter(|(_, value)| matches!(value.get_str("trigger"), Some(Data::Str(t)) if *t == trigger))
+                .filter_map(|(name, value)| match name {
+                    Data::Str(name) => Some((format!("procedures.{name}"), value)),
+                    _ => None,
+                })
+                .collect(),
+        };
+        for (at, value) in targets {
+            if seen.contains(&at) {
+                continue;
+            }
+            seen.push(at.clone());
+            let mut runs = Vec::new();
+            match value {
+                // A procedure's own `trigger` says when it runs, not what it runs.
+                Data::Dict(pairs) if at.starts_with("procedures.") => {
+                    for (key, item) in pairs {
+                        match key {
+                            Data::Str(key) if key != "trigger" => {
+                                walk(item, &format!("{at}.{key}"), &mut out, &mut runs);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                _ => walk(value, &at, &mut out, &mut runs),
+            }
+            pending.extend(runs);
         }
-        seen.push(name.clone());
-        let found =
-            section(ruleset, "tools", &name).map(|value| (value, format!("tools.{name}"))).or_else(|| {
-                section(ruleset, "procedures", &name).map(|value| (value, format!("procedures.{name}")))
-            });
-        let Some((value, at)) = found else { continue };
-        let mut calls = Vec::new();
-        walk(value, &at, &mut out, &mut calls);
-        pending.extend(calls);
     }
     out
 }
@@ -966,17 +1068,46 @@ pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
     ];
     for (flow, name) in flows {
         let Some(flow) = flow else { continue };
-        let Some((_, tool)) =
-            tools.iter().find(|(key, _)| matches!(key, Data::Str(key) if *key == flow.apply))
-        else {
-            continue;
-        };
+        for (key, tool_name) in [("apply", Some(&flow.apply)), ("facts", flow.facts.as_ref())] {
+            let Some(tool_name) = tool_name else { continue };
+            findings.extend(tool_parameters(ruleset, tools, tool_name, &format!(".{name}.{key}")));
+        }
+        // Only the apply tool reads the picks; the facts tool runs before there are any.
+        findings.extend(apply_tool_literal_ids(ruleset, &flow.apply));
+    }
+    findings
+}
+
+/// The findings for a flow tool missing one of [`APPLY_PARAMETERS`]. A parameter is written in
+/// the tool, or named by its id in the Ruleset's `parameter_declarations`.
+fn tool_parameters(
+    ruleset: &sylvia_base::yaml::Data,
+    tools: &[(sylvia_base::yaml::Data, sylvia_base::yaml::Data)],
+    name: &str,
+    path: &str,
+) -> Vec<Finding> {
+    use sylvia_base::yaml::Data;
+    let declared = |id: &str| match ruleset.get_str("parameter_declarations") {
+        Some(Data::Dict(pairs)) => pairs
+            .iter()
+            .find(|(key, _)| matches!(key, Data::Str(key) if key == id))
+            .and_then(|(_, declaration)| match declaration.get_str("name") {
+                Some(Data::Str(name)) => Some(name.clone()),
+                _ => None,
+            }),
+        _ => None,
+    };
+    let mut findings = Vec::new();
+    if let Some((_, tool)) = tools.iter().find(|(key, _)| matches!(key, Data::Str(key) if key == name)) {
         let parameters: Vec<String> = match tool.get_str("parameters") {
             Some(Data::List(items)) => items
                 .iter()
-                .filter_map(|item| match item.get_str("name") {
-                    Some(Data::Str(name)) => Some(name.clone()),
-                    _ => None,
+                .filter_map(|item| match item {
+                    Data::Str(id) => declared(id),
+                    _ => match item.get_str("name") {
+                        Some(Data::Str(name)) => Some(name.clone()),
+                        _ => None,
+                    },
                 })
                 .collect(),
             _ => Vec::new(),
@@ -985,13 +1116,12 @@ pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
             if !parameters.iter().any(|parameter| parameter == expected) {
                 findings.push(Finding::new(
                     "character_building_apply_tool",
-                    &format!(".{name}.apply"),
-                    format!("The tool '{}' has no parameter '{expected}'.", flow.apply),
+                    path,
+                    format!("The tool '{name}' has no parameter '{expected}'."),
                     "Give it the parameters character (resolve: participant) and character_state (resolve: entity).",
                 ));
             }
         }
-        findings.extend(apply_tool_literal_ids(ruleset, &flow.apply));
     }
     findings
 }
@@ -1057,10 +1187,40 @@ tools:
         assert!(joined.contains("character_building.creation.apply: No tool 'create'"), "{joined}");
         let joined = findings(&yaml.replace("apply: create", "apply: advance"));
         assert!(joined.contains("has no parameter 'character_state'"), "{joined}");
+        let with_facts = findings(
+            &yaml
+                .replace("apply: create", "apply: advance")
+                .replace("    apply: advance\n", "    facts: advance\n    apply: advance\n"),
+        );
+        assert!(
+            with_facts.contains("character_building.advancement.facts: The tool 'advance' has no parameter"),
+            "{with_facts}"
+        );
         assert!(
             joined.contains("tools.advance.effects[0].condition") && joined.contains("'warrior'"),
             "{joined}"
         );
+    }
+
+    #[test]
+    fn a_flow_reads_facts_from_a_declared_tool_and_labels_from_data() {
+        let mut section = minimal();
+        section["advancement"]["facts"] = json!("apply_creation");
+        section["advancement"]["choices"][1]["label_from"] = json!("facts.spell_label");
+        let building = parse(&section, &tools()).unwrap();
+        let flow = &building.advancement.unwrap().flow;
+        assert_eq!(flow.facts.as_deref(), Some("apply_creation"));
+        assert_eq!(flow.choices[1].label_from.as_deref(), Some("facts.spell_label"));
+        section["advancement"]["facts"] = json!("gather");
+        section["advancement"]["choices"][1]["label_from"] = json!("sheet.label");
+        let found = codes(&section);
+        assert!(
+            found.contains(&("character_building_apply_tool", "character_building.advancement.facts".into()))
+        );
+        assert!(found.contains(&(
+            "character_building_expression_root",
+            "character_building.advancement.choices[1].label_from".into()
+        )));
     }
 
     fn tools() -> Vec<String> {
@@ -1102,6 +1262,43 @@ tools:
 
     fn codes(section: &Json) -> Vec<(&'static str, String)> {
         parse(section, &tools()).unwrap_err().into_iter().map(|f| (f.code, f.path)).collect()
+    }
+
+    #[test]
+    fn a_choice_repeats_over_a_list_and_reads_each_row_as_item() {
+        let mut section = minimal();
+        section["advancement"]["choices"][1] = json!({
+            "id": "gift", "label": "Gift", "label_from": "item.label", "pick": "many",
+            "each": {"from": "definitions.ranks[next_level].gifts", "id": "item.id"},
+            "count": {"min": "item.choose", "max": "item.choose"},
+            "options": {"from": "item.options", "label": "option.name"}
+        });
+        let building = parse(&section, &tools()).unwrap();
+        let gift = &building.advancement.unwrap().flow.choices[1];
+        let each = gift.each.as_ref().unwrap();
+        assert_eq!(
+            (each.from.as_str(), each.id.as_str()),
+            ("definitions.ranks[next_level].gifts", "item.id")
+        );
+        // A repeated choice leads to no further choices: those are repeated choices of their own.
+        let mut nested = section.clone();
+        nested["advancement"]["choices"][1]["then"] =
+            json!([{"id": "more", "label": "More", "pick": "one", "options": {"from": "item.options"}}]);
+        assert!(codes(&nested).contains(&(
+            "character_building_field",
+            "character_building.advancement.choices[1].each".into()
+        )));
+        // A row is told apart by its table's columns, never by naming it.
+        let mut named = section.clone();
+        named["advancement"]["choices"][1]["when"] = json!("item.id == 'tongue'");
+        assert!(codes(&named).iter().any(|(code, _)| *code == "character_building_literal_id"));
+        // Both parts are required.
+        let mut partial = section;
+        partial["advancement"]["choices"][1]["each"] = json!({"from": "definitions.gifts"});
+        assert!(codes(&partial).contains(&(
+            "character_building_field",
+            "character_building.advancement.choices[1].each.id".into()
+        )));
     }
 
     #[test]
@@ -1212,17 +1409,20 @@ tools:
     }
 
     #[test]
-    fn the_apply_tool_may_not_branch_on_a_choice_in_it_or_anything_it_calls() {
+    fn the_apply_tool_may_not_branch_on_a_choice_in_it_or_anything_it_runs() {
         let yaml = r"
 sylvia_gm_runtime: {format: 1, state_namespace: practice.calls}
 character_building:
   participant_kind: wanderer
   creation: {choices: [], apply: create}
+parameter_declarations:
+  param_sheet: {name: character, resolve: participant}
+  param_state: {name: character_state, resolve: entity}
 tools:
   create:
     parameters:
-    - {name: character, resolve: participant}
-    - {name: character_state, resolve: entity}
+    - param_sheet
+    - param_state
     pre_conditions:
     - {condition: picks.path != 'rogue', error: Not a rogue.}
     effects:
@@ -1230,6 +1430,14 @@ tools:
     - require: {condition: picks.path != 'bard', error: Not a bard.}
     - set: {field: _y, value: 'definitions.paths[picks.path].points'}
     - call: grant
+    - defer: {tool: later}
+    - trigger: on_rest
+    - trigger: {name: on_dusk}
+    - register_initiative_trigger: {id: watch, procedure_name: tick}
+  later:
+    parameters: []
+    effects:
+    - require: {condition: picks.path != 'cleric', error: Not a cleric.}
   grant:
     parameters: []
     effects:
@@ -1248,6 +1456,29 @@ tools:
     - condition: picks.path == 'ignored'
       on_true: []
       on_false: []
+procedures:
+  rest_first:
+    trigger: on_rest
+    effects:
+    - condition: picks.path == 'ranger'
+      on_true: []
+      on_false: []
+  rest_second:
+    trigger: on_rest
+    effects:
+    - set: {field: _z, value: 'picks.path == ''wizard'''}
+  dusk:
+    trigger: on_dusk
+    effects:
+    - require: {condition: 'chosen.path.id != ''sorcerer''', error: No.}
+  tick:
+    trigger: on_dawn
+    effects:
+    - require: {condition: picks.path != 'paladin', error: No.}
+  dawn_only:
+    trigger: on_dawn
+    effects:
+    - require: {condition: picks.path != 'ignored', error: No.}
 ";
         let data = sylvia_base::yaml::safe_load(yaml).unwrap().to_data().unwrap().unwrap();
         let mut found: Vec<String> = check(&data).into_iter().map(|finding| finding.path).collect();
@@ -1255,10 +1486,15 @@ tools:
         assert_eq!(
             found,
             [
+                "procedures.dusk.effects[0].require.condition",
+                "procedures.rest_first.effects[0].condition",
+                "procedures.rest_second.effects[0].set.value",
+                "procedures.tick.effects[0].require.condition",
                 "tools.create.effects[1].require.condition",
                 "tools.create.pre_conditions[0].condition",
                 "tools.finish.effects[0].condition",
                 "tools.grant.effects[0].params.flag",
+                "tools.later.effects[0].require.condition",
             ]
         );
     }
