@@ -8,7 +8,9 @@
 //! - Controls the check can't build a selection for are owed like levels: a control newly not
 //!   built fails, and a recorded one closes only by being built, not by leaving the panels' count.
 //! - Each failure name's count can't rise, and the sample may only find causes the complete run
-//!   recorded.
+//!   recorded at the character-levels it covers: those it played (`played`) and, for a level-up,
+//!   those its character rules built (`built_to`, each character's highest level built). A new
+//!   cause found only at a level the record doesn't cover is reported, not a failure.
 //!
 //! Only the complete run moves the record (`TRY_EVERYTHING_UPDATE=1`), and only when it passes.
 //!
@@ -33,7 +35,8 @@
 //!   lint refuses one whose numbers don't add up; a hand edit that adds up is caught only by review.
 
 use crate::common::{read_json, repository};
-use crate::report::{not_built_control, PackageReport};
+use crate::levels::LEVELLING;
+use crate::report::{not_built_control, PackageReport, Place};
 use crate::verdict::Kind;
 use serde_json::{json, Value as J};
 use std::collections::BTreeSet;
@@ -56,8 +59,21 @@ pub fn record(report: &PackageReport) -> J {
         .map(|(kind, list)| (kind.name().to_owned(), json!(list.keys().collect::<Vec<_>>())))
         .collect();
     let checked = report.coverage.character_levels.len();
+    let played: Vec<String> = report
+        .coverage
+        .character_levels
+        .iter()
+        .map(|(label, level)| format!("{label} level {level}"))
+        .collect();
+    let mut built_to = serde_json::Map::new();
+    for (label, level) in &report.coverage.levels_built {
+        let highest = built_to.get(label).and_then(J::as_i64).unwrap_or(0);
+        built_to.insert(label.clone(), json!(highest.max(*level)));
+    }
     json!({
         "coverage": report.coverage.counts(),
+        "played": played,
+        "built_to": built_to,
         "possible": report.possible,
         "owed": report.possible.saturating_sub(checked),
         "skips": report.skips,
@@ -130,15 +146,43 @@ pub fn compare_complete(recorded: &J, report: &PackageReport) -> Vec<String> {
     problems
 }
 
-/// What a sample run found that the complete run's record doesn't know.
-pub fn compare_sample(recorded: &J, report: &PackageReport) -> Vec<String> {
+/// Whether the record covers `place`: a level-up at a level its rules built, anything else at
+/// a character-level it played. A record from before levels were played lists none, and covers
+/// the starting levels (`starting`), which were all it played.
+fn covers(recorded: &J, place: &Place, starting: &BTreeSet<(String, i64)>) -> bool {
+    if place.situation == LEVELLING {
+        return recorded["built_to"][&place.character].as_i64().is_some_and(|highest| place.level <= highest);
+    }
+    match recorded["played"].as_array() {
+        Some(played) => played.iter().any(|entry| {
+            entry.as_str() == Some(format!("{} level {}", place.character, place.level).as_str())
+        }),
+        None => starting.contains(&(place.character.clone(), place.level)),
+    }
+}
+
+/// What a sample run found that the complete run's record doesn't know: the problems, and the
+/// new causes found only at character-levels the record doesn't cover, which are reported.
+pub fn compare_sample(
+    recorded: &J,
+    report: &PackageReport,
+    starting: &BTreeSet<(String, i64)>,
+) -> (Vec<String>, Vec<String>) {
     let mut problems = Vec::new();
+    let mut reported = Vec::new();
     for (kind, list) in &report.causes {
         let known: BTreeSet<&str> =
             recorded["causes"][kind.name()].as_array().into_iter().flatten().filter_map(J::as_str).collect();
-        for cause in list.keys() {
-            if !known.contains(cause.as_str()) {
-                problems.push(format!("{}: a new {} cause: {cause}", report.package, kind.name()));
+        for (cause, found) in list {
+            if known.contains(cause.as_str()) {
+                continue;
+            }
+            let line = format!("{}: a new {} cause: {cause}", report.package, kind.name());
+            if found.found_at.iter().any(|place| covers(recorded, place, starting)) {
+                problems.push(line);
+            } else {
+                let places: Vec<&str> = found.places.iter().map(String::as_str).collect();
+                reported.push(format!("{line} (only where the record doesn't reach: {})", places.join(", ")));
             }
         }
     }
@@ -149,7 +193,7 @@ pub fn compare_sample(recorded: &J, report: &PackageReport) -> Vec<String> {
             problems.push(format!("{}: a new skip: {skip}", report.package));
         }
     }
-    problems
+    (problems, reported)
 }
 
 /// The whole file, for the packages run.
@@ -160,7 +204,7 @@ pub fn file(reports: &[PackageReport], previous: Option<&J>) -> J {
     }
     json!({
         "format": 1,
-        "about": "The try-everything check's ratchet (crates/sylvia-owner/tests/try_everything/ratchet.rs). Coverage can't fall, possible character-levels can't fall (owed levels close only by being checked), a skip the record doesn't list fails, failure counts can't rise, and a sample may only find causes recorded here. Only the complete run with TRY_EVERYTHING_UPDATE=1 moves it, and only when it passes; raising a failure count is a hand edit a reviewer sees.",
+        "about": "The try-everything check's ratchet (crates/sylvia-owner/tests/try_everything/ratchet.rs). Coverage can't fall, possible character-levels can't fall (owed levels close only by being played), a skip the record doesn't list fails, failure counts can't rise, and a sample may only find causes recorded here at the character-levels this record covers (played, and for a level-up built_to); one found only elsewhere is reported. Only the complete run with TRY_EVERYTHING_UPDATE=1 moves it, and only when it passes; raising a failure count is a hand edit a reviewer sees.",
         "failure_names": Kind::ALL.iter().map(|kind| kind.name()).collect::<Vec<_>>(),
         "packages": packages,
     })

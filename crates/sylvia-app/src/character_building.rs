@@ -192,6 +192,8 @@ pub struct Offer {
     /// Advancement: the character's level now, and the level the answers make.
     pub level: Option<i64>,
     pub next_level: Option<i64>,
+    /// Advancement: the highest level these rules allow this character, when it can be read.
+    pub maximum_level: Option<i64>,
     /// The choices the answers so far reach, in order; a `then` choice appears once its parent
     /// is answered.
     pub choices: Vec<OfferedChoice>,
@@ -551,6 +553,7 @@ impl Rules {
             reason: None,
             level: None,
             next_level: None,
+            maximum_level: None,
             choices: Vec::new(),
             findings: Vec::new(),
         };
@@ -601,6 +604,7 @@ impl Rules {
                     return (None, offer);
                 }
             };
+            offer.maximum_level = Some(maximum);
             if level >= maximum {
                 offer.reason =
                     Some(format!("This character is at the highest level these rules allow ({maximum})."));
@@ -719,8 +723,7 @@ impl Rules {
             item_scope.insert("item".into(), item.clone());
             let id = match self.eval(&each.id, &item_scope) {
                 Ok(Value::Str(id)) => id.to_string(),
-                Ok(Value::Int(id)) => id.to_string(),
-                Ok(_) => return Err(defect("id", "gives no text or whole number for a row".into())),
+                Ok(_) => return Err(defect("id", "gives no text for a row".into())),
                 Err(error) => return Err(defect("id", error)),
             };
             if !format::is_identifier(&id) {

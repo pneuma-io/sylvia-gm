@@ -1,0 +1,223 @@
+# Character building: a Ruleset author's reference
+
+A Ruleset says, as data, which choices a new character or a new level asks for, and which of its
+own tools turns the answers into the character. Everything that makes or levels a character goes
+through that declaration:
+
+- the level-up card and New Campaign's starting levels;
+- the Game Master's level-up for a companion;
+- Builder;
+- the try-everything check.
+
+The choices are offered from the declaration and the answers are checked against it. The
+Ruleset's own tool applies them. No model assembles a character, and nothing in the app knows
+your game's classes, features or tables.
+
+This page covers the section `character_building` in the Ruleset's runtime. The parser and its
+findings are in `crates/sylvia-engine/src/ruleset/character_building.rs`. The path that offers,
+checks and applies is `crates/sylvia-app/src/character_building.rs`. A made-up Ruleset that uses
+every part is in `crates/sylvia-app/src/character_building_tests.rs`.
+
+## The section
+
+```yaml
+character_building:
+  participant_kind: wanderer          # the participant artifact kind the section builds
+  creation:                           # optional
+    facts: survey_new_wanderer        # optional
+    choices: [...]
+    apply: create_wanderer
+  advancement:                        # optional
+    level: state.rank                 # the character's level now
+    maximum_level: '4'                # the highest level these rules allow
+    requires:                         # every one must hold for a level to be offered
+    - condition: state.marks >= definitions.ranks[next_level].price
+      reason: 'Rank {next_level} needs more marks than this wanderer has ({state.marks}).'
+    facts: survey_wanderer            # optional
+    choices: [...]
+    apply: advance_wanderer
+  derive:                             # optional: state computed after every apply
+  - set: {field: max_vigor, value: '4 + character.data.attributes.grit * 2 + state.rank'}
+```
+
+A Ruleset may declare creation, advancement or both. Each one is a **flow**: optional `facts`,
+then `choices`, then `apply`.
+
+- **`level`, `maximum_level`** are expressions that give whole numbers. `possible` in the
+  try-everything check counts every level from the starting one to `maximum_level`.
+- **`requires`** are play gates, such as "the level has been earned" or "not during a fight".
+  When one fails, the offer is closed and the player reads its `reason`. A reason is a template:
+  `{path}` is filled from the same context as the condition.
+- **`facts`** names an internal tool with the apply tool's two parameters. It runs on a copy of
+  the character that is thrown away, and what it `publish`es is read as `facts`. Put work here
+  that an expression can't do, such as a loop over the character's lists. If it fails, the flow
+  closes and the failure is reported as a Ruleset defect.
+- **`derive`** fields are computed after every apply. When a saved character's value disagrees
+  with what the rules computed before this level, the level still applies: a number keeps the
+  saved value plus this level's difference, and anything else keeps the saved value. The
+  disagreement is reported, and nothing saved is silently recomputed.
+
+## Choices
+
+```yaml
+- id: oath                     # lower-case letters, digits and underscores; unique in its flow
+  label: Oath                  # player words
+  label_from: facts.oath_label # optional: the label as an expression, when the data words it
+  pick: one                    # one | many | allocate | assign | text
+  when: definitions.ranks[next_level].oath == true   # optional: the choice exists only then
+  options:
+    from: definitions.oaths    # a list, or a mapping whose keys become the ids
+    id: option.id              # optional; the default is the row's `id`, or the key
+    label: option.name
+    detail: option.summary     # optional
+    requires:                  # optional: an unmet one makes the option unavailable
+    - {condition: 'option.oath == pick.oath', reason: '{option.name} belongs to another oath.'}
+  then:                        # optional: asked once this choice is answered
+  - id: boon
+    ...
+```
+
+| `pick` | The answer | Extra keys |
+|---|---|---|
+| `one` | one option id | |
+| `many` | a list of distinct option ids | `count: {min, max}` |
+| `allocate` | `{option id: points}` | `points` (the exact total cost); per option `max`, and `cost` over `amount` (default: `amount`) |
+| `assign` | `{option id: value}`, each value used once | `values` (the list to place) |
+| `text` | the player's own words | `max_length` (at most 200), `into` (the sheet field it is copied to) |
+
+A `text` answer is copied into the sheet and is never read by a rule.
+
+**A choice repeated over a list** is declared once and offered once per row, with
+`each: {from, id}`:
+
+```yaml
+- id: gift
+  label: Gift
+  label_from: item.label
+  pick: many
+  each: {from: 'definitions.ranks[next_level].gifts', id: item.id}
+  count: {min: item.choose, max: item.choose}
+  options: {from: item.options, label: option.id}
+```
+
+- Every field of the choice reads its row as `item`.
+- Each row's id must be text a choice id could be. Two rows may not share an id.
+- The answer is a mapping from row id to that row's answer:
+  `{"gift": {"tongue": ["river"], "knack": ["knots", "herbs"]}}`.
+- `pick.gift` and `chosen.gift` are keyed by row id the same way.
+- Findings name the row, as in `gift.knack`.
+- A repeated choice can't be `text` and can't have `then`.
+
+Use it wherever a table has as many choices as it has rows. Never copy one choice into fixed
+slots.
+
+## Expressions
+
+Conditions and values are expressions in the runtime's language. They may read:
+
+| Root | What it is |
+|---|---|
+| `character` | the participant: `{kind, schema_id, data}` |
+| `state` | the character's live mechanical state |
+| `campaign` | the campaign's state in the Ruleset's namespace, by key |
+| `facts` | what the flow's `facts` tool published |
+| `next_level` | advancement: the level being taken |
+| `pick`, `chosen` | earlier answers by choice id, and the option rows they picked |
+| `option` | the option being offered (option fields only) |
+| `amount` | `allocate`: the points given to an option (`cost` only) |
+| `item` | the row of a repeated choice (`each` only) |
+| `definitions`, `ruleset` | the Ruleset's definitions and config |
+
+An expression can't build a mapping whose keys it computes. Shape the data so that a choice's
+answer is already the value the apply tool needs. For example, an increase of 2 to one ability is
+better as a `pick: one` than as an `allocate` that must come to 2 on a single option.
+
+## The apply tool
+
+`apply` names an internal tool of the Ruleset with exactly these parameters:
+
+```yaml
+advance_wanderer:
+  parameters:
+  - {name: character, resolve: participant}
+  - {name: character_state, resolve: entity}
+  effects: [...]
+```
+
+The engine also gives it `picks`, the checked answers by choice id, and `chosen`, the option rows
+they picked. Don't declare those two; no caller supplies them. The tool writes the sheet
+(`set_participant`) and the state (`set` on `character_state...`), and may `publish` a summary
+for the card. Dice it rolls repeat for the same answers and seed. The package's version and hash
+play no part in that seed.
+
+After the tool runs, the path checks the result:
+
+- **The sheet** must match the participant schema.
+- **The state** is checked only on the fields this level wrote: against their declared schemas,
+  a closed schema's rule against undeclared fields, and an `additionalProperties` schema. Fields
+  other tools wrote during play are left as they are.
+
+A result that fails either check is refused, and the character is unchanged.
+
+## What refuses, and whose fault it is
+
+`check` returns every problem that stops `apply`, and `apply` checks first. Nothing changes
+unless every answer passes.
+
+- **The player's answer is wrong:** `choice_missing`, `choice_unknown`, `answer_type`,
+  `option_unknown`, `option_unavailable`, `count_wrong`, `duplicate`, `allocation_total`,
+  `allocation_over_max`, `assign_mismatch`, `text_invalid`. Each names the choice (and row),
+  what was given and what is allowed, and its reason is in player words.
+- **The Ruleset is at fault:** `checked_then_refused` (the apply tool refused answers that passed
+  the check) and the `ruleset_` codes, such as `ruleset_expression`, `ruleset_facts`,
+  `ruleset_level`, `ruleset_result_schema`, `ruleset_unwritable` and `ruleset_derive`.
+- **Reported, never refusing:** a label or reason that can't be written (`ruleset_label`,
+  `ruleset_reason_placeholder`), and `choice_unanswerable`. The latter is a choice none of whose
+  options could be taken, such as every one already known. It isn't offered, and the level goes
+  ahead without it. If the apply tool can't do without that pick, the level is
+  `checked_then_refused`, which counts against the Ruleset.
+
+## What the ruleset check holds you to
+
+`cargo xtask ruleset-check` and Builder read the section and report each mistake with its path
+and what to change:
+
+| Code | The mistake |
+|---|---|
+| `character_building_unknown_key` | a key the format doesn't know |
+| `character_building_field` | a required key missing or of the wrong type |
+| `character_building_shape` | a key that doesn't fit the pick |
+| `character_building_pick` | a `pick` the format doesn't know |
+| `character_building_choice_id` | an id that isn't one, or is used twice in a flow |
+| `character_building_expression_invalid` | an expression that doesn't parse |
+| `character_building_expression_root` | an expression reading a root not listed above, or `option`/`item` where there is none |
+| `character_building_apply_tool` | an `apply` or `facts` tool that is missing, isn't internal, or has the wrong parameters |
+| `character_building_literal_id` | the apply tool or the declaration compares an answer or a row with a written-in id, such as `picks.path == 'warrior'`, instead of reading the option's data |
+| `character_building_empty` | a flow with nothing to do |
+
+The literal-id rule follows `defer`, triggers and initiative blocks in the apply tool. Give an
+option the data its consequences need, and have the tool read `chosen`.
+
+## A Ruleset unlike SRD Lite
+
+The format names no classes, abilities, hit points or spell lists. What a Ruleset declares is
+entirely its own.
+
+- **No choices at all.** A creation flow may have an empty `choices` list. Its apply tool then
+  makes the character from the campaign and the definitions alone, as a game whose seats need no
+  build does.
+- **Levels that grant nothing.** A level with no choices still goes through `apply`, which
+  advances `level`.
+- **Bought, not earned.** `requires` can read any resource, such as marks, coins or favours.
+  The apply tool spends it.
+- **Choices that take something away.** Options may come from the character's own state, such as
+  a burden to set down. The tool removes what was picked.
+- **One choice depending on another.** Use `then`, or option `requires` that read `pick`.
+- **Tables of different sizes.** Repeat the choice over the table's rows with `each`.
+
+## In the try-everything check
+
+The check builds every character up every level these rules allow, drawing each pick from the
+offer with a seed. Each level is classed under its failure names. The check's data file supplies
+two things the format doesn't declare yet: the campaign the characters level up in, and what makes
+a level due. See `crates/sylvia-owner/tests/try_everything/levels.rs`.

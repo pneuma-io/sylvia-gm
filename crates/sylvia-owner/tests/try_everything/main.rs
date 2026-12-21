@@ -8,12 +8,22 @@
 //! - `try_everything_sample`: a seeded sample, about ten minutes, for a pull request.
 //! - `try_everything_complete`: everything; the only run that moves the ratchet.
 //!
+//! Levels: every run builds each character up every level its package's character rules allow
+//! ([`levels`]), in seconds, and counts those as built. Playing a level takes minutes, so a run
+//! plays the starting level of each character it takes, and above it: in the complete run, each
+//! character's highest level and `TRY_EVERYTHING_MIDDLE_LEVELS` (1) more drawn from those
+//! between; in the sample, one level drawn for one sampled character. A character-level nobody
+//! played at is owed. After the fight, the character also levels up once from the state the
+//! fight left.
+//!
 //! Both are `#[ignore]`d in `cargo test`; `docs/rust-port/check.sh` runs them as the parts
 //! `try-everything-sample` and `try-everything-complete`. Settings, all optional:
 //! `TRY_EVERYTHING_SEED` (check.sh's sample part takes it from the commit under test; the
 //! complete run keeps the default, since its sequences are recorded), `TRY_EVERYTHING_WORKERS`, `TRY_EVERYTHING_OUT` (the report folder),
 //! `TRY_EVERYTHING_SCRATCH`, `TRY_EVERYTHING_PACKAGES` and `TRY_EVERYTHING_CHARACTERS` (comma
 //! lists, to narrow a run by hand; a narrowed run never moves the ratchet),
+//! `TRY_EVERYTHING_MIDDLE_LEVELS` (1, complete run only: levels played between the starting and
+//! the highest),
 //! `TRY_EVERYTHING_SAMPLE_CHARACTERS` (2) and `TRY_EVERYTHING_SAMPLE_PAIRS` (12 per situation):
 //! the sample's size; each case costs the owner's queue about ten worker-seconds, so these hold
 //! the sample to about ten minutes on eight workers,
@@ -26,6 +36,7 @@
 
 mod characters;
 mod common;
+mod levels;
 mod offers;
 mod ratchet;
 mod report;
@@ -35,7 +46,10 @@ mod situations;
 mod verdict;
 
 use crate::characters::{character_source, Character};
-use crate::common::{close, gm_call, open, participant_artifacts, repository, runtime_part, GmCall};
+use crate::common::{
+    close, gm_call, open, package_value, participant_artifacts, repository, runtime_part, state, GmCall, HERO,
+};
+use crate::levels::{Levelling, Step};
 use crate::offers::{offers, Offer};
 use crate::report::{Coverage, Finding, PackageReport, Place};
 use crate::roles::{data_file, Roles};
@@ -78,6 +92,8 @@ struct Config {
     replay: Option<J>,
     /// How many cases one chunk runs.
     chunk: usize,
+    /// Complete: how many levels between the starting and the highest each character plays at.
+    middle_levels: usize,
 }
 
 impl Config {
@@ -106,6 +122,7 @@ impl Config {
             sample_pairs: number("TRY_EVERYTHING_SAMPLE_PAIRS", 12),
             sequences: number("TRY_EVERYTHING_SEQUENCES", 40),
             chunk: number("TRY_EVERYTHING_CHUNK", 32),
+            middle_levels: number("TRY_EVERYTHING_MIDDLE_LEVELS", 1),
             replay: var("TRY_EVERYTHING_REPLAY").map(|value| {
                 let text = if value.trim_start().starts_with('{') {
                     value
@@ -159,11 +176,99 @@ fn case_id(parts: &[&str]) -> String {
     format!("q{hash:016x}")
 }
 
+/// The levels above the starting ones a run plays, of those the rules built. Complete: each
+/// character's highest, and `middle_levels` drawn from the rest. Sample: one level drawn for one
+/// of the sampled characters. Seeded only: no level is chosen for what it holds.
+fn levels_to_play(
+    config: &Config,
+    package: &str,
+    starting: &[Character],
+    built: &[Character],
+) -> Vec<Character> {
+    let mut seeded = Seeded::new(config.seed, &format!("{package}/levels played"));
+    let mut chosen = Vec::new();
+    let of = |label: &str| -> Vec<&Character> { built.iter().filter(|level| level.label == label).collect() };
+    match config.mode {
+        Mode::Complete => {
+            for start in starting {
+                let mut levels = of(&start.label);
+                levels.sort_by_key(|level| level.level);
+                let Some(highest) = levels.pop() else { continue };
+                chosen.push(highest.clone());
+                seeded.shuffle(&mut levels);
+                chosen.extend(levels.into_iter().take(config.middle_levels).cloned());
+            }
+        }
+        Mode::Sample => {
+            let climbed: Vec<&Character> =
+                starting.iter().filter(|start| !of(&start.label).is_empty()).collect();
+            if !climbed.is_empty() {
+                let levels = of(&climbed[seeded.below(climbed.len())].label);
+                chosen.push(levels[seeded.below(levels.len())].clone());
+            }
+        }
+    }
+    chosen
+}
+
+/// One level-up from the state the fight left: the character's state as the campaign holds it
+/// after the fight, in the campaign as it stands then (over the data file's campaign settings).
+/// What it finds is placed at the level played, in this situation.
+async fn level_up_after_fight(job: &Job, store: &StoreHandle, result: &mut JobResult) {
+    let (Some(levelling), Some(hero), Some(place)) = (&job.levelling, &job.hero, result.place.clone()) else {
+        return;
+    };
+    let (_, now) = state(store).await;
+    let reference = job.roles.declared.as_ref().map_or(&J::Null, |declared| &declared["actor_entities"]);
+    let namespace = reference["namespace"].as_str().unwrap_or(&job.roles.package);
+    let entity = reference["key"]
+        .as_str()
+        .and_then(|key| package_value(&now, namespace, key))
+        .and_then(|entities| entities.get(HERO));
+    let Some(entity) = entity else {
+        println!(
+            "levels: {} {} after the fight: the character's state isn't in the campaign",
+            job.roles.package, hero.label
+        );
+        return;
+    };
+    let mut campaign = levelling.campaign.as_object().cloned().unwrap_or_default();
+    let prefix = format!("{namespace}.");
+    for (key, value) in &now {
+        if let Some(own) = key.strip_prefix(&prefix) {
+            campaign.insert(own.to_owned(), value.clone());
+        }
+    }
+    let campaign = J::Object(campaign);
+    let mut sheet = hero.sheet();
+    sheet.state = entity.clone();
+    let due = levelling.due(&sheet, hero.level + 1);
+    let tag = format!("{}/{}/{}/after the fight", job.roles.package, hero.label, hero.level);
+    let mut seeded = Seeded::new(job.config.seed, &tag);
+    let mut found = Vec::new();
+    result.coverage.after_fight_level_ups += 1;
+    match levelling.level(&campaign, &due, &json!({}), &mut seeded, &tag, &hero.label, &mut found) {
+        Step::Applied { level, picks, .. } => {
+            println!("levels: {tag} seed {}: level {level} picks {picks}", job.config.seed);
+        }
+        Step::Closed(reason) => println!("levels: {tag}: closed: {reason}"),
+        Step::Undrawn(choice) => println!("levels: {tag}: the draw found no answer for {choice}"),
+        Step::Failed => println!("levels: {tag}: refused"),
+    }
+    for (_, mut finding) in found {
+        finding.vector["situation"] = json!(place.situation);
+        finding.vector["level"] = json!(place.level);
+        result.findings.push(finding);
+    }
+}
+
 /// One character in one situation.
 struct Job {
     config: Config,
     roles: Arc<Roles>,
     archive: Arc<Vec<u8>>,
+    /// The package's character rules, for the level-up after a fight.
+    levelling: Option<Arc<Levelling>>,
     hero: Option<Character>,
     ally: Option<Character>,
     situation: Situation,
@@ -542,6 +647,9 @@ async fn run_job_inner(
             ));
         }
     }
+    if job.situation == Situation::AfterFight && job.config.replay.is_none() {
+        level_up_after_fight(&job, &store, &mut result).await;
+    }
     // With no End turn control, a turn ends with the move that ends it (the way out reads lit
     // controls instead).
     if job.situation.own_turn()
@@ -865,21 +973,34 @@ async fn run_package(config: &Config, data: &roles::DataFile, package: &str) -> 
             .notes
             .push("the package declares no decision boundary (active creature, creatures' state)".into());
     }
-    let source = character_source(&roles);
-    report.possible = source.possible;
+    let source = character_source(&roles, &archive, config.seed);
+    let wanted = |label: &str| {
+        config.characters.as_ref().is_none_or(|only| only.iter().any(|name| label.contains(name.as_str())))
+    };
+    report.possible = source.allowed.len();
     report.notes.extend(source.notes.iter().cloned());
+    report.starting =
+        source.characters.iter().map(|character| (character.label.clone(), character.level)).collect();
+    report.coverage.levels_built = source.built.iter().filter(|(label, _)| wanted(label)).cloned().collect();
+    if config.replay.is_none() {
+        for (place, finding) in source.findings.iter().filter(|(place, _)| wanted(&place.character)) {
+            report.add_finding(place, finding.clone());
+        }
+    }
     let mut characters: Vec<Character> = source.characters.clone();
-    if let Some(only) = &config.characters {
-        characters.retain(|character| only.iter().any(|name| character.label.contains(name.as_str())));
-    }
-    if let Some(vector) = &config.replay {
-        characters.retain(|character| vector["character"] == character.label.as_str());
-    }
+    characters.retain(|character| wanted(&character.label));
     if config.mode == Mode::Sample {
         let mut seeded = Seeded::new(config.seed, package);
         seeded.shuffle(&mut characters);
         characters.truncate(config.sample_characters);
         characters.sort_by(|a, b| a.label.cmp(&b.label));
+    }
+    characters.extend(levels_to_play(config, package, &characters, &source.levels));
+    if let Some(vector) = &config.replay {
+        characters.retain(|character| {
+            vector["character"] == character.label.as_str()
+                && vector["level"].as_i64().is_none_or(|level| level == character.level)
+        });
     }
     let roles = Arc::new(roles);
     let archive = Arc::new(archive);
@@ -902,6 +1023,7 @@ async fn run_package(config: &Config, data: &roles::DataFile, package: &str) -> 
                 config: config.clone(),
                 roles: Arc::clone(&roles),
                 archive: Arc::clone(&archive),
+                levelling: source.levelling.clone(),
                 hero: hero.clone(),
                 ally: ally.clone(),
                 situation,
@@ -930,18 +1052,16 @@ async fn run_package(config: &Config, data: &roles::DataFile, package: &str) -> 
             }
         }
     }
-    // Owed: every character-level allowed that wasn't checked, its own level included if its
-    // situations couldn't run.
-    let mut owed: Vec<String> = source.owed.clone();
-    for character in &source.characters {
-        if !report.coverage.character_levels.contains(&(character.label.clone(), character.level)) {
-            owed.push(format!("{} level {}", character.label, character.level));
-        }
-    }
-    if source.characters.is_empty() && source.possible == 0 {
+    // Owed: every character-level allowed that nobody played at.
+    report.owed = source
+        .allowed
+        .iter()
+        .filter(|allowed| !report.coverage.character_levels.contains(*allowed))
+        .map(|(label, level)| format!("{label} level {level}"))
+        .collect();
+    if source.characters.is_empty() && source.allowed.is_empty() {
         report.notes.push("no character-levels: the package declares no characters".into());
     }
-    report.owed = owed;
     report.seconds = started.elapsed().as_secs_f64();
     report
 }
@@ -1032,7 +1152,13 @@ fn run_check(mode: Mode) {
         };
         problems.extend(match config.mode {
             Mode::Complete => ratchet::compare_complete(previous, report),
-            Mode::Sample => ratchet::compare_sample(previous, report),
+            Mode::Sample => {
+                let (found, reported) = ratchet::compare_sample(previous, report, &report.starting);
+                for line in reported {
+                    println!("reported, not failed: {line}");
+                }
+                found
+            }
         });
     }
     if config.mode == Mode::Complete && config.update && problems.is_empty() && !config.narrowed() {
