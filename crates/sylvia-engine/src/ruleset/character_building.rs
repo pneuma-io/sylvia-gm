@@ -36,8 +36,9 @@ pub const SECTION: &str = "character_building";
 /// The longest answer a `text` choice may take.
 pub const TEXT_LIMIT: usize = 200;
 
-/// The roots an expression in the declaration may read. `option` only in option-level fields.
-pub const EXPRESSION_ROOTS: [&str; 11] = [
+/// The roots an expression in the declaration may read. `option` only in option-level fields,
+/// `item` only in a repeated choice ([`Each`]).
+pub const EXPRESSION_ROOTS: [&str; 12] = [
     "character",
     "facts",
     "state",
@@ -46,6 +47,7 @@ pub const EXPRESSION_ROOTS: [&str; 11] = [
     "chosen",
     "option",
     "amount",
+    "item",
     "next_level",
     "definitions",
     "ruleset",
@@ -137,6 +139,19 @@ pub struct Choice {
     pub into: Option<String>,
     /// Asked once this choice is answered, reading `pick.<id>` and `chosen.<id>`.
     pub then: Vec<Choice>,
+    /// Asked once per row of a list rather than once.
+    pub each: Option<Each>,
+}
+
+/// A choice repeated over a list: one declaration, one offered choice per row. Every field of
+/// the choice reads the row as `item`. The answer is a mapping from each row's id to that row's
+/// answer, so `pick.<id>` and `chosen.<id>` are keyed by row id too.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Each {
+    /// The rows: a list, or a mapping whose keys become each row's `id`.
+    pub from: String,
+    /// Each row's stable id, read from `item`.
+    pub id: String,
 }
 
 /// A set of choices and the tool that applies their answers.
@@ -217,7 +232,9 @@ struct Reader {
     findings: Vec<Finding>,
 }
 
-fn is_identifier(text: &str) -> bool {
+/// Whether `text` can key an answer: a lower-case letter, then lower-case letters, digits and
+/// underscores, up to 64 in all. Choice ids and a repeated choice's row ids.
+pub fn is_identifier(text: &str) -> bool {
     let mut chars = text.chars();
     chars.next().is_some_and(|c| c.is_ascii_lowercase())
         && text.len() <= 64
@@ -495,6 +512,7 @@ impl Reader {
                 "max_length",
                 "into",
                 "then",
+                "each",
             ],
         );
         let id = self.text(map, "id", path, true);
@@ -627,6 +645,27 @@ impl Reader {
             None
         };
         let then = self.choices(map.get("then"), &format!("{path}.then"), seen);
+        let each = match map.get("each") {
+            None | Some(Json::Null) => None,
+            Some(value) => {
+                let at = format!("{path}.each");
+                let each = self.object(value, &at, "'each'");
+                each.and_then(|each| {
+                    self.known_keys(each, &at, &["from", "id"]);
+                    let from = self.expression(each, "from", &at, true);
+                    let id = self.expression(each, "id", &at, true);
+                    Some(Each { from: from?, id: id? })
+                })
+            }
+        };
+        if each.is_some() && (pick == Pick::Text || !then.is_empty()) {
+            self.report(
+                "character_building_field",
+                &format!("{path}.each"),
+                "A repeated choice can't be a text answer or lead to further choices.",
+                "Answer it by one, many, allocate or assign, and declare any further choice as its own repeated choice over the same rows.",
+            );
+        }
         if pick == Pick::Text && !then.is_empty() {
             self.report(
                 "character_building_field",
@@ -648,6 +687,7 @@ impl Reader {
             max_length,
             into,
             then,
+            each,
         })
     }
 
@@ -692,7 +732,7 @@ fn names_a_choice(node: &Node) -> bool {
     let names: Vec<&str> = segments.iter().map(|(name, _)| name.as_str()).collect();
     match names.as_slice() {
         ["pick" | "picks", _, ..] => true,
-        [root, .., "id"] => matches!(*root, "option" | "chosen" | "row"),
+        [root, .., "id"] => matches!(*root, "option" | "chosen" | "row" | "item"),
         _ => false,
     }
 }
@@ -1222,6 +1262,43 @@ tools:
 
     fn codes(section: &Json) -> Vec<(&'static str, String)> {
         parse(section, &tools()).unwrap_err().into_iter().map(|f| (f.code, f.path)).collect()
+    }
+
+    #[test]
+    fn a_choice_repeats_over_a_list_and_reads_each_row_as_item() {
+        let mut section = minimal();
+        section["advancement"]["choices"][1] = json!({
+            "id": "gift", "label": "Gift", "label_from": "item.label", "pick": "many",
+            "each": {"from": "definitions.ranks[next_level].gifts", "id": "item.id"},
+            "count": {"min": "item.choose", "max": "item.choose"},
+            "options": {"from": "item.options", "label": "option.name"}
+        });
+        let building = parse(&section, &tools()).unwrap();
+        let gift = &building.advancement.unwrap().flow.choices[1];
+        let each = gift.each.as_ref().unwrap();
+        assert_eq!(
+            (each.from.as_str(), each.id.as_str()),
+            ("definitions.ranks[next_level].gifts", "item.id")
+        );
+        // A repeated choice leads to no further choices: those are repeated choices of their own.
+        let mut nested = section.clone();
+        nested["advancement"]["choices"][1]["then"] =
+            json!([{"id": "more", "label": "More", "pick": "one", "options": {"from": "item.options"}}]);
+        assert!(codes(&nested).contains(&(
+            "character_building_field",
+            "character_building.advancement.choices[1].each".into()
+        )));
+        // A row is told apart by its table's columns, never by naming it.
+        let mut named = section.clone();
+        named["advancement"]["choices"][1]["when"] = json!("item.id == 'tongue'");
+        assert!(codes(&named).iter().any(|(code, _)| *code == "character_building_literal_id"));
+        // Both parts are required.
+        let mut partial = section;
+        partial["advancement"]["choices"][1]["each"] = json!({"from": "definitions.gifts"});
+        assert!(codes(&partial).contains(&(
+            "character_building_field",
+            "character_building.advancement.choices[1].each.id".into()
+        )));
     }
 
     #[test]

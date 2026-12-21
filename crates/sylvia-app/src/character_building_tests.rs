@@ -642,3 +642,68 @@ fn what_a_level_writes_is_held_to_the_state_schema() {
     assert_eq!(codes(&refusal.findings), ["ruleset_result_schema"]);
     assert!(refusal.findings[0].reason.contains("luck"), "{:?}", refusal.findings);
 }
+
+/// The practice Ruleset where rank 2 also asks for gifts: one choice per row of the rank's
+/// `gifts` table, each with its own wording, options and count.
+fn gifted_rules() -> Rules {
+    let runtime = RUNTIME
+        .replace(
+            "  - {price: 3, oath: true}",
+            "  - price: 3\n    oath: true\n    gifts:\n    - {id: tongue, label: A tongue learned on the road, choose: 1, options: [river, hill, old]}\n    - {id: knack, label: Two knacks, choose: 2, options: [knots, tracks, herbs]}",
+        )
+        .replace(
+            "    - id: drop\n",
+            "    - id: gift\n      label: Gift\n      label_from: item.label\n      pick: many\n      each: {from: 'definitions.ranks[next_level].gifts', id: item.id}\n      count: {min: item.choose, max: item.choose}\n      options: {from: item.options, label: option.id}\n    - id: drop\n",
+        )
+        .replace(
+            "    - publish: {fields: {rank: _next}}",
+            "    - condition: picks.gift != null\n      on_true: [{set: {field: character_state.gifts, value: picks.gift}}]\n      on_false: []\n    - publish: {fields: {rank: _next}}",
+        );
+    Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap()
+}
+
+#[test]
+fn a_choice_repeated_over_a_table_is_offered_once_per_row_and_answered_by_row() {
+    let rules = gifted_rules();
+    let character = created();
+    let offer = rules.offer(Stage::Advancement, &character, &json!({"oath": "ward"}), &campaign());
+    let gifts: Vec<(String, String, Option<(i64, i64)>, usize)> = offer
+        .choices
+        .iter()
+        .filter(|choice| choice.id == "gift")
+        .map(|choice| (choice.key(), choice.label.clone(), choice.count, choice.options.len()))
+        .collect();
+    assert_eq!(
+        gifts,
+        [
+            ("gift.tongue".into(), "A tongue learned on the road".into(), Some((1, 1)), 3),
+            ("gift.knack".into(), "Two knacks".into(), Some((2, 2)), 3),
+        ]
+    );
+    let picks = json!({"oath": "ward", "gift": {"tongue": ["river"], "knack": ["knots", "herbs"]}});
+    let applied = rules.apply(Stage::Advancement, &character, &picks, &campaign(), "seed").unwrap();
+    assert_eq!(applied.character.state["gifts"], json!({"tongue": ["river"], "knack": ["knots", "herbs"]}));
+
+    // Each row is answered and judged on its own, and findings name the row.
+    let findings = rules.check(
+        Stage::Advancement,
+        &character,
+        &json!({"oath": "ward", "gift": {"tongue": ["river"], "knack": ["knots"], "wings": ["up"]}}),
+        &campaign(),
+    );
+    let named: Vec<(&str, Option<&str>)> =
+        findings.iter().map(|finding| (finding.code, finding.choice.as_deref())).collect();
+    assert!(named.contains(&("count_wrong", Some("gift.knack"))), "{named:?}");
+    assert!(named.contains(&("choice_unknown", Some("gift.wings"))), "{named:?}");
+    let findings = rules.check(
+        Stage::Advancement,
+        &character,
+        &json!({"oath": "ward", "gift": {"tongue": ["river"]}}),
+        &campaign(),
+    );
+    assert_eq!(codes(&findings), ["choice_missing"]);
+    assert_eq!(findings[0].choice.as_deref(), Some("gift.knack"));
+    let findings =
+        rules.check(Stage::Advancement, &character, &json!({"oath": "ward", "gift": ["river"]}), &campaign());
+    assert!(codes(&findings).contains(&"answer_type"), "{findings:?}");
+}
