@@ -135,7 +135,13 @@ impl Package<'_> {
         );
         let record: Json = serde_json::from_str(&self.manifest.canonical_json).unwrap_or(Json::Null);
         let declarations = Declarations::read(&raw, &super::state_draft::declared(&record));
-        found.extend(super::rules_controls::controls(id, self.manifest, declarations.as_ref(), &runtime_tools));
+        found.extend(super::rules_controls::controls(
+            id,
+            self.manifest,
+            &record,
+            declarations.as_ref(),
+            &runtime_tools,
+        ));
         found
     }
 }

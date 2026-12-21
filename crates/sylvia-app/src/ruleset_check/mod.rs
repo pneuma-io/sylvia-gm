@@ -143,6 +143,10 @@ pub const RULES: &[Rule] = &[
         code: "precondition_reason_missing",
         requires: "every precondition of a tool a control runs has a reason in the player's words",
     },
+    Rule {
+        code: "control_actor_kind",
+        requires: "a control's tool takes its character as the entity kind of every character who can see it",
+    },
 ];
 
 /// Every finding for every package in `admitted`, rule by rule in [`RULES`] order, then in the

@@ -85,8 +85,23 @@ operating_guide: null
 /// The flag ruleset's findings after `edit` changes its source text, without the findings of
 /// rules these tests aren't about (it declares no state kinds or action guarantees).
 fn findings_after(edit: impl FnOnce(&str) -> String) -> Vec<RulesetDiagnostic> {
+    findings_after_both(edit, str::to_owned)
+}
+
+/// [`findings_after`], with `edit_runtime` also changing the compiled runtime's text.
+fn findings_after_both(
+    edit: impl FnOnce(&str) -> String,
+    edit_runtime: impl FnOnce(&str) -> String,
+) -> Vec<RulesetDiagnostic> {
     let source = edit(SOURCE);
-    let compiled = compile_ruleset_source(source.as_bytes()).expect("the flag ruleset compiles");
+    let mut compiled = compile_ruleset_source(source.as_bytes()).expect("the flag ruleset compiles");
+    let (_, bytes) = compiled
+        .draft
+        .payloads
+        .iter_mut()
+        .find(|(path, _)| path == crate::package_runtime::PACKAGE_RUNTIME_PATH)
+        .expect("a runtime");
+    *bytes = edit_runtime(&String::from_utf8(bytes.clone()).unwrap()).into_bytes();
     let archive = materialize_package_archive(&[compiled.draft]).expect("the flag ruleset archives");
     let admitted = admit_package_archive(&archive.archive).expect("the archive admits");
     let mut found = check_package(&admitted);
@@ -215,4 +230,79 @@ fn a_precondition_of_a_tool_a_control_runs_without_a_reason_is_found() {
     let finding = only(&found, "precondition_reason_missing");
     assert_eq!(finding.file.as_deref(), Some(crate::package_runtime::PACKAGE_RUNTIME_PATH));
     assert_eq!(finding.path.as_deref(), Some("$.tools.raise_flag.pre_conditions[0]"));
+}
+
+/// Two kinds of player character, parrots and sailors (in schema order), each naming the state kind its entity is.
+const TWO_CREWS: &str = "participant_artifacts:
+- kind: parrot
+  schema_id: example.watch-rules.parrot.v1
+  schema:
+    $id: example.watch-rules.parrot.v1
+    type: object
+    properties:
+      name:
+        type: string
+    additionalProperties: false
+  entity_kind: parrot
+  entity_state_schema:
+    type: object
+    properties:
+      wingspan:
+        type: integer
+    additionalProperties: false
+  initial_state_calculations: []
+- kind: sailor
+  schema_id: example.watch-rules.sailor.v1
+  schema:
+    $id: example.watch-rules.sailor.v1
+    type: object
+    properties:
+      name:
+        type: string
+    additionalProperties: false
+  entity_kind: sailor
+  entity_state_schema:
+    type: object
+    properties:
+      rank:
+        type: integer
+    additionalProperties: false
+  initial_state_calculations: []
+";
+
+/// The flag ruleset with sailors and parrots, its control's character input of kind `kind`.
+fn two_crews(kind: &'static str) -> (impl FnOnce(&str) -> String, impl FnOnce(&str) -> String) {
+    let source = |text: &str| text.replacen("participant_artifacts: []\n", TWO_CREWS, 1);
+    let runtime = move |text: &str| {
+        let at = text.find("name: sailor\n").expect("the sailor input is in the runtime");
+        let line_start = text[..at].rfind('\n').map_or(0, |index| index + 1);
+        let indent: String =
+            text[line_start..at].chars().map(|c| if c == '-' { ' ' } else { c }).collect();
+        let end = at + "name: sailor\n".len();
+        format!("{}{indent}kind: {kind}\n{}", &text[..end], &text[end..])
+    };
+    (source, runtime)
+}
+
+#[test]
+fn a_control_both_kinds_of_character_see_is_checked_against_each_kind() {
+    let (source, runtime) = two_crews("sailor");
+    let found = findings_after_both(source, runtime);
+    let finding = only(&found, "control_actor_kind");
+    assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].bindings"));
+    assert!(finding.message.contains("'parrot'"), "{finding:?}");
+}
+
+#[test]
+fn a_control_shown_only_to_its_own_kind_of_character_has_no_kind_finding() {
+    let (source, runtime) = two_crews("sailor");
+    let shown_to_sailors = |text: &str| {
+        source(text).replacen(
+            "  source:\n    kind: literal\n    value: {}\n",
+            "  source:\n    kind: participants\n    kinds:\n    - sailor\n",
+            1,
+        )
+    };
+    let found = findings_after_both(shown_to_sailors, runtime);
+    assert!(found.iter().all(|finding| finding.code != "control_actor_kind"), "{found:#?}");
 }

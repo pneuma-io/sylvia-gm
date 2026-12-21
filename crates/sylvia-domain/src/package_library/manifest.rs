@@ -1105,6 +1105,14 @@ pub fn manifest_from_record(
         if validation.is_some() {
             expected.push("initial_state_validation");
         }
+        // The state kind the participant's entity is; its entity-state schema owns the shape.
+        if let Some(kind) = item.get("entity_kind") {
+            if !has_state_contract {
+                return Err(value("A participant's entity kind requires its entity-state schema"));
+            }
+            validate_authority_identity_value(kind, "Participant entity kind", false)?;
+            expected.push("entity_kind");
+        }
         exact_keys(item, &expected, "Participant artifact")?;
         let schema = object(&item["schema"], "Participant artifact schema")?;
         let entity_state_schema = if has_state_contract {

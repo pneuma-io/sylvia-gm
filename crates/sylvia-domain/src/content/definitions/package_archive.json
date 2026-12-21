@@ -992,6 +992,13 @@
           "type": "object",
           "additionalProperties": true
          },
+         "entity_kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "description": "The name of the state kind this participant's entity is. entity_state_schema owns its shape; state_kinds does not declare it again."
+         },
          "initial_state_validation": {
           "type": "object",
           "required": [
@@ -1059,6 +1066,9 @@
         },
         "additionalProperties": false,
         "dependentRequired": {
+         "entity_kind": [
+          "entity_state_schema"
+         ],
          "entity_state_schema": [
           "initial_state_calculations"
          ],

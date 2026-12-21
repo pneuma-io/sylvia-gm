@@ -18,11 +18,12 @@ use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::expr::parse_expression;
 use sylvia_engine::ruleset::state_kinds::{Declarations, Root, COMBAT_KIND, STATE_KIND};
 
-pub const GRANTED_WHEN_MISSING: &str = "control_granted_when_missing";
-pub const GRANTED_WHEN_INVALID: &str = "control_granted_when_invalid";
-pub const INPUT_UNFILLED: &str = "control_input_unfilled";
-pub const CHOICE_INVALID: &str = "control_choice_invalid";
-pub const REASON_MISSING: &str = "precondition_reason_missing";
+const GRANTED_WHEN_MISSING: &str = "control_granted_when_missing";
+const GRANTED_WHEN_INVALID: &str = "control_granted_when_invalid";
+const INPUT_UNFILLED: &str = "control_input_unfilled";
+const CHOICE_INVALID: &str = "control_choice_invalid";
+const REASON_MISSING: &str = "precondition_reason_missing";
+const ACTOR_KIND: &str = "control_actor_kind";
 
 /// The schema key of an input the engine measures before the tool runs (a distance, a sight line).
 const MEASURED_FACT: &str = "x-sylvia-gm-fact";
@@ -60,27 +61,77 @@ impl Scopes {
     }
 }
 
+/// Each participant artifact's kind and the state kind its entity is, when it names one
+/// (`entity_kind`; its entity-state schema owns the kind's shape).
+fn entity_kinds(record: &Json) -> Vec<(String, String)> {
+    record["participant_artifacts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|artifact| {
+            Some((artifact["kind"].as_str()?.to_owned(), artifact["entity_kind"].as_str()?.to_owned()))
+        })
+        .collect()
+}
+
+/// The participant kinds a surface's source shows, when it names them; `None` when it names
+/// none, so every participant's characters may see its controls.
+fn shown_participants(source: &Json, shown: &mut Option<Vec<String>>) {
+    match source {
+        Json::Object(map) => {
+            if map.get("kind").and_then(Json::as_str) == Some("participants") {
+                let kinds = map.get("kinds").and_then(Json::as_array).into_iter().flatten();
+                shown.get_or_insert_with(Vec::new).extend(kinds.filter_map(Json::as_str).map(str::to_owned));
+            }
+            map.values().for_each(|value| shown_participants(value, shown));
+        }
+        Json::Array(items) => items.iter().for_each(|item| shown_participants(item, shown)),
+        _ => {}
+    }
+}
+
 /// The findings about every control of the package's panels.
 pub(super) fn controls(
     id: &str,
     manifest: &PackageManifest,
+    record: &Json,
     declarations: Option<&Declarations>,
     runtime: &[(String, &Data)],
 ) -> Vec<RulesetDiagnostic> {
     let empty = Declarations::default();
     let read = declarations.unwrap_or(&empty);
+    let artifacts = entity_kinds(record);
     let mut found = Vec::new();
     let mut reached: Vec<&str> = Vec::new();
     for (surface_index, surface) in manifest.ui_surfaces.iter().enumerate() {
+        let mut shown = None;
+        if let Some(source) = &surface.source {
+            shown_participants(&Json::Object(source.clone()), &mut shown);
+        }
+        // The entity kinds of the characters who can see this surface's controls.
+        let mut viewers: Vec<&str> = artifacts
+            .iter()
+            .filter(|(kind, _)| shown.as_ref().is_none_or(|shown| shown.contains(kind)))
+            .map(|(_, entity)| entity.as_str())
+            .collect();
+        viewers.sort_unstable();
+        viewers.dedup();
         for (action_index, action) in surface.actions.iter().enumerate() {
             let path = format!("$.ui_surfaces[{surface_index}].actions[{action_index}]");
             let intent = action.get("intent").and_then(Json::as_str);
             let tool = intent.and_then(|name| manifest.tools.iter().find(|tool| tool.name == name));
             let runtime_tool = intent.and_then(|name| runtime_tool(runtime, name));
-            let actor_kind = runtime_tool.and_then(|tool| actor_kind(action, tool));
-            let scopes = Scopes::new(actor_kind.as_deref(), declarations.is_some());
+            let bound_kind = runtime_tool.and_then(|tool| actor_kind(action, tool));
+            let scopes: Vec<Scopes> = if viewers.is_empty() {
+                vec![Scopes::new(bound_kind.as_deref(), declarations.is_some())]
+            } else {
+                viewers.iter().map(|kind| Scopes::new(Some(kind), declarations.is_some())).collect()
+            };
             let control = Control { id, action, path: &path, read, scopes: &scopes };
             found.extend(control.granted_when());
+            if let Some(bound) = &bound_kind {
+                found.extend(control.actor_kind(bound, &viewers));
+            }
             if let Some(tool) = tool {
                 found.extend(control.inputs(tool));
                 if !reached.contains(&tool.name.as_str()) {
@@ -129,7 +180,8 @@ struct Control<'a> {
     action: &'a JsonMap,
     path: &'a str,
     read: &'a Declarations,
-    scopes: &'a Scopes,
+    /// One scope for each entity kind of the characters who can see the control.
+    scopes: &'a [Scopes],
 }
 
 impl Control<'_> {
@@ -154,12 +206,54 @@ impl Control<'_> {
         };
         let at = format!("{}.granted_when", self.path);
         let text = granted.as_str().unwrap_or_default();
-        self.expression(text, &at, &self.scopes.granted, GRANTED_WHEN_INVALID, "granted_when")
+        self.expression(text, &at, |scopes| &scopes.granted, GRANTED_WHEN_INVALID, "granted_when")
+    }
+
+    /// The tool input the panel binds the character to has the kind of every character who can
+    /// see the control.
+    fn actor_kind(&self, bound: &str, viewers: &[&str]) -> Vec<RulesetDiagnostic> {
+        viewers
+            .iter()
+            .filter(|viewer| **viewer != bound)
+            .map(|viewer| {
+                self.finding(
+                    ACTOR_KIND,
+                    &format!("{}.bindings", self.path),
+                    format!(
+                        "{}: its tool takes the character as kind '{bound}', and characters of kind '{viewer}' can \
+                         see it",
+                        self.label()
+                    ),
+                    "Give the tool's character input the kind of the characters the panel shows, or show the \
+                     panel only to characters of that kind (its participants source's kinds).",
+                )
+            })
+            .collect()
     }
 
     /// The findings about one expression of the control: it doesn't parse, it reads a name outside
     /// `scope`, or it reads a field its root's kind doesn't declare.
     fn expression(
+        &self,
+        text: &str,
+        at: &str,
+        scope: impl Fn(&Scopes) -> &BTreeMap<&'static str, Root>,
+        code: &str,
+        what: &str,
+    ) -> Vec<RulesetDiagnostic> {
+        let mut found: Vec<RulesetDiagnostic> = Vec::new();
+        for scopes in self.scopes {
+            for finding in self.expression_in(text, at, scope(scopes), code, what) {
+                if !found.contains(&finding) {
+                    found.push(finding);
+                }
+            }
+        }
+        found
+    }
+
+    /// [`Self::expression`] in one character kind's scope.
+    fn expression_in(
         &self,
         text: &str,
         at: &str,
@@ -268,12 +362,12 @@ impl Control<'_> {
         let mut found = Vec::new();
         match (part("from"), range) {
             (Some(from), None) => {
-                found.extend(self.expression(from, &format!("{at}.from"), &self.scopes.choice, CHOICE_INVALID, "choice's values"));
+                found.extend(self.expression(from, &format!("{at}.from"), |s| &s.choice, CHOICE_INVALID, "choice's values"));
                 if let Some(label_text) = part("label") {
                     found.extend(self.expression(
                         label_text,
                         &format!("{at}.label"),
-                        &self.scopes.label,
+                        |s| &s.label,
                         CHOICE_INVALID,
                         "choice's label",
                     ));
@@ -291,7 +385,7 @@ impl Control<'_> {
                     found.extend(self.expression(
                         limit_text,
                         &format!("{at}.range.{limit}"),
-                        &self.scopes.choice,
+                        |s| &s.choice,
                         CHOICE_INVALID,
                         "range limit",
                     ));
