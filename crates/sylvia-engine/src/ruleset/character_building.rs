@@ -1147,16 +1147,14 @@ tools:
         assert!(joined.contains("character_building.creation.apply: No tool 'create'"), "{joined}");
         let joined = findings(&yaml.replace("apply: create", "apply: advance"));
         assert!(joined.contains("has no parameter 'character_state'"), "{joined}");
-        let errors = super::super::schema_validator::validate_ruleset(
+        let with_facts = findings(
             &yaml
                 .replace("apply: create", "apply: advance")
                 .replace("    apply: advance\n", "    facts: advance\n    apply: advance\n"),
-        )
-        .unwrap();
+        );
         assert!(
-            errors.iter().any(|line| line
-                .starts_with("character_building.advancement.facts: The tool 'advance' has no parameter")),
-            "{errors:?}"
+            with_facts.contains("character_building.advancement.facts: The tool 'advance' has no parameter"),
+            "{with_facts}"
         );
         assert!(
             joined.contains("tools.advance.effects[0].condition") && joined.contains("'warrior'"),
