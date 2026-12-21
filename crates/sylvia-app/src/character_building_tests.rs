@@ -364,7 +364,8 @@ fn a_choice_nothing_can_answer_is_left_out_and_reported_and_the_level_goes_ahead
     assert_eq!(applied.character.state["rank"], json!(4));
     assert_eq!(codes(&applied.defects), [UNANSWERABLE]);
     // A pick for it is for a choice that isn't on offer.
-    let refusal = rules.apply(Stage::Advancement, &third, &map(json!({"drop": []})), &campaign(), "seed").unwrap_err();
+    let refusal =
+        rules.apply(Stage::Advancement, &third, &map(json!({"drop": []})), &campaign(), "seed").unwrap_err();
     assert_eq!(codes(&refusal.findings), ["choice_unknown"]);
 }
 
