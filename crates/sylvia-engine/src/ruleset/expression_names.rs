@@ -590,7 +590,11 @@ mod tests {
         );
         assert_eq!(
             found,
-            vec![(EXPRESSION_NAME_UNKNOWN.into(), "$.tools.other.effects[0].set.value".into(), "picks".into())]
+            vec![(
+                EXPRESSION_NAME_UNKNOWN.into(),
+                "$.tools.other.effects[0].set.value".into(),
+                "picks".into()
+            )]
         );
     }
 
