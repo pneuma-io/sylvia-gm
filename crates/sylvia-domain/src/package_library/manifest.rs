@@ -116,6 +116,8 @@ const MAX_SURFACE_ACTIONS: usize = 24;
 const ACTION_COST_KEYS: &[&str] = &["economy", "resource", "item", "when", "class"];
 const ACTION_ECONOMIES: &[&str] = &["action", "bonus_action", "reaction", "movement", "none"];
 const ACTION_WHEN: &[&str] = &["own_turn", "in_combat", "outside_combat", "any"];
+/// What a rules action may declare about who has it and where its choices come from.
+const CONTROL_DECLARATION_KEYS: &[&str] = &["granted_when", "choices"];
 
 fn validate_action_cost(cost: &Json) -> DomainResult<()> {
     let cost = object(cost, "UI surface action cost")?;
@@ -729,6 +731,9 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
                 fields.push("cost");
                 validate_action_cost(&action["cost"])?;
             }
+            if action.contains_key("granted_when") {
+                fields.push("granted_when");
+            }
             exact_keys(action, &fields, "UI surface action")?;
             validate_authority_identity_value(&action["id"], "UI surface action identity", false)?;
             safe_small_label(&action["label"], "UI surface action label")?;
@@ -744,6 +749,13 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
         if action.contains_key("say") {
             action_fields.push("say");
             validate_action_say(&action["say"])?;
+        }
+        // Who has the control, and where its list choices come from. The panel declaration's
+        // schema holds their shape; the ruleset check holds what they say.
+        for key in CONTROL_DECLARATION_KEYS {
+            if action.contains_key(*key) {
+                action_fields.push(key);
+            }
         }
         let binding_values: Option<Vec<&Json>> = match action.get("bindings") {
             Some(Json::Object(bindings)) => Some(bindings.values().collect()),
@@ -1117,8 +1129,13 @@ pub fn manifest_from_record(
         if validation.is_some() {
             expected.push("initial_state_validation");
         }
+        // The kind in the runtime's state_kinds that describes the participant's entity in full;
+        // its entity-state schema is what creation and the player see, and fits within it.
         let entity_kind = match item.get("entity_kind") {
             None => None,
+            Some(_) if !has_state_contract => {
+                return Err(value("A participant's entity kind requires its entity-state schema"))
+            }
             Some(Json::String(name)) if is_state_kind_name(name) => Some(name.clone()),
             Some(_) => return Err(value("Participant artifact entity kind is not a lowercase name")),
         };
@@ -1377,6 +1394,45 @@ mod tests {
         let members = json!({"id": "rest", "label": "Rest", "intent": "use_srd_second_wind", "params": {},
                              "bindings": {"a": "party", "b": "party"}});
         assert!(!admitted(&with_action(members)));
+    }
+
+    /// A made-up crew panel whose one control raises a flag, with `action` as its action.
+    fn crew_panel(action: Json) -> Json {
+        json!({"id": "crew", "capability": "example.crew", "title": "Crew", "icon": "x",
+               "renderer": "unit_list", "source": {"kind": "literal", "value": {}}, "group": null,
+               "order": 0, "default_size": 180, "minimum_size": 96, "default_placement": "docked",
+               "allowed_placements": ["docked"], "actions": [action]})
+    }
+
+    fn crew_admitted(action: Json) -> bool {
+        ui_surface(&crew_panel(action), &["example.crew".to_owned()], &["raise_flag".to_owned()]).is_ok()
+    }
+
+    /// A control may say who has it and where its choices come from; their shapes are checked on
+    /// admission and what they say by the ruleset check.
+    #[test]
+    fn a_control_may_declare_who_has_it_and_its_choices() {
+        let control = |extra: Json| {
+            let mut action = json!({"id": "raise", "label": "Raise a flag", "intent": "raise_flag", "params": {},
+                                    "bindings": {"sailor": "actor"}});
+            for (key, value) in extra.as_object().unwrap() {
+                action[key] = value.clone();
+            }
+            action
+        };
+        assert!(crew_admitted(control(json!({"granted_when": "actor.rank >= 1",
+            "choices": {"flag": {"from": "state.flags", "label": "value"},
+                        "height": {"range": {"min": "1", "max": "actor.rank"}}}}))));
+        assert!(crew_admitted(
+            json!({"id": "hail", "label": "Hail", "say": "I hail.", "granted_when": "true"})
+        ));
+        assert!(!crew_admitted(json!({"id": "hail", "label": "Hail", "say": "I hail.", "choices": {}})));
+        assert!(!crew_admitted(control(json!({"granted_when": ""}))));
+        assert!(!crew_admitted(control(json!({"granted_when": 1}))));
+        assert!(!crew_admitted(control(
+            json!({"choices": {"flag": {"from": "state.flags", "pick": "one"}}})
+        )));
+        assert!(!crew_admitted(control(json!({"choices": {"height": {"range": {"min": "1"}}}}))));
     }
 
     /// A surface may declare up to 24 actions.

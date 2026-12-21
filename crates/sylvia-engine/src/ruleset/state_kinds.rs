@@ -718,14 +718,20 @@ fn within(
 
 /// The JSON Schema type name of `value`.
 fn type_of(value: &Json) -> &'static str {
-    match value {
-        Json::Null => "null",
-        Json::Bool(_) => "boolean",
-        Json::Number(number) if number.is_i64() || number.is_u64() => "integer",
-        Json::Number(_) => "number",
-        Json::String(_) => "string",
-        Json::Array(_) => "array",
-        Json::Object(_) => "object",
+    if value.is_null() {
+        "null"
+    } else if value.is_boolean() {
+        "boolean"
+    } else if value.is_i64() || value.is_u64() {
+        "integer"
+    } else if value.is_number() {
+        "number"
+    } else if value.is_string() {
+        "string"
+    } else if value.is_array() {
+        "array"
+    } else {
+        "object"
     }
 }
 
@@ -744,40 +750,34 @@ fn fits(shape: &Shape, value: &Json, at: &str, found: &mut Vec<StateFinding>) {
         return;
     }
     let inside = |part: &str| if at.is_empty() { part.to_owned() } else { format!("{at}.{part}") };
-    match value {
-        Json::Object(fields) => {
-            for (key, item) in fields {
-                let declaration = match (shape.properties.get(key), &shape.others) {
-                    (Some(declaration), _) => declaration,
-                    (None, Others::Values(declaration)) => &**declaration,
-                    (None, _) if open(shape) => continue,
-                    (None, _) => {
-                        found.push(StateFinding {
-                            code: FIELD_UNDECLARED,
-                            path: inside(key),
-                            message: format!("'{}' is not declared", inside(key)),
-                        });
-                        continue;
-                    }
-                };
-                fits(declaration, item, &inside(key), found);
-            }
-            for required in shape.required.iter().filter(|name| !fields.contains_key(*name)) {
-                found.push(StateFinding {
-                    code: VALUE_FIELD_MISSING,
-                    path: inside(required),
-                    message: format!("'{}' is required and missing", inside(required)),
-                });
-            }
-        }
-        Json::Array(items) => {
-            if let Some(declaration) = &shape.items {
-                for (index, item) in items.iter().enumerate() {
-                    fits(declaration, item, &format!("{at}[{index}]"), found);
+    if let Some(fields) = value.as_object() {
+        for (key, item) in fields {
+            let declaration = match (shape.properties.get(key), &shape.others) {
+                (Some(declaration), _) => declaration,
+                (None, Others::Values(declaration)) => &**declaration,
+                (None, _) if open(shape) => continue,
+                (None, _) => {
+                    found.push(StateFinding {
+                        code: FIELD_UNDECLARED,
+                        path: inside(key),
+                        message: format!("'{}' is not declared", inside(key)),
+                    });
+                    continue;
                 }
-            }
+            };
+            fits(declaration, item, &inside(key), found);
         }
-        _ => {}
+        for required in shape.required.iter().filter(|name| !fields.contains_key(*name)) {
+            found.push(StateFinding {
+                code: VALUE_FIELD_MISSING,
+                path: inside(required),
+                message: format!("'{}' is required and missing", inside(required)),
+            });
+        }
+    } else if let (Some(items), Some(declaration)) = (value.as_array(), &shape.items) {
+        for (index, item) in items.iter().enumerate() {
+            fits(declaration, item, &format!("{at}[{index}]"), found);
+        }
     }
 }
 

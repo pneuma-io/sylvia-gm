@@ -182,6 +182,41 @@ Safely readable invalid package and Plan imports can open a separate repair copy
 through Fix with Builder. `check_import_repair` and `publish_import_repair` retain
 normal admission. Archive safety failures cannot be bypassed by repair.
 
+## Who has a control, and where its choices come from
+
+A panel action (a control) says who has it with `granted_when`: an expression over the
+character, reading only `actor` (the participant's record) and `actor_state` (its entity).
+A character for whom it is false isn't offered the control; write `"true"` when every
+character has it. It answers "who has this", never "can it be done now": that is the
+tool's own preconditions.
+
+Each tool input the player picks gets a `choices` entry: `from`, an expression giving the
+list of values, with `label` giving each value's player words (`value` is the value), or
+`range`, a number between the expressions `min` and `max`. A choice reads the character,
+`state`, `combat` and `definitions`. The owner runs the tool's preconditions for each value,
+so each is offered with its own availability and reason. A point or direction picked on a
+map stays a binding.
+
+Each precondition of a tool a control runs carries a `reason` beside its `error`: `error`
+is the Game Master's words (it may name the input to change), `reason` the player's.
+
+A participant artifact with an entity-state schema names the state kind its entity is with
+`entity_kind`. A control is checked against the kind of every character who can see it,
+and its tool's character input must have that kind.
+
+```json
+{"id": "raise-flag", "label": "Raise a flag", "intent": "raise_flag", "params": {},
+ "bindings": {"sailor": "actor"},
+ "granted_when": "actor_state.rank >= 1",
+ "choices": {"flag": {"from": "state.flags", "label": "value"},
+             "height": {"range": {"min": "1", "max": "actor_state.rank"}}}}
+```
+
+The ruleset check reports a missing or malformed `granted_when`, a required input no
+params, binding or choice fills, a malformed choice, a missing `reason`, and a character
+input of the wrong kind, each with its file, line and what to change. A package without
+these declarations still installs and plays as before, with the findings listed.
+
 ## Rich unbound profiles
 
 V1 and v2 have distinct published definitions. A v1 source keeps its original

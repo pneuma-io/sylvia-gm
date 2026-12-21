@@ -127,33 +127,35 @@ fn catalogue_matches_python_bytes() {
     const CHANGED: [(&str, &str, &str); 5] = [
         (
             "package_runtime",
-            "8d0a0d59bd23f7886944085b585f9097ad89c0d851459b8567115fe9ee00a3eb",
+            "e65f6bcb914a7ea05cee64aa6bf28cba930f1d84e3721613cc5cc61f88e7ffbb",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
-             VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152)",
+             VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
+             VD20: a precondition's reason (#1152)",
         ),
         (
             "package_archive",
-            "eb8d66c15b6636cdac094047bd4fa2a2c9cc20b3d9e05387b57eedbad60749a7",
+            "9cde47a6aa6736a25ad57d2c741bcf221c65921a1065ceff8de7170a140afdf5",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: a participant artifact may name its entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
         ),
         (
             "package_draft_record",
-            "4e51059ab6cd7fbf9b15330c0fd6e13af7e3509760e2ecd2098e017d58faa563",
+            "a4ea7c5e72e34c8e64a15023276ca87958aca863b4e1c8d69060985a1acdc59f",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: a participant artifact may name its entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
         ),
         (
             "panel_declaration",
-            "7ab5df3fd1e7159734b60ac04bad1bf0b0d44e79ab765564530f4aa66402475a",
-            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message",
+            "219ab08a639b0cf25338c97ef71629166b1b8c7172a02838aad7acfec5727045",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
+             VD20: who has a control, where its choices come from (#1152)",
         ),
         (
             "ruleset_source",
-            "48179b10c5cdedbd974c93077d40d7e11d5f3d7febb4000927eb8c934a7332c3",
+            "1869c64140536ebf6d7a1d0662f5096b31d6839320d9c10d34f2f2e248e33d8e",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
-             VD20: a participant artifact may name its entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
         ),
     ];
     for (name, expected) in hashes {
