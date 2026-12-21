@@ -174,7 +174,11 @@ fn state(
                     "Declare each kind of state the tools hold under state_kinds; `cargo xtask ruleset draft-state` \
                      drafts them from the tools."
                 }
-                "state_field_undeclared" => "Declare the field in its kind, or correct the name.",
+                "state_field_undeclared" => {
+                    "Declare the field in its kind, or correct the name. A declaration with properties and no \
+                     additionalProperties is closed here, unlike JSON Schema's default: give a map \
+                     additionalProperties."
+                }
                 "state_field_never_written" => {
                     "Write the field where the state is made, or remove the declaration and what reads it."
                 }
@@ -182,9 +186,19 @@ fn state(
                 "state_holder_kind_missing" => "Give the parameter or the create_entity step a 'kind:'.",
                 "state_kind_unknown" => "Declare the kind under state_kinds, or correct its name.",
                 "state_engine_field_declared" => "Remove the declaration: the engine declares the field.",
+                "state_kind_schema_outside_kind" => {
+                    "Declare in the kind every field, element and type the schema allows, or narrow the schema; \
+                     the kind may require only what the schema requires or a starting calculation sets."
+                }
                 _ => "Write the declaration with type, properties, items, additionalProperties and required only.",
             };
-            finding(found.code, id, PACKAGE_RUNTIME_PATH, Some(found.path), found.message, guidance)
+            // Findings about a participant artifact are the record's.
+            let file = if found.path.starts_with("$.participant_artifacts") {
+                PACKAGE_RECORD_PATH
+            } else {
+                PACKAGE_RUNTIME_PATH
+            };
+            finding(found.code, id, file, Some(found.path), found.message, guidance)
         })
         .collect();
     (found, writes)

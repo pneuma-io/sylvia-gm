@@ -2,6 +2,7 @@
 //! read as the check reads runtimes: the authored YAML with its parameter declarations resolved.
 
 use crate::package_runtime::{load_authored_runtime_yaml, PACKAGE_RUNTIME_PATH};
+use std::collections::BTreeSet;
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 use sylvia_domain::package_archive::AdmittedPackageArchive;
@@ -10,7 +11,7 @@ pub use sylvia_engine::ruleset::expression_names::AnyPrivate;
 use sylvia_engine::ruleset::resolve_parameter_declarations;
 use sylvia_engine::ruleset::state_draft::draft;
 pub use sylvia_engine::ruleset::state_draft::{
-    Declared, FieldType, FieldUse, Kind, StateDraft, Table, ELEMENT, ENGINE_COMBAT_FIELDS,
+    ArtifactKind, Declared, FieldType, FieldUse, Kind, StateDraft, Table, ELEMENT, ENGINE_COMBAT_FIELDS,
     ENGINE_ENTITY_FIELDS, HOST_PARTICIPANT_FIELDS, PARTICIPANT_KIND,
 };
 
@@ -50,9 +51,10 @@ pub fn package_drafts(admitted: &AdmittedPackageArchive) -> Vec<PackageStateDraf
 }
 
 /// What a record declares or writes outside the tools: the campaign state's declared fields
-/// (`state_schemas`, key `state`), a participant entity's declared state (`entity_state_schema`),
-/// the fields its starting calculations set, and the schema of a participant's sheet.
-pub(crate) fn declared(record: &Json) -> Declared {
+/// (`state_schemas`, key `state`), the fields it writes on a participant's entity (the ones its
+/// `entity_state_schema` requires and the ones its starting calculations set), the schema of a
+/// participant's sheet, and the kind each participant artifact names in `entity_kind`.
+pub fn declared(record: &Json) -> Declared {
     let mut declared = Declared::default();
     for schema in record["state_schemas"].as_array().into_iter().flatten() {
         if schema["key"] == "state" {
@@ -61,17 +63,35 @@ pub(crate) fn declared(record: &Json) -> Declared {
             }
         }
     }
-    for artifact in record["participant_artifacts"].as_array().into_iter().flatten() {
+    for (index, artifact) in record["participant_artifacts"].as_array().into_iter().flatten().enumerate() {
         if artifact["schema"].as_object().is_some() && declared.participant_data.is_none() {
             declared.participant_data = Some(artifact["schema"].clone());
         }
-        if let Some(properties) = artifact["entity_state_schema"]["properties"].as_object() {
-            declared.participant.extend(properties.keys().cloned());
-        }
+        let state = &artifact["entity_state_schema"];
+        let mut written: BTreeSet<String> = state["required"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_str)
+            .map(str::to_owned)
+            .collect();
+        let mut calculated = BTreeSet::new();
         for step in artifact["initial_state_calculations"].as_array().into_iter().flatten() {
             if let Some(field) = step["set"]["field"].as_str() {
-                declared.participant.insert(field.split('.').next().unwrap_or_default().to_owned());
+                written.insert(field.split('.').next().unwrap_or_default().to_owned());
+                calculated.insert(field.to_owned());
             }
+        }
+        declared.participant.extend(written.iter().cloned());
+        if let Some(entity_kind) = artifact["entity_kind"].as_str() {
+            declared.artifacts.push(ArtifactKind {
+                at: format!("$.participant_artifacts[{index}]"),
+                participant_kind: artifact["kind"].as_str().unwrap_or_default().to_owned(),
+                entity_kind: entity_kind.to_owned(),
+                entity_state_schema: state.as_object().is_some().then(|| state.clone()),
+                written,
+                calculated,
+            });
         }
     }
     declared
