@@ -290,6 +290,8 @@ impl PreparedCharacterRules {
             list_history: Vec::new(),
             procedure_executor: None,
             nested_mode: NestedMode::Package,
+            expression_failure: host.expression_failure(),
+            unfilled_placeholders: std::cell::RefCell::default(),
         };
         match execute_effects(&effects, &mut context, &host) {
             Ok(()) => {}
