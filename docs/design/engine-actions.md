@@ -343,6 +343,8 @@ runtime, and the build-time check then keeps it complete.
 
 **How a runtime declares it (PR 3b).**
 - `boundaries: {turn_end: [...], fight_end: [...]}` names the tools that end a turn and a fight.
+  `turn_start: [{tool, holder}]` names the tools that begin one and the input whose turn it is,
+  where the engine refreshes per-turn resources (docs/reference/content-formats.md, "Turn starts").
   Before one runs, the host resolves each open state the boundary resolves, by its boundary
   exit, last opened first. It ends each state a fight end expires by its abandon exit. A state
   that can't resolve any more is ended by its abandon exit; one with no abandon exit refuses the

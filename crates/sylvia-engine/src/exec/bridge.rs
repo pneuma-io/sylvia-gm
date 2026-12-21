@@ -18,6 +18,10 @@ pub const MAX_HP: &str = "max_hp";
 pub trait StateBridge {
     /// `"state"` always exists.
     fn entity_exists(&self, entity_id: &str) -> bool;
+    /// The ids of the entities it holds (not `"state"`), in order.
+    fn entity_ids(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// A detached copy; `KeyError` for an unknown ID.
     fn get_entity(&self, entity_id: &str) -> Result<Value, ExecError>;
     fn participant_exists(&self, participant_id: &str) -> bool;
@@ -371,6 +375,14 @@ fn entity_identity(text: &str) -> bool {
 impl StateBridge for MemoryStateBridge {
     fn entity_exists(&self, entity_id: &str) -> bool {
         entity_id == "state" || matches!(self.entities.get(entity_id), Some(Value::Dict(_)))
+    }
+
+    fn entity_ids(&self) -> Vec<String> {
+        self.entities
+            .iter()
+            .filter(|(_, value)| matches!(value, Value::Dict(_)))
+            .map(|(id, _)| id.clone())
+            .collect()
     }
 
     fn get_entity(&self, entity_id: &str) -> Result<Value, ExecError> {
