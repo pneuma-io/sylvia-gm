@@ -827,21 +827,32 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
 }
 
 /// Where an apply tool compares a choice's answer or an option's id to a literal: in the tool, and
-/// in every tool and procedure it calls, however deep. Every text in them that parses as an
+/// in every tool and procedure it runs, however deep: by `call`, by `defer`, by a `trigger`
+/// (every procedure that answers it) and by an initiative trigger's procedure. Every text in them that parses as an
 /// expression is read, which covers each position the executor evaluates (conditions,
 /// pre-conditions, `require`, `aoe` filters, evaluated values, amounts, call parameters) without
 /// keeping a list of them; a text that doesn't parse can't branch, and the other checks report it.
 pub fn apply_tool_literal_ids(ruleset: &sylvia_base::yaml::Data, tool: &str) -> Vec<Finding> {
     use sylvia_base::yaml::Data;
-    fn section<'a>(ruleset: &'a Data, key: &str, name: &str) -> Option<&'a Data> {
-        match ruleset.get_str(key) {
-            Some(Data::Dict(pairs)) => {
-                pairs.iter().find(|(k, _)| matches!(k, Data::Str(k) if k == name)).map(|(_, value)| value)
-            }
+    /// What the apply tool runs besides its own effects.
+    enum Runs {
+        /// A tool or a procedure by name: `call`, `defer` (`call` or `tool`), and an initiative
+        /// trigger's `procedure` or `procedure_name`.
+        Named(String),
+        /// Every procedure whose `trigger` is this: the `trigger` effect.
+        Trigger(String),
+    }
+    fn named(value: Option<&Data>, keys: &[&str]) -> Option<String> {
+        match value? {
+            Data::Str(name) => Some(name.clone()),
+            body @ Data::Dict(_) => keys.iter().find_map(|key| match body.get_str(key) {
+                Some(Data::Str(name)) => Some(name.clone()),
+                _ => None,
+            }),
             _ => None,
         }
     }
-    fn walk(value: &Data, at: &str, out: &mut Vec<Finding>, calls: &mut Vec<String>) {
+    fn walk(value: &Data, at: &str, out: &mut Vec<Finding>, runs: &mut Vec<Runs>) {
         match value {
             Data::Str(text) => {
                 if let Ok(node) = parse_expression(text) {
@@ -860,47 +871,81 @@ pub fn apply_tool_literal_ids(ruleset: &sylvia_base::yaml::Data, tool: &str) -> 
                 }
             }
             Data::Dict(pairs) => {
-                match value.get_str("call") {
-                    Some(Data::Str(target)) => calls.push(target.clone()),
-                    Some(body @ Data::Dict(_)) => {
-                        if let Some(Data::Str(target)) = body.get_str("name") {
-                            calls.push(target.clone());
-                        }
-                    }
-                    _ => {}
+                runs.extend(named(value.get_str("call"), &["name"]).map(Runs::Named));
+                if let Some(body @ Data::Dict(_)) = value.get_str("defer") {
+                    runs.extend(named(Some(body), &["call", "tool"]).map(Runs::Named));
                 }
+                if let Some(body @ Data::Dict(_)) = value.get_str("register_initiative_trigger") {
+                    runs.extend(named(Some(body), &["procedure", "procedure_name"]).map(Runs::Named));
+                }
+                runs.extend(named(value.get_str("trigger"), &["name", "trigger"]).map(Runs::Trigger));
                 for (key, item) in pairs {
                     let key = match key {
                         Data::Str(key) => key.clone(),
                         _ => continue,
                     };
-                    walk(item, &format!("{at}.{key}"), out, calls);
+                    walk(item, &format!("{at}.{key}"), out, runs);
                 }
             }
             Data::List(items) | Data::Tuple(items) => {
                 for (index, item) in items.iter().enumerate() {
-                    walk(item, &format!("{at}[{index}]"), out, calls);
+                    walk(item, &format!("{at}[{index}]"), out, runs);
                 }
             }
             _ => {}
         }
     }
+    let section = |key: &str| -> &[(Data, Data)] {
+        match ruleset.get_str(key) {
+            Some(Data::Dict(pairs)) => pairs,
+            _ => &[],
+        }
+    };
+    let find = |key: &str, name: &str| {
+        section(key).iter().find(|(k, _)| matches!(k, Data::Str(k) if k == name)).map(|(_, value)| value)
+    };
     let mut out = Vec::new();
     let mut seen: Vec<String> = Vec::new();
-    let mut pending = vec![tool.to_owned()];
-    while let Some(name) = pending.pop() {
-        if seen.contains(&name) {
-            continue;
+    let mut pending = vec![Runs::Named(tool.to_owned())];
+    while let Some(runs) = pending.pop() {
+        // A name is a tool, else a procedure; a trigger is every procedure that answers it.
+        let targets: Vec<(String, &Data)> = match runs {
+            Runs::Named(name) => find("tools", &name)
+                .map(|value| (format!("tools.{name}"), value))
+                .or_else(|| find("procedures", &name).map(|value| (format!("procedures.{name}"), value)))
+                .into_iter()
+                .collect(),
+            Runs::Trigger(trigger) => section("procedures")
+                .iter()
+                .filter(|(_, value)| matches!(value.get_str("trigger"), Some(Data::Str(t)) if *t == trigger))
+                .filter_map(|(name, value)| match name {
+                    Data::Str(name) => Some((format!("procedures.{name}"), value)),
+                    _ => None,
+                })
+                .collect(),
+        };
+        for (at, value) in targets {
+            if seen.contains(&at) {
+                continue;
+            }
+            seen.push(at.clone());
+            let mut runs = Vec::new();
+            match value {
+                // A procedure's own `trigger` says when it runs, not what it runs.
+                Data::Dict(pairs) if at.starts_with("procedures.") => {
+                    for (key, item) in pairs {
+                        match key {
+                            Data::Str(key) if key != "trigger" => {
+                                walk(item, &format!("{at}.{key}"), &mut out, &mut runs);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                _ => walk(value, &at, &mut out, &mut runs),
+            }
+            pending.extend(runs);
         }
-        seen.push(name.clone());
-        let found =
-            section(ruleset, "tools", &name).map(|value| (value, format!("tools.{name}"))).or_else(|| {
-                section(ruleset, "procedures", &name).map(|value| (value, format!("procedures.{name}")))
-            });
-        let Some((value, at)) = found else { continue };
-        let mut calls = Vec::new();
-        walk(value, &at, &mut out, &mut calls);
-        pending.extend(calls);
     }
     out
 }
@@ -1212,7 +1257,7 @@ tools:
     }
 
     #[test]
-    fn the_apply_tool_may_not_branch_on_a_choice_in_it_or_anything_it_calls() {
+    fn the_apply_tool_may_not_branch_on_a_choice_in_it_or_anything_it_runs() {
         let yaml = r"
 sylvia_gm_runtime: {format: 1, state_namespace: practice.calls}
 character_building:
@@ -1230,6 +1275,14 @@ tools:
     - require: {condition: picks.path != 'bard', error: Not a bard.}
     - set: {field: _y, value: 'definitions.paths[picks.path].points'}
     - call: grant
+    - defer: {tool: later}
+    - trigger: on_rest
+    - trigger: {name: on_dusk}
+    - register_initiative_trigger: {id: watch, procedure_name: tick}
+  later:
+    parameters: []
+    effects:
+    - require: {condition: picks.path != 'cleric', error: Not a cleric.}
   grant:
     parameters: []
     effects:
@@ -1248,6 +1301,29 @@ tools:
     - condition: picks.path == 'ignored'
       on_true: []
       on_false: []
+procedures:
+  rest_first:
+    trigger: on_rest
+    effects:
+    - condition: picks.path == 'ranger'
+      on_true: []
+      on_false: []
+  rest_second:
+    trigger: on_rest
+    effects:
+    - set: {field: _z, value: 'picks.path == ''wizard'''}
+  dusk:
+    trigger: on_dusk
+    effects:
+    - require: {condition: 'chosen.path.id != ''sorcerer''', error: No.}
+  tick:
+    trigger: on_dawn
+    effects:
+    - require: {condition: picks.path != 'paladin', error: No.}
+  dawn_only:
+    trigger: on_dawn
+    effects:
+    - require: {condition: picks.path != 'ignored', error: No.}
 ";
         let data = sylvia_base::yaml::safe_load(yaml).unwrap().to_data().unwrap().unwrap();
         let mut found: Vec<String> = check(&data).into_iter().map(|finding| finding.path).collect();
@@ -1255,10 +1331,15 @@ tools:
         assert_eq!(
             found,
             [
+                "procedures.dusk.effects[0].require.condition",
+                "procedures.rest_first.effects[0].condition",
+                "procedures.rest_second.effects[0].set.value",
+                "procedures.tick.effects[0].require.condition",
                 "tools.create.effects[1].require.condition",
                 "tools.create.pre_conditions[0].condition",
                 "tools.finish.effects[0].condition",
                 "tools.grant.effects[0].params.flag",
+                "tools.later.effects[0].require.condition",
             ]
         );
     }
