@@ -12892,7 +12892,13 @@ definitions:
       - Rage
       - Unarmored Defense
       - Weapon Mastery
+      feature_ids:
+      - rage
+      - unarmored_defense
+      - weapon_mastery
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -12910,7 +12916,12 @@ definitions:
       features:
       - Danger Sense
       - Reckless Attack
+      feature_ids:
+      - danger_sense
+      - reckless_attack
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -12921,7 +12932,12 @@ definitions:
       features:
       - Barbarian Subclass
       - Primal Knowledge
+      feature_ids:
+      - ''
+      - primal_knowledge
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: true
       fighting_style: ''
@@ -12962,7 +12978,11 @@ definitions:
     - level: 4
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: barbarian_feat_4
       subclass: false
       fighting_style: ''
@@ -12980,7 +13000,12 @@ definitions:
       features:
       - Extra Attack
       - Fast Movement
+      feature_ids:
+      - extra_attack
+      - fast_movement
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -12990,7 +13015,11 @@ definitions:
     - level: 6
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13001,7 +13030,12 @@ definitions:
       features:
       - Feral Instinct
       - Instinctive Pounce
+      feature_ids:
+      - feral_instinct
+      - instinctive_pounce
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13011,7 +13045,11 @@ definitions:
     - level: 8
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: barbarian_feat_8
       subclass: false
       fighting_style: ''
@@ -13021,7 +13059,11 @@ definitions:
     - level: 9
       features:
       - Brutal Strike
+      feature_ids:
+      - brutal_strike
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13031,7 +13073,11 @@ definitions:
     - level: 10
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13048,7 +13094,11 @@ definitions:
     - level: 11
       features:
       - Relentless Rage
+      feature_ids:
+      - relentless_rage
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13058,7 +13108,11 @@ definitions:
     - level: 12
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: barbarian_feat_12
       subclass: false
       fighting_style: ''
@@ -13068,7 +13122,11 @@ definitions:
     - level: 13
       features:
       - Improved Brutal Strike
+      feature_ids:
+      - improved_brutal_strike
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13078,7 +13136,11 @@ definitions:
     - level: 14
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13088,7 +13150,11 @@ definitions:
     - level: 15
       features:
       - Persistent Rage
+      feature_ids:
+      - persistent_rage
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13098,7 +13164,11 @@ definitions:
     - level: 16
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: barbarian_feat_16
       subclass: false
       fighting_style: ''
@@ -13108,7 +13178,11 @@ definitions:
     - level: 17
       features:
       - Improved Brutal Strike
+      feature_ids:
+      - improved_brutal_strike
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13118,7 +13192,11 @@ definitions:
     - level: 18
       features:
       - Indomitable Might
+      feature_ids:
+      - indomitable_might
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13128,7 +13206,11 @@ definitions:
     - level: 19
       features:
       - Epic Boon
-      ability_budget: 1
+      feature_ids:
+      - ''
+      ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: barbarian_feat_19
       subclass: false
       fighting_style: ''
@@ -13138,7 +13220,13 @@ definitions:
     - level: 20
       features:
       - Primal Champion
+      feature_ids:
+      - primal_champion
       ability_budget: 8
+      ability_grants:
+        strength: 4
+        constitution: 4
+      ability_grant_maximum: 25
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13150,7 +13238,12 @@ definitions:
       features:
       - Bardic Inspiration
       - Spellcasting
+      feature_ids:
+      - bardic_inspiration
+      - spellcasting
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13161,7 +13254,12 @@ definitions:
       features:
       - Expertise
       - Jack of All Trades
+      feature_ids:
+      - expertise
+      - jack_of_all_trades
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13178,7 +13276,11 @@ definitions:
     - level: 3
       features:
       - Bard Subclass
+      feature_ids:
+      - ''
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: true
       fighting_style: ''
@@ -13188,7 +13290,11 @@ definitions:
     - level: 4
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: bard_feat_4
       subclass: false
       fighting_style: ''
@@ -13198,7 +13304,11 @@ definitions:
     - level: 5
       features:
       - Font of Inspiration
+      feature_ids:
+      - font_of_inspiration
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13208,7 +13318,11 @@ definitions:
     - level: 6
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13218,7 +13332,11 @@ definitions:
     - level: 7
       features:
       - Countercharm
+      feature_ids:
+      - countercharm
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13228,7 +13346,11 @@ definitions:
     - level: 8
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: bard_feat_8
       subclass: false
       fighting_style: ''
@@ -13238,7 +13360,11 @@ definitions:
     - level: 9
       features:
       - Expertise
+      feature_ids:
+      - expertise
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13255,7 +13381,11 @@ definitions:
     - level: 10
       features:
       - Magical Secrets
+      feature_ids:
+      - magical_secrets
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13264,7 +13394,10 @@ definitions:
       choices: []
     - level: 11
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13274,7 +13407,11 @@ definitions:
     - level: 12
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: bard_feat_12
       subclass: false
       fighting_style: ''
@@ -13283,7 +13420,10 @@ definitions:
       choices: []
     - level: 13
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13293,7 +13433,11 @@ definitions:
     - level: 14
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13302,7 +13446,10 @@ definitions:
       choices: []
     - level: 15
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13312,7 +13459,11 @@ definitions:
     - level: 16
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: bard_feat_16
       subclass: false
       fighting_style: ''
@@ -13321,7 +13472,10 @@ definitions:
       choices: []
     - level: 17
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13331,7 +13485,11 @@ definitions:
     - level: 18
       features:
       - Superior Inspiration
+      feature_ids:
+      - superior_inspiration
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13341,7 +13499,11 @@ definitions:
     - level: 19
       features:
       - Epic Boon
-      ability_budget: 1
+      feature_ids:
+      - ''
+      ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: bard_feat_19
       subclass: false
       fighting_style: ''
@@ -13351,7 +13513,11 @@ definitions:
     - level: 20
       features:
       - Words of Creation
+      feature_ids:
+      - words_of_creation
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13363,7 +13529,12 @@ definitions:
       features:
       - Spellcasting
       - Divine Order
+      feature_ids:
+      - spellcasting
+      - divine_order
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13388,7 +13559,11 @@ definitions:
     - level: 2
       features:
       - Channel Divinity
+      feature_ids:
+      - channel_divinity
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13398,7 +13573,11 @@ definitions:
     - level: 3
       features:
       - Cleric Subclass
+      feature_ids:
+      - ''
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: true
       fighting_style: ''
@@ -13408,7 +13587,11 @@ definitions:
     - level: 4
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: cleric_feat_4
       subclass: false
       fighting_style: ''
@@ -13418,7 +13601,11 @@ definitions:
     - level: 5
       features:
       - Sear Undead
+      feature_ids:
+      - sear_undead
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13428,7 +13615,11 @@ definitions:
     - level: 6
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13438,7 +13629,11 @@ definitions:
     - level: 7
       features:
       - Blessed Strikes
+      feature_ids:
+      - blessed_strikes
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13448,7 +13643,11 @@ definitions:
     - level: 8
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: cleric_feat_8
       subclass: false
       fighting_style: ''
@@ -13457,7 +13656,10 @@ definitions:
       choices: []
     - level: 9
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13467,7 +13669,11 @@ definitions:
     - level: 10
       features:
       - Divine Intervention
+      feature_ids:
+      - divine_intervention
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13476,7 +13682,10 @@ definitions:
       choices: []
     - level: 11
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13486,7 +13695,11 @@ definitions:
     - level: 12
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: cleric_feat_12
       subclass: false
       fighting_style: ''
@@ -13495,7 +13708,10 @@ definitions:
       choices: []
     - level: 13
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13505,7 +13721,11 @@ definitions:
     - level: 14
       features:
       - Improved Blessed Strikes
+      feature_ids:
+      - improved_blessed_strikes
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13514,7 +13734,10 @@ definitions:
       choices: []
     - level: 15
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13524,7 +13747,11 @@ definitions:
     - level: 16
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: cleric_feat_16
       subclass: false
       fighting_style: ''
@@ -13534,7 +13761,11 @@ definitions:
     - level: 17
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13543,7 +13774,10 @@ definitions:
       choices: []
     - level: 18
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13553,7 +13787,11 @@ definitions:
     - level: 19
       features:
       - Epic Boon
-      ability_budget: 1
+      feature_ids:
+      - ''
+      ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: cleric_feat_19
       subclass: false
       fighting_style: ''
@@ -13563,7 +13801,11 @@ definitions:
     - level: 20
       features:
       - Greater Divine Intervention
+      feature_ids:
+      - greater_divine_intervention
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13576,7 +13818,13 @@ definitions:
       - Spellcasting
       - Druidic
       - Primal Order
+      feature_ids:
+      - spellcasting
+      - druidic
+      - primal_order
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13602,7 +13850,12 @@ definitions:
       features:
       - Wild Shape
       - Wild Companion
+      feature_ids:
+      - wild_shape
+      - wild_companion
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13612,7 +13865,11 @@ definitions:
     - level: 3
       features:
       - Druid Subclass
+      feature_ids:
+      - ''
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: true
       fighting_style: ''
@@ -13622,7 +13879,11 @@ definitions:
     - level: 4
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: druid_feat_4
       subclass: false
       fighting_style: ''
@@ -13632,7 +13893,11 @@ definitions:
     - level: 5
       features:
       - Wild Resurgence
+      feature_ids:
+      - wild_resurgence
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13642,7 +13907,11 @@ definitions:
     - level: 6
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13652,7 +13921,11 @@ definitions:
     - level: 7
       features:
       - Elemental Fury
+      feature_ids:
+      - elemental_fury
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13662,7 +13935,11 @@ definitions:
     - level: 8
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: druid_feat_8
       subclass: false
       fighting_style: ''
@@ -13671,7 +13948,10 @@ definitions:
       choices: []
     - level: 9
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13681,7 +13961,11 @@ definitions:
     - level: 10
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13690,7 +13974,10 @@ definitions:
       choices: []
     - level: 11
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13700,7 +13987,11 @@ definitions:
     - level: 12
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: druid_feat_12
       subclass: false
       fighting_style: ''
@@ -13709,7 +14000,10 @@ definitions:
       choices: []
     - level: 13
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13719,7 +14013,11 @@ definitions:
     - level: 14
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13729,7 +14027,11 @@ definitions:
     - level: 15
       features:
       - Improved Elemental Fury
+      feature_ids:
+      - improved_elemental_fury
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13739,7 +14041,11 @@ definitions:
     - level: 16
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: druid_feat_16
       subclass: false
       fighting_style: ''
@@ -13748,7 +14054,10 @@ definitions:
       choices: []
     - level: 17
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13758,7 +14067,11 @@ definitions:
     - level: 18
       features:
       - Beast Spells
+      feature_ids:
+      - beast_spells
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13768,7 +14081,11 @@ definitions:
     - level: 19
       features:
       - Epic Boon
-      ability_budget: 1
+      feature_ids:
+      - ''
+      ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: druid_feat_19
       subclass: false
       fighting_style: ''
@@ -13778,7 +14095,11 @@ definitions:
     - level: 20
       features:
       - Archdruid
+      feature_ids:
+      - archdruid
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13791,7 +14112,13 @@ definitions:
       - Fighting Style
       - Second Wind
       - Weapon Mastery
+      feature_ids:
+      - fighting_style
+      - second_wind
+      - weapon_mastery
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: fighter
@@ -13809,7 +14136,12 @@ definitions:
       features:
       - Action Surge (one use)
       - Tactical Mind
+      feature_ids:
+      - action_surge_one_use
+      - tactical_mind
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13819,7 +14151,11 @@ definitions:
     - level: 3
       features:
       - Fighter Subclass
+      feature_ids:
+      - ''
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: true
       fighting_style: ''
@@ -13829,7 +14165,11 @@ definitions:
     - level: 4
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: fighter_feat_4
       subclass: false
       fighting_style: ''
@@ -13847,7 +14187,12 @@ definitions:
       features:
       - Extra Attack
       - Tactical Shift
+      feature_ids:
+      - extra_attack
+      - tactical_shift
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13857,7 +14202,11 @@ definitions:
     - level: 6
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: fighter_feat_6
       subclass: false
       fighting_style: ''
@@ -13867,7 +14216,11 @@ definitions:
     - level: 7
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: champion
@@ -13877,7 +14230,11 @@ definitions:
     - level: 8
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: fighter_feat_8
       subclass: false
       fighting_style: ''
@@ -13888,7 +14245,12 @@ definitions:
       features:
       - Indomitable (one use)
       - Tactical Master
+      feature_ids:
+      - indomitable_one_use
+      - tactical_master
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13898,7 +14260,11 @@ definitions:
     - level: 10
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13915,7 +14281,11 @@ definitions:
     - level: 11
       features:
       - Two Extra Attacks
+      feature_ids:
+      - two_extra_attacks
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13925,7 +14295,11 @@ definitions:
     - level: 12
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: fighter_feat_12
       subclass: false
       fighting_style: ''
@@ -13936,7 +14310,12 @@ definitions:
       features:
       - Indomitable (two uses)
       - Studied Attacks
+      feature_ids:
+      - indomitable_two_uses
+      - studied_attacks
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13946,7 +14325,11 @@ definitions:
     - level: 14
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: fighter_feat_14
       subclass: false
       fighting_style: ''
@@ -13956,7 +14339,11 @@ definitions:
     - level: 15
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13966,7 +14353,11 @@ definitions:
     - level: 16
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: fighter_feat_16
       subclass: false
       fighting_style: ''
@@ -13984,7 +14375,12 @@ definitions:
       features:
       - Action Surge (two uses)
       - Indomitable (three uses)
+      feature_ids:
+      - action_surge_two_uses
+      - indomitable_three_uses
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -13994,7 +14390,11 @@ definitions:
     - level: 18
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14004,7 +14404,11 @@ definitions:
     - level: 19
       features:
       - Epic Boon
-      ability_budget: 1
+      feature_ids:
+      - ''
+      ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: fighter_feat_19
       subclass: false
       fighting_style: ''
@@ -14014,7 +14418,11 @@ definitions:
     - level: 20
       features:
       - Three Extra Attacks
+      feature_ids:
+      - three_extra_attacks
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14026,7 +14434,12 @@ definitions:
       features:
       - Martial Arts
       - Unarmored Defense
+      feature_ids:
+      - martial_arts
+      - unarmored_defense
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14038,7 +14451,13 @@ definitions:
       - Monk's Focus
       - Unarmored Movement
       - Uncanny Metabolism
+      feature_ids:
+      - monks_focus
+      - unarmored_movement
+      - uncanny_metabolism
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14049,7 +14468,12 @@ definitions:
       features:
       - Deflect Attacks
       - Monk Subclass
+      feature_ids:
+      - deflect_attacks
+      - ''
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: true
       fighting_style: ''
@@ -14060,7 +14484,12 @@ definitions:
       features:
       - Ability Score Improvement
       - Slow Fall
+      feature_ids:
+      - ''
+      - slow_fall
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: monk_feat_4
       subclass: false
       fighting_style: ''
@@ -14071,7 +14500,12 @@ definitions:
       features:
       - Extra Attack
       - Stunning Strike
+      feature_ids:
+      - extra_attack
+      - stunning_strike
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14082,7 +14516,12 @@ definitions:
       features:
       - Empowered Strikes
       - Subclass feature
+      feature_ids:
+      - empowered_strikes
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14092,7 +14531,11 @@ definitions:
     - level: 7
       features:
       - Evasion
+      feature_ids:
+      - evasion
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14102,7 +14545,11 @@ definitions:
     - level: 8
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: monk_feat_8
       subclass: false
       fighting_style: ''
@@ -14112,7 +14559,11 @@ definitions:
     - level: 9
       features:
       - Acrobatic Movement
+      feature_ids:
+      - acrobatic_movement
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14123,7 +14574,12 @@ definitions:
       features:
       - Heightened Focus
       - Self-Restoration
+      feature_ids:
+      - heightened_focus
+      - self_restoration
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14133,7 +14589,11 @@ definitions:
     - level: 11
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14143,7 +14603,11 @@ definitions:
     - level: 12
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: monk_feat_12
       subclass: false
       fighting_style: ''
@@ -14153,7 +14617,11 @@ definitions:
     - level: 13
       features:
       - Deflect Energy
+      feature_ids:
+      - deflect_energy
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14163,7 +14631,11 @@ definitions:
     - level: 14
       features:
       - Disciplined Survivor
+      feature_ids:
+      - disciplined_survivor
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14173,7 +14645,11 @@ definitions:
     - level: 15
       features:
       - Perfect Focus
+      feature_ids:
+      - perfect_focus
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14183,7 +14659,11 @@ definitions:
     - level: 16
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: monk_feat_16
       subclass: false
       fighting_style: ''
@@ -14193,7 +14673,11 @@ definitions:
     - level: 17
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14203,7 +14687,11 @@ definitions:
     - level: 18
       features:
       - Superior Defense
+      feature_ids:
+      - superior_defense
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14213,7 +14701,11 @@ definitions:
     - level: 19
       features:
       - Epic Boon
-      ability_budget: 1
+      feature_ids:
+      - ''
+      ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: monk_feat_19
       subclass: false
       fighting_style: ''
@@ -14223,7 +14715,11 @@ definitions:
     - level: 20
       features:
       - Body and Mind
+      feature_ids:
+      - body_and_mind
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14236,7 +14732,13 @@ definitions:
       - Lay On Hands
       - Spellcasting
       - Weapon Mastery
+      feature_ids:
+      - lay_on_hands
+      - spellcasting
+      - weapon_mastery
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14254,7 +14756,12 @@ definitions:
       features:
       - Fighting Style
       - Paladin's Smite
+      feature_ids:
+      - fighting_style
+      - paladins_smite
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: paladin
@@ -14265,7 +14772,12 @@ definitions:
       features:
       - Channel Divinity
       - Paladin Subclass
+      feature_ids:
+      - channel_divinity
+      - ''
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: true
       fighting_style: ''
@@ -14275,7 +14787,11 @@ definitions:
     - level: 4
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: paladin_feat_4
       subclass: false
       fighting_style: ''
@@ -14286,7 +14802,12 @@ definitions:
       features:
       - Extra Attack
       - Faithful Steed
+      feature_ids:
+      - extra_attack
+      - faithful_steed
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14296,7 +14817,11 @@ definitions:
     - level: 6
       features:
       - Aura of Protection
+      feature_ids:
+      - aura_of_protection
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14306,7 +14831,11 @@ definitions:
     - level: 7
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14316,7 +14845,11 @@ definitions:
     - level: 8
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: paladin_feat_8
       subclass: false
       fighting_style: ''
@@ -14326,7 +14859,11 @@ definitions:
     - level: 9
       features:
       - Abjure Foes
+      feature_ids:
+      - abjure_foes
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14336,7 +14873,11 @@ definitions:
     - level: 10
       features:
       - Aura of Courage
+      feature_ids:
+      - aura_of_courage
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14346,7 +14887,11 @@ definitions:
     - level: 11
       features:
       - Radiant Strikes
+      feature_ids:
+      - radiant_strikes
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14356,7 +14901,11 @@ definitions:
     - level: 12
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: paladin_feat_12
       subclass: false
       fighting_style: ''
@@ -14365,7 +14914,10 @@ definitions:
       choices: []
     - level: 13
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14375,7 +14927,11 @@ definitions:
     - level: 14
       features:
       - Restoring Touch
+      feature_ids:
+      - restoring_touch
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14385,7 +14941,11 @@ definitions:
     - level: 15
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14395,7 +14955,11 @@ definitions:
     - level: 16
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: paladin_feat_16
       subclass: false
       fighting_style: ''
@@ -14404,7 +14968,10 @@ definitions:
       choices: []
     - level: 17
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14414,7 +14981,11 @@ definitions:
     - level: 18
       features:
       - Aura Expansion
+      feature_ids:
+      - aura_expansion
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14424,7 +14995,11 @@ definitions:
     - level: 19
       features:
       - Epic Boon
-      ability_budget: 1
+      feature_ids:
+      - ''
+      ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: paladin_feat_19
       subclass: false
       fighting_style: ''
@@ -14434,7 +15009,11 @@ definitions:
     - level: 20
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14447,7 +15026,13 @@ definitions:
       - Spellcasting
       - Favored Enemy
       - Weapon Mastery
+      feature_ids:
+      - spellcasting
+      - favored_enemy
+      - weapon_mastery
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14465,7 +15050,12 @@ definitions:
       features:
       - Deft Explorer
       - Fighting Style
+      feature_ids:
+      - deft_explorer
+      - fighting_style
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ranger
@@ -14483,13 +15073,17 @@ definitions:
         label: Deft Explorer languages
         kind: language
         choose: 2
-        option_set: ''
+        option_set: languages
         options: []
         within: []
     - level: 3
       features:
       - Ranger Subclass
+      feature_ids:
+      - ''
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: true
       fighting_style: ''
@@ -14499,7 +15093,11 @@ definitions:
     - level: 4
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ranger_feat_4
       subclass: false
       fighting_style: ''
@@ -14509,7 +15107,11 @@ definitions:
     - level: 5
       features:
       - Extra Attack
+      feature_ids:
+      - extra_attack
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14519,7 +15121,11 @@ definitions:
     - level: 6
       features:
       - Roving
+      feature_ids:
+      - roving
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14529,7 +15135,11 @@ definitions:
     - level: 7
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14539,7 +15149,11 @@ definitions:
     - level: 8
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ranger_feat_8
       subclass: false
       fighting_style: ''
@@ -14549,7 +15163,11 @@ definitions:
     - level: 9
       features:
       - Expertise
+      feature_ids:
+      - expertise
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14566,7 +15184,11 @@ definitions:
     - level: 10
       features:
       - Tireless
+      feature_ids:
+      - tireless
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14576,7 +15198,11 @@ definitions:
     - level: 11
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14586,7 +15212,11 @@ definitions:
     - level: 12
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ranger_feat_12
       subclass: false
       fighting_style: ''
@@ -14596,7 +15226,11 @@ definitions:
     - level: 13
       features:
       - Relentless Hunter
+      feature_ids:
+      - relentless_hunter
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14606,7 +15240,11 @@ definitions:
     - level: 14
       features:
       - Nature's Veil
+      feature_ids:
+      - natures_veil
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14616,7 +15254,11 @@ definitions:
     - level: 15
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14626,7 +15268,11 @@ definitions:
     - level: 16
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ranger_feat_16
       subclass: false
       fighting_style: ''
@@ -14636,7 +15282,11 @@ definitions:
     - level: 17
       features:
       - Precise Hunter
+      feature_ids:
+      - precise_hunter
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14646,7 +15296,11 @@ definitions:
     - level: 18
       features:
       - Feral Senses
+      feature_ids:
+      - feral_senses
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14656,7 +15310,11 @@ definitions:
     - level: 19
       features:
       - Epic Boon
-      ability_budget: 1
+      feature_ids:
+      - ''
+      ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ranger_feat_19
       subclass: false
       fighting_style: ''
@@ -14666,7 +15324,11 @@ definitions:
     - level: 20
       features:
       - Foe Slayer
+      feature_ids:
+      - foe_slayer
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14680,7 +15342,14 @@ definitions:
       - Sneak Attack
       - Thieves' Cant
       - Weapon Mastery
+      feature_ids:
+      - expertise
+      - sneak_attack
+      - thieves_cant
+      - weapon_mastery
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14698,7 +15367,7 @@ definitions:
         label: Thieves' Cant language
         kind: language
         choose: 1
-        option_set: ''
+        option_set: languages
         options: []
         within: []
       - id: weapon_mastery
@@ -14711,7 +15380,11 @@ definitions:
     - level: 2
       features:
       - Cunning Action
+      feature_ids:
+      - cunning_action
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14722,7 +15395,12 @@ definitions:
       features:
       - Rogue Subclass
       - Steady Aim
+      feature_ids:
+      - ''
+      - steady_aim
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: true
       fighting_style: ''
@@ -14732,7 +15410,11 @@ definitions:
     - level: 4
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: rogue_feat_4
       subclass: false
       fighting_style: ''
@@ -14743,7 +15425,12 @@ definitions:
       features:
       - Cunning Strike
       - Uncanny Dodge
+      feature_ids:
+      - cunning_strike
+      - uncanny_dodge
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14753,7 +15440,11 @@ definitions:
     - level: 6
       features:
       - Expertise
+      feature_ids:
+      - expertise
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14771,7 +15462,12 @@ definitions:
       features:
       - Evasion
       - Reliable Talent
+      feature_ids:
+      - evasion
+      - reliable_talent
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14781,7 +15477,11 @@ definitions:
     - level: 8
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: rogue_feat_8
       subclass: false
       fighting_style: ''
@@ -14791,7 +15491,11 @@ definitions:
     - level: 9
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14801,7 +15505,11 @@ definitions:
     - level: 10
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: rogue_feat_10
       subclass: false
       fighting_style: ''
@@ -14811,7 +15519,11 @@ definitions:
     - level: 11
       features:
       - Improved Cunning Strike
+      feature_ids:
+      - improved_cunning_strike
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14821,7 +15533,11 @@ definitions:
     - level: 12
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: rogue_feat_12
       subclass: false
       fighting_style: ''
@@ -14831,7 +15547,11 @@ definitions:
     - level: 13
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14841,7 +15561,11 @@ definitions:
     - level: 14
       features:
       - Devious Strikes
+      feature_ids:
+      - devious_strikes
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14851,7 +15575,11 @@ definitions:
     - level: 15
       features:
       - Slippery Mind
+      feature_ids:
+      - slippery_mind
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14861,7 +15589,11 @@ definitions:
     - level: 16
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: rogue_feat_16
       subclass: false
       fighting_style: ''
@@ -14871,7 +15603,11 @@ definitions:
     - level: 17
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14881,7 +15617,11 @@ definitions:
     - level: 18
       features:
       - Elusive
+      feature_ids:
+      - elusive
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14891,7 +15631,11 @@ definitions:
     - level: 19
       features:
       - Epic Boon
-      ability_budget: 1
+      feature_ids:
+      - ''
+      ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: rogue_feat_19
       subclass: false
       fighting_style: ''
@@ -14901,7 +15645,11 @@ definitions:
     - level: 20
       features:
       - Stroke of Luck
+      feature_ids:
+      - stroke_of_luck
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14913,7 +15661,12 @@ definitions:
       features:
       - Spellcasting
       - Innate Sorcery
+      feature_ids:
+      - spellcasting
+      - innate_sorcery
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14924,7 +15677,12 @@ definitions:
       features:
       - Font of Magic
       - Metamagic
+      feature_ids:
+      - font_of_magic
+      - metamagic
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14941,7 +15699,11 @@ definitions:
     - level: 3
       features:
       - Sorcerer Subclass
+      feature_ids:
+      - ''
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: true
       fighting_style: ''
@@ -14951,7 +15713,11 @@ definitions:
     - level: 4
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: sorcerer_feat_4
       subclass: false
       fighting_style: ''
@@ -14961,7 +15727,11 @@ definitions:
     - level: 5
       features:
       - Sorcerous Restoration
+      feature_ids:
+      - sorcerous_restoration
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14971,7 +15741,11 @@ definitions:
     - level: 6
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14981,7 +15755,11 @@ definitions:
     - level: 7
       features:
       - Sorcery Incarnate
+      feature_ids:
+      - sorcery_incarnate
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -14991,7 +15769,11 @@ definitions:
     - level: 8
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: sorcerer_feat_8
       subclass: false
       fighting_style: ''
@@ -15000,7 +15782,10 @@ definitions:
       choices: []
     - level: 9
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15010,7 +15795,11 @@ definitions:
     - level: 10
       features:
       - Metamagic
+      feature_ids:
+      - metamagic
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15026,7 +15815,10 @@ definitions:
         within: []
     - level: 11
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15036,7 +15828,11 @@ definitions:
     - level: 12
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: sorcerer_feat_12
       subclass: false
       fighting_style: ''
@@ -15045,7 +15841,10 @@ definitions:
       choices: []
     - level: 13
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15055,7 +15854,11 @@ definitions:
     - level: 14
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15064,7 +15867,10 @@ definitions:
       choices: []
     - level: 15
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15074,7 +15880,11 @@ definitions:
     - level: 16
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: sorcerer_feat_16
       subclass: false
       fighting_style: ''
@@ -15084,7 +15894,11 @@ definitions:
     - level: 17
       features:
       - Metamagic
+      feature_ids:
+      - metamagic
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15101,7 +15915,11 @@ definitions:
     - level: 18
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15111,7 +15929,11 @@ definitions:
     - level: 19
       features:
       - Epic Boon
-      ability_budget: 1
+      feature_ids:
+      - ''
+      ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: sorcerer_feat_19
       subclass: false
       fighting_style: ''
@@ -15121,7 +15943,11 @@ definitions:
     - level: 20
       features:
       - Arcane Apotheosis
+      feature_ids:
+      - arcane_apotheosis
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15133,7 +15959,12 @@ definitions:
       features:
       - Eldritch Invocations
       - Pact Magic
+      feature_ids:
+      - eldritch_invocations
+      - pact_magic
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15150,7 +15981,11 @@ definitions:
     - level: 2
       features:
       - Magical Cunning
+      feature_ids:
+      - magical_cunning
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15167,7 +16002,11 @@ definitions:
     - level: 3
       features:
       - Warlock Subclass
+      feature_ids:
+      - ''
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: true
       fighting_style: ''
@@ -15177,7 +16016,11 @@ definitions:
     - level: 4
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: warlock_feat_4
       subclass: false
       fighting_style: ''
@@ -15186,7 +16029,10 @@ definitions:
       choices: []
     - level: 5
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15203,7 +16049,11 @@ definitions:
     - level: 6
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15212,7 +16062,10 @@ definitions:
       choices: []
     - level: 7
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15229,7 +16082,11 @@ definitions:
     - level: 8
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: warlock_feat_8
       subclass: false
       fighting_style: ''
@@ -15239,7 +16096,11 @@ definitions:
     - level: 9
       features:
       - Contact Patron
+      feature_ids:
+      - contact_patron
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15256,7 +16117,11 @@ definitions:
     - level: 10
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15266,7 +16131,11 @@ definitions:
     - level: 11
       features:
       - Mystic Arcanum (level 6 spell)
+      feature_ids:
+      - mystic_arcanum_level_6_spell
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15276,7 +16145,11 @@ definitions:
     - level: 12
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: warlock_feat_12
       subclass: false
       fighting_style: ''
@@ -15293,7 +16166,11 @@ definitions:
     - level: 13
       features:
       - Mystic Arcanum (level 7 spell)
+      feature_ids:
+      - mystic_arcanum_level_7_spell
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15303,7 +16180,11 @@ definitions:
     - level: 14
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15313,7 +16194,11 @@ definitions:
     - level: 15
       features:
       - Mystic Arcanum (level 8 spell)
+      feature_ids:
+      - mystic_arcanum_level_8_spell
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15330,7 +16215,11 @@ definitions:
     - level: 16
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: warlock_feat_16
       subclass: false
       fighting_style: ''
@@ -15340,7 +16229,11 @@ definitions:
     - level: 17
       features:
       - Mystic Arcanum (level 9 spell)
+      feature_ids:
+      - mystic_arcanum_level_9_spell
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15349,7 +16242,10 @@ definitions:
       choices: []
     - level: 18
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15366,7 +16262,11 @@ definitions:
     - level: 19
       features:
       - Epic Boon
-      ability_budget: 1
+      feature_ids:
+      - ''
+      ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: warlock_feat_19
       subclass: false
       fighting_style: ''
@@ -15376,7 +16276,11 @@ definitions:
     - level: 20
       features:
       - Eldritch Master
+      feature_ids:
+      - eldritch_master
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15389,7 +16293,13 @@ definitions:
       - Spellcasting
       - Ritual Adept
       - Arcane Recovery
+      feature_ids:
+      - spellcasting
+      - ritual_adept
+      - arcane_recovery
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15399,7 +16309,11 @@ definitions:
     - level: 2
       features:
       - Scholar
+      feature_ids:
+      - scholar
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15422,7 +16336,11 @@ definitions:
     - level: 3
       features:
       - Wizard Subclass
+      feature_ids:
+      - ''
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: true
       fighting_style: ''
@@ -15432,7 +16350,11 @@ definitions:
     - level: 4
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: wizard_feat_4
       subclass: false
       fighting_style: ''
@@ -15442,7 +16364,11 @@ definitions:
     - level: 5
       features:
       - Memorize Spell
+      feature_ids:
+      - memorize_spell
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15452,7 +16378,11 @@ definitions:
     - level: 6
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15461,7 +16391,10 @@ definitions:
       choices: []
     - level: 7
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15471,7 +16404,11 @@ definitions:
     - level: 8
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: wizard_feat_8
       subclass: false
       fighting_style: ''
@@ -15480,7 +16417,10 @@ definitions:
       choices: []
     - level: 9
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15490,7 +16430,11 @@ definitions:
     - level: 10
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15499,7 +16443,10 @@ definitions:
       choices: []
     - level: 11
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15509,7 +16456,11 @@ definitions:
     - level: 12
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: wizard_feat_12
       subclass: false
       fighting_style: ''
@@ -15518,7 +16469,10 @@ definitions:
       choices: []
     - level: 13
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15528,7 +16482,11 @@ definitions:
     - level: 14
       features:
       - Subclass feature
+      feature_ids:
+      - subclass_feature
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15537,7 +16495,10 @@ definitions:
       choices: []
     - level: 15
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15547,7 +16508,11 @@ definitions:
     - level: 16
       features:
       - Ability Score Improvement
+      feature_ids:
+      - ''
       ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: wizard_feat_16
       subclass: false
       fighting_style: ''
@@ -15556,7 +16521,10 @@ definitions:
       choices: []
     - level: 17
       features: []
+      feature_ids: []
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15566,7 +16534,11 @@ definitions:
     - level: 18
       features:
       - Spell Mastery
+      feature_ids:
+      - spell_mastery
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15576,7 +16548,11 @@ definitions:
     - level: 19
       features:
       - Epic Boon
-      ability_budget: 1
+      feature_ids:
+      - ''
+      ability_budget: 2
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: wizard_feat_19
       subclass: false
       fighting_style: ''
@@ -15586,7 +16562,11 @@ definitions:
     - level: 20
       features:
       - Signature Spells
+      feature_ids:
+      - signature_spells
       ability_budget: 0
+      ability_grants: {}
+      ability_grant_maximum: 20
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -15749,18 +16729,26 @@ definitions:
   srd_advancement_subclasses:
     barbarian:
     - id: berserker
+      record:
+        barbarian: berserker
       name: Path of the Berserker
       choices: []
     bard:
     - id: college_of_lore
+      record:
+        bard: college_of_lore
       name: College of Lore
       choices: []
     cleric:
     - id: life_domain
+      record:
+        cleric: life_domain
       name: Life Domain
       choices: []
     druid:
     - id: circle_of_land
+      record:
+        druid: circle_of_land
       name: Circle of the Land
       choices:
       - id: land
@@ -15788,18 +16776,26 @@ definitions:
         within: []
     fighter:
     - id: champion
+      record:
+        fighter: champion
       name: Champion
       choices: []
     monk:
     - id: warrior_of_the_open_hand
+      record:
+        monk: warrior_of_the_open_hand
       name: Warrior of the Open Hand
       choices: []
     paladin:
     - id: oath_of_devotion
+      record:
+        paladin: oath_of_devotion
       name: Oath of Devotion
       choices: []
     ranger:
     - id: hunter
+      record:
+        ranger: hunter
       name: Hunter
       choices:
       - id: hunters_prey
@@ -15819,18 +16815,26 @@ definitions:
         within: []
     rogue:
     - id: thief
+      record:
+        rogue: thief
       name: Thief
       choices: []
     sorcerer:
     - id: draconic_sorcery
+      record:
+        sorcerer: draconic_sorcery
       name: Draconic Sorcery
       choices: []
     warlock:
     - id: fiend_patron
+      record:
+        warlock: fiend_patron
       name: Fiend Patron
       choices: []
     wizard:
     - id: evoker
+      record:
+        wizard: evoker
       name: Evoker
       choices: []
   srd_advancement_fighting_style_feature:
@@ -16726,6 +17730,75 @@ definitions:
       note: ''
     - id: survival
       name: Survival
+      min_level: 0
+      note: ''
+    languages:
+    - id: common
+      name: Common
+      min_level: 0
+      note: ''
+    - id: common_sign_language
+      name: Common Sign Language
+      min_level: 0
+      note: ''
+    - id: draconic
+      name: Draconic
+      min_level: 0
+      note: ''
+    - id: dwarvish
+      name: Dwarvish
+      min_level: 0
+      note: ''
+    - id: elvish
+      name: Elvish
+      min_level: 0
+      note: ''
+    - id: giant
+      name: Giant
+      min_level: 0
+      note: ''
+    - id: gnomish
+      name: Gnomish
+      min_level: 0
+      note: ''
+    - id: goblin
+      name: Goblin
+      min_level: 0
+      note: ''
+    - id: halfling
+      name: Halfling
+      min_level: 0
+      note: ''
+    - id: orc
+      name: Orc
+      min_level: 0
+      note: ''
+    - id: abyssal
+      name: Abyssal
+      min_level: 0
+      note: ''
+    - id: celestial
+      name: Celestial
+      min_level: 0
+      note: ''
+    - id: deep_speech
+      name: Deep Speech
+      min_level: 0
+      note: ''
+    - id: infernal
+      name: Infernal
+      min_level: 0
+      note: ''
+    - id: primordial
+      name: Primordial
+      min_level: 0
+      note: ''
+    - id: sylvan
+      name: Sylvan
+      min_level: 0
+      note: ''
+    - id: undercommon
+      name: Undercommon
       min_level: 0
       note: ''
   srd_advancement_spell_sources:
@@ -17683,6 +18756,60 @@ definitions:
     warlock:
     - light
     wizard: []
+  srd_multiclass_proficiency_grants:
+    barbarian:
+      weapon_proficiencies: [martial_weapons]
+      tool_proficiencies: []
+    bard:
+      weapon_proficiencies: []
+      tool_proficiencies: []
+    cleric:
+      weapon_proficiencies: []
+      tool_proficiencies: []
+    druid:
+      weapon_proficiencies: []
+      tool_proficiencies: []
+    fighter:
+      weapon_proficiencies: [martial_weapons]
+      tool_proficiencies: []
+    monk:
+      weapon_proficiencies: []
+      tool_proficiencies: []
+    paladin:
+      weapon_proficiencies: [martial_weapons]
+      tool_proficiencies: []
+    ranger:
+      weapon_proficiencies: [martial_weapons]
+      tool_proficiencies: []
+    rogue:
+      weapon_proficiencies: []
+      tool_proficiencies: [thieves_tools]
+    sorcerer:
+      weapon_proficiencies: []
+      tool_proficiencies: []
+    warlock:
+      weapon_proficiencies: []
+      tool_proficiencies: []
+    wizard:
+      weapon_proficiencies: []
+      tool_proficiencies: []
+  srd_advancement_ability_names:
+    strength: Strength
+    dexterity: Dexterity
+    constitution: Constitution
+    intelligence: Intelligence
+    wisdom: Wisdom
+    charisma: Charisma
+  srd_advancement_abilities:
+  - strength
+  - dexterity
+  - constitution
+  - intelligence
+  - wisdom
+  - charisma
+  srd_advancement_hit_point_methods:
+  - id: fixed
+  - id: roll
   non_beast_forms:
     grimlock:
       name: Grimlock
@@ -38095,6 +39222,170 @@ action_guarantees:
     abandon: null
     no_abandon_reason: Dissonant Whispers compels the retreat; at a boundary it ends where the creature is.
     lifetime: turn_bound
+character_building:
+  participant_kind: player_character
+  advancement:
+    level: character.data.level
+    maximum_level: '20'
+    requires:
+    - condition: campaign.advancement != null and (campaign.advancement.method == 'milestone' or campaign.advancement.method
+        == 'xp' or (state.initial_advancement_queue != null and len(state.initial_advancement_queue) > 0 and
+        state.initial_advancement_target != null and state.initial_advancement_target == campaign.advancement.starting_level
+        and character.data.level < state.initial_advancement_target))
+      reason: This campaign doesn't award levels.
+    - condition: state.initial_advancement_queue == null or len(state.initial_advancement_queue) == 0 or (state.initial_advancement_queue[0].from_level
+        == character.data.level and state.initial_advancement_queue[0].target_level == next_level)
+      reason: Starting levels are taken one at a time, in order.
+    - condition: state.advancement_target != null and state.advancement_target >= next_level
+      reason: '{character.data.name} hasn''t earned level {next_level} yet.'
+    - condition: campaign.advancement == null or campaign.advancement.maximum_level == null or next_level <=
+        campaign.advancement.maximum_level
+      reason: This campaign goes up to level {campaign.advancement.maximum_level}.
+    - condition: campaign.combat == null or campaign.combat.encounter_active != true
+      reason: Finish the fight before levelling up.
+    facts: survey_srd_advancement
+    choices:
+    - id: class
+      label: Class
+      label_from: definitions.srd_advancement_card_labels.class
+      pick: one
+      options:
+        from: facts.classes
+        label: option.name
+        requires:
+        - condition: option.eligible
+          reason: '{option.reason}'
+      then:
+      - id: hit_points
+        label: Hit Points
+        label_from: definitions.srd_advancement_card_labels.hit_points
+        pick: one
+        options:
+          from: definitions.srd_advancement_hit_point_methods
+          label: definitions.srd_advancement_card_labels[option.id]
+      - id: subclass
+        label: Subclass
+        label_from: definitions.srd_advancement_card_labels.subclass
+        pick: one
+        when: len(chosen.class.subclasses) > 0
+        options:
+          from: chosen.class.subclasses
+          label: option.name
+        then:
+        - id: subclass_choice
+          label: Subclass choice
+          label_from: chosen.subclass.choices[0].label
+          pick: many
+          when: len(chosen.subclass.choices) > 0
+          count:
+            min: chosen.subclass.choices[0].choose
+            max: chosen.subclass.choices[0].choose
+          options:
+            from: chosen.subclass.choices[0].options
+            label: option.name
+      - id: fighting_style
+        label: Fighting Style
+        label_from: definitions.srd_advancement_card_labels.fighting_style
+        pick: one
+        when: chosen.class.fighting_style != null
+        options:
+          from: chosen.class.fighting_style.options
+          label: option.name
+      - id: feat
+        label: Feat
+        label_from: definitions.srd_advancement_card_labels.feat
+        pick: one
+        when: chosen.class.feat_slot != ''
+        options:
+          from: chosen.class.feats
+          label: option.name
+        then:
+        - id: increase
+          label: Ability increase
+          pick: allocate
+          when: chosen.feat.increase.amount > 0 and chosen.feat.increase.split == true
+          points: chosen.feat.increase.amount
+          options:
+            from: chosen.feat.increase.abilities
+            label: definitions.srd_advancement_ability_names[option.id]
+            max: max(0, min(chosen.feat.increase.amount, chosen.feat.increase.maximum - character.data.abilities[option.id]))
+        - id: increase_whole
+          label: Ability increase
+          pick: allocate
+          when: chosen.feat.increase.amount > 0 and chosen.feat.increase.split != true
+          points: chosen.feat.increase.amount * chosen.feat.increase.amount
+          options:
+            from: chosen.feat.increase.abilities
+            label: definitions.srd_advancement_ability_names[option.id]
+            max: max(0, min(chosen.feat.increase.amount, chosen.feat.increase.maximum - character.data.abilities[option.id]))
+            cost: amount * amount
+        - id: feat_choice_1
+          label: Feat choice
+          label_from: chosen.feat.choices[0].label
+          pick: many
+          when: len(chosen.feat.choices) >= 1
+          count:
+            min: chosen.feat.choices[0].choose
+            max: chosen.feat.choices[0].choose
+          options:
+            from: chosen.feat.choices[0].options
+            label: option.name
+        - id: feat_choice_2
+          label: Feat choice
+          label_from: chosen.feat.choices[1].label
+          pick: many
+          when: len(chosen.feat.choices) >= 2
+          count:
+            min: chosen.feat.choices[1].choose
+            max: chosen.feat.choices[1].choose
+          options:
+            from: chosen.feat.choices[1].options
+            label: option.name
+      - id: choice_1
+        label: Choice
+        label_from: chosen.class.choices[0].label
+        pick: many
+        when: len(chosen.class.choices) >= 1
+        count:
+          min: chosen.class.choices[0].choose
+          max: chosen.class.choices[0].choose
+        options:
+          from: chosen.class.choices[0].options
+          label: option.name
+      - id: choice_2
+        label: Choice
+        label_from: chosen.class.choices[1].label
+        pick: many
+        when: len(chosen.class.choices) >= 2
+        count:
+          min: chosen.class.choices[1].choose
+          max: chosen.class.choices[1].choose
+        options:
+          from: chosen.class.choices[1].options
+          label: option.name
+      - id: choice_3
+        label: Choice
+        label_from: chosen.class.choices[2].label
+        pick: many
+        when: len(chosen.class.choices) >= 3
+        count:
+          min: chosen.class.choices[2].choose
+          max: chosen.class.choices[2].choose
+        options:
+          from: chosen.class.choices[2].options
+          label: option.name
+      - id: choice_4
+        label: Choice
+        label_from: chosen.class.choices[3].label
+        pick: many
+        when: len(chosen.class.choices) >= 4
+        count:
+          min: chosen.class.choices[3].choose
+          max: chosen.class.choices[3].choose
+        options:
+          from: chosen.class.choices[3].options
+          label: option.name
+    apply: advance_srd_character
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -39737,6 +41028,13 @@ tools:
             value: _ao_entry.id
           store_as: _ao_held
     - set:
+        field: _ao_expertise
+        value: []
+    - set:
+        field: _ao_expertise
+        value: _ao_state.expertise_skills
+      condition: _ao_state.expertise_skills != null
+    - set:
         field: _ao_skills
         value: []
     - set:
@@ -39952,7 +41250,8 @@ tools:
                             min_level: 0
                             note: ''''''
                         store_as: _ao_options
-                        condition: len(_ao_choice.within) == 0 or _ao_skill in _ao_choice.within
+                        condition: (len(_ao_choice.within) == 0 or _ao_skill in _ao_choice.within) and not (_ao_skill
+                          in _ao_expertise)
                   on_false:
                   - set:
                       field: _ao_static
@@ -40017,6 +41316,7 @@ tools:
                     source: _ao_row.fighting_style
                     options: _ao_style_options
                     alternative: _ao_row.fighting_style_alternative
+                condition: len(_ao_style_options) > 0 or _ao_row.fighting_style_alternative != ''
               on_false: []
             - set:
                 field: _ao_feats
@@ -40109,6 +41409,7 @@ tools:
                         id: _ao_feat.id
                         name: _ao_feat.name
                         category: _ao_feat.category
+                        style: _ao_feat.style
                         increase: _ao_feat.increase
                         choices: _ao_feat_choices
                     store_as: _ao_feats
@@ -40889,8 +42190,8 @@ tools:
         condition: _build.abilities.strength >= _prior_character.abilities.strength
         error: A level-up cannot remove existing ability-score gains.
     - require:
-        condition: _build.abilities.strength <= max(20, _prior_character.abilities.strength) or (_class_level
-          == 19 and _build.abilities.strength <= 30) or (class_id == 'barbarian' and _class_level == 20
+        condition: _build.abilities.strength <= max(20, _prior_character.abilities.strength) or (_new_level
+          >= 19 and _build.abilities.strength <= 30) or (class_id == 'barbarian' and _class_level == 20
           and _build.abilities.strength <= 25)
         error: An ability increase exceeds the selected level's score limit.
     - set:
@@ -40900,8 +42201,8 @@ tools:
         condition: _build.abilities.dexterity >= _prior_character.abilities.dexterity
         error: A level-up cannot remove existing ability-score gains.
     - require:
-        condition: _build.abilities.dexterity <= max(20, _prior_character.abilities.dexterity) or (_class_level
-          == 19 and _build.abilities.dexterity <= 30) or (class_id == 'barbarian' and _class_level ==
+        condition: _build.abilities.dexterity <= max(20, _prior_character.abilities.dexterity) or (_new_level
+          >= 19 and _build.abilities.dexterity <= 30) or (class_id == 'barbarian' and _class_level ==
           20 and _build.abilities.dexterity <= 25)
         error: An ability increase exceeds the selected level's score limit.
     - set:
@@ -40912,7 +42213,7 @@ tools:
         error: A level-up cannot remove existing ability-score gains.
     - require:
         condition: _build.abilities.constitution <= max(20, _prior_character.abilities.constitution) or
-          (_class_level == 19 and _build.abilities.constitution <= 30) or (class_id == 'barbarian' and
+          (_new_level >= 19 and _build.abilities.constitution <= 30) or (class_id == 'barbarian' and
           _class_level == 20 and _build.abilities.constitution <= 25)
         error: An ability increase exceeds the selected level's score limit.
     - set:
@@ -40923,7 +42224,7 @@ tools:
         error: A level-up cannot remove existing ability-score gains.
     - require:
         condition: _build.abilities.intelligence <= max(20, _prior_character.abilities.intelligence) or
-          (_class_level == 19 and _build.abilities.intelligence <= 30) or (class_id == 'barbarian' and
+          (_new_level >= 19 and _build.abilities.intelligence <= 30) or (class_id == 'barbarian' and
           _class_level == 20 and _build.abilities.intelligence <= 25)
         error: An ability increase exceeds the selected level's score limit.
     - set:
@@ -40933,8 +42234,8 @@ tools:
         condition: _build.abilities.wisdom >= _prior_character.abilities.wisdom
         error: A level-up cannot remove existing ability-score gains.
     - require:
-        condition: _build.abilities.wisdom <= max(20, _prior_character.abilities.wisdom) or (_class_level
-          == 19 and _build.abilities.wisdom <= 30) or (class_id == 'barbarian' and _class_level == 20
+        condition: _build.abilities.wisdom <= max(20, _prior_character.abilities.wisdom) or (_new_level
+          >= 19 and _build.abilities.wisdom <= 30) or (class_id == 'barbarian' and _class_level == 20
           and _build.abilities.wisdom <= 25)
         error: An ability increase exceeds the selected level's score limit.
     - set:
@@ -40944,8 +42245,8 @@ tools:
         condition: _build.abilities.charisma >= _prior_character.abilities.charisma
         error: A level-up cannot remove existing ability-score gains.
     - require:
-        condition: _build.abilities.charisma <= max(20, _prior_character.abilities.charisma) or (_class_level
-          == 19 and _build.abilities.charisma <= 30) or (class_id == 'barbarian' and _class_level == 20
+        condition: _build.abilities.charisma <= max(20, _prior_character.abilities.charisma) or (_new_level
+          >= 19 and _build.abilities.charisma <= 30) or (class_id == 'barbarian' and _class_level == 20
           and _build.abilities.charisma <= 25)
         error: An ability increase exceeds the selected level's score limit.
     - set:
@@ -41416,230 +42717,15 @@ tools:
           != character_state.worn_shield.inventory_item
         error: One carried item cannot occupy both the armor and shield slots.
     - set:
-        field: _equipment_training
-        value: []
-    - set:
-        field: _equipment_classes
-        value: _next_equipment_profile.classes
-    - call: initialize_srd_lite_constants_64be97e1248c
+        field: _next_equipment_profiles
+        value:
+        - _next_equipment_profile
+    - call: resolve_srd_profile_equipment
+      params:
+        character_state: '{_character_state_id}'
+        profile: '{_next_equipment_profiles}'
+        styles: '{_style_selected}'
       export_context: '*'
-    - for_each:
-        collection: _equipment_classes
-        as: _equipment_class
-        do:
-        - require:
-            condition: _equipment_class.id in definitions.srd_starting_armor_training
-            error: Equipment requires a supported SRD class.
-        - set:
-            field: _equipment_class_training
-            value: definitions.srd_multiclass_armor_training[_equipment_class.id]
-        - set:
-            field: _equipment_class_training
-            value: definitions.srd_starting_armor_training[_equipment_class.id]
-          condition: _equipment_first_class == true
-        - set:
-            field: _equipment_first_class
-            value: false
-        - set:
-            field: _equipment_cleric
-            value: true
-          condition: _equipment_class.id == 'cleric'
-        - set:
-            field: _equipment_druid
-            value: true
-          condition: _equipment_class.id == 'druid'
-        - set:
-            field: _equipment_barbarian
-            value: true
-          condition: _equipment_class.id == 'barbarian'
-        - set:
-            field: _equipment_monk
-            value: true
-          condition: _equipment_class.id == 'monk'
-        - set:
-            field: _equipment_draconic
-            value: true
-          condition: _equipment_class.id == 'sorcerer' and _equipment_class.level >= 3 and _next_equipment_profile.subclasses.sorcerer
-            == 'draconic_sorcery'
-        - set:
-            field: _equipment_style_eligible
-            value: true
-          condition: _equipment_class.id == 'fighter' or ((_equipment_class.id == 'paladin' or _equipment_class.id
-            == 'ranger') and _equipment_class.level >= 2)
-        - for_each:
-            collection: _equipment_class_training
-            as: _training
-            do:
-            - list_push:
-                list: _equipment_training
-                value: _training
-              condition: _training not in _equipment_training
-        - condition: (_equipment_class.id == 'cleric' and _next_equipment_profile.cleric_order == 'protector')
-            or (_equipment_class.id == 'druid' and _next_equipment_profile.druid_order == 'warden')
-          on_true:
-          - set:
-              field: _order_training
-              value: '''medium'''
-          - set:
-              field: _order_training
-              value: '''heavy'''
-            condition: _equipment_class.id == 'cleric'
-          - list_push:
-              list: _equipment_training
-              value: _order_training
-    - set:
-        field: _equipment_dexterity
-        value: (_next_equipment_profile.abilities.dexterity - 10) // 2
-    - require:
-        condition: _next_equipment_profile.cleric_order == null or _equipment_cleric == true
-        error: Divine Order requires a Cleric class grant.
-    - require:
-        condition: _next_equipment_profile.druid_order == null or _equipment_druid == true
-        error: Primal Order requires a Druid class grant.
-    - set:
-        field: _equipment_ac
-        value: 10 + _equipment_dexterity
-    - call: initialize_srd_lite_constants_a92cc54ae635
-      export_context: '*'
-    - condition: character_state.worn_armor == null
-      on_true:
-      - set:
-          field: _equipment_ac
-          value: max(_equipment_ac, 10 + _equipment_dexterity + (_next_equipment_profile.abilities.constitution
-            - 10) // 2)
-        condition: _equipment_barbarian == true
-      - set:
-          field: _equipment_ac
-          value: max(_equipment_ac, 10 + _equipment_dexterity + (_next_equipment_profile.abilities.wisdom
-            - 10) // 2)
-        condition: _equipment_monk == true and character_state.worn_shield == null
-      - set:
-          field: _equipment_ac
-          value: max(_equipment_ac, 10 + _equipment_dexterity + (_next_equipment_profile.abilities.charisma
-            - 10) // 2)
-        condition: _equipment_draconic == true
-    - condition: character_state.worn_armor != null
-      on_true:
-      - require:
-          condition: len(character_state.worn_armor.inventory_item) <= 300
-          error: The carried item identifier is too long.
-      - require:
-          condition: character_state.worn_armor.inventory_item in character_state.inventory
-          error: Worn equipment must belong to a carried inventory item.
-      - require:
-          condition: character_state.worn_armor.armor_type in definitions.srd_armor
-          error: Select a supported SRD armor or shield type.
-      - set:
-          field: _equipment_item
-          value: definitions.srd_armor[character_state.worn_armor.armor_type]
-      - require:
-          condition: _equipment_item.category != 'shield'
-          error: Armor and shields must use their matching equipment slot.
-      - require:
-          condition: character_state.worn_armor.magic_bonus >= 0 and character_state.worn_armor.magic_bonus
-            <= 3
-          error: An armor or shield magic bonus must be between zero and three.
-      - set:
-          field: _equipment_ac
-          value: _equipment_item.base_ac + character_state.worn_armor.magic_bonus
-      - condition: _equipment_item.uses_dexterity == true
-        on_true:
-        - set:
-            field: _equipment_dexterity_bonus
-            value: _equipment_dexterity
-        - set:
-            field: _equipment_dexterity_bonus
-            value: min(_equipment_dexterity, _equipment_item.dexterity_cap)
-          condition: _equipment_item.dexterity_cap != null
-        - set:
-            field: _equipment_ac
-            value: _equipment_ac + _equipment_dexterity_bonus
-      - set:
-          field: _equipment_untrained_armor
-          value: _equipment_item.category not in _equipment_training
-      - set:
-          field: _equipment_stealth_disadvantage
-          value: _equipment_item.stealth_disadvantage
-      - set:
-          field: _equipment_speed_penalty
-          value: 10
-        condition: _next_equipment_profile.abilities.strength < _equipment_item.strength_required
-    - condition: character_state.worn_shield != null
-      on_true:
-      - require:
-          condition: len(character_state.worn_shield.inventory_item) <= 300
-          error: The carried item identifier is too long.
-      - require:
-          condition: character_state.worn_shield.inventory_item in character_state.inventory
-          error: Worn equipment must belong to a carried inventory item.
-      - require:
-          condition: character_state.worn_shield.armor_type in definitions.srd_armor
-          error: Select a supported SRD armor or shield type.
-      - set:
-          field: _equipment_item
-          value: definitions.srd_armor[character_state.worn_shield.armor_type]
-      - require:
-          condition: _equipment_item.category == 'shield'
-          error: Armor and shields must use their matching equipment slot.
-      - require:
-          condition: character_state.worn_shield.magic_bonus >= 0 and character_state.worn_shield.magic_bonus
-            <= 3
-          error: An armor or shield magic bonus must be between zero and three.
-      - set:
-          field: _equipment_ac
-          value: _equipment_ac + _equipment_item.base_ac + character_state.worn_shield.magic_bonus
-        condition: '''shield'' in _equipment_training'
-    - condition: '''defense'' in _style_selected'
-      on_true:
-      - set:
-          field: _equipment_ac
-          value: _equipment_ac + 1
-        condition: character_state.worn_armor != null
-    - set:
-        field: _equipment_heavy
-        value: false
-    - set:
-        field: _equipment_heavy
-        value: definitions.srd_armor[character_state.worn_armor.armor_type].category == 'heavy'
-      condition: character_state.worn_armor != null
-    - call: initialize_srd_lite_constants_418c87bdea82
-      export_context: '*'
-    - for_each:
-        collection: _equipment_classes
-        as: _movement_class
-        do:
-        - set:
-            field: _equipment_speed_bonus
-            value: _equipment_speed_bonus + 10
-          condition: _movement_class.id == 'barbarian' and _movement_class.level >= 5 and _equipment_heavy
-            == false
-        - set:
-            field: _equipment_speed_bonus
-            value: _equipment_speed_bonus + 10 + 5 * ((_movement_class.level - 2) // 4)
-          condition: _movement_class.id == 'monk' and _movement_class.level >= 2 and character_state.worn_armor
-            == null and character_state.worn_shield == null
-        - condition: _movement_class.id == 'ranger' and _movement_class.level >= 6
-          on_true:
-          - set:
-              field: _equipment_roving
-              value: true
-          - set:
-              field: _equipment_speed_bonus
-              value: _equipment_speed_bonus + 10
-            condition: _equipment_heavy == false
-    - set:
-        field: _equipment_speed
-        value: max(0, _next_equipment_profile.speed + _equipment_speed_bonus - _equipment_speed_penalty)
-    - call: initialize_srd_lite_constants_a0be1486c0b2
-      export_context: '*'
-    - condition: _equipment_roving == true
-      on_true:
-      - set:
-          field: _equipment_climb_speed
-          value: _equipment_speed
-      - set:
-          field: _equipment_swim_speed
-          value: _equipment_speed
     - set:
         field: _old_style_records
         value: []
@@ -41767,12 +42853,16 @@ tools:
               condition: _new_style_policy.feat == false or _ability_total == 0
               error: A Fighting Style feat spends this level's feat choice; it cannot also grant an Ability
                 Score Improvement.
+    - set:
+        field: _styles_left
+        value: len(definitions.srd_fighting_styles) > len(_old_style_selected)
     - require:
-        condition: class_id != 'fighter' or _class_level != 1 or 'fighter' in _style_sources
+        condition: class_id != 'fighter' or _class_level != 1 or 'fighter' in _style_sources or _styles_left
+          == false
         error: Select the Fighting Style granted by the first Fighter level.
     - require:
         condition: class_id != 'fighter' or _class_level != 7 or _next_subclasses.fighter != 'champion'
-          or 'champion' in _style_sources
+          or 'champion' in _style_sources or _styles_left == false
         error: Select Champion's additional Fighting Style at Fighter level 7.
     - set:
         field: _style_alternatives
@@ -41995,6 +43085,10 @@ tools:
     - set:
         field: _level_up_outcome
         value: '''cancel'''
+    - set:
+        field: _decision
+        value: '''apply'''
+      condition: confirmed_by_rules == true
     - request_choice:
         choice_id: srd-level-up
         prompt: '{_prior_character.name} reaches level {_new_level} ({_level_up_class_name} {_class_level}):
@@ -42005,6 +43099,7 @@ tools:
         - id: cancel
           label: Keep current level
       store_as: _decision
+      condition: confirmed_by_rules != true
     - condition: _decision == 'apply'
       on_true:
       - set:
@@ -43434,6 +44529,870 @@ tools:
       description: Complete resulting build. Resulting walking Speed after the new class features and
         worn equipment. The engine derives it from the retained base species Speed; do not change that
         base.
+  survey_srd_advancement:
+    description: What character_building's advancement choices read (its facts) - the classes the next
+      level may take, as read_srd_advancement_options offers them to the level-up card. It changes nothing.
+    effects:
+    - call: read_srd_advancement_options
+      params:
+        character: '{_character_id}'
+        character_state: '{_character_state_id}'
+      export_context:
+        _survey_options: _advancement_options
+    - set:
+        field: _survey_classes
+        value: _survey_options.classes
+    - publish:
+        fields:
+          classes: _survey_classes
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      resolve: entity
+  advance_srd_character:
+    description: Apply one level from the player's checked choices (character_building's advancement). It
+      builds the level from SRD Lite's class tables and the picks, and level_up_srd_character applies it.
+    effects:
+    - set:
+        field: _prior
+        value: character.data
+    - set:
+        field: _offer
+        value: chosen.class
+    - set:
+        field: _class_id
+        value: _offer.id
+    - set:
+        field: _class_level
+        value: _offer.class_level
+    - set:
+        field: _class_rows
+        value: definitions.srd_advancement_class_levels[_class_id]
+    - set:
+        field: _row
+        value: _class_rows[_class_level - 1]
+    - set:
+        field: _class_name
+        value: definitions.srd_advancement_class_names[_class_id]
+    - set:
+        field: _classes
+        value: []
+    - set:
+        field: _found
+        value: false
+    - set:
+        field: _held
+        value: _prior.classes
+    - for_each:
+        collection: _held
+        as: _held_class
+        do:
+        - condition: _held_class.id == _class_id
+          on_true:
+          - list_push:
+              list: _classes
+              value:
+                id: _class_id
+                level: _class_level
+            store_as: _classes
+          - set:
+              field: _found
+              value: true
+          on_false:
+          - list_push:
+              list: _classes
+              value: _held_class
+            store_as: _classes
+    - list_push:
+        list: _classes
+        value:
+          id: _class_id
+          level: 1
+      store_as: _classes
+      condition: _found == false
+    - set:
+        field: _zero
+        value:
+          strength: 0
+          dexterity: 0
+          constitution: 0
+          intelligence: 0
+          wisdom: 0
+          charisma: 0
+    - set:
+        field: _up
+        value: _zero
+    - set:
+        field: _up
+        value: merge(_zero, picks.increase)
+      condition: picks.increase != null
+    - set:
+        field: _up
+        value: merge(_zero, picks.increase_whole)
+      condition: picks.increase_whole != null
+    - set:
+        field: _grant
+        value: merge(_zero, _row.ability_grants)
+    - set:
+        field: _base
+        value: _prior.abilities
+    - set:
+        field: _abilities
+        value:
+          strength: _base.strength + _up.strength + max(0, min(_row.ability_grant_maximum - _base.strength, _grant.strength))
+          dexterity: _base.dexterity + _up.dexterity + max(0, min(_row.ability_grant_maximum - _base.dexterity,
+            _grant.dexterity))
+          constitution: _base.constitution + _up.constitution + max(0, min(_row.ability_grant_maximum - _base.constitution,
+            _grant.constitution))
+          intelligence: _base.intelligence + _up.intelligence + max(0, min(_row.ability_grant_maximum - _base.intelligence,
+            _grant.intelligence))
+          wisdom: _base.wisdom + _up.wisdom + max(0, min(_row.ability_grant_maximum - _base.wisdom, _grant.wisdom))
+          charisma: _base.charisma + _up.charisma + max(0, min(_row.ability_grant_maximum - _base.charisma, _grant.charisma))
+    - set:
+        field: _skills
+        value: []
+    - set:
+        field: _skills
+        value: _prior.skill_proficiencies
+      condition: _prior.skill_proficiencies != null
+    - set:
+        field: _tools
+        value: []
+    - set:
+        field: _tools
+        value: _prior.tool_proficiencies
+      condition: _prior.tool_proficiencies != null
+    - set:
+        field: _weapons
+        value: []
+    - set:
+        field: _weapons
+        value: _prior.weapon_proficiencies
+      condition: _prior.weapon_proficiencies != null
+    - set:
+        field: _masteries
+        value: []
+    - set:
+        field: _masteries
+        value: _prior.weapon_masteries
+      condition: _prior.weapon_masteries != null
+    - set:
+        field: _saves
+        value: []
+    - set:
+        field: _saves
+        value: _prior.saving_throw_proficiencies
+      condition: _prior.saving_throw_proficiencies != null
+    - set:
+        field: _expertise
+        value: []
+    - condition: _offer.multiclass == true
+      on_true:
+      - set:
+          field: _entry_grants
+          value: definitions.srd_multiclass_proficiency_grants[_class_id]
+      - set:
+          field: _entry_weapons
+          value: _entry_grants.weapon_proficiencies
+      - for_each:
+          collection: _entry_weapons
+          as: _entry_weapon
+          do:
+          - list_push:
+              list: _weapons
+              value: _entry_weapon
+            store_as: _weapons
+            condition: not (_entry_weapon in _weapons)
+      - set:
+          field: _entry_tools
+          value: _entry_grants.tool_proficiencies
+      - for_each:
+          collection: _entry_tools
+          as: _entry_tool
+          do:
+          - list_push:
+              list: _tools
+              value: _entry_tool
+            store_as: _tools
+            condition: not (_entry_tool in _tools)
+      on_false: []
+    - set:
+        field: _answered
+        value: []
+    - set:
+        field: _descriptors
+        value: _offer.choices
+    - set:
+        field: _slots
+        value: indices(len(_descriptors))
+    - for_each:
+        collection: _slots
+        as: _slot
+        do:
+        - set:
+            field: _descriptor
+            value: _descriptors[_slot]
+        - set:
+            field: _slot_ids
+            value: picks['choice_' + text(_slot + 1)]
+        - set:
+            field: _slot_rows
+            value: chosen['choice_' + text(_slot + 1)]
+        - set:
+            field: _slot_names
+            value: ''''''
+        - for_each:
+            collection: _slot_rows
+            as: _slot_row
+            do:
+            - set:
+                field: _slot_names
+                value: _slot_names + ', ' + _slot_row.name
+              condition: _slot_names != ''
+            - set:
+                field: _slot_names
+                value: _slot_row.name
+              condition: _slot_names == ''
+        - for_each:
+            collection: _slot_ids
+            as: _slot_id
+            do:
+            - list_push:
+                list: _skills
+                value: _slot_id
+              store_as: _skills
+              condition: _descriptor.kind == 'skill' and not (_slot_id in _skills)
+            - list_push:
+                list: _tools
+                value: _slot_id
+              store_as: _tools
+              condition: _descriptor.kind == 'tool' and not (_slot_id in _tools)
+            - list_push:
+                list: _masteries
+                value: _slot_id
+              store_as: _masteries
+              condition: _descriptor.kind == 'weapon_mastery' and not (_slot_id in _masteries)
+            - list_push:
+                list: _expertise
+                value: _slot_id
+              store_as: _expertise
+              condition: _descriptor.kind == 'expertise'
+        - list_push:
+            list: _answered
+            value:
+              id: _descriptor.id
+              names: _slot_names
+          store_as: _answered
+    - set:
+        field: _features
+        value: []
+    - set:
+        field: _feature_ids
+        value: _row.feature_ids
+    - set:
+        field: _feature_names
+        value: []
+    - for_each:
+        collection: _feature_ids
+        as: _feature_id
+        do:
+        - set:
+            field: _feature_choice
+            value: '''none'''
+        - for_each:
+            collection: _answered
+            as: _answer
+            do:
+            - set:
+                field: _feature_choice
+                value: _answer.names
+              condition: _answer.id == _feature_id
+        - list_push:
+            list: _features
+            value:
+              id: _feature_id
+              source: _class_id
+              choice: _feature_choice
+          store_as: _features
+          condition: _feature_id != ''
+        - list_push:
+            list: _feature_names
+            value: _feature_id
+          store_as: _feature_names
+          condition: _feature_id != ''
+    - for_each:
+        collection: _answered
+        as: _answer
+        do:
+        - list_push:
+            list: _features
+            value:
+              id: _answer.id
+              source: _class_id
+              choice: _answer.names
+          store_as: _features
+          condition: not (_answer.id in _feature_names)
+    - set:
+        field: _subclasses
+        value: {}
+    - set:
+        field: _subclasses
+        value: _prior.subclasses
+      condition: _prior.subclasses != null
+    - set:
+        field: _build_subclasses
+        value: null
+    - condition: picks.subclass != null
+      on_true:
+      - set:
+          field: _subclasses
+          value: merge(_subclasses, chosen.subclass.record)
+      - set:
+          field: _build_subclasses
+          value: _subclasses
+      - list_push:
+          list: _features
+          value:
+            id: '''subclass'''
+            source: _class_id
+            choice: chosen.subclass.id
+        store_as: _features
+      - condition: picks.subclass_choice != null
+        on_true:
+        - set:
+            field: _subclass_descriptor
+            value: chosen.subclass.choices[0]
+        - set:
+            field: _subclass_rows
+            value: chosen.subclass_choice
+        - set:
+            field: _subclass_names
+            value: ''''''
+        - for_each:
+            collection: _subclass_rows
+            as: _subclass_row
+            do:
+            - set:
+                field: _subclass_names
+                value: _subclass_names + ', ' + _subclass_row.name
+              condition: _subclass_names != ''
+            - set:
+                field: _subclass_names
+                value: _subclass_row.name
+              condition: _subclass_names == ''
+        - list_push:
+            list: _features
+            value:
+              id: _subclass_descriptor.id
+              source: chosen.subclass.id
+              choice: _subclass_names
+          store_as: _features
+        on_false: []
+      on_false: []
+    - set:
+        field: _styles
+        value: null
+    - set:
+        field: _style_records
+        value: []
+    - set:
+        field: _style_records
+        value: _prior.fighting_styles
+      condition: _prior.fighting_styles != null
+    - condition: picks.fighting_style != null
+      on_true:
+      - list_push:
+          list: _style_records
+          value:
+            source: _offer.fighting_style.source
+            style: chosen.fighting_style.id
+        store_as: _style_records
+      - set:
+          field: _styles
+          value: _style_records
+      - list_push:
+          list: _features
+          value:
+            id: '''fighting_style'''
+            source: _offer.fighting_style.source
+            choice: chosen.fighting_style.name
+        store_as: _features
+      on_false: []
+    - condition: picks.feat != null
+      on_true:
+      - set:
+          field: _feat_text
+          value: ''''''
+      - set:
+          field: _ability_ids
+          value: definitions.srd_advancement_abilities
+      - for_each:
+          collection: _ability_ids
+          as: _ability_id
+          do:
+          - set:
+              field: _feat_text
+              value: _feat_text + ', ' + definitions.srd_advancement_ability_names[_ability_id] + ' +' + text(_up[_ability_id])
+            condition: _up[_ability_id] > 0 and _feat_text != ''
+          - set:
+              field: _feat_text
+              value: definitions.srd_advancement_ability_names[_ability_id] + ' +' + text(_up[_ability_id])
+            condition: _up[_ability_id] > 0 and _feat_text == ''
+      - set:
+          field: _feat_descriptors
+          value: chosen.feat.choices
+      - set:
+          field: _feat_slots
+          value: indices(min(2, len(_feat_descriptors)))
+      - for_each:
+          collection: _feat_slots
+          as: _feat_slot
+          do:
+          - set:
+              field: _feat_descriptor
+              value: _feat_descriptors[_feat_slot]
+          - set:
+              field: _feat_ids
+              value: picks['feat_choice_' + text(_feat_slot + 1)]
+          - set:
+              field: _feat_rows
+              value: chosen['feat_choice_' + text(_feat_slot + 1)]
+          - for_each:
+              collection: _feat_rows
+              as: _feat_row
+              do:
+              - set:
+                  field: _feat_text
+                  value: _feat_text + ', ' + _feat_row.name
+                condition: _feat_text != ''
+              - set:
+                  field: _feat_text
+                  value: _feat_row.name
+                condition: _feat_text == ''
+          - for_each:
+              collection: _feat_ids
+              as: _feat_id
+              do:
+              - list_push:
+                  list: _skills
+                  value: _feat_id
+                store_as: _skills
+                condition: _feat_descriptor.kind == 'skill' and not (_feat_id in _skills)
+              - list_push:
+                  list: _tools
+                  value: _feat_id
+                store_as: _tools
+                condition: _feat_descriptor.kind == 'tool' and not (_feat_id in _tools)
+      - set:
+          field: _feat_text
+          value: '''none'''
+        condition: _feat_text == ''
+      - list_push:
+          list: _features
+          value:
+            id: chosen.feat.id
+            source: _offer.feat_slot
+            choice: _feat_text
+        store_as: _features
+      - condition: chosen.feat.style != ''
+        on_true:
+        - list_push:
+            list: _style_records
+            value:
+              source: _offer.feat_slot
+              style: chosen.feat.style
+          store_as: _style_records
+        - set:
+            field: _styles
+            value: _style_records
+        on_false: []
+      on_false: []
+    - set:
+        field: _style_ids
+        value: []
+    - for_each:
+        collection: _style_records
+        as: _style_record
+        do:
+        - list_push:
+            list: _style_ids
+            value: _style_record.style
+          store_as: _style_ids
+    - set:
+        field: _grants
+        value: []
+    - set:
+        field: _grants
+        value: _prior.spellcasting_grants
+      condition: _prior.spellcasting_grants != null
+    - set:
+        field: _prepared
+        value: []
+    - set:
+        field: _prepared
+        value: character_state.prepared_spells
+      condition: character_state.prepared_spells != null
+    - set:
+        field: _profile_changes
+        value:
+          classes: _classes
+          abilities: _abilities
+          subclasses: _subclasses
+          spellcasting_grants: _grants
+          fighting_styles: _style_records
+    - set:
+        field: _profile
+        value: merge(_prior, _profile_changes)
+    - set:
+        field: _profiles
+        value:
+        - _profile
+    - call: resolve_srd_profile_equipment
+      params:
+        character_state: '{_character_state_id}'
+        profile: '{_profiles}'
+        styles: '{_style_ids}'
+      export_context:
+        _equipment_ac: _equipment_ac
+        _equipment_speed: _equipment_speed
+    - set:
+        field: _summary
+        value: _class_name + ' ' + text(_class_level)
+    - for_each:
+        collection: _features
+        as: _summary_feature
+        do:
+        - set:
+            field: _summary
+            value: _summary + '; ' + _summary_feature.id
+          condition: _summary_feature.choice == 'none'
+        - set:
+            field: _summary
+            value: _summary + '; ' + _summary_feature.id + ' (' + _summary_feature.choice + ')'
+          condition: _summary_feature.choice != 'none'
+    - set:
+        field: _summary
+        value: _summary + '.'
+    - set:
+        field: _build
+        value:
+          abilities: _abilities
+          skill_proficiencies: _skills
+          tool_proficiencies: _tools
+          weapon_proficiencies: _weapons
+          weapon_masteries: _masteries
+          saving_throw_proficiencies: _saves
+          armor_class: _equipment_ac
+          speed: _equipment_speed
+          feature_hp_gain: 0
+          mechanical_sources: '''SRD 5.2.1 '' + _class_name + '' class table, level '' + text(_class_level) + ''.'''
+          spellcasting: _grants
+          resources: []
+          prepared_spells: _prepared
+          features: _features
+    - set:
+        field: _build_subclasses_entry
+        value:
+          subclasses: _build_subclasses
+    - set:
+        field: _build
+        value: merge(_build, _build_subclasses_entry)
+      condition: _build_subclasses != null
+    - set:
+        field: _build_styles_entry
+        value:
+          fighting_styles: _styles
+    - set:
+        field: _build
+        value: merge(_build, _build_styles_entry)
+      condition: _styles != null
+    - set:
+        field: _builds
+        value:
+        - _build
+    - call: level_up_srd_character
+      params:
+        character: '{_character_id}'
+        character_state: '{_character_state_id}'
+        class_id: '{_class_id}'
+        hp_method: '{picks.hit_points}'
+        choices_summary: '{_summary}'
+        expertise: '{_expertise}'
+        build: '{_builds}'
+        confirmed_by_rules: true
+      export_context:
+        _level_up_outcome: _level_up_outcome
+        _applied_hp_gain: _applied_hp_gain
+    - set:
+        field: _new_level
+        value: _prior.level + 1
+    - publish:
+        fields:
+          level: _new_level
+          class: _class_id
+          class_level: _class_level
+          hit_points_gained: _applied_hp_gain
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      resolve: entity
+  resolve_srd_profile_equipment:
+    description: Internal shared Armor Class and Speed for a character profile (its classes, abilities,
+      subclasses, Fighting Styles and orders) in its worn equipment; reads the state, changes nothing.
+    metadata:
+      category: internal
+      visible_to_player: false
+    effects:
+    - set:
+        field: _profile
+        value: profile[0]
+    - set:
+        field: _equipment_training
+        value: []
+    - set:
+        field: _equipment_classes
+        value: _profile.classes
+    - call: initialize_srd_lite_constants_64be97e1248c
+      export_context: '*'
+    - for_each:
+        collection: _equipment_classes
+        as: _equipment_class
+        do:
+        - require:
+            condition: _equipment_class.id in definitions.srd_starting_armor_training
+            error: Equipment requires a supported SRD class.
+        - set:
+            field: _equipment_class_training
+            value: definitions.srd_multiclass_armor_training[_equipment_class.id]
+        - set:
+            field: _equipment_class_training
+            value: definitions.srd_starting_armor_training[_equipment_class.id]
+          condition: _equipment_first_class == true
+        - set:
+            field: _equipment_first_class
+            value: false
+        - set:
+            field: _equipment_cleric
+            value: true
+          condition: _equipment_class.id == 'cleric'
+        - set:
+            field: _equipment_druid
+            value: true
+          condition: _equipment_class.id == 'druid'
+        - set:
+            field: _equipment_barbarian
+            value: true
+          condition: _equipment_class.id == 'barbarian'
+        - set:
+            field: _equipment_monk
+            value: true
+          condition: _equipment_class.id == 'monk'
+        - set:
+            field: _equipment_draconic
+            value: true
+          condition: _equipment_class.id == 'sorcerer' and _equipment_class.level >= 3 and _profile.subclasses.sorcerer
+            == 'draconic_sorcery'
+        - set:
+            field: _equipment_style_eligible
+            value: true
+          condition: _equipment_class.id == 'fighter' or ((_equipment_class.id == 'paladin' or _equipment_class.id
+            == 'ranger') and _equipment_class.level >= 2)
+        - for_each:
+            collection: _equipment_class_training
+            as: _training
+            do:
+            - list_push:
+                list: _equipment_training
+                value: _training
+              condition: _training not in _equipment_training
+        - condition: (_equipment_class.id == 'cleric' and _profile.cleric_order == 'protector')
+            or (_equipment_class.id == 'druid' and _profile.druid_order == 'warden')
+          on_true:
+          - set:
+              field: _order_training
+              value: '''medium'''
+          - set:
+              field: _order_training
+              value: '''heavy'''
+            condition: _equipment_class.id == 'cleric'
+          - list_push:
+              list: _equipment_training
+              value: _order_training
+    - set:
+        field: _equipment_dexterity
+        value: (_profile.abilities.dexterity - 10) // 2
+    - require:
+        condition: _profile.cleric_order == null or _equipment_cleric == true
+        error: Divine Order requires a Cleric class grant.
+    - require:
+        condition: _profile.druid_order == null or _equipment_druid == true
+        error: Primal Order requires a Druid class grant.
+    - set:
+        field: _equipment_ac
+        value: 10 + _equipment_dexterity
+    - call: initialize_srd_lite_constants_a92cc54ae635
+      export_context: '*'
+    - condition: character_state.worn_armor == null
+      on_true:
+      - set:
+          field: _equipment_ac
+          value: max(_equipment_ac, 10 + _equipment_dexterity + (_profile.abilities.constitution
+            - 10) // 2)
+        condition: _equipment_barbarian == true
+      - set:
+          field: _equipment_ac
+          value: max(_equipment_ac, 10 + _equipment_dexterity + (_profile.abilities.wisdom
+            - 10) // 2)
+        condition: _equipment_monk == true and character_state.worn_shield == null
+      - set:
+          field: _equipment_ac
+          value: max(_equipment_ac, 10 + _equipment_dexterity + (_profile.abilities.charisma
+            - 10) // 2)
+        condition: _equipment_draconic == true
+    - condition: character_state.worn_armor != null
+      on_true:
+      - require:
+          condition: len(character_state.worn_armor.inventory_item) <= 300
+          error: The carried item identifier is too long.
+      - require:
+          condition: character_state.worn_armor.inventory_item in character_state.inventory
+          error: Worn equipment must belong to a carried inventory item.
+      - require:
+          condition: character_state.worn_armor.armor_type in definitions.srd_armor
+          error: Select a supported SRD armor or shield type.
+      - set:
+          field: _equipment_item
+          value: definitions.srd_armor[character_state.worn_armor.armor_type]
+      - require:
+          condition: _equipment_item.category != 'shield'
+          error: Armor and shields must use their matching equipment slot.
+      - require:
+          condition: character_state.worn_armor.magic_bonus >= 0 and character_state.worn_armor.magic_bonus
+            <= 3
+          error: An armor or shield magic bonus must be between zero and three.
+      - set:
+          field: _equipment_ac
+          value: _equipment_item.base_ac + character_state.worn_armor.magic_bonus
+      - condition: _equipment_item.uses_dexterity == true
+        on_true:
+        - set:
+            field: _equipment_dexterity_bonus
+            value: _equipment_dexterity
+        - set:
+            field: _equipment_dexterity_bonus
+            value: min(_equipment_dexterity, _equipment_item.dexterity_cap)
+          condition: _equipment_item.dexterity_cap != null
+        - set:
+            field: _equipment_ac
+            value: _equipment_ac + _equipment_dexterity_bonus
+      - set:
+          field: _equipment_untrained_armor
+          value: _equipment_item.category not in _equipment_training
+      - set:
+          field: _equipment_stealth_disadvantage
+          value: _equipment_item.stealth_disadvantage
+      - set:
+          field: _equipment_speed_penalty
+          value: 10
+        condition: _profile.abilities.strength < _equipment_item.strength_required
+    - condition: character_state.worn_shield != null
+      on_true:
+      - require:
+          condition: len(character_state.worn_shield.inventory_item) <= 300
+          error: The carried item identifier is too long.
+      - require:
+          condition: character_state.worn_shield.inventory_item in character_state.inventory
+          error: Worn equipment must belong to a carried inventory item.
+      - require:
+          condition: character_state.worn_shield.armor_type in definitions.srd_armor
+          error: Select a supported SRD armor or shield type.
+      - set:
+          field: _equipment_item
+          value: definitions.srd_armor[character_state.worn_shield.armor_type]
+      - require:
+          condition: _equipment_item.category == 'shield'
+          error: Armor and shields must use their matching equipment slot.
+      - require:
+          condition: character_state.worn_shield.magic_bonus >= 0 and character_state.worn_shield.magic_bonus
+            <= 3
+          error: An armor or shield magic bonus must be between zero and three.
+      - set:
+          field: _equipment_ac
+          value: _equipment_ac + _equipment_item.base_ac + character_state.worn_shield.magic_bonus
+        condition: '''shield'' in _equipment_training'
+    - condition: '''defense'' in styles'
+      on_true:
+      - set:
+          field: _equipment_ac
+          value: _equipment_ac + 1
+        condition: character_state.worn_armor != null
+    - set:
+        field: _equipment_heavy
+        value: false
+    - set:
+        field: _equipment_heavy
+        value: definitions.srd_armor[character_state.worn_armor.armor_type].category == 'heavy'
+      condition: character_state.worn_armor != null
+    - call: initialize_srd_lite_constants_418c87bdea82
+      export_context: '*'
+    - for_each:
+        collection: _equipment_classes
+        as: _movement_class
+        do:
+        - set:
+            field: _equipment_speed_bonus
+            value: _equipment_speed_bonus + 10
+          condition: _movement_class.id == 'barbarian' and _movement_class.level >= 5 and _equipment_heavy
+            == false
+        - set:
+            field: _equipment_speed_bonus
+            value: _equipment_speed_bonus + 10 + 5 * ((_movement_class.level - 2) // 4)
+          condition: _movement_class.id == 'monk' and _movement_class.level >= 2 and character_state.worn_armor
+            == null and character_state.worn_shield == null
+        - condition: _movement_class.id == 'ranger' and _movement_class.level >= 6
+          on_true:
+          - set:
+              field: _equipment_roving
+              value: true
+          - set:
+              field: _equipment_speed_bonus
+              value: _equipment_speed_bonus + 10
+            condition: _equipment_heavy == false
+    - set:
+        field: _equipment_speed
+        value: max(0, _profile.speed + _equipment_speed_bonus - _equipment_speed_penalty)
+    - call: initialize_srd_lite_constants_a0be1486c0b2
+      export_context: '*'
+    - condition: _equipment_roving == true
+      on_true:
+      - set:
+          field: _equipment_climb_speed
+          value: _equipment_speed
+      - set:
+          field: _equipment_swim_speed
+          value: _equipment_speed
+    parameters:
+    - name: character_state
+      resolve: entity
+    - name: profile
+      type: array
+      min_items: 1
+      max_items: 1
+      items:
+        type: object
+    - name: styles
+      type: array
+      items:
+        type: string
+      max_items: 8
   take_srd_short_rest_hit_die:
     description: Immediately after a tracked Short Rest completes, spend one Hit Die and apply its healing.
       Choose further dice after each result, before advancing time or resuming other activity. For mixed
