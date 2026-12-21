@@ -4,7 +4,6 @@
 use super::*;
 use crate::package_materialization::materialize_package_archive;
 use crate::ruleset_source::compile_ruleset_source;
-use sylvia_base::Json;
 use sylvia_domain::package_archive::admit_package_archive;
 
 /// The flag ruleset as Builder writes it, with its one control declared in full.
@@ -118,7 +117,7 @@ fn findings_after_both(
 /// The compiled record's text, as a caller with the package's record locates lines in it.
 fn compiled_record_text(source: &str) -> String {
     let compiled = compile_ruleset_source(source.as_bytes()).expect("the flag ruleset compiles");
-    serde_json::to_string_pretty(&Json::Object(compiled.draft.record)).expect("a record")
+    serde_json::to_string_pretty(&compiled.draft.record).expect("a record")
 }
 
 fn replaced<'a>(find: &'a str, replace: &'a str) -> impl FnOnce(&str) -> String + 'a {
@@ -150,7 +149,7 @@ fn a_ruleset_whose_controls_are_declared_in_full_has_no_control_findings() {
 
 #[test]
 fn a_control_without_granted_when_is_found() {
-    let found = findings_after(replaced("    granted_when: actor_state.rank >= 1\n", ""));
+    let found = findings_after(replaced("    granted_when: actor", "    # granted_when: actor"));
     let finding = only(&found, "control_granted_when_missing");
     assert_eq!(finding.file.as_deref(), Some(PACKAGE_RECORD_PATH));
     assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0]"));
@@ -166,7 +165,7 @@ fn a_message_control_without_granted_when_is_found() {
 
 #[test]
 fn a_granted_when_that_doesnt_parse_is_found() {
-    let found = findings_after(replaced("actor_state.rank >= 1\n", "actor_state.rank >=\n"));
+    let found = findings_after(replaced(".rank >= 1\n", ".rank >=\n"));
     let finding = only(&found, "control_granted_when_invalid");
     assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].granted_when"));
     assert!(finding.message.contains("doesn't parse"), "{finding:?}");
@@ -174,7 +173,8 @@ fn a_granted_when_that_doesnt_parse_is_found() {
 
 #[test]
 fn a_granted_when_reading_more_than_the_character_is_found() {
-    let found = findings_after(replaced("actor_state.rank >= 1\n", "combat.round > 1\n"));
+    let found =
+        findings_after(replaced("granted_when: actor", "granted_when: combat.round > 1\n    # actor"));
     let finding = only(&found, "control_granted_when_invalid");
     assert!(finding.message.contains("'combat'"), "{finding:?}");
 }
@@ -226,7 +226,7 @@ fn a_choice_reading_a_name_outside_its_scope_is_found() {
 
 #[test]
 fn a_range_limit_that_doesnt_parse_is_found() {
-    let found = findings_after(replaced("max: actor_state.rank", "max: actor_state.rank +"));
+    let found = findings_after(replaced(".rank\n", ".rank +\n"));
     let finding = only(&found, "control_choice_invalid");
     assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].choices.height.range.max"));
 }

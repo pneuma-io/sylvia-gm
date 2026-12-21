@@ -1361,9 +1361,9 @@ mod tests {
             }
             action
         };
-        assert!(crew_admitted(control(json!({"granted_when": "actor_state.rank >= 1",
+        assert!(crew_admitted(control(json!({"granted_when": "actor.rank >= 1",
             "choices": {"flag": {"from": "state.flags", "label": "value"},
-                        "height": {"range": {"min": "1", "max": "actor_state.rank"}}}}))));
+                        "height": {"range": {"min": "1", "max": "actor.rank"}}}}))));
         assert!(crew_admitted(
             json!({"id": "hail", "label": "Hail", "say": "I hail.", "granted_when": "true"})
         ));

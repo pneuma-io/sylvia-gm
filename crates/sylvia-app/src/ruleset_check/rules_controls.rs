@@ -12,7 +12,7 @@ use super::PACKAGE_RECORD_PATH;
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use std::collections::BTreeMap;
 use sylvia_base::yaml::Data;
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::expr::parse_expression;
@@ -29,6 +29,41 @@ const ACTOR_KIND: &str = "control_actor_kind";
 const MEASURED_FACT: &str = "x-sylvia-gm-fact";
 /// What the player's selection on the panel binds a character to.
 const ACTOR_SELECTION: &str = "actor";
+/// The names a control's `granted_when` reads: the character's participant record and its entity.
+pub const CHARACTER_ROOTS: [&str; 2] = ["actor", "actor_state"];
+/// The further names a choice's values and limits read: the campaign's state, the fight and the
+/// ruleset's definitions; a listed value's label also reads the value.
+pub const CHOICE_ROOTS: [&str; 4] = ["state", "combat", "definitions", "value"];
+
+/// A control as the record declares it: the parts these rules read. Admission has checked their
+/// shapes (the panel declaration's schema).
+#[derive(Debug, Default, serde::Deserialize)]
+struct Declared {
+    #[serde(default)]
+    id: String,
+    intent: Option<String>,
+    #[serde(default)]
+    params: BTreeMap<String, Json>,
+    #[serde(default)]
+    bindings: BTreeMap<String, Json>,
+    granted_when: Option<Json>,
+    #[serde(default)]
+    choices: BTreeMap<String, Choice>,
+}
+
+/// Where one input's values come from.
+#[derive(Debug, serde::Deserialize)]
+struct Choice {
+    from: Option<String>,
+    label: Option<String>,
+    range: Option<Range>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Range {
+    min: String,
+    max: String,
+}
 
 /// What a control's texts may read, and how the state check reads each root.
 struct Scopes {
@@ -50,13 +85,15 @@ impl Scopes {
             _ => Root::Unchecked,
         };
         let participant = if declared { Root::ParticipantRecord } else { Root::Unchecked };
-        let granted = BTreeMap::from([("actor", participant), ("actor_state", kind(actor_kind))]);
+        let [record, entity] = CHARACTER_ROOTS;
+        let [state, combat, definitions, value] = CHOICE_ROOTS;
+        let granted = BTreeMap::from([(record, participant), (entity, kind(actor_kind))]);
         let mut choice = granted.clone();
-        choice.insert("state", kind(Some(STATE_KIND)));
-        choice.insert("combat", kind(Some(COMBAT_KIND)));
-        choice.insert("definitions", Root::Unchecked);
+        choice.insert(state, kind(Some(STATE_KIND)));
+        choice.insert(combat, kind(Some(COMBAT_KIND)));
+        choice.insert(definitions, Root::Unchecked);
         let mut label = choice.clone();
-        label.insert("value", Root::Unchecked);
+        label.insert(value, Root::Unchecked);
         Self { granted, choice, label }
     }
 }
@@ -77,16 +114,16 @@ fn entity_kinds(record: &Json) -> Vec<(String, String)> {
 /// The participant kinds a surface's source shows, when it names them; `None` when it names
 /// none, so every participant's characters may see its controls.
 fn shown_participants(source: &Json, shown: &mut Option<Vec<String>>) {
-    match source {
-        Json::Object(map) => {
-            if map.get("kind").and_then(Json::as_str) == Some("participants") {
-                let kinds = map.get("kinds").and_then(Json::as_array).into_iter().flatten();
-                shown.get_or_insert_with(Vec::new).extend(kinds.filter_map(Json::as_str).map(str::to_owned));
-            }
-            map.values().for_each(|value| shown_participants(value, shown));
-        }
-        Json::Array(items) => items.iter().for_each(|item| shown_participants(item, shown)),
-        _ => {}
+    if let Some(items) = source.as_array() {
+        items.iter().for_each(|item| shown_participants(item, shown));
+        return;
+    }
+    if source.get("kind").and_then(Json::as_str) == Some("participants") {
+        let kinds = source.get("kinds").and_then(Json::as_array).into_iter().flatten();
+        shown.get_or_insert_with(Vec::new).extend(kinds.filter_map(Json::as_str).map(str::to_owned));
+    }
+    for value in source.as_object().into_iter().flat_map(|fields| fields.values()) {
+        shown_participants(value, shown);
     }
 }
 
@@ -106,7 +143,7 @@ pub(super) fn controls(
     for (surface_index, surface) in manifest.ui_surfaces.iter().enumerate() {
         let mut shown = None;
         if let Some(source) = &surface.source {
-            shown_participants(&Json::Object(source.clone()), &mut shown);
+            shown_participants(&Json::from(source.clone()), &mut shown);
         }
         // The entity kinds of the characters who can see this surface's controls.
         let mut viewers: Vec<&str> = artifacts
@@ -118,16 +155,17 @@ pub(super) fn controls(
         viewers.dedup();
         for (action_index, action) in surface.actions.iter().enumerate() {
             let path = format!("$.ui_surfaces[{surface_index}].actions[{action_index}]");
-            let intent = action.get("intent").and_then(Json::as_str);
+            let action: Declared = serde_json::from_value(Json::from(action.clone())).unwrap_or_default();
+            let intent = action.intent.as_deref();
             let tool = intent.and_then(|name| manifest.tools.iter().find(|tool| tool.name == name));
             let runtime_tool = intent.and_then(|name| runtime_tool(runtime, name));
-            let bound_kind = runtime_tool.and_then(|tool| actor_kind(action, tool));
+            let bound_kind = runtime_tool.and_then(|tool| actor_kind(&action, tool));
             let scopes: Vec<Scopes> = if viewers.is_empty() {
                 vec![Scopes::new(bound_kind.as_deref(), declarations.is_some())]
             } else {
                 viewers.iter().map(|kind| Scopes::new(Some(kind), declarations.is_some())).collect()
             };
-            let control = Control { id, action, path: &path, read, scopes: &scopes };
+            let control = Control { id, action: &action, path: &path, read, scopes: &scopes };
             found.extend(control.granted_when());
             if let Some(bound) = &bound_kind {
                 found.extend(control.actor_kind(bound, &viewers));
@@ -150,12 +188,10 @@ pub(super) fn controls(
 
 /// The kind of the entity a control's tool takes its character as: the kind of the entity
 /// parameter the panel binds to the selected character.
-fn actor_kind(action: &JsonMap, tool: &Data) -> Option<String> {
+fn actor_kind(action: &Declared, tool: &Data) -> Option<String> {
     let bound: Vec<&str> = action
-        .get("bindings")
-        .and_then(Json::as_object)
-        .into_iter()
-        .flatten()
+        .bindings
+        .iter()
         .filter(|(_, selection)| selection.as_str() == Some(ACTOR_SELECTION))
         .map(|(parameter, _)| parameter.as_str())
         .collect();
@@ -165,6 +201,10 @@ fn actor_kind(action: &JsonMap, tool: &Data) -> Option<String> {
         let entity = text(parameter.get_str("resolve")) == Some("entity");
         (entity && bound.contains(&name)).then(|| text(parameter.get_str("kind")).map(str::to_owned))?
     })
+}
+
+fn keys<V>(map: &BTreeMap<String, V>) -> Vec<&str> {
+    map.keys().map(String::as_str).collect()
 }
 
 fn text(value: Option<&Data>) -> Option<&str> {
@@ -177,7 +217,7 @@ fn text(value: Option<&Data>) -> Option<&str> {
 /// One control and where its findings go.
 struct Control<'a> {
     id: &'a str,
-    action: &'a JsonMap,
+    action: &'a Declared,
     path: &'a str,
     read: &'a Declarations,
     /// One scope for each entity kind of the characters who can see the control.
@@ -186,8 +226,7 @@ struct Control<'a> {
 
 impl Control<'_> {
     fn label(&self) -> String {
-        let name = self.action.get("id").and_then(Json::as_str).unwrap_or_default();
-        format!("control '{name}'")
+        format!("control '{}'", self.action.id)
     }
 
     fn finding(&self, code: &str, at: &str, message: String, guidance: &str) -> RulesetDiagnostic {
@@ -195,12 +234,12 @@ impl Control<'_> {
     }
 
     fn granted_when(&self) -> Vec<RulesetDiagnostic> {
-        let Some(granted) = self.action.get("granted_when") else {
+        let Some(granted) = &self.action.granted_when else {
             return vec![self.finding(
                 GRANTED_WHEN_MISSING,
                 self.path,
                 format!("{} doesn't say who has it, so every character is offered it", self.label()),
-                "Add granted_when: the condition on the character (actor, actor_state) under which it has this \
+                "Add granted_when: the condition on the character under which it has this \
                  control at all; write \"true\" when every character has it.",
             )];
         };
@@ -267,7 +306,7 @@ impl Control<'_> {
                 code,
                 at,
                 format!("{}: its {what} {text:?} doesn't parse", self.label()),
-                "Write it as an expression, such as actor_state.rank >= 2.",
+                "Write it as an expression that compares a value, such as a level with a number.",
             )];
         }
         let (fields, outside) = self.read.reads(text, at, scope);
@@ -301,17 +340,10 @@ impl Control<'_> {
 
     /// Every required input of the control's tool is filled, and each choice is well formed.
     fn inputs(&self, tool: &ToolDeclaration) -> Vec<RulesetDiagnostic> {
-        let keys = |field: &str| -> Vec<&str> {
-            self.action
-                .get(field)
-                .and_then(Json::as_object)
-                .into_iter()
-                .flatten()
-                .map(|(key, _)| key.as_str())
-                .collect()
-        };
-        let (params, bindings, choices) = (keys("params"), keys("bindings"), keys("choices"));
-        let properties = tool.input_schema.get("properties").and_then(Json::as_object);
+        let action = self.action;
+        let (params, bindings, choices) =
+            (keys(&action.params), keys(&action.bindings), keys(&action.choices));
+        let properties = tool.input_schema.get("properties");
         let required = tool.input_schema.get("required").and_then(Json::as_array).into_iter().flatten();
         let mut found: Vec<RulesetDiagnostic> = required
             .filter_map(Json::as_str)
@@ -336,8 +368,7 @@ impl Control<'_> {
                 )
             })
             .collect();
-        let Some(Json::Object(declared)) = self.action.get("choices") else { return found };
-        for (input, choice) in declared {
+        for (input, choice) in &action.choices {
             let at = format!("{}.choices.{input}", self.path);
             found.extend(self.choice(tool, input, choice, &at, properties, [&params, &bindings]));
         }
@@ -348,14 +379,14 @@ impl Control<'_> {
         &self,
         tool: &ToolDeclaration,
         input: &str,
-        choice: &Json,
+        choice: &Choice,
         at: &str,
-        properties: Option<&JsonMap>,
+        properties: Option<&Json>,
         filled: [&Vec<&str>; 2],
     ) -> Vec<RulesetDiagnostic> {
         let invalid = |message: String, guidance: &str| self.finding(CHOICE_INVALID, at, message, guidance);
         let label = self.label();
-        if !properties.is_some_and(|properties| properties.contains_key(input)) {
+        if !properties.is_some_and(|properties| properties.get(input).is_some()) {
             return vec![invalid(
                 format!(
                     "{label}: a choice is given for '{input}', which isn't an input of tool '{}'",
@@ -370,13 +401,12 @@ impl Control<'_> {
                 "Fill each input one way: remove it from params or bindings, or remove the choice.",
             )];
         }
-        let part = |key: &str| choice.get(key).and_then(Json::as_str);
-        let range = choice.get("range");
         let mut found = Vec::new();
-        match (part("from"), range) {
+        match (choice.from.as_deref(), &choice.range) {
             (Some(from), None) => {
-                found.extend(self.expression(from, &format!("{at}.from"), |s| &s.choice, CHOICE_INVALID, "choice's values"));
-                if let Some(label_text) = part("label") {
+                let values = format!("{at}.from");
+                found.extend(self.expression(from, &values, |s| &s.choice, CHOICE_INVALID, "choice's values"));
+                if let Some(label_text) = choice.label.as_deref() {
                     found.extend(self.expression(
                         label_text,
                         &format!("{at}.label"),
@@ -387,14 +417,13 @@ impl Control<'_> {
                 }
             }
             (None, Some(range)) => {
-                if part("label").is_some() {
+                if choice.label.is_some() {
                     found.push(invalid(
                         format!("{label}: the choice for '{input}' is a range, which has no label for its values"),
                         "Remove label: a range's values are numbers.",
                     ));
                 }
-                for limit in ["min", "max"] {
-                    let limit_text = range.get(limit).and_then(Json::as_str).unwrap_or_default();
+                for (limit, limit_text) in [("min", &range.min), ("max", &range.max)] {
                     found.extend(self.expression(
                         limit_text,
                         &format!("{at}.range.{limit}"),

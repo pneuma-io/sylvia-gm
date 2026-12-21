@@ -16,7 +16,7 @@
 
 pub mod locate;
 mod rules;
-mod rules_controls;
+pub mod rules_controls;
 pub mod state_draft;
 
 pub use rules::{input_schema, resolved_runtime_tools};
@@ -129,7 +129,7 @@ pub const RULES: &[Rule] = &[
     Rule { code: "control_granted_when_missing", requires: "every control says who has it (granted_when)" },
     Rule {
         code: "control_granted_when_invalid",
-        requires: "a control's granted_when parses and reads only the character (actor, actor_state)",
+        requires: "a control's granted_when parses and reads only the character",
     },
     Rule {
         code: "control_input_unfilled",
