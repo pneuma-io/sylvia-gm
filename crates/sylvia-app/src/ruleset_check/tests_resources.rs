@@ -1,0 +1,426 @@
+//! The resource rules, each against a small ruleset written for it with one mistake. The ruleset
+//! is made up for these tests: sailors on a watch, who spend stamina, loaded shots, nerve and
+//! charm uses.
+
+use super::*;
+use crate::package_materialization::materialize_package_archive;
+use crate::ruleset_source::compile_ruleset_source;
+use sylvia_domain::package_archive::admit_package_archive;
+
+const PACKAGE: &str = "example.tidewatch";
+
+/// The Tidewatch ruleset as Builder writes it, its resources and costs declared in full.
+const SOURCE: &str = "format: 1
+id: example.tidewatch
+version: 1.0.0
+label: Tidewatch
+publisher: Example author
+state_kinds:
+  sailor:
+    type: object
+    properties:
+      stamina: {type: integer}
+      max_stamina: {type: integer}
+      hands: {type: integer}
+      loaded_shots: {type: integer}
+      nerve: {type: integer}
+      charms:
+        type: object
+        additionalProperties: {type: integer}
+resources:
+  stamina:
+    label: Stamina
+    kind: sailor
+    field: stamina
+    refresh: {at: turn_start, to: actor_state.max_stamina}
+  shots:
+    label: Loaded shot
+    kind: sailor
+    field: loaded_shots
+    refresh: {at: turn_start, to: 0}
+    refill: {from: stamina, spend: 1, gives: actor_state.hands}
+  nerve:
+    label: Nerve
+    kind: sailor
+    field: nerve
+    granted_by: [take_shore_leave]
+  charm_use:
+    label: Charm use
+    kind: sailor
+    field: charms
+    keyed: true
+mechanic_families:
+  shoot:
+    parameters:
+    - {name: sailor, type: entity_id, source: choice, resolve: entity, kind: sailor}
+    pre_conditions: []
+    spends:
+    - {resource: shots, amount: 1, holder: sailor}
+    effects:
+    - log: {message: A shot is fired.}
+    narrative: {}
+  steady:
+    parameters:
+    - {name: sailor, type: entity_id, source: choice, resolve: entity, kind: sailor}
+    pre_conditions: []
+    spends:
+    - one_of:
+      - {resource: nerve, amount: 1, holder: sailor}
+      - {resource: stamina, amount: 2, holder: sailor}
+    effects:
+    - log: {message: The sailor braces.}
+    narrative: {}
+  charm:
+    parameters:
+    - {name: sailor, type: entity_id, source: choice, resolve: entity, kind: sailor}
+    - {name: charm, type: string, source: choice}
+    - {name: effort, type: integer, source: choice}
+    pre_conditions: []
+    spends:
+    - {resource: charm_use, amount: 1, holder: sailor, key: charm}
+    - {resource: nerve, amount: effort, holder: sailor}
+    effects:
+    - log: {message: A charm is invoked.}
+    narrative: {}
+  rest:
+    parameters:
+    - {name: sailor, type: entity_id, source: choice, resolve: entity, kind: sailor}
+    pre_conditions: []
+    effects:
+    - set: {field: sailor.nerve, value: '3'}
+    - set: {field: sailor.max_stamina, value: '6'}
+    - set: {field: sailor.hands, value: '2'}
+    narrative: {}
+public_actions:
+- name: fire_shot
+  family: shoot
+  description: Fire a shot.
+  configure: {}
+  capability: example.tidewatch.watch
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+- name: brace
+  family: steady
+  description: Brace against the swell.
+  configure: {}
+  capability: example.tidewatch.watch
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+- name: invoke_charm
+  family: charm
+  description: Invoke a charm.
+  configure: {}
+  capability: example.tidewatch.watch
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+- name: take_shore_leave
+  family: rest
+  description: Take shore leave.
+  configure: {}
+  capability: example.tidewatch.watch
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+private_mechanics: []
+definitions: {}
+participant_artifacts: []
+operating_guide: null
+";
+
+/// The rules these tests are about.
+const RESOURCE_RULES: [&str; 6] = [
+    "resource_invalid",
+    "spends_resource_unknown",
+    "spends_invalid",
+    "resource_written_outside_spends",
+    "control_cost_hint",
+    "state_field_undeclared",
+];
+
+/// Tidewatch's findings after `edit` changes its source text, every rule's (but the action
+/// guarantees, which it doesn't declare).
+fn all_findings_after(edit: impl FnOnce(&str) -> String) -> Vec<RulesetDiagnostic> {
+    let source = edit(SOURCE);
+    let compiled = compile_ruleset_source(source.as_bytes()).expect("Tidewatch compiles");
+    let archive = materialize_package_archive(&[compiled.draft]).expect("Tidewatch archives");
+    let admitted = admit_package_archive(&archive.archive).expect("the archive admits");
+    let mut found = check_package(&admitted);
+    let compiled = compile_ruleset_source(source.as_bytes()).expect("Tidewatch compiles");
+    let record = serde_json::to_string_pretty(&compiled.draft.record).expect("a record");
+    locate_record_lines(&mut found, PACKAGE, &record);
+    found.into_iter().filter(|finding| finding.code != "action_guarantees_missing").collect()
+}
+
+/// Tidewatch's resource findings with `invoke_charm` paying nerve by `path_cost`, an input the
+/// record declares the engine measures (an integer, or a number when `measured` says so).
+fn findings_with_a_measured_cost(measured: &str) -> Vec<RulesetDiagnostic> {
+    let source = SOURCE.replacen("amount: effort", "amount: path_cost", 1);
+    let mut compiled = compile_ruleset_source(source.as_bytes()).expect("Tidewatch compiles");
+    let tools = compiled.draft.record.get_mut("tools").and_then(|tools| tools.as_array_mut()).expect("tools");
+    let charm = tools.iter_mut().find(|tool| tool["name"] == "invoke_charm").expect("invoke_charm");
+    charm["input_schema"]["properties"]["path_cost"] = serde_json::json!({
+        "type": measured,
+        "x-sylvia-gm-fact": {"fact": "distance", "from": "sailor", "to": "sailor"},
+    });
+    let archive = materialize_package_archive(&[compiled.draft]).expect("Tidewatch archives");
+    let admitted = admit_package_archive(&archive.archive).expect("the archive admits");
+    let found = check_package(&admitted);
+    found.into_iter().filter(|finding| RESOURCE_RULES.contains(&finding.code.as_str())).collect()
+}
+
+/// [`all_findings_after`], of the resource rules only.
+fn findings_after(edit: impl FnOnce(&str) -> String) -> Vec<RulesetDiagnostic> {
+    let found = all_findings_after(edit);
+    found.into_iter().filter(|finding| RESOURCE_RULES.contains(&finding.code.as_str())).collect()
+}
+
+fn replaced<'a>(find: &'a str, replace: &'a str) -> impl FnOnce(&str) -> String + 'a {
+    move |text: &str| {
+        assert!(text.contains(find), "Tidewatch holds {find:?}");
+        text.replacen(find, replace, 1)
+    }
+}
+
+/// The one finding, of rule `code`, with a file, a line and guidance.
+fn only(findings: &[RulesetDiagnostic], code: &str) -> RulesetDiagnostic {
+    assert_eq!(findings.len(), 1, "one finding in {findings:#?}");
+    let finding = findings[0].clone();
+    assert_eq!(finding.code, code, "{finding:#?}");
+    assert!(finding.file.is_some(), "{finding:?} names its file");
+    assert!(finding.line.is_some(), "{finding:?} names its line");
+    assert!(
+        finding.guidance.as_deref().is_some_and(|text| !text.is_empty()),
+        "{finding:?} says what to change"
+    );
+    assert_eq!(finding.package_id.as_deref(), Some(PACKAGE), "{finding:?}");
+    finding
+}
+
+#[test]
+fn a_ruleset_whose_costs_are_declared_in_full_has_no_findings() {
+    assert_eq!(all_findings_after(str::to_owned), Vec::new());
+}
+
+#[test]
+fn a_resource_of_an_undeclared_kind_is_found() {
+    let found = findings_after(replaced(
+        "    label: Nerve\n    kind: sailor\n",
+        "    label: Nerve\n    kind: gull\n",
+    ));
+    let finding = only(&found, "resource_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.nerve.kind"));
+    assert!(finding.message.contains("'gull'"), "{finding:?}");
+}
+
+#[test]
+fn a_resource_held_by_a_whole_side_is_found_as_not_yet_declarable() {
+    let found = findings_after(replaced(
+        "    label: Nerve\n    kind: sailor\n",
+        "    label: Nerve\n    kind: state\n",
+    ));
+    let finding = only(&found, "resource_invalid");
+    assert!(finding.message.contains("party or side"), "{finding:?}");
+}
+
+#[test]
+fn a_resource_whose_field_isnt_an_integer_is_found() {
+    let found = findings_after(replaced("      nerve: {type: integer}\n", "      nerve: {type: string}\n"));
+    let finding = only(&found, "resource_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.nerve.field"));
+    assert!(finding.message.contains("an integer"), "{finding:?}");
+}
+
+#[test]
+fn a_keyed_resource_whose_field_isnt_a_map_of_integers_is_found() {
+    let found = findings_after(replaced(
+        "        additionalProperties: {type: integer}\n",
+        "        additionalProperties: {type: string}\n",
+    ));
+    let finding = only(&found, "resource_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.charm_use.field"));
+    assert!(finding.message.contains("a map of integers"), "{finding:?}");
+}
+
+#[test]
+fn a_refresh_at_another_time_is_found_as_not_yet_declarable() {
+    let found =
+        findings_after(replaced("refresh: {at: turn_start, to: 0}", "refresh: {at: round_start, to: 0}"));
+    let finding = only(&found, "resource_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.shots.refresh.at"));
+}
+
+#[test]
+fn a_refresh_reading_past_the_holder_is_found() {
+    let found = findings_after(replaced(".max_stamina}", ".max_stamina + combat.round}"));
+    let finding = only(&found, "resource_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.stamina.refresh.to"));
+    assert!(finding.message.contains("'combat'"), "{finding:?}");
+}
+
+#[test]
+fn a_refill_count_reading_a_field_the_kind_lacks_is_found() {
+    let found = findings_after(replaced(".hands}", ".arms}"));
+    let finding = only(&found, "state_field_undeclared");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.shots.refill.gives"));
+}
+
+#[test]
+fn a_refill_that_chains_is_found() {
+    let found = findings_after(replaced(
+        ".max_stamina}\n",
+        ".max_stamina}\n    refill: {from: nerve, spend: 1, gives: 1}\n",
+    ));
+    let finding = only(&found, "resource_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.shots.refill.from"));
+    assert!(finding.message.contains("chains"), "{finding:?}");
+}
+
+#[test]
+fn a_tool_giving_a_resource_back_without_writing_it_is_found() {
+    let found = findings_after(replaced(
+        "    granted_by: [take_shore_leave]\n",
+        "    granted_by: [take_shore_leave, brace]\n",
+    ));
+    let finding = only(&found, "resource_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.nerve.granted_by[1]"));
+}
+
+#[test]
+fn a_spend_of_an_undeclared_resource_is_found() {
+    let found = findings_after(replaced("{resource: shots, amount: 1", "{resource: powder, amount: 1"));
+    let finding = only(&found, "spends_resource_unknown");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.fire_shot.spends[0].resource"));
+}
+
+#[test]
+fn a_spend_whose_holder_isnt_an_input_of_the_resources_kind_is_found() {
+    let found = findings_after(replaced(
+        "{resource: shots, amount: 1, holder: sailor}",
+        "{resource: shots, amount: 1, holder: gunner}",
+    ));
+    let finding = only(&found, "spends_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.fire_shot.spends[0].holder"));
+    let found = findings_after(replaced(
+        "    - {name: sailor, type: entity_id, source: choice, resolve: entity, kind: sailor}\n    pre_conditions: []\n    spends:\n    - one_of:",
+        "    - {name: sailor, type: entity_id, source: choice, resolve: entity}\n    pre_conditions: []\n    spends:\n    - one_of:",
+    ));
+    let holders: Vec<_> = found.iter().filter_map(|finding| finding.path.as_deref()).collect();
+    assert_eq!(
+        holders,
+        ["$.tools.brace.spends[0].one_of[0].holder", "$.tools.brace.spends[0].one_of[1].holder"]
+    );
+}
+
+#[test]
+fn a_spend_whose_amount_is_no_integer_input_is_found() {
+    let found = findings_after(replaced("amount: effort", "amount: zeal"));
+    let finding = only(&found, "spends_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.spends[1].amount"));
+    let found = findings_after(replaced("{name: effort, type: integer", "{name: effort, type: string"));
+    only(&found, "spends_invalid");
+}
+
+#[test]
+fn a_spend_may_cost_an_integer_the_engine_measures() {
+    assert_eq!(findings_with_a_measured_cost("integer"), Vec::new());
+    let found = findings_with_a_measured_cost("number");
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_eq!(found[0].path.as_deref(), Some("$.tools.invoke_charm.spends[1].amount"));
+}
+
+#[test]
+fn a_keyed_spend_without_its_key_and_an_unkeyed_one_with_a_key_are_found() {
+    let found = findings_after(replaced(", holder: sailor, key: charm}", ", holder: sailor}"));
+    let finding = only(&found, "spends_invalid");
+    assert!(finding.message.contains("keyed"), "{finding:?}");
+    let found = findings_after(replaced(
+        "{resource: nerve, amount: effort, holder: sailor}",
+        "{resource: nerve, amount: effort, holder: sailor, key: charm}",
+    ));
+    let finding = only(&found, "spends_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.spends[1].key"));
+}
+
+#[test]
+fn a_tool_writing_a_resources_field_outside_its_cost_is_found() {
+    let found = findings_after(replaced(
+        "    - log: {message: The sailor braces.}\n",
+        "    - log: {message: The sailor braces.}\n    - set: {field: sailor.stamina, value: '0'}\n",
+    ));
+    let finding = only(&found, "resource_written_outside_spends");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.brace.effects[1].set.field"));
+    assert!(finding.message.contains("'stamina'"), "{finding:?}");
+}
+
+#[test]
+fn a_control_stating_its_own_cost_in_a_package_with_resources_is_found() {
+    let surface = "ui_surfaces:
+- id: watch
+  capability: example.tidewatch.watch
+  renderer: unit_list
+  source:
+    kind: literal
+    value: {}
+  actions:
+  - id: fire
+    label: Fire
+    intent: fire_shot
+    params: {}
+    bindings:
+      sailor: actor
+    granted_when: 'true'
+    cost:
+      resource: shots
+operating_guide: null
+";
+    let found = findings_after(replaced("operating_guide: null\n", surface));
+    let finding = only(&found, "control_cost_hint");
+    assert_eq!(finding.file.as_deref(), Some(PACKAGE_RECORD_PATH));
+    assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].cost"));
+}
+
+#[test]
+fn a_package_without_resources_spends_through_its_own_tools() {
+    let without = |text: &str| {
+        let start = text.find("resources:\n").expect("resources");
+        let end = text.find("mechanic_families:\n").expect("families");
+        let text = format!("{}{}", &text[..start], &text[end..]);
+        let mut kept = Vec::new();
+        let mut spends = false;
+        for line in text.lines() {
+            if line == "    spends:" {
+                spends = true;
+            } else if spends && line.starts_with("    - ") || spends && line.starts_with("      ") {
+            } else {
+                spends = false;
+                kept.push(line);
+            }
+        }
+        let text = kept.join("\n") + "\n";
+        text.replacen(
+            "    - log: {message: The sailor braces.}\n",
+            "    - log: {message: The sailor braces.}\n    - set: {field: sailor.stamina, value: sailor.stamina - 2}\n",
+            1,
+        )
+    };
+    assert_eq!(findings_after(without), Vec::new());
+}

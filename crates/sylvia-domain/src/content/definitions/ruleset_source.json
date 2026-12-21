@@ -211,6 +211,18 @@
      "type": "object"
     }
    },
+   "resources": {
+    "type": "object",
+    "maxProperties": 64,
+    "description": "The counted resources the tools spend (docs/reference/content-formats.md). The Ruleset check validates them against state_kinds.",
+    "propertyNames": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "additionalProperties": {
+     "$ref": "#/$defs/resource"
+    }
+   },
    "tests": {
     "$ref": "urn:sylvia-gm:content:ruleset-tests:1"
    }
@@ -1744,6 +1756,16 @@
        }
       ]
      },
+     "spends": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/spends"
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     },
      "effects": {
       "anyOf": [
        {
@@ -2407,6 +2429,212 @@
        }
       }
      }
+    }
+   },
+   "resource": {
+    "type": "object",
+    "description": "A counted resource a tool spends: the field of a state kind that holds the count. The engine spends it, refreshes it and states its cost; a tool writes the field only through spends, granted_by or the refresh. The Ruleset check validates its contents.",
+    "required": [
+     "label",
+     "kind",
+     "field"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "The resource's name in the player's words."
+     },
+     "kind": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "The state kind (state_kinds) of the entity that holds the resource."
+     },
+     "field": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+      "description": "The kind's field that holds the count: an integer, or a map of integers when keyed."
+     },
+     "keyed": {
+      "type": "boolean",
+      "description": "One count per key (a map of integers); a spend names the tool input that picks the key."
+     },
+     "refresh": {
+      "type": "object",
+      "required": [
+       "at",
+       "to"
+      ],
+      "additionalProperties": false,
+      "description": "When the engine sets the count, and to what.",
+      "properties": {
+       "at": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "description": "When: turn_start, the holder's own turn start."
+       },
+       "to": {
+        "description": "The count: a number, or an expression over actor_state (the holder's entity).",
+        "anyOf": [
+         {
+          "type": "integer",
+          "minimum": 0
+         },
+         {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+         }
+        ]
+       }
+      }
+     },
+     "refill": {
+      "type": "object",
+      "required": [
+       "from",
+       "spend",
+       "gives"
+      ],
+      "additionalProperties": false,
+      "description": "Paying with none left first converts another resource of the same holder.",
+      "properties": {
+       "from": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "description": "The resource converted."
+       },
+       "spend": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "How much of it one refill takes."
+       },
+       "gives": {
+        "description": "How many one refill gives: a number, or an expression over actor_state.",
+        "anyOf": [
+         {
+          "type": "integer",
+          "minimum": 0
+         },
+         {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+         }
+        ]
+       }
+      }
+     },
+     "granted_by": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "description": "The tools that may give the resource back (a rest, a feature): each must write the field."
+     }
+    }
+   },
+   "resource_payment": {
+    "type": "object",
+    "required": [
+     "resource",
+     "amount",
+     "holder"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "resource": {
+      "description": "The resource paid.",
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     },
+     "amount": {
+      "description": "How much: a positive number, or the name of an integer input of the tool or an integer measured fact it declares.",
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     },
+     "holder": {
+      "description": "The tool input that holds the resource; its kind is the resource's.",
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     },
+     "key": {
+      "description": "For a keyed resource: the tool input that picks the count.",
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     }
+    }
+   },
+   "spends": {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 8,
+    "description": "What the tool costs. The engine checks it after the preconditions, spends it before the effects and undoes it if the tool is refused.",
+    "items": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/resource_payment"
+      },
+      {
+       "type": "object",
+       "required": [
+        "one_of"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "one_of": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 8,
+         "items": {
+          "$ref": "#/$defs/resource_payment"
+         },
+         "description": "Alternatives in the author's order: the first the holder can pay pays. The player doesn't choose."
+        }
+       }
+      },
+      {
+       "$ref": "#/$defs/template"
+      }
+     ]
     }
    }
   }

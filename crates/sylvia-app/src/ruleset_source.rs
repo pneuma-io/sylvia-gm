@@ -872,6 +872,9 @@ fn compile_operation(
         ("effects".into(), expanded.item("effects")),
         ("narrative".into(), expanded.item("narrative")),
     ]);
+    if let Some(spends) = expanded.get("spends") {
+        runtime_tool.set("spends", spends);
+    }
     if let Some(metadata) = expanded.get("metadata") {
         runtime_tool.set("metadata", metadata);
     }
@@ -972,6 +975,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         "model_decision_boundary",
         "procedures",
         "state_kinds",
+        "resources",
     ];
     require_fields(&source, &SOURCE_KEYS, &optional, "$", package)?;
     if !matches!(source.get("format"), Some(Py::Int(1))) {
@@ -1011,7 +1015,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         require_fields(
             &family,
             &["parameters", "pre_conditions", "effects", "narrative"],
-            &["metadata"],
+            &["metadata", "spends"],
             &family_path,
             Some(package),
         )?;
@@ -1151,6 +1155,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     }
     if let Some(kinds) = source.get("state_kinds") {
         runtime.set("state_kinds", kinds);
+    }
+    if let Some(resources) = source.get("resources") {
+        runtime.set("resources", resources);
     }
     let mut support_records = state.support_records.clone();
     support_records.sort_by_key(|record| record.item("id").as_str().unwrap_or_default().to_owned());
