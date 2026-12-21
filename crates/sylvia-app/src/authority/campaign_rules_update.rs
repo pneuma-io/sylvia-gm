@@ -2132,6 +2132,25 @@ mod tests {
         report.0.iter().map(|conflict| conflict["path"].as_str().unwrap().to_owned()).collect()
     }
 
+    /// Declaring state kinds is no change a saved campaign has to take: a bundled runtime with its
+    /// `state_kinds` and every `kind` reports nothing removed from the same runtime without them.
+    #[test]
+    fn declaring_state_kinds_is_nothing_a_rules_update_reviews() {
+        let rulesets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rulesets");
+        let mut declared = 0;
+        for folder in std::fs::read_dir(&rulesets).expect("the rulesets folder").flatten() {
+            let Ok(bytes) = std::fs::read(folder.path().join("runtime/ruleset.yaml")) else { continue };
+            let runtime = crate::package_runtime::load_bounded_runtime_yaml(&bytes)
+                .unwrap_or_else(|_| panic!("a bundled runtime"));
+            let plain = sylvia_engine::ruleset::state_kinds::without_state_declarations(&runtime);
+            declared += usize::from(plain != runtime);
+            let mut report = Conflicts(Vec::new());
+            runtime_removals(plain, &runtime, "pkg.runtime", &BTreeSet::new(), &mut report).unwrap();
+            assert!(report.0.is_empty(), "{:?}", report.0);
+        }
+        assert!(declared > 0, "a bundled runtime declares its state");
+    }
+
     /// A tool's result card may become an activity label, or lose its details: how later results
     /// are shown is not saved with a campaign. Removing a tool, or any other metadata, still is.
     #[test]
