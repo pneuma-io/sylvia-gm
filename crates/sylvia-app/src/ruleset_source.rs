@@ -549,7 +549,7 @@ fn substitute(value: &Py, configuration: &[(String, Py)]) -> DomainResult<Py> {
 
 /// The runtime declaration and, for a model-supplied input, its JSON Schema.
 fn runtime_parameter(raw: &Py, path: &str, package_id: &str) -> DomainResult<(Py, Option<Py>)> {
-    const ALLOWED: [&str; 15] = [
+    const ALLOWED: [&str; 16] = [
         "name",
         "type",
         "source",
@@ -565,6 +565,7 @@ fn runtime_parameter(raw: &Py, path: &str, package_id: &str) -> DomainResult<(Py
         "resolve",
         "from_state",
         "default",
+        "kind",
     ];
     let parameter = mapping(raw, path, Some(package_id))?;
     if parameter.keys().iter().any(|key| !ALLOWED.contains(&key.as_str())) {
@@ -970,6 +971,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         "state_schemas",
         "model_decision_boundary",
         "procedures",
+        "state_kinds",
     ];
     require_fields(&source, &SOURCE_KEYS, &optional, "$", package)?;
     if !matches!(source.get("format"), Some(Py::Int(1))) {
@@ -1146,6 +1148,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     ]);
     if let Some(boundary) = source.get("model_decision_boundary") {
         runtime.set("model_decision_boundary", boundary);
+    }
+    if let Some(kinds) = source.get("state_kinds") {
+        runtime.set("state_kinds", kinds);
     }
     let mut support_records = state.support_records.clone();
     support_records.sort_by_key(|record| record.item("id").as_str().unwrap_or_default().to_owned());

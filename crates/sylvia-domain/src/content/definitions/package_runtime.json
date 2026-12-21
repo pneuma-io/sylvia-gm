@@ -722,6 +722,10 @@
             "type": "string"
            },
            "default": {},
+           "kind": {
+            "type": "string",
+            "minLength": 1
+           },
            "resolve": {
             "enum": [
              "entity",
@@ -933,6 +937,10 @@
        "type": "string"
       },
       "default": {},
+      "kind": {
+       "type": "string",
+       "minLength": 1
+      },
       "resolve": {
        "enum": [
         "entity",
@@ -1040,6 +1048,12 @@
       "additionalProperties": true
      }
     ]
+   },
+   "state_kinds": {
+    "type": "object",
+    "additionalProperties": {
+     "type": "object"
+    }
    },
    "definition_row_schemas": {
     "type": "object",
