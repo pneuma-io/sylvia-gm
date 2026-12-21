@@ -49,6 +49,11 @@ resources:
     kind: sailor
     field: charms
     keyed: true
+action_guarantees:
+  format: 1
+  boundaries:
+    turn_start:
+    - {tool: stand_watch, holder: sailor}
 mechanic_families:
   shoot:
     parameters:
@@ -81,6 +86,13 @@ mechanic_families:
     - {resource: nerve, amount: effort, holder: sailor}
     effects:
     - log: {message: A charm is invoked.}
+    narrative: {}
+  watch:
+    parameters:
+    - {name: sailor, type: entity_id, source: choice, resolve: entity, kind: sailor}
+    pre_conditions: []
+    effects:
+    - log: {message: A watch begins.}
     narrative: {}
   rest:
     parameters:
@@ -128,6 +140,18 @@ public_actions:
   gameplay_resolution: engine_family
   deterministic_part: null
   gm_part: null
+- name: stand_watch
+  family: watch
+  description: Begin a sailor's watch.
+  configure: {}
+  capability: example.tidewatch.watch
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
 - name: take_shore_leave
   family: rest
   description: Take shore leave.
@@ -147,17 +171,20 @@ operating_guide: null
 ";
 
 /// The rules these tests are about.
-const RESOURCE_RULES: [&str; 6] = [
+const RESOURCE_RULES: [&str; 10] = [
     "resource_invalid",
     "spends_resource_unknown",
     "spends_invalid",
     "resource_written_outside_spends",
     "control_cost_hint",
     "state_field_undeclared",
+    "spends_tool_called",
+    "resource_turn_start_missing",
+    "turn_start_holder_invalid",
+    "resource_field_shared",
 ];
 
-/// Tidewatch's findings after `edit` changes its source text, every rule's (but the action
-/// guarantees, which it doesn't declare).
+/// Tidewatch's findings after `edit` changes its source text, every rule's.
 fn all_findings_after(edit: impl FnOnce(&str) -> String) -> Vec<RulesetDiagnostic> {
     let source = edit(SOURCE);
     let compiled = compile_ruleset_source(source.as_bytes()).expect("Tidewatch compiles");
@@ -167,7 +194,7 @@ fn all_findings_after(edit: impl FnOnce(&str) -> String) -> Vec<RulesetDiagnosti
     let compiled = compile_ruleset_source(source.as_bytes()).expect("Tidewatch compiles");
     let record = serde_json::to_string_pretty(&compiled.draft.record).expect("a record");
     locate_record_lines(&mut found, PACKAGE, &record);
-    found.into_iter().filter(|finding| finding.code != "action_guarantees_missing").collect()
+    found
 }
 
 /// Tidewatch's resource findings with `invoke_charm` paying nerve by `path_cost`, an input the
@@ -423,4 +450,66 @@ fn a_package_without_resources_spends_through_its_own_tools() {
         )
     };
     assert_eq!(findings_after(without), Vec::new());
+}
+
+#[test]
+fn a_tool_with_a_cost_called_by_another_tool_is_found() {
+    let found = findings_after(replaced(
+        "    - log: {message: A watch begins.}\n",
+        "    - log: {message: A watch begins.}\n    - call: fire_shot\n      params: {sailor: '{_sailor_id}'}\n",
+    ));
+    let finding = only(&found, "spends_tool_called");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.stand_watch"));
+    assert!(finding.message.contains("'fire_shot'"), "{finding:?}");
+}
+
+#[test]
+fn a_deferred_call_of_a_tool_with_a_cost_is_not_found() {
+    let found = findings_after(replaced(
+        "    - log: {message: A watch begins.}\n",
+        "    - log: {message: A watch begins.}\n    - defer: {call: fire_shot, params: {sailor: '{_sailor_id}'}}\n",
+    ));
+    assert_eq!(found, Vec::new());
+}
+
+#[test]
+fn a_refresh_at_turn_start_without_a_declared_turn_start_is_found() {
+    let found = findings_after(replaced(
+        "    turn_start:\n    - {tool: stand_watch, holder: sailor}\n",
+        "    turn_end: [stand_watch]\n",
+    ));
+    assert_eq!(found.len(), 2, "stamina and shots refresh at turn start: {found:#?}");
+    assert!(found.iter().all(|finding| finding.code == "resource_turn_start_missing"), "{found:#?}");
+    let finding = only(&found[..1], "resource_turn_start_missing");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.shots.refresh"));
+}
+
+#[test]
+fn a_turn_start_whose_holder_has_no_declared_kind_is_found() {
+    let found = findings_after(replaced(
+        "    - {name: sailor, type: entity_id, source: choice, resolve: entity, kind: sailor}\n    pre_conditions: []\n    effects:\n    - log: {message: A watch begins.}",
+        "    - {name: sailor, type: entity_id, source: choice, resolve: entity}\n    pre_conditions: []\n    effects:\n    - log: {message: A watch begins.}",
+    ));
+    let finding = only(&found, "turn_start_holder_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.action_guarantees.boundaries.turn_start[0].holder"));
+}
+
+#[test]
+fn a_per_turn_field_another_kind_holds_for_itself_is_found() {
+    let found = findings_after(replaced(
+        "state_kinds:\n",
+        "state_kinds:\n  gull:\n    type: object\n    properties:\n      stamina: {type: integer}\n",
+    ));
+    let finding = only(&found, "resource_field_shared");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.stamina.field"));
+    assert!(finding.message.contains("'gull'"), "{finding:?}");
+}
+
+#[test]
+fn a_tool_may_read_whether_turns_are_running() {
+    let found = all_findings_after(replaced(
+        "    pre_conditions: []\n    effects:\n    - log: {message: A watch begins.}",
+        "    pre_conditions:\n    - {condition: combat.turns_running != true, error: A watch is already being stood., reason: A watch is already being stood.}\n    effects:\n    - log: {message: A watch begins.}",
+    ));
+    assert_eq!(found, Vec::new());
 }

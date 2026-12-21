@@ -164,6 +164,19 @@ pub const RULES: &[Rule] = &[
         requires: "a tool writes a resource's field only as one of the tools the resource names in granted_by",
     },
     Rule { code: "control_cost_hint", requires: "a package that declares resources states no control's cost by hand" },
+    Rule {
+        code: "spends_tool_called",
+        requires: "a tool with a cost is run only by a player, the GM or a queued step: no tool or procedure calls it",
+    },
+    Rule {
+        code: "resource_turn_start_missing",
+        requires: "a runtime with a resource refreshed at turn start declares the tools that begin a turn",
+    },
+    Rule { code: "turn_start_holder_invalid", requires: "a turn start names an input of a declared entity kind" },
+    Rule {
+        code: "resource_field_shared",
+        requires: "a resource refreshed at turn start holds a field no other kind uses for something else",
+    },
 ];
 
 /// Every finding for every package in `admitted`, rule by rule in [`RULES`] order, then in the

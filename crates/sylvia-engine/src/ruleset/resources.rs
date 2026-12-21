@@ -130,7 +130,12 @@ pub fn declared(raw: &Data) -> Option<BTreeMap<String, Resource>> {
 
 /// A tool's cost, or `None` when it declares none.
 pub fn spends(tool: &Data) -> Option<Vec<Spend>> {
-    serde_json::from_value(tool.get_str(SPENDS)?.to_loaded().to_json().ok()?).ok()
+    spends_of(tool.get_str(SPENDS)?)
+}
+
+/// A `spends` list's entries, or `None` when it isn't one.
+pub fn spends_of(spends: &Data) -> Option<Vec<Spend>> {
+    serde_json::from_value(spends.to_loaded().to_json().ok()?).ok()
 }
 
 /// Each resource's kind and field path: the fields the engine writes (spending, refilling and
