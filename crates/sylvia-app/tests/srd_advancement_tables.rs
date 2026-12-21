@@ -4,8 +4,9 @@
 //!
 //! - one row per class level, 1 to 20, with the subclass at class level 3 and the feat levels of
 //!   SRD 5.2.1 (4, 8, 12, 16 and 19, plus Fighter 6 and 14 and Rogue 10): a two-point Ability
-//!   Score Improvement budget, one point with the level 19 Epic Boon, and Barbarian 20's Primal
-//!   Champion (Strength and Constitution, 4 each);
+//!   Score Improvement budget, at level 19 too (Epic Boon gives an Epic Boon "or another feat of
+//!   your choice", so the Ability Score Improvement feat), and Barbarian 20's Primal Champion
+//!   (Strength and Constitution, 4 each);
 //! - the Fighting Style levels match `srd_fighting_style_grants`;
 //! - every class has a hit die and a multiclass requirement;
 //! - each class spell list holds exactly that class's spells from `spell_casting`, at their levels.
@@ -52,7 +53,6 @@ fn the_advancement_tables_agree_with_the_level_up_rules() {
             let slot = if feat { format!("{class}_feat_{level}") } else { String::new() };
             assert_eq!(row["feat_slot"], slot.as_str(), "{class} {level} feat slot");
             let budget = match (class.as_str(), level) {
-                (_, 19) => 1,
                 ("barbarian", 20) => 8,
                 _ if feat => 2,
                 _ => 0,
