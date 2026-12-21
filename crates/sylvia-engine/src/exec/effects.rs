@@ -2,7 +2,7 @@
 //! branches, logs, narration, the public result, entities, participants, nested calls and
 //! spatial effects.
 
-use super::context::{Combat, ExecutionContext, NestedMode};
+use super::context::{Combat, ExecutionContext, ExpressionFailure, NestedMode};
 use super::error::{float_to_int, ExecError};
 use super::handlers;
 use super::template::{resolve_params, resolve_template};
@@ -153,14 +153,15 @@ pub(crate) fn execute_effect(
         E::PlayEffect => handle_play_effect(&body, ctx),
         E::Aoe => super::aoe::handle_aoe(&body, effect_map, ctx, host),
     };
-    result.map_err(|error| error.in_effect(name))
+    result.and_then(|()| ctx.take_unfilled_placeholders()).map_err(|error| error.in_effect(name))
 }
 
 // ── Value resolution ──────────────────────────────────────────────────────────────────────
 
-/// Mappings and lists recursively, `"true"`/`"false"`/`"null"`, other text evaluated (a
-/// failed evaluation is the literal text; `None` stays `None` only for a declared name or a
-/// scoped path), and typed YAML literals as they are.
+/// Mappings and lists recursively, `"true"`/`"false"`/`"null"`, other text evaluated, and typed
+/// YAML literals as they are. Text that doesn't parse, or whose value is `None` without its
+/// first name being a parameter, a variable, an entity or a scoped path, is a failure: the text
+/// itself under [`ExpressionFailure::KeepText`], an error under [`ExpressionFailure::Refuse`].
 pub fn resolve_value(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, ExecError> {
     match expr {
         Value::Dict(map) => {
@@ -180,7 +181,12 @@ pub fn resolve_value(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, 
                 "null" => return Ok(Value::None),
                 _ => {}
             }
+            let refuse = ctx.expression_failure == ExpressionFailure::Refuse;
             match ctx.with_eval(|eval| crate::expr::evaluate_expression(text, eval)) {
+                Err(EvalError::Expression(error)) if refuse => Err(ExecError::ruleset_expression(format!(
+                    "{text:?} doesn't parse as an expression ({})",
+                    error.message
+                ))),
                 Err(EvalError::Expression(_)) => Ok(expr.clone()),
                 Err(error) => Err(error.into()),
                 Ok(Value::None) => {
@@ -199,7 +205,16 @@ pub fn resolve_value(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, 
                             || ctx.entities.contains_key(&root));
                     let scoped = matches!(root.as_str(), "state" | "combat" | "ruleset" | "definitions")
                         && (text.contains('.') || text.contains('['));
-                    Ok(if declared || scoped { Value::None } else { expr.clone() })
+                    if declared || scoped {
+                        Ok(Value::None)
+                    } else if refuse {
+                        Err(ExecError::ruleset_expression(format!(
+                            "{text:?} names nothing this call has: '{root}' is no parameter, variable or entity \
+                             (literal text is a quoted string)"
+                        )))
+                    } else {
+                        Ok(expr.clone())
+                    }
                 }
                 Ok(value) => Ok(value),
             }

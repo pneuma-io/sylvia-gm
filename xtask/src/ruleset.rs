@@ -7,6 +7,9 @@
 //! `package-record.json` (or `*-package-record.json`) has the package's id, and that record.
 //! `--counts` prints only each package's count per rule. The command fails when there is any
 //! finding.
+//!
+//! The bundled rulesets' counts per rule are held in `xtask/ratchet.txt` as the `ruleset-check`
+//! measure of `cargo xtask ratchet` ([`bundled_counts`], [`bundled_findings`]).
 
 use crate::util::{error, Result};
 use std::collections::BTreeMap;
@@ -88,6 +91,40 @@ fn run(root: &Path, packages: &[&String], counts_only: bool) -> Result<usize> {
         }
     }
     Ok(total)
+}
+
+/// Every bundled package's count per rule, keyed `<package>:<rule>`, only those above zero.
+pub(crate) fn bundled_counts(root: &Path) -> Result<BTreeMap<String, usize>> {
+    let mut counts = BTreeMap::new();
+    for Checked { findings, .. } in bundled(root)? {
+        let mut by_package: BTreeMap<String, Vec<RulesetDiagnostic>> = BTreeMap::new();
+        for finding in findings {
+            by_package.entry(package_of(&finding)).or_default().push(finding);
+        }
+        for (package, found) in by_package {
+            for (rule, count) in counts_by_rule(&found).into_iter().filter(|(_, count)| *count > 0) {
+                counts.insert(format!("{package}:{rule}"), count);
+            }
+        }
+    }
+    Ok(counts)
+}
+
+/// The bundled findings of one `<package>:<rule>`, each as [`describe`] writes it.
+pub(crate) fn bundled_findings(root: &Path, key: &str) -> Result<Vec<String>> {
+    let mut found = Vec::new();
+    for Checked { findings, .. } in bundled(root)? {
+        for finding in findings {
+            if format!("{}:{}", package_of(&finding), finding.code) == key {
+                found.push(describe(&finding));
+            }
+        }
+    }
+    Ok(found)
+}
+
+fn package_of(finding: &RulesetDiagnostic) -> String {
+    finding.package_id.clone().unwrap_or_else(|| "(archive)".into())
 }
 
 /// `file:line path: message (code)`, then the guidance.

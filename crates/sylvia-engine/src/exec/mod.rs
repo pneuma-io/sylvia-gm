@@ -18,6 +18,6 @@ pub mod time;
 pub mod tool;
 
 pub use bridge::{MemoryStateBridge, StateBridge};
-pub use context::{Combat, ExecutionContext};
+pub use context::{Combat, ExecutionContext, ExpressionFailure};
 pub use error::ExecError;
 pub use tool::{execute_tool, ExecTool, ToolHost, ToolResult};

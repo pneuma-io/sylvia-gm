@@ -14,13 +14,22 @@ use super::effects::validate_effects;
 
 // ── Tools ──────────────────────────────────────────────────────────────────────
 
-pub(super) fn validate_tools(tools: &[(Data, Data)]) -> EngineResult<Errors> {
-    let mut errors = Errors::new();
+pub(super) fn validate_tools(tools: &[(Data, Data)]) -> EngineResult<Vec<RulesetProblem>> {
+    let mut problems = Vec::new();
     for (tool_name, tool_def) in tools {
+        problems.extend(at(format!("$.tools.{}", to_str(tool_name)), validate_tool(tool_name, tool_def)?));
+    }
+    Ok(problems)
+}
+
+/// One tool's problems.
+fn validate_tool(tool_name: &Data, tool_def: &Data) -> EngineResult<Errors> {
+    let mut errors = Errors::new();
+    {
         let name = to_str(tool_name);
         let Data::Dict(_) = tool_def else {
             errors.push(format!("Tool '{name}': must be a mapping"));
-            continue;
+            return Ok(errors);
         };
         // A name that is not text is not snake_case either (VE1).
         if !matches!(tool_name, Data::Str(tool_text) if is_snake_tool_name(tool_text)) {

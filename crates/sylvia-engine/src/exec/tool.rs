@@ -187,6 +187,10 @@ pub trait ToolHost {
     ) -> Result<Dict, ExecError> {
         Ok(params)
     }
+    /// What a failed expression gives in this ruleset's calls.
+    fn expression_failure(&self) -> super::context::ExpressionFailure {
+        super::context::ExpressionFailure::KeepText
+    }
 }
 
 fn is_text(value: &Value, text: &str) -> bool {
@@ -432,6 +436,8 @@ fn build_context<'a>(
         list_history: Vec::new(),
         procedure_executor: procedure,
         nested_mode: mode,
+        expression_failure: host.expression_failure(),
+        unfilled_placeholders: std::cell::RefCell::default(),
     };
     if let Some(bridge) = ctx.state_bridge.as_deref() {
         if bridge.entity_exists("state") {
@@ -664,6 +670,13 @@ pub fn prepare_tool_context<'a>(
                 }
             }
         }
+    }
+    if let Err(error) = ctx.take_unfilled_placeholders() {
+        return Ok(Prepared::Result(Box::new(ToolResult::failure(
+            tool_name,
+            format!("Pre-condition evaluation error: {}", error.message()),
+            "precondition_evaluation",
+        ))));
     }
     if !failures.is_empty() {
         if evaluation_error.is_some() && failures.len() < 64 {

@@ -17,6 +17,9 @@
 //! after a `#[cfg(test)]` that opens an inline module. The ruleset-name count takes tests too: no
 //! code and no test names a campaign or a ruleset's content (xtask/src/ruleset_names.rs). Its data
 //! file's entries are counted by package, and a second data file of that kind fails.
+//!
+//! `ruleset-check` is computed, not scanned: the ruleset check's findings in the bundled rulesets,
+//! by `<package>:<rule>` (xtask/src/ruleset.rs).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -35,7 +38,7 @@ const DIFFERENCE_DOCUMENTS: [&str; 2] =
     ["docs/rust-port/differences.md", "docs/rust-port/ledger/port-differences.md"];
 
 /// What each count measures, in the order `ratchet.txt` lists them.
-const MEASURES: [(&str, &str); 7] = [
+const MEASURES: [(&str, &str); 8] = [
     ("python-comments", "comment lines naming Python or its libraries"),
     ("history-comments", "comment lines citing issues, port rows, lanes or what code used to do"),
     ("name-only-docs", "doc comments that only repeat a name"),
@@ -46,7 +49,14 @@ const MEASURES: [(&str, &str); 7] = [
         "code and test lines naming a campaign or a ruleset's content (xtask/src/ruleset_names.rs)",
     ),
     ("undeclared-roles", "entries in rulesets/undeclared-roles.json, by package"),
+    (
+        "ruleset-check",
+        "ruleset check findings per bundled package and rule (`cargo xtask ruleset check --counts`)",
+    ),
 ];
+
+/// The measures computed from something other than source lines.
+const COMPUTED: [&str; 2] = ["undeclared-roles", "ruleset-check"];
 
 pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let outcome = match arguments {
@@ -204,7 +214,7 @@ fn matches(
 ) -> Result<BTreeMap<&'static str, Vec<String>>> {
     let mut found: BTreeMap<&'static str, Vec<String>> = MEASURES
         .iter()
-        .filter(|(name, _)| *name != "undeclared-roles")
+        .filter(|(name, _)| !COMPUTED.contains(name))
         .map(|(name, _)| (*name, Vec::new()))
         .collect();
     for file in sources(root, area)? {
@@ -301,6 +311,9 @@ fn check(root: &Path, update: bool) -> Result<bool> {
     }
     for (package, count) in &names.entries {
         counted.push(("undeclared-roles", package.clone(), *count));
+    }
+    for (key, count) in crate::ruleset::bundled_counts(root)? {
+        counted.push(("ruleset-check", key, count));
     }
     for problem in ruleset_names::check_ratchet_problems(root)? {
         passed = false;
@@ -424,6 +437,14 @@ fn check_register(root: &Path, patterns: &Patterns) -> Result<bool> {
 }
 
 fn show(root: &Path, measure: &str, area: &str) -> Result<bool> {
+    if measure == "ruleset-check" {
+        let found = crate::ruleset::bundled_findings(root, area)?;
+        for finding in &found {
+            println!("{finding}");
+        }
+        println!("{} in {area}", found.len());
+        return Ok(true);
+    }
     let names = ruleset_names::names(root)?;
     let Some(found) = matches(root, area, &Patterns::new(), &names)?.remove(measure) else {
         crate::fail!("unknown measure {measure:?}; the measures are {:?}", MEASURES.map(|(name, _)| name));
