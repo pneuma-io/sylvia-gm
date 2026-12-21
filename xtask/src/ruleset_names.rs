@@ -235,9 +235,9 @@ struct Package {
     all: BTreeSet<String>,
 }
 
-/// A package's names, from its bundled archive; or, when the bundled archive's descriptor no
-/// and the sources differ (data changed on a branch that isn't bumped yet), from the sources, with
-/// a note saying so.
+/// A package's names, from its bundled archive; or, when the bundled archive's descriptor and the
+/// sources differ (data changed on a branch that isn't bumped yet), from the sources, with a note
+/// saying so.
 fn archive_packages(bundled: &BundledPackages, id: &str) -> Result<(Vec<Package>, Option<String>)> {
     let archive = match bundled.bundled_ruleset_update_archive(id) {
         Ok(Some(archive)) => archive,
@@ -301,7 +301,6 @@ fn package_from(record: &Json, yaml: &[(String, Vec<u8>)]) -> Result<Package> {
     })
 }
 
-/// Compound names the host's own crates use.
 /// The keys a format section defined in engine code accepts: the quoted words in its
 /// `known_keys(..., &[...])` lists and in its string constants.
 fn engine_format_words(text: &str) -> BTreeSet<String> {
@@ -318,6 +317,7 @@ fn engine_format_words(text: &str) -> BTreeSet<String> {
     out
 }
 
+/// Compound names the host's own crates use.
 fn host_words(root: &Path, token: &Regex) -> Result<BTreeSet<String>> {
     let mut out = BTreeSet::new();
     for base in HOST_CRATES {

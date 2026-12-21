@@ -10,7 +10,8 @@
 //!
 //! Both are `#[ignore]`d in `cargo test`; `docs/rust-port/check.sh` runs them as the parts
 //! `try-everything-sample` and `try-everything-complete`. Settings, all optional:
-//! `TRY_EVERYTHING_SEED`, `TRY_EVERYTHING_WORKERS`, `TRY_EVERYTHING_OUT` (the report folder),
+//! `TRY_EVERYTHING_SEED` (check.sh's sample part takes it from the commit under test; the
+//! complete run keeps the default, since its sequences are recorded), `TRY_EVERYTHING_WORKERS`, `TRY_EVERYTHING_OUT` (the report folder),
 //! `TRY_EVERYTHING_SCRATCH`, `TRY_EVERYTHING_PACKAGES` and `TRY_EVERYTHING_CHARACTERS` (comma
 //! lists, to narrow a run by hand; a narrowed run never moves the ratchet),
 //! `TRY_EVERYTHING_SAMPLE_CHARACTERS` (2) and `TRY_EVERYTHING_SAMPLE_PAIRS` (12 per situation):
