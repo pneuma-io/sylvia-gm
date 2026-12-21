@@ -43,9 +43,22 @@ fn dump(node: &Node) -> Value {
     }
 }
 
+/// Whether Python refused the case only for its length. The engine has no length limit (#1152),
+/// so such a text parses, or fails for what it holds, as any other text does.
+fn refused_for_length(case: &Value) -> bool {
+    case.get("error").and_then(Value::as_str).is_some_and(|message| {
+        message.starts_with("Expression exceeds 500 character limit")
+            || message.starts_with("String literal exceeds 200 char limit")
+    })
+}
+
 fn check_case(case: &Value) -> Option<String> {
     let text = case["text"].as_str().unwrap();
     let actual = parse_expression(text);
+    if refused_for_length(case) {
+        let limited = actual.as_ref().is_err_and(|error| error.message.contains(" limit ("));
+        return limited.then(|| format!("{text:?}: still refused for its length: {actual:?}"));
+    }
     let same = match (&actual, case.get("error")) {
         (Ok(node), None) => {
             let tree = dump(node);
