@@ -550,6 +550,97 @@ pub fn check(raw: &Data, resolved: &Data, declared: &Declared) -> Vec<StateFindi
     found
 }
 
+/// What a root name of a text checked outside the tools reads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Root {
+    /// An entity of this kind (`state` and `combat` included).
+    Kind(String),
+    /// A participant's record: the host's fields and the sheet.
+    ParticipantRecord,
+    /// A value whose fields this check doesn't declare (`definitions`, a bound value).
+    Unchecked,
+}
+
+/// A runtime's declared kinds, read once, for texts outside the tools whose scope the caller
+/// fixes (a control's `granted_when`, its choices).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Declarations {
+    pub kinds: BTreeMap<String, Shape>,
+    pub participant_data: Option<Shape>,
+}
+
+impl Declarations {
+    /// `None` when the runtime has no `state_kinds`; its declarations' own findings are
+    /// [`check`]'s.
+    pub fn read(raw: &Data, declared: &Declared) -> Option<Self> {
+        let (mut kinds, _) = declared_kinds(raw)?;
+        for reserved in [STATE_KIND, COMBAT_KIND] {
+            kinds
+                .entry(reserved.to_owned())
+                .or_insert_with(|| Shape { others: Others::None, ..Shape::default() });
+        }
+        Some(Self { kinds, participant_data: declared.participant_data.as_ref().map(shape_of_json) })
+    }
+
+    /// The declaration of `field` in `kind`, when the kind declares it by name or by element.
+    pub fn field(&self, kind: &str, field: &[String]) -> Option<&Shape> {
+        match self.kinds.get(kind)?.find(field) {
+            Found::Declared(shape) => Some(shape),
+            Found::Open | Found::Missing => None,
+        }
+    }
+
+    /// The fields `text` reads through a root in `scope` that the root's kind doesn't declare,
+    /// found at `path`, and the roots it reads that `scope` doesn't name (in order, once each).
+    pub fn reads(
+        &self,
+        text: &str,
+        path: &str,
+        scope: &BTreeMap<&str, Root>,
+    ) -> (Vec<StateFinding>, Vec<String>) {
+        let mut found = Vec::new();
+        let mut outside = Vec::new();
+        let Ok(node) = crate::expr::parser::parse_expression(text) else { return (found, outside) };
+        let mut paths = Vec::new();
+        super::state_draft::field_paths(&node, &mut paths);
+        for (root, field) in paths {
+            let top = field.first().map(String::as_str).unwrap_or_default();
+            let place = match scope.get(root.as_str()) {
+                None => {
+                    if !outside.contains(&root) {
+                        outside.push(root);
+                    }
+                    continue;
+                }
+                Some(Root::Unchecked) => continue,
+                Some(Root::Kind(kind)) => {
+                    if field.is_empty() || kept(kind).contains(&top) {
+                        continue;
+                    }
+                    match self.kinds.get(kind) {
+                        Some(shape) => (format!("kind '{kind}'"), shape.find(&field)),
+                        None => (format!("kind '{kind}'"), Found::Missing),
+                    }
+                }
+                Some(Root::ParticipantRecord) => match (top, &self.participant_data) {
+                    ("data", Some(sheet)) => ("the participant's sheet".to_owned(), sheet.find(&field[1..])),
+                    (_, _) if field.is_empty() || HOST_PARTICIPANT_FIELDS.contains(&top) => continue,
+                    _ => ("the participant's record".to_owned(), Found::Missing),
+                },
+            };
+            if let (owner, Found::Missing) = place {
+                let field = field.join(".");
+                found.push(StateFinding {
+                    code: FIELD_UNDECLARED,
+                    path: path.to_owned(),
+                    message: format!("'{root}.{field}' is read, and {owner} doesn't declare '{field}'"),
+                });
+            }
+        }
+        (found, outside)
+    }
+}
+
 /// Whether a write gives `field` a value: it writes the field, a field inside it, or an object or
 /// list the field is in (or a value whose type it can't tell).
 fn writes_to(access: &Access, field: &[String]) -> bool {
@@ -697,6 +788,33 @@ mod tests {
                 (FIELD_UNDECLARED, "$.tools.t.effects[2].require.condition".to_owned()),
             ]
         );
+    }
+
+    #[test]
+    fn a_text_outside_the_tools_is_checked_in_the_scope_its_caller_gives() {
+        let raw = data("state_kinds:\n  lantern:\n    properties:\n      glow: {type: integer}\n");
+        let declared = Declarations::read(&raw, &Declared::default()).expect("kinds");
+        let scope = BTreeMap::from([
+            ("lamp", Root::Kind("lantern".into())),
+            ("keeper", Root::ParticipantRecord),
+            ("definitions", Root::Unchecked),
+        ]);
+        let (found, outside) = declared.reads(
+            "lamp.glow > 1 and lamp.soot == 0 and lamp.hp > 0 and keeper.kind == 'x' and keeper.mood > 0 and definitions.wicks[lamp.glow].size > 0 and stranger.name != null",
+            "$.controls[0].granted_when",
+            &scope,
+        );
+        let fields: Vec<&str> =
+            found.iter().map(|finding| finding.message.split('\'').nth(1).unwrap_or_default()).collect();
+        assert_eq!(fields, ["lamp.soot", "keeper.mood"]);
+        assert!(found
+            .iter()
+            .all(|finding| finding.code == FIELD_UNDECLARED && finding.path == "$.controls[0].granted_when"));
+        assert_eq!(outside, ["stranger"]);
+        assert!(declared
+            .field("lantern", &["glow".to_owned()])
+            .is_some_and(|shape| shape.types.contains("integer")));
+        assert!(declared.field("lantern", &["soot".to_owned()]).is_none());
     }
 
     #[test]

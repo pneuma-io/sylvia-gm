@@ -1060,7 +1060,7 @@ fn segment_names(segments: &[(String, Option<Box<Node>>)]) -> (String, Vec<Strin
 
 /// Every field path an expression reads, as its root and the names after it, index expressions
 /// and call arguments included.
-fn field_paths(node: &Node, out: &mut Vec<(String, Vec<String>)>) {
+pub(super) fn field_paths(node: &Node, out: &mut Vec<(String, Vec<String>)>) {
     match node {
         Node::Literal(_) => {}
         Node::Field(segments) => {
