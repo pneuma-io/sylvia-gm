@@ -286,10 +286,12 @@ fn priced(
     let Some(from) = resources.get(&refill.from) else { return Ok((price, None)) };
     let gives = count_value(&refill.gives, &entity, counts).unwrap_or(0);
     let available = held(from, &entity, &from.field, counts);
-    if gives <= 0 || available < refill.spend || have + gives < amount {
+    // Outside running turns a per-turn source is free too: the conversion takes nothing from it.
+    let spend = if !running && per_turn(from) { 0 } else { refill.spend };
+    if gives <= 0 || available < spend || have + gives < amount {
         return Ok((price, None));
     }
-    let refilled = Refilled { field: from.field.clone(), have: available, spend: refill.spend, gives };
+    let refilled = Refilled { field: from.field.clone(), have: available, spend, gives };
     Ok((price, Some(Charge { entity, field, have, amount, refill: Some(refilled) })))
 }
 
@@ -596,5 +598,31 @@ mod tests {
         // Without a kind, only the fields an entity holds: the eel has none.
         assert!(!refresh(&mut bridge, &resources, None, "eel", &hands).expect("nothing held"));
         assert_eq!(bridge.read_field("eel", "stamina").ok(), Some(Value::None));
+    }
+
+    #[test]
+    fn outside_running_turns_a_refill_takes_nothing_from_a_per_turn_source() {
+        let mut resources = resources();
+        let mut stamina = resource("Stamina", "stamina");
+        stamina.refresh = Some(Refresh { at: "turn_start".into(), to: Amount::Number(3) });
+        resources.insert("stamina".into(), stamina);
+        let mut nerve = resource("Nerve", "nerve");
+        nerve.refill = Some(Refill { from: "stamina".into(), spend: 2, gives: Amount::Number(1) });
+        resources.insert("nerve".into(), nerve);
+        let steady = vec![Spend::Pay(pay("nerve", Amount::Number(1)))];
+        let held = counts(&[("stamina", 2)]);
+        let Ok(Plan::Pay { charges, .. }) = plan(&steady, &resources, &params(), &held, false) else {
+            panic!("payable by a free refill")
+        };
+        let refill = Refilled { field: "stamina".into(), have: 2, spend: 0, gives: 1 };
+        assert_eq!(charges[0].refill, Some(refill));
+        // In running turns the same refill takes its stamina.
+        let Ok(Plan::Pay { charges, .. }) = plan(&steady, &resources, &params(), &held, true) else {
+            panic!("payable by a refill")
+        };
+        assert_eq!(charges[0].refill.as_ref().map(|refill| refill.spend), Some(2));
+        // Out of turns, even an empty per-turn source refills for nothing.
+        let empty = counts(&[("stamina", 0)]);
+        assert!(matches!(plan(&steady, &resources, &params(), &empty, false), Ok(Plan::Pay { .. })));
     }
 }
