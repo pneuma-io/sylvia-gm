@@ -207,7 +207,7 @@ pub enum Holding {
     Parameter { name: String, index: usize, kind: Option<String>, default: Option<String> },
     /// A participant parameter read: the participant's record.
     ParticipantRecord,
-    /// `combat`.
+    /// The combat state, which `combat` names.
     Combat,
     /// An element of `combatants` or `party_members`: any entity.
     AnyEntity,

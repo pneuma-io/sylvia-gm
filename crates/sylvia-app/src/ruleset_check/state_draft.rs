@@ -62,7 +62,7 @@ pub(crate) fn declared(record: &Json) -> Declared {
         }
     }
     for artifact in record["participant_artifacts"].as_array().into_iter().flatten() {
-        if artifact["schema"].is_object() && declared.participant_data.is_none() {
+        if artifact["schema"].as_object().is_some() && declared.participant_data.is_none() {
             declared.participant_data = Some(artifact["schema"].clone());
         }
         if let Some(properties) = artifact["entity_state_schema"]["properties"].as_object() {

@@ -73,9 +73,9 @@ pub enum Others {
     /// Nothing: open when nothing else describes the shape, closed when `properties` does.
     #[default]
     Unsaid,
-    /// `additionalProperties: true`.
+    /// `additionalProperties: true`: any other field, of any shape.
     Any,
-    /// `additionalProperties: false`.
+    /// `additionalProperties: false`: no other field.
     None,
     /// `additionalProperties: {...}`: a map's values.
     Values(Box<Shape>),
@@ -258,13 +258,13 @@ pub fn shape_of_json(value: &Json) -> Shape {
             shape.properties.insert(name.clone(), shape_of_json(field));
         }
     }
-    if value["items"].is_object() {
+    if value["items"].as_object().is_some() {
         shape.items = Some(Box::new(shape_of_json(&value["items"])));
     }
     shape.others = match &value["additionalProperties"] {
         Json::Bool(true) => Others::Any,
         Json::Bool(false) => Others::None,
-        values @ Json::Object(_) => Others::Values(Box::new(shape_of_json(values))),
+        values if values.as_object().is_some() => Others::Values(Box::new(shape_of_json(values))),
         _ => Others::Unsaid,
     };
     shape

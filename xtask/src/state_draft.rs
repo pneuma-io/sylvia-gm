@@ -242,7 +242,7 @@ struct Node<'a> {
     children: BTreeMap<&'a str, Node<'a>>,
 }
 
-/// The name the draft proposes for a kind: its largest holder's, less a `_state` ending. The
+/// The name the draft proposes for a kind: its largest holder's, less a trailing _state. The
 /// author names the kind; parameter names are only a start.
 fn proposed(kind: &str) -> String {
     match kind.strip_suffix("_state") {
