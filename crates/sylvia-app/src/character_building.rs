@@ -439,7 +439,7 @@ impl Rules {
             }
             next.state = to_json(&state).map_err(unwritable("state"))?;
         }
-        self.check_schemas(&next)?;
+        self.check_schemas(character, &next)?;
         Ok(Applied {
             character: next,
             level: offer.next_level,
@@ -1076,7 +1076,11 @@ impl Rules {
     }
 
     /// The result against the package's participant and state schemas.
-    fn check_schemas(&self, character: &Character) -> Result<(), Refusal> {
+    /// The sheet against its schema, and the state fields this level wrote against theirs. A
+    /// field another tool wrote earlier, declared or not, is that tool's and never refuses a
+    /// level here: tool writes in play aren't checked against the schema, and placement leaves
+    /// the state open for the same reason.
+    fn check_schemas(&self, before: &Character, character: &Character) -> Result<(), Refusal> {
         let Some(declaration) = &self.participant else { return Ok(()) };
         let refuse = |what: &str, error: String| {
             Refusal::one(Finding::ruleset(
@@ -1092,11 +1096,70 @@ impl Rules {
         )
         .map_err(|error| refuse("sheet", error.message().to_string()))?;
         if let Some(schema) = &declaration.entity_state_schema {
-            sylvia_domain::schema_admission::validate_json_value(&character.state, schema, "character state")
-                .map_err(|error| refuse("state", error.message().to_string()))?;
+            let empty = serde_json::Map::new();
+            let old = before.state.as_object().unwrap_or(&empty);
+            let new = character.state.as_object().unwrap_or(&empty);
+            let written: Vec<&str> = old
+                .keys()
+                .chain(new.keys())
+                .filter(|field| old.get(*field) != new.get(*field))
+                .map(String::as_str)
+                .collect();
+            let declared = |field: &str| schema.get("properties").and_then(|p| p.get(field)).is_some();
+            if schema.get("additionalProperties") == Some(&Json::Bool(false)) {
+                if let Some(field) =
+                    written.iter().find(|field| new.contains_key(**field) && !declared(field))
+                {
+                    return Err(refuse("state", format!("this level wrote the undeclared field '{field}'")));
+                }
+            }
+            sylvia_domain::schema_admission::validate_json_value(
+                &character.state,
+                &written_scope(schema, &written),
+                "character state",
+            )
+            .map_err(|error| refuse("state", error.message().to_string()))?;
         }
         Ok(())
     }
+}
+
+/// An object schema narrowed to the `written` fields: their declared schemas and requirements
+/// stay, every other field is left open. `allOf` branches and an `if`'s `then` are narrowed the
+/// same way. An undeclared written field is checked by the caller.
+fn written_scope(schema: &serde_json::Map<String, Json>, written: &[&str]) -> serde_json::Map<String, Json> {
+    let mut scoped = schema.clone();
+    if let Some(Json::Object(properties)) = scoped.get_mut("properties") {
+        properties.retain(|field, _| written.contains(&field.as_str()));
+    }
+    // A written field the schema doesn't name meets the schema it gives every other field.
+    if let Some(Json::Object(extra)) = schema.get("additionalProperties") {
+        let named = |field: &str| schema.get("properties").and_then(|p| p.get(field)).is_some();
+        if let Json::Object(properties) =
+            scoped.entry("properties").or_insert_with(|| Json::Object(serde_json::Map::new()))
+        {
+            for field in written.iter().filter(|field| !named(field)) {
+                properties.insert((*field).to_owned(), Json::Object(extra.clone()));
+            }
+        }
+    }
+    if let Some(Json::Array(required)) = scoped.get_mut("required") {
+        required.retain(|field| field.as_str().is_some_and(|field| written.contains(&field)));
+    }
+    if let Some(additional) = scoped.get_mut("additionalProperties") {
+        *additional = Json::Bool(true);
+    }
+    if let Some(Json::Array(branches)) = scoped.get_mut("allOf") {
+        for branch in branches.iter_mut() {
+            if let Json::Object(inner) = branch {
+                *inner = written_scope(inner, written);
+            }
+        }
+    }
+    if let Some(Json::Object(consequence)) = scoped.get_mut("then") {
+        *consequence = written_scope(consequence, written);
+    }
+    scoped
 }
 
 /// The walk's running answers.
