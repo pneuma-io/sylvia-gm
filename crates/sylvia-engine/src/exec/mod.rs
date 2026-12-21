@@ -13,6 +13,7 @@ pub mod procedures;
 pub mod shape;
 pub mod shot_effects;
 pub mod spatial_bridge;
+pub mod spending;
 pub mod template;
 pub mod time;
 pub mod tool;
