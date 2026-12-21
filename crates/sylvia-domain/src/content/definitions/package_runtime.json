@@ -1069,6 +1069,11 @@
     "type": "object",
     "additionalProperties": true,
     "description": "The host's action guarantees (docs/design/engine-actions.md): pending kinds with their exits and lifetimes, boundary tools and the facts tool. The Ruleset check validates its contents."
+   },
+   "character_building": {
+    "type": "object",
+    "additionalProperties": true,
+    "description": "How the Ruleset turns a player's choices into a character (sylvia-engine ruleset/character_building.rs): the creation and advancement choices, the tools that apply them, and derived state. The character-building check validates its contents."
    }
   },
   "additionalProperties": false
