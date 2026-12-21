@@ -667,17 +667,19 @@ fn a_choice_repeated_over_a_table_is_offered_once_per_row_and_answered_by_row() 
     let rules = gifted_rules();
     let character = created();
     let offer = rules.offer(Stage::Advancement, &character, &json!({"oath": "ward"}), &campaign());
-    let gifts: Vec<(String, String, Option<(i64, i64)>, usize)> = offer
+    let gifts: Vec<String> = offer
         .choices
         .iter()
         .filter(|choice| choice.id == "gift")
-        .map(|choice| (choice.key(), choice.label.clone(), choice.count, choice.options.len()))
+        .map(|choice| {
+            format!("{} | {} | {:?} | {}", choice.key(), choice.label, choice.count, choice.options.len())
+        })
         .collect();
     assert_eq!(
         gifts,
         [
-            ("gift.tongue".into(), "A tongue learned on the road".into(), Some((1, 1)), 3),
-            ("gift.knack".into(), "Two knacks".into(), Some((2, 2)), 3),
+            "gift.tongue | A tongue learned on the road | Some((1, 1)) | 3",
+            "gift.knack | Two knacks | Some((2, 2)) | 3",
         ]
     );
     let picks = json!({"oath": "ward", "gift": {"tongue": ["river"], "knack": ["knots", "herbs"]}});
