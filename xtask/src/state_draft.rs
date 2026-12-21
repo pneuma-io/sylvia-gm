@@ -3,7 +3,8 @@
 //! `<package>.md` (the kinds, what two kinds share, the three lists, the definitions tables, the
 //! tools that have every private name in scope), `<package>.fields.tsv` (every field of every
 //! kind), `<package>.definitions.tsv` (every field of every table) and `<package>.state.yaml` (the
-//! kinds written as declarations would be).
+//! kinds as `state_kinds` declarations and the tables' row schemas, in the JSON Schema subset the
+//! format uses).
 
 use crate::util::{error, Result};
 use std::collections::BTreeMap;
@@ -11,7 +12,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use sylvia_app::ruleset_check::state_draft::{
     package_drafts, FieldType, FieldUse, Kind, PackageStateDraft, ELEMENT, ENGINE_COMBAT_FIELDS,
-    ENGINE_ENTITY_FIELDS, HOST_PARTICIPANT_FIELDS,
+    ENGINE_ENTITY_FIELDS, HOST_PARTICIPANT_FIELDS, PARTICIPANT_KIND,
 };
 
 pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
@@ -241,41 +242,70 @@ struct Node<'a> {
     children: BTreeMap<&'a str, Node<'a>>,
 }
 
-/// The kinds written as declarations: each kind with its holders (each would carry `kind:`) and
-/// its fields, `fields:` for named ones and `each:` for one element of a list or keyed map.
+/// The name the draft proposes for a kind: its largest holder's, less a `_state` ending. The
+/// author names the kind; parameter names are only a start.
+fn proposed(kind: &str) -> String {
+    match kind.strip_suffix("_state") {
+        Some(stem) if !stem.is_empty() => stem.to_owned(),
+        _ => kind.to_owned(),
+    }
+}
+
+/// The kinds written as `state_kinds` declarations in the JSON Schema subset, and the row schemas
+/// of the object-row tables that have none. The engine's fields and the participant's record
+/// (the host's fields and the sheet's schema) are left out: they are declared already.
 fn declarations(package: &PackageStateDraft) -> String {
     let mut text = format!(
-        "# Draft state declarations for {}: generated from the tools, nothing declared yet.\n# A field with no type is one no tool writes a value the draft can type.\nstate_kinds:\n",
+        "# Draft state declarations for {}: generated from the tools, nothing declared yet.\n# A field written {{}} is one whose type no write shows; the author fills it in.\nstate_kinds:\n",
         package.package_id
     );
     for kind in &package.draft.kinds {
-        let _ = writeln!(text, "  {}:", key(&kind.name));
-        let _ = writeln!(
-            text,
-            "    holders: [{}]",
-            kind.holders.iter().map(|name| key(name)).collect::<Vec<_>>().join(", ")
-        );
+        if kind.name == PARTICIPANT_KIND {
+            continue;
+        }
+        let kept: &[&str] = if kind.name == "combat" { ENGINE_COMBAT_FIELDS } else { ENGINE_ENTITY_FIELDS };
+        let _ = writeln!(text, "  # holders, each to carry kind: {}", kind.holders.join(", "));
+        let _ = writeln!(text, "  {}:\n    type: object\n    properties:", key(&proposed(&kind.name)));
         let mut root = Node::default();
         for (field, used) in &kind.fields {
+            if kept.contains(&field.split('.').next().unwrap_or_default()) {
+                continue;
+            }
             let mut node = &mut root;
             for segment in field.split('.') {
                 node = node.children.entry(segment).or_default();
             }
             node.used = Some(used);
         }
-        text.push_str("    fields:\n");
         for (name, node) in &root.children {
-            field_yaml(&mut text, name, node, 6);
+            schema_yaml(&mut text, &key(name), node, 6);
         }
     }
+    row_schemas(&mut text, package);
     text
 }
 
-fn field_yaml(text: &mut String, name: &str, node: &Node<'_>, indent: usize) {
+fn schema_yaml(text: &mut String, label: &str, node: &Node<'_>, indent: usize) {
     let pad = " ".repeat(indent);
-    let label = if name == ELEMENT { "each".to_owned() } else { key(name) };
-    let types: Vec<&str> =
+    let mut types: Vec<&str> =
         node.used.map(|used| used.types.iter().map(|kind| kind.name()).collect()).unwrap_or_default();
+    let (element, named): (Vec<_>, Vec<_>) = node.children.iter().partition(|(name, _)| **name == ELEMENT);
+    if types.is_empty() && !named.is_empty() {
+        types.push("object");
+    }
+    // Null alone says the field may be empty, not what it holds; elements alone say it holds
+    // several, not whether a list or a map does.
+    let note = if types == ["null"] {
+        Some("only null is written: declare its type and null")
+    } else if types.is_empty() && !element.is_empty() {
+        Some("its elements are read: a list (items) or a map (additionalProperties)")
+    } else {
+        None
+    };
+    if let Some(note) = note {
+        let _ = writeln!(text, "{pad}{label}: {{}}  # {note}");
+        return;
+    }
     let declared_type = match types.as_slice() {
         [] => None,
         [one] => Some((*one).to_owned()),
@@ -293,15 +323,59 @@ fn field_yaml(text: &mut String, name: &str, node: &Node<'_>, indent: usize) {
     if let Some(kind) = declared_type {
         let _ = writeln!(text, "{pad}  type: {kind}");
     }
-    let (each, named): (Vec<_>, Vec<_>) = node.children.iter().partition(|(name, _)| **name == ELEMENT);
-    for (name, child) in each {
-        field_yaml(text, name, child, indent + 2);
-    }
     if !named.is_empty() {
-        let _ = writeln!(text, "{pad}  fields:");
+        let _ = writeln!(text, "{pad}  properties:");
         for (name, child) in named {
-            field_yaml(text, name, child, indent + 4);
+            schema_yaml(text, &key(name), child, indent + 4);
         }
+    }
+    // An element is a list's when the field is written as a list, a map value's otherwise.
+    for (_, child) in element {
+        let label = if types.contains(&"array") { "items" } else { "additionalProperties" };
+        schema_yaml(text, label, child, indent + 2);
+    }
+}
+
+fn row_schemas(text: &mut String, package: &PackageStateDraft) {
+    text.push_str("definition_row_schemas:\n");
+    for table in &package.draft.tables {
+        if table.row_schema {
+            let _ = writeln!(text, "  # definitions.{}: declared already", table.name);
+            continue;
+        }
+        if !table.row_types.iter().all(|kind| *kind == FieldType::Object) || table.fields.is_empty() {
+            let rows: Vec<&str> = table.row_types.iter().map(|kind| kind.name()).collect();
+            let _ = writeln!(
+                text,
+                "  # definitions.{}: rows are {}; a row schema describes object rows",
+                table.name,
+                rows.join(", ")
+            );
+            continue;
+        }
+        let _ = writeln!(
+            text,
+            "  {}:\n    type: object\n    additionalProperties: false\n    properties:",
+            key(&format!("definitions.{}", table.name))
+        );
+        for (field, (types, _)) in &table.fields {
+            let mut names: Vec<&str> =
+                types.iter().filter(|kind| **kind != FieldType::Null).map(|kind| kind.name()).collect();
+            if names.contains(&"number") {
+                names.retain(|name| *name != "integer");
+            }
+            match names.as_slice() {
+                [one] => {
+                    let _ = writeln!(text, "      {}: {{type: {one}}}", key(field));
+                }
+                _ => {
+                    let _ =
+                        writeln!(text, "      # {}: written as {}; choose one type", field, names.join(", "));
+                }
+            }
+        }
+        let required: Vec<String> = table.required().map(|field| key(field)).collect();
+        let _ = writeln!(text, "    required: [{}]", required.join(", "));
     }
 }
 

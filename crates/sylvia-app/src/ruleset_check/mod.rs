@@ -102,6 +102,29 @@ pub const RULES: &[Rule] = &[
         requires: "every input a tool's argument contract names is an input of that tool",
     },
     Rule { code: "result_card_engine_field", requires: "result cards show players no ids or coordinates" },
+    Rule { code: "state_kinds_missing", requires: "a runtime whose tools hold state declares its state_kinds" },
+    Rule {
+        code: "state_kind_schema_invalid",
+        requires: "each kind is declared in the JSON Schema subset: type, properties, items, additionalProperties, required",
+    },
+    Rule { code: "state_kind_unknown", requires: "every kind a parameter or a created entity names is declared" },
+    Rule {
+        code: "state_holder_kind_missing",
+        requires: "every parameter, created entity and entity id whose fields a tool uses has a kind",
+    },
+    Rule { code: "state_engine_field_declared", requires: "no kind declares a field the engine keeps" },
+    Rule {
+        code: "state_field_undeclared",
+        requires: "every field a tool reads or writes is declared by its holder's kind",
+    },
+    Rule {
+        code: "state_field_never_written",
+        requires: "every declared field is written by a tool, an engine step or the record",
+    },
+    Rule {
+        code: "state_field_type_undeclared",
+        requires: "every value a tool writes has a type its field's declaration allows",
+    },
 ];
 
 /// Every finding for every package in `admitted`, rule by rule in [`RULES`] order, then in the

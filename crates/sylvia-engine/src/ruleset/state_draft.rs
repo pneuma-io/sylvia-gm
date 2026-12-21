@@ -33,6 +33,7 @@ use crate::exec::bridge::MAX_HP;
 use crate::expr::parser::{parse_expression, BinaryOp, Function, Literal, Node, UnaryOp};
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::yaml::Data;
+use sylvia_base::Json;
 
 /// The combat fields the engine itself keeps: the initiative order and whose turn it is
 /// (`exec/time.rs`). Every other combat field is the Ruleset's.
@@ -193,6 +194,40 @@ pub struct Declared {
     /// A participant entity's declared state fields and the fields its starting calculations
     /// write.
     pub participant: BTreeSet<String>,
+    /// The schema of a participant's sheet (`data`), when the record declares one.
+    pub participant_data: Option<Json>,
+}
+
+/// What an access's holder is, as far as finding its kind goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Holding {
+    /// A parameter of the tool that holds an entity or its id (a participant parameter written
+    /// through reaches the participant's entity): its declared kind, or the entity it defaults
+    /// to.
+    Parameter { name: String, index: usize, kind: Option<String>, default: Option<String> },
+    /// A participant parameter read: the participant's record.
+    ParticipantRecord,
+    /// `combat`.
+    Combat,
+    /// An element of `combatants` or `party_members`: any entity.
+    AnyEntity,
+    /// An entity named by its id.
+    Entity(String),
+    /// An entity a tool creates with an id it works out, and the kind the step gives it.
+    Created { kind: Option<String> },
+}
+
+/// One read or write of a field, in the order the tools make them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Access {
+    pub tool: String,
+    pub holding: Holding,
+    /// The field's segments, an element written [`ELEMENT`].
+    pub field: Vec<String>,
+    /// For a write, the type the written value shows, when it shows one.
+    pub write: Option<Option<FieldType>>,
+    /// The runtime path of the text that reads or writes it.
+    pub path: String,
 }
 
 /// The draft for one Ruleset.
@@ -206,6 +241,11 @@ pub struct StateDraft {
     pub tables: Vec<Table>,
     /// How many tools the Ruleset has.
     pub tools: usize,
+    /// Every read and write of a field, as the check resolves them against declared kinds.
+    pub accesses: Vec<Access>,
+    /// Each `create_entity` step that gives its entity a kind: its literal id (when the id is
+    /// literal), the kind, and the step's path.
+    pub created: Vec<(Option<String>, String, String)>,
 }
 
 /// A shipped `definitions` table, typed from its rows: what a row schema for it would declare.
@@ -255,6 +295,8 @@ fn top_fields<'a>(fields: impl Iterator<Item = &'a String>) -> BTreeSet<&'a str>
 struct Parameter {
     reach: Reach,
     default: Option<String>,
+    kind: Option<String>,
+    index: usize,
 }
 
 /// The draft of `ruleset` (the runtime with its parameter declarations resolved), with what its
@@ -320,7 +362,8 @@ fn type_of_data(value: &Data) -> Option<FieldType> {
 
 fn walk_tool(name: &str, tool: &Data, out: &mut StateDraft) {
     let parameters = parameters(tool);
-    let mut walk = Walk { tool: name, parameters: &parameters, aliases: BTreeMap::new(), out };
+    let mut walk =
+        Walk { tool: name, parameters: &parameters, aliases: BTreeMap::new(), creating: None, out };
     walk.aliases = walk.aliases_of(tool.get_str("effects"));
     for (parameter, declared) in &parameters {
         if declared.reach != Reach::IdParameter {
@@ -353,7 +396,7 @@ fn walk_tool(name: &str, tool: &Data, out: &mut StateDraft) {
 fn parameters(tool: &Data) -> BTreeMap<String, Parameter> {
     let mut found = BTreeMap::new();
     let Some(Data::List(items)) = tool.get_str("parameters") else { return found };
-    for item in items {
+    for (index, item) in items.iter().enumerate() {
         let Some(Data::Str(name)) = item.get_str("name") else { continue };
         let reach = match item.get_str("resolve") {
             Some(Data::Str(kind)) if kind == "entity" => Reach::EntityParameter,
@@ -364,7 +407,11 @@ fn parameters(tool: &Data) -> BTreeMap<String, Parameter> {
             Some(Data::Str(id)) if reach != Reach::IdParameter && !id.is_empty() => Some(id.clone()),
             _ => None,
         };
-        found.insert(name.clone(), Parameter { reach, default });
+        let kind = match item.get_str("kind") {
+            Some(Data::Str(kind)) => Some(kind.clone()),
+            _ => None,
+        };
+        found.insert(name.clone(), Parameter { reach, default, kind, index });
     }
     found
 }
@@ -377,6 +424,8 @@ struct Walk<'a> {
     parameters: &'a BTreeMap<String, Parameter>,
     /// Variables that hold a path into a holder.
     aliases: BTreeMap<String, Place>,
+    /// The kind of the entity the step being walked creates with a worked-out id.
+    creating: Option<String>,
     out: &'a mut StateDraft,
 }
 
@@ -490,6 +539,29 @@ impl Walk<'_> {
             return;
         }
         let key = field.join(".");
+        let holding = match reach {
+            Reach::ParticipantParameter if write.is_none() => Holding::ParticipantRecord,
+            Reach::EntityParameter | Reach::IdParameter | Reach::ParticipantParameter => {
+                let parameter = &self.parameters[holder];
+                Holding::Parameter {
+                    name: holder.to_owned(),
+                    index: parameter.index,
+                    kind: parameter.kind.clone(),
+                    default: parameter.default.clone(),
+                }
+            }
+            Reach::EntityId => Holding::Entity(holder.to_owned()),
+            Reach::Engine if holder == "combat" => Holding::Combat,
+            Reach::Engine => Holding::AnyEntity,
+            Reach::Created => Holding::Created { kind: self.creating.clone() },
+        };
+        self.out.accesses.push(Access {
+            tool: self.tool.to_owned(),
+            holding,
+            field: field.to_vec(),
+            write,
+            path: path.to_owned(),
+        });
         let reach = if write.is_some() && reach == Reach::ParticipantParameter {
             Reach::EntityParameter
         } else {
@@ -626,16 +698,36 @@ impl Walk<'_> {
             "create_entity" => {
                 if let (Some(id), Some(Data::Dict(fields))) = (text("id"), body.get_str("value")) {
                     let at = format!("{path}.value");
+                    let kind = text("kind");
+                    // The id is evaluated: a parameter (or its `{_name_id}`) names that entity, a
+                    // quoted text or a bare name nothing provides is the id itself, and anything
+                    // else is worked out when the step runs.
                     let placeholder =
                         id.strip_prefix('{').and_then(|rest| rest.strip_suffix('}')).is_some_and(is_name);
+                    let literal = match parse_expression(&id) {
+                        Ok(Node::Literal(Literal::Str(text))) => Some(text),
+                        _ if is_name(&id) && !id.starts_with('_') && !self.parameters.contains_key(&id) => {
+                            Some(id.clone())
+                        }
+                        _ => None,
+                    };
+                    if let Some(kind) = &kind {
+                        self.out.created.push((literal.clone(), kind.clone(), format!("{path}.kind")));
+                    }
+                    self.creating = kind;
                     for (key, value) in fields {
-                        if is_name(&id) || placeholder {
-                            self.write(
-                                &format!("{id}.{}", to_str(key)),
+                        let kind_of = type_of_value(value);
+                        if let Some(literal) = &literal {
+                            self.write_at(
+                                literal,
+                                Reach::EntityId,
+                                vec![to_str(key)],
                                 Some(value),
-                                type_of_value(value),
+                                kind_of,
                                 &at,
                             );
+                        } else if self.parameters.contains_key(&id) || placeholder {
+                            self.write(&format!("{id}.{}", to_str(key)), Some(value), kind_of, &at);
                         } else {
                             let holder = format!("created in {}", self.tool);
                             self.write_at(
@@ -643,11 +735,12 @@ impl Walk<'_> {
                                 Reach::Created,
                                 vec![to_str(key)],
                                 Some(value),
-                                type_of_value(value),
+                                kind_of,
                                 &at,
                             );
                         }
                     }
+                    self.creating = None;
                 }
             }
             "condition" | "require" => {
@@ -1134,7 +1227,7 @@ mod tests {
             &ruleset(
                 "tools:\n  t:\n    parameters:\n    - {name: who, resolve: entity}\n    - {name: other, resolve: entity}\n    effects:\n    - set: {field: who.bag, value: {size: 2, colour: \"'red'\"}}\n    - set: {field: who.spare, value: '1'}\n    - set: {field: other.spare, value: \"'one'\"}\n    - require: {condition: who.bag.size > 0 and other.lost > 0 and who.badge > 0 and hp > 0}\n    - require: {condition: other.bag.colour == 'red'}\n",
             ),
-            &Declared { state: BTreeSet::new(), participant: BTreeSet::from(["badge".to_owned()]) },
+            &Declared { participant: BTreeSet::from(["badge".to_owned()]), ..Declared::default() },
         );
         assert_eq!(found.kinds.len(), 1, "{:?}", found.kinds);
         let kind = &found.kinds[0];

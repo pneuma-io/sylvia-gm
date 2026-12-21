@@ -11,7 +11,7 @@ use sylvia_engine::ruleset::resolve_parameter_declarations;
 use sylvia_engine::ruleset::state_draft::draft;
 pub use sylvia_engine::ruleset::state_draft::{
     Declared, FieldType, FieldUse, Kind, StateDraft, Table, ELEMENT, ENGINE_COMBAT_FIELDS,
-    ENGINE_ENTITY_FIELDS, HOST_PARTICIPANT_FIELDS,
+    ENGINE_ENTITY_FIELDS, HOST_PARTICIPANT_FIELDS, PARTICIPANT_KIND,
 };
 
 /// One package's draft, with its record (which declares participant and campaign state today).
@@ -50,9 +50,9 @@ pub fn package_drafts(admitted: &AdmittedPackageArchive) -> Vec<PackageStateDraf
 }
 
 /// What a record declares or writes outside the tools: the campaign state's declared fields
-/// (`state_schemas`, key `state`), a participant entity's declared state (`entity_state_schema`)
-/// and the fields its starting calculations set.
-fn declared(record: &Json) -> Declared {
+/// (`state_schemas`, key `state`), a participant entity's declared state (`entity_state_schema`),
+/// the fields its starting calculations set, and the schema of a participant's sheet.
+pub(crate) fn declared(record: &Json) -> Declared {
     let mut declared = Declared::default();
     for schema in record["state_schemas"].as_array().into_iter().flatten() {
         if schema["key"] == "state" {
@@ -62,6 +62,9 @@ fn declared(record: &Json) -> Declared {
         }
     }
     for artifact in record["participant_artifacts"].as_array().into_iter().flatten() {
+        if artifact["schema"].is_object() && declared.participant_data.is_none() {
+            declared.participant_data = Some(artifact["schema"].clone());
+        }
         if let Some(properties) = artifact["entity_state_schema"]["properties"].as_object() {
             declared.participant.extend(properties.keys().cloned());
         }
