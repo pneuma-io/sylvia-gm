@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 
 use serde_json::json;
 use sylvia_app::character_building::{Character, OfferedChoice, Rules, Stage};
-use sylvia_app::initial_character_state::{initialize_campaign_character_state, materialize_initial_character_state};
+use sylvia_app::initial_character_state::{
+    initialize_campaign_character_state, materialize_initial_character_state,
+};
 use sylvia_base::yaml::safe_load;
 use sylvia_base::Json;
 use sylvia_domain::package_library::{manifest_from_record, ParticipantArtifactDeclaration};
@@ -33,8 +35,12 @@ fn srd() -> Srd {
     // The character's state as the package source declares it; the record copies it at a bump.
     let content = read_json("rulesets/srd-lite/content/character-creation-state.json");
     declaration.entity_state_schema = content["entity_state_schema"].as_object().cloned();
-    declaration.initial_state_calculations =
-        content["initial_state_calculations"].as_array().unwrap().iter().filter_map(|c| c.as_object().cloned()).collect();
+    declaration.initial_state_calculations = content["initial_state_calculations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c.as_object().cloned())
+        .collect();
     declaration.initial_state_validation = content["initial_state_validation"].as_object().cloned();
     let runtime = std::fs::read(repository("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
     let rules = match Rules::load(PACKAGE, runtime.as_slice(), Some(&declaration)) {
@@ -73,9 +79,14 @@ fn level_one_characters(srd: &Srd) -> Vec<(String, Character)> {
                 None,
             )
             .unwrap();
-            let state =
-                initialize_campaign_character_state(&row["participant"], &state, declaration, &campaign(), None)
-                    .unwrap();
+            let state = initialize_campaign_character_state(
+                &row["participant"],
+                &state,
+                declaration,
+                &campaign(),
+                None,
+            )
+            .unwrap();
             let mut character = srd.rules.blank_character();
             character.data = row["participant"].clone();
             character.state = Json::Object(state);
@@ -129,7 +140,12 @@ enum Outcome {
 
 /// Answers every choice the offer reaches, drawn at random from what it offers; the `class`
 /// choice only from `classes`.
-fn draw_answers(srd: &Srd, character: &Character, draw: &mut Draw, classes: &[&str]) -> Result<Json, Outcome> {
+fn draw_answers(
+    srd: &Srd,
+    character: &Character,
+    draw: &mut Draw,
+    classes: &[&str],
+) -> Result<Json, Outcome> {
     let mut picks = json!({});
     loop {
         let offer = srd.rules.offer(Stage::Advancement, character, &picks, &campaign());
@@ -266,13 +282,15 @@ fn fuzz(classes: &[&str], runs: u64, seed: u64) -> BTreeMap<Outcome, usize> {
                     .filter_map(|class| class["id"].as_str())
                     .filter(|class| classes.contains(class))
                     .collect();
-                let pool: Vec<&str> = if !held.is_empty() && draw.below(5) > 0 { held } else { classes.to_vec() };
+                let pool: Vec<&str> =
+                    if !held.is_empty() && draw.below(5) > 0 { held } else { classes.to_vec() };
                 let seed = format!("{run}-{id}-{level}");
                 let (mut outcome, mut next) = draw_level(&srd, &character, &mut draw, &pool, &seed);
                 if next.is_none() && pool.len() < classes.len() {
                     // The drawn class can't be taken now: count that, then draw from them all.
                     *counts.entry(outcome).or_insert(0) += 1;
-                    (outcome, next) = draw_level(&srd, &character, &mut draw, classes, &format!("{seed}-again"));
+                    (outcome, next) =
+                        draw_level(&srd, &character, &mut draw, classes, &format!("{seed}-again"));
                 }
                 *counts.entry(outcome).or_insert(0) += 1;
                 match next {
