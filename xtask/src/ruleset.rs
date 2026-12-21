@@ -22,9 +22,13 @@ use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_archive::{admit_package_archive, AdmittedPackageArchive};
 
-const USAGE: &str = "usage: cargo xtask ruleset check [PACKAGE...] [--counts]";
+const USAGE: &str =
+    "usage: cargo xtask ruleset check [PACKAGE...] [--counts]\n       cargo xtask ruleset draft-state OUT_DIR";
 
 pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
+    if arguments.first().map(String::as_str) == Some("draft-state") {
+        return crate::state_draft::main(root, &arguments[1..]);
+    }
     let (counts, packages): (Vec<&String>, Vec<&String>) =
         arguments.iter().skip(1).partition(|argument| *argument == "--counts");
     if arguments.first().map(String::as_str) != Some("check") || packages.iter().any(|p| p.starts_with("--"))
@@ -162,22 +166,32 @@ fn named(path: &Path) -> Result<Checked> {
 /// Every archive the app bundles, built as the owner builds them, its findings pointed at the
 /// repository's source files.
 pub(crate) fn bundled(root: &Path) -> Result<Vec<Checked>> {
-    let packages = BundledPackages::new(BundledSources::from_repository_root(root));
-    let archives = [
-        ("bundled SRD archive", packages.bundled_srd_archive()),
-        ("bundled Riichi archive", packages.bundled_riichi_archive()),
-    ];
     let sources = record_sources(root)?;
     let mut checked = Vec::new();
-    for (name, archive) in archives {
-        let archive = archive.map_err(|e| error(format!("{name}: {}", e.message())))?;
-        let admitted =
-            admit_package_archive(&archive).map_err(|e| error(format!("{name}: {}", e.message())))?;
+    for (name, admitted) in bundled_archives(root)? {
         let mut findings = check_package(&admitted);
         point_at_sources(root, &sources, &mut findings)?;
         checked.push(Checked::new(name.to_owned(), &admitted, findings));
     }
     Ok(checked)
+}
+
+/// Every archive the app bundles, admitted, with its name.
+pub(crate) fn bundled_archives(root: &Path) -> Result<Vec<(&'static str, AdmittedPackageArchive)>> {
+    let packages = BundledPackages::new(BundledSources::from_repository_root(root));
+    let archives = [
+        ("bundled SRD archive", packages.bundled_srd_archive()),
+        ("bundled Riichi archive", packages.bundled_riichi_archive()),
+    ];
+    let mut admitted = Vec::new();
+    for (name, archive) in archives {
+        let archive = archive.map_err(|e| error(format!("{name}: {}", e.message())))?;
+        admitted.push((
+            name,
+            admit_package_archive(&archive).map_err(|e| error(format!("{name}: {}", e.message())))?,
+        ));
+    }
+    Ok(admitted)
 }
 
 /// Each package id that has a record in the repository, with that record's path.

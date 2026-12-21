@@ -25,7 +25,7 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
     ),
     ("set", &["field", "value"]),
     ("set_participant", &["participant", "field", "value"]),
-    ("create_entity", &["id", "value"]),
+    ("create_entity", &["id", "value", "kind"]),
     ("require", &["condition", "error"]),
     ("request_choice", &["choice_id", "prompt", "options"]),
     ("apply_damage", &["target", "amount"]),

@@ -52,7 +52,10 @@ pub(crate) const DATA_FILE: &str = "rulesets/undeclared-roles.json";
 const FORMAT_DEFINITIONS: &str = "crates/sylvia-domain/src/content/definitions";
 /// Package-format sections the engine defines in code rather than in the definitions folder (the
 /// folder admits them as open objects). The keys each accepts are the format's own words.
-const ENGINE_FORMAT_FILES: [&str; 1] = ["crates/sylvia-engine/src/ruleset/character_building.rs"];
+const ENGINE_FORMAT_FILES: [&str; 2] = [
+    "crates/sylvia-engine/src/ruleset/character_building.rs",
+    "crates/sylvia-engine/src/ruleset/state_kinds.rs",
+];
 const HOST_CRATES: [&str; 3] =
     ["crates/sylvia-domain/src", "crates/sylvia-engine/src", "crates/sylvia-store/src"];
 const CAMPAIGNS: &str = "app-data/campaign";
