@@ -5,6 +5,9 @@ use crate::error::EngineError;
 use crate::expr::EvalError;
 use sylvia_domain::authority::MechanicsChoiceRequest;
 
+/// The class of [`ExecError::ruleset_expression`].
+pub const RULESET_EXPRESSION_ERROR: &str = "RulesetExpressionError";
+
 /// One exception in flight.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExecError {
@@ -45,6 +48,13 @@ impl ExecError {
 
     pub fn value_error(message: impl Into<String>) -> Self {
         Self::Python { class: "ValueError", message: message.into() }
+    }
+
+    /// An expression that failed at run time under
+    /// [`super::context::ExpressionFailure::Refuse`]: a ruleset mistake, so the call fails and
+    /// commits nothing.
+    pub fn ruleset_expression(message: impl Into<String>) -> Self {
+        Self::Python { class: RULESET_EXPRESSION_ERROR, message: message.into() }
     }
 
     /// Whether this leaves every execution layer untouched: a suspended choice.
