@@ -1,4 +1,4 @@
-//! What an expression that fails at run time gives (#1152): its own text in compatibility mode
+//! What an expression that fails at run time gives: its own text in compatibility mode
 //! (`ExpressionFailure::KeepText`, how the engine always ran), a refused call in
 //! `ExpressionFailure::Refuse`. A failure is a value that doesn't parse, a value whose first name
 //! is nothing the call has, or a `{path}` placeholder in text with no value. Also: expressions and
@@ -64,7 +64,7 @@ fn run(failure: ExpressionFailure, effects: Json) -> ToolResult {
     run_with(failure, Json::Null, effects)
 }
 
-/// The value `_out` was set to.
+/// The value the tool stored as its output.
 fn out(result: &ToolResult) -> Value {
     assert!(result.success, "the call succeeds: {:?}", result.error);
     result.context.get("_out").cloned().unwrap_or(Value::None)

@@ -43,8 +43,8 @@ fn dump(node: &Node) -> Value {
     }
 }
 
-/// Whether Python refused the case only for its length. The engine has no length limit (#1152),
-/// so such a text parses, or fails for what it holds, as any other text does.
+/// Whether the recorded case was refused only for its length. The engine has no length limit, so
+/// such a text parses, or fails for what it holds, as any other text does.
 fn refused_for_length(case: &Value) -> bool {
     case.get("error").and_then(Value::as_str).is_some_and(|message| {
         message.starts_with("Expression exceeds 500 character limit")

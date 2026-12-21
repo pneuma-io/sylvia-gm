@@ -8,8 +8,8 @@
 //! Who calls it today: `cargo xtask ruleset check` and `cargo xtask srd-lite check`. Builder's
 //! draft check (`builder/ruleset_tools.rs`), import (`import_repair.rs`), the setting and Plan
 //! snapshot materializers and the bundled preinstall still call package admission and the
-//! authoring check themselves; they move onto `check_package` in a later change of #1152, after
-//! which no caller runs a rule on its own.
+//! authoring check themselves; they move onto `check_package` next, after which no caller runs
+//! a rule on its own.
 //!
 //! The rules are listed in [`RULES`]. Each finding's `code` is its rule's code. A rule reads only
 //! what the package declares; nothing here names a ruleset, a tool or a campaign.

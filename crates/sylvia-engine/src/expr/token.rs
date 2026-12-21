@@ -13,8 +13,7 @@ use sylvia_base::text::repr;
 mod table;
 
 // An expression and its string literals have no length limit: a long expression is the author's
-// to write, and one that was refused for its length was kept as its own text (#1152). Nesting stays
-// bounded, since the parser recurses.
+// to write. Nesting stays bounded, since the parser recurses.
 pub const MAX_NESTING_DEPTH: usize = 20;
 
 pub const FORBIDDEN_IDENTIFIERS: &[&str] = &[
