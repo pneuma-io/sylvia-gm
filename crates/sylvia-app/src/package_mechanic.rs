@@ -19,6 +19,7 @@ use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
+use sylvia_engine::exec::spending::Ledger;
 use sylvia_engine::exec::tool::{prepare_tool_context, Prepared, ToolResult};
 use sylvia_engine::exec::ExecutionContext;
 use sylvia_engine::exec::{
@@ -70,6 +71,7 @@ pub(crate) struct PackageHost {
     ruleset_config: Value,
     definitions: Value,
     procedures: Vec<ExecProcedure>,
+    ledger: Option<Ledger>,
 }
 
 impl PackageHost {
@@ -101,6 +103,7 @@ impl PackageHost {
                     _ => None,
                 })
                 .collect(),
+            ledger: Ledger::read(&Data::Dict(runtime.ruleset.clone())),
         }
     }
 
@@ -138,6 +141,9 @@ impl ToolHost for PackageHost {
     }
     fn procedures(&self) -> &[ExecProcedure] {
         &self.procedures
+    }
+    fn ledger(&self) -> Option<&Ledger> {
+        self.ledger.as_ref()
     }
     /// Nested calls: a declared tool's state-bound parameters are bound, keeping the arguments the
     /// Ruleset passed explicitly.
@@ -715,6 +721,9 @@ impl PlayerViewBridge {
 impl StateBridge for PlayerViewBridge {
     fn entity_exists(&self, entity_id: &str) -> bool {
         self.inner.entity_exists(entity_id)
+    }
+    fn entity_ids(&self) -> Vec<String> {
+        self.inner.entity_ids()
     }
     fn get_entity(&self, entity_id: &str) -> Result<Value, ExecError> {
         player_known(&self.inner.get_entity(entity_id)?)

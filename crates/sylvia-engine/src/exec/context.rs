@@ -44,6 +44,8 @@ pub struct Extras {
     pub published_result: Option<Value>,
     pub entity_parameter_names: BTreeSet<String>,
     pub participant_parameter_names: BTreeSet<String>,
+    /// A decided run's cost, planned with its preconditions and taken before its effects.
+    pub charges: Vec<super::charges::Charge>,
 }
 
 /// How a nested `call` runs: as the package runtime's nested executor (the bridge's combat

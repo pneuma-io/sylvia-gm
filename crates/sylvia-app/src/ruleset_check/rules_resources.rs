@@ -4,7 +4,11 @@
 //! rules hold the declarations to what the engine can do: each resource is a declared integer
 //! field of a declared kind, each payment's holder and amount are inputs the tool has, and no
 //! tool writes a resource's field except through the engine or as one of the tools the resource
-//! says may give it back. Nothing here names a ruleset, a tool or a resource.
+//! says may give it back. A cost is paid only by a run someone decided, so a tool with a cost
+//! that another tool calls is a finding; and a resource refreshed at turn start needs the turn
+//! starts declared (`action_guarantees.boundaries.turn_start`), each naming an input of a
+//! declared kind. A fight's end refreshes every entity holding a per-turn field, so no other kind
+//! may hold that field for something else. Nothing here names a ruleset, a tool or a resource.
 
 use super::rules::{finding, runtime_tool};
 use super::PACKAGE_RECORD_PATH;
@@ -26,6 +30,10 @@ const RESOURCE_UNKNOWN: &str = "spends_resource_unknown";
 const SPENDS_INVALID: &str = "spends_invalid";
 const WRITTEN_OUTSIDE: &str = "resource_written_outside_spends";
 const COST_HINT: &str = "control_cost_hint";
+const TOOL_CALLED: &str = "spends_tool_called";
+const TURN_START_MISSING: &str = "resource_turn_start_missing";
+const HOLDER_INVALID: &str = "turn_start_holder_invalid";
+const FIELD_SHARED: &str = "resource_field_shared";
 
 /// The schema key of an input the engine measures before the tool runs (a distance, a sight line).
 const MEASURED_FACT: &str = "x-sylvia-gm-fact";
@@ -49,6 +57,9 @@ pub(super) fn resources(
     for (tool, definition) in runtime {
         found.extend(check.spends(manifest, tool, definition));
     }
+    found.extend(check.called(raw));
+    found.extend(check.turn_starts(raw));
+    found.extend(check.shared());
     found.extend(check.written_outside());
     if !declared.is_empty() {
         found.extend(cost_hints(id, manifest));
@@ -368,6 +379,146 @@ impl Check<'_> {
         found
     }
 
+    /// Every `call` of a tool with a cost, from a tool's effects or a procedure's steps: such a
+    /// run is never a decided one, so it never pays. A deferred call isn't run here.
+    fn called(&self, raw: &Data) -> Vec<RulesetDiagnostic> {
+        let costly: Vec<&str> = self
+            .runtime
+            .iter()
+            .filter(|(_, definition)| resources::spends(definition).is_some())
+            .map(|(tool, _)| tool.as_str())
+            .collect();
+        if costly.is_empty() {
+            return Vec::new();
+        }
+        let mut callers: Vec<(String, &Data)> =
+            self.runtime.iter().map(|(tool, definition)| (format!("$.tools.{tool}"), *definition)).collect();
+        if let Some(Data::Dict(procedures)) = raw.get_str("procedures") {
+            for (name, procedure) in procedures {
+                if let Data::Str(name) = name {
+                    callers.push((format!("$.procedures.{name}"), procedure));
+                }
+            }
+        }
+        let mut found = Vec::new();
+        for (at, definition) in callers {
+            let mut calls = Vec::new();
+            calls_in(definition, &mut calls);
+            calls.dedup();
+            for called in calls.into_iter().filter(|called| costly.contains(called)) {
+                found.push(self.finding(
+                    TOOL_CALLED,
+                    at.clone(),
+                    format!(
+                        "'{}' calls tool '{called}', which has a cost: a run from another tool's effects or a \
+                         procedure never pays, so the cost would go unpaid",
+                        at.rsplit('.').next().unwrap_or_default()
+                    ),
+                    "Declare the cost on the tool the player or GM runs, and call a tool without spends.",
+                ));
+            }
+        }
+        found
+    }
+
+    /// The turn starts: declared when a resource refreshes at turn start, and each naming an
+    /// input of a declared kind.
+    fn turn_starts(&self, raw: &Data) -> Vec<RulesetDiagnostic> {
+        let starts = match raw.get_str("action_guarantees").and_then(|section| section.get_str("boundaries"))
+        {
+            Some(boundaries) => match boundaries.get_str("turn_start") {
+                Some(Data::List(starts)) => starts.clone(),
+                _ => Vec::new(),
+            },
+            None => Vec::new(),
+        };
+        let mut found = Vec::new();
+        if starts.is_empty() {
+            for (name, resource) in self.declared {
+                if resource.refresh.as_ref().is_some_and(|refresh| refresh.at == TURN_START) {
+                    found.push(self.finding(
+                        TURN_START_MISSING,
+                        format!("$.{SECTION}.{name}.refresh"),
+                        format!(
+                            "resource '{name}' is refreshed at turn start, and the runtime declares no turn start: \
+                             it would never be refreshed"
+                        ),
+                        "Name the tools that begin a turn under action_guarantees.boundaries.turn_start, \
+                         each with the input whose turn it is.",
+                    ));
+                }
+            }
+        }
+        for (index, start) in starts.iter().enumerate() {
+            let (Some(tool), Some(holder)) = (text(start.get_str("tool")), text(start.get_str("holder")))
+            else {
+                continue;
+            };
+            // A tool or input that doesn't exist is the guarantees check's finding.
+            let Some((_, definition)) = self.runtime.iter().find(|(name, _)| name == tool) else { continue };
+            let Some(input) = parameter(definition, holder) else { continue };
+            let kind = text(input.get_str("kind"));
+            let declared = kind.is_some_and(|kind| {
+                ![STATE_KIND, COMBAT_KIND].contains(&kind)
+                    && self.declarations.is_some_and(|declarations| declarations.kinds.contains_key(kind))
+            });
+            if !declared {
+                found.push(self.finding(
+                    HOLDER_INVALID,
+                    format!("$.action_guarantees.boundaries.turn_start[{index}].holder"),
+                    match kind {
+                        Some(kind) => format!(
+                            "turn start '{tool}' names input '{holder}', whose kind '{kind}' isn't a declared entity kind"
+                        ),
+                        None => format!("turn start '{tool}' names input '{holder}', which says no kind"),
+                    },
+                    "Give the input the kind of the entity whose turn begins, declared under state_kinds.",
+                ));
+            }
+        }
+        found
+    }
+
+    /// A per-turn resource's field that another kind declares too, with no per-turn resource of
+    /// its own there: a fight's end, which refreshes every entity holding the field, would
+    /// overwrite it.
+    fn shared(&self) -> Vec<RulesetDiagnostic> {
+        let Some(declarations) = self.declarations else { return Vec::new() };
+        let per_turn: Vec<(&String, &Resource)> = self
+            .declared
+            .iter()
+            .filter(|(_, resource)| resource.refresh.as_ref().is_some_and(|refresh| refresh.at == TURN_START))
+            .collect();
+        let mut found = Vec::new();
+        for (name, resource) in &per_turn {
+            if !self.holder_known(resource) {
+                continue;
+            }
+            let path = resource.path();
+            for kind in declarations.kinds.keys() {
+                if kind == &resource.kind || [STATE_KIND, COMBAT_KIND].contains(&kind.as_str()) {
+                    continue;
+                }
+                let refreshed_there =
+                    per_turn.iter().any(|(_, other)| &other.kind == kind && other.field == resource.field);
+                if declarations.field(kind, &path).is_some() && !refreshed_there {
+                    found.push(self.finding(
+                        FIELD_SHARED,
+                        format!("$.{SECTION}.{name}.field"),
+                        format!(
+                            "resource '{name}' is refreshed at turn start in field '{}', and kind '{kind}' holds a \
+                             '{}' of its own: a fight's end refreshes every entity holding it",
+                            resource.field, resource.field
+                        ),
+                        "Give the resource a field no other kind uses, or declare the same per-turn resource \
+                         for that kind.",
+                    ));
+                }
+            }
+        }
+        found
+    }
+
     /// Every write to a resource's field by a tool the resource doesn't name in `granted_by`.
     fn written_outside(&self) -> Vec<RulesetDiagnostic> {
         let mut found = Vec::new();
@@ -390,6 +541,23 @@ impl Check<'_> {
             }
         }
         found
+    }
+}
+
+/// The tools a definition's effects or steps `call`, in order, leaving out a deferred call.
+fn calls_in<'a>(value: &'a Data, calls: &mut Vec<&'a str>) {
+    match value {
+        Data::Dict(pairs) => {
+            for (key, item) in pairs {
+                match (key, item) {
+                    (Data::Str(key), _) if key == "defer" => {}
+                    (Data::Str(key), Data::Str(tool)) if key == "call" => calls.push(tool),
+                    _ => calls_in(item, calls),
+                }
+            }
+        }
+        Data::List(items) => items.iter().for_each(|item| calls_in(item, calls)),
+        _ => {}
     }
 }
 
