@@ -42325,7 +42325,7 @@ state_kinds:
             subject: {}
             suspended: {}
       thunderwave_current_cast:
-        type: object
+        type: [object, 'null']
         properties:
           caster: {}
           origin: {}
@@ -288377,8 +288377,8 @@ tools:
             - set:
                 field: _push_to
                 value:
-                - _push_from[0] + floor(_push_x / _push_span * _push_try / _push_cell + 0.5) * _push_cell
-                - _push_from[1] + floor(_push_y / _push_span * _push_try / _push_cell + 0.5) * _push_cell
+                - _push_from[0] + (2 * _push_x * _push_try + _push_span * _push_cell) // (2 * _push_span * _push_cell) * _push_cell
+                - _push_from[1] + (2 * _push_y * _push_try + _push_span * _push_cell) // (2 * _push_span * _push_cell) * _push_cell
                 - _push_from[2]
             - spatial_query:
                 scene: state.spatial_scene
