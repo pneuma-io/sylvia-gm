@@ -190,16 +190,48 @@ async fn a_service_that_stays_busy_ends_with_a_message_that_says_so() {
     }
 }
 
-/// A request that is not streamed: retried by every provider that retries a rate limit there.
+/// A request that is not streamed, as a summary of a long chat is.
 #[tokio::test(start_paused = true)]
 async fn a_whole_reply_from_a_service_that_stays_busy_says_so() {
-    for (path, requests) in PATHS.into_iter().zip([11, 11, 11, 1]) {
+    for path in PATHS {
         let transport = ScriptedTransport::new(vec![busy(503, None)]);
         let request = ProviderRequest::new(vec![json!({"role": "user", "content": "Ready?"})]);
         let error = provider(path, &transport).generate(request).await.unwrap_err();
         assert_eq!(provider_error_reply(&error, None).message, BUSY_MESSAGE, "{path}");
-        assert_eq!(transport.requests().len(), requests, "{path}");
+        assert_eq!(transport.requests().len(), 11, "{path}");
     }
+}
+
+/// Gemini's whole reply after a rate limit, a busy service, a lost connection and a timeout: each
+/// is waited for with the notice a stream shows, and the chat goes on.
+#[tokio::test(start_paused = true)]
+async fn a_whole_reply_from_gemini_comes_through_after_failures_that_pass() {
+    use sylvia_provider::http::TransportError;
+    let answer =
+        json!({"candidates": [{"content": {"parts": [{"text": "Ready."}]}, "finishReason": "STOP"}]});
+    let transport = ScriptedTransport::new(vec![
+        busy(429, Some("37")),
+        busy(503, None),
+        ScriptedReply::Fail(TransportError::Connection("reset".into())),
+        ScriptedReply::Fail(TransportError::Timeout("timed out".into())),
+        ScriptedReply::ok("application/json", vec![answer.to_string().into_bytes()]),
+    ]);
+    let provider = provider("gemini_generate_content", &transport);
+    let notices = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&notices);
+    let started = tokio::time::Instant::now();
+    let request = ProviderRequest::new(vec![json!({"role": "user", "content": "Ready?"})]);
+    let response = with_retry_notice(
+        Arc::new(move |reason| seen.lock().unwrap().push(reason)),
+        provider.generate(request),
+    )
+    .await
+    .expect("the fifth attempt answers");
+    assert_eq!(response.content.as_deref(), Some("Ready."));
+    assert_eq!(transport.requests().len(), 5);
+    let (slow, failed) = (Some(RetryReason::RateLimited), Some(RetryReason::Failed));
+    assert_eq!(*notices.lock().unwrap(), [slow, slow, failed, failed, None]);
+    assert!(started.elapsed() >= Duration::from_secs(37), "the wait Gemini asked for");
 }
 
 /// The three services that can say so inside a reply already answered with 200.
