@@ -15,7 +15,7 @@ use sylvia_domain::{DomainError, DomainResult};
 /// The largest character file read. The browser version's upload limit is the same.
 pub const MAX_CARD_BYTES: usize = 48 * 1024 * 1024;
 /// The longest character text read from a PNG, as it is stored there (base64).
-pub const MAX_PNG_CARD_CHARS: usize = 12_000_000;
+pub(crate) const MAX_PNG_CARD_CHARS: usize = 12_000_000;
 /// The largest side and area of a picture shown as a portrait.
 const MAX_PORTRAIT_SIDE: u64 = 8192;
 const MAX_PORTRAIT_PIXELS: u64 = 16_777_216;
@@ -32,18 +32,18 @@ fn refused(message: impl Into<String>) -> DomainError {
 }
 
 /// One character file, read.
-pub struct CardFile<'a> {
+pub(crate) struct CardFile<'a> {
     /// The bytes that may be kept: the file's own, or a copy without its keys.
-    pub kept: Cow<'a, [u8]>,
+    pub(crate) kept: Cow<'a, [u8]>,
     /// `png` or `json`.
-    pub container: &'static str,
-    pub value: Json,
+    pub(crate) container: &'static str,
+    pub(crate) value: Json,
     /// A PNG that holds both a V2 and a V3 character.
-    pub dual: bool,
+    pub(crate) dual: bool,
     /// Whether something that looks like a key was taken out.
-    pub key_removed: bool,
+    pub(crate) key_removed: bool,
     /// Whether the PNG is too large to show as a portrait.
-    pub portrait_too_large: bool,
+    pub(crate) portrait_too_large: bool,
 }
 
 /// `size` in the unit a player reads it in.
@@ -57,7 +57,7 @@ pub(crate) fn size_text(size: usize) -> String {
 }
 
 /// The character in `source`, with nothing in it that looks like a key.
-pub fn read_card_file(source: &[u8]) -> DomainResult<CardFile<'_>> {
+pub(crate) fn read_card_file(source: &[u8]) -> DomainResult<CardFile<'_>> {
     if source.is_empty() {
         return Err(refused("This file is empty. Export the character again from its app."));
     }

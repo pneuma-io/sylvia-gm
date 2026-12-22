@@ -104,7 +104,7 @@ fn read(card: &Json) -> CardPreview {
 }
 
 fn told(preview: &CardPreview, list: &str) -> String {
-    preview.conversion.get(list).map(Json::to_string).unwrap_or_default()
+    preview.report().get(list).map(Json::to_string).unwrap_or_default()
 }
 
 fn refusal(source: &[u8]) -> String {
@@ -278,7 +278,7 @@ fn a_field_of_the_wrong_kind_is_left_out_alone() {
             assert_eq!(preview.profile["name"], "Tamsin Rook", "{field} = {wrong}");
             let used_by_sylvia =
                 !matches!(field, "system_prompt" | "post_history_instructions" | "extensions");
-            assert_eq!(preview.conversion.contains_key("left_out"), used_by_sylvia, "{field} = {wrong}");
+            assert_eq!(!preview.conversion.left_out.is_empty(), used_by_sylvia, "{field} = {wrong}");
         }
     }
 }

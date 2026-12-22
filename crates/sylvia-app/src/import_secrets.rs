@@ -57,7 +57,7 @@ fn shapes() -> &'static regex::Regex {
 }
 
 /// `text` without the keys in it, or `None` when it holds none.
-pub fn cleaned_text(text: &str) -> Option<String> {
+pub(crate) fn cleaned_text(text: &str) -> Option<String> {
     match shapes().replace_all(text, REMOVED) {
         Cow::Borrowed(_) => None,
         Cow::Owned(cleaned) => Some(cleaned),
@@ -101,7 +101,7 @@ fn named(name: &str) -> Named {
 }
 
 /// Every key in `value` blanked. Whether there were any.
-pub fn clean_json(value: &mut Json) -> bool {
+pub(crate) fn clean_json(value: &mut Json) -> bool {
     clean(value, Named::Nothing)
 }
 
@@ -162,7 +162,7 @@ fn clean_map(map: &mut JsonMap, above: Named) -> bool {
 fn settings_block(name: &str, item: &Json) -> bool {
     let block = match item {
         Json::Object(_) => true,
-        Json::Array(items) => items.iter().any(Json::is_object),
+        Json::Array(items) => items.iter().any(|item| item.as_object().is_some()),
         _ => false,
     };
     block && !CHARACTER_PARTS.contains(&name)

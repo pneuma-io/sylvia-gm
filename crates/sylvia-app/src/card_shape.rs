@@ -46,21 +46,21 @@ const LISTS: [(&str, &str, usize, bool); 4] = [
 pub(crate) const MARINARA_CHARACTER: &str = "marinara-character";
 
 /// A character brought to shape.
-pub struct Card {
+pub(crate) struct Card {
     /// 1, 2 or 3.
-    pub version: u8,
+    pub(crate) version: u8,
     /// The format's name in the saved character's provenance.
-    pub format: String,
+    pub(crate) format: String,
     /// The character's fields. `name` is always there.
-    pub data: JsonMap,
+    pub(crate) data: JsonMap,
     /// The file's fields beside the character, as they were.
-    pub outer: JsonMap,
+    pub(crate) outer: JsonMap,
     /// Character fields the file doesn't have, by the names a player reads.
-    pub missing: Vec<String>,
+    pub(crate) missing: Vec<String>,
     /// What was taken out, and why.
-    pub left_out: Vec<String>,
+    pub(crate) left_out: Vec<String>,
     /// Another app's own parts of its file, which only that app uses.
-    pub app_parts: Vec<String>,
+    pub(crate) app_parts: Vec<String>,
 }
 
 fn refused(message: &str) -> DomainError {
@@ -74,7 +74,7 @@ const LOREBOOK: &str =
 const PERSONA: &str = "This is a persona, not a character. Sylvia can't bring in personas yet.";
 
 /// The character in a file's JSON.
-pub fn read_card(value: Json) -> DomainResult<Card> {
+pub(crate) fn read_card(value: Json) -> DomainResult<Card> {
     let Json::Object(value) = value else { return Err(refused(NOT_A_CHARACTER)) };
     match value.get("type").and_then(Json::as_str) {
         Some("marinara_character") => return read_native(value),
@@ -104,7 +104,7 @@ pub fn read_card(value: Json) -> DomainResult<Card> {
         .into_iter()
         .filter(|(key, _)| !matches!(key.as_str(), "spec" | "spec_version" | "data"))
         .collect();
-    shaped(version, format!("character-card-v{version}"), data, outer)
+    Ok(Card { outer, ..shaped(version, format!("character-card-v{version}"), data)? })
 }
 
 /// A V1 card: the character's fields at the top of the file. Other files have a name and a
@@ -114,7 +114,7 @@ fn read_flat(value: JsonMap) -> DomainResult<Card> {
         return Err(refused(PERSONA));
     }
     if ["personality", "scenario", "first_mes", "mes_example"].iter().any(|key| value.contains_key(*key)) {
-        return shaped(1, "character-card-v1".into(), value, JsonMap::new());
+        return shaped(1, "character-card-v1".into(), value);
     }
     Err(refused(if value.contains_key("entries") { LOREBOOK } else { NOT_A_CHARACTER }))
 }
@@ -131,9 +131,7 @@ fn read_native(mut value: JsonMap) -> DomainResult<Card> {
         .filter(|(key, _)| !matches!(key.as_str(), "spec" | "spec_version"))
         .map(|(key, _)| key)
         .collect();
-    let mut card = shaped(2, MARINARA_CHARACTER.into(), data, JsonMap::new())?;
-    card.app_parts = app_parts;
-    Ok(card)
+    Ok(Card { app_parts, ..shaped(2, MARINARA_CHARACTER.into(), data)? })
 }
 
 /// Why a value can't be used as a text of at most `longest` characters, if it can't.
@@ -175,8 +173,18 @@ fn keep_texts(items: &mut Vec<Json>, name: &str, longest: usize, left_out: &mut 
     });
 }
 
-fn shaped(version: u8, format: String, mut data: JsonMap, outer: JsonMap) -> DomainResult<Card> {
-    let (mut missing, mut left_out) = (Vec::new(), Vec::new());
+/// The character with only what can be used in it.
+fn shaped(version: u8, format: String, data: JsonMap) -> DomainResult<Card> {
+    let mut card = Card {
+        version,
+        format,
+        data,
+        outer: Default::default(),
+        missing: Vec::new(),
+        left_out: Vec::new(),
+        app_parts: Vec::new(),
+    };
+    let Card { data, missing, left_out, .. } = &mut card;
     if data.get("name").and_then(Json::as_str).is_none_or(|name| {
         let name = text::strip(name);
         name.is_empty() || name.contains('\0')
@@ -190,7 +198,7 @@ fn shaped(version: u8, format: String, mut data: JsonMap, outer: JsonMap) -> Dom
             missing.push((*name).to_owned());
         }
         let fault = data.get(*key).and_then(|value| text_fault(value, *longest));
-        take_unless(&mut data, key, name, fault, &mut left_out);
+        take_unless(data, key, name, fault, left_out);
     }
     for (key, name, longest, told) in LISTS {
         // A V1 card's extra fields are its own app's, whatever they are called.
@@ -203,18 +211,16 @@ fn shaped(version: u8, format: String, mut data: JsonMap, outer: JsonMap) -> Dom
                     missing.push(format!("{name}s"));
                 }
             }
-            Some(Json::Array(items)) => keep_texts(items, name, longest, &mut left_out),
-            Some(_) => {
-                take_unless(&mut data, key, &format!("{name}s"), Some("not a list".into()), &mut left_out)
-            }
+            Some(Json::Array(items)) => keep_texts(items, name, longest, left_out),
+            Some(_) => take_unless(data, key, &format!("{name}s"), Some("not a list".into()), left_out),
         }
     }
 
     let fault = data.get("nickname").and_then(|value| text_fault(value, SHORT_TEXT));
-    take_unless(&mut data, "nickname", "Nickname", fault, &mut left_out);
+    take_unless(data, "nickname", "Nickname", fault, left_out);
     for (key, name) in [("creation_date", "Creation date"), ("modification_date", "Last change date")] {
         let fault = data.get(key).filter(|value| !value.is_number()).map(|_| "not a number".into());
-        take_unless(&mut data, key, name, fault, &mut left_out);
+        take_unless(data, key, name, fault, left_out);
     }
     let fault = data.get("creator_notes_multilingual").and_then(|notes| match notes.as_object() {
         Some(notes) => (notes.len() > 64
@@ -224,26 +230,21 @@ fn shaped(version: u8, format: String, mut data: JsonMap, outer: JsonMap) -> Dom
         .then(|| "not texts by language".to_owned()),
         None => Some("not texts by language".into()),
     });
-    take_unless(
-        &mut data,
-        "creator_notes_multilingual",
-        "Creator's notes in other languages",
-        fault,
-        &mut left_out,
-    );
+    take_unless(data, "creator_notes_multilingual", "Creator's notes in other languages", fault, left_out);
 
-    shape_book(&mut data, &mut left_out);
-    shape_assets(&mut data, &mut left_out);
+    shape_book(&mut card);
+    shape_assets(&mut card);
 
+    let left_out = &mut card.left_out;
     if left_out.len() > MAX_NAMED {
         let more = left_out.len() - MAX_NAMED;
         left_out.truncate(MAX_NAMED);
         left_out.push(format!("{more} more like these"));
     }
-    Ok(Card { version, format, data, outer, missing, left_out, app_parts: Vec::new() })
+    Ok(card)
 }
 
-/// The name a saved character gets: without outer spaces, and no longer than a name may be.
+/// The name a saved character gets: without outer spaces, and within a name's length limit.
 pub(crate) fn saved_name(name: &str) -> String {
     let name = text::strip(name);
     if text::len(name) <= MAX_NAME {
@@ -255,7 +256,8 @@ pub(crate) fn saved_name(name: &str) -> String {
 
 /// The embedded lorebook: a list of entries that each have a text. Apps write the entries as a list
 /// or by number.
-fn shape_book(data: &mut JsonMap, left_out: &mut Vec<String>) {
+fn shape_book(card: &mut Card) {
+    let Card { data, left_out, .. } = card;
     let entries = match data.get_mut("character_book") {
         None => return,
         Some(Json::Object(book)) => {
@@ -349,7 +351,7 @@ fn shape_entry(index: usize, entry: Json, left_out: &mut Vec<String>) -> Option<
         ("constant", Json::is_boolean),
         ("selective", Json::is_boolean),
         ("use_regex", Json::is_boolean),
-        ("extensions", Json::is_object),
+        ("extensions", |value| value.as_object().is_some()),
     ];
     for (key, fits) in fields {
         if entry.get(key).is_some_and(|value| !fits(value)) {
@@ -360,7 +362,8 @@ fn shape_entry(index: usize, entry: Json, left_out: &mut Vec<String>) -> Option<
 }
 
 /// The card's list of pictures and sounds, each with an address Sylvia can keep. None is opened.
-fn shape_assets(data: &mut JsonMap, left_out: &mut Vec<String>) {
+fn shape_assets(card: &mut Card) {
+    let Card { data, left_out, .. } = card;
     match data.get_mut("assets") {
         None => {}
         Some(Json::Array(assets)) => {

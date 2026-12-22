@@ -75,8 +75,14 @@
   /** @param {string} message */
   function setPackageInstallStatus(message) {
     $('package-install-status').textContent = message;
-    // The buttons that set it can be scrolled past it.
-    if (message) $('package-install-status').scrollIntoView({ block: 'nearest' });
+  }
+  /**
+   * How a character card's import went, brought into view: its preview is below the line that says so.
+   * @param {string} message
+   */
+  function setCharacterCardOutcome(message) {
+    setPackageInstallStatus(message);
+    $('package-install-status').scrollIntoView({ block: 'nearest' });
   }
   /** @param {boolean} busy */
   function setCharacterCardBusy(busy) {
@@ -129,7 +135,7 @@
       $('character-card-preview-notices').hidden = !notices.length;
       $('character-card-preview').hidden = false;
     } catch (error) {
-      setPackageInstallStatus(friendlyCommandError('Character-card preview failed', error));
+      setCharacterCardOutcome(friendlyCommandError('Character-card preview failed', error));
     } finally {
       setCharacterCardBusy(false);
     }
@@ -144,7 +150,7 @@
         throw new Error('Character-card import was not confirmed');
       state.pendingCharacterCard = null;
       $('character-card-preview').hidden = true;
-      setPackageInstallStatus(
+      setCharacterCardOutcome(
         `Saved ${result.profile.name} as a Universal character card. Needs ruleset adaptations. Choose it during campaign setup and adapt it to your selected ruleset.`,
       );
       if (state.bridge.campaign_creation_catalog) {
@@ -152,7 +158,7 @@
         renderCharacterProfiles();
       }
     } catch (error) {
-      setPackageInstallStatus(friendlyCommandError('Character-card import failed', error));
+      setCharacterCardOutcome(friendlyCommandError('Character-card import failed', error));
     } finally {
       setCharacterCardBusy(false);
     }

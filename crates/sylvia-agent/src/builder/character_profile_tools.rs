@@ -124,7 +124,7 @@ fn card(owner: &Owner, params: &JsonMap, importing: bool) -> Result<Json, Stop> 
             ("published", Json::Bool(false)),
             ("version", version.into()),
             ("source_sha256", preview.source_sha256.clone().into()),
-            ("conversion_preview", Json::Object(preview.report())),
+            ("conversion_preview", preview.report()),
             ("profile_preview", Json::Object(preview.profile)),
             ("campaign_ready", Json::Bool(false)),
             ("adaptation_required", Json::Bool(true)),

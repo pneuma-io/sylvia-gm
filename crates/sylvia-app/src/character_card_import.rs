@@ -59,19 +59,38 @@ fn foreign(value: Json, version: &str) -> Json {
     serde_json::json!({"status": "preserved_only", "format": version, "settings": value})
 }
 
+/// What went where, in words a player can read. The last three are there only when they say something.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+pub struct Report {
+    pub imported: Vec<String>,
+    pub transformed: Vec<String>,
+    pub preserved_only: Vec<String>,
+    pub unsupported: Vec<String>,
+    pub omitted: Vec<String>,
+    /// The character's fields the file doesn't have.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub missing: Vec<String>,
+    /// What can't be used or has no room, and why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<String>,
+    /// What the player should do about their own file.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
+}
+
 /// `CardPreview`: the converted profile, the source digest and the conversion report.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CardPreview {
     pub profile: JsonMap,
     pub source_sha256: String,
-    pub conversion: JsonMap,
+    pub conversion: Report,
     /// The bytes to keep when they aren't the file's own: a copy without its keys.
     kept: Option<Vec<u8>>,
 }
 
 impl CardPreview {
-    pub fn report(&self) -> JsonMap {
-        self.conversion.clone()
+    pub fn report(&self) -> Json {
+        serde_json::to_value(&self.conversion).expect("lists of texts")
     }
 
     /// The bytes of `source` that may be saved; `source_sha256` is theirs.
@@ -82,10 +101,6 @@ impl CardPreview {
 
 fn object(value: &mut Json) -> &mut JsonMap {
     value.as_object_mut().expect("an object")
-}
-
-fn push(report: &mut JsonMap, list: &str, item: impl Into<String>) {
-    report[list].as_array_mut().expect("a list").push(Json::String(item.into()));
 }
 
 /// `p.setdefault(key, {})` (or `[]`), as an object or list to fill.
@@ -130,12 +145,11 @@ pub fn preview_character_card(source: &[u8]) -> DomainResult<CardPreview> {
     }
     let (profile, mut conversion) = fitted.expect("the last try returns");
     if file.key_removed {
-        conversion.insert("omitted".into(), Json::Array(Vec::new()));
-        note(
-            &mut conversion,
-            "warnings",
+        conversion.omitted.clear();
+        conversion.warnings.push(
             "This file holds something that looks like a key or password. Sylvia left it out of its own copy. Your \
-             file still has it, so take it out before you share the file.",
+             file still has it, so take it out before you share the file."
+                .into(),
         );
     }
     let kept = match file.kept {
@@ -151,12 +165,6 @@ struct Keeps {
     lore: bool,
 }
 
-/// `push` to a list the report has only when there is something to say.
-fn note(report: &mut JsonMap, list: &str, item: impl Into<String>) {
-    setdefault(report, list, Json::Array(Vec::new()));
-    push(report, list, item);
-}
-
 /// The card's fields in a saved character's places, and the report of what went where.
 fn convert(
     card: &Card,
@@ -164,13 +172,11 @@ fn convert(
     import_source: &Json,
     dual: bool,
     portrait_too_large: bool,
-) -> (JsonMap, JsonMap) {
+) -> (JsonMap, Report) {
     let Card { version, data, .. } = card;
     let label = &card.format;
-    let mut report = JsonMap::new();
-    for list in ["imported", "transformed", "preserved_only", "unsupported", "omitted"] {
-        report.insert(list.into(), Json::Array(Vec::new()));
-    }
+    let mut report =
+        Report { missing: card.missing.clone(), left_out: card.left_out.clone(), ..Report::default() };
     let name = data["name"].as_str().expect("a card has a name");
     let saved = saved_name(name);
     let mut p = serde_json::json!({
@@ -185,11 +191,11 @@ fn convert(
         "import_source": import_source,
     });
     let p_map = object(&mut p);
-    push(&mut report, "imported", "name");
+    report.imported.push("name".into());
     if text::strip(name) != saved {
-        push(&mut report, "transformed", "name: shortened to fit; the kept original has all of it");
+        report.transformed.push("name: shortened to fit; the kept original has all of it".into());
     } else if name != saved {
-        push(&mut report, "transformed", "name: removed outer whitespace; original retained");
+        report.transformed.push("name: removed outer whitespace; original retained".into());
     }
     let mut consumed = vec!["name"];
     for (key, section, field) in [
@@ -201,12 +207,12 @@ fn convert(
         let Some(item) = data.get(key) else { continue };
         object(&mut p_map[section]).insert(field.into(), item.clone());
         consumed.push(key);
-        push(&mut report, "imported", key);
+        report.imported.push(key.into());
     }
     if let Some(item) = data.get("mes_example") {
         p_map["dialogue_examples"] = serde_json::json!([{"id": "card-dialogue", "text": item}]);
         consumed.push("mes_example");
-        push(&mut report, "imported", "mes_example");
+        report.imported.push("mes_example".into());
     }
     if *version > 1 {
         let mut metadata = JsonMap::new();
@@ -219,13 +225,13 @@ fn convert(
             let Some(item) = data.get(key) else { continue };
             metadata.insert(field.into(), item.clone());
             consumed.push(key);
-            push(&mut report, "imported", key);
+            report.imported.push(key.into());
         }
         p_map.insert("metadata".into(), Json::Object(metadata));
         if let Some(item) = data.get("alternate_greetings") {
             object(&mut p_map["greetings"]).insert("alternatives".into(), item.clone());
             consumed.push("alternate_greetings");
-            push(&mut report, "imported", "alternate_greetings");
+            report.imported.push("alternate_greetings".into());
         }
     }
     // Marinara Engine keeps these two beside the card's own texts.
@@ -233,7 +239,7 @@ fn convert(
         let Some(item) = data.get("extensions").and_then(|extensions| extensions.get(key)) else { continue };
         if label == MARINARA_CHARACTER && usable_text(item) {
             object(&mut p_map["biography"]).insert(field.into(), item.clone());
-            push(&mut report, "imported", key);
+            report.imported.push(key.into());
         }
     }
     for key in [
@@ -267,25 +273,22 @@ fn convert(
             }
         }
         consumed.push(key);
-        push(&mut report, "imported", key);
+        report.imported.push(key.into());
     }
     if let Some(Json::Object(book)) = data.get("character_book") {
         consumed.push("character_book");
         if keeps.lore {
             p_map.insert("lore".into(), Json::Object(lore(book, label, keeps)));
-            push(&mut report, "imported", "character_book: text, keys, source IDs, order and enabled flags");
-            push(
-                &mut report,
-                "preserved_only",
-                "lore activation, regex, insertion and extension settings: no scanning or prompt injection",
+            report.imported.push("character_book: text, keys, source IDs, order and enabled flags".into());
+            report.preserved_only.push(
+                "lore activation, regex, insertion and extension settings: no scanning or prompt injection"
+                    .into(),
             );
         } else {
             let count = book["entries"].as_array().map_or(0, Vec::len);
-            note(
-                &mut report,
-                "left_out",
-                format!("Lorebook ({count} entries, too large to save with the character; the kept original has it)"),
-            );
+            report.left_out.push(format!(
+                "Lorebook ({count} entries, too large to save with the character; the kept original has it)"
+            ));
         }
     }
     if let Some(Json::Array(assets)) = data.get("assets") {
@@ -304,15 +307,13 @@ fn convert(
             })
             .collect();
         p_map.insert("assets".into(), Json::Array(mapped));
-        push(
-            &mut report,
-            "transformed",
-            "assets: inert references; embedded/data URIs identify retained original content",
-        );
+        report
+            .transformed
+            .push("assets: inert references; embedded/data URIs identify retained original content".into());
         // Retain full descriptors (including unknown asset metadata) as preserved-only.
     }
     if portrait_too_large {
-        note(&mut report, "left_out", "Portrait (larger than 8,192 pixels a side or 16.7 million in all)");
+        report.left_out.push("Portrait (larger than 8,192 pixels a side or 16.7 million in all)".into());
     } else if import_source["container"] == "png" {
         setdefault(p_map, "assets", Json::Array(Vec::new())).as_array_mut().expect("a list").push(
             serde_json::json!({
@@ -322,10 +323,8 @@ fn convert(
                 "status": "reference_only",
             }),
         );
-        push(
-            &mut report,
-            "preserved_only",
-            "PNG portrait and auxiliary chunks retained in original; no image decode or asset loading",
+        report.preserved_only.push(
+            "PNG portrait and auxiliary chunks retained in original; no image decode or asset loading".into(),
         );
     }
     let settings = other_settings(card, &consumed, &mut report);
@@ -333,34 +332,19 @@ fn convert(
         if keeps.settings {
             p_map.insert("foreign_configuration".into(), foreign(Json::Object(settings), label));
         } else {
-            note(
-                &mut report,
-                "left_out",
-                "Settings of the other app (too large to save with the character; the kept original has them)",
-            );
+            report.left_out.push("Settings of the other app (too large to save with the character; the kept original has them)".into());
         }
     }
-    push(
-        &mut report,
-        "unsupported",
-        "foreign prompt precedence, macros, scripts, automatic lore activation, external asset loading",
+    report.unsupported.push(
+        "foreign prompt precedence, macros, scripts, automatic lore activation, external asset loading"
+            .into(),
     );
     if dual {
-        push(
-            &mut report,
-            "transformed",
-            "PNG has chara and ccv3: V3 selected per spec; V2 retained in original",
-        );
+        report
+            .transformed
+            .push("PNG has chara and ccv3: V3 selected per spec; V2 retained in original".into());
     }
-    report.insert(
-        "omitted".into(),
-        serde_json::json!(["No source bytes discarded; unsupported behavior is not activated."]),
-    );
-    for (list, items) in [("missing", &card.missing), ("left_out", &card.left_out)] {
-        for item in items {
-            note(&mut report, list, item.as_str());
-        }
-    }
+    report.omitted.push("No source bytes discarded; unsupported behavior is not activated.".into());
     let Json::Object(mut profile) = p else { unreachable!("built as an object") };
     // An area the card has nothing for isn't there, rather than empty.
     profile.retain(|_, area| match area {
@@ -414,7 +398,7 @@ fn lore(book: &JsonMap, label: &str, keeps: &Keeps) -> JsonMap {
 
 /// The card's fields Sylvia has no place for, and the file's own beside the card, each named in the
 /// report.
-fn other_settings(card: &Card, consumed: &[&str], report: &mut JsonMap) -> JsonMap {
+fn other_settings(card: &Card, consumed: &[&str], report: &mut Report) -> JsonMap {
     let Card { version, data, outer, .. } = card;
     let mut settings: JsonMap = data
         .iter()
@@ -434,13 +418,9 @@ fn other_settings(card: &Card, consumed: &[&str], report: &mut JsonMap) -> JsonM
                 suffix += 1;
                 outer_key = format!("outer_extensions_root_{suffix}");
             }
-            push(
-                report,
-                "transformed",
-                format!(
+            report.transformed.push(format!(
                     "Root fields grouped under foreign_configuration.settings.{outer_key}; colliding data fields retained unchanged"
-                ),
-            );
+                ));
         }
         let mut keys: Vec<&String> = outer.keys().collect();
         keys.sort();
@@ -451,7 +431,7 @@ fn other_settings(card: &Card, consumed: &[&str], report: &mut JsonMap) -> JsonM
     }
     names.extend(card.app_parts.iter().map(|part| format!("Marinara Engine's {part}")));
     for name in names {
-        push(report, "preserved_only", name);
+        report.preserved_only.push(name);
     }
     settings
 }
@@ -549,7 +529,7 @@ fn imported_payload(
         _ => JsonMap::new(),
     };
     payload.insert("import_source_sha256".into(), digest.into());
-    payload.insert("conversion_preview".into(), Json::Object(preview.report()));
+    payload.insert("conversion_preview".into(), preview.report());
     payload
 }
 
@@ -730,7 +710,7 @@ pub fn stage_card_preview(storage_root: &Path, source_path: &Path) -> DomainResu
     reply.insert("source_sha256".into(), preview.source_sha256.clone().into());
     reply.insert("name".into(), preview.profile["name"].clone());
     reply.insert("summary".into(), description.chars().take(320).collect::<String>().into());
-    reply.insert("conversion_preview".into(), Json::Object(preview.report()));
+    reply.insert("conversion_preview".into(), preview.report());
     reply.insert("campaign_ready".into(), false.into());
     reply.insert("adaptation_required".into(), true.into());
     Ok(reply)
