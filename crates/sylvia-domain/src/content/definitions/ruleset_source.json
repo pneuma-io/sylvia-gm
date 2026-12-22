@@ -206,7 +206,7 @@
    },
    "state_kinds": {
     "type": "object",
-    "description": "The kinds of state the tools read and write: each a JSON Schema subset (type, properties, items, additionalProperties, required). The Ruleset check validates its contents.",
+    "description": "The kinds of state the tools read and write: each a JSON Schema subset (type, properties, items, additionalProperties, required) with the value limits enum, minimum, maximum, minLength, maxLength, minItems, maxItems and uniqueItems. The Ruleset check validates its contents.",
     "additionalProperties": {
      "type": "object"
     }
