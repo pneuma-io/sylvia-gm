@@ -44740,7 +44740,6 @@ state_kinds:
       unowned_restrained_is_magical: {}
       vital_parts_present: {type: boolean}
       ward_source_id: {}
-      water_breathing: {}
       water_walk_in_liquid: {type: boolean}
       weapon_copy_refs: {}
       weapon_sets:
@@ -104177,7 +104176,7 @@ tools:
         value: false
     - set:
         field: _sense_water_breathing
-        value: target_state.water_breathing == true
+        value: false
     - set:
         field: _sense_records
         value: []
@@ -338337,7 +338336,7 @@ tools:
         value: false
     - set:
         field: _sense_water_breathing
-        value: target_state.water_breathing == true
+        value: false
     - set:
         field: _sense_records
         value: []
