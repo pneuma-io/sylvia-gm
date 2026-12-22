@@ -39341,9 +39341,7 @@ character_building:
 state_kinds:
   anchor:
     type: object
-    properties:
-      last_affinity_cast_id: {}
-      size: {}
+    properties: {}
   combat:
     type: object
     properties:
@@ -39441,25 +39439,6 @@ state_kinds:
       actor_spell_projection_target_ids:
         type: array
         items: {}
-      affinity_cast_ids:
-        type: array
-        items: {}
-      affinity_casts:
-        type: object
-        additionalProperties:
-          type: [object, 'null']
-          properties:
-            anchor_id: {}
-            creator_id: {}
-            expires_tick: {}
-            kind: {}
-            mode: {}
-            save_dc: {}
-            saved_until:
-              type: object
-              additionalProperties: {}
-      affinity_free_ids: {type: array}
-      affinity_serial: {type: integer}
       animal_messenger_targets:
         type: array
         items: {}
@@ -43274,7 +43253,6 @@ state_kinds:
       created_steed_rider_id: {}
       created_understood_languages: {type: array}
       creature_kind: {type: [string, 'null']}
-      creature_kind_tags: {}
       creature_type: {type: [string, 'null']}
       current_body_physical_profile: {}
       current_body_source_id: {}
@@ -132565,173 +132543,6 @@ tools:
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_target_id_2f903d791e4b6766
-  install_srd_affinity_anchor:
-    effects:
-    - set:
-        field: _affinity_sizes
-        value:
-        - '''tiny'''
-        - '''small'''
-        - '''medium'''
-        - '''large'''
-        - '''huge'''
-    - require:
-        condition: anchor_state.size != null
-        error: Save the anchor's actual size before selecting Antipathy/Sympathy.
-    - set:
-        field: _affinity_anchor_valid
-        value: anchor_state.size in _affinity_sizes
-    - set:
-        field: _affinity_cast_id
-        value: ''''''
-    - condition: _affinity_anchor_valid == true
-      on_true:
-      - condition: lasting_state.affinity_serial == null
-        on_true:
-        - set:
-            field: lasting_state.affinity_serial
-            value: 0
-        - set:
-            field: lasting_state.affinity_casts
-            value: {}
-        - set:
-            field: lasting_state.affinity_cast_ids
-            value: []
-        - set:
-            field: lasting_state.affinity_free_ids
-            value:
-            - '''affinity_00'''
-            - '''affinity_01'''
-            - '''affinity_02'''
-            - '''affinity_03'''
-            - '''affinity_04'''
-            - '''affinity_05'''
-            - '''affinity_06'''
-            - '''affinity_07'''
-            - '''affinity_08'''
-            - '''affinity_09'''
-            - '''affinity_10'''
-            - '''affinity_11'''
-            - '''affinity_12'''
-            - '''affinity_13'''
-            - '''affinity_14'''
-            - '''affinity_15'''
-            - '''affinity_16'''
-            - '''affinity_17'''
-            - '''affinity_18'''
-            - '''affinity_19'''
-            - '''affinity_20'''
-            - '''affinity_21'''
-            - '''affinity_22'''
-            - '''affinity_23'''
-            - '''affinity_24'''
-            - '''affinity_25'''
-            - '''affinity_26'''
-            - '''affinity_27'''
-            - '''affinity_28'''
-            - '''affinity_29'''
-            - '''affinity_30'''
-            - '''affinity_31'''
-            - '''affinity_32'''
-            - '''affinity_33'''
-            - '''affinity_34'''
-            - '''affinity_35'''
-            - '''affinity_36'''
-            - '''affinity_37'''
-            - '''affinity_38'''
-            - '''affinity_39'''
-            - '''affinity_40'''
-            - '''affinity_41'''
-            - '''affinity_42'''
-            - '''affinity_43'''
-            - '''affinity_44'''
-            - '''affinity_45'''
-            - '''affinity_46'''
-            - '''affinity_47'''
-            - '''affinity_48'''
-            - '''affinity_49'''
-            - '''affinity_50'''
-            - '''affinity_51'''
-            - '''affinity_52'''
-            - '''affinity_53'''
-            - '''affinity_54'''
-            - '''affinity_55'''
-            - '''affinity_56'''
-            - '''affinity_57'''
-            - '''affinity_58'''
-            - '''affinity_59'''
-            - '''affinity_60'''
-            - '''affinity_61'''
-            - '''affinity_62'''
-            - '''affinity_63'''
-      - call: prune_srd_affinity_anchors
-        params:
-          lasting_state: '{_lasting_state_id}'
-      - require:
-          condition: len(lasting_state.affinity_cast_ids) < 64
-          error: Resolve expired affinity anchors before adding another casting.
-      - increment:
-          field: lasting_state.affinity_serial
-          amount: 1
-      - set:
-          field: _affinity_free_ids
-          value: lasting_state.affinity_free_ids
-      - list_pop:
-          list: _affinity_free_ids
-        store_as: _affinity_cast_id
-      - set:
-          field: lasting_state.affinity_free_ids
-          value: _affinity_free_ids
-      - set:
-          field: lasting_state.affinity_casts.{_affinity_cast_id}
-          value:
-            anchor_id: _anchor_state_id
-            creator_id: _caster_state_id
-            kind: affinity_kind
-            mode: affinity_mode
-            save_dc: save_dc
-            expires_tick: lasting_state.lasting_tick + 288000
-            saved_until: {}
-      - set:
-          field: _affinity_cast_ids
-          value: lasting_state.affinity_cast_ids
-      - list_push:
-          list: _affinity_cast_ids
-          value: _affinity_cast_id
-      - set:
-          field: lasting_state.affinity_cast_ids
-          value: _affinity_cast_ids
-      - set:
-          field: anchor_state.last_affinity_cast_id
-          value: _affinity_cast_id
-    - condition: _affinity_anchor_valid == true
-      on_true:
-      - call: register_srd_affinity_area
-        params:
-          lasting_state: '{_lasting_state_id}'
-          cast_id: '{_affinity_cast_id}'
-      - require:
-          condition: lasting_state.spatial_scene != null
-          error: An actual affinity anchor requires the admitted scene.
-      - call: collect_srd_persistent_area_scene
-        params:
-          lasting_state: '{_lasting_state_id}'
-          spell_cast_id: '{spell_cast_id}'
-          spell_cast_owner: '{_spell_cast_owner_id}'
-          actual_spell_level: '{actual_spell_level}'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_anchor_state_341aa58febc04113
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - name: affinity_mode
-    - name: affinity_kind
-    - param_save_dc_d16274ad93deb0c5
-    - param_spell_cast_id_d28958f249bbf42c
-    - param_actual_spell_level_93943fcd145370dd
-    - param_spell_cast_owner_f05fc35da48cbe1f
   save_srd_affinity_release:
     effects:
     - set:
@@ -132756,9 +132567,6 @@ tools:
         value: _control_save_roll
     - condition: _control_save_outcome == 'success'
       on_true:
-      - set:
-          field: lasting_state.affinity_casts.{_releasing_affinity.affliction_cast_id}.saved_until.{_target_state_id}
-          value: lasting_state.lasting_tick + 20
       - call: retire_srd_timed_condition_source
         params:
           lasting_state: '{_lasting_state_id}'
@@ -132772,40 +132580,6 @@ tools:
     - param_source_id_da8b650d256d2fc5
   prune_srd_affinity_anchors:
     effects:
-    - condition: lasting_state.affinity_cast_ids != null
-      on_true:
-      - set:
-          field: _affinity_kept_ids
-          value: []
-      - set:
-          field: _affinity_existing_ids
-          value: lasting_state.affinity_cast_ids
-      - set:
-          field: _affinity_free_ids
-          value: lasting_state.affinity_free_ids
-      - for_each:
-          collection: _affinity_existing_ids
-          as: _affinity_existing_id
-          do:
-          - condition: lasting_state.lasting_tick < lasting_state.affinity_casts[_affinity_existing_id].expires_tick
-            on_true:
-            - list_push:
-                list: _affinity_kept_ids
-                value: _affinity_existing_id
-            on_false:
-            - set:
-                field: lasting_state.affinity_casts.{_affinity_existing_id}
-                value: null
-            - list_push:
-                list: _affinity_free_ids
-                value: _affinity_existing_id
-              condition: _affinity_existing_id not in _affinity_free_ids
-      - set:
-          field: lasting_state.affinity_cast_ids
-          value: _affinity_kept_ids
-      - set:
-          field: lasting_state.affinity_free_ids
-          value: _affinity_free_ids
     - condition: lasting_state.persistent_spell_area_ids != null
       on_true:
       - set:
@@ -132824,9 +132598,8 @@ tools:
           - list_push:
               list: _retained_area_ids
               value: _prior_area_id
-            condition: (_prior_area.profile == 'affinity' and _prior_area_id in lasting_state.affinity_cast_ids)
-              or (_prior_area.profile != 'affinity' and _prior_area.active == true and lasting_state.lasting_tick
-              < _prior_area.expires_tick)
+            condition: _prior_area.profile != 'affinity' and _prior_area.active == true and lasting_state.lasting_tick
+              < _prior_area.expires_tick
       - set:
           field: lasting_state.persistent_spell_area_ids
           value: _retained_area_ids
@@ -132937,184 +132710,163 @@ tools:
         condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
           == true and _caster_state_id == time_stop_state.time_stop_source.caster and time_stop_state.time_stop_source.turn_running
           == true and spell_cast_id != ''
-    - condition: spell == 'antipathy_sympathy'
-      on_true:
-      - require:
-          condition: len(affinity_kind) > 0 and len(affinity_kind) <= 120
-          error: Specify the kind of creature affected by Antipathy/Sympathy.
-      - call: install_srd_affinity_anchor
-        params:
-          caster_state: '{_caster_state_id}'
-          anchor_state: '{_affliction_first_target}'
-          affinity_mode: '{affinity_mode}'
-          affinity_kind: '{affinity_kind}'
-          save_dc: '{save_dc}'
-          spell_cast_id: '{spell_cast_id}'
-          spell_cast_owner: '{_spell_cast_owner_id}'
-          actual_spell_level: '{actual_spell_level}'
-        export_context:
-          _affinity_cast_id: _affinity_cast_id
-          _affinity_anchor_valid: _affinity_anchor_valid
-      - list_push:
-          list: _spell_summary_rows
-          value:
-            label: '''Antipathy/Sympathy anchor'''
-            value: _affinity_anchor_valid
-      on_false:
-      - for_each:
-          collection: targets
-          as: _affliction_target
-          do:
-          - call: validate_srd_timed_condition_target
-            params:
-              target_state: '{_affliction_target}'
-              save_ability: wisdom
-              required_creature_type: any
+    - require:
+        condition: spell != 'antipathy_sympathy'
+        error: Save the anchor's actual size before selecting Antipathy/Sympathy.
+    - for_each:
+        collection: targets
+        as: _affliction_target
+        do:
+        - call: validate_srd_timed_condition_target
+          params:
+            target_state: '{_affliction_target}'
+            save_ability: wisdom
+            required_creature_type: any
+        - set:
+            field: _affliction_condition
+            value: '''none'''
+        - set:
+            field: _affliction_profile
+            value: _affliction_definition.behavior
+        - set:
+            field: _affliction_dice
+            value: 0
+        - condition: spell == 'weird'
+          on_true:
           - set:
               field: _affliction_condition
-              value: '''none'''
-          - set:
-              field: _affliction_profile
-              value: _affliction_definition.behavior
+              value: '''frightened'''
           - set:
               field: _affliction_dice
-              value: 0
-          - condition: spell == 'weird'
-            on_true:
-            - set:
-                field: _affliction_condition
-                value: '''frightened'''
-            - set:
-                field: _affliction_dice
-                value: 10
+              value: 10
+        - set:
+            field: _affliction_dice
+            value: 4 + slot_level - 4
+          condition: spell == 'phantasmal_killer'
+        - call: select_srd_eyebite_mode
+          params:
+            eyebite_mode: '{eyebite_mode}'
+          export_context:
+            _affliction_condition: _affliction_condition
+            _affliction_profile: _affliction_profile
+          condition: spell == 'eyebite'
+        - set:
+            field: _affliction_forego
+            value: _affliction_target in forego_save_targets
+        - call: resolve_srd_control_behavior_save
+          params:
+            target_state: '{_affliction_target}'
+            source_state_id: '{_caster_state_id}'
+            behavior: '{_affliction_profile}'
+            condition: '{_affliction_condition}'
+            save_dc: '{save_dc}'
+            forego: '{_affliction_forego}'
+          export_context:
+            _control_save_roll: _control_save_roll
+            _control_save_outcome: _control_save_outcome
+            _control_save_immune: _control_save_immune
+            _control_save_label: _control_save_label
+            _control_save_detail: _control_save_detail
+        - condition: _control_save_roll != null
+          on_true:
+          - list_push:
+              list: _affliction_save_rolls
+              value: _control_save_roll
+          on_false:
+          - list_push:
+              list: _affliction_save_rolls
+              value: null
+        - list_push:
+            list: _spell_summary_rows
+            value:
+              label: _control_save_label
+              value: _control_save_outcome
+        - list_push:
+            list: _spell_detail_rows
+            value:
+              label: _control_save_label
+              value: _control_save_detail
+        - call: remember_srd_eyebite_success
+          params:
+            caster_state: '{_caster_state_id}'
+            target_id: '{_affliction_target}'
+          condition: spell == 'eyebite' and _control_save_outcome == 'success'
+        - condition: _affliction_dice > 0
+          on_true:
           - set:
-              field: _affliction_dice
-              value: 4 + slot_level - 4
-            condition: spell == 'phantasmal_killer'
-          - call: select_srd_eyebite_mode
+              field: _affliction_half_damage
+              value: _control_save_outcome == 'success'
+          - dice:
+              expression: '{_affliction_dice}d10'
+            store_as: _affliction_damage_roll
+          - set:
+              field: _affliction_damage
+              value: _affliction_damage_roll.total
+          - set:
+              field: _affliction_damage
+              value: floor(_affliction_damage * 0.5) + 0
+            condition: _affliction_half_damage == true
+          - call: apply_srd_qualifying_damage
             params:
-              eyebite_mode: '{eyebite_mode}'
+              target: '{_affliction_target}'
+              amount: '{_affliction_damage}'
+              adjustment: 0
+              damage_type: psychic
+              source_state_id: '{_caster_state_id}'
             export_context:
-              _affliction_condition: _affliction_condition
-              _affliction_profile: _affliction_profile
-            condition: spell == 'eyebite'
-          - set:
-              field: _affliction_forego
-              value: _affliction_target in forego_save_targets
-          - call: resolve_srd_control_behavior_save
+              _effective_damage: _effective_damage
+              _is_alive_after: _is_alive_after
+        - condition: _control_save_outcome == 'failure' and _control_save_immune != true
+          on_true:
+          - call: install_srd_timed_condition_source
             params:
               target_state: '{_affliction_target}'
-              source_state_id: '{_caster_state_id}'
-              behavior: '{_affliction_profile}'
-              condition: '{_affliction_condition}'
-              save_dc: '{save_dc}'
-              forego: '{_affliction_forego}'
-            export_context:
-              _control_save_roll: _control_save_roll
-              _control_save_outcome: _control_save_outcome
-              _control_save_immune: _control_save_immune
-              _control_save_label: _control_save_label
-              _control_save_detail: _control_save_detail
-          - condition: _control_save_roll != null
-            on_true:
-            - list_push:
-                list: _affliction_save_rolls
-                value: _control_save_roll
-            on_false:
-            - list_push:
-                list: _affliction_save_rolls
-                value: null
-          - list_push:
-              list: _spell_summary_rows
-              value:
-                label: _control_save_label
-                value: _control_save_outcome
-          - list_push:
-              list: _spell_detail_rows
-              value:
-                label: _control_save_label
-                value: _control_save_detail
-          - call: remember_srd_eyebite_success
-            params:
               caster_state: '{_caster_state_id}'
-              target_id: '{_affliction_target}'
-            condition: spell == 'eyebite' and _control_save_outcome == 'success'
-          - condition: _affliction_dice > 0
+              lasting_state: '{_lasting_state_id}'
+              spell: '{spell}'
+              condition: '{_affliction_condition}'
+              control_profile: '{_affliction_profile}'
+              duration_rounds: '{_affliction_duration}'
+              save_dc: '{save_dc}'
+              repeat_save_timing: none
+              save_ability: wisdom
+              concentration_sequence: '{_condition_concentration_sequence}'
+              actual_spell_level: '{actual_spell_level}'
+              spell_cast_id: '{spell_cast_id}'
+              spell_cast_owner: '{_spell_cast_owner_id}'
+            export_context:
+              _timed_condition_source_id: _timed_condition_source_id
+          - set:
+              field: _affliction_dice
+              value: 5
+            condition: spell == 'weird'
+          - set:
+              field: _affliction_indefinite
+              value: spell == 'bestow_curse' and slot_level == 9
+          - call: initialize_srd_affliction_source
+            params:
+              target_state: '{_affliction_target}'
+              source_id: '{_timed_condition_source_id}'
+              damage_dice: '{_affliction_dice}'
+              curse_mode: '{curse_mode}'
+              curse_ability: '{curse_ability}'
+              duration_rounds: '{_affliction_duration}'
+              indefinite: '{_affliction_indefinite}'
+          - condition: _affliction_profile == 'eyebite_sleep'
             on_true:
-            - set:
-                field: _affliction_half_damage
-                value: _control_save_outcome == 'success'
-            - dice:
-                expression: '{_affliction_dice}d10'
-              store_as: _affliction_damage_roll
-            - set:
-                field: _affliction_damage
-                value: _affliction_damage_roll.total
-            - set:
-                field: _affliction_damage
-                value: floor(_affliction_damage * 0.5) + 0
-              condition: _affliction_half_damage == true
-            - call: apply_srd_qualifying_damage
+            - call: drop_srd_control_held_items
+              params:
+                target_state: '{_affliction_target}'
+            - call: apply_srd_condition
               params:
                 target: '{_affliction_target}'
-                amount: '{_affliction_damage}'
-                adjustment: 0
-                damage_type: psychic
-                source_state_id: '{_caster_state_id}'
-              export_context:
-                _effective_damage: _effective_damage
-                _is_alive_after: _is_alive_after
-          - condition: _control_save_outcome == 'failure' and _control_save_immune != true
-            on_true:
-            - call: install_srd_timed_condition_source
-              params:
-                target_state: '{_affliction_target}'
-                caster_state: '{_caster_state_id}'
-                lasting_state: '{_lasting_state_id}'
-                spell: '{spell}'
-                condition: '{_affliction_condition}'
-                control_profile: '{_affliction_profile}'
-                duration_rounds: '{_affliction_duration}'
-                save_dc: '{save_dc}'
-                repeat_save_timing: none
-                save_ability: wisdom
-                concentration_sequence: '{_condition_concentration_sequence}'
-                actual_spell_level: '{actual_spell_level}'
-                spell_cast_id: '{spell_cast_id}'
-                spell_cast_owner: '{_spell_cast_owner_id}'
-              export_context:
-                _timed_condition_source_id: _timed_condition_source_id
-            - set:
-                field: _affliction_dice
-                value: 5
-              condition: spell == 'weird'
-            - set:
-                field: _affliction_indefinite
-                value: spell == 'bestow_curse' and slot_level == 9
-            - call: initialize_srd_affliction_source
-              params:
-                target_state: '{_affliction_target}'
-                source_id: '{_timed_condition_source_id}'
-                damage_dice: '{_affliction_dice}'
-                curse_mode: '{curse_mode}'
-                curse_ability: '{curse_ability}'
-                duration_rounds: '{_affliction_duration}'
-                indefinite: '{_affliction_indefinite}'
-            - condition: _affliction_profile == 'eyebite_sleep'
-              on_true:
-              - call: drop_srd_control_held_items
-                params:
-                  target_state: '{_affliction_target}'
-              - call: apply_srd_condition
-                params:
-                  target: '{_affliction_target}'
-                  condition: prone
-                  known_spell_effect: '{known_spell_effect}'
-          - call: end_srd_concentration_node
-            params:
-              source_state: '{_caster_state_id}'
-              target_state: '{_affliction_first_target}'
-            condition: spell == 'phantasmal_killer' and _control_save_outcome == 'success'
+                condition: prone
+                known_spell_effect: '{known_spell_effect}'
+        - call: end_srd_concentration_node
+          params:
+            source_state: '{_caster_state_id}'
+            target_state: '{_affliction_first_target}'
+          condition: spell == 'phantasmal_killer' and _control_save_outcome == 'success'
     metadata:
       category: internal
       visible_to_player: false
@@ -133183,151 +132935,6 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_7bff8d20c3cf7d0f
-  expose_srd_affinity_internal:
-    effects:
-    - require:
-        condition: lasting_state.affinity_casts != null and cast_id in lasting_state.affinity_casts
-        error: Select an existing affinity casting identity.
-    - set:
-        field: _affinity_cast
-        value: lasting_state.affinity_casts[cast_id]
-    - require:
-        condition: _affinity_cast != null and _affinity_cast.anchor_id == _anchor_state_id and lasting_state.lasting_tick
-          < _affinity_cast.expires_tick
-        error: There is no active matching Antipathy/Sympathy anchor.
-    - call: resolve_srd_scene_geometry_relation
-      params:
-        actor_state: '{_target_state_id}'
-        target_state: '{_anchor_state_id}'
-      export_context:
-        _scene_distance: _scene_distance
-        _scene_same_plane: _scene_same_plane
-    - require:
-        condition: _scene_same_plane == true and _scene_distance <= 120
-        error: Affinity begins only within 120 feet of its actual anchor.
-    - set:
-        field: _affinity_matches
-        value: matches_kind
-    - set:
-        field: _affinity_matches
-        value: _affinity_cast.kind in target_state.creature_kind_tags
-      condition: target_state.creature_kind_tags != null
-    - set:
-        field: _affinity_matches
-        value: true
-      condition: target_state.creature_type == _affinity_cast.kind
-    - require:
-        condition: _affinity_matches == true
-        error: The creature does not match this casting's chosen kind.
-    - require:
-        condition: _target_state_id not in _affinity_cast.saved_until or lasting_state.lasting_tick >=
-          _affinity_cast.saved_until[_target_state_id]
-        error: A successful save grants one minute of immunity to this exact affinity casting.
-    - call: refresh_srd_timed_condition_target
-      params:
-        target_state: '{_target_state_id}'
-        lasting_state: '{_lasting_state_id}'
-    - set:
-        field: _affinity_already
-        value: false
-    - set:
-        field: _affliction_ids
-        value: []
-    - set:
-        field: _affliction_ids
-        value: target_state.control_affliction_source_ids
-      condition: target_state.control_affliction_source_ids != null
-    - for_each:
-        collection: _affliction_ids
-        as: _affliction_id
-        do:
-        - set:
-            field: _affliction
-            value: lasting_state.timed_condition_sources[_affliction_id]
-        - set:
-            field: _affinity_already
-            value: true
-          condition: _affliction.affliction_cast_id == cast_id
-    - require:
-        condition: _affinity_already != true
-        error: The creature is already affected by this exact affinity casting.
-    - set:
-        field: _affliction_condition
-        value: '''frightened'''
-    - set:
-        field: _affliction_profile
-        value: '''affinity_antipathy'''
-    - condition: _affinity_cast.mode == 'sympathy'
-      on_true:
-      - set:
-          field: _affliction_condition
-          value: '''charmed'''
-      - set:
-          field: _affliction_profile
-          value: '''affinity_sympathy'''
-    - call: resolve_srd_control_behavior_save
-      params:
-        target_state: '{_target_state_id}'
-        source_state_id: '{_anchor_state_id}'
-        behavior: affliction
-        condition: '{_affliction_condition}'
-        save_dc: '{_affinity_cast.save_dc}'
-        forego: '{forego_save}'
-      export_context:
-        _control_save_roll: _control_save_roll
-        _control_save_outcome: _control_save_outcome
-        _control_save_immune: _control_save_immune
-        _control_save_label: _control_save_label
-        _control_save_detail: _control_save_detail
-    - set:
-        field: lasting_state.affinity_casts.{cast_id}.saved_until.{_target_state_id}
-        value: lasting_state.lasting_tick + 20
-      condition: _control_save_outcome == 'success'
-    - condition: _control_save_outcome == 'failure' and _control_save_immune != true
-      on_true:
-      - call: install_srd_timed_condition_source
-        params:
-          target_state: '{_target_state_id}'
-          caster_state: '{_anchor_state_id}'
-          lasting_state: '{_lasting_state_id}'
-          spell: antipathy_sympathy
-          condition: '{_affliction_condition}'
-          control_profile: '{_affliction_profile}'
-          duration_rounds: 144000
-          save_dc: '{_affinity_cast.save_dc}'
-          repeat_save_timing: none
-          save_ability: wisdom
-          spell_cast_id: '{spell_cast_id}'
-          spell_cast_owner: '{_spell_cast_owner_id}'
-          actual_spell_level: '{actual_spell_level}'
-        export_context:
-          _timed_condition_source_id: _timed_condition_source_id
-      - set:
-          field: lasting_state.timed_condition_sources.{_timed_condition_source_id}.expires_tick
-          value: _affinity_cast.expires_tick
-      - call: initialize_srd_affliction_source
-        params:
-          target_state: '{_target_state_id}'
-          source_id: '{_timed_condition_source_id}'
-          cast_id: '{cast_id}'
-          damage_dice: 0
-          duration_rounds: 144000
-    - set:
-        field: target_state.last_affinity_save_roll
-        value: _control_save_roll
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_anchor_state_341aa58febc04113
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - param_cast_id_349afd29ed6e27fa
-    - param_matches_kind_6f5ff378c0261f22
-    - param_forego_save_44a31d4ccfbc5ee4
-    - param_spell_cast_id_d28958f249bbf42c
-    - param_actual_spell_level_93943fcd145370dd
-    - param_spell_cast_owner_f05fc35da48cbe1f
   resolve_srd_fear_turn_internal:
     pre_conditions:
     - condition: combat.turn_active == true and combat.active_actor == _actor_state_id and actor_state.control_fear_active
@@ -134490,46 +134097,6 @@ tools:
       visible_to_player: false
     parameters:
     - param_lasting_state_7bff8d20c3cf7d0f
-  settle_srd_persistent_area_move:
-    effects:
-    - set:
-        field: _area_anchor_moved
-        value: false
-    - set:
-        field: _area_ids
-        value: lasting_state.persistent_spell_area_ids
-    - for_each:
-        collection: _area_ids
-        as: _area_id
-        do:
-        - set:
-            field: _area
-            value: lasting_state.persistent_spell_areas[_area_id]
-        - set:
-            field: _area_cast
-            value: lasting_state.affinity_casts[_area.cast_id]
-        - condition: _area.profile == 'affinity' and _area_cast != null and lasting_state.lasting_tick
-            < _area_cast.expires_tick
-          on_true:
-          - set:
-              field: _area_anchor_moved
-              value: true
-            condition: _area_cast.anchor_id == _actor_state_id
-    - condition: _area_anchor_moved == true
-      on_true:
-      - call: collect_srd_persistent_area_scene
-        params:
-          lasting_state: '{_lasting_state_id}'
-      on_false:
-      - call: collect_srd_persistent_area_exposure
-        params:
-          target_state: '{_actor_state_id}'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_lasting_state_7bff8d20c3cf7d0f
   check_srd_persistent_areas_active:
     effects:
     - set:
@@ -134556,162 +134123,8 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
-  register_srd_affinity_area:
-    effects:
-    - condition: lasting_state.persistent_spell_area_ids == null
-      on_true:
-      - set:
-          field: lasting_state.persistent_spell_area_ids
-          value: []
-      - set:
-          field: lasting_state.persistent_spell_areas
-          value: {}
-    - set:
-        field: lasting_state.persistent_spell_areas.{cast_id}
-        value:
-          profile: '''affinity'''
-          cast_id: cast_id
-    - set:
-        field: _area_registered
-        value: lasting_state.persistent_spell_area_ids
-    - list_push:
-        list: _area_registered
-        value: cast_id
-      condition: cast_id not in _area_registered
-    - set:
-        field: lasting_state.persistent_spell_area_ids
-        value: _area_registered
-    - set:
-        field: lasting_state.has_persistent_spell_areas
-        value: true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - param_cast_id_349afd29ed6e27fa
-  qualify_srd_affinity_area_target:
-    effects:
-    - set:
-        field: _area_cast
-        value: lasting_state.affinity_casts[cast_id]
-    - set:
-        field: _area_can_expose
-        value: false
-    - condition: _area_cast != null and lasting_state.lasting_tick < _area_cast.expires_tick and target_state.is_alive
-        == true and (target_state.creature_kind == 'character' or target_state.creature_kind == 'monster')
-      on_true:
-      - set:
-          field: _area_kind_matches
-          value: target_state.creature_type == _area_cast.kind
-      - set:
-          field: _area_kind_matches
-          value: _area_kind_matches == true or _area_cast.kind in target_state.creature_kind_tags
-        condition: target_state.creature_kind_tags != null
-      - set:
-          field: _area_already_affected
-          value: false
-      - set:
-          field: _area_target_sources
-          value: []
-      - set:
-          field: _area_target_sources
-          value: target_state.timed_condition_source_ids
-        condition: target_state.timed_condition_source_ids != null
-      - for_each:
-          collection: _area_target_sources
-          as: _area_target_source_id
-          do:
-          - set:
-              field: _area_target_source
-              value: lasting_state.timed_condition_sources[_area_target_source_id]
-          - set:
-              field: _area_already_affected
-              value: true
-            condition: _area_target_source.installed == true and _area_target_source.affliction_cast_id
-              == cast_id
-      - set:
-          field: _area_can_expose
-          value: _area_kind_matches == true and _area_already_affected != true
-      - set:
-          field: _area_can_expose
-          value: _area_can_expose == true and lasting_state.lasting_tick >= _area_cast.saved_until[_target_state_id]
-        condition: _target_state_id in _area_cast.saved_until
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - param_cast_id_349afd29ed6e27fa
-  try_srd_affinity_area_exposure:
-    effects:
-    - call: refresh_srd_timed_condition_target
-      params:
-        target_state: '{_target_state_id}'
-        lasting_state: '{_lasting_state_id}'
-    - call: qualify_srd_affinity_area_target
-      params:
-        target_state: '{_target_state_id}'
-        cast_id: '{cast_id}'
-      export_context:
-        _area_can_expose: _area_can_expose
-    - condition: _area_can_expose == true
-      on_true:
-      - set:
-          field: _area_cast
-          value: lasting_state.affinity_casts[cast_id]
-      - call: resolve_srd_scene_geometry_relation
-        params:
-          actor_state: '{_target_state_id}'
-          target_state: '{_area_cast.anchor_id}'
-        export_context:
-          _scene_same_plane: _scene_same_plane
-          _scene_distance: _scene_distance
-      - call: expose_srd_affinity_internal
-        params:
-          target_state: '{_target_state_id}'
-          anchor_state: '{_area_cast.anchor_id}'
-          lasting_state: '{_lasting_state_id}'
-          cast_id: '{cast_id}'
-          spell_cast_id: '{spell_cast_id}'
-          spell_cast_owner: '{_spell_cast_owner_id}'
-          actual_spell_level: '{actual_spell_level}'
-        condition: _scene_same_plane == true and _scene_distance <= 120.000000001
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - param_cast_id_349afd29ed6e27fa
-    - param_spell_cast_id_d28958f249bbf42c
-    - param_actual_spell_level_93943fcd145370dd
-    - param_spell_cast_owner_f05fc35da48cbe1f
   collect_srd_persistent_area_exposure:
-    effects:
-    - set:
-        field: _area_ids
-        value: lasting_state.persistent_spell_area_ids
-    - for_each:
-        collection: _area_ids
-        as: _area_id
-        do:
-        - set:
-            field: _area
-            value: lasting_state.persistent_spell_areas[_area_id]
-        - set:
-            field: _area_cast
-            value: lasting_state.affinity_casts[_area.cast_id]
-        - call: try_srd_affinity_area_exposure
-          params:
-            target_state: '{_target_state_id}'
-            cast_id: '{_area.cast_id}'
-            spell_cast_id: '{spell_cast_id}'
-            spell_cast_owner: '{_spell_cast_owner_id}'
-            actual_spell_level: '{actual_spell_level}'
-          condition: _area.profile == 'affinity' and _area_cast != null and lasting_state.lasting_tick
-            < _area_cast.expires_tick
+    effects: []
     metadata:
       category: internal
       visible_to_player: false
@@ -134851,117 +134264,9 @@ tools:
     - call: srd_information_scene_entity
       params:
         subject: '{_actor_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _area_move_start
-        value: _info_position
-    - set:
-        field: _area_move_plane
-        value: _info_scene_entity.metadata.plane
-    - set:
-        field: _area_entry_fraction
-        value: 1
-    - set:
-        field: _area_entry_found
-        value: false
-    - set:
-        field: _area_ids
-        value: lasting_state.persistent_spell_area_ids
-    - for_each:
-        collection: _area_ids
-        as: _area_id
-        do:
-        - set:
-            field: _area
-            value: lasting_state.persistent_spell_areas[_area_id]
-        - set:
-            field: _area_cast
-            value: lasting_state.affinity_casts[_area.cast_id]
-        - condition: _area.profile == 'affinity' and _area_cast != null and lasting_state.lasting_tick
-            < _area_cast.expires_tick
-          on_true:
-          - condition: _area_cast.anchor_id == _actor_state_id
-            on_true:
-            - set:
-                field: _area_moving_anchor_entities
-                value: lasting_state.spatial_scene.entities
-            - for_each:
-                collection: _area_moving_anchor_entities
-                as: _area_moving_anchor_entity
-                do:
-                - condition: _area_moving_anchor_entity.active == true and _area_moving_anchor_entity.metadata.participant_ref
-                    != null and _area_moving_anchor_entity.metadata.plane == _area_move_plane
-                  on_true:
-                  - call: qualify_srd_affinity_area_target
-                    params:
-                      target_state: '{_area_moving_anchor_entity.metadata.participant_ref}'
-                      cast_id: '{_area.cast_id}'
-                    export_context:
-                      _area_can_expose: _area_can_expose
-                  - condition: _area_can_expose == true
-                    on_true:
-                    - call: resolve_srd_persistent_area_segment
-                      params:
-                        start: '{_area_move_start}'
-                        end: '{destination}'
-                        origin: '{_area_moving_anchor_entity.position}'
-                        radius: 120
-                      export_context:
-                        _sphere_hit: _sphere_hit
-                        _sphere_entry: _sphere_entry
-                    - condition: _sphere_hit == true and _sphere_entry > 0 and _sphere_entry <= _area_entry_fraction
-                      on_true:
-                      - set:
-                          field: _area_entry_fraction
-                          value: _sphere_entry
-                      - set:
-                          field: _area_entry_found
-                          value: true
-          - call: qualify_srd_affinity_area_target
-            params:
-              target_state: '{_actor_state_id}'
-              cast_id: '{_area.cast_id}'
-            export_context:
-              _area_can_expose: _area_can_expose
-          - condition: _area_can_expose == true
-            on_true:
-            - call: srd_information_scene_entity
-              params:
-                subject: '{_area_cast.anchor_id}'
-              export_context:
-                _info_scene_entity: _info_scene_entity
-                _info_position: _info_position
-            - condition: _area_move_plane == _info_scene_entity.metadata.plane
-              on_true:
-              - call: resolve_srd_persistent_area_segment
-                params:
-                  start: '{_area_move_start}'
-                  end: '{destination}'
-                  origin: '{_info_position}'
-                  radius: 120
-                export_context:
-                  _sphere_hit: _sphere_hit
-                  _sphere_entry: _sphere_entry
-              - condition: _sphere_hit == true and _sphere_entry > 0 and _sphere_entry <= _area_entry_fraction
-                on_true:
-                - set:
-                    field: _area_entry_fraction
-                    value: _sphere_entry
-                - set:
-                    field: _area_entry_found
-                    value: true
     - set:
         field: _area_move_destination
         value: destination
-    - set:
-        field: _area_move_destination
-        value:
-        - _area_move_start[0] + (destination[0] - _area_move_start[0]) * _area_entry_fraction
-        - _area_move_start[1] + (destination[1] - _area_move_start[1]) * _area_entry_fraction
-        - _area_move_start[2] + (destination[2] - _area_move_start[2]) * _area_entry_fraction
-      condition: _area_entry_found == true
     metadata:
       category: internal
       visible_to_player: false
@@ -343207,40 +342512,6 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_prune_srd_affinity_anchors:
     effects:
-    - condition: lasting_state.affinity_cast_ids != null
-      on_true:
-      - set:
-          field: _affinity_kept_ids
-          value: []
-      - set:
-          field: _affinity_existing_ids
-          value: lasting_state.affinity_cast_ids
-      - set:
-          field: _affinity_free_ids
-          value: lasting_state.affinity_free_ids
-      - for_each:
-          collection: _affinity_existing_ids
-          as: _affinity_existing_id
-          do:
-          - condition: lasting_state.lasting_tick < lasting_state.affinity_casts[_affinity_existing_id].expires_tick
-            on_true:
-            - list_push:
-                list: _affinity_kept_ids
-                value: _affinity_existing_id
-            on_false:
-            - set:
-                field: lasting_state.affinity_casts.{_affinity_existing_id}
-                value: null
-            - list_push:
-                list: _affinity_free_ids
-                value: _affinity_existing_id
-              condition: _affinity_existing_id not in _affinity_free_ids
-      - set:
-          field: lasting_state.affinity_cast_ids
-          value: _affinity_kept_ids
-      - set:
-          field: lasting_state.affinity_free_ids
-          value: _affinity_free_ids
     - condition: lasting_state.persistent_spell_area_ids != null
       on_true:
       - set:
@@ -343259,9 +342530,8 @@ tools:
           - list_push:
               list: _retained_area_ids
               value: _prior_area_id
-            condition: (_prior_area.profile == 'affinity' and _prior_area_id in lasting_state.affinity_cast_ids)
-              or (_prior_area.profile != 'affinity' and _prior_area.active == true and lasting_state.lasting_tick
-              < _prior_area.expires_tick)
+            condition: _prior_area.profile != 'affinity' and _prior_area.active == true and lasting_state.lasting_tick
+              < _prior_area.expires_tick
       - set:
           field: lasting_state.persistent_spell_area_ids
           value: _retained_area_ids
@@ -382921,17 +382191,11 @@ tools:
             - set:
                 field: _area_move_destination
                 value: destination
-            - set:
-                field: _area_entry_found
-                value: false
             - condition: _persistent_areas_active == true
               on_true:
               - set:
                   field: _area_previous_pending
                   value: actor_state.affliction_movement_pending == true
-              - call: collect_srd_persistent_area_exposure
-                params:
-                  target_state: '{_actor_state_id}'
               - set:
                   field: _area_stop_before_move
                   value: actor_state.control_order_moving != true and _area_previous_pending != true and
@@ -382941,7 +382205,6 @@ tools:
                   actor_state: '{_actor_state_id}'
                   destination: '{destination}'
                 export_context:
-                  _area_entry_found: _area_entry_found
                   _area_move_destination: _area_move_destination
             - condition: _area_stop_before_move == true
               on_true:
@@ -383024,15 +382287,6 @@ tools:
               - set:
                   field: _guardian_movement_damage
                   value: _guardian_movement_damage + _guardian_child_damage
-            - condition: _persistent_areas_active == true
-              on_true:
-              - call: settle_srd_persistent_area_move
-                params:
-                  actor_state: '{_actor_state_id}'
-              - set:
-                  field: _scene_area_interrupted
-                  value: true
-                condition: _area_entry_found == true and actor_state.affliction_movement_pending == true
             - set:
                 field: _area_total_distance
                 value: _area_total_distance + _scene_movement_distance
@@ -383041,7 +382295,7 @@ tools:
                 value: _area_total_cost + _scene_movement_cost
             - set:
                 field: _area_route_continue
-                value: _area_entry_found == true and actor_state.affliction_movement_pending != true
+                value: false
       - set:
           field: _scene_movement_distance
           value: _area_total_distance
@@ -383062,17 +382316,11 @@ tools:
       - set:
           field: _area_move_destination
           value: destination
-      - set:
-          field: _area_entry_found
-          value: false
       - condition: _persistent_areas_active == true
         on_true:
         - set:
             field: _area_previous_pending
             value: actor_state.affliction_movement_pending == true
-        - call: collect_srd_persistent_area_exposure
-          params:
-            target_state: '{_actor_state_id}'
         - set:
             field: _area_stop_before_move
             value: actor_state.control_order_moving != true and _area_previous_pending != true and actor_state.affliction_movement_pending
@@ -383082,7 +382330,6 @@ tools:
             actor_state: '{_actor_state_id}'
             destination: '{destination}'
           export_context:
-            _area_entry_found: _area_entry_found
             _area_move_destination: _area_move_destination
       - condition: _area_stop_before_move == true
         on_true:
@@ -383165,15 +382412,6 @@ tools:
         - set:
             field: _guardian_movement_damage
             value: _guardian_movement_damage + _guardian_child_damage
-      - condition: _persistent_areas_active == true
-        on_true:
-        - call: settle_srd_persistent_area_move
-          params:
-            actor_state: '{_actor_state_id}'
-        - set:
-            field: _scene_area_interrupted
-            value: true
-          condition: _area_entry_found == true and actor_state.affliction_movement_pending == true
     - call: observe_srd_prayer_movement
     - set:
         field: actor_state.feast_consumption_interrupted
@@ -391938,11 +391176,6 @@ parameter_declarations:
     type: boolean
     required: false
     default: false
-  param_matches_kind_6f5ff378c0261f22:
-    name: matches_kind
-    type: boolean
-    required: false
-    default: false
   param_material_component_available_4da2a88a74a67d2f:
     name: material_component_available
     type: boolean
@@ -395770,10 +395003,6 @@ parameter_declarations:
   param_amount_6e12f5dbb9b3be8e:
     name: amount
     type: number
-  param_anchor_state_341aa58febc04113:
-    name: anchor_state
-    kind: anchor
-    resolve: entity
   param_anchor_subject_de20410275797ef5:
     name: anchor_subject
   param_anchored_97ec800f7f384ada:
