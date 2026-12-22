@@ -39,6 +39,7 @@ use sylvia_domain::package_library::{
 use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::DomainError;
+use sylvia_engine::ruleset::state_kinds::STATE_KINDS;
 use sylvia_store::{AuthorityStore, StoreHandle};
 
 type Outcome<T> = Result<T, ActionError>;
@@ -346,37 +347,35 @@ fn hashable_set(items: &[Data]) -> Outcome<Vec<&Data>> {
     Ok(items.iter().collect())
 }
 
-/// How a tool's later results are shown (its result card and activity label) is never saved with
-/// a campaign: results already in the story keep the card they were given. So a change to either is
-/// not a removal a saved campaign has to adapt to.
-fn leave_out_result_presentation(tool: &mut Data) {
-    let Data::Dict(fields) = tool else { return };
-    for (key, value) in fields.iter_mut() {
-        if key.as_str() == Some("metadata") {
-            if let Data::Dict(metadata) = value {
-                metadata.retain(|(name, _)| !matches!(name.as_str(), Some("result_card" | "activity_label")));
-            }
-        }
-    }
-}
+/// The runtime sections that hold no saved campaign's data and no name one can hold: declarations
+/// shared between tools, and what each kind of state may hold.
+const UNSAVED_SECTIONS: [&str; 2] = ["parameter_declarations", STATE_KINDS];
 
-/// The runtime records and fields the incoming runtime removes, leaving out retired tools and how
-/// each tool's results are shown.
+/// The runtime records and fields the incoming runtime removes that a saved campaign can hold or
+/// name.
+///
+/// A tool's own rules are what a rules update changes, so nothing inside a tool is compared here:
+/// a campaign saves what a tool did, never its steps, conditions, costs or presentation. A saved
+/// campaign names a tool only as an action the package declares (a story card's button, a queued
+/// step, a pending decision), so a tool `declared` doesn't name goes unreported, and [`compare`]
+/// reviews a declared one's inputs. Every other section's records and fields are compared in full.
 fn runtime_removals(
     mut previous: Data,
     incoming: &Data,
     path: &str,
+    declared: &BTreeSet<&str>,
     retired: &BTreeSet<String>,
     report: &mut Conflicts,
 ) -> Outcome<()> {
-    if let Data::Dict(items) = &mut previous {
-        for (key, value) in items.iter_mut() {
-            if key.as_str() == Some("tools") {
-                if let Data::Dict(tools) = value {
-                    tools.retain(|(name, _)| name.as_str().is_none_or(|name| !retired.contains(name)));
-                    for (_, tool) in tools.iter_mut() {
-                        leave_out_result_presentation(tool);
-                    }
+    if let Data::Dict(sections) = &mut previous {
+        sections.retain(|(name, _)| name.as_str().is_none_or(|name| !UNSAVED_SECTIONS.contains(&name)));
+        for (name, section) in sections.iter_mut() {
+            if let (Some("tools"), Data::Dict(tools)) = (name.as_str(), section) {
+                tools.retain(|(name, _)| {
+                    name.as_str().is_none_or(|name| declared.contains(name) && !retired.contains(name))
+                });
+                for (_, tool) in tools.iter_mut() {
+                    *tool = Data::None;
                 }
             }
         }
@@ -1556,10 +1555,12 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
                     _ => Ok(Data::Dict(Vec::new())),
                 }
             };
+            let declared = prior.tools.iter().map(|tool| tool.name.as_str()).collect();
             runtime_removals(
                 runtime(prior)?,
                 &runtime(incoming)?,
                 &format!("{package_id}.runtime"),
+                &declared,
                 &retired,
                 &mut report,
             )?;
@@ -2123,14 +2124,17 @@ mod tests {
         assert!(!panel_source_adds_fields(&before, &dropped));
     }
 
-    /// The paths a runtime update reports as removed, from YAML text.
+    /// The paths a runtime update reports as removed, from YAML text. The package declares `rest`
+    /// and `look`; any other tool is its own.
     fn removals(before: &str, after: &str) -> Vec<String> {
         let load = |text: &str| {
             crate::package_runtime::load_bounded_runtime_yaml(text.as_bytes())
                 .unwrap_or_else(|_| panic!("test YAML"))
         };
         let mut report = Conflicts(Vec::new());
-        runtime_removals(load(before), &load(after), "pkg.runtime", &BTreeSet::new(), &mut report).unwrap();
+        let declared = BTreeSet::from(["rest", "look"]);
+        runtime_removals(load(before), &load(after), "pkg.runtime", &declared, &BTreeSet::new(), &mut report)
+            .unwrap();
         report.0.iter().map(|conflict| conflict["path"].as_str().unwrap().to_owned()).collect()
     }
 
@@ -2144,25 +2148,73 @@ mod tests {
             let plain = sylvia_engine::ruleset::state_kinds::without_state_declarations(&runtime);
             declared += usize::from(plain != runtime);
             let mut report = Conflicts(Vec::new());
-            runtime_removals(plain, &runtime, "pkg.runtime", &BTreeSet::new(), &mut report).unwrap();
+            runtime_removals(plain, &runtime, "pkg.runtime", &BTreeSet::new(), &BTreeSet::new(), &mut report)
+                .unwrap();
             assert!(report.0.is_empty(), "{name}: {:?}", report.0);
         }
         assert!(declared > 0, "a repository runtime declares its state");
     }
 
-    /// A tool's result card may become an activity label, or lose its details: how later results
-    /// are shown is not saved with a campaign. Removing a tool, or any other metadata, still is.
+    /// The runtime every removal below starts from: two declared tools, one of its own, and a record
+    /// of each other kind.
+    const TAVERN: &str = "tools:
+  rest:
+    parameters:
+    - {name: guest, kind: patron}
+    pre_conditions:
+    - {condition: guest.tired, error: Not tired.}
+    effects:
+    - call: settle
+    metadata:
+      player_controls: {}
+      result_card: {version: 1, title: Rest}
+  look: {effects: []}
+  settle: {effects: []}
+parameter_declarations:
+  shared_guest: {name: guest, kind: patron}
+state_kinds:
+  patron: {properties: {tired: {type: boolean}, mood: {type: string}}}
+definitions:
+  rooms:
+    attic: {beds: 2, view: moor}
+procedures:
+  closing: {trigger: night, steps: []}
+";
+
+    /// A saved campaign holds nothing of a tool's own rules, and can't name a tool the package
+    /// doesn't declare, so a rules update may change or drop either.
     #[test]
-    fn how_results_are_shown_may_change() {
-        let before = "tools:\n  rest:\n    effects: []\n    metadata:\n      player_controls: {}\n      result_card:\n        version: 1\n        title: Rest\n        details_label: Where\n        details:\n        - label: Position\n          value: {path: context.position}\n  look:\n    effects: []\n";
-        let relabelled = "tools:\n  rest:\n    effects: []\n    metadata:\n      player_controls: {}\n      activity_label: Start rest\n  look:\n    effects: []\n";
-        assert!(removals(before, relabelled).is_empty());
-        let trimmed = "tools:\n  rest:\n    effects: []\n    metadata:\n      player_controls: {}\n      result_card:\n        version: 1\n        title: Rest\n  look:\n    effects: []\n";
-        assert!(removals(before, trimmed).is_empty());
-        let tool_removed = "tools:\n  rest:\n    effects: []\n    metadata:\n      player_controls: {}\n      activity_label: Start rest\n";
-        assert_eq!(removals(before, tool_removed), ["pkg.runtime.tools.look"]);
-        let controls_removed = "tools:\n  rest:\n    effects: []\n    metadata:\n      activity_label: Start rest\n  look:\n    effects: []\n";
-        assert_eq!(removals(before, controls_removed), ["pkg.runtime.tools.rest.metadata.player_controls"]);
+    fn a_tools_own_rules_and_undeclared_tools_may_change_or_go() {
+        let after = "tools:
+  rest: {effects: []}
+  look: {effects: []}
+state_kinds:
+  patron: {properties: {tired: {type: boolean}}}
+definitions:
+  rooms:
+    attic: {beds: 2, view: moor}
+procedures:
+  closing: {trigger: night, steps: []}
+";
+        assert_eq!(removals(TAVERN, after), [""; 0]);
+        let undeclared =
+            after.replace("state_kinds:\n  patron: {properties: {tired: {type: boolean}}}\n", "");
+        assert_eq!(removals(TAVERN, &undeclared), [""; 0]);
+    }
+
+    /// A declared tool, a definition or one of its fields, and any other record are what a saved
+    /// campaign can name or depend on.
+    #[test]
+    fn a_declared_tool_or_any_other_record_going_is_a_removal() {
+        for (gone, path) in [
+            ("  look: {effects: []}\n", "pkg.runtime.tools.look"),
+            (", view: moor", "pkg.runtime.definitions.rooms.attic.view"),
+            ("    attic: {beds: 2, view: moor}\n", "pkg.runtime.definitions.rooms"),
+            ("  closing: {trigger: night, steps: []}\n", "pkg.runtime.procedures"),
+        ] {
+            assert!(TAVERN.contains(gone));
+            assert_eq!(removals(TAVERN, &TAVERN.replace(gone, "")), [path]);
+        }
     }
 
     /// A panel's actions as a list of `(id, cost)`.

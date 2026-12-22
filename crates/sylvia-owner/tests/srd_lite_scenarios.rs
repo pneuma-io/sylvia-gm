@@ -2264,7 +2264,8 @@ fn a_041_bard_gets_their_expertise_recorded_after_the_update() {
         "steps": [
             {"kind": "rules_update", "expect": [
                 {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
-                {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]},
+                {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
             {"kind": "resume", "expect": []},
             step("(OOC: Neri's Expertise is Performance and Persuasion.)", vec![
                 record_expertise("neri", json!(["performance", "persuasion"]))
@@ -2572,7 +2573,8 @@ fn a_041_campaign_takes_a_new_optional_character_field() {
                     {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
                     {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
                     {"subject": "receipt", "path": ["preview", "tool_changes", 0, "added_character_fields"], "equals": 1},
-                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
                 {"kind": "resume", "expect": []},
                 {"kind": "gm_turn", "message": "I look for tracks around the camp.", "replies": [
                     tool("d20_test", json!({
@@ -2709,6 +2711,7 @@ fn updated_mid_cast(id: &str, after: J, rolls: &[J]) -> JsonMap {
                 {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
                 {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
                 {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                {"subject": "receipt", "path": ["state_kept"], "equals": true},
                 {"subject": "state", "path": pending(&["kind"]), "equals": "spell_cast"},
                 {"subject": "state", "path": pending(&["actor_state_id"]), "equals": "neri"},
                 {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 11}]},
@@ -4006,7 +4009,8 @@ fn a_saved_creature_without_ability_scores_takes_saves_at_zero() {
                 {"subject": "state", "path": [ENTITIES, "wolf-1", "saving_throw_modifiers"], "equals": {}}]},
             {"kind": "rules_update", "expect": [
                 {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
-                {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]},
+                {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
             {"kind": "resume", "expect": []},
             {"kind": "gm_turn", "message": "Neri mocks the hound.", "replies": [
                 tool("start_combat_encounter_entities", json!({
@@ -6214,6 +6218,7 @@ fn older_rules_offer_no_level_up_card_until_the_update() {
             award,
             {"kind": "rules_update", "expect": [
                 {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                {"subject": "receipt", "path": ["state_kept"], "equals": true},
                 {"subject": "level_up_offers", "path": [0, "next_level"], "equals": 2}]}
         ]
     }));
