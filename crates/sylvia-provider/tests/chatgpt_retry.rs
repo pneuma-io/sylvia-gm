@@ -117,6 +117,14 @@ fn turn_connection_failed(deltas: &[&str]) -> Value {
     json!({"method": "turn/start", "result": {"turn": {"id": "tu1"}}, "after": after})
 }
 
+/// A turn the service was too busy to answer, after `deltas`.
+fn turn_overloaded(deltas: &[&str]) -> Value {
+    let mut step = turn_connection_failed(deltas);
+    let failed = step["after"].as_array_mut().unwrap().last_mut().unwrap();
+    failed["params"]["turn"]["error"] = json!({"message": "busy", "codexErrorInfo": "serverOverloaded"});
+    step
+}
+
 /// The steps of a turn that answers "The door opens."
 fn success() -> Vec<Value> {
     vec![account(), thread_start(), inject(), prose_turn("The door opens.")]
@@ -428,6 +436,70 @@ async fn turn_connection_failure_before_output_recovers() {
     println!("case turn-connection-failure-before-output-recovers ... ok");
 }
 
+const CAPACITY: &str = "The selected model is at capacity. Saved work is kept. Try again later or choose another model for this chat.";
+
+/// A busy service is waited for as a rate limit is; one that stays busy ends with the
+/// sentence that says so, and one that is busy partway through a reply is not retried.
+async fn a_busy_service_is_waited_for() {
+    let busy = vec![account(), thread_start(), inject(), turn_overloaded(&[])];
+    let home = Home::new("busy", [busy.clone(), busy.clone(), success()].concat());
+    let run = play(&home, &home.executable, true).await;
+    assert_eq!((run.error, run.texts), (None, vec![OPENS.to_owned()]));
+    assert_eq!(run.waits.len(), 2);
+    assert!((2.0..2.5).contains(&run.waits[0]) && (4.0..5.0).contains(&run.waits[1]), "{:?}", run.waits);
+    assert_eq!(run.notices, [Some(RetryReason::RateLimited), Some(RetryReason::RateLimited), None]);
+    assert_eq!(run.checks, 0, "a busy service is reachable");
+
+    let home = Home::new("stays-busy", vec![busy; 11].concat());
+    let run = play(&home, &home.executable, true).await;
+    assert_eq!(run.error, Some(("ModelCapacityError".into(), CAPACITY.into(), false)));
+    assert_eq!((run.waits.len(), home.pids().len()), (10, 11));
+    assert_eq!(run.notices.last(), Some(&None));
+    none_alive(&home);
+
+    let steps = [vec![account(), thread_start(), inject(), turn_overloaded(&["The do"])], success()].concat();
+    let home = Home::new("busy-after-output", steps);
+    let run = play(&home, &home.executable, true).await;
+    assert_eq!(run.texts, ["The do"]);
+    assert_eq!(run.error, Some(("ModelCapacityError".into(), CAPACITY.into(), false)));
+    assert!(run.waits.is_empty() && run.notices.is_empty());
+    println!("case a-busy-service-is-waited-for ... ok");
+}
+
+/// A kept thread whose next turn meets a busy service: the wait comes first, then a fresh thread
+/// takes the request.
+async fn a_kept_thread_waits_for_a_busy_service() {
+    let next = vec![account(), inject(), turn_overloaded(&[])];
+    let home = Home::new("kept-busy", [success(), next, success()].concat());
+    let record = Arc::new(Mutex::new((Vec::new(), 0)));
+    let provider = provider(&home, &home.executable, false, &record);
+    let mut later = request();
+    later.messages.extend([
+        json!({"role": "assistant", "content": OPENS}),
+        json!({"role": "user", "content": "I step inside."}),
+    ]);
+    for (mark, request, waits) in [("ex-1", request(), 0), ("ex-2", later, 1)] {
+        let texts = with_ledger_request_scope(async {
+            set_ledger_request(Some(mark.into()));
+            let mut texts = Vec::new();
+            let mut stream = provider.generate_stream(request);
+            while let Some(item) = futures_util::StreamExt::next(&mut stream).await {
+                texts.push(item.expect("the turn is answered").content);
+            }
+            texts.concat()
+        })
+        .await;
+        assert_eq!(texts, OPENS, "{mark}");
+        assert_eq!(record.lock().unwrap().0.len(), waits, "{mark}");
+    }
+    assert!(home.unexpected().is_empty(), "{:?}", home.unexpected());
+    assert_eq!(home.pids().len(), 2, "the kept runtime, then a fresh one");
+    provider.close().await;
+    close_all_kept_threads();
+    none_alive(&home);
+    println!("case a-kept-thread-waits-for-a-busy-service ... ok");
+}
+
 /// Past the policy the request ends with the runtime's one-attempt error, after the policy's
 /// ten retries, or after the unreachable hour and the ten.
 async fn a_longer_failure_ends_with_the_runtime_error() {
@@ -620,6 +692,8 @@ fn main() {
         reachable_failures_back_off().await;
         later_start_up_calls_recover().await;
         turn_connection_failure_before_output_recovers().await;
+        a_busy_service_is_waited_for().await;
+        a_kept_thread_waits_for_a_busy_service().await;
         a_failure_after_output_is_not_retried().await;
         what_waiting_cannot_fix_is_not_retried().await;
         the_runtime_text_is_scrubbed().await;

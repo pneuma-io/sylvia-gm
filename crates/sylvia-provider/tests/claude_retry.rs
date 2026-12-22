@@ -437,6 +437,41 @@ async fn a_refused_connection_backs_off() {
     println!("case a-refused-connection-backs-off ... ok");
 }
 
+/// A busy service, by its status or by Anthropic's name for it: Claude Code's own waits
+/// and Sylvia's show as the service asking Sylvia to slow down. One that stays busy ends the
+/// request after the ten retries.
+async fn a_busy_service_is_waited_for() {
+    const NAMED: &str =
+        r#"API Error: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#;
+    let busy = |said: &str, status: Value| {
+        let mut launch = start();
+        launch.push(api_retry(1, json!(529)));
+        launch.extend(gives_up(said, status));
+        launch
+    };
+    let mut launches: Vec<_> =
+        [529, 503, 502].iter().map(|status| busy("API Error", json!(status))).collect();
+    launches.extend([busy(NAMED, Value::Null), answers(ANSWER)]);
+    let home = Home::new("busy", launches);
+    let run = play(&home, None).await;
+    assert_eq!((run.texts.as_slice(), &run.error), ([ANSWER.to_owned()].as_slice(), &None));
+    assert_eq!((home.launches(), run.waits.len()), (5, 4));
+    let mut expected = [Some(RateLimited), None, Some(RateLimited)].repeat(4);
+    expected.push(None);
+    assert_eq!(run.notices, expected);
+    assert!(run.runtime_errors().iter().all(|error| error["retry"] == true));
+
+    let home = Home::new("stays-busy", vec![busy("API Error", json!(529))]);
+    let run = play(&home, None).await;
+    assert_eq!(
+        run.error,
+        failed("ProviderUnavailableError", "Claude's service is busy. Saved work is kept.")
+    );
+    assert_eq!((home.launches(), run.waits.len()), (11, 10));
+    assert_eq!(run.notices.last(), Some(&None));
+    println!("case a-busy-service-is-waited-for ... ok");
+}
+
 /// Claude Code's timeouts are retried three times; the fourth ends the request.
 async fn timeouts_are_retried_three_times() {
     let home = Home::new("timeouts", vec![fails(SILENT, 0); 5]);
@@ -683,6 +718,7 @@ fn main() {
     runtime.block_on(async {
         an_outage_is_ridden_out().await;
         a_refused_connection_backs_off().await;
+        a_busy_service_is_waited_for().await;
         timeouts_are_retried_three_times().await;
         a_longer_failure_ends_after_ten_retries().await;
         the_hour_holds_whatever_the_failure().await;
