@@ -2,7 +2,7 @@
 //! finishes a saved call by naming a tool and each input it passes, so a leftover saved input goes
 //! nowhere; and an input a call passes that its tool doesn't declare is ignored, not refused. A
 //! field inside an object is different: a saved object is passed on whole, with a field its input
-//! no longer takes. The rules update (`campaign_rules_update`) relies on all three.
+//! doesn't take. The rules update (`campaign_rules_update`) relies on all three.
 
 use serde_json::{json, Value as Json};
 use sylvia_app::package_mechanic::materialize_package_mechanic;

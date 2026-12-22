@@ -696,15 +696,14 @@ fn state_predicate_change(
 /// them, and an optional or defaulted input hidden from the model, `x-sylvia-gm-model-hidden`),
 /// what `ease_inside` takes out. Every call that was valid before is still valid, with two
 /// exceptions: a dropped optional input, and a value typed for the first time. Also reviewed, each
-/// checked against the
-/// prior declaration: the state predicate changes `state_predicate_change` accepts; an input the
-/// host derived (`x-sylvia-gm-derived`) that is dropped (`dropped_host_input`), since the model
-/// never supplied it; an optional input that is dropped (`dropped_optional_inputs`); and a
-/// participant reference widened to an entity reference (`widened_actor_reference`), since every
-/// participant's ID is its entity's ID, together with an entity reference input the host now
-/// copies from it. No saved data holds such a call: the
-/// preview already requires a completed turn, no pending rules decision and no unfinished action
-/// sequence, so no saved tool arguments are checked or replayed against the new schema.
+/// checked against the prior declaration: the state predicate changes `state_predicate_change`
+/// accepts; an input the host derived (`x-sylvia-gm-derived`) that is dropped
+/// (`dropped_host_input`), since the model never supplied it; an optional input that is dropped
+/// (`dropped_optional_inputs`); and a participant reference widened to an entity reference
+/// (`widened_actor_reference`), since every participant's ID is its entity's ID, together with an
+/// entity reference input the host now copies from it. No saved data holds such a call: the preview
+/// already requires a completed turn, no pending rules decision and no unfinished action sequence,
+/// so no saved tool arguments are checked or replayed against the new schema.
 fn tool_input_change(
     prior: &ToolDeclaration,
     incoming: &ToolDeclaration,
@@ -939,8 +938,8 @@ fn ease_inputs(
 /// still holds that the new type leaves out: a call the rules finish with it is refused
 /// (`tests/nested_call_inputs.rs`).
 fn ease_first_type(before: &JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) {
-    let object = |schema: &JsonMap| schema.get("type").and_then(Json::as_str) == Some("object");
-    if object(before) && object(after) && before.len() == 1 && after.len() > 1 {
+    let object = Some(&Json::from("object"));
+    if before.get("type") == object && after.get("type") == object && before.len() == 1 && after.len() > 1 {
         *after = before.clone();
         if !classes.contains(&"typed_object_inputs") {
             classes.push("typed_object_inputs");
@@ -952,7 +951,7 @@ fn ease_first_type(before: &JsonMap, after: &mut JsonMap, classes: &mut Vec<&'st
 /// where it took a list, or get its first list (`ease_first_type`). A dropped input is ignored by
 /// the engine; a removed choice is refused by it, so losing one stops the update: the rules may
 /// still pass on a choice a save holds. Inside an input the engine doesn't check a choice, and the
-/// tool would run with one it no longer knows.
+/// tool would run with one it doesn't know.
 fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
     let choices = |schema: &JsonMap| match schema.get("enum") {
         None | Some(Json::Null) => Some(None),
@@ -963,8 +962,9 @@ fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'s
             .map(Some),
         Some(_) => None,
     };
-    let string = |schema: &JsonMap| schema.get("type").and_then(Json::as_str) == Some("string");
-    if !string(before) || !string(after) || before.get("enum") == after.get("enum") {
+    let string = Some(&Json::from("string"));
+    if before.get("type") != string || after.get("type") != string || before.get("enum") == after.get("enum")
+    {
         return Some(());
     }
     let (old, new) = (choices(before)?, choices(after)?);
@@ -985,8 +985,7 @@ fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'s
 fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
     ease_first_type(before, after, classes);
     ease_choices(before, after, classes)?;
-    let holds = |schema: &JsonMap, key: &str| schema.get(key).is_some_and(Json::is_object);
-    if holds(before, "properties") && holds(after, "properties") {
+    if [&*before, &*after].iter().all(|schema| schema.get("properties").is_some_and(Json::is_object)) {
         let closed = before.get("additionalProperties") == Some(&Json::Bool(false))
             && !before.contains_key("patternProperties");
         ease_inputs(before, after, closed, classes)?;
@@ -1000,9 +999,8 @@ fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'st
             }
         }
     }
-    if let (Some(Json::Object(items)), Some(Json::Object(other))) =
-        (before.get_mut("items"), after.get_mut("items"))
-    {
+    let items = before.get_mut("items").and_then(Json::as_object_mut);
+    if let (Some(items), Some(other)) = (items, after.get_mut("items").and_then(Json::as_object_mut)) {
         ease_inside(items, other, classes)?;
     }
     Some(())
