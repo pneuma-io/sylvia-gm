@@ -1310,7 +1310,7 @@ fn compare(
     }
     for prior in &old.participant_artifacts {
         let other = new.participant_artifacts.iter().rev().find(|item| item.kind == prior.kind);
-        if other == Some(prior) {
+        if other.is_some_and(|other| other.same_contract(prior)) {
             continue;
         }
         if other.and_then(|other| added_state_fields(prior, other)).is_some() {
@@ -2235,6 +2235,7 @@ mod tests {
                 .unwrap()
                 .clone()],
             initial_state_validation: None,
+            entity_kind: None,
         }
     }
 
@@ -2263,6 +2264,18 @@ mod tests {
         assert_eq!(state_field_label("expertise_skills"), "Expertise skills");
         assert_eq!(added_state_fields(&before, &before), None, "nothing added is not this change");
         assert_eq!(added_state_fields(&after, &before), None, "a removed field is not reviewed");
+    }
+
+    /// Naming the kind that describes the entity in full changes no character contract: the
+    /// comparison passes it over, and it adds no field to name in the preview.
+    #[test]
+    fn naming_the_entity_kind_is_no_character_contract_change() {
+        let before = character(state(saved(), &["hp"]));
+        let after = before.clone().with_entity_kind(Some("hero".into()));
+        assert!(after.same_contract(&before));
+        assert_eq!(added_state_fields(&before, &after), None);
+        let retyped = character(state(with("hp", json!({"type": "number"})), &["hp"]));
+        assert!(!retyped.with_entity_kind(Some("hero".into())).same_contract(&before));
     }
 
     /// Anything else stays a conflict: a new field that is required, a changed saved field (nested

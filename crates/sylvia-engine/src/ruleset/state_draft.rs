@@ -192,11 +192,31 @@ pub struct Kind {
 pub struct Declared {
     /// The campaign state entity's fields the record's `state_schemas` declare.
     pub state: BTreeSet<String>,
-    /// A participant entity's declared state fields and the fields its starting calculations
-    /// write.
+    /// The fields the record writes on a participant's entity: the ones its starting state must
+    /// have (`required`) and the ones its starting calculations set. A field the starting state
+    /// may leave out is not among them: declaring a field writes nothing.
     pub participant: BTreeSet<String>,
     /// The schema of a participant's sheet (`data`), when the record declares one.
     pub participant_data: Option<Json>,
+    /// Each participant artifact that names the kind describing its entity in full.
+    pub artifacts: Vec<ArtifactKind>,
+}
+
+/// A participant artifact's entity kind, as the record names it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ArtifactKind {
+    /// Where the record declares the artifact (`$.participant_artifacts[0]`).
+    pub at: String,
+    /// The artifact's participant kind.
+    pub participant_kind: String,
+    /// The kind in `state_kinds` it names.
+    pub entity_kind: String,
+    /// What creation and the player see of the entity (`entity_state_schema`), when declared.
+    pub entity_state_schema: Option<Json>,
+    /// The fields the record writes on the entity, as [`Declared::participant`] counts them.
+    pub written: BTreeSet<String>,
+    /// The dotted fields its starting calculations set.
+    pub calculated: BTreeSet<String>,
 }
 
 /// What an access's holder is, as far as finding its kind goes.
