@@ -42784,15 +42784,6 @@ state_kinds:
   creature:
     type: object
     properties:
-      abilities:
-        type: object
-        properties:
-          charisma: {}
-          constitution: {}
-          dexterity: {}
-          intelligence: {}
-          strength: {}
-          wisdom: {}
       ability_scores:
         type: [object, 'null']
         properties:
@@ -42977,7 +42968,6 @@ state_kinds:
       condition_immunities: {type: [array, 'null']}
       conjured_presence_source_id: {}
       constitution_modifier: {type: [integer, 'null']}
-      constitution_score: {}
       contagion_disadvantage_abilities: {}
       contingency_prepared: {}
       contingency_source_id: {}
@@ -43240,10 +43230,6 @@ state_kinds:
       environment_area_id: {}
       environment_silence_condition_id: {}
       equipment: {}
-      equipment_abilities:
-        type: object
-        properties:
-          constitution: {}
       equipment_profile:
         type: object
         properties:
@@ -44541,7 +44527,6 @@ state_kinds:
       sunbeam_used_tick: {}
       superior_defense_expires_tick: {}
       swim_speed: {type: [integer, 'null']}
-      swimming_speed: {}
       symbol_affliction_managed: {type: boolean}
       symbol_fear_walk_pending:
         type: [object, 'null']
@@ -74125,7 +74110,7 @@ tools:
           creature_kind: '''monster'''
           creature_type: creature_type
           alignment: alignment
-          abilities:
+          ability_scores:
             strength: strength_score
             dexterity: dexterity_score
             constitution: constitution_score
@@ -74161,7 +74146,7 @@ tools:
           armor_class: armor_class_base + slot_level
           speed: speed
           flying_speed: flying_speed
-          swimming_speed: swimming_speed
+          swim_speed: swimming_speed
           size_rank: size_rank
           melee_reach: melee_reach
           initiative_modifier: (dexterity_score - 10) // 2
@@ -104748,15 +104733,14 @@ tools:
         error: Respiration requires an admitted living creature with Exhaustion lasting_state.
     - set:
         field: _respiration_constitution
-        value: target_state.constitution_score
+        value: null
+    - set:
+        field: _respiration_constitution
+        value: target_state.ability_scores.constitution
+      condition: target_state.ability_scores != null
     - require:
         condition: target_state.creature_kind != 'character' or target_character != null
         error: A character's breath capacity needs its validated Character File.
-    - set:
-        field: _respiration_constitution
-        value: target_state.equipment_abilities.constitution
-      condition: target_state.equipment_abilities != null and target_state.equipment_abilities.constitution
-        != null
     - condition: target_character != null
       on_true:
       - require:
