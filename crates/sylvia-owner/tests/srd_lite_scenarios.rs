@@ -8652,12 +8652,14 @@ fn a_turn_open_at_the_update_is_free_and_the_next_one_counts() {
             stopped, update, resume,
             step("I swing anyway.", vec![bram_swings_at_wolf(), bram_swings_at_wolf()],
                  json!([committed(0), committed(1)])),
-            step("I step round it and break into a run.", vec![
-                tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [0, 5, 0]})),
+            step("I slip its reach, break into a run and come back.", vec![
+                tool("take_disengage_action", json!({"actor": "bram"})),
                 tool("dash_combat_action", json!({"actor": "bram"})),
+                tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [0, 5, 0]})),
+                tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [0, 0, 0]})),
             ], json!([
-                committed(0), committed(1),
-                holds("bram", "movement_spent", json!(5)), holds("bram", "movement_remaining", json!(55))
+                committed(0), committed(1), committed(2), committed(3),
+                holds("bram", "movement_spent", json!(10)), holds("bram", "movement_remaining", json!(50))
             ])),
             step("I hold there.", vec![ends_the_turn(), ends_the_turn()], json!([
                 committed(0), committed(1),
