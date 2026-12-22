@@ -8653,7 +8653,13 @@ fn thunderwave_against_the_wolf(id: &str, walls: Vec<J>, save: i64, x: f64, push
              "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "cast-direction"},
              "selection": {"map_revision": 1, "actor": "neri", "spell": "thunderwave", "slot": "spell_slot_1",
                            "orientation": [1, 0]},
-             "expect": expect}
+             "expect": expect},
+            step("Did the wolf's pack hear that?", vec![
+                tool("query_srd_thunderwave_sound", json!({"listener_state": "wolf-1"})),
+                ends_the_fight(),
+            ], json!([{"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary"],
+                       "equals": [{"label": "Audible", "value": true, "emphasis": false},
+                                  {"label": "Distance", "value": x, "emphasis": false}]}]))
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -8875,4 +8881,84 @@ fn a_suggestion_reaches_a_character() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_suggestion_needs_a_shared_language() {
     suggests_to("suggestion-goblin", Some(json!(["goblin"])), &[], json!([]));
+}
+
+/// A Long Rest a fight interrupts after its first hour still gives what a Short Rest would: the
+/// level 5 bard has her Bardic Inspiration back.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_interrupted_long_rest_gives_a_short_rests_resources() {
+    let (mut bard, mut bard_state) = rift_member(0, "neri", None);
+    bard["data"]["level"] = json!(5);
+    bard["data"]["classes"] = json!([{"id": "bard", "level": 5}]);
+    bard_state["resources"]["bardic_inspiration"] = json!(0);
+    let result = play(json!({
+        "id": "interrupted-long-rest", "description": "A wolf wakes the bard after two hours.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": rolled(20, &[15, 5]),
+        "steps": [step("I sleep under the trees.", vec![
+            wolf(),
+            tool("begin_srd_rest", json!({"target_state": "neri", "kind": "long", "activity": "sleep"})),
+            tool("advance_srd_lasting_time", json!({"elapsed_rounds": 1200})),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+            ends_the_fight(),
+        ], json!([
+            committed(3),
+            {"subject": "state", "path": [ENTITIES, "neri", "rest_phase"], "equals": "interrupted"},
+            {"subject": "state", "path": [ENTITIES, "neri", "resources", "bardic_inspiration"], "equals": 3}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bram, exhausted from hunger, takes a Long Rest, having eaten and drunk or not (`fed`). He wakes
+/// with `level` Exhaustion.
+fn a_hungry_night(id: &str, fed: bool, level: i64) {
+    let (character, state) = starter("fighter", "bram");
+    let mut night = rest("bram", "long");
+    night[2]["arguments"]["ate_and_drank"] = json!(fed);
+    night.insert(
+        0,
+        tool("gain_srd_exhaustion", json!({"target": "bram", "levels": 1, "cause": "lack_of_food_or_drink"})),
+    );
+    let result = play(json!({
+        "id": id, "description": "A Long Rest after a day without food.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": [],
+        "steps": [step("I sleep until morning.", night, json!([
+            committed(0),
+            committed(3),
+            {"subject": "state", "path": [ENTITIES, "bram", "exhaustion_level"], "equals": level}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Exhaustion from hunger or thirst outlasts a Long Rest until the creature has eaten and drunk.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn exhaustion_from_hunger_stays_until_the_character_eats() {
+    a_hungry_night("hungry-night", false, 1);
+    a_hungry_night("fed-night", true, 0);
+}
+
+/// A creature with no character sheet can hold its breath under water.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_can_hold_its_breath() {
+    let (character, state) = starter("fighter", "bram");
+    let result = play(json!({
+        "id": "creature-breath", "description": "The wolf falls into the lake.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": [],
+        "steps": [step("I push the wolf off the pier.", vec![
+            wolf(),
+            tool("set_srd_respiration", json!({"target_state": "wolf-1", "medium": "water"})),
+        ], json!([committed(1)]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
