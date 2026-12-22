@@ -39466,9 +39466,6 @@ state_kinds:
       animated_actor_ids:
         type: array
         items: {}
-      animated_object_bodies: {}
-      animated_object_source_ids: {}
-      animated_object_sources: {}
       appearance_area_sources:
         type: array
         items: {}
@@ -39843,7 +39840,6 @@ state_kinds:
       has_active_symbol_auras: {type: boolean}
       has_affliction_damage_curses: {type: boolean}
       has_animal_messengers: {type: boolean}
-      has_animated_objects: {}
       has_animated_undead: {type: boolean}
       has_appearance_spells: {type: boolean}
       has_arcane_hands: {}
@@ -42933,15 +42929,8 @@ state_kinds:
           recipient_description: {}
           route_reason: {type: string}
           travel_credit: {type: integer}
-      animated_attack_bonus: {}
-      animated_command_turn: {}
       animated_control_active: {type: boolean}
       animated_control_until: {}
-      animated_object_active: {type: boolean}
-      animated_object_command: {type: string}
-      animated_object_source_id: {}
-      animated_slam_expression: {}
-      animated_slam_modifier: {}
       arcane_hand_grapple_ids: {}
       arcane_hand_id: {}
       arcane_hand_interposing: {type: boolean}
@@ -58571,12 +58560,6 @@ tools:
               params:
                 target_state: '{target}'
                 reason: zero_hit_points
-          - condition: target.hp == 0 and target.animated_object_active == true
-            on_true:
-            - call: revert_srd_animated_object_actor
-              params:
-                actor_state: '{target}'
-                remaining_damage: '{_remaining_damage}'
         - condition: (target.hp == 0 and target.creature_kind == 'character' and (_remaining_damage >=
             target.max_hp or (disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0)))
             and target.astral_projection_role != 'form'
@@ -59695,24 +59678,6 @@ tools:
       - set:
           field: _initiative_summon_owner
           value: creature_state.created_caster_state_id
-    - set:
-        field: _initiative_linked_animated_objects
-        value: []
-    - call: collect_srd_animated_caster_initiative
-      params:
-        caster_state: '{_creature_state_id}'
-      export_context:
-        _initiative_linked_animated_objects: _initiative_linked_animated_objects
-      condition: creature_state.concentration_effect_family == 'animate_objects'
-    - condition: creature_state.created_spell_id == 'animate_objects' and creature_state.animated_object_active
-        == true
-      on_true:
-      - set:
-          field: _initiative_is_summon
-          value: true
-      - set:
-          field: _initiative_summon_owner
-          value: creature_state.created_caster_state_id
     metadata:
       category: internal
       visible_to_player: false
@@ -59748,7 +59713,6 @@ tools:
             _initiative_summon_owner: _initiative_summon_owner
             _initiative_linked_summon: _initiative_linked_summon
             _initiative_linked_steed: _initiative_linked_steed
-            _initiative_linked_animated_objects: _initiative_linked_animated_objects
         - condition: _initiative_is_summon == true
           on_true:
           - require:
@@ -59797,26 +59761,6 @@ tools:
                   modifier: _initiative_entry.modifier
                   label: _initiative_summon_name
                   initiative_source_label: _initiative_entry.label
-          - for_each:
-              collection: _initiative_linked_animated_objects
-              as: _ao_linked_actor
-              do:
-              - require:
-                  condition: _ao_linked_actor in combatants
-                  error: Include each actual living animated object with its caster.
-              - call: read_srd_summon_initiative_label
-                params:
-                  summon_state: '{_ao_linked_actor}'
-                export_context:
-                  _initiative_summon_name: _initiative_summon_name
-              - list_push:
-                  list: _initiative_order_with_summons
-                  value:
-                    entity_id: _ao_linked_actor
-                    initiative_result: _initiative_entry.initiative_result
-                    roll: _initiative_entry.roll
-                    modifier: _initiative_entry.modifier
-                    label: _initiative_summon_name
     - set:
         field: combat.order
         value: _initiative_order_with_summons
@@ -70089,12 +70033,6 @@ tools:
         == 'Bite' and damage_expression == 'd8' and damage_type == 'piercing') or (attack_name == 'Claw'
         and damage_expression == '2d6' and damage_type == 'slashing')))
       error: Use the actual Ghast's printed native Bite or Claw.
-    - condition: actor.created_spell_id != 'animate_objects' or (actor.animated_object_active == true
-        and actor.animated_object_command == 'attack' and attack_name == 'Slam' and attack_modifier ==
-        actor.animated_attack_bonus and damage_modifier == actor.animated_slam_modifier and damage_expression
-        == actor.animated_slam_expression and damage_type == 'force' and attack_mode == 'melee' and normal_range
-        == 5 and long_range == 5 and use_multiattack != true)
-      error: An animated object must use its authentic commanded Slam profile.
     - condition: actor.created_spell_id != 'create_undead' or actor.created_form_id != 'mummy' or actor.form_attack_in_progress
         == true or (attack_name == 'Rotting Fist' and attack_modifier == 5 and damage_expression == 'd10'
         and damage_modifier == 3 and damage_type == 'bludgeoning' and attack_mode == 'melee' and normal_range
@@ -76252,11 +76190,6 @@ tools:
         source_id: '{source_state.delayed_blast_fireball_source_id}'
       condition: source_state.concentration_effect_family == 'delayed_blast_fireball' and source_state.delayed_blast_fireball_source_id
         != null
-    - call: retire_srd_animate_object_source
-      params:
-        caster_state: '{_source_state_id}'
-        source_id: '{source_state.concentration_cast_id}'
-      condition: source_state.concentration_effect_family == 'animate_objects'
     - call: retire_srd_storm_of_vengeance_source
       params:
         source_id: '{source_state.storm_of_vengeance_source_id}'
@@ -78146,10 +78079,6 @@ tools:
         - call: refresh_srd_delayed_blast_fireball
           params:
             lasting_state: '{_lasting_state_id}'
-      - condition: lasting_state.has_animated_objects == true
-        on_true:
-        - call: refresh_srd_animated_objects
-          params: {}
       - condition: lasting_state.has_storm_sources == true
         on_true:
         - call: refresh_srd_storm_of_vengeance
@@ -111852,12 +111781,6 @@ tools:
         == 'Bite' and damage_expression == 'd8' and damage_type == 'piercing') or (attack_name == 'Claw'
         and damage_expression == '2d6' and damage_type == 'slashing')))
       error: Use the actual Ghast's printed native Bite or Claw.
-    - condition: actor.created_spell_id != 'animate_objects' or (actor.animated_object_active == true
-        and actor.animated_object_command == 'attack' and attack_name == 'Slam' and attack_modifier ==
-        actor.animated_attack_bonus and damage_modifier == actor.animated_slam_modifier and damage_expression
-        == actor.animated_slam_expression and damage_type == 'force' and attack_mode == 'melee' and normal_range
-        == 5 and long_range == 5 and use_multiattack != true)
-      error: An animated object must use its authentic commanded Slam profile.
     - condition: actor.created_spell_id != 'create_undead' or actor.created_form_id != 'mummy' or actor.form_attack_in_progress
         == true or (attack_name == 'Rotting Fist' and attack_modifier == 5 and damage_expression == 'd10'
         and damage_modifier == 3 and damage_type == 'bludgeoning' and attack_mode == 'melee' and normal_range
@@ -125076,12 +124999,6 @@ tools:
         == 'Bite' and damage_expression == 'd8' and damage_type == 'piercing') or (attack_name == 'Claw'
         and damage_expression == '2d6' and damage_type == 'slashing')))
       error: Use the actual Ghast's printed native Bite or Claw.
-    - condition: actor.created_spell_id != 'animate_objects' or (actor.animated_object_active == true
-        and actor.animated_object_command == 'attack' and attack_name == 'Slam' and attack_modifier ==
-        actor.animated_attack_bonus and damage_modifier == actor.animated_slam_modifier and damage_expression
-        == actor.animated_slam_expression and damage_type == 'force' and attack_mode == 'melee' and normal_range
-        == 5 and long_range == 5 and use_multiattack != true)
-      error: An animated object must use its authentic commanded Slam profile.
     - condition: actor.created_spell_id != 'create_undead' or actor.created_form_id != 'mummy' or actor.form_attack_in_progress
         == true or (attack_name == 'Rotting Fist' and attack_modifier == 5 and damage_expression == 'd10'
         and damage_modifier == 3 and damage_type == 'bludgeoning' and attack_mode == 'melee' and normal_range
@@ -259152,287 +259069,6 @@ tools:
     - name: fixed_to_surface
       type: boolean
     - param_lasting_state_f791c68f01bb49c8
-  revert_srd_animated_object_actor:
-    effects:
-    - require:
-        condition: actor_state.created_spell_id == 'animate_objects'
-        error: Reversion requires this actual animated object actor.
-    - set:
-        field: _ao_body
-        value: lasting_state.animated_object_bodies[_actor_state_id]
-    - condition: _ao_body.active == true
-      on_true:
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_ao_body.object_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - require:
-          condition: _info_scene_entity.id == _ao_body.object_id and _info_scene_entity.metadata.participant_ref
-            == _actor_state_id and _info_scene_entity.metadata.animated_object_source_id == _ao_body.source_id
-          error: Restore only the exact original physical body.
-      - set:
-          field: _ao_original_profile
-          value: _ao_body.original_metadata.srd_spell_object
-      - set:
-          field: _ao_object_hp
-          value: max(0, _ao_original_profile.hp - remaining_damage)
-      - set:
-          field: _ao_hp_patch
-          value:
-            hp: _ao_object_hp
-            destroyed: _ao_object_hp == 0
-      - set:
-          field: _ao_restored_profile
-          value: merge(_ao_original_profile, _ao_hp_patch)
-      - set:
-          field: _ao_profile_patch
-          value:
-            srd_spell_object: _ao_restored_profile
-            participant_ref: null
-            is_object: true
-            creature_type: null
-            animated_object_source_id: null
-      - set:
-          field: _ao_restored_metadata
-          value: merge(_info_scene_entity.metadata, _ao_profile_patch)
-      - require:
-          condition: lasting_state.spatial_scene != null
-          error: This operation needs the admitted spatial scene.
-      - require:
-          condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-          error: SRD scene distances use feet.
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: snapshot
-        store_as: _info_snapshot
-      - spatial_mutation:
-          scene: state.spatial_scene
-          map_id: '{lasting_state.spatial_scene.map.id}'
-          expected_revision: '{_info_snapshot.geometry_revision}'
-          target:
-            kind: entity
-            id: '{_ao_body.object_id}'
-          patch:
-            metadata: '{_ao_restored_metadata}'
-        store_as: _ao_scene_updated
-      - set:
-          field: lasting_state.animated_object_bodies.{_actor_state_id}.active
-          value: false
-      - set:
-          field: lasting_state.created_actor_records.{_actor_state_id}.active
-          value: false
-      - set:
-          field: lasting_state.created_actor_records.{_actor_state_id}.disappearance
-          value: '''reverted'''
-      - set:
-          field: actor_state.animated_object_active
-          value: false
-      - set:
-          field: actor_state.created_active
-          value: false
-      - set:
-          field: actor_state.is_alive
-          value: false
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_remaining_damage_00b2beeae2914317
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retire_srd_animate_object_source:
-    effects:
-    - set:
-        field: _ao_ending_source
-        value: lasting_state.animated_object_sources[source_id]
-    - require:
-        condition: _ao_ending_source.caster_state_id == _caster_state_id
-        error: This source belongs to another caster.
-    - condition: _ao_ending_source.installed == true
-      on_true:
-      - set:
-          field: _ao_ending_actor_ids
-          value: _ao_ending_source.actors
-      - set:
-          field: lasting_state.animated_object_sources.{source_id}.installed
-          value: false
-      - for_each:
-          collection: _ao_ending_actor_ids
-          as: _ao_ending_actor
-          do:
-          - call: revert_srd_animated_object_actor
-            params:
-              actor_state: '{_ao_ending_actor}'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_source_id_da8b650d256d2fc5
-    - param_lasting_state_7bff8d20c3cf7d0f
-  qualify_srd_animated_actor:
-    effects:
-    - call: refresh_srd_animated_objects
-    - set:
-        field: _ao_source
-        value: lasting_state.animated_object_sources[actor_state.animated_object_source_id]
-    - set:
-        field: _ao_body
-        value: lasting_state.animated_object_bodies[_actor_state_id]
-    - require:
-        condition: actor_state.animated_object_active == true and actor_state.created_active == true and
-          actor_state.created_spell_id == 'animate_objects' and actor_state.is_alive == true and actor_state.hp
-          > 0 and _ao_source.installed == true and _ao_source.suppressed != true and _ao_body.active ==
-          true and _ao_body.actor == _actor_state_id and _ao_body.source_id == _ao_source.cast_id
-        error: Choose an actual active unsuppressed animated object.
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_actor_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - require:
-        condition: _info_scene_entity.id == _ao_body.object_id and _info_scene_entity.metadata.participant_ref
-          == _actor_state_id
-        error: This actor must use the same original object proxy.
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_lasting_state_7bff8d20c3cf7d0f
-  collect_srd_animated_caster_initiative:
-    effects:
-    - set:
-        field: _initiative_linked_animated_objects
-        value: []
-    - set:
-        field: _ao_initiative_source
-        value: lasting_state.animated_object_sources[caster_state.concentration_cast_id]
-    - require:
-        condition: _ao_initiative_source.installed == true and _ao_initiative_source.caster_state_id ==
-          _caster_state_id
-        error: The Initiative source must be this caster's current animation.
-    - set:
-        field: _ao_initiative_actor_ids
-        value: _ao_initiative_source.actors
-    - for_each:
-        collection: _ao_initiative_actor_ids
-        as: _ao_initiative_actor
-        do:
-        - list_push:
-            list: _initiative_linked_animated_objects
-            value: _ao_initiative_actor
-          condition: lasting_state.animated_object_bodies[_ao_initiative_actor].active == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_lasting_state_7bff8d20c3cf7d0f
-  start_srd_animated_object_turn:
-    effects:
-    - call: qualify_srd_animated_actor
-      params:
-        actor_state: '{_actor_state_id}'
-      export_context:
-        _ao_source: _ao_source
-    - call: resolve_srd_animated_object_turn
-      params:
-        actor_state: '{_actor_state_id}'
-        caster_state: '{_ao_source.caster_state_id}'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-  resolve_srd_animated_object_turn:
-    effects:
-    - set:
-        field: actor_state.animated_object_command
-        value: '''dodge'''
-      condition: actor_state.animated_command_turn != caster_state.turns_started
-    - call: dodge_srd_animated_object
-      params:
-        actor_state: '{_actor_state_id}'
-      condition: actor_state.animated_object_command == 'dodge' and not ('incapacitated' in actor_state.conditions
-        or 'stunned' in actor_state.conditions or 'unconscious' in actor_state.conditions)
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_caster_state_5310b8b23a525eea
-  dodge_srd_animated_object:
-    effects:
-    - require:
-        condition: combat.encounter_active == true and combat.turn_active == true and combat.current_actor
-          == _actor_state_id and combat.active_actor == _actor_state_id and actor_state.animated_object_active
-          == true
-        error: Default Dodge needs this actual animated object's turn.
-    - set:
-        field: actor_state.dodging
-        value: true
-    - call: spend_srd_action
-      params:
-        magic_action: false
-    - set:
-        field: combat.action_taken
-        value: '''dodge'''
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-  refresh_srd_animate_object_source:
-    effects:
-    - set:
-        field: _ao_current_source
-        value: lasting_state.animated_object_sources[source_id]
-    - condition: _ao_current_source.installed == true and (lasting_state.lasting_tick + 0.000000001 >=
-        _ao_current_source.expires_tick or caster_state.concentration_cast_id != source_id or caster_state.concentration_spell_id
-        != 'animate_objects' or caster_state.is_alive != true)
-      on_true:
-      - call: retire_srd_animate_object_source
-        params:
-          caster_state: '{_caster_state_id}'
-          source_id: '{source_id}'
-      - call: end_srd_concentration_node
-        params:
-          source_state: '{_caster_state_id}'
-          target_state: '{_caster_state_id}'
-        condition: caster_state.concentration_cast_id == source_id
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_source_id_da8b650d256d2fc5
-    - param_lasting_state_7bff8d20c3cf7d0f
-  refresh_srd_animated_objects:
-    effects:
-    - set:
-        field: _ao_refresh_ids
-        value: lasting_state.animated_object_source_ids
-    - for_each:
-        collection: _ao_refresh_ids
-        as: _ao_refresh_id
-        do:
-        - set:
-            field: _ao_refresh_record
-            value: lasting_state.animated_object_sources[_ao_refresh_id]
-        - call: refresh_srd_animate_object_source
-          params:
-            caster_state: '{_ao_refresh_record.caster_state_id}'
-            source_id: '{_ao_refresh_id}'
-          condition: _ao_refresh_record.installed == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
   release_srd_arcane_hand_grapple:
     effects:
     - set:
@@ -272869,11 +272505,6 @@ tools:
             target_state: '{_target_id}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-        - call: revert_srd_animated_object_actor
-          params:
-            actor_state: '{_target_id}'
-            remaining_damage: '{_remaining_damage}'
-          condition: target.hp == 0 and target.animated_object_active == true
       - condition: (target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp)
           and target.astral_projection_role != 'form'
         on_true:
@@ -289313,11 +288944,6 @@ tools:
             target_state: '{target}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-        - call: revert_srd_animated_object_actor
-          params:
-            actor_state: '{target}'
-            remaining_damage: '{_remaining_damage}'
-          condition: target.hp == 0 and target.animated_object_active == true
       - condition: (target.hp == 0 and target.creature_kind == 'character' and (_remaining_damage >= target.max_hp
           or (disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0))) and target.astral_projection_role
           != 'form'
@@ -290313,11 +289939,6 @@ tools:
             target_state: '{target}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-        - call: revert_srd_animated_object_actor
-          params:
-            actor_state: '{target}'
-            remaining_damage: '{_remaining_damage}'
-          condition: target.hp == 0 and target.animated_object_active == true
       - condition: (target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp)
           and target.astral_projection_role != 'form'
         on_true:
@@ -294617,11 +294238,6 @@ tools:
             target_state: '{target}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-        - call: revert_srd_animated_object_actor
-          params:
-            actor_state: '{target}'
-            remaining_damage: '{_remaining_damage}'
-          condition: target.hp == 0 and target.animated_object_active == true
       - condition: target.creature_kind == 'character' and target.hp == 0 and target.is_alive == true
           and _hp_before > 0 and _effective_damage > 0 and target.astral_projection_role != 'form'
         on_true:
@@ -296922,11 +296538,6 @@ tools:
             target_state: '{target}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-        - call: revert_srd_animated_object_actor
-          params:
-            actor_state: '{target}'
-            remaining_damage: '{_remaining_damage}'
-          condition: target.hp == 0 and target.animated_object_active == true
       - condition: (target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp)
           and target.astral_projection_role != 'form'
         on_true:
@@ -307739,11 +307350,6 @@ tools:
             target_state: '{_target_id}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-        - call: revert_srd_animated_object_actor
-          params:
-            actor_state: '{_target_id}'
-            remaining_damage: '{_remaining_damage}'
-          condition: target.hp == 0 and target.animated_object_active == true
       - condition: (target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp)
           and target.astral_projection_role != 'form'
         on_true:
@@ -308622,11 +308228,6 @@ tools:
             target_state: '{_target_id}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-        - call: revert_srd_animated_object_actor
-          params:
-            actor_state: '{_target_id}'
-            remaining_damage: '{_remaining_damage}'
-          condition: target.hp == 0 and target.animated_object_active == true
       - condition: (target.hp == 0 and target.creature_kind == 'character' and (_remaining_damage >= target.max_hp
           or (disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0))) and target.astral_projection_role
           != 'form'
@@ -325403,8 +325004,6 @@ tools:
       params:
         lasting_state: '{_lasting_state_id}'
       condition: lasting_state.has_delayed_blast_fireball_sources == true
-    - call: refresh_srd_animated_objects
-      condition: lasting_state.has_animated_objects == true
     - call: refresh_srd_storm_of_vengeance
       params:
         lasting_state: '{_lasting_state_id}'
@@ -341220,12 +340819,6 @@ tools:
         lasting_state: '{_lasting_state_id}'
       condition: source_state.concentration_effect_family == 'delayed_blast_fireball' and source_state.delayed_blast_fireball_source_id
         != null
-    - call: retained_spell_query_retire_srd_animate_object_source
-      params:
-        caster_state: '{_source_state_id}'
-        source_id: '{source_state.concentration_cast_id}'
-        lasting_state: '{_lasting_state_id}'
-      condition: source_state.concentration_effect_family == 'animate_objects'
     - call: retained_spell_query_retire_srd_storm_of_vengeance_source
       params:
         source_id: '{source_state.storm_of_vengeance_source_id}'
@@ -355594,37 +355187,6 @@ tools:
     parameters:
     - param_lasting_state_a0a632fef1e150e2
     - param_caster_state_id_3392afbdff598c32
-  retained_spell_query_retire_srd_animate_object_source:
-    effects:
-    - set:
-        field: _ao_ending_source
-        value: lasting_state.animated_object_sources[source_id]
-    - require:
-        condition: _ao_ending_source.caster_state_id == _caster_state_id
-        error: This source belongs to another caster.
-    - condition: _ao_ending_source.installed == true
-      on_true:
-      - set:
-          field: _ao_ending_actor_ids
-          value: _ao_ending_source.actors
-      - set:
-          field: lasting_state.animated_object_sources.{source_id}.installed
-          value: false
-      - for_each:
-          collection: _ao_ending_actor_ids
-          as: _ao_ending_actor
-          do:
-          - call: retained_spell_query_revert_srd_animated_object_actor
-            params:
-              actor_state: '{_ao_ending_actor}'
-              lasting_state: '{_lasting_state_id}'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_source_id_da8b650d256d2fc5
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_retire_srd_attack_rider_source:
     effects:
     - set:
@@ -357520,97 +357082,6 @@ tools:
     parameters:
     - param_area_id_e089c46d11628c06
     - param_lasting_state_f791c68f01bb49c8
-  retained_spell_query_revert_srd_animated_object_actor:
-    effects:
-    - require:
-        condition: actor_state.created_spell_id == 'animate_objects'
-        error: Reversion requires this actual animated object actor.
-    - set:
-        field: _ao_body
-        value: lasting_state.animated_object_bodies[_actor_state_id]
-    - condition: _ao_body.active == true
-      on_true:
-      - call: retained_spell_query_srd_information_scene_entity
-        params:
-          subject: '{_ao_body.object_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - require:
-          condition: _info_scene_entity.id == _ao_body.object_id and _info_scene_entity.metadata.participant_ref
-            == _actor_state_id and _info_scene_entity.metadata.animated_object_source_id == _ao_body.source_id
-          error: Restore only the exact original physical body.
-      - set:
-          field: _ao_original_profile
-          value: _ao_body.original_metadata.srd_spell_object
-      - set:
-          field: _ao_object_hp
-          value: max(0, _ao_original_profile.hp - remaining_damage)
-      - set:
-          field: _ao_hp_patch
-          value:
-            hp: _ao_object_hp
-            destroyed: _ao_object_hp == 0
-      - set:
-          field: _ao_restored_profile
-          value: merge(_ao_original_profile, _ao_hp_patch)
-      - set:
-          field: _ao_profile_patch
-          value:
-            srd_spell_object: _ao_restored_profile
-            participant_ref: null
-            is_object: true
-            creature_type: null
-            animated_object_source_id: null
-      - set:
-          field: _ao_restored_metadata
-          value: merge(_info_scene_entity.metadata, _ao_profile_patch)
-      - require:
-          condition: lasting_state.spatial_scene != null
-          error: This operation needs the admitted spatial scene.
-      - require:
-          condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-          error: SRD scene distances use feet.
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: snapshot
-        store_as: _info_snapshot
-      - spatial_mutation:
-          scene: state.spatial_scene
-          map_id: '{lasting_state.spatial_scene.map.id}'
-          expected_revision: '{_info_snapshot.geometry_revision}'
-          target:
-            kind: entity
-            id: '{_ao_body.object_id}'
-          patch:
-            metadata: '{_ao_restored_metadata}'
-        store_as: _ao_scene_updated
-      - set:
-          field: lasting_state.animated_object_bodies.{_actor_state_id}.active
-          value: false
-      - set:
-          field: lasting_state.created_actor_records.{_actor_state_id}.active
-          value: false
-      - set:
-          field: lasting_state.created_actor_records.{_actor_state_id}.disappearance
-          value: '''reverted'''
-      - set:
-          field: actor_state.animated_object_active
-          value: false
-      - set:
-          field: actor_state.created_active
-          value: false
-      - set:
-          field: actor_state.is_alive
-          value: false
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_remaining_damage_00b2beeae2914317
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_settle_srd_control_weather:
     effects:
     - call: format_srd_information_projection
@@ -361594,11 +361065,6 @@ tools:
           - list_push:
               list: _turn_effect_rows
               value: _ghast_stench_row
-    - condition: actor.animated_object_active == true
-      on_true:
-      - call: start_srd_animated_object_turn
-        params:
-          actor_state: '{_actor_id}'
     - condition: actor.created_spell_id == 'giant_insect' and actor.created_active == true and actor.summon_active
         == true and actor.is_alive == true and actor.hp > 0 and actor.form_statistics_replaced != true
       on_true:
@@ -388666,12 +388132,6 @@ parameter_declarations:
   param_hours_ago_101574126849fe5e:
     name: hours_ago
     type: number
-    required: false
-    default: 0
-    minimum: 0
-  param_remaining_damage_00b2beeae2914317:
-    name: remaining_damage
-    type: integer
     required: false
     default: 0
     minimum: 0
