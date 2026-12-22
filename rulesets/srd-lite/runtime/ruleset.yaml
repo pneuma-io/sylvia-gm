@@ -43468,7 +43468,6 @@ state_kinds:
       finger_death_rise_id: {}
       finger_verbal_order: {}
       flurry_attacks_remaining: {type: integer}
-      fly_speed: {}
       flying_aloft: {type: boolean}
       flying_speed: {type: [integer, 'null']}
       form_ability_scores:
@@ -138993,10 +138992,6 @@ tools:
       - set:
           field: _courier_rate
           value: 132000 * 28800 ** -1
-      - set:
-          field: _courier_rate
-          value: 264000 * 28800 ** -1
-        condition: target_state.fly_speed != null and target_state.fly_speed > 0
       - set:
           field: target_state.animal_messenger
           value:
