@@ -39602,11 +39602,6 @@ state_kinds:
       demiplane_serial: {type: integer}
       detection_mask_sequence: {type: integer}
       disk_relocating: {type: boolean}
-      dream_spell_sources: {}
-      dream_spell_target_ids: {}
-      dream_wake_target_ids:
-        type: array
-        items: {}
       earthquake_area_ids: {}
       erased_illusory_script_surfaces:
         type: object
@@ -39837,7 +39832,6 @@ state_kinds:
       has_detection_masks: {type: boolean}
       has_divination_spells: {type: boolean}
       has_dragon_breath: {type: boolean}
-      has_dream_spells: {type: boolean}
       has_earthquake_fissure_falls: {type: boolean}
       has_earthquakes: {type: boolean}
       has_extradimensional_pending_returns: {type: boolean}
@@ -43293,12 +43287,7 @@ state_kinds:
       does_not_sleep: {type: boolean}
       dragon_breath_source_id: {}
       dragon_breath_used_tick: {}
-      dream_denied_rest_serial: {}
-      dream_messenger_source_ids: {}
-      dream_recall: {}
       dream_rest_serial: {type: integer}
-      dream_target_source_ids: {}
-      dream_trance_speed_zero: {type: boolean}
       dropped_items: {}
       dropped_quantities: {}
       earthquake_area_id: {}
@@ -45161,9 +45150,6 @@ tools:
       - require:
           condition: actor_state.earthquake_buried != true
           error: Escape the actual rubble before moving this body.
-    - require:
-        condition: actor_state.dream_trance_speed_zero != true
-        error: A Dream messenger has Speed 0.
     - require:
         condition: actor_state.form_cloud != true or movement_kind == 'fly'
         error: The cloud form's only movement method is its actual Fly Speed.
@@ -52757,8 +52743,6 @@ tools:
     - param_equipment_4860d957649ea6f2
   wake_srd_rest_sleeper:
     effects:
-    # Rest applied both the visible condition and its source. A later timed effect
-    # would otherwise restore unconsciousness when it refreshes the target.
     - condition: target_state.rest_added_unconscious == true and target_state.hp > 0
       on_true:
       - set:
@@ -52771,10 +52755,6 @@ tools:
         field: target_state.rest_added_unconscious
         value: false
       condition: target_state.rest_added_unconscious == true
-    - call: observe_srd_dream_sleep
-      params:
-        target_state: '{_target_state_id}'
-      condition: lasting_state.has_dream_spells == true
     metadata:
       category: internal
       visible_to_player: false
@@ -52814,260 +52794,249 @@ tools:
               field: _rest_bard_level
               value: _rest_bard_class.level
             condition: _rest_bard_class.id == 'bard'
-    - call: check_srd_dream_rest_benefit
-      params:
-        target_state: '{_target_state_id}'
-      export_context:
-        _dream_rest_denied: _dream_rest_denied
-    - condition: _dream_rest_denied != true
+    - set:
+        field: _rest_pact_resource
+        value: ''''''
+    - condition: kind == 'short' and target_character != null and len(target_character.data.classes) ==
+        1 and target_character.data.classes[0].id == 'warlock' and target_character.data.classes[0].level
+        >= 1 and target_character.data.classes[0].level <= 20
       on_true:
       - set:
           field: _rest_pact_resource
-          value: ''''''
-      - condition: kind == 'short' and target_character != null and len(target_character.data.classes)
-          == 1 and target_character.data.classes[0].id == 'warlock' and target_character.data.classes[0].level
-          >= 1 and target_character.data.classes[0].level <= 20
-        on_true:
+          value: '''spell_slot_1'''
+      - set:
+          field: _rest_pact_resource
+          value: '''spell_slot_2'''
+        condition: target_character.data.classes[0].level >= 3
+      - set:
+          field: _rest_pact_resource
+          value: '''spell_slot_3'''
+        condition: target_character.data.classes[0].level >= 5
+      - set:
+          field: _rest_pact_resource
+          value: '''spell_slot_4'''
+        condition: target_character.data.classes[0].level >= 7
+      - set:
+          field: _rest_pact_resource
+          value: '''spell_slot_5'''
+        condition: target_character.data.classes[0].level >= 9
+      - set:
+          field: _rest_pact_maximum
+          value: 1
+      - set:
+          field: _rest_pact_maximum
+          value: 2
+        condition: target_character.data.classes[0].level >= 2
+      - set:
+          field: _rest_pact_maximum
+          value: 3
+        condition: target_character.data.classes[0].level >= 11
+      - set:
+          field: _rest_pact_maximum
+          value: 4
+        condition: target_character.data.classes[0].level >= 17
+      - require:
+          condition: target_state.resources != null and target_state.resource_maxima != null and _rest_pact_resource
+            in target_state.resources and _rest_pact_resource in target_state.resource_maxima and target_state.resource_maxima[_rest_pact_resource]
+            == _rest_pact_maximum and target_state.resources[_rest_pact_resource] >= 0 and target_state.resources[_rest_pact_resource]
+            <= _rest_pact_maximum
+          error: Pact recovery requires the actual earned class-table slot pool.
+    - call: read_srd_rest_clock
+      params:
+        lasting_state: state
+      export_context:
+        _rest_now: _rest_now
+    - set:
+        field: target_state.spell_preparation_tick
+        value: _rest_now
+    - set:
+        field: target_state.spell_preparation_kind
+        value: kind
+    - set:
+        field: target_state.spell_preparation_used
+        value: {}
+    - set:
+        field: target_state.spell_preparation_open
+        value: true
+    - condition: kind == 'long' and target_character != null and target_state.resource_maxima != null
+        and target_state.resources != null
+      on_true:
+      - call: derive_srd_class_resource_maxima
+        params:
+          character: '{_target_state_id}'
+        export_context:
+          _class_maxima: _class_maxima
+      - for_each:
+          collection: _class_maxima
+          as: _derived_resource
+          do:
+          - set:
+              field: _derived_remaining
+              value: 0
+          - set:
+              field: _derived_remaining
+              value: target_state.resources[_derived_resource.id]
+            condition: _derived_resource.id in target_state.resources
+          - set:
+              field: target_state.resource_maxima.{_derived_resource.id}
+              value: _derived_resource.maximum
+          - set:
+              field: target_state.resources.{_derived_resource.id}
+              value: min(_derived_resource.maximum, _derived_remaining)
+      on_false: []
+    - set:
+        field: _rest_resource_rows
+        value: []
+    - set:
+        field: _rest_resources
+        value:
+        - action_surge
+        - arcane_recovery
+        - bardic_inspiration
+        - channel_divinity
+        - focus_point
+        - hit_die
+        - indomitable
+        - lay_on_hands
+        - rage
+        - second_wind
+        - sorcery_point
+        - spell_slot_1
+        - spell_slot_2
+        - spell_slot_3
+        - spell_slot_4
+        - spell_slot_5
+        - spell_slot_6
+        - spell_slot_7
+        - spell_slot_8
+        - spell_slot_9
+        - wholeness_of_body
+        - wild_shape
+    - set:
+        field: _rest_resource_names
+        value:
+          action_surge: '''Action Surge'''
+          arcane_recovery: '''Arcane Recovery'''
+          bardic_inspiration: '''Bardic Inspiration'''
+          channel_divinity: '''Channel Divinity'''
+          focus_point: '''Focus Points'''
+          hit_die: '''Hit Dice'''
+          indomitable: '''Indomitable'''
+          lay_on_hands: '''Lay on Hands'''
+          rage: '''Rage'''
+          second_wind: '''Second Wind'''
+          sorcery_point: '''Sorcery Points'''
+          spell_slot_1: '''Level 1 spell slots'''
+          spell_slot_2: '''Level 2 spell slots'''
+          spell_slot_3: '''Level 3 spell slots'''
+          spell_slot_4: '''Level 4 spell slots'''
+          spell_slot_5: '''Level 5 spell slots'''
+          spell_slot_6: '''Level 6 spell slots'''
+          spell_slot_7: '''Level 7 spell slots'''
+          spell_slot_8: '''Level 8 spell slots'''
+          spell_slot_9: '''Level 9 spell slots'''
+          wholeness_of_body: '''Wholeness of Body'''
+          wild_shape: '''Wild Shape'''
+    - for_each:
+        collection: _rest_resources
+        as: _resource
+        do:
         - set:
-            field: _rest_pact_resource
-            value: '''spell_slot_1'''
+            field: _rest_resource_label
+            value: _rest_resource_names[_resource]
         - set:
-            field: _rest_pact_resource
-            value: '''spell_slot_2'''
-          condition: target_character.data.classes[0].level >= 3
-        - set:
-            field: _rest_pact_resource
-            value: '''spell_slot_3'''
-          condition: target_character.data.classes[0].level >= 5
-        - set:
-            field: _rest_pact_resource
-            value: '''spell_slot_4'''
-          condition: target_character.data.classes[0].level >= 7
-        - set:
-            field: _rest_pact_resource
-            value: '''spell_slot_5'''
-          condition: target_character.data.classes[0].level >= 9
-        - set:
-            field: _rest_pact_maximum
-            value: 1
-        - set:
-            field: _rest_pact_maximum
-            value: 2
-          condition: target_character.data.classes[0].level >= 2
-        - set:
-            field: _rest_pact_maximum
-            value: 3
-          condition: target_character.data.classes[0].level >= 11
-        - set:
-            field: _rest_pact_maximum
-            value: 4
-          condition: target_character.data.classes[0].level >= 17
-        - require:
-            condition: target_state.resources != null and target_state.resource_maxima != null and _rest_pact_resource
-              in target_state.resources and _rest_pact_resource in target_state.resource_maxima and target_state.resource_maxima[_rest_pact_resource]
-              == _rest_pact_maximum and target_state.resources[_rest_pact_resource] >= 0 and target_state.resources[_rest_pact_resource]
-              <= _rest_pact_maximum
-            error: Pact recovery requires the actual earned class-table slot pool.
+            field: _restore_amount
+            value: 0
+        - condition: target_state.resource_maxima != null and target_state.resources != null and _resource
+            in target_state.resource_maxima and _resource in target_state.resources
+          on_true:
+          - set:
+              field: _restore_amount
+              value: max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource])
+            condition: kind == 'long' or _resource == 'action_surge' or _resource == 'focus_point' or
+              (_resource == 'bardic_inspiration' and _rest_bard_level >= 5) or (kind == 'short' and _resource
+              == _rest_pact_resource)
+          - set:
+              field: _restore_amount
+              value: min(1, max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource]))
+            condition: kind == 'short' and (_resource == 'second_wind' or _resource == 'channel_divinity'
+              or _resource == 'rage' or _resource == 'wild_shape')
+          - condition: _restore_amount > 0
+            on_true:
+            - call: restore_srd_resource
+              params:
+                target: '{_target_state_id}'
+                resource: '{_resource}'
+                amount: '{_restore_amount}'
+                hit_die_class: ''
+            - list_push:
+                list: _rest_resource_rows
+                value:
+                  label: _rest_resource_label
+                  value: _restore_amount
+    - condition: kind == 'short'
+      on_true:
       - call: read_srd_rest_clock
         params:
           lasting_state: state
         export_context:
           _rest_now: _rest_now
       - set:
-          field: target_state.spell_preparation_tick
+          field: target_state.short_rest_hit_dice_tick
           value: _rest_now
       - set:
-          field: target_state.spell_preparation_kind
-          value: kind
-      - set:
-          field: target_state.spell_preparation_used
-          value: {}
-      - set:
-          field: target_state.spell_preparation_open
+          field: target_state.short_rest_hit_dice_available
           value: true
-      - condition: kind == 'long' and target_character != null and target_state.resource_maxima != null and
-          target_state.resources != null
-        on_true:
-        - call: derive_srd_class_resource_maxima
-          params:
-            character: '{_target_state_id}'
-          export_context:
-            _class_maxima: _class_maxima
-        - for_each:
-            collection: _class_maxima
-            as: _derived_resource
-            do:
-            - set:
-                field: _derived_remaining
-                value: 0
-            - set:
-                field: _derived_remaining
-                value: target_state.resources[_derived_resource.id]
-              condition: _derived_resource.id in target_state.resources
-            - set:
-                field: target_state.resource_maxima.{_derived_resource.id}
-                value: _derived_resource.maximum
-            - set:
-                field: target_state.resources.{_derived_resource.id}
-                value: min(_derived_resource.maximum, _derived_remaining)
-        on_false: []
-      - set:
-          field: _rest_resource_rows
-          value: []
-      - set:
-          field: _rest_resources
+    - condition: kind == 'long' and target_state.spell_grant_uses != null
+      on_true:
+      - list_push:
+          list: _rest_resource_rows
           value:
-          - action_surge
-          - arcane_recovery
-          - bardic_inspiration
-          - channel_divinity
-          - focus_point
-          - hit_die
-          - indomitable
-          - lay_on_hands
-          - rage
-          - second_wind
-          - sorcery_point
-          - spell_slot_1
-          - spell_slot_2
-          - spell_slot_3
-          - spell_slot_4
-          - spell_slot_5
-          - spell_slot_6
-          - spell_slot_7
-          - spell_slot_8
-          - spell_slot_9
-          - wholeness_of_body
-          - wild_shape
+            label: '''Feature spell uses'''
+            value: '''Restored'''
+        condition: len(target_state.spell_grant_uses) > 0
       - set:
-          field: _rest_resource_names
-          value:
-            action_surge: '''Action Surge'''
-            arcane_recovery: '''Arcane Recovery'''
-            bardic_inspiration: '''Bardic Inspiration'''
-            channel_divinity: '''Channel Divinity'''
-            focus_point: '''Focus Points'''
-            hit_die: '''Hit Dice'''
-            indomitable: '''Indomitable'''
-            lay_on_hands: '''Lay on Hands'''
-            rage: '''Rage'''
-            second_wind: '''Second Wind'''
-            sorcery_point: '''Sorcery Points'''
-            spell_slot_1: '''Level 1 spell slots'''
-            spell_slot_2: '''Level 2 spell slots'''
-            spell_slot_3: '''Level 3 spell slots'''
-            spell_slot_4: '''Level 4 spell slots'''
-            spell_slot_5: '''Level 5 spell slots'''
-            spell_slot_6: '''Level 6 spell slots'''
-            spell_slot_7: '''Level 7 spell slots'''
-            spell_slot_8: '''Level 8 spell slots'''
-            spell_slot_9: '''Level 9 spell slots'''
-            wholeness_of_body: '''Wholeness of Body'''
-            wild_shape: '''Wild Shape'''
+          field: target_state.spell_grant_uses
+          value: {}
+    - condition: kind == 'long' and target_state.spell_definitions != null
+      on_true:
+      - set:
+          field: _npc_spells
+          value: target_state.prepared_spells
       - for_each:
-          collection: _rest_resources
-          as: _resource
+          collection: _npc_spells
+          as: _rest_spell
           do:
-          - set:
-              field: _rest_resource_label
-              value: _rest_resource_names[_resource]
-          - set:
-              field: _restore_amount
-              value: 0
-          - condition: target_state.resource_maxima != null and target_state.resources != null and _resource
-              in target_state.resource_maxima and _resource in target_state.resources
+          - condition: target_state.spell_definitions[_rest_spell].uses_per_day > 0
             on_true:
             - set:
-                field: _restore_amount
-                value: max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource])
-              condition: kind == 'long' or _resource == 'action_surge' or _resource == 'focus_point' or
-                (_resource == 'bardic_inspiration' and _rest_bard_level >= 5) or (kind == 'short' and _resource
-                == _rest_pact_resource)
+                field: _uses_restored
+                value: target_state.spell_definitions[_rest_spell].uses_per_day - target_state.spell_uses_remaining[_rest_spell]
             - set:
-                field: _restore_amount
-                value: min(1, max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource]))
-              condition: kind == 'short' and (_resource == 'second_wind' or _resource == 'channel_divinity'
-                or _resource == 'rage' or _resource == 'wild_shape')
-            - condition: _restore_amount > 0
-              on_true:
-              - call: restore_srd_resource
-                params:
-                  target: '{_target_state_id}'
-                  resource: '{_resource}'
-                  amount: '{_restore_amount}'
-                  hit_die_class: ''
-              - list_push:
-                  list: _rest_resource_rows
-                  value:
-                    label: _rest_resource_label
-                    value: _restore_amount
-      - condition: kind == 'short'
-        on_true:
-        - call: read_srd_rest_clock
-          params:
-            lasting_state: state
-          export_context:
-            _rest_now: _rest_now
-        - set:
-            field: target_state.short_rest_hit_dice_tick
-            value: _rest_now
-        - set:
-            field: target_state.short_rest_hit_dice_available
-            value: true
-      - condition: kind == 'long' and target_state.spell_grant_uses != null
-        on_true:
-        - list_push:
-            list: _rest_resource_rows
-            value:
-              label: '''Feature spell uses'''
-              value: '''Restored'''
-          condition: len(target_state.spell_grant_uses) > 0
-        - set:
-            field: target_state.spell_grant_uses
-            value: {}
-      - condition: kind == 'long' and target_state.spell_definitions != null
-        on_true:
-        - set:
-            field: _npc_spells
-            value: target_state.prepared_spells
-        - for_each:
-            collection: _npc_spells
-            as: _rest_spell
-            do:
-            - condition: target_state.spell_definitions[_rest_spell].uses_per_day > 0
-              on_true:
-              - set:
-                  field: _uses_restored
-                  value: target_state.spell_definitions[_rest_spell].uses_per_day - target_state.spell_uses_remaining[_rest_spell]
-              - set:
-                  field: target_state.spell_uses_remaining.{_rest_spell}
-                  value: target_state.spell_definitions[_rest_spell].uses_per_day
-              - list_push:
-                  list: _rest_resource_rows
-                  value:
-                    label: _rest_spell
-                    value: _uses_restored
-                condition: _uses_restored > 0
-      - condition: kind == 'long' and target_state.uncanny_metabolism_used == true
-        on_true:
-        - set:
-            field: target_state.uncanny_metabolism_used
-            value: false
-        - list_push:
-            list: _rest_resource_rows
-            value:
-              label: '''Uncanny Metabolism'''
-              value: '''Restored'''
-          store_as: _rest_resource_rows
-      - call: restore_srd_form_recharge_rest
-        params:
-          target_state: '{_target_state_id}'
-          lasting_state: state
-        condition: target_state.form_has_recharge == true
-      on_false:
+                field: target_state.spell_uses_remaining.{_rest_spell}
+                value: target_state.spell_definitions[_rest_spell].uses_per_day
+            - list_push:
+                list: _rest_resource_rows
+                value:
+                  label: _rest_spell
+                  value: _uses_restored
+              condition: _uses_restored > 0
+    - condition: kind == 'long' and target_state.uncanny_metabolism_used == true
+      on_true:
       - set:
-          field: _rest_resource_rows
-          value: []
+          field: target_state.uncanny_metabolism_used
+          value: false
+      - list_push:
+          list: _rest_resource_rows
+          value:
+            label: '''Uncanny Metabolism'''
+            value: '''Restored'''
+        store_as: _rest_resource_rows
+    - call: restore_srd_form_recharge_rest
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: state
+      condition: target_state.form_has_recharge == true
     metadata:
       category: internal
       visible_to_player: false
@@ -53325,12 +53294,6 @@ tools:
           lasting_state: state
           reason: physical_exertion
         condition: activity == 'exertion' and target_state.rest_kind == 'short'
-    - condition: lasting_state.has_dream_spells == true
-      on_true:
-      - call: observe_srd_dream_sleep
-        params:
-          target_state: '{_target_state_id}'
-      - call: drain_srd_dream_wakes
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -53444,10 +53407,6 @@ tools:
         target_state: '{_target_state_id}'
         activity: '{activity}'
         known_spell_effect: '{known_spell_effect}'
-    - call: observe_srd_dream_sleep
-      params:
-        target_state: '{_target_state_id}'
-      condition: lasting_state.has_dream_spells == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -53756,12 +53715,6 @@ tools:
       params:
         caster_state: '{_target_state_id}'
       condition: target_state.simulacrum_repair != null and _dream_rest_denied != true
-    - condition: lasting_state.has_dream_spells == true
-      on_true:
-      - call: observe_srd_dream_sleep
-        params:
-          target_state: '{_target_state_id}'
-      - call: drain_srd_dream_wakes
     - call: settle_srd_travel_exile_returns
       condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
@@ -74608,9 +74561,6 @@ tools:
     - condition: target.affliction_movement_pending != true or target.control_order_moving == true
       error: Perform compulsory movement through its saved source owner.
     effects:
-    - require:
-        condition: target.dream_trance_speed_zero != true
-        error: A Dream messenger has Speed 0.
     - set:
         field: _movement_cost
         value: distance
@@ -78184,22 +78134,6 @@ tools:
       - condition: lasting_state.has_mirage_spells == true
         on_true:
         - call: refresh_srd_mirage_sources
-          params: {}
-      - condition: lasting_state.has_dream_spells == true
-        on_true:
-        - set:
-            field: _dream_clock_targets
-            value: lasting_state.dream_spell_target_ids
-        - for_each:
-            collection: _dream_clock_targets
-            as: _dream_clock_target
-            do:
-            - call: observe_srd_dream_sleep
-              params:
-                target_state: '{_dream_clock_target}'
-        - call: drain_srd_dream_wakes
-          params: {}
-        - call: refresh_srd_dream_registry
           params: {}
       - condition: lasting_state.has_scene_falls == true
         on_true:
@@ -108004,12 +107938,6 @@ tools:
     - call: finalize_srd_time_stop
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
         == true
-    - condition: lasting_state.has_dream_spells == true
-      on_true:
-      - call: observe_srd_dream_sleep
-        params:
-          target_state: '{_target_state_id}'
-      - call: drain_srd_dream_wakes
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -129965,9 +129893,6 @@ tools:
         condition: actor_state.meld_stone_source_id == null
         error: Leave the actual merged stone before ordinary movement.
     - require:
-        condition: actor_state.dream_trance_speed_zero != true
-        error: A Dream messenger has Speed 0.
-    - require:
         condition: actor_state.binding_waiting_at_origin != true
         error: This Binding source requires the creature to remain at its original binding place.
     - require:
@@ -145235,62 +145160,6 @@ tools:
             - list_push:
                 list: _dispel_checks
                 value: _adoption_dispel_check
-    - condition: lasting_state.has_dream_spells == true
-      on_true:
-      - set:
-          field: _lifetime_dream_dispel_ids
-          value: []
-      - condition: target_state.dream_target_source_ids != null
-        on_true:
-        - set:
-            field: _lifetime_dream_candidates
-            value: target_state.dream_target_source_ids
-        - for_each:
-            collection: _lifetime_dream_candidates
-            as: _lifetime_dream_id
-            do:
-            - list_push:
-                list: _lifetime_dream_dispel_ids
-                value: _lifetime_dream_id
-              condition: _lifetime_dream_id not in _lifetime_dream_dispel_ids
-      - condition: target_state.dream_messenger_source_ids != null
-        on_true:
-        - set:
-            field: _lifetime_dream_candidates
-            value: target_state.dream_messenger_source_ids
-        - for_each:
-            collection: _lifetime_dream_candidates
-            as: _lifetime_dream_id
-            do:
-            - list_push:
-                list: _lifetime_dream_dispel_ids
-                value: _lifetime_dream_id
-              condition: _lifetime_dream_id not in _lifetime_dream_dispel_ids
-      - for_each:
-          collection: _lifetime_dream_dispel_ids
-          as: _lifetime_dream_id
-          do:
-          - call: read_srd_lifetime_dream_source
-            params:
-              source_id: '{_lifetime_dream_id}'
-            export_context:
-              _lifetime_active: _lifetime_active
-          - condition: _lifetime_active == true
-            on_true:
-            - call: dispel_srd_dream_owned_source
-              params:
-                caster_state: '{_caster_state_id}'
-                caster: '{_caster_id}'
-                target_state: '{_target_state_id}'
-                slot_level: '{slot_level}'
-                casting_modifier: '{casting_modifier}'
-                casting_ability: '{casting_ability}'
-                source_id: '{_lifetime_dream_id}'
-              export_context:
-                _adoption_dispel_check: _adoption_dispel_check
-            - list_push:
-                list: _dispel_checks
-                value: _adoption_dispel_check
     - condition: lasting_state.has_levitate_sources == true
       on_true:
       - set:
@@ -156028,8 +155897,6 @@ tools:
         render_damage_snapshot: true
         disintegrate_spell_packet: '{disintegrate_spell_packet}'
       export_context: '*'
-    - call: drain_srd_dream_wakes
-      condition: lasting_state.has_dream_spells == true
     narrative:
       on_success: Damage is applied in official SRD order.
       on_failure: The damage action is rejected.
@@ -157582,10 +157449,6 @@ tools:
           field: _courier_movement_allowed
           value: false
         condition: not (target_state.meld_stone_source_id == null)
-      - set:
-          field: _courier_movement_allowed
-          value: false
-        condition: not (target_state.dream_trance_speed_zero != true)
       - set:
           field: _courier_movement_allowed
           value: false
@@ -169660,35 +169523,6 @@ tools:
         - set:
             field: _dismiss_count
             value: _dismiss_count + 1
-    - condition: lasting_state.has_dream_spells == true
-      on_true:
-      - set:
-          field: _lifetime_dream_targets
-          value: lasting_state.dream_spell_target_ids
-      - for_each:
-          collection: _lifetime_dream_targets
-          as: _lifetime_dream_target
-          do:
-          - call: collect_srd_dismiss_dream_target
-            params:
-              target_state: '{_lifetime_dream_target}'
-              caster_state: '{_caster_state_id}'
-              cast_id: '{cast_id}'
-            export_context:
-              _lifetime_dismiss_ids: _lifetime_dismiss_ids
-          - for_each:
-              collection: _lifetime_dismiss_ids
-              as: _lifetime_dismiss_id
-              do:
-              - list_push:
-                  list: _dismiss_adoption_sources
-                  value:
-                    kind: '''dream'''
-                    id: _lifetime_dismiss_id
-                    subject: ''''''
-              - set:
-                  field: _dismiss_count
-                  value: _dismiss_count + 1
     - condition: lasting_state.spell_secure_area_source_ids != null
       on_true:
       - set:
@@ -170097,11 +169931,9 @@ tools:
           params:
             source_id: '{_dismiss_adoption.id}'
           condition: _dismiss_adoption.kind == 'dwelling'
-        - call: retire_srd_dream_source
-          params:
-            dream_id: '{_dismiss_adoption.id}'
-            reason: removed
-          condition: _dismiss_adoption.kind == 'dream'
+        - require:
+            condition: _dismiss_adoption.kind != 'dream'
+            error: Select an actual saved Dream source.
         - condition: _dismiss_adoption.kind == 'secure_area'
           on_true:
           - call: end_srd_secure_area_source
@@ -170202,16 +170034,6 @@ tools:
     - call: finalize_srd_time_stop
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
         == true
-    - condition: lasting_state.has_dream_spells == true and len(_dismiss_condition_targets) > 0
-      on_true:
-      - for_each:
-          collection: _dismiss_condition_targets
-          as: _dismiss_dream_target
-          do:
-          - call: observe_srd_dream_sleep
-            params:
-              target_state: '{_dismiss_dream_target}'
-      - call: drain_srd_dream_wakes
     - for_each:
         collection: _solid_wall_dismiss_ids
         as: _solid_wall_dismiss_id
@@ -236364,583 +236186,6 @@ tools:
     parameters:
     - param_subject_3f9e3ffc3bfe8ffd
     - param_lasting_state_7bff8d20c3cf7d0f
-  read_srd_dream_sleep:
-    effects:
-    - set:
-        field: _dream_asleep
-        value: target_state.rest_added_unconscious == true and target_state.rest_phase == 'active' and
-          target_state.rest_activity == 'sleep' and target_state.hp > 0
-    - condition: target_state.timed_condition_source_ids != null
-      on_true:
-      - call: refresh_srd_timed_condition_target
-        params:
-          target_state: '{_target_state_id}'
-          lasting_state: state
-      - set:
-          field: _dream_sleep_sources
-          value: target_state.timed_condition_source_ids
-      - for_each:
-          collection: _dream_sleep_sources
-          as: _dream_sleep_source_id
-          do:
-          - set:
-              field: _dream_sleep_source
-              value: lasting_state.timed_condition_sources[_dream_sleep_source_id]
-          - set:
-              field: _dream_asleep
-              value: true
-            condition: _dream_sleep_source.installed == true and _dream_sleep_source.target_state_id ==
-              _target_state_id and _dream_sleep_source.condition == 'unconscious' and (_dream_sleep_source.control_profile
-              == 'sleep' or _dream_sleep_source.control_profile == 'eyebite_sleep') and (_dream_sleep_source.control_profile
-              == 'eyebite_sleep' or _dream_sleep_source.stage == 'sleeping') and _dream_sleep_source.suppressed
-              != true and lasting_state.lasting_tick < _dream_sleep_source.expires_tick
-    - set:
-        field: _dream_asleep
-        value: _dream_asleep == true and target_state.is_alive == true and target_state.hp > 0
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
-  resolve_srd_dream_terror:
-    effects:
-    - require:
-        condition: lasting_state.dream_spell_sources != null and dream_id in lasting_state.dream_spell_sources
-        error: Select an actual saved Dream source.
-    - set:
-        field: _dream_record
-        value: lasting_state.dream_spell_sources[dream_id]
-    - require:
-        condition: _dream_record.target == _target_state_id
-        error: Dream's save belongs to its actual target.
-    - set:
-        field: _dream_save_actor
-        value: null
-    - set:
-        field: _dream_save_actor
-        value: _target_state_id
-      condition: target_state.creature_kind == 'character'
-    - call: resolve_srd_divination_save
-      params:
-        target_state: '{_target_state_id}'
-        actor: '{_dream_save_actor}'
-        ability: wisdom
-        dc: '{_dream_record.save_dc}'
-      export_context:
-        _divination_save_success: _divination_save_success
-    - set:
-        field: lasting_state.dream_spell_sources.{dream_id}.terror_save_used
-        value: true
-    - set:
-        field: lasting_state.dream_spell_sources.{dream_id}.save_success
-        value: _divination_save_success
-    - set:
-        field: lasting_state.dream_spell_sources.{dream_id}.wake_damage_pending
-        value: not _divination_save_success
-    - condition: _divination_save_success != true and target_state.rest_phase == 'active'
-      on_true:
-      - set:
-          field: target_state.dream_denied_rest_serial
-          value: target_state.dream_rest_serial
-      - set:
-          field: lasting_state.dream_spell_sources.{dream_id}.denied_rest_serial
-          value: target_state.dream_rest_serial
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_dream_id_8f921c99064555bf
-    - param_lasting_state_7bff8d20c3cf7d0f
-  project_srd_dream_trance:
-    effects:
-    - set:
-        field: messenger_state.dream_trance_speed_zero
-        value: false
-    - set:
-        field: _dream_remaining_messenger_ids
-        value: []
-    - condition: messenger_state.dream_messenger_source_ids != null
-      on_true:
-      - set:
-          field: _dream_messenger_ids
-          value: messenger_state.dream_messenger_source_ids
-      - for_each:
-          collection: _dream_messenger_ids
-          as: _dream_messenger_id
-          do:
-          - set:
-              field: _dream_messenger_source
-              value: lasting_state.dream_spell_sources[_dream_messenger_id]
-          - condition: _dream_messenger_source.active == true and _dream_messenger_source.messenger ==
-              _messenger_state_id and lasting_state.lasting_tick < _dream_messenger_source.expires_tick
-            on_true:
-            - set:
-                field: messenger_state.dream_trance_speed_zero
-                value: true
-            - list_push:
-                list: _dream_remaining_messenger_ids
-                value: _dream_messenger_id
-      - set:
-          field: messenger_state.dream_messenger_source_ids
-          value: _dream_remaining_messenger_ids
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_messenger_state_aba6b396c372ce0c
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retire_srd_dream_source:
-    effects:
-    - require:
-        condition: lasting_state.dream_spell_sources != null and dream_id in lasting_state.dream_spell_sources
-        error: Select an actual saved Dream source.
-    - set:
-        field: _dream_record
-        value: lasting_state.dream_spell_sources[dream_id]
-    - set:
-        field: lasting_state.dream_spell_sources.{dream_id}.active
-        value: false
-    - set:
-        field: lasting_state.dream_spell_sources.{dream_id}.ended_reason
-        value: reason
-    - condition: _dream_record.condition_source_id in lasting_state.timed_condition_sources and lasting_state.timed_condition_sources[_dream_record.condition_source_id].spell_id
-        == 'dream' and lasting_state.timed_condition_sources[_dream_record.condition_source_id].target_state_id
-        == _dream_record.messenger and lasting_state.timed_condition_sources[_dream_record.condition_source_id].dream_source_id
-        == dream_id
-      on_true:
-      - call: retire_srd_timed_condition_source
-        params:
-          lasting_state: state
-          source_id: '{_dream_record.condition_source_id}'
-      - call: refresh_srd_timed_condition_target
-        params:
-          target_state: '{_dream_record.messenger}'
-          lasting_state: state
-    - call: project_srd_dream_trance
-      params:
-        messenger_state: '{_dream_record.messenger}'
-    - call: refresh_srd_dream_registry
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_dream_id_8f921c99064555bf
-    - param_reason_8784137002ddbbb5
-    - param_lasting_state_7bff8d20c3cf7d0f
-  observe_srd_dream_sleep:
-    effects:
-    - call: read_srd_dream_sleep
-      params:
-        target_state: '{_target_state_id}'
-      export_context:
-        _dream_asleep: _dream_asleep
-    - condition: target_state.dream_target_source_ids != null
-      on_true:
-      - set:
-          field: _observed_dream_ids
-          value: target_state.dream_target_source_ids
-      - for_each:
-          collection: _observed_dream_ids
-          as: _observed_dream_id
-          do:
-          - require:
-              condition: lasting_state.dream_spell_sources != null and _observed_dream_id in lasting_state.dream_spell_sources
-              error: Select an actual saved Dream source.
-          - set:
-              field: _dream_record
-              value: lasting_state.dream_spell_sources[_observed_dream_id]
-          - condition: _dream_record.active == true and lasting_state.lasting_tick >= _dream_record.expires_tick
-            on_true:
-            - call: retire_srd_dream_source
-              params:
-                dream_id: '{_observed_dream_id}'
-                reason: expiry
-            - set:
-                field: _dream_record
-                value: lasting_state.dream_spell_sources[_observed_dream_id]
-          - condition: _dream_record.active == true and _dream_asleep == true and _dream_record.sleep_entered
-              != true
-            on_true:
-            - set:
-                field: lasting_state.dream_spell_sources.{_observed_dream_id}.sleep_entered
-                value: true
-            - call: resolve_srd_dream_terror
-              params:
-                target_state: '{_target_state_id}'
-                dream_id: '{_observed_dream_id}'
-              condition: _dream_record.terrifying == true and _dream_record.terror_save_used != true
-            - set:
-                field: _dream_record
-                value: lasting_state.dream_spell_sources[_observed_dream_id]
-          - condition: _dream_record.wake_damage_pending == true and _dream_asleep == true and target_state.rest_phase
-              == 'active' and _dream_record.denied_rest_serial == null
-            on_true:
-            - set:
-                field: target_state.dream_denied_rest_serial
-                value: target_state.dream_rest_serial
-            - set:
-                field: lasting_state.dream_spell_sources.{_observed_dream_id}.denied_rest_serial
-                value: target_state.dream_rest_serial
-          - condition: _dream_record.sleep_entered == true and _dream_record.woke != true and _dream_asleep
-              != true and target_state.is_alive == true and target_state.hp > 0 and 'unconscious' not
-              in target_state.conditions
-            on_true:
-            - set:
-                field: lasting_state.dream_spell_sources.{_observed_dream_id}.woke
-                value: true
-            - call: queue_srd_dream_wake
-              params:
-                target_state: '{_target_state_id}'
-              condition: _dream_record.wake_damage_pending == true
-            - set:
-                field: target_state.dream_recall.{_observed_dream_id}
-                value:
-                  messages: _dream_record.messages
-                  environment: _dream_record.environment
-                  environment_history: _dream_record.environment_history
-                  terrifying_message: _dream_record.message_words
-                  perfect_recall: true
-            - call: retire_srd_dream_source
-              params:
-                dream_id: '{_observed_dream_id}'
-                reason: target_woke
-              condition: _dream_record.active == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
-  settle_srd_dream_wake:
-    effects:
-    - call: observe_srd_dream_sleep
-      params:
-        target_state: '{_target_state_id}'
-    - set:
-        field: _dream_wake_effective_damage
-        value: 0
-    - condition: target_state.dream_target_source_ids != null
-      on_true:
-      - set:
-          field: _wake_dream_ids
-          value: target_state.dream_target_source_ids
-      - for_each:
-          collection: _wake_dream_ids
-          as: _wake_dream_id
-          do:
-          - require:
-              condition: lasting_state.dream_spell_sources != null and _wake_dream_id in lasting_state.dream_spell_sources
-              error: Select an actual saved Dream source.
-          - set:
-              field: _dream_record
-              value: lasting_state.dream_spell_sources[_wake_dream_id]
-          - condition: _dream_record.woke == true and _dream_record.wake_damage_pending == true
-            on_true:
-            - set:
-                field: lasting_state.dream_spell_sources.{_wake_dream_id}.wake_damage_pending
-                value: false
-            - set:
-                field: lasting_state.dream_spell_sources.{_wake_dream_id}.wake_damage_settled
-                value: true
-            - dice:
-                expression: 3d6
-              store_as: _dream_damage
-            - call: read_srd_dream_vitals
-              params:
-                target_state: '{_target_state_id}'
-              export_context:
-                _dream_vitals: _dream_vitals
-            - set:
-                field: _dream_vitals_before
-                value: _dream_vitals
-            - call: adjust_srd_dream_damage_roll
-              params:
-                caster_state: '{_dream_record.caster}'
-                raw_total: '{_dream_damage.total}'
-              export_context:
-                _dream_raw_damage: _dream_raw_damage
-            - set:
-                field: _divination_argument_1
-                value: max(0, _dream_raw_damage)
-            - set:
-                field: _divination_argument_2
-                value: max(0, -_dream_raw_damage)
-            - call: apply_srd_dream_wake_damage
-              params:
-                target: '{_target_state_id}'
-                amount: '{_divination_argument_1}'
-                adjustment: 0
-                damage_type: psychic
-                source_state_id: '{_dream_record.caster}'
-                unallocated_roll_penalty: '{_divination_argument_2}'
-                game_damage_roll: true
-              export_context:
-                _effective_damage: _effective_damage
-            - set:
-                field: lasting_state.dream_spell_sources.{_wake_dream_id}.wake_effective_damage
-                value: _effective_damage
-            - call: read_srd_dream_vitals
-              params:
-                target_state: '{_target_state_id}'
-              export_context:
-                _dream_vitals: _dream_vitals
-            - set:
-                field: lasting_state.dream_spell_sources.{_wake_dream_id}.wake_hp_temp_loss
-                value: max(0, _dream_vitals_before - _dream_vitals)
-            - set:
-                field: lasting_state.dream_spell_sources.{_wake_dream_id}.wake_damage_roll
-                value: _dream_damage
-            - set:
-                field: _dream_wake_effective_damage
-                value: _dream_wake_effective_damage + max(0, _dream_vitals_before - _dream_vitals)
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
-  adjust_srd_dream_damage_roll:
-    effects:
-    - set:
-        field: _dream_raw_damage
-        value: raw_total
-    - condition: caster_state.has_actor_spell_modifiers == true
-      on_true:
-      - call: modify_srd_actor_raw_damage_roll
-        params:
-          actor_state: '{_caster_state_id}'
-          amount: '{raw_total}'
-        export_context:
-          _ray_raw_damage: _ray_raw_damage
-      - set:
-          field: _dream_raw_damage
-          value: _ray_raw_damage
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - name: raw_total
-      type: integer
-  read_srd_dream_vitals:
-    effects:
-    - set:
-        field: _dream_vitals
-        value: target_state.hp
-    - set:
-        field: _dream_vitals
-        value: _dream_vitals + target_state.temp_hp
-      condition: target_state.temp_hp != null
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-  check_srd_dream_rest_benefit:
-    effects:
-    - set:
-        field: _dream_rest_denied
-        value: target_state.dream_denied_rest_serial != null and target_state.dream_rest_serial != null
-          and target_state.dream_denied_rest_serial == target_state.dream_rest_serial
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-  prune_srd_dream_target:
-    effects:
-    - set:
-        field: _dream_target_pending
-        value: false
-    - set:
-        field: _dream_pending_ids
-        value: []
-    - condition: target_state.dream_target_source_ids != null
-      on_true:
-      - set:
-          field: _dream_old_ids
-          value: target_state.dream_target_source_ids
-      - for_each:
-          collection: _dream_old_ids
-          as: _dream_old_id
-          do:
-          - set:
-              field: _dream_old
-              value: lasting_state.dream_spell_sources[_dream_old_id]
-          - condition: _dream_old.active == true or _dream_old.wake_damage_pending == true or (_dream_old.sleep_entered
-              == true and _dream_old.woke != true)
-            on_true:
-            - list_push:
-                list: _dream_pending_ids
-                value: _dream_old_id
-            - set:
-                field: _dream_target_pending
-                value: true
-      - set:
-          field: target_state.dream_target_source_ids
-          value: _dream_pending_ids
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
-  refresh_srd_dream_registry:
-    effects:
-    - set:
-        field: _dream_old_targets
-        value: lasting_state.dream_spell_target_ids
-    - set:
-        field: _dream_remaining_targets
-        value: []
-    - for_each:
-        collection: _dream_old_targets
-        as: _dream_old_target
-        do:
-        - call: prune_srd_dream_target
-          params:
-            target_state: '{_dream_old_target}'
-          export_context:
-            _dream_target_pending: _dream_target_pending
-        - list_push:
-            list: _dream_remaining_targets
-            value: _dream_old_target
-          condition: _dream_target_pending == true
-    - set:
-        field: lasting_state.dream_spell_target_ids
-        value: _dream_remaining_targets
-    - set:
-        field: lasting_state.has_dream_spells
-        value: len(_dream_remaining_targets) > 0
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
-  queue_srd_dream_wake:
-    effects:
-    - set:
-        field: lasting_state.dream_wake_target_ids
-        value: []
-      condition: lasting_state.dream_wake_target_ids == null
-    - set:
-        field: _dream_wake_queue
-        value: lasting_state.dream_wake_target_ids
-    - list_push:
-        list: _dream_wake_queue
-        value: _target_state_id
-      condition: _target_state_id not in _dream_wake_queue
-    - set:
-        field: lasting_state.dream_wake_target_ids
-        value: _dream_wake_queue
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
-  read_srd_dream_pending_wakes:
-    effects:
-    - set:
-        field: _dream_pending_pass_ids
-        value: []
-    - condition: target_state.dream_target_source_ids != null
-      on_true:
-      - set:
-          field: _dream_pass_ids
-          value: target_state.dream_target_source_ids
-      - for_each:
-          collection: _dream_pass_ids
-          as: _dream_pass_id
-          do:
-          - set:
-              field: _dream_pass_source
-              value: lasting_state.dream_spell_sources[_dream_pass_id]
-          - list_push:
-              list: _dream_pending_pass_ids
-              value: _dream_pass_id
-            condition: _dream_pass_source.wake_damage_pending == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
-  drain_srd_dream_wakes:
-    effects:
-    - condition: lasting_state.dream_wake_target_ids != null and len(lasting_state.dream_wake_target_ids)
-        > 0
-      on_true:
-      - set:
-          field: _dream_drain_targets
-          value: lasting_state.dream_spell_target_ids
-      - set:
-          field: _dream_drain_passes
-          value: []
-      - for_each:
-          collection: _dream_drain_targets
-          as: _dream_drain_target
-          do:
-          - call: read_srd_dream_pending_wakes
-            params:
-              target_state: '{_dream_drain_target}'
-            export_context:
-              _dream_pending_pass_ids: _dream_pending_pass_ids
-          - for_each:
-              collection: _dream_pending_pass_ids
-              as: _dream_drain_source
-              do:
-              - list_push:
-                  list: _dream_drain_passes
-                  value: _dream_drain_source
-      - list_push:
-          list: _dream_drain_passes
-          value: '''final'''
-      - for_each:
-          collection: _dream_drain_passes
-          as: _dream_drain_pass
-          do:
-          - set:
-              field: _dream_current_wakes
-              value: lasting_state.dream_wake_target_ids
-          - set:
-              field: lasting_state.dream_wake_target_ids
-              value: []
-          - for_each:
-              collection: _dream_current_wakes
-              as: _dream_current_target
-              do:
-              - call: settle_srd_dream_wake
-                params:
-                  target_state: '{_dream_current_target}'
-      - require:
-          condition: len(lasting_state.dream_wake_target_ids) == 0
-          error: Dream wake effects exceeded their authentic pending source bound.
-      - call: refresh_srd_dream_registry
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
-  observe_srd_dream_targets:
-    effects:
-    - set:
-        field: _dream_observer_targets
-        value: lasting_state.dream_spell_target_ids
-    - for_each:
-        collection: _dream_observer_targets
-        as: _dream_observer_target
-        do:
-        - call: observe_srd_dream_sleep
-          params:
-            target_state: '{_dream_observer_target}'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
   restore_srd_time_stop_budget:
     effects:
     - condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.ending == true
@@ -267602,153 +266847,6 @@ tools:
     - param_caster_state_5310b8b23a525eea
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_cast_id_54d4f9a491c98293
-  read_srd_lifetime_dream_source:
-    effects:
-    - set:
-        field: _lifetime_record
-        value: null
-    - require:
-        condition: lasting_state.dream_spell_sources != null and source_id in lasting_state.dream_spell_sources
-        error: Select an actual retained dream source.
-    - set:
-        field: _lifetime_record
-        value: lasting_state.dream_spell_sources[source_id]
-    - set:
-        field: _lifetime_active
-        value: _lifetime_record.active == true and (_lifetime_record.permanent == true or lasting_state.lasting_tick
-          < _lifetime_record.expires_tick)
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - param_source_id_da8b650d256d2fc5
-  dispel_srd_dream_owned_source:
-    effects:
-    - call: read_srd_lifetime_dream_source
-      params:
-        source_id: '{source_id}'
-      export_context:
-        _lifetime_record: _lifetime_record
-        _lifetime_active: _lifetime_active
-    - require:
-        condition: _lifetime_active == true and _lifetime_record.dispel_ongoing != false
-        error: Select an actual active ongoing dream source.
-    - require:
-        condition: target_state != null and (_lifetime_record.target == _target_state_id or _lifetime_record.messenger
-          == _target_state_id)
-        error: Select this Dream's actual target or messenger.
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_target_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _lifetime_dispel_point
-        value: _info_position
-    - set:
-        field: _lifetime_dispel_point_body
-        value: _info_scene_entity
-    - set:
-        field: _lifetime_dispel_plane
-        value: _info_scene_entity.metadata.plane
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_caster_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _adoption_caster_position
-        value: _info_position
-    - set:
-        field: _adoption_caster_position_body
-        value: _info_scene_entity
-    - require:
-        condition: _info_scene_entity.metadata.plane == _lifetime_dispel_plane
-        error: The selected spell effect is on another plane.
-    - call: measure_srd_information_distance
-      params:
-        start: '{_adoption_caster_position}'
-        end: '{_lifetime_dispel_point}'
-      export_context:
-        _scene_distance: _scene_distance
-    - set:
-        field: _grid_bodies
-        value:
-        - _adoption_caster_position_body
-        - _lifetime_dispel_point_body
-    - call: measure_srd_body_grid_distance
-      params:
-        bodies: '{_grid_bodies}'
-      export_context:
-        _scene_distance: _grid_distance
-    - require:
-        condition: _scene_distance <= 120
-        error: The selected spell effect is beyond Dispel range.
-    - call: srd_information_barriers
-      params:
-        start: '{_adoption_caster_position}'
-        end: '{_lifetime_dispel_point}'
-        plane: '{_lifetime_dispel_plane}'
-        rule: solid
-      export_context:
-        _information_blocked: _information_blocked
-    - require:
-        condition: _information_blocked != true
-        error: A solid barrier blocks the actual Dispel path.
-    - call: resolve_srd_dispel_source_check
-      params:
-        caster_state: '{_caster_state_id}'
-        caster: '{_caster_id}'
-        slot_level: '{slot_level}'
-        source_level: '{_lifetime_record.spell_level}'
-        casting_modifier: '{casting_modifier}'
-        casting_ability: '{casting_ability}'
-      export_context:
-        _dispel_succeeded: _dispel_succeeded
-        _dispel_roll: _dispel_roll
-        _visual_dispel_description: _visual_dispel_description
-        _visual_dispel_equation: _visual_dispel_equation
-    - set:
-        field: _adoption_dispel_check
-        value:
-          spell: _lifetime_record.spell
-          source_id: source_id
-          ended: _dispel_succeeded
-          roll: null
-          dc: 10 + _lifetime_record.spell_level
-          feedback: _visual_dispel_description
-          equation: null
-    - condition: _dispel_roll != null
-      on_true:
-      - set:
-          field: _adoption_roll_patch
-          value:
-            roll: _dispel_roll
-      - set:
-          field: _adoption_dispel_check
-          value: merge(_adoption_dispel_check, _adoption_roll_patch)
-    - call: retire_srd_dream_source
-      params:
-        dream_id: '{source_id}'
-        reason: removed
-      condition: _dispel_succeeded == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_target_state_3d09f7b27722955f
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - param_source_id_da8b650d256d2fc5
-    - param_subject_57fd5acb8512f401
-    - param_point_5c99e95ff83cb1ae
-    - param_caster_1fd4cc6e58f0f964
-    - param_slot_level_27369e66d1ea5889
-    - param_casting_modifier_9a9a4e2b442ebd3e
-    - param_casting_ability_4f7c91e80cfaaddf
   read_srd_lifetime_secure_area_source:
     effects:
     - set:
@@ -268802,40 +267900,6 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_source_id_da8b650d256d2fc5
     - param_sequence_6af209f5ed7fe1bb
-  collect_srd_dismiss_dream_target:
-    effects:
-    - set:
-        field: _lifetime_dismiss_ids
-        value: []
-    - condition: target_state.dream_target_source_ids != null
-      on_true:
-      - set:
-          field: _lifetime_target_ids
-          value: target_state.dream_target_source_ids
-      - for_each:
-          collection: _lifetime_target_ids
-          as: _lifetime_target_id
-          do:
-          - call: read_srd_lifetime_dream_source
-            params:
-              source_id: '{_lifetime_target_id}'
-            export_context:
-              _lifetime_record: _lifetime_record
-              _lifetime_active: _lifetime_active
-          - list_push:
-              list: _lifetime_dismiss_ids
-              value: _lifetime_target_id
-            condition: _lifetime_active == true and _lifetime_record.cast_id == cast_id and _lifetime_record.source_caster_id
-              == _caster_state_id and _lifetime_record.ongoing_duration == true and _lifetime_record.expires_tick
-              != null and lasting_state.lasting_tick < _lifetime_record.expires_tick
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_caster_state_5310b8b23a525eea
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - param_cast_id_349afd29ed6e27fa
   collect_srd_dismiss_blink_target:
     effects:
     - set:
@@ -271531,10 +270595,6 @@ tools:
       params:
         target_state: '{_target_id}'
       condition: lasting_state.has_phantom_steeds == true and _effective_damage > 0
-    - call: observe_srd_dream_sleep
-      params:
-        target_state: '{_target_id}'
-      condition: lasting_state.has_dream_spells == true
     metadata:
       category: internal
       visible_to_player: false
@@ -284881,62 +283941,6 @@ tools:
     - param_source_id_da8b650d256d2fc5
     - param_record_6f8a25da8bc52225
     - param_lasting_state_7bff8d20c3cf7d0f
-  apply_srd_dream_wake_damage:
-    pre_conditions:
-    - condition: amount >= 0
-      error: Damage amount cannot be negative.
-    - condition: target.is_alive == true
-      error: This traced damage vertical cannot damage a dead creature.
-    effects:
-    - call: execute_srd_qualified_scalar_packet
-      params:
-        target: '{target}'
-        amount: '{amount}'
-        adjustment: '{adjustment}'
-        damage_type: '{damage_type}'
-        critical_hit: '{critical_hit}'
-        source_state_id: '{source_state_id}'
-        witness_state_ids: '{witness_state_ids}'
-        lasting_state: '{_lasting_state_id}'
-        time_stop_state: '{_time_stop_state_id}'
-        unallocated_roll_penalty: '{unallocated_roll_penalty}'
-        damage_roll_divisor: '{damage_roll_divisor}'
-        damage_roll_base_remainder: '{damage_roll_base_remainder}'
-        game_damage_roll: '{game_damage_roll}'
-        observe_base_damage: '{observe_base_damage}'
-        actual_attack_hit: '{actual_attack_hit}'
-        observe_attack_components: '{observe_attack_components}'
-        minor_elementals_damage_type: '{minor_elementals_damage_type}'
-        observe_damage_type: '{observe_damage_type}'
-        render_damage_snapshot: true
-        disintegrate_spell_packet: '{disintegrate_spell_packet}'
-      export_context: '*'
-    narrative:
-      on_success: Damage is applied in official SRD order.
-      on_failure: The damage action is rejected.
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_be55e922774f9bfc
-    - param_amount_0133d0cf47126a99
-    - param_adjustment_e57ef0ee692468b6
-    - param_damage_type_38a60b911799493b
-    - param_critical_hit_c66e922090478bac
-    - param_source_state_id_565a8b9e227b2551
-    - param_witness_state_ids_1dc147c145211b0d
-    - param_lasting_state_f791c68f01bb49c8
-    - param_time_stop_state_ffde41c75687f2dd
-    - param_unallocated_roll_penalty_eed0b1415a0dffa7
-    - param_damage_roll_divisor_d861630e8679c9db
-    - param_damage_roll_base_remainder_6eea51223a31286e
-    - param_game_damage_roll_9fecf230656e5a89
-    - param_observe_base_damage_34c87113c96643e6
-    - param_actual_attack_hit_83978d70d6185b9d
-    - param_observe_attack_components_0e377ff3fa137c55
-    - param_minor_elementals_damage_type_9c99a3aafb5abaaa
-    - param_observe_damage_type_2bf36d01317f8603
-    - param_disintegrate_spell_packet_548915a4e98fc654
   apply_srd_prismatic_damage:
     pre_conditions:
     - condition: amount >= 0
@@ -284967,8 +283971,6 @@ tools:
         render_damage_snapshot: false
         disintegrate_spell_packet: '{disintegrate_spell_packet}'
       export_context: '*'
-    - call: drain_srd_dream_wakes
-      condition: lasting_state.has_dream_spells == true
     narrative:
       on_success: Damage is applied in official SRD order.
       on_failure: The damage action is rejected.
@@ -287600,10 +286602,6 @@ tools:
       params:
         target_state: '{target}'
       condition: lasting_state.has_phantom_steeds == true and _effective_damage > 0
-    - call: observe_srd_dream_sleep
-      params:
-        target_state: '{target}'
-      condition: lasting_state.has_dream_spells == true
     - call: observe_srd_time_stop_creature_effect
       params:
         target_state: '{target}'
@@ -295326,12 +294324,6 @@ tools:
       params:
         target_state: '{target}'
       condition: lasting_state.has_phantom_steeds == true and _effective_damage > 0
-    - call: observe_srd_dream_sleep
-      params:
-        target_state: '{target}'
-      condition: lasting_state.has_dream_spells == true
-    - call: drain_srd_dream_wakes
-      condition: lasting_state.has_dream_spells == true
     metadata:
       category: internal
       visible_to_player: false
@@ -306816,10 +305808,6 @@ tools:
       params:
         target_state: '{_target_id}'
       condition: lasting_state.has_phantom_steeds == true and _effective_damage > 0
-    - call: observe_srd_dream_sleep
-      params:
-        target_state: '{_target_id}'
-      condition: lasting_state.has_dream_spells == true
     - call: observe_srd_time_stop_creature_effect
       params:
         target_state: '{_target_id}'
@@ -306827,8 +305815,6 @@ tools:
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
         == true and time_stop_state.time_stop_source.spell_action_active == true and _source_state_id_id !=
         null and len(_source_state_id_id) > 0 and _effective_damage > 0
-    - call: drain_srd_dream_wakes
-      condition: lasting_state.has_dream_spells == true
     - set:
         field: lasting_state.pending_srd_actions.{_hit_rider_event_id}.rider_packet_settled
         value: true
@@ -323404,20 +322390,6 @@ tools:
       condition: lasting_state.has_planar_allies == true
     - call: refresh_srd_mirage_sources
       condition: lasting_state.has_mirage_spells == true
-    - condition: lasting_state.has_dream_spells == true
-      on_true:
-      - set:
-          field: _dream_clock_targets
-          value: lasting_state.dream_spell_target_ids
-      - for_each:
-          collection: _dream_clock_targets
-          as: _dream_clock_target
-          do:
-          - call: observe_srd_dream_sleep
-            params:
-              target_state: '{_dream_clock_target}'
-      - call: drain_srd_dream_wakes
-      - call: refresh_srd_dream_registry
     - condition: lasting_state.has_scene_falls == true
       on_true:
       - set:
@@ -327548,10 +326520,6 @@ tools:
     - call: finalize_srd_time_stop
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
         == true
-    - condition: lasting_state.has_dream_spells == true
-      on_true:
-      - call: observe_srd_dream_targets
-      - call: drain_srd_dream_wakes
     - call: settle_srd_phantom_steed_fades
     - condition: _spell_hit_window_deferred == true
       on_true:
@@ -364660,9 +363628,6 @@ tools:
         condition: actor_state.meld_stone_source_id == null
         error: Leave the actual merged stone before ordinary movement.
     - require:
-        condition: actor_state.dream_trance_speed_zero != true
-        error: A Dream messenger has Speed 0.
-    - require:
         condition: actor_state.binding_waiting_at_origin != true
         error: This Binding source requires the creature to remain at its original binding place.
     - require:
@@ -373460,54 +372425,10 @@ tools:
             value: _srd_factored_choice_recovery_source_id
           - label: '''Actual Dispel check'''
             value: _adoption_dispel_detail
-    - condition: _srd_factored_choice_spell == 'dispel_magic' and _srd_factored_choice_recovery_choice
-        == 'dream'
-      on_true:
-      - call: dispel_srd_dream_owned_source
-        params:
-          caster_state: '{_caster_state_id}'
-          caster: '{_caster_id}'
-          source_id: '{_srd_factored_choice_recovery_source_id}'
-          slot_level: '{_srd_factored_choice_slot_level}'
-          casting_modifier: '{_srd_factored_choice_casting_modifier}'
-          casting_ability: '{_srd_factored_choice_casting_ability}'
-          target_state: '{_target_state_id}'
-        export_context:
-          _adoption_dispel_check: _adoption_dispel_check
-      - set:
-          field: _dispel_checks
-          value:
-          - _adoption_dispel_check
-      - call: initialize_srd_lite_constants_5e5a903e2221
-        export_context: '*'
-      - set:
-          field: _adoption_dispel_detail
-          value: '''Dispel Magic has no effect on Guards and Wards itself.'''
-        condition: _adoption_dispel_check.no_effect == true
-      - condition: _adoption_dispel_check.roll != null
-        on_true:
-        - call: format_srd_information_projection
-          params:
-            message: 'd20 {_adoption_dispel_check.roll.results}; selected {_adoption_dispel_check.roll.total};
-              modifier {_adoption_dispel_check.roll.modifier}; DC {_adoption_dispel_check.dc}; effect
-              ended: {_adoption_dispel_check.ended}'
-          export_context:
-            _info_projection_message: _info_projection_message
-        - set:
-            field: _adoption_dispel_detail
-            value: _info_projection_message
-      - set:
-          field: _spell_summary_rows
-          value:
-          - label: '''Selected source ended'''
-            value: _adoption_dispel_check.ended
-      - set:
-          field: _spell_detail_rows
-          value:
-          - label: '''Source'''
-            value: _srd_factored_choice_recovery_source_id
-          - label: '''Actual Dispel check'''
-            value: _adoption_dispel_detail
+    - require:
+        condition: not (_srd_factored_choice_spell == 'dispel_magic' and _srd_factored_choice_recovery_choice
+          == 'dream')
+        error: Select an actual retained dream source.
     - condition: _srd_factored_choice_spell == 'dispel_magic' and _srd_factored_choice_recovery_choice
         == 'secure_area'
       on_true:
@@ -394072,8 +392993,6 @@ parameter_declarations:
     type: number
   param_door_subject_c1f94eba44f6ff68:
     name: door_subject
-  param_dream_id_8f921c99064555bf:
-    name: dream_id
   param_dream_messenger_6c96a3f9a52e0813:
     name: dream_messenger
     required: false
@@ -394241,10 +393160,6 @@ parameter_declarations:
   param_medicine_modifier_89a6dbed198f0099:
     name: medicine_modifier
     type: integer
-  param_messenger_state_aba6b396c372ce0c:
-    name: messenger_state
-    kind: creature
-    resolve: entity
   param_metal_1633d66a48c250e8:
     name: metal
     type: boolean
