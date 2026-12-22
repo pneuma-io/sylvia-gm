@@ -131,7 +131,7 @@ state_schemas:
 - {key: entities, schema: {type: object}, references: [], visibility: engine}
 - {key: combat, schema: {type: object}, references: [], visibility: engine}
 model_decision_boundary:
-  active_actor: {namespace: example.rowing, key: combat.active_actor}
+  active_actor: {namespace: example.rowing, key: combat.rowing_now}
   actor_entities: {namespace: example.rowing, key: entities}
   participant_control: {field: control, player_values: [player]}
   default_owner: gm
@@ -283,7 +283,7 @@ fn a_control_a_character_doesnt_have_isnt_listed_for_it() {
     runtime().block_on(async {
         let directory = scratch("options-granted");
         let (store, thread) = crew(directory.path()).await;
-        let options = J::Object(player_options(&store, CAMPAIGN).await.unwrap());
+        let options = json!(player_options(&store, CAMPAIGN).await.unwrap());
         assert!(option(character(&options, "ann"), "call-the-stroke").is_some(), "{options:#}");
         assert!(option(character(&options, "bo"), "call-the-stroke").is_none(), "{options:#}");
         // A control that binds no character is listed once.
@@ -301,7 +301,7 @@ fn an_option_says_whether_it_can_be_done_now_why_not_and_what_it_costs() {
         let mut sequence = 0;
         // Turns run once a rower takes the oar: from then on strokes are counted.
         call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
-        let options = J::Object(player_options(&store, CAMPAIGN).await.unwrap());
+        let options = json!(player_options(&store, CAMPAIGN).await.unwrap());
         let ann = option(character(&options, "ann"), "pull-oar").unwrap();
         assert_eq!(ann["available"], true, "{ann:#}");
         assert_eq!(ann["cost"]["text"], "1 Oar stroke");
@@ -323,7 +323,7 @@ fn each_value_of_a_choice_is_decided_on_its_own() {
     runtime().block_on(async {
         let directory = scratch("options-choices");
         let (store, thread) = crew(directory.path()).await;
-        let options = J::Object(player_options(&store, CAMPAIGN).await.unwrap());
+        let options = json!(player_options(&store, CAMPAIGN).await.unwrap());
         let signal = option(character(&options, "ann"), "raise-signal").unwrap();
         // The flag is still to pick, so the option itself is offered.
         assert_eq!((signal["available"].clone(), signal["open"].clone()), (json!(true), json!(["flag"])));
@@ -350,7 +350,7 @@ fn an_option_and_the_availability_check_give_one_answer() {
         let (store, thread) = crew(directory.path()).await;
         let mut sequence = 0;
         call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
-        let options = J::Object(player_options(&store, CAMPAIGN).await.unwrap());
+        let options = json!(player_options(&store, CAMPAIGN).await.unwrap());
         let revision = options["revision"].as_i64().unwrap();
         for who in ["ann", "bo"] {
             for listed in character(&options, who).iter().filter(|option| option["open"] == json!([])) {
@@ -379,7 +379,7 @@ fn a_campaign_not_in_play_offers_nothing_and_says_why() {
         let mut sequence = 0;
         call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
         let _turn = sylvia_app::authority::turns::complete_turn(&store, CAMPAIGN, TURN).await;
-        let options = J::Object(player_options(&store, CAMPAIGN).await.unwrap());
+        let options = json!(player_options(&store, CAMPAIGN).await.unwrap());
         for listed in character(&options, "ann") {
             assert_eq!(listed["available"], false, "{listed:#}");
             assert_eq!(listed["reason"], "Gameplay is unavailable in this session");

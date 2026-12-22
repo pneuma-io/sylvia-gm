@@ -24,7 +24,7 @@ pub struct Refilled {
 }
 
 /// One payable alternative, as the player is told it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Price {
     pub resource: String,
     pub label: String,
@@ -34,7 +34,7 @@ pub struct Price {
 }
 
 /// One entry of a tool's cost: a payment, or alternatives of which the first payable pays.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Cost {
     pub alternatives: Vec<Price>,
 }

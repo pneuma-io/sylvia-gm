@@ -8,7 +8,7 @@ use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
 use sylvia_app::package_mechanic::{
     materialize_package_mechanic, materialize_player_action_checker, MechanicFailure, PackageMechanic,
-    PlayerActionChecker, PlayerDecision,
+    PlayerActionChecker, PlayerDecision, Seen,
 };
 use sylvia_base::JsonMap;
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
@@ -211,7 +211,11 @@ impl Watch {
     /// The player's check of `name` with these inputs, the inputs in `open` still to pick.
     fn decide(&self, name: &str, parameters: Json, open: &[&str]) -> PlayerDecision {
         let open: BTreeSet<String> = open.iter().map(|input| (*input).to_owned()).collect();
-        checker(name).decide(parameters.as_object().unwrap(), &self.roots(), &JsonMap::new(), &open)
+        checker(name).decide(
+            parameters.as_object().unwrap(),
+            &Seen { state: self.roots(), participants: JsonMap::new() },
+            &open,
+        )
     }
 
     fn context(&self, parameters: Json) -> MechanicContext {

@@ -10,6 +10,7 @@
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
 use crate::common::{rejected, rejected_with};
+use crate::package_mechanic::Seen;
 use crate::player_actions::{Confirmation, ResponsePolicy};
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -461,41 +462,31 @@ pub(super) fn check_player_action(
     if tool.check_player_action.is_none() {
         return Ok(());
     }
-    decide_player_action(tool, parameters, &Seen::of(campaign, player_view)?, &BTreeSet::new()).map(drop)
+    decide_player_action(tool, parameters, &seen_of(campaign, player_view)?, &BTreeSet::new()).map(drop)
 }
 
 /// The campaign's state and participants as a package check reads them: whole, or as the
 /// player's view, which sees only known geometry. Made once for every check of one read.
-pub(super) struct Seen {
-    state: JsonMap,
-    participants: JsonMap,
-}
-
-impl Seen {
-    pub(super) fn of(
-        campaign: &sylvia_domain::authority::CampaignState,
-        player_view: bool,
-    ) -> Result<Self, Failure> {
-        let (mut state, mut participants) = (campaign.state.clone(), participants(campaign));
-        if player_view {
-            let known = |value: JsonMap| -> Result<JsonMap, Failure> {
-                match sylvia_engine::spatial::player_known::player_known_spatial_value(&Json::Object(value)) {
-                    Ok(Json::Object(map)) => Ok(owned_payload(&Json::Object(map))?),
-                    Ok(_) => Err(DomainError::type_error("Safe payload must be a JSON object").into()),
-                    Err(error) => {
-                        let class = match &error {
-                            sylvia_engine::spatial::SpatialError::Validation(_) => "SpatialValidationError",
-                            sylvia_engine::spatial::SpatialError::Uncaught { error_type, .. } => error_type,
-                        };
-                        Err(DomainError::uncaught(class, error.to_string()).into())
-                    }
+fn seen_of(campaign: &sylvia_domain::authority::CampaignState, player_view: bool) -> Result<Seen, Failure> {
+    let mut seen = Seen { state: campaign.state.clone(), participants: participants(campaign) };
+    if player_view {
+        let known = |value: JsonMap| -> Result<JsonMap, Failure> {
+            match sylvia_engine::spatial::player_known::player_known_spatial_value(&Json::Object(value)) {
+                Ok(Json::Object(map)) => Ok(owned_payload(&Json::Object(map))?),
+                Ok(_) => Err(DomainError::type_error("Safe payload must be a JSON object").into()),
+                Err(error) => {
+                    let class = match &error {
+                        sylvia_engine::spatial::SpatialError::Validation(_) => "SpatialValidationError",
+                        sylvia_engine::spatial::SpatialError::Uncaught { error_type, .. } => error_type,
+                    };
+                    Err(DomainError::uncaught(class, error.to_string()).into())
                 }
-            };
-            state = known(state)?;
-            participants = known(participants)?;
-        }
-        Ok(Self { state, participants })
+            }
+        };
+        seen.state = known(seen.state)?;
+        seen.participants = known(seen.participants)?;
     }
+    Ok(seen)
 }
 
 /// [`check_player_action`] on state already seen, with the inputs the player hasn't picked yet
@@ -507,7 +498,7 @@ pub(super) fn decide_player_action(
     open: &BTreeSet<String>,
 ) -> Result<Vec<Cost>, Failure> {
     let Some(checker) = &tool.check_player_action else { return Ok(Vec::new()) };
-    let decision = checker.decide(parameters, &seen.state, &seen.participants, open);
+    let decision = checker.decide(parameters, seen, open);
     match decision.reason {
         None => Ok(decision.cost),
         Some(reason) => Err(rejected_with(&reason, "player_action_unavailable")),
@@ -780,7 +771,7 @@ pub(super) fn not_callable_reason(
     } else {
         parameters.clone()
     };
-    match decide_player_action(tool, &measured, &Seen::of(campaign, true)?, open) {
+    match decide_player_action(tool, &measured, &seen_of(campaign, true)?, open) {
         Err(reason) => Ok(reason),
         Ok(_) => Ok(refuse("This action isn't available right now")),
     }
@@ -1023,18 +1014,16 @@ pub(super) fn availability_reason(failure: Failure) -> Result<String, Failure> {
 /// open too.
 pub(super) fn decide_resolved(
     control: ResolvedControl,
-    campaign: &sylvia_domain::authority::CampaignState,
-    seen: &Seen,
-    scope: Option<&JsonMap>,
+    moment: &Moment<'_>,
     open: &BTreeSet<String>,
 ) -> Result<Vec<Cost>, Failure> {
+    let campaign = moment.campaign;
+    let seen = moment.seen.as_ref().map_err(|reason| -> Failure { rejected(*reason) })?;
     let mut open = open.clone();
     let control = if open.is_empty() {
         with_measured_facts(control, campaign)?
     } else {
-        open.extend(
-            fact_inputs(&control.tool.input_schema).filter(|name| !control.parameters.contains_key(name)),
-        );
+        open.extend(fact_inputs(&control.tool).filter(|name| !control.parameters.contains_key(name)));
         control
     };
     if !control.tool.player_controls.available {
@@ -1048,7 +1037,7 @@ pub(super) fn decide_resolved(
     let participant_ids: Vec<&str> = campaign.participants.iter().map(|item| item.participant_id()).collect();
     sylvia_domain::schema_admission::validate_references(&control.parameters, &schema, &participant_ids)?;
     crate::player_actions::validate_player_control(
-        scope,
+        moment.scope.as_ref(),
         &control.parameters,
         control.actor_parameter.as_deref(),
     )?;
@@ -1056,8 +1045,8 @@ pub(super) fn decide_resolved(
 }
 
 /// The inputs a tool's schema says the engine measures (`x-sylvia-gm-fact`).
-pub(super) fn fact_inputs(schema: &JsonMap) -> impl Iterator<Item = String> + '_ {
-    schema
+fn fact_inputs(tool: &super::content_reads::CatalogTool) -> impl Iterator<Item = String> + '_ {
+    tool.input_schema
         .get("properties")
         .and_then(Json::as_object)
         .into_iter()
@@ -1066,25 +1055,19 @@ pub(super) fn fact_inputs(schema: &JsonMap) -> impl Iterator<Item = String> + '_
         .map(|(name, _)| name.clone())
 }
 
-/// A cost as data and in the player's words; `null` when the tool declares none.
-pub(super) fn cost_payload(cost: &[Cost]) -> Json {
-    if cost.is_empty() {
-        return Json::Null;
+/// A cost as data and in the player's words.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ShownCost {
+    pub text: String,
+    pub spends: Vec<Cost>,
+}
+
+impl ShownCost {
+    /// `None` when the tool declares no cost.
+    pub(super) fn of(spends: Vec<Cost>) -> Option<Self> {
+        let text = sylvia_engine::exec::spending::cost_text(&spends);
+        (!spends.is_empty()).then_some(Self { text, spends })
     }
-    let spends: Vec<Json> = cost
-        .iter()
-        .map(|entry| {
-            let alternatives: Vec<Json> = entry
-                .alternatives
-                .iter()
-                .map(|price| {
-                    json!({"resource": price.resource, "label": price.label, "amount": price.amount, "key": price.key})
-                })
-                .collect();
-            json!({"alternatives": alternatives})
-        })
-        .collect();
-    json!({"text": sylvia_engine::exec::spending::cost_text(cost), "spends": spends})
 }
 
 /// One request's control checks: the presentation it shows and its cost, or the failure that
@@ -1092,8 +1075,7 @@ pub(super) fn cost_payload(cost: &[Cost]) -> Json {
 fn check_one(
     store: &AuthorityStore,
     snapshot: &CampaignSnapshot,
-    seen: &Seen,
-    scope: Option<&JsonMap>,
+    moment: &Moment<'_>,
     expected_revision: i64,
     request: &JsonMap,
 ) -> Result<(JsonMap, Vec<Cost>), Failure> {
@@ -1108,7 +1090,7 @@ fn check_one(
     // A preview shows the player's own selection, never a measured value (see `prepare`).
     let shown_parameters = control.parameters.clone();
     let tool = control.tool.clone();
-    let cost = decide_resolved(control, &snapshot.state, seen, scope, &BTreeSet::new())?;
+    let cost = decide_resolved(control, moment, &BTreeSet::new())?;
     let presentation = player_action_preview(store, &tool, &shown_parameters, snapshot, source, selection)?
         .unwrap_or_default();
     Ok((presentation, cost))
@@ -1150,13 +1132,12 @@ pub async fn player_action_availability(
 /// Why no control can be used now, whichever it is: the GM is responding, the game isn't in play
 /// (no open turn), a mechanics choice waits, or the Ruleset's decision scope says the decision
 /// isn't the player's now (another creature's turn).
-pub(super) fn base_reason(
+fn base_reason(
     store: &AuthorityStore,
     state: &sylvia_domain::authority::CampaignState,
-    scope: Option<&JsonMap>,
+    players_decision: bool,
     busy: bool,
 ) -> Result<Option<&'static str>, Failure> {
-    let players = scope.is_none_or(|scope| scope.get("available") == Some(&Json::Bool(true)));
     Ok(if busy {
         Some("Sylvia is responding")
     } else if state.writer != WriterRole::Dm
@@ -1166,11 +1147,52 @@ pub(super) fn base_reason(
         Some("Gameplay is unavailable in this session")
     } else if store.pending_mechanics_action(&state.campaign_id)?.is_some() {
         Some("Resolve the pending mechanics choice first")
-    } else if !players {
+    } else if !players_decision {
         Some("Waiting for the Game Master")
     } else {
         None
     })
+}
+
+/// What every decision of one read is made with: the campaign, the Ruleset's decision scope, and
+/// the player's view of the campaign, or why no control can be used now.
+pub(super) struct Moment<'a> {
+    pub(super) campaign: &'a sylvia_domain::authority::CampaignState,
+    scope: Option<JsonMap>,
+    seen: Result<Seen, &'static str>,
+}
+
+impl<'a> Moment<'a> {
+    pub(super) fn of(
+        store: &AuthorityStore,
+        campaign: &'a sylvia_domain::authority::CampaignState,
+        busy: bool,
+    ) -> Result<Self, Failure> {
+        let scope = player_control_scope(store, campaign)?;
+        let players_decision =
+            scope.as_ref().is_none_or(|scope| scope.get("available") == Some(&Json::Bool(true)));
+        let seen = match base_reason(store, campaign, players_decision, busy)? {
+            Some(reason) => Err(reason),
+            None => Ok(seen_of(campaign, true)?),
+        };
+        Ok(Self { campaign, scope, seen })
+    }
+
+    /// Why no control can be used now, if none can.
+    pub(super) fn closed(&self) -> Option<&'static str> {
+        self.seen.as_ref().err().copied()
+    }
+
+    /// The scope's actor identities.
+    pub(super) fn actors(&self) -> Vec<String> {
+        self.scope
+            .as_ref()
+            .and_then(|scope| scope.get("actors")?.as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(|actor| actor.get("id").map(sylvia_domain::json_read::python_text))
+            .collect()
+    }
 }
 
 fn availability_on(
@@ -1212,20 +1234,17 @@ fn availability_on(
         turns: display.turns,
         continuity: display.continuity,
     };
-    let scope = player_control_scope(store, &snapshot.state)?;
-    let base_reason = base_reason(store, &snapshot.state, scope.as_ref(), busy)?;
-    let seen = if base_reason.is_none() { Some(Seen::of(&snapshot.state, true)?) } else { None };
+    let moment = Moment::of(store, &snapshot.state, busy)?;
     let mut results = Vec::new();
     for request in requests {
-        let mut reason = base_reason.map(str::to_owned);
+        let mut reason = moment.closed().map(str::to_owned);
         let mut presentation = JsonMap::new();
         let mut cost = Vec::new();
         if reason.is_none() {
             match check_one(
                 store,
                 &snapshot,
-                seen.as_ref().expect("made when no base reason"),
-                scope.as_ref(),
+                &moment,
                 expected_revision,
                 request.as_object().expect("validated"),
             ) {
@@ -1238,8 +1257,8 @@ fn availability_on(
         result.insert("reason".into(), reason.map_or(Json::Null, Json::from));
         // Only a tool that declares a cost has one to show; a package without `spends` answers
         // as it always did.
-        if !cost.is_empty() {
-            result.insert("cost".into(), cost_payload(&cost));
+        if let Some(cost) = ShownCost::of(cost) {
+            result.insert("cost".into(), json!(cost));
         }
         // A key already present takes the presentation's value in place.
         for (key, value) in presentation {

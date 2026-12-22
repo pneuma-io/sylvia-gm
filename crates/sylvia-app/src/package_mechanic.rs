@@ -8,7 +8,7 @@ use crate::package_runtime::{parse_runtime, validate_runtime_declaration, Packag
 use crate::player_actions::{PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
 use std::cell::Cell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
@@ -1103,18 +1103,24 @@ pub struct PlayerDecision {
     pub cost: Vec<Cost>,
 }
 
-impl PlayerActionChecker {
-    /// `None` when the action is available, or the reason it is not.
-    pub fn check(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Option<String> {
-        self.decide(parameters, state, participants, &BTreeSet::new()).reason
-    }
+/// The campaign as one check reads it: its state roots and its participants' records, whole or
+/// as the player's view knows them.
+#[derive(Debug, Clone)]
+pub struct Seen {
+    pub state: JsonMap,
+    pub participants: JsonMap,
+}
 
+/// The names a control's own declaration reads, with their values.
+pub type ControlNames = BTreeMap<&'static str, Json>;
+
+impl PlayerActionChecker {
     /// An expression of the control's own declaration (who has it, where a choice's values come
     /// from) over `names`, with the Ruleset's definitions and configuration. `None` when it
     /// doesn't evaluate: such an expression can't grant a control or offer a value.
-    pub fn evaluate(&self, expression: &str, names: &JsonMap) -> Option<Json> {
+    pub fn evaluate(&self, expression: &str, names: &ControlNames) -> Option<Json> {
         let host = self.0.host();
-        let vars = dict_of(names);
+        let vars = dict_of(&names.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect());
         let combat = vars.get("combat").cloned().unwrap_or_else(|| Value::dict(Dict::new()));
         let empty = Dict::new();
         let eval = sylvia_engine::expr::eval::EvalContext {
@@ -1133,13 +1139,7 @@ impl PlayerActionChecker {
 
     /// The decision for these inputs. `open` names the inputs the player hasn't picked yet (an
     /// option's check): what reads one of them is left to the check on the pick.
-    pub fn decide(
-        &self,
-        parameters: &JsonMap,
-        state: &JsonMap,
-        participants: &JsonMap,
-        open: &BTreeSet<String>,
-    ) -> PlayerDecision {
+    pub fn decide(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> PlayerDecision {
         if !self.0.policy.available {
             return PlayerDecision {
                 reason: Some("This Ruleset's player controls are unavailable".into()),
@@ -1147,7 +1147,7 @@ impl PlayerActionChecker {
             };
         }
         let mut cost = Vec::new();
-        let reason = match self.run(parameters, state, participants, open, &mut cost) {
+        let reason = match self.run(parameters, seen, open, &mut cost) {
             Ok(reason) => reason,
             Err(ControlError::Rejected(reason)) => Some(reason),
             // An invalid expression or missing state cannot enable a control or expose its inputs.
@@ -1159,16 +1159,18 @@ impl PlayerActionChecker {
     fn run(
         &self,
         parameters: &JsonMap,
-        state: &JsonMap,
-        participants: &JsonMap,
+        seen: &Seen,
         open: &BTreeSet<String>,
         cost: &mut Vec<Cost>,
     ) -> Control<Option<String>> {
         let inner = &*self.0;
         let host = inner.host();
         let tool = host.tool(&inner.tool_name).ok_or(ControlError::Other)?;
-        let mut bridge =
-            MemoryStateBridge::new(&inner.package_id, &dict_of(state), Some(&dict_of(participants)))?;
+        let mut bridge = MemoryStateBridge::new(
+            &inner.package_id,
+            &dict_of(&seen.state),
+            Some(&dict_of(&seen.participants)),
+        )?;
         let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
         let budget = ExecutionBudget { open_inputs: open.clone(), ..ExecutionBudget::default() };
         let mut dice = Dice::new();

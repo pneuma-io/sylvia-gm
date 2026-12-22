@@ -10,7 +10,7 @@ use crate::situations::Fixture;
 use serde_json::{json, Value as J};
 use std::collections::BTreeMap;
 use sylvia_app::authority::campaign_panels::campaign_panels;
-use sylvia_app::authority::options::player_options;
+use sylvia_app::authority::options::{player_options, PlayerOptions};
 use sylvia_base::JsonMap;
 use sylvia_store::StoreHandle;
 
@@ -249,17 +249,15 @@ fn selections(
 }
 
 /// What one read of the options cost (`TRY_EVERYTHING_TIMING=1`), with the campaign's length.
-fn print_cost(options: &JsonMap, took: std::time::Duration) {
+fn print_cost(options: &PlayerOptions, took: std::time::Duration) {
     if std::env::var("TRY_EVERYTHING_TIMING").is_err() {
         return;
     }
-    let of = |entry: &J| entry["options"].as_array().map_or(0, Vec::len);
-    let listed: usize = options["characters"].as_array().into_iter().flatten().map(of).sum();
-    let shared = options["shared"].as_array().map_or(0, Vec::len);
+    let own: usize = options.characters.iter().map(|character| character.options.len()).sum();
     println!(
         "  options at revision {}: {} options in {:.1} ms",
-        options["revision"],
-        listed + shared,
+        options.revision,
+        own + options.shared.len(),
         took.as_secs_f64() * 1000.0
     );
 }
@@ -281,7 +279,7 @@ pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Of
     let options = match player_options(store, CAMPAIGN).await {
         Ok(options) => {
             print_cost(&options, clock.elapsed());
-            options
+            json!(options)
         }
         Err(error) => {
             offered.not_built.push(format!("the options couldn't be read: {error:?}"));
