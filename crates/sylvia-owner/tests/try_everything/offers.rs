@@ -1,13 +1,16 @@
-//! What the player is offered: the one seam. Today the offers are the panel projection the page
+//! What the player is offered: the one seam. The controls are the panel projection the page
 //! draws, with each control's selection built the way the page builds it, from the data file's
-//! `selection.*` entries. When the owner projects each actor's options itself, [`offers`] is the
-//! one function that changes.
+//! `selection.*` entries; whether each is offered is the owner's options projection
+//! (`player_options`) for the character. A control the projection doesn't list for the character
+//! (its `granted_when` is false) is dark.
 
 use crate::common::{at, fill, values, ALLY, CAMPAIGN, ENEMY, HERO};
 use crate::roles::Roles;
 use crate::situations::Fixture;
 use serde_json::{json, Value as J};
+use std::collections::BTreeMap;
 use sylvia_app::authority::campaign_panels::campaign_panels;
+use sylvia_app::authority::options::{player_options, PlayerOptions};
 use sylvia_base::JsonMap;
 use sylvia_store::StoreHandle;
 
@@ -25,7 +28,7 @@ pub struct Offer {
     /// The control's fixed parameters.
     pub params: JsonMap,
     pub selection: J,
-    /// Whether the projection offers it (the control is lit).
+    /// Whether the owner's options projection offers it to the character (the control is lit).
     pub lit: bool,
 }
 
@@ -70,6 +73,9 @@ pub struct Offered {
     pub texts: Vec<(String, String)>,
     /// The raw projection, for the way out.
     pub surfaces: Vec<J>,
+    /// Whether the decision is the player's now (the Ruleset's decision scope), or the Game
+    /// Master's (another creature's turn).
+    pub player_decides: bool,
 }
 
 /// The harness's value of each template name for one situation.
@@ -242,6 +248,20 @@ fn selections(
         .collect())
 }
 
+/// What one read of the options cost (`TRY_EVERYTHING_TIMING=1`), with the campaign's length.
+fn print_cost(options: &PlayerOptions, took: std::time::Duration) {
+    if std::env::var("TRY_EVERYTHING_TIMING").is_err() {
+        return;
+    }
+    let own: usize = options.characters.iter().map(|character| character.options.len()).sum();
+    println!(
+        "  options at revision {}: {} options in {:.1} ms",
+        options.revision,
+        own + options.shared.len(),
+        took.as_secs_f64() * 1000.0
+    );
+}
+
 /// What the player is offered now. The one place offers come from.
 pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Offered {
     let mut offered = Offered::default();
@@ -253,6 +273,41 @@ pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Of
         }
     };
     offered.surfaces = panels["surfaces"].as_array().cloned().unwrap_or_default();
+    offered.player_decides =
+        panels["player_control"].is_null() || panels["player_control"]["available"] == true;
+    let clock = std::time::Instant::now();
+    let options = match player_options(store, CAMPAIGN).await {
+        Ok(options) => {
+            print_cost(&options, clock.elapsed());
+            json!(options)
+        }
+        Err(error) => {
+            offered.not_built.push(format!("the options couldn't be read: {error:?}"));
+            return offered;
+        }
+    };
+    // Each control the projection lists for the character, or for no one, and whether it is
+    // offered now; its reason and cost are text the player reads.
+    let mut decided: BTreeMap<(String, String), bool> = BTreeMap::new();
+    let mine = options["characters"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|character| character["id"] == HERO)
+        .flat_map(|character| character["options"].as_array().cloned().unwrap_or_default());
+    for option in mine.chain(options["shared"].as_array().cloned().unwrap_or_default()) {
+        let key = (
+            option["surface"].as_str().unwrap_or_default().to_owned(),
+            option["action"].as_str().unwrap_or_default().to_owned(),
+        );
+        let place = format!("option {}/{}", key.0, key.1);
+        texts_of(
+            &place,
+            &json!({"reason": option["reason"], "cost": option["cost"]["text"]}),
+            &mut offered.texts,
+        );
+        decided.insert(key, option["available"] == true);
+    }
     for surface in &offered.surfaces {
         let panel = surface["id"].as_str().unwrap_or_default();
         texts_of(
@@ -279,7 +334,13 @@ pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Of
                             bindings: action["bindings"].as_object().cloned().unwrap_or_default(),
                             params: action["params"].as_object().cloned().unwrap_or_default(),
                             selection,
-                            lit: action["available"] == true,
+                            lit: decided
+                                .get(&(
+                                    panel.to_owned(),
+                                    action["id"].as_str().unwrap_or_default().to_owned(),
+                                ))
+                                .copied()
+                                .unwrap_or(false),
                         });
                     }
                 }

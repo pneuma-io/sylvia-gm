@@ -75,6 +75,10 @@ pub struct ExecutionBudget {
     pub call_depth: Cell<u64>,
     pub private_random_sampled: Cell<bool>,
     pub preflight_only: bool,
+    /// An option's check, before the player picks every input: the inputs still to pick. A
+    /// missing one isn't refused, and a precondition or cost that reads one is left to the
+    /// check on the pick. Empty for every run that does something.
+    pub open_inputs: std::collections::BTreeSet<String>,
 }
 
 impl Default for ExecutionBudget {
@@ -86,6 +90,7 @@ impl Default for ExecutionBudget {
             call_depth: Cell::new(0),
             private_random_sampled: Cell::new(false),
             preflight_only: false,
+            open_inputs: std::collections::BTreeSet::new(),
         }
     }
 }
