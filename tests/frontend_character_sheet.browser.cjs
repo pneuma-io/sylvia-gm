@@ -38,6 +38,8 @@ function restingProjection() {
         inventory_quantities: { dagger: 2, lute: 1, gp: 27 },
         expertise_skills: ['performance', 'persuasion'],
       });
+    // The Ruleset's name for gold says where its count goes.
+    if (surface.renderer === 'inventory') surface.data.item_names = { gp: '{count} gp' };
     if (surface.id === 'dnd-character')
       surface.data.spell_summaries = {
         command: 'Speak a one-word command; the creature makes a Wisdom save or obeys on its next turn.',

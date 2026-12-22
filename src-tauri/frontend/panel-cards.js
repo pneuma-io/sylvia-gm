@@ -10,6 +10,7 @@
     actionReadinessMarkup,
     actorInitials,
     actorTokenMarkup,
+    carriedCount,
     characterInspection,
     characterPickerMarkup,
     conditionPanelMarkup,
@@ -225,7 +226,7 @@
         (/** @type {JsonRecord} */ action) =>
           typeof action.cost?.item === 'string' &&
           actionBindsActor(action) &&
-          Number(entity.inventory_quantities?.[action.cost.item]) >= 1,
+          carriedCount(entity, action.cost.item) >= 1,
       )
       .map((/** @type {JsonRecord} */ action) => {
         const uses = entity[`${action.cost.item}_uses`];
@@ -1334,12 +1335,10 @@
       const options = policy.weapons
         .filter(
           (/** @type {JsonRecord} */ item) =>
-            inventory.includes(item.id) &&
-            (entity.inventory_quantities?.[item.id] ?? 1) > 0 &&
-            item.sets?.includes(set.id),
+            inventory.includes(item.id) && carriedCount(entity, item.id) > 0 && item.sets?.includes(set.id),
         )
         .flatMap((/** @type {JsonRecord} */ item) => {
-          const quantity = entity.inventory_quantities?.[item.id] ?? 1;
+          const quantity = carriedCount(entity, item.id);
           const ledger = entity.inventory_weapon_copies?.[item.id];
           const copies = ledger
             ? Array.from(
@@ -1459,8 +1458,6 @@
     }
     return selection;
   }
-  // The short codes a stack of coins is recorded under.
-  const COIN_ID = /^(cp|sp|ep|gp|pp)$/;
   // Custom items and older package versions fall back to the readable item id.
   /** @param {string} id @param {Record<string, unknown> | undefined} names */
   function inventoryItemLabel(id, names) {
@@ -1469,8 +1466,7 @@
     return /^[a-z][a-z0-9]*$/.test(label) ? label[0].toUpperCase() + label.slice(1) : label;
   }
   // What a carried item is doing, as data attributes a panel look can draw: held in the active weapon set's hands or
-  // worn, one of the equipment policy's weapons, or a counted stack (an id made of a count and a short unit code, such
-  // as a purse of coins). Presentation only; the chip's text is unchanged.
+  // worn, or one of the equipment policy's weapons. Presentation only; the chip's text is unchanged.
   /** @param {JsonRecord} item @param {JsonRecord} entity @param {JsonRecord} surface */
   function inventoryItemMarks(item, entity, surface) {
     const id = typeof item === 'string' ? item : item?.item_id || item?.id || '';
@@ -1484,11 +1480,7 @@
     const weapon = surface?.data?.equipment?.weapons?.some?.(
       (/** @type {JsonRecord} */ candidate) => candidate.id === id,
     );
-    return (
-      (held ? ` data-inventory-held="${held}"` : '') +
-      (weapon ? ' data-inventory-kind="weapon"' : '') +
-      (/^\d+_[a-z]{1,3}$/.test(id) ? ' data-inventory-counted=""' : '')
-    );
+    return (held ? ` data-inventory-held="${held}"` : '') + (weapon ? ' data-inventory-kind="weapon"' : '');
   }
   /** @param {JsonRecord} data @param {JsonRecord} surface */
   function renderInventoryPanel(data, surface) {
@@ -1581,12 +1573,13 @@
               const id = typeof item === 'string' ? item : item?.item_id || item?.id || 'Item';
               const stacked = typeof item === 'string' ? entity?.inventory_quantities?.[item] : item?.quantity;
               const quantity = Number.isFinite(stacked) ? stacked : null;
-              // Coins read as their amount ("27 gp"), as a counted stack ("18_gp") already does.
-              const coins = quantity !== null && COIN_ID.test(id);
-              const label = coins ? `${quantity} ${id}` : item?.name || inventoryItemLabel(id, data?.item_names);
-              const count = !coins && quantity !== null && quantity > 1 ? ` × ${quantity}` : '';
+              const name = String(item?.name || inventoryItemLabel(id, data?.item_names));
+              // A declared name with a place for the count reads as an amount, as a purse of coins does.
+              const amount = name.includes('{count}');
+              const label = name.replace('{count}', String(quantity ?? 1));
+              const count = !amount && quantity !== null && quantity > 1 ? ` × ${quantity}` : '';
               return (
-                `<span class="panel-inventory-item"${inventoryItemMarks(item, entity, surface)}${coins ? ' data-inventory-counted=""' : ''}>` +
+                `<span class="panel-inventory-item"${inventoryItemMarks(item, entity, surface)}${amount ? ' data-inventory-counted=""' : ''}>` +
                 `${escapeHtml(label)}${count}</span>`
               );
             })

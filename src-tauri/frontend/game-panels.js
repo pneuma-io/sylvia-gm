@@ -1287,8 +1287,7 @@
     const uses = cost.resource ? entity.resources?.[cost.resource] : null;
     if (Number.isFinite(uses) && uses <= 0) return 'No uses left.';
     if (cost.item && actorId) {
-      const carried = entity.inventory_quantities?.[cost.item];
-      if (!(Number.isFinite(carried) && carried >= 1))
+      if (!(carriedCount(entity, cost.item) >= 1))
         return `No ${action.label || panelIdentifierLabel(cost.item)} carried.`;
       if (entity[`${cost.item}_uses`] === 0) return 'No uses left.';
     }
@@ -2156,6 +2155,13 @@
             : '') +
           `<div class="map-spell-row">${spellChoices.map((card) => spellCardMarkup({ ...card, sharedReason })).join('')}</div></div>`
       : '';
+  }
+  // How many of an item a character carries: its recorded count, or one for an item in the pack without a count.
+  /** @param {JsonRecord} entity @param {string} item @returns {number} */
+  function carriedCount(entity, item) {
+    const recorded = entity.inventory_quantities?.[item];
+    if (Number.isFinite(recorded)) return recorded;
+    return Array.isArray(entity.inventory) && entity.inventory.includes(item) ? 1 : 0;
   }
   // The projected record for a map body's actor (party/character surfaces), or {}.
   /** @param {string} actorId */
@@ -3608,6 +3614,7 @@
     actorInitials,
     actorTokenMarkup,
     askInApp,
+    carriedCount,
     characterInspection,
     characterPickerMarkup,
     conditionPanelMarkup,
