@@ -338,10 +338,10 @@ fn unpicked(
     });
     let copied_later: Vec<String> = copied_later.map(|(input, _)| input).collect();
     open.extend(copied_later);
-    let parameters = direct_actions::with_copied_inputs(&tool, parameters);
     let actor_parameter =
         tool.player_controls.actor_parameter.clone().or_else(|| control.character_input().map(str::to_owned));
-    let control = ResolvedControl { tool, parameters, label: control.label.clone(), actor_parameter };
+    let mut control = ResolvedControl { tool, parameters, label: control.label.clone(), actor_parameter };
+    direct_actions::fill_copied_inputs(&mut control);
     Ok(Unpicked { control, callable, open })
 }
 

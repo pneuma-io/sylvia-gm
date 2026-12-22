@@ -45466,7 +45466,7 @@ tools:
       error: Calculated jumping and Acrobatic Movement require a saved character; other creatures need their
         own stat-block movement rule.
     - condition: (movement_kind != 'long_jump' and movement_kind != 'high_jump') or running_start == false
-        or actor_state.movement_spent >= 10
+        or (actor_state.movement_spent != null and actor_state.movement_spent >= 10)
       error: Record the actual 10-foot run-up before a running jump.
     - condition: (actor_state.timed_control_speed_zero != true or actor_state.spell_freedom_of_movement
         == true)
@@ -52682,6 +52682,14 @@ tools:
       - set:
           field: actor_state.movement_remaining
           value: max(0, _movement_speed * (1 + _movement_dashes) - _movement_spent)
+      - set:
+          field: actor_state.movement_spent
+          value: 0
+        condition: actor_state.movement_spent == null
+      - set:
+          field: actor_state.dashes_taken
+          value: 0
+        condition: actor_state.dashes_taken == null
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_f791c68f01bb49c8
@@ -61487,7 +61495,7 @@ tools:
       error: Calculated jumping and Acrobatic Movement require a saved character; other creatures need
         their own stat-block movement rule.
     - condition: (movement_kind != 'long_jump' and movement_kind != 'high_jump') or running_start == false
-        or actor_state.movement_spent >= 10
+        or (actor_state.movement_spent != null and actor_state.movement_spent >= 10)
       error: Record the actual 10-foot run-up before a running jump.
     - condition: (actor_state.timed_control_speed_zero != true or actor_state.spell_freedom_of_movement
         == true)
@@ -61509,6 +61517,10 @@ tools:
     - condition: actor_state.meld_stone_source_id == null
       error: Leave the actual merged stone before ordinary movement.
     effects:
+    - call: refresh_srd_movement_budget
+      params:
+        actor_state: '{_actor_state_id}'
+      condition: actor_state.movement_remaining == null
     - call: qualify_srd_coordinate_departure_budget
       params:
         actor: '{_actor_id}'
@@ -124342,6 +124354,10 @@ tools:
     description: Spend five feet of movement to escape a saved nonmagical restraint or Grapple under Freedom
       of Movement.
     effects:
+    - call: refresh_srd_movement_budget
+      params:
+        actor_state: '{_actor_state_id}'
+      condition: actor_state.movement_remaining == null
     - require:
         condition: combat.turn_active == true and combat.active_actor == _actor_state_id
         error: Only the active creature can spend its movement.
@@ -130354,6 +130370,10 @@ tools:
   move_srd_scene_creature:
     description: Combat only. Follow a legal creature-space route and consume its actual movement cost.
     effects:
+    - call: refresh_srd_movement_budget
+      params:
+        actor_state: '{_actor_state_id}'
+      condition: actor_state.movement_remaining == null
     - call: qualify_srd_creature_space_route
       params:
         actor_state: '{_actor_state_id}'
@@ -265060,7 +265080,7 @@ tools:
       error: Calculated jumping and Acrobatic Movement require a saved character; other creatures need
         their own stat-block movement rule.
     - condition: (movement_kind != 'long_jump' and movement_kind != 'high_jump') or running_start == false
-        or actor_state.movement_spent >= 10
+        or (actor_state.movement_spent != null and actor_state.movement_spent >= 10)
       error: Record the actual 10-foot run-up before a running jump.
     - condition: (actor_state.timed_control_speed_zero != true or actor_state.spell_freedom_of_movement
         == true)
@@ -347643,6 +347663,14 @@ tools:
       - set:
           field: actor_state.movement_remaining
           value: max(0, _movement_speed * (1 + _movement_dashes) - _movement_spent)
+      - set:
+          field: actor_state.movement_spent
+          value: 0
+        condition: actor_state.movement_spent == null
+      - set:
+          field: actor_state.dashes_taken
+          value: 0
+        condition: actor_state.dashes_taken == null
     metadata:
       category: internal
       visible_to_player: false
@@ -384713,7 +384741,7 @@ tools:
       error: Calculated jumping and Acrobatic Movement require a saved character; other creatures need their
         own stat-block movement rule.
     - condition: (movement_kind != 'long_jump' and movement_kind != 'high_jump') or running_start == false
-        or actor_state.movement_spent >= 10
+        or (actor_state.movement_spent != null and actor_state.movement_spent >= 10)
       error: Record the actual 10-foot run-up before a running jump.
     - condition: (actor_state.timed_control_speed_zero != true or actor_state.spell_freedom_of_movement
         == true)
