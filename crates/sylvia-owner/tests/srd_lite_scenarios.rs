@@ -9053,7 +9053,8 @@ fn the_guard_rose() -> Vec<J> {
 }
 
 /// A Humanoid killed by Finger of Death rises at the start of the caster's next turn, takes the
-/// turn after hers, and can attack. Bram stands in its way, so it rises beside him.
+/// turn after hers, and can attack. Bram stands in its way, so it rises beside him. The wolf dodges,
+/// so the attack rolls twice and keeps the lower.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn finger_of_deaths_victim_rises_and_attacks() {
@@ -9061,7 +9062,7 @@ fn finger_of_deaths_victim_rises_and_attacks() {
     let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
     let mut rolls = rolled(20, &[18, 10, 2]);
     rolls.extend(a_killing_finger());
-    rolls.extend(rolled(20, &[12]));
+    rolls.extend(rolled(20, &[12, 14]));
     rolls.extend(rolled(8, &[5]));
     let slam = json!({"target": "wolf-1", "attack_name": "Slam", "attack_modifier": 3,
                       "damage_expression": "d8", "damage_modifier": 1, "damage_type": "bludgeoning"});
