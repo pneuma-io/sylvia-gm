@@ -227,6 +227,28 @@ params, binding or choice fills, a malformed choice, a missing `reason`, and a c
 input of the wrong kind, each with its file, line and what to change. A package without
 these declarations still installs and plays as before, with the findings listed.
 
+## What a carried item is called
+
+A panel with `renderer: inventory` names the items a character carries from the `item_names`
+field of its data: each item's id and the name a player reads. An item without a name there is
+shown by its id, written as words. The panel shows how many are carried after the name, when
+that is more than one ("Javelin × 8").
+
+A name may say where the number goes with `{count}`. Then the panel puts the number there, also
+when it is one, shows none after the name, and marks the item as an amount: coins and other
+things a player reads as a sum. An item the character's record gives no number for counts as one.
+
+```json
+{"kind": "object", "fields": {
+  "characters": {"kind": "participants", "kinds": ["sailor"]},
+  "item_names": {"kind": "literal", "value": {
+    "rope": "Hemp Rope", "bead": "{count} glass beads"}}}}
+```
+
+`{count}` is the only placeholder a name has, and it is written once. The ruleset check reports
+a name with any other, or with `{count}` twice, with its line: the panel would show it to the
+player as written.
+
 ## What a tool costs: resources and spends
 
 A runtime's `resources` names each counted resource a tool can spend. A resource is a field
