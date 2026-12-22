@@ -43334,7 +43334,6 @@ state_kinds:
       find_path_instance_id: {}
       find_path_locations: {}
       finger_death_rise_id: {}
-      finger_verbal_order: {}
       flurry_attacks_remaining: {type: integer}
       flying_aloft: {type: boolean}
       flying_speed: {type: [integer, 'null']}
@@ -69320,10 +69319,6 @@ tools:
       - call: qualify_srd_finger_death_zombie_body
         params:
           actor_state: '{_actor_id}'
-      - require:
-          condition: actor.finger_verbal_order != null and actor.finger_verbal_order.action == 'attack'
-            and actor.finger_verbal_order.caster == actor.created_caster_state_id
-          error: This controlled Zombie needs its actual saved verbal attack order.
       - require:
           condition: attack_name == 'Slam' and attack_mode == 'melee' and attack_modifier == 3 and damage_expression
             == 'd8' and damage_modifier == 1 and damage_type == 'bludgeoning' and normal_range == 5 and
@@ -109883,10 +109878,6 @@ tools:
       - call: qualify_srd_finger_death_zombie_body
         params:
           actor_state: '{_actor_id}'
-      - require:
-          condition: actor.finger_verbal_order != null and actor.finger_verbal_order.action == 'attack'
-            and actor.finger_verbal_order.caster == actor.created_caster_state_id
-          error: This controlled Zombie needs its actual saved verbal attack order.
       - require:
           condition: attack_name == 'Slam' and attack_mode == 'melee' and attack_modifier == 3 and damage_expression
             == 'd8' and damage_modifier == 1 and damage_type == 'bludgeoning' and normal_range == 5 and
@@ -289694,9 +289685,6 @@ tools:
     - set:
         field: actor_state.finger_death_rise_id
         value: rise_id
-    - set:
-        field: actor_state.finger_verbal_order
-        value: null
     - set:
         field: actor_state.summon_active
         value: false
