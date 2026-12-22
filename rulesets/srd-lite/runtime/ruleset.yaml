@@ -42965,7 +42965,6 @@ state_kinds:
           body_source_id: {}
           death_tick: {}
           spell: {type: string}
-      body_interred: {}
       body_mouth_present: {}
       body_part_ids:
         type: array
@@ -188611,11 +188610,6 @@ tools:
                 _hallow_body_inside: _hallow_body_inside
             - condition: _hallow_body_inside == true
               on_true:
-              - set:
-                  field: _hallow_peaceful_rest
-                  value: true
-                condition: _hallow_source.extra == 'peaceful_rest' and target_state.is_alive == false
-                  and target_state.body_interred == true
               - condition: target_state.creature_type in _hallow_source.effect_types
                 on_true:
                 - set:
@@ -228982,11 +228976,6 @@ tools:
       - call: resolve_srd_hallow_benefits
         params:
           target_state: '{_corpse_state_id}'
-        export_context:
-          _hallow_peaceful_rest: _hallow_peaceful_rest
-      - require:
-          condition: _hallow_peaceful_rest != true
-          error: This actually interred body is protected by Hallow's Peaceful Rest.
     - require:
         condition: corpse_state.is_alive == false and corpse_state.death_tick != null and corpse_state.body_available
           == true and corpse_state.body_animated_actor_id == null
@@ -346476,11 +346465,6 @@ tools:
                 _hallow_body_inside: _hallow_body_inside
             - condition: _hallow_body_inside == true
               on_true:
-              - set:
-                  field: _hallow_peaceful_rest
-                  value: true
-                condition: _hallow_source.extra == 'peaceful_rest' and target_state.is_alive == false
-                  and target_state.body_interred == true
               - condition: target_state.creature_type in _hallow_source.effect_types
                 on_true:
                 - set:
@@ -376555,9 +376539,6 @@ tools:
     - set:
         field: _hallow_vulnerabilities
         value: []
-    - set:
-        field: _hallow_peaceful_rest
-        value: false
     - set:
         field: _hallow_tongues_source_ids
         value: []
