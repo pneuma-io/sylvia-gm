@@ -14,7 +14,7 @@ use sylvia_domain::error::{named_inputs, RulesetDiagnostic};
 use sylvia_domain::package_archive::AdmittedPackageArchive;
 use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::ruleset::authoring_shape::runtime_effect_field_errors;
-use sylvia_engine::ruleset::expression_names::{exports, unknown_names};
+use sylvia_engine::ruleset::expression_names::{exports, missing_inputs, unknown_names};
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
 use sylvia_engine::ruleset::state_draft::Access;
 use sylvia_engine::ruleset::state_kinds::Declarations;
@@ -114,6 +114,7 @@ impl Package<'_> {
         found.extend(runtime_unparsed_expression_diagnostics(id, bytes));
         found.extend(resolved.as_ref().map(|resolved| names(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| export_names(id, resolved)).unwrap_or_default());
+        found.extend(resolved.as_ref().map(|resolved| call_inputs(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| character_building(id, resolved)).unwrap_or_default());
         found.extend(guarantees_missing(id, &raw));
         found.extend(package_problems_at(id, &self.manifest.tools, bytes).into_iter().map(|problem| {
@@ -242,6 +243,23 @@ fn export_names(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
                 Some(unknown.path),
                 unknown.message,
                 "Set the name in the called tool, before any step that may skip it, or correct or remove it here.",
+            )
+        })
+        .collect()
+}
+
+/// Inputs a call leaves out that the tool it calls requires.
+fn call_inputs(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
+    missing_inputs(resolved)
+        .into_iter()
+        .map(|missing| {
+            finding(
+                missing.code,
+                id,
+                PACKAGE_RUNTIME_PATH,
+                Some(missing.path),
+                missing.message,
+                "Pass the input here, or give it a default or make it optional in the called tool.",
             )
         })
         .collect()

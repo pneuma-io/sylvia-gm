@@ -71,6 +71,10 @@ pub const RULES: &[Rule] = &[
         code: "runtime_export_name_unknown",
         requires: "every name a call asks for (export_context) is one the called tool can set",
     },
+    Rule {
+        code: "runtime_call_input_missing",
+        requires: "a call passes every input the called tool requires, unless that input has a default or comes from state",
+    },
     Rule { code: "action_guarantees_missing", requires: "the runtime declares its action guarantees" },
     Rule { code: "character_building_shape", requires: "each part of character_building is a mapping" },
     Rule { code: "character_building_unknown_key", requires: "character_building uses only the fields its format defines" },

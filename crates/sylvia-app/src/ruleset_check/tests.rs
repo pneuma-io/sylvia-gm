@@ -209,6 +209,21 @@ fn a_name_a_call_asks_for_that_its_tool_never_sets_is_found() {
     assert!(finding.line.is_some(), "{finding:?}");
 }
 
+/// The coin flip asks another tool to count, without saying what.
+#[test]
+fn a_required_input_a_call_leaves_out_is_found() {
+    let edit = |text: &str| {
+        let tool = "tools:\n  count_flips:\n    parameters:\n    - name: flips\n      type: integer\n    \
+                    effects: []\n";
+        let call = "    - call: count_flips\n";
+        runtime_edit("tools:\n", tool)(&runtime_edit(FLIP, &format!("{FLIP}{call}"))(text))
+    };
+    let finding = only(&findings_with(edit, |_| {}), "runtime_call_input_missing");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.flip_coin.effects[1]"));
+    assert!(finding.message.contains("leaves out 'flips', which 'count_flips' requires"), "{finding:?}");
+    assert!(finding.line.is_some(), "{finding:?}");
+}
+
 #[test]
 fn a_runtime_admission_refuses_is_found_with_admissions_message() {
     let edit =

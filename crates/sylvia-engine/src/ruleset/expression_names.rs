@@ -103,52 +103,103 @@ pub struct Exports {
 /// Every name an `export_context` asks for that the called tool has no parameter, passed input,
 /// variable or engine value for. A name the tool writes on some path counts as one it has.
 pub fn exports(ruleset: &Data) -> Exports {
-    let Some(Data::Dict(tools)) = ruleset.get_str("tools") else { return Exports::default() };
+    let mut written = BTreeMap::new();
+    let mut exports = Exports::default();
+    each_call(ruleset, &mut |call| {
+        let Some(Data::Dict(asked)) = call.effect.get_str("export_context") else { return };
+        let mut scope = declared(call.definition);
+        scope.extend(call.passed.iter().map(|(key, _)| to_str(key)));
+        scope.extend(writes(call.callee, call.tools, &mut written, &mut BTreeSet::new()));
+        let any_private = scope.contains(ANY_PRIVATE);
+        let mut undecided = false;
+        for (variable, source) in asked {
+            let Data::Str(source) = source else { continue };
+            if scope.contains(source) || engine_gives(source) {
+                continue;
+            }
+            if any_private && source.starts_with('_') {
+                undecided = true;
+                continue;
+            }
+            exports.unknown.push(UnknownName {
+                code: EXPORT_NAME_UNKNOWN,
+                path: format!("{}.export_context.{}", call.path, to_str(variable)),
+                name: source.clone(),
+                message: format!(
+                    "the call asks '{}' for '{source}', which that tool never sets, so the call is refused \
+                     every time it runs",
+                    call.callee
+                ),
+            });
+        }
+        exports.undecided += usize::from(undecided);
+    });
+    exports
+}
+
+/// The rule for an input a call leaves out.
+pub const CALL_INPUT_MISSING: &str = "runtime_call_input_missing";
+
+/// Every input a call leaves out that the called tool requires, in tool order. An input with a
+/// default, or one the tool reads from the campaign's state, is filled in and may be left out.
+pub fn missing_inputs(ruleset: &Data) -> Vec<UnknownName> {
+    let mut missing = Vec::new();
+    each_call(ruleset, &mut |call| {
+        let Some(Data::List(parameters)) = call.definition.get_str("parameters") else { return };
+        for parameter in parameters {
+            let Some(Data::Str(name)) = parameter.get_str("name") else { continue };
+            let given = |key: &str| !matches!(parameter.get_str(key), None | Some(Data::None));
+            let optional = matches!(parameter.get_str("required"), Some(Data::Bool(false)));
+            let passed = call.passed.iter().any(|(key, _)| to_str(key) == *name);
+            if passed || optional || given("default") || given("from_state") {
+                continue;
+            }
+            missing.push(UnknownName {
+                code: CALL_INPUT_MISSING,
+                path: call.path.to_owned(),
+                name: name.clone(),
+                message: format!(
+                    "the call leaves out '{name}', which '{}' requires, so the call is refused every time \
+                     it runs",
+                    call.callee
+                ),
+            });
+        }
+    });
+    missing
+}
+
+/// One `call` step of a tool, to a tool that exists. A call to one that doesn't is another rule's.
+struct Call<'a> {
+    effect: &'a Data,
+    /// The step's runtime path.
+    path: &'a str,
+    callee: &'a str,
+    definition: &'a Data,
+    /// The inputs the step passes.
+    passed: &'a [(Data, Data)],
+    tools: &'a BTreeMap<&'a str, &'a Data>,
+}
+
+fn each_call(ruleset: &Data, visit: &mut dyn FnMut(&Call<'_>)) {
+    let Some(Data::Dict(tools)) = ruleset.get_str("tools") else { return };
     let tools: Vec<(String, &Data)> = tools
         .iter()
         .filter(|(_, tool)| matches!(tool, Data::Dict(_)))
         .map(|(name, tool)| (to_str(name), tool))
         .collect();
     let by_name: BTreeMap<&str, &Data> = tools.iter().map(|(name, tool)| (name.as_str(), *tool)).collect();
-    let mut written = BTreeMap::new();
-    let mut exports = Exports::default();
     for (name, tool) in &tools {
-        each_effect_at(tool.get_str("effects"), &format!("$.tools.{name}.effects"), &mut |effect, at| {
-            let Some(Data::Dict(asked)) = effect.get_str("export_context") else { return };
+        each_effect_at(tool.get_str("effects"), &format!("$.tools.{name}.effects"), &mut |effect, path| {
             let Some((callee, params)) = call_of(effect) else { return };
-            // A call to a tool that doesn't exist is another rule's.
             let Some(definition) = by_name.get(callee.as_str()) else { return };
-            let mut scope = declared(definition);
-            if let Some(Data::Dict(params)) = params {
-                scope.extend(params.iter().map(|(key, _)| to_str(key)));
-            }
-            scope.extend(writes(&callee, &by_name, &mut written, &mut BTreeSet::new()));
-            let any_private = scope.contains(ANY_PRIVATE);
-            let mut undecided = false;
-            for (variable, source) in asked {
-                let Data::Str(source) = source else { continue };
-                if scope.contains(source) || engine_gives(source) {
-                    continue;
-                }
-                if any_private && source.starts_with('_') {
-                    undecided = true;
-                    continue;
-                }
-                let variable = to_str(variable);
-                exports.unknown.push(UnknownName {
-                    code: EXPORT_NAME_UNKNOWN,
-                    path: format!("{at}.export_context.{variable}"),
-                    name: source.clone(),
-                    message: format!(
-                        "the call asks '{callee}' for '{source}', which that tool never sets, so the call is \
-                         refused every time it runs"
-                    ),
-                });
-            }
-            exports.undecided += usize::from(undecided);
+            let passed: &[(Data, Data)] = match params {
+                Some(Data::Dict(params)) => params,
+                _ => &[],
+            };
+            visit(&Call { effect, path, callee: &callee, definition, passed, tools: &by_name });
         });
     }
-    exports
 }
 
 /// A tool that has every private name in scope, and what that leaves unchecked.
@@ -874,6 +925,54 @@ mod tests {
             found.unknown.iter().map(|unknown| (unknown.path.as_str(), unknown.name.as_str())).collect();
         assert_eq!(unknown, [("$.tools.ask.effects[0].on_true[0].export_context._gone", "_missing")]);
         assert_eq!(found.undecided, 1);
+    }
+
+    /// `look` requires `where` and `depth`; `how` has a default, `why` is optional and `policy` is read
+    /// from the campaign's state.
+    #[test]
+    fn an_input_a_call_leaves_out_is_found_unless_something_fills_it_in() {
+        let found = missing_inputs(&ruleset(
+            "tools:
+  ask:
+    parameters: []
+    effects:
+    - condition: 'true'
+      on_true:
+      - call: look
+        params:
+          where: here
+    - call: look
+      params:
+        where: here
+        depth: 3
+    - call:
+        name: look
+    - call: nowhere
+  look:
+    parameters:
+    - name: where
+    - name: depth
+      type: integer
+    - name: how
+      default: closely
+    - name: why
+      required: false
+    - name: policy
+      type: object
+      from_state: state.policy
+    effects: []
+",
+        ));
+        let missing: Vec<(&str, &str)> =
+            found.iter().map(|missing| (missing.path.as_str(), missing.name.as_str())).collect();
+        assert_eq!(
+            missing,
+            [
+                ("$.tools.ask.effects[0].on_true[0]", "depth"),
+                ("$.tools.ask.effects[2]", "where"),
+                ("$.tools.ask.effects[2]", "depth"),
+            ]
+        );
     }
 
     #[test]
