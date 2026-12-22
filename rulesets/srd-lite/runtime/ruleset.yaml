@@ -12675,24 +12675,65 @@ definitions:
       from_level: 1
       ability: ''
       subclass: ''
+  srd_species_ids:
+    dragonborn: dragonborn
+    Dragonborn: dragonborn
+    dwarf: dwarf
+    Dwarf: dwarf
+    elf: elf
+    Elf: elf
+    gnome: gnome
+    Gnome: gnome
+    goliath: goliath
+    Goliath: goliath
+    halfling: halfling
+    Halfling: halfling
+    human: human
+    Human: human
+    orc: orc
+    Orc: orc
+    tiefling: tiefling
+    Tiefling: tiefling
+    Drow: elf
+    High Elf: elf
+    Wood Elf: elf
+    Forest Gnome: gnome
+    Rock Gnome: gnome
+  srd_no_species_traits:
+    resistance: ''
+    condition_saves: []
+    save_abilities: []
+    trance: false
+    luck: false
+    nimble: false
+    resourceful: false
   srd_reincarnate_native_traits:
     dragonborn:
       resistance: ''
       condition_saves: []
       save_abilities: []
       trance: false
+      luck: false
+      nimble: false
+      resourceful: false
     dwarf:
       resistance: poison
       condition_saves:
       - poisoned
       save_abilities: []
       trance: false
+      luck: false
+      nimble: false
+      resourceful: false
     elf:
       resistance: ''
       condition_saves:
       - charmed
       save_abilities: []
       trance: true
+      luck: false
+      nimble: false
+      resourceful: false
     gnome:
       resistance: ''
       condition_saves: []
@@ -12701,32 +12742,50 @@ definitions:
       - wisdom
       - charisma
       trance: false
+      luck: false
+      nimble: false
+      resourceful: false
     goliath:
       resistance: ''
       condition_saves: []
       save_abilities: []
       trance: false
+      luck: false
+      nimble: false
+      resourceful: false
     halfling:
       resistance: ''
       condition_saves:
       - frightened
       save_abilities: []
       trance: false
+      luck: true
+      nimble: true
+      resourceful: false
     human:
       resistance: ''
       condition_saves: []
       save_abilities: []
       trance: false
+      luck: false
+      nimble: false
+      resourceful: true
     orc:
       resistance: ''
       condition_saves: []
       save_abilities: []
       trance: false
+      luck: false
+      nimble: false
+      resourceful: false
     tiefling:
       resistance: ''
       condition_saves: []
       save_abilities: []
       trance: false
+      luck: false
+      nimble: false
+      resourceful: false
   srd_reincarnate_draconic_ancestry:
     black: acid
     blue: lightning
@@ -43453,13 +43512,6 @@ state_kinds:
       help_source: {}
       helped_ally_state_id: {}
       heroic_inspiration: {type: boolean}
-      heroic_inspiration_grant:
-        type: object
-        properties:
-          kind: {type: string}
-          owner: {}
-          source_actor: {}
-          source_sha256: {type: string}
       hidden: {type: boolean}
       hidden_check_total: {}
       hit_dice: {}
@@ -44114,12 +44166,6 @@ state_kinds:
             spell: {}
       recovery_ability_sources: {}
       recovery_max_hp_reduction: {type: integer}
-      reincarnate_native_traits:
-        type: object
-        properties:
-          owner: {}
-          source_sha256: {}
-          species: {}
       reincarnation:
         type: object
         properties:
@@ -44255,7 +44301,6 @@ state_kinds:
       soul_willing: {}
       source: {}
       source_stat_block_sha256: {type: string}
-      species: {}
       speed: {type: [integer, 'null']}
       spell_armor_class_floor: {}
       spell_beacon_of_hope: {}
@@ -45893,6 +45938,11 @@ tools:
     - set:
         field: _space_route_blocked
         value: false
+    - call: read_srd_species_traits
+      params:
+        target_state: '{_actor_state_id}'
+      export_context:
+        _species_traits: _species_traits
     - set:
         field: _space_scene_entities
         value: lasting_state.spatial_scene.entities
@@ -45915,6 +45965,7 @@ tools:
             on_true:
             - call: query_srd_creature_space_pair
               params:
+                nimble: '{_species_traits.nimble}'
                 actor_state: '{_actor_state_id}'
                 other_state: '{_space_body.metadata.participant_ref}'
                 destination: '{destination}'
@@ -45982,6 +46033,8 @@ tools:
   query_srd_creature_space_pair:
     description: Query one actual creature pair; attitude alone does not establish an ally.
     parameters:
+    - name: nimble
+      type: boolean
     - name: actor_state
       kind: creature
       type: string
@@ -46078,9 +46131,8 @@ tools:
           in other_state.conditions'
     - set:
         field: _space_allowed
-        value: _space_ally or _space_incapacitated or other_state.size_rank == 0 or abs(actor_state.size_rank
-          - other_state.size_rank) >= 2 or (actor_state.species == 'halfling' and other_state.size_rank
-          > actor_state.size_rank)
+        value: _space_ally or _space_incapacitated or other_state.size_rank == 0 or abs(actor_state.size_rank -
+          other_state.size_rank) >= 2 or (nimble == true and other_state.size_rank > actor_state.size_rank)
     - set:
         field: _space_difficult
         value: _space_ally != true and other_state.size_rank != 0
@@ -53005,16 +53057,17 @@ tools:
     effects:
     - condition: activity == 'trance'
       on_true:
-      - call: qualify_srd_reincarnate_native_body
+      - call: read_srd_species_traits
         params:
           target_state: '{_target_state_id}'
         export_context:
-          _reincarnate_traits: _reincarnate_traits
+          _species_traits: _species_traits
       - require:
-          condition: _reincarnate_traits.trance == true and target_state.rest_kind == 'long' and not ('unconscious'
-            in target_state.conditions or 'incapacitated' in target_state.conditions or 'paralyzed' in
-            target_state.conditions or 'stunned' in target_state.conditions or 'petrified' in target_state.conditions)
-          error: Only this actual new Elf body can consciously Trance for a Long Rest.
+          condition: _species_traits.trance == true and target_state.rest_kind == 'long' and not ('unconscious'
+            in target_state.conditions or 'incapacitated' in target_state.conditions or 'paralyzed' in target_state.conditions
+            or 'stunned' in target_state.conditions or 'petrified' in target_state.conditions)
+          error: Trance is an elf's way to take a Long Rest, conscious and in their own form. Choose sleep or light
+            activity.
     - set:
         field: target_state.spell_preparation_open
         value: false
@@ -53243,40 +53296,40 @@ tools:
         field: _rest_total_ticks
         value: target_state.rest_sleep_ticks + target_state.rest_light_ticks
     - set:
-        field: _reincarnate_trance_rest
+        field: _trance_rest
         value: false
+    - call: read_srd_species_traits
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _species_traits: _species_traits
     - condition: target_state.rest_kind == 'long' and target_state.rest_trance_ticks != null and target_state.rest_trance_ticks
         > 0
       on_true:
-      - call: qualify_srd_reincarnate_native_body
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _reincarnate_traits: _reincarnate_traits
       - require:
-          condition: _reincarnate_traits.trance == true and target_state.rest_trance_ticks + 0.000000001
-            >= 4800 + target_state.rest_interruptions * 1200
+          condition: _species_traits.trance == true and target_state.rest_trance_ticks + 0.000000001 >= 4800 + target_state.rest_interruptions
+            * 1200
           error: Complete four real hours of Trance, plus actual rest interruptions.
       - set:
           field: _rest_total_ticks
           value: _rest_total_ticks + target_state.rest_trance_ticks
       - set:
-          field: _reincarnate_trance_rest
+          field: _trance_rest
           value: true
     - require:
         condition: target_state.rest_kind != 'short' or _rest_total_ticks + 0.000000001 >= 1200
         error: A Short Rest requires at least one uninterrupted hour.
     - require:
-        condition: target_state.rest_kind != 'long' or _rest_total_ticks + 0.000000001 >= 9600 or _reincarnate_trance_rest
-          == true
+        condition: target_state.rest_kind != 'long' or _rest_total_ticks + 0.000000001 >= 9600 or _trance_rest ==
+          true
         error: A Long Rest requires at least eight hours of rest.
     - require:
         condition: target_state.rest_kind != 'long' or _rest_total_ticks + 0.000000001 >= 9600 + target_state.rest_interruptions
-          * 1200 or _reincarnate_trance_rest == true
+          * 1200 or _trance_rest == true
         error: A resumed Long Rest requires one additional hour of rest per interruption.
     - require:
-        condition: target_state.rest_kind != 'long' or target_state.rest_sleep_ticks + 0.000000001 >=
-          7200 or _reincarnate_trance_rest == true
+        condition: target_state.rest_kind != 'long' or target_state.rest_sleep_ticks + 0.000000001 >= 7200 or _trance_rest
+          == true
         error: A Long Rest requires at least six hours asleep.
     - require:
         condition: target_state.rest_kind != 'long' or target_state.rest_light_ticks <= 2400.000000001
@@ -53499,11 +53552,15 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: grant_srd_resourceful_inspiration
-      params:
-        target_state: '{_target_state_id}'
-      condition: target_state.rest_kind == 'long' and target_state.reincarnate_native_traits != null and
-        target_state.species == 'human'
+    - condition: target_state.rest_kind == 'long' and _species_traits.resourceful == true and target_state.heroic_inspiration
+        != true
+      on_true:
+      - set:
+          field: target_state.heroic_inspiration
+          value: true
+      - set:
+          field: _rest_heroic_inspiration
+          value: '''Gained'''
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
     - call: drain_srd_contingency_releases
@@ -53555,6 +53612,10 @@ tools:
         - label: Exhaustion
           value:
             path: context._rest_exhaustion_kept
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._rest_heroic_inspiration
           optional: true
         details_label: Resources recovered
         details:
@@ -55367,17 +55428,17 @@ tools:
       - set:
           field: _effective_advantage
           value: true
-    - condition: actor_state.reincarnate_native_traits != null and kind == 'saving_throw'
+    - condition: actor_state != null and kind == 'saving_throw'
       on_true:
-      - call: qualify_srd_reincarnate_native_body
+      - call: read_srd_species_traits
         params:
           target_state: '{_actor_state_id}'
         export_context:
-          _reincarnate_traits: _reincarnate_traits
+          _species_traits: _species_traits
       - set:
           field: _effective_advantage
-          value: _effective_advantage == true or ability in _reincarnate_traits.save_abilities or save_avoids_condition
-            in _reincarnate_traits.condition_saves
+          value: _effective_advantage == true or ability in _species_traits.save_abilities or save_avoids_condition
+            in _species_traits.condition_saves
     - condition: actor_state != null and state.has_conjured_fey_fear == true and 'frightened' in actor_state.conditions
         and (kind == 'ability_check' or kind == 'attack_roll')
       on_true:
@@ -55496,36 +55557,16 @@ tools:
           advantage: _effective_advantage == true and _effective_disadvantage == false
           disadvantage: _effective_disadvantage == true and _effective_advantage == false
         store_as: _d20_test
-      - condition: actor_state.heroic_inspiration == true or (actor_state.reincarnate_native_traits !=
-          null and actor_state.species == 'halfling')
-        on_true:
-        - set:
-            field: _native_roll_faces
-            value: []
-        - list_push:
-            list: _native_roll_faces
-            value: _d20_test.results[0]
-        - condition: len(_d20_test.results) == 2
-          on_true:
-          - list_push:
-              list: _native_roll_faces
-              value: _d20_test.results[1]
-        - set:
-            field: _divination_argument_1
-            value: _effective_disadvantage == true and _effective_advantage == false
-        - call: resolve_srd_reincarnate_d20_reroll
-          params:
-            actor_state: '{_actor_state_id}'
-            roll_count: '{_d20_test.count}'
-            roll_sides: '{_d20_test.sides}'
-            roll_modifier: '{_d20_test.modifier}'
-            roll_total: '{_d20_test.total}'
-            roll_results: '{_native_roll_faces}'
-            use_lower: '{_divination_argument_1}'
-          export_context:
-            _d20_test: _d20_test
-            _native_d20_original: _native_d20_original
-            _native_d20_reroll: _native_d20_reroll
+      - call: apply_srd_luck
+        params:
+          actor_state: '{_actor_state_id}'
+          roll: '{_d20_test}'
+          advantage: '{_effective_advantage}'
+          disadvantage: '{_effective_disadvantage}'
+        export_context:
+          _d20_test: _lucky_roll
+          _luck_note: _luck_note
+        condition: actor_state != null
       - condition: actor_state != null and actor_state.spell_glibness == true and kind == 'ability_check'
           and ability == 'charisma' and use_glibness == true and _d20_test.total < 15
         on_true:
@@ -55575,6 +55616,39 @@ tools:
       - set:
           field: _combined_modifier
           value: _adjusted_total - _d20_test.total
+      - condition: actor_state.heroic_inspiration == true
+        on_true:
+        - set:
+            field: _heroic_modifier
+            value: _combined_modifier
+        - set:
+            field: _heroic_naturals
+            value: kind == 'attack_roll'
+        - call: offer_srd_heroic_inspiration
+          params:
+            actor_state: '{_actor_state_id}'
+            roll: '{_d20_test}'
+            advantage: '{_effective_advantage}'
+            disadvantage: '{_effective_disadvantage}'
+            total_modifier: '{_heroic_modifier}'
+            target_number: '{target_number}'
+            naturals_decide: '{_heroic_naturals}'
+          export_context:
+            _d20_test: _heroic_roll
+            _heroic_note: _heroic_note
+        - set:
+            field: _d20_test
+            value:
+              count: _d20_test.count
+              sides: _d20_test.sides
+              results: _d20_test.results
+              modifier: _d20_test.modifier
+              total: 15
+          condition: actor_state.spell_glibness == true and kind == 'ability_check' and ability == 'charisma' and
+            use_glibness == true and _d20_test.total < 15
+        - set:
+            field: _adjusted_total
+            value: _d20_test.total + _combined_modifier
       - condition: kind == 'saving_throw' and _disciplined_save_proficient == true and _adjusted_total
           < target_number and actor_state.resources.focus_point >= 1
         on_true:
@@ -55879,6 +55953,14 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+          optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
           optional: true
         - label: Ability modifier
           value:
@@ -56244,6 +56326,14 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Ability modifier
           value:
             path: context._ability_modifier
@@ -56558,6 +56648,14 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+          optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
           optional: true
         - label: Ability modifier
           value:
@@ -56935,6 +57033,15 @@ tools:
         advantage: _actor_modifier_death_advantage == true
         disadvantage: target.resurrection_tax == true
       store_as: _death_save
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_target_id}'
+        roll: '{_death_save}'
+        advantage: '{_actor_modifier_death_advantage}'
+        disadvantage: '{_death_save_disadvantage}'
+      export_context:
+        _death_save: _lucky_roll
+        _luck_note: _luck_note
     - set:
         field: _death_save_modifier
         value: 0
@@ -56977,6 +57084,29 @@ tools:
     - set:
         field: _death_save_adjusted_total
         value: _death_save.total + _death_save_modifier
+    - condition: target.heroic_inspiration == true
+      on_true:
+      - set:
+          field: _heroic_modifier
+          value: _death_save_modifier
+      - set:
+          field: _heroic_naturals
+          value: true
+      - call: offer_srd_heroic_inspiration
+        params:
+          actor_state: '{_target_id}'
+          roll: '{_death_save}'
+          advantage: '{_actor_modifier_death_advantage}'
+          disadvantage: '{_death_save_disadvantage}'
+          total_modifier: '{_heroic_modifier}'
+          target_number: 10
+          naturals_decide: '{_heroic_naturals}'
+        export_context:
+          _death_save: _heroic_roll
+          _heroic_note: _heroic_note
+      - set:
+          field: _death_save_adjusted_total
+          value: _death_save.total + _death_save_modifier
     - condition: _disciplined_save_bonus > 0 and target.resources.focus_point >= 1 and (_death_save.total
         == 1 or (_death_save.total != 20 and _death_save_adjusted_total < 10))
       on_true:
@@ -57236,6 +57366,14 @@ tools:
         - label: D20 results
           value:
             path: context._death_save.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Exhaustion penalty
           value:
             path: context._death_save_exhaustion_penalty
@@ -57445,6 +57583,19 @@ tools:
         disadvantage: disadvantage == true and advantage != true and actor_state.spell_foresight != true
       store_as: _stabilization_check
     - set:
+        field: _stabilization_disadvantage
+        value: disadvantage == true and advantage != true and actor_state.spell_foresight != true
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_actor_state_id}'
+        roll: '{_stabilization_check}'
+        advantage: '{advantage}'
+        disadvantage: '{_stabilization_disadvantage}'
+      export_context:
+        _stabilization_check: _lucky_roll
+        _luck_note: _luck_note
+      condition: actor_state != null
+    - set:
         field: _stabilization_total
         value: _stabilization_check.total + _stabilization_check.modifier
     - set:
@@ -57510,6 +57661,10 @@ tools:
         - label: D20 results
           value:
             path: context._stabilization_check.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
         - label: Medicine modifier
           value:
             path: parameters.medicine_modifier
@@ -58910,6 +59065,14 @@ tools:
         disadvantage: first_surprised == true and not (first_actor.spell_foresight == true or _illumination_first_initiative_advantage
           == true)
       store_as: _initiative_first_roll
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_first_actor_id}'
+        roll: '{_initiative_first_roll}'
+        advantage: '{_illumination_first_initiative_advantage}'
+        disadvantage: '{first_surprised}'
+      export_context:
+        _initiative_first_roll: _lucky_roll
     - call: check_srd_illumination_initiative
       params:
         actor_state: '{_second_actor_id}'
@@ -58923,6 +59086,14 @@ tools:
         disadvantage: second_surprised == true and not (second_actor.spell_foresight == true or _illumination_second_initiative_advantage
           == true)
       store_as: _initiative_second_roll
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_second_actor_id}'
+        roll: '{_initiative_second_roll}'
+        advantage: '{_illumination_second_initiative_advantage}'
+        disadvantage: '{second_surprised}'
+      export_context:
+        _initiative_second_roll: _lucky_roll
     - set:
         field: _initiative_first_total
         value: _initiative_first_roll.total + _initiative_first_roll.modifier
@@ -62184,6 +62355,15 @@ tools:
         modifier: attack_modifier - _exhaustion_penalty
         advantage: _effective_advantage == true and _effective_disadvantage == false
         disadvantage: _effective_disadvantage == true and _effective_advantage == false
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_actor_state_id}'
+        roll: '{_roll_result}'
+        advantage: '{_effective_advantage}'
+        disadvantage: '{_effective_disadvantage}'
+      export_context:
+        _roll_result: _lucky_roll
+        _luck_note: _luck_note
     - set:
         field: _opportunity_attack_lasting_modifier
         value: 0
@@ -62238,6 +62418,29 @@ tools:
         hand_existing_cover_bonus: '{_hand_existing_cover}'
       export_context:
         _effective_target_armor_class: _effective_armor_class
+    - condition: actor_state.heroic_inspiration == true
+      on_true:
+      - set:
+          field: _heroic_modifier
+          value: _attack_adjusted_total - _attack_roll.total
+      - set:
+          field: _heroic_naturals
+          value: true
+      - call: offer_srd_heroic_inspiration
+        params:
+          actor_state: '{_actor_state_id}'
+          roll: '{_attack_roll}'
+          advantage: '{_effective_advantage}'
+          disadvantage: '{_effective_disadvantage}'
+          total_modifier: '{_heroic_modifier}'
+          target_number: '{_effective_target_armor_class}'
+          naturals_decide: '{_heroic_naturals}'
+        export_context:
+          _attack_roll: _heroic_roll
+          _heroic_note: _heroic_note
+      - set:
+          field: _attack_adjusted_total
+          value: _attack_roll.total + _heroic_modifier
     - set:
         field: _attack_outcome
         value: miss
@@ -62527,6 +62730,14 @@ tools:
         - label: D20 results
           value:
             path: context._attack_roll.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Roll mode
           value:
             path: context._attack_roll_mode
@@ -64887,6 +65098,14 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Ability modifier
           value:
             path: context._ability_modifier
@@ -65783,6 +66002,14 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Ability modifier
           value:
             path: context._ability_modifier
@@ -66164,6 +66391,14 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+          optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
           optional: true
         - label: Ability modifier
           value:
@@ -66580,6 +66815,14 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Ability modifier
           value:
             path: context._ability_modifier
@@ -66954,6 +67197,14 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+          optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
           optional: true
         - label: Ability modifier
           value:
@@ -67532,6 +67783,14 @@ tools:
         - label: D20 results
           value:
             path: context._attack_roll.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Roll mode
           value:
             path: context._attack_roll_mode
@@ -68357,6 +68616,15 @@ tools:
         modifier: _attack_modifier - _exhaustion_penalty
         advantage: _effective_advantage == true and _effective_disadvantage == false
         disadvantage: _effective_disadvantage == true and _effective_advantage == false
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_actor_state_id}'
+        roll: '{_roll_result}'
+        advantage: '{_effective_advantage}'
+        disadvantage: '{_effective_disadvantage}'
+      export_context:
+        _roll_result: _lucky_roll
+        _luck_note: _luck_note
     - call: initialize_srd_lite_constants_e801968492d5
       export_context: '*'
     - call: resolve_srd_concentration_d20_modifier
@@ -68407,6 +68675,29 @@ tools:
         hand_existing_cover_bonus: '{_hand_existing_cover}'
       export_context:
         _effective_target_armor_class: _effective_armor_class
+    - condition: actor_state.heroic_inspiration == true
+      on_true:
+      - set:
+          field: _heroic_modifier
+          value: _attack_adjusted_total - _attack_roll.total
+      - set:
+          field: _heroic_naturals
+          value: true
+      - call: offer_srd_heroic_inspiration
+        params:
+          actor_state: '{_actor_state_id}'
+          roll: '{_attack_roll}'
+          advantage: '{_effective_advantage}'
+          disadvantage: '{_effective_disadvantage}'
+          total_modifier: '{_heroic_modifier}'
+          target_number: '{_effective_target_armor_class}'
+          naturals_decide: '{_heroic_naturals}'
+        export_context:
+          _attack_roll: _heroic_roll
+          _heroic_note: _heroic_note
+      - set:
+          field: _attack_adjusted_total
+          value: _attack_roll.total + _heroic_modifier
     - set:
         field: _attack_outcome
         value: miss
@@ -68999,6 +69290,14 @@ tools:
         - label: D20 results
           value:
             path: context._attack_roll.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Roll mode
           value:
             path: context._attack_roll_mode
@@ -101507,16 +101806,14 @@ tools:
           field: _source_condition_immune
           value: true
         condition: _hallow_condition_immune == true
-    - condition: target_state.reincarnate_native_traits != null
-      on_true:
-      - call: qualify_srd_reincarnate_native_body
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _reincarnate_traits: _reincarnate_traits
-      - set:
-          field: _source_condition_save_advantage
-          value: _source_condition_save_advantage == true or condition in _reincarnate_traits.condition_saves
+    - call: read_srd_species_traits
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _species_traits: _species_traits
+    - set:
+        field: _source_condition_save_advantage
+        value: _source_condition_save_advantage == true or condition in _species_traits.condition_saves
     metadata:
       category: internal
       visible_to_player: false
@@ -109606,6 +109903,14 @@ tools:
         - label: D20 results
           value:
             path: context._attack_roll.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Roll mode
           value:
             path: context._attack_roll_mode
@@ -122492,6 +122797,15 @@ tools:
           modifier: _attack_modifier - _exhaustion_penalty
           advantage: _effective_advantage == true and _effective_disadvantage == false
           disadvantage: _effective_disadvantage == true and _effective_advantage == false
+      - call: apply_srd_luck
+        params:
+          actor_state: '{_actor_state_id}'
+          roll: '{_roll_result}'
+          advantage: '{_effective_advantage}'
+          disadvantage: '{_effective_disadvantage}'
+        export_context:
+          _roll_result: _lucky_roll
+          _luck_note: _luck_note
       - call: end_srd_invisibility_for_actor
         params:
           actor_state: '{_actor_state_id}'
@@ -122547,6 +122861,29 @@ tools:
           hand_existing_cover_bonus: '{_hand_existing_cover}'
         export_context:
           _effective_target_armor_class: _effective_armor_class
+      - condition: actor_state.heroic_inspiration == true
+        on_true:
+        - set:
+            field: _heroic_modifier
+            value: _attack_adjusted_total - _attack_roll.total
+        - set:
+            field: _heroic_naturals
+            value: true
+        - call: offer_srd_heroic_inspiration
+          params:
+            actor_state: '{_actor_state_id}'
+            roll: '{_attack_roll}'
+            advantage: '{_effective_advantage}'
+            disadvantage: '{_effective_disadvantage}'
+            total_modifier: '{_heroic_modifier}'
+            target_number: '{_effective_target_armor_class}'
+            naturals_decide: '{_heroic_naturals}'
+          export_context:
+            _attack_roll: _heroic_roll
+            _heroic_note: _heroic_note
+        - set:
+            field: _attack_adjusted_total
+            value: _attack_roll.total + _heroic_modifier
       - set:
           field: _attack_outcome
           value: miss
@@ -128486,10 +128823,16 @@ tools:
     - set:
         field: target_state.control_actor_species
         value: actor.data.species
+    - call: match_srd_species_traits
+      params:
+        target_state: '{_target_state_id}'
+        target_character: '{_actor_id}'
+      export_context:
+        _species_traits: _species_traits
     - set:
         field: target_state.does_not_sleep
         value: true
-      condition: actor.data.species == 'elf'
+      condition: _species_traits.trance == true
     - set:
         field: _actor_perception
         value: floor((actor.data.abilities.wisdom - 10) * 0.5) + 0
@@ -131178,6 +131521,14 @@ tools:
         modifier: actor_state.initiative_modifier
         advantage: actor_state.spell_foresight == true or _illumination_initiative_advantage == true
       store_as: _actor_initiative_roll
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_actor_state_id}'
+        roll: '{_actor_initiative_roll}'
+        advantage: true
+        disadvantage: false
+      export_context:
+        _actor_initiative_roll: _lucky_roll
     - set:
         field: _actor_initiative_entry
         value:
@@ -233104,8 +233455,6 @@ tools:
           height: _info_scene_entity.height
           size_rank: null
           size_category: null
-          species: null
-          species_lineage: null
           appearance: null
     - condition: target_state.size_rank != null
       on_true:
@@ -233122,15 +233471,6 @@ tools:
           field: _clone_physical_field
           value:
             size_category: target_state.size_category
-      - set:
-          field: _clone_physical_body
-          value: merge(_clone_physical_body, _clone_physical_field)
-    - condition: target_state.species != null
-      on_true:
-      - set:
-          field: _clone_physical_field
-          value:
-            species: target_state.species
       - set:
           field: _clone_physical_body
           value: merge(_clone_physical_body, _clone_physical_field)
@@ -305167,6 +305507,15 @@ tools:
         modifier: _attack_modifier - _exhaustion_penalty
         advantage: _effective_advantage == true and _effective_disadvantage == false
         disadvantage: _effective_disadvantage == true and _effective_advantage == false
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_actor_state_id}'
+        roll: '{_roll_result}'
+        advantage: '{_effective_advantage}'
+        disadvantage: '{_effective_disadvantage}'
+      export_context:
+        _roll_result: _lucky_roll
+        _luck_note: _luck_note
     - call: end_srd_invisibility_for_actor
       params:
         actor_state: '{_actor_state_id}'
@@ -305222,6 +305571,29 @@ tools:
         hand_existing_cover_bonus: '{_hand_existing_cover}'
       export_context:
         _effective_target_armor_class: _effective_armor_class
+    - condition: actor_state.heroic_inspiration == true
+      on_true:
+      - set:
+          field: _heroic_modifier
+          value: _attack_adjusted_total - _attack_roll.total
+      - set:
+          field: _heroic_naturals
+          value: true
+      - call: offer_srd_heroic_inspiration
+        params:
+          actor_state: '{_actor_state_id}'
+          roll: '{_attack_roll}'
+          advantage: '{_effective_advantage}'
+          disadvantage: '{_effective_disadvantage}'
+          total_modifier: '{_heroic_modifier}'
+          target_number: '{_effective_target_armor_class}'
+          naturals_decide: '{_heroic_naturals}'
+        export_context:
+          _attack_roll: _heroic_roll
+          _heroic_note: _heroic_note
+      - set:
+          field: _attack_adjusted_total
+          value: _attack_roll.total + _heroic_modifier
     - set:
         field: _attack_outcome
         value: miss
@@ -309346,225 +309718,186 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
     - param_thunderwave_receipt_id_7e168260cd1adb99
-  qualify_srd_reincarnate_native_body:
+  match_srd_species_traits:
     effects:
-    - require:
-        condition: target_state.creature_kind == 'character' and target_state.form_statistics_replaced
-          != true and target_state.form_cloud != true and target_state.current_body_source_id == null
-        error: Reincarnated traits in a replacement, transferred or occupied body remain unsupported.
-    - require:
-        condition: target_state.reincarnate_native_traits != null and target_state.reincarnate_native_traits.owner
-          == _target_state_id and target_state.reincarnate_native_traits.species == target_state.species
-          and target_state.reincarnate_native_traits.source_sha256 == '5ed6ad6c015cdbe7cb5c9f685c877d587455e5e40fa54664bb4b8b4f24637970'
-        error: Retain the actual installed source and new-body species identity.
     - set:
-        field: _reincarnate_traits
-        value: definitions.srd_reincarnate_native_traits[target_state.species]
+        field: _species_traits
+        value: definitions.srd_no_species_traits
+    - set:
+        field: _species_traits
+        value: definitions.srd_reincarnate_native_traits[definitions.srd_species_ids[target_character.data.species]]
+      condition: target_state.form_statistics_replaced != true and target_state.form_cloud != true and target_state.current_body_source_id
+        == null and target_character.data.species in definitions.srd_species_ids
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
-  grant_srd_resourceful_inspiration:
+    - param_target_character_8b5d409550480c24
+  read_srd_species_traits:
     effects:
-    - call: qualify_srd_reincarnate_native_body
+    - set:
+        field: _species_traits
+        value: definitions.srd_no_species_traits
+    - call: match_srd_species_traits
       params:
         target_state: '{_target_state_id}'
-    - require:
-        condition: target_state.species == 'human'
-        error: Resourceful belongs to the actual Human body.
-    - call: install_srd_resourceful_inspiration
-      params:
-        recipient_state: '{_target_state_id}'
-        recipient_character: '{_target_state_id}'
-        source_state: '{_target_state_id}'
-      condition: target_state.heroic_inspiration != true
+        target_character: '{_target_state_id}'
+      export_context:
+        _species_traits: _species_traits
+      condition: target_state.creature_kind == 'character'
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
-  install_srd_resourceful_inspiration:
+  reroll_srd_lowest_d20:
     effects:
-    - require:
-        condition: recipient_character.kind == 'player_character' and recipient_character.validation_status
-          == 'validated' and recipient_character.package_id == 'sylvia.srd-lite.bg3' and _recipient_character_id
-          == _recipient_state_id and recipient_state.heroic_inspiration != true
-        error: Give the instance only to an actual player character who lacks it.
     - set:
-        field: recipient_state.heroic_inspiration
-        value: true
+        field: _reroll_before
+        value: roll.results
     - set:
-        field: recipient_state.heroic_inspiration_grant
+        field: _reroll_low
+        value: min(_reroll_before)
+    - dice:
+        expression: d20
+      store_as: _reroll_die
+    - set:
+        field: _reroll_done
+        value: false
+    - set:
+        field: _reroll_faces
+        value: []
+    - for_each:
+        collection: _reroll_before
+        as: _reroll_face
+        do:
+        - condition: _reroll_done != true and _reroll_face == _reroll_low
+          on_true:
+          - list_push:
+              list: _reroll_faces
+              value: _reroll_die.total
+          - set:
+              field: _reroll_done
+              value: true
+          on_false:
+          - list_push:
+              list: _reroll_faces
+              value: _reroll_face
+    - set:
+        field: _reroll_total
+        value: max(_reroll_faces)
+    - set:
+        field: _reroll_total
+        value: min(_reroll_faces)
+      condition: disadvantage == true and advantage != true
+    - set:
+        field: _rerolled_d20
         value:
-          owner: _recipient_state_id
-          source_actor: _source_state_id
-          kind: '''human_resourceful'''
-          source_sha256: '''5ed6ad6c015cdbe7cb5c9f685c877d587455e5e40fa54664bb4b8b4f24637970'''
+          count: roll.count
+          sides: roll.sides
+          results: _reroll_faces
+          modifier: roll.modifier
+          total: _reroll_total
     metadata:
       category: internal
       visible_to_player: false
     parameters:
-    - param_recipient_state_6c08cbbca93a4854
-    - param_source_state_cbad7fcd1a5c7410
-    - name: recipient_character
-      resolve: participant
-  resolve_srd_reincarnate_d20_reroll:
+    - name: roll
+      type: object
+    - name: advantage
+      type: boolean
+    - name: disadvantage
+      type: boolean
+  apply_srd_luck:
     effects:
     - set:
-        field: _native_input_roll
-        value:
-          count: roll_count
-          sides: roll_sides
-          results: roll_results
-          modifier: roll_modifier
-          total: roll_total
+        field: _lucky_roll
+        value: roll
     - set:
-        field: _native_d20_original
-        value: _native_input_roll
-    - set:
-        field: _native_d20_reroll
+        field: _luck_note
         value: null
-    - set:
-        field: _native_reroll_options
-        value: []
-    - list_push:
-        list: _native_reroll_options
-        value:
-          id: '''keep'''
-          label: '''Keep these rolls'''
-    - set:
-        field: _native_luck
-        value: false
-    - condition: actor_state.reincarnate_native_traits != null and actor_state.species == 'halfling'
+    - condition: 1 in roll.results
       on_true:
-      - call: qualify_srd_reincarnate_native_body
+      - call: read_srd_species_traits
         params:
           target_state: '{_actor_state_id}'
-      - set:
-          field: _native_luck
-          value: true
-    - require:
-        condition: _native_input_roll.sides == 20 and len(_native_input_roll.results) >= 1 and len(_native_input_roll.results)
-          <= 2
-        error: Use only the actual owning D20 Test's one or two native dice.
-    - set:
-        field: _native_inspiration
-        value: actor_state.heroic_inspiration == true
-    - require:
-        condition: actor_state.heroic_inspiration_grant.owner == _actor_state_id and actor_state.heroic_inspiration_grant.kind
-          == 'human_resourceful' and actor_state.heroic_inspiration_grant.source_sha256 == '5ed6ad6c015cdbe7cb5c9f685c877d587455e5e40fa54664bb4b8b4f24637970'
-        error: Retain this actual Resourceful Heroic Inspiration grant.
-      condition: _native_inspiration == true
-    - condition: len(_native_input_roll.results) > 0
-      on_true:
-      - list_push:
-          list: _native_reroll_options
-          value:
-            id: '''luck_first'''
-            label: '''Luck: reroll the first d20'''
-        condition: _native_luck == true and _native_input_roll.results[0] == 1
-      - list_push:
-          list: _native_reroll_options
-          value:
-            id: '''heroic_first'''
-            label: '''Heroic Inspiration: reroll the first d20'''
-        condition: _native_inspiration == true
-    - condition: len(_native_input_roll.results) > 1
-      on_true:
-      - list_push:
-          list: _native_reroll_options
-          value:
-            id: '''luck_second'''
-            label: '''Luck: reroll the second d20'''
-        condition: _native_luck == true and _native_input_roll.results[1] == 1
-      - list_push:
-          list: _native_reroll_options
-          value:
-            id: '''heroic_second'''
-            label: '''Heroic Inspiration: reroll the second d20'''
-        condition: _native_inspiration == true
-    - set:
-        field: _d20_test
-        value: _native_input_roll
-    - condition: len(_native_reroll_options) > 1
-      on_true:
-      - request_choice:
-          choice_id: srd-native-d20-reroll
-          prompt: You rolled {_native_d20_original.results}. Keep them or reroll one die?
-          options: _native_reroll_options
-        store_as: _native_reroll_choice
-      - condition: _native_reroll_choice != 'keep'
+        export_context:
+          _species_traits: _species_traits
+      - condition: _species_traits.luck == true
         on_true:
+        - call: reroll_srd_lowest_d20
+          params:
+            roll: '{roll}'
+            advantage: '{advantage}'
+            disadvantage: '{disadvantage}'
+          export_context:
+            _lucky_roll: _rerolled_d20
         - set:
-            field: _native_reroll_index
-            value: 0
-        - set:
-            field: _native_reroll_index
-            value: 1
-          condition: _native_reroll_choice == 'luck_second' or _native_reroll_choice == 'heroic_second'
-        - dice:
-            expression: d20
-          store_as: _native_d20_reroll
-        - set:
-            field: _native_reroll_results
-            value: []
-        - set:
-            field: _native_reroll_position
-            value: 0
-        - for_each:
-            collection: roll_results
-            as: _native_face
-            do:
-            - condition: _native_reroll_position == _native_reroll_index
-              on_true:
-              - list_push:
-                  list: _native_reroll_results
-                  value: _native_d20_reroll.total
-              on_false:
-              - list_push:
-                  list: _native_reroll_results
-                  value: _native_face
-            - set:
-                field: _native_reroll_position
-                value: _native_reroll_position + 1
-        - set:
-            field: _native_reroll_total
-            value: max(_native_reroll_results)
-        - set:
-            field: _native_reroll_total
-            value: min(_native_reroll_results)
-          condition: use_lower == true
-        - set:
-            field: _d20_test
-            value:
-              count: _native_input_roll.count
-              sides: _native_input_roll.sides
-              results: _native_reroll_results
-              modifier: _native_input_roll.modifier
-              total: _native_reroll_total
-        - set:
-            field: actor_state.heroic_inspiration
-            value: false
-          condition: _native_reroll_choice == 'heroic_first' or _native_reroll_choice == 'heroic_second'
+            field: _luck_note
+            value: '''A 1, rolled again'''
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
-    - name: roll_results
-      type: array
-      items:
-        type: integer
-    - name: roll_count
+    - name: roll
+      type: object
+    - name: advantage
+      type: boolean
+    - name: disadvantage
+      type: boolean
+  offer_srd_heroic_inspiration:
+    effects:
+    - set:
+        field: _heroic_roll
+        value: roll
+    - set:
+        field: _heroic_note
+        value: null
+    - condition: actor_state.heroic_inspiration == true and ((naturals_decide == true and roll.total == 1) or ((naturals_decide
+        != true or roll.total != 20) and roll.total + total_modifier < target_number))
+      on_true:
+      - request_choice:
+          choice_id: srd-heroic-inspiration
+          prompt: The d20 shows {roll.total} and the roll fails. Spend Heroic Inspiration to roll it again?
+          options:
+          - id: use
+            label: Roll it again
+          - id: keep
+            label: Keep the roll
+        store_as: _heroic_choice
+      - condition: _heroic_choice == 'use'
+        on_true:
+        - set:
+            field: actor_state.heroic_inspiration
+            value: false
+        - call: reroll_srd_lowest_d20
+          params:
+            roll: '{roll}'
+            advantage: '{advantage}'
+            disadvantage: '{disadvantage}'
+          export_context:
+            _heroic_roll: _rerolled_d20
+        - set:
+            field: _heroic_note
+            value: '''Spent to roll the d20 again'''
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: roll
+      type: object
+    - name: advantage
+      type: boolean
+    - name: disadvantage
+      type: boolean
+    - name: total_modifier
       type: integer
-    - name: roll_sides
+    - name: target_number
       type: integer
-    - name: roll_modifier
-      type: integer
-    - name: roll_total
-      type: integer
-    - name: use_lower
+    - name: naturals_decide
       type: boolean
   qualify_srd_rope_trick_return:
     effects:
@@ -323513,16 +323846,14 @@ tools:
           field: _source_condition_immune
           value: true
         condition: _hallow_condition_immune == true
-    - condition: target_state.reincarnate_native_traits != null
-      on_true:
-      - call: qualify_srd_reincarnate_native_body
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _reincarnate_traits: _reincarnate_traits
-      - set:
-          field: _source_condition_save_advantage
-          value: _source_condition_save_advantage == true or condition in _reincarnate_traits.condition_saves
+    - call: read_srd_species_traits
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _species_traits: _species_traits
+    - set:
+        field: _source_condition_save_advantage
+        value: _source_condition_save_advantage == true or condition in _species_traits.condition_saves
     metadata:
       category: internal
       visible_to_player: false
@@ -324517,17 +324848,17 @@ tools:
       - set:
           field: _effective_advantage
           value: true
-    - condition: actor_state.reincarnate_native_traits != null and kind == 'saving_throw'
+    - condition: actor_state != null and kind == 'saving_throw'
       on_true:
-      - call: qualify_srd_reincarnate_native_body
+      - call: read_srd_species_traits
         params:
           target_state: '{_actor_state_id}'
         export_context:
-          _reincarnate_traits: _reincarnate_traits
+          _species_traits: _species_traits
       - set:
           field: _effective_advantage
-          value: _effective_advantage == true or ability in _reincarnate_traits.save_abilities or save_avoids_condition
-            in _reincarnate_traits.condition_saves
+          value: _effective_advantage == true or ability in _species_traits.save_abilities or save_avoids_condition
+            in _species_traits.condition_saves
     - condition: actor_state != null and lasting_state.has_conjured_fey_fear == true and 'frightened'
         in actor_state.conditions and (kind == 'ability_check' or kind == 'attack_roll')
       on_true:
@@ -324652,36 +324983,16 @@ tools:
           advantage: _effective_advantage == true and _effective_disadvantage == false
           disadvantage: _effective_disadvantage == true and _effective_advantage == false
         store_as: _d20_test
-      - condition: actor_state.heroic_inspiration == true or (actor_state.reincarnate_native_traits !=
-          null and actor_state.species == 'halfling')
-        on_true:
-        - set:
-            field: _native_roll_faces
-            value: []
-        - list_push:
-            list: _native_roll_faces
-            value: _d20_test.results[0]
-        - condition: len(_d20_test.results) == 2
-          on_true:
-          - list_push:
-              list: _native_roll_faces
-              value: _d20_test.results[1]
-        - set:
-            field: _divination_argument_1
-            value: _effective_disadvantage == true and _effective_advantage == false
-        - call: resolve_srd_reincarnate_d20_reroll
-          params:
-            actor_state: '{_actor_state_id}'
-            roll_count: '{_d20_test.count}'
-            roll_sides: '{_d20_test.sides}'
-            roll_modifier: '{_d20_test.modifier}'
-            roll_total: '{_d20_test.total}'
-            roll_results: '{_native_roll_faces}'
-            use_lower: '{_divination_argument_1}'
-          export_context:
-            _d20_test: _d20_test
-            _native_d20_original: _native_d20_original
-            _native_d20_reroll: _native_d20_reroll
+      - call: apply_srd_luck
+        params:
+          actor_state: '{_actor_state_id}'
+          roll: '{_d20_test}'
+          advantage: '{_effective_advantage}'
+          disadvantage: '{_effective_disadvantage}'
+        export_context:
+          _d20_test: _lucky_roll
+          _luck_note: _luck_note
+        condition: actor_state != null
       - condition: actor_state != null and actor_state.spell_glibness == true and kind == 'ability_check'
           and ability == 'charisma' and use_glibness == true and _d20_test.total < 15
         on_true:
@@ -365501,6 +365812,10 @@ tools:
         - label: D20 results
           value:
             path: context._stabilization_check.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
         - label: Medicine modifier
           value:
             path: parameters.medicine_modifier
