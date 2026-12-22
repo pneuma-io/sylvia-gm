@@ -329,8 +329,8 @@ fn a_field_its_kind_does_not_declare_is_found_where_it_is_read() {
     assert_eq!(found.len(), 1, "{found:#?}");
 }
 
-/// A participant artifact's schema that allows what the kind it names doesn't is found in the
-/// record, where the schema is.
+/// A participant artifact's schema that allows what the kind it names doesn't, a type or a value
+/// outside its limits, is found in the record, where the schema is.
 #[test]
 fn an_artifacts_schema_outside_its_entity_kind_is_found_in_the_record() {
     let artifact = "participant_artifacts:
@@ -340,23 +340,58 @@ fn an_artifacts_schema_outside_its_entity_kind_is_found_in_the_record() {
   entity_kind: hero
   entity_state_schema:
     type: object
-    properties: {luck: {type: string}}
+    properties: {luck: {type: LUCK}}
     required: [luck]
     additionalProperties: false
   initial_state_calculations: []
 ";
-    let kinds = "state_kinds:\n  hero:\n    type: object\n    properties:\n      luck: {type: integer}\n";
-    let source = format!("{}{kinds}", SOURCE.replace("participant_artifacts: []\n", artifact));
-    let compiled = compile_ruleset_source(source.as_bytes()).expect("the coin ruleset with a hero compiles");
-    let archive = materialize_package_archive(&[compiled.draft]).expect("it archives");
-    let found = check_package(&admit_package_archive(&archive.archive).expect("it admits"));
-    let finding = only(&found, "state_kind_schema_outside_kind");
+    let kinds =
+        "state_kinds:\n  hero:\n    type: object\n    properties:\n      luck: {type: integer, minimum: 0}\n";
+    for (luck, outside) in [("string", "type"), ("integer", "minimum")] {
+        let artifact = artifact.replace("LUCK", luck);
+        let source = format!("{}{kinds}", SOURCE.replace("participant_artifacts: []\n", &artifact));
+        let compiled =
+            compile_ruleset_source(source.as_bytes()).expect("the coin ruleset with a hero compiles");
+        let archive = materialize_package_archive(&[compiled.draft]).expect("it archives");
+        let found = check_package(&admit_package_archive(&archive.archive).expect("it admits"));
+        let finding = only(&found, "state_kind_schema_outside_kind");
+        assert_eq!(finding.file.as_deref(), Some(PACKAGE_RECORD_PATH));
+        let path = format!("$.participant_artifacts[0].entity_state_schema.properties.luck.{outside}");
+        assert_eq!(finding.path, Some(path));
+        assert!(finding.message.contains("'luck'"), "{finding:?}");
+    }
+}
+
+/// A participant artifact that declares its entity's state and names no kind is found in the record
+/// once the runtime declares kinds; one that declares no entity state has nothing to name.
+#[test]
+fn an_artifact_that_names_no_kind_for_its_entity_is_found_in_the_record() {
+    let artifact = "participant_artifacts:
+- kind: hero
+  schema_id: example.hero
+  schema: {'$id': example.hero, type: object, properties: {}, additionalProperties: false}
+";
+    let state = "  entity_state_schema: {type: object, properties: {}, additionalProperties: false}
+  initial_state_calculations: []
+";
+    let kinds = "state_kinds:\n  hero: {type: object, additionalProperties: false}\n";
+    let found = |artifact: &str, kinds: &str| {
+        let source = format!("{}{kinds}", SOURCE.replace("participant_artifacts: []\n", artifact));
+        let compiled =
+            compile_ruleset_source(source.as_bytes()).expect("the coin ruleset with a hero compiles");
+        let archive = materialize_package_archive(&[compiled.draft]).expect("it archives");
+        let mut found = check_package(&admit_package_archive(&archive.archive).expect("it admits"));
+        found.retain(|finding| finding.code == "state_participant_kind_missing");
+        found
+    };
+    let unnamed = found(&format!("{artifact}{state}"), kinds);
+    let finding = only(&unnamed, "state_participant_kind_missing");
     assert_eq!(finding.file.as_deref(), Some(PACKAGE_RECORD_PATH));
-    assert_eq!(
-        finding.path.as_deref(),
-        Some("$.participant_artifacts[0].entity_state_schema.properties.luck.type")
-    );
-    assert!(finding.message.contains("'luck'"), "{finding:?}");
+    assert_eq!(finding.path.as_deref(), Some("$.participant_artifacts[0].entity_kind"));
+    assert!(finding.message.contains("'hero'"), "{finding:?}");
+    assert_eq!(found(&format!("{artifact}  entity_kind: hero\n{state}"), kinds), []);
+    assert_eq!(found(artifact, kinds), [], "no entity state declared");
+    assert_eq!(found(&format!("{artifact}{state}"), ""), [], "no kinds declared to name one of");
 }
 
 #[test]
