@@ -210,7 +210,8 @@ the character the control acts for, and `definitions`: never another creature, t
 state or the fight, whose hidden facts it would tell.
 
 A participant artifact with an entity-state schema names the state kind its entity is with
-`entity_kind`. A control is checked against the kind of every character who can see it,
+`entity_kind`; the ruleset check reports one that declares `state_kinds` and leaves it out. A
+control is checked against the kind of every character who can see it,
 and its tool's character input must have that kind.
 
 ```json
