@@ -6986,6 +6986,7 @@ participant_artifacts:
         enum:
         - player
     additionalProperties: false
+  entity_kind: player
   entity_state_schema:
     type: object
     properties: {}
@@ -7054,6 +7055,8 @@ state_kinds:
       persona: {type: string}
       score: {type: integer}
       seat: {type: integer}
+  # The player's own entity holds nothing: their hand and score are on the seat, an actor.
+  player: {type: object, additionalProperties: false}
   state:
     type: object
     properties:
