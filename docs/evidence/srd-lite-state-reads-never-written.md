@@ -19,6 +19,7 @@ The groups are the "Read, never written" lists of `cargo xtask ruleset draft-sta
 | creature | `equipment_abilities` | 2 | ordinary play |  | fault | 2 | no spell: Respiration reads it |
 | creature | `exhaustion_recovery_blocked` | 1 | ordinary play |  | fault | 1 | no spell: finishing a rest reads it |
 | creature | `finger_verbal_order` | 2 | Finger of Death (`finger_of_death`) | yes | fault | 0 |  |
+| creature | `reincarnate_native_traits` | 4 | ordinary play |  | fault | 4 | no spell: `set_srd_rest_activity` offers trance, which needs the traits Reincarnate would install, so it always refuses |
 | creature | `species` | 1 | ordinary play |  | fault | 1 | no spell: the space rule reads it (halfling); a character's species is in the sheet, never in state |
 | state | `freezing_sphere_ice` | 4 | Freezing Sphere (`freezing_sphere`) | yes | fault | 0 |  |
 | state | `thunderwave_current_cast` | 7 | Thunderwave (`thunderwave`) | yes | fault | 6 |  |
@@ -52,7 +53,6 @@ The groups are the "Read, never written" lists of `cargo xtask ruleset draft-sta
 | creature | `metadata` | 1 | Detect Magic (`detect_magic`) | no | dead upkeep | 1 | read only by the information-spell scan (Detect Magic, Locate Object, Clairvoyance, Commune with Nature and others), none in the catalogue |
 | creature | `pending_secure_area_speech` | 1 | Forbiddance (`forbiddance`) | no | dead upkeep | 1 |  |
 | creature | `plane_shift_linked_hands` | 2 | Plane Shift (`plane_shift`) | no | dead upkeep | 1 |  |
-| creature | `reincarnate_native_traits` | 4 | Reincarnate (`reincarnate`) | no | dead upkeep | 4 |  |
 | creature | `retained_attack_source_id` | 1 |  |  | dead upkeep | 1 | no spell in the catalogue starts a retained spell attack: nothing sets that concentration family |
 | creature | `see_ethereal` | 1 | See Invisibility (`see_invisibility`) | no | dead upkeep | 1 | also True Seeing |
 | creature | `see_invisible` | 1 | See Invisibility (`see_invisibility`) | no | dead upkeep | 1 |  |
@@ -96,8 +96,8 @@ The groups are the "Read, never written" lists of `cargo xtask ruleset draft-sta
 
 | Verdict | Groups | Fields | Findings |
 |---|---|---|---|
-| fault | 11 | 32 | 25 |
-| dead upkeep | 65 | 190 | 76 |
+| fault | 12 | 36 | 29 |
+| dead upkeep | 64 | 186 | 72 |
 | dead read | 5 | 5 | 5 |
 | all | 81 | 227 | 106 |
 
