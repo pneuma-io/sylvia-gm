@@ -17,6 +17,9 @@ use sylvia_app::authority::campaign_rules_update::{
     RulesUpdateAdoption,
 };
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::package_library::install_package_archive;
+use sylvia_app::package_materialization::materialize_package_archive;
+use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_base::testing::json_difference;
 use sylvia_base::Json;
 use sylvia_domain::DomainError;
@@ -333,4 +336,74 @@ async fn installed_update(name: &str) {
         failures.len(),
         failures.join("\n")
     );
+}
+
+/// A one-action ruleset whose action calls a tool of its own.
+const BELL: &str = "format: 1
+id: example.bell-rules
+version: 1.0.0
+label: Bell Rules
+publisher: Example author
+mechanic_families:
+  ring:
+    parameters: []
+    pre_conditions: []
+    effects:
+    - call: swing
+    narrative: {}
+  swing:
+    parameters: []
+    pre_conditions: []
+    effects:
+    - set: {field: _swung, value: 'true'}
+    narrative: {}
+public_actions:
+- name: ring_bell
+  family: ring
+  description: Ring the bell.
+  configure: {}
+  capability: example.bell-rules.ring
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+private_mechanics:
+- name: swing
+  family: swing
+  description: Swing the clapper.
+  configure: {}
+definitions: {}
+participant_artifacts: []
+operating_guide: null
+";
+
+/// A rules update can only choose an installed package, and a package whose action still calls a
+/// tool it has dropped is refused when it is installed.
+#[test]
+fn a_package_that_calls_a_tool_it_dropped_never_becomes_a_candidate() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("rules-update-dropped-tool");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let store = AuthorityStore::open_for_application_owner(&folder.join("authority.sqlite3"), None).unwrap();
+    let install = |edit: &dyn Fn(&str) -> String, install_id: &str| {
+        let mut draft = compile_ruleset_source(BELL.as_bytes()).expect("the bell ruleset compiles").draft;
+        let (_, runtime) =
+            draft.payloads.iter_mut().find(|(path, _)| path == "runtime/ruleset.yaml").expect("a runtime");
+        *runtime = edit(std::str::from_utf8(runtime).unwrap()).into_bytes();
+        let archive = materialize_package_archive(&[draft]).expect("it archives").archive;
+        install_package_archive(&store, &archive, install_id)
+    };
+    let dropped = |text: &str| {
+        let renamed = text.replacen("\n  swing:\n", "\n  sway:\n", 1);
+        assert_ne!(renamed, text, "the runtime has the tool:\n{text}");
+        renamed
+    };
+    let error = install(&dropped, "dropped").expect_err("the call has no tool");
+    assert!(format!("{error:?}").contains("package_runtime_invalid"), "{error:?}");
+    assert!(store.package_candidates().unwrap().is_empty());
+    install(&str::to_owned, "whole").expect("the package as written installs");
+    assert_eq!(store.package_candidates().unwrap().len(), 1);
 }
