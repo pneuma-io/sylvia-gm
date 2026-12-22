@@ -37,9 +37,20 @@
           "properties",
           "advancement_target",
           "maximum"
-        ]
+        ],
+        "campaign": {
+          "advancement": {
+            "method": "milestone",
+            "starting_level": 1,
+            "maximum_level": 20,
+            "recipients": "per_character"
+          }
+        },
+        "level_due": {
+          "advancement_target": "{next_level}"
+        }
       },
-      "declare_as": "creation and advancement that take choices and compute the character, so a character of any class at any level comes from the rules alone",
+      "declare_as": "creation and advancement that take choices and compute the character, so a character of any class at any level comes from the rules alone; and the campaign settings a character levels up under, with what makes a level due (the Game Master's award)",
       "retired_by": "#1158"
     },
     {
