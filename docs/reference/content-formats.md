@@ -197,6 +197,12 @@ list of values, with `label` giving each value's player words (`value` is the va
 so each is offered with its own availability and reason. A point or direction picked on a
 map stays a binding.
 
+Before the player picks, a control is decided on what is already known: a precondition, check
+or payment that reads an input still to pick, or a measured fact, is left to the check on the
+pick, and everything else can refuse at once. So write a precondition per question ("has a
+flag", "the mast is in reach") rather than one long condition: one that reads the pick can't
+turn the control off beforehand.
+
 Each precondition of a tool a control runs carries a `reason` beside its `error`: `error`
 is the Game Master's words (it may name the input to change), `reason` the player's.
 
