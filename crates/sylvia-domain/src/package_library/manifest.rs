@@ -1304,13 +1304,18 @@ mod tests {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../rulesets/srd-lite/package-record.json");
         let mut record: Json = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-        let before = manifest_from_record(&record, None).expect("the shipped record");
-        assert_eq!(before.participant_artifacts[0].entity_kind, None);
-        let named = |record: &mut Json, kind: Json| {
-            record["participant_artifacts"][0]["entity_kind"] = kind;
+        let seal = |record: &mut Json| {
             let root = super::super::content_root_for_record(record.as_object().unwrap());
             record["content_sha256"] = json!(root);
         };
+        let named = |record: &mut Json, kind: Json| {
+            record["participant_artifacts"][0]["entity_kind"] = kind;
+            seal(record);
+        };
+        record["participant_artifacts"][0].as_object_mut().unwrap().remove("entity_kind");
+        seal(&mut record);
+        let before = manifest_from_record(&record, None).expect("no entity kind");
+        assert_eq!(before.participant_artifacts[0].entity_kind, None);
         named(&mut record, json!("hero_2"));
         let after = manifest_from_record(&record, None).expect("a named entity kind");
         let (old, new) = (&before.participant_artifacts[0], &after.participant_artifacts[0]);

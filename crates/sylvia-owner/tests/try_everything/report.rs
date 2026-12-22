@@ -37,6 +37,8 @@ pub struct Cause {
     pub count: usize,
     pub controls: BTreeSet<String>,
     pub places: BTreeSet<String>,
+    /// The same places, for the ratchet to tell which character-levels a cause was found at.
+    pub found_at: BTreeSet<Place>,
     pub example: J,
     pub example_steps: usize,
     pub detail: String,
@@ -46,7 +48,12 @@ pub struct Cause {
 #[derive(Debug, Clone, Default)]
 pub struct Coverage {
     pub characters: BTreeSet<String>,
+    /// The character-levels played: every situation was set up and tried at them.
     pub character_levels: BTreeSet<(String, i64)>,
+    /// The character-levels the package's character rules built and checked.
+    pub levels_built: BTreeSet<(String, i64)>,
+    /// Level-ups tried from the state a fight left (the after-the-fight situation).
+    pub after_fight_level_ups: usize,
     pub situations: BTreeSet<String>,
     pub offers: usize,
     pub checked: usize,
@@ -63,6 +70,8 @@ impl Coverage {
     pub fn add(&mut self, other: &Coverage) {
         self.characters.extend(other.characters.iter().cloned());
         self.character_levels.extend(other.character_levels.iter().cloned());
+        self.levels_built.extend(other.levels_built.iter().cloned());
+        self.after_fight_level_ups += other.after_fight_level_ups;
         self.situations.extend(other.situations.iter().cloned());
         self.offers += other.offers;
         self.checked += other.checked;
@@ -79,6 +88,8 @@ impl Coverage {
         [
             ("characters", self.characters.len()),
             ("character_levels_checked", self.character_levels.len()),
+            ("character_levels_built", self.levels_built.len()),
+            ("after_fight_level_ups", self.after_fight_level_ups),
             ("situations", self.situations.len()),
             ("offers", self.offers),
             ("owner_checks", self.checked),
@@ -107,6 +118,8 @@ pub struct PackageReport {
     pub possible: usize,
     /// Character-levels allowed but not checked.
     pub owed: Vec<String>,
+    /// The starting characters' levels.
+    pub starting: BTreeSet<(String, i64)>,
     /// What the check couldn't do, each said once.
     pub skips: BTreeSet<String>,
     pub not_built: BTreeSet<String>,
@@ -129,6 +142,7 @@ impl PackageReport {
         entry.count += 1;
         entry.controls.insert(finding.control.clone());
         entry.places.insert(format!("{} level {} {}", place.character, place.level, place.situation));
+        entry.found_at.insert(place.clone());
         // The smallest example seen stands for the cause.
         if entry.example.is_null() || finding.steps < entry.example_steps {
             entry.example = finding.vector;
@@ -145,8 +159,18 @@ impl PackageReport {
         totals
     }
 
-    /// The first line of the report: the character-levels not checked.
+    /// The first line of the report: the character-levels not checked (nobody played there),
+    /// and how many the character rules built.
     pub fn owed_line(&self) -> String {
+        let built = self.coverage.levels_built.len();
+        let line = self.unplayed_line();
+        if built == 0 {
+            return line;
+        }
+        format!("{line} The character rules built {built} of the {}.", self.possible)
+    }
+
+    fn unplayed_line(&self) -> String {
         if self.possible == 0 {
             return format!(
                 "{}: no character could be built, so no character-level was checked.",
