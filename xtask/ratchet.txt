@@ -76,8 +76,8 @@ ruleset-names crates/sylvia-provider 51
 ruleset-names crates/sylvia-store 26
 ruleset-names xtask 55
 ruleset-names src-tauri/src 7
-ruleset-names src-tauri/frontend 283
-ruleset-names tests 771
+ruleset-names src-tauri/frontend 280
+ruleset-names tests 781
 
 # undeclared-roles: entries in rulesets/undeclared-roles.json, by package
 undeclared-roles pneuma.riichi-mahjong 1
