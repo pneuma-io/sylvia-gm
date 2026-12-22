@@ -943,7 +943,8 @@ async fn play_sequence(
 /// takes the bundled Ruleset given to [`run_scenario_with`] through the owner's own commands, as
 /// the player does: Stop Session unless a `stopped` turn already pressed it (an update needs a
 /// completed turn), the offered candidate, its preview, then the adoption the preview confirms.
-/// A `resume` step then resumes the session. The receipt is `{preview, adoption}`, the adoption as
+/// A `resume` step then resumes the session. The receipt is `{preview, adoption, state_kept}`: whether
+/// the campaign's state and participants came through as they were, and the adoption as
 /// `{status, resolution}` or `{refused}`.
 async fn play_rules_update(
     context: &StepContext<'_>,
@@ -969,6 +970,7 @@ async fn play_rules_update(
     let text = |key: &str| preview.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
     let (lock, confirmation) = (text("expected_lock_id"), text("confirmation"));
     let activation = format!("scenario-update-{index}");
+    let before = snapshots::snapshot(store, CAMPAIGN_ID).await?.state;
     let adopted = adopt_campaign_rules_update(
         store,
         &RulesUpdateAdoption {
@@ -994,6 +996,11 @@ async fn play_rules_update(
     let mut receipt = JsonMap::new();
     receipt.insert("preview".into(), Json::Object(preview));
     receipt.insert("adoption".into(), Json::Object(adoption));
+    let after = snapshots::snapshot(store, CAMPAIGN_ID).await?.state;
+    receipt.insert(
+        "state_kept".into(),
+        (before.state == after.state && before.participants == after.participants).into(),
+    );
     played.receipt = Some(receipt);
     Ok(())
 }
