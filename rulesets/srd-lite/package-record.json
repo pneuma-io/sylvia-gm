@@ -52373,6 +52373,11 @@
             "x-sylvia-gm-role": "ruling"
           },
           "attack_ability": {
+            "enum": [
+              "strength",
+              "dexterity"
+            ],
+            "type": "string",
             "x-sylvia-gm-role": "ruling"
           },
           "attack_uses_weapon": {
