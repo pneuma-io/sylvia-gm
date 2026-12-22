@@ -193,6 +193,22 @@ fn a_placeholder_naming_nothing_is_found() {
     assert!(finding.line.is_some(), "{finding:?}");
 }
 
+/// The coin flip asks another tool, which counts the flips, for a name it sets and one it doesn't.
+#[test]
+fn a_name_a_call_asks_for_that_its_tool_never_sets_is_found() {
+    let edit = |text: &str| {
+        let tool = "tools:\n  count_flips:\n    parameters: []\n    effects:\n    - set:\n        \
+                    field: _count\n        value: 1\n";
+        let call = "    - call: count_flips\n      export_context:\n        _count: _count\n        \
+                    _total: _sum\n";
+        runtime_edit("tools:\n", tool)(&runtime_edit(FLIP, &format!("{FLIP}{call}"))(text))
+    };
+    let finding = only(&findings_with(edit, |_| {}), "runtime_export_name_unknown");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.flip_coin.effects[1].export_context._total"));
+    assert!(finding.message.contains("'count_flips' for '_sum'"), "{finding:?}");
+    assert!(finding.line.is_some(), "{finding:?}");
+}
+
 #[test]
 fn a_runtime_admission_refuses_is_found_with_admissions_message() {
     let edit =
