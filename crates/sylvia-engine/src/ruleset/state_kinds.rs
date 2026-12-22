@@ -5,6 +5,11 @@
 //! `properties`, `items` for a list's elements, `additionalProperties` for a map's values (or
 //! `false`), and `required`. A field written `{}` is declared with its shape left open.
 //!
+//! A declaration may limit the values it allows with JSON Schema's own keywords, each meaning what
+//! it means there: `enum`, `minimum` and `maximum`, `minLength` and `maxLength`, `minItems`,
+//! `maxItems` and `uniqueItems`. A limit speaks only of the type it is for, so a field that may be
+//! null keeps its `minimum`; an `enum` names every value, null included.
+//!
 //! Which kind a holder is:
 //! - an entity, participant or id parameter says so with `kind:`, or defaults to an entity whose
 //!   kind is known;
@@ -21,10 +26,11 @@
 //! names and no others, where JSON Schema would leave it open. A map says so with
 //! `additionalProperties`. The check and [`Declarations::validate`] read declarations the same way.
 //!
-//! A participant artifact in the record may name the kind that describes its entity in full
-//! (`entity_kind`). Its `entity_state_schema` stays what creation and the player see, and must fit
-//! within that kind at every depth; the record writes only the fields the schema requires and the
-//! ones its starting calculations set.
+//! A participant artifact in the record that declares its entity's state (`entity_state_schema`)
+//! names the kind that describes the entity in full (`entity_kind`): without it, nothing ties what
+//! creation writes to what the tools hold. The schema stays what creation and the player see, and must fit
+//! within that kind at every depth, its limits as tight as the kind's or tighter; the record writes
+//! only the fields the schema requires and the ones its starting calculations set.
 //!
 //! The engine declares the fields it keeps itself ([`ENGINE_COMBAT_FIELDS`],
 //! [`ENGINE_ENTITY_FIELDS`]) and the host the participant record's ([`HOST_PARTICIPANT_FIELDS`]);
@@ -40,6 +46,7 @@ use super::state_draft::{
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
+use sylvia_domain::content::schema::{SchemaError, TypeChecker, Validator};
 
 /// The section that declares the kinds.
 pub const STATE_KINDS: &str = "state_kinds";
@@ -54,6 +61,8 @@ pub const KINDS_MISSING: &str = "state_kinds_missing";
 pub const KIND_SCHEMA_INVALID: &str = "state_kind_schema_invalid";
 /// A parameter or a created entity names a kind that isn't declared.
 pub const KIND_UNKNOWN: &str = "state_kind_unknown";
+/// A participant artifact that declares its entity's state and names no kind for it.
+pub const PARTICIPANT_KIND_MISSING: &str = "state_participant_kind_missing";
 /// A holder whose fields a tool uses has no kind.
 pub const HOLDER_KIND_MISSING: &str = "state_holder_kind_missing";
 /// A kind declares a field the engine or the host keeps.
@@ -66,6 +75,8 @@ pub const FIELD_NEVER_WRITTEN: &str = "state_field_never_written";
 pub const FIELD_TYPE_UNDECLARED: &str = "state_field_type_undeclared";
 /// A participant artifact's `entity_state_schema` allows a value the kind it names doesn't.
 pub const SCHEMA_OUTSIDE_KIND: &str = "state_kind_schema_outside_kind";
+/// A value [`Declarations::validate`] reads is outside a limit its declaration sets.
+pub const VALUE_OUTSIDE_LIMITS: &str = "state_value_outside_limits";
 /// A value [`Declarations::validate`] reads lacks a field its declaration requires. Values are
 /// play's, so this is no rule of the check.
 pub const VALUE_FIELD_MISSING: &str = "state_value_field_missing";
@@ -80,6 +91,115 @@ pub struct StateFinding {
 
 const TYPES: [&str; 7] = ["object", "array", "string", "integer", "number", "boolean", "null"];
 const KEYWORDS: [&str; 5] = ["type", "properties", "items", "additionalProperties", "required"];
+
+/// How a limit bounds the values of its type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Bound {
+    /// The values it lists.
+    Values,
+    AtLeast,
+    AtMost,
+    /// `true` sets it.
+    Flag,
+}
+
+/// A keyword that limits a declaration's values.
+struct Limit {
+    keyword: &'static str,
+    /// The types whose values it speaks of; none for every type.
+    types: &'static [&'static str],
+    bound: Bound,
+    /// Another keyword a record's schema may set the same bound with, or a tighter one.
+    stricter: Option<&'static str>,
+}
+
+const NUMBERS: &[&str] = &["integer", "number"];
+
+const fn limit(
+    keyword: &'static str,
+    types: &'static [&'static str],
+    bound: Bound,
+    stricter: Option<&'static str>,
+) -> Limit {
+    Limit { keyword, types, bound, stricter }
+}
+
+const LIMITS: [Limit; 8] = [
+    limit("enum", &[], Bound::Values, None),
+    limit("minimum", NUMBERS, Bound::AtLeast, Some("exclusiveMinimum")),
+    limit("maximum", NUMBERS, Bound::AtMost, Some("exclusiveMaximum")),
+    limit("minLength", &["string"], Bound::AtLeast, None),
+    limit("maxLength", &["string"], Bound::AtMost, None),
+    limit("minItems", &["array"], Bound::AtLeast, None),
+    limit("maxItems", &["array"], Bound::AtMost, None),
+    limit("uniqueItems", &["array"], Bound::Flag, None),
+];
+
+/// The limits that bound the same thing from both sides.
+const PAIRS: [(&str, &str); 3] =
+    [("minimum", "maximum"), ("minLength", "maxLength"), ("minItems", "maxItems")];
+
+impl Limit {
+    /// The declared limit as JSON, or what is wrong with it.
+    fn value(&self, given: &Data) -> Result<Json, String> {
+        let keyword = self.keyword;
+        match (self.bound, given) {
+            (Bound::Values, Data::List(values)) if !values.is_empty() => {
+                let listed: Option<Vec<Json>> = values.iter().map(plain).collect();
+                listed.map(Json::from).ok_or_else(|| format!("'{keyword}' lists plain values"))
+            }
+            (Bound::Values, _) => Err(format!("'{keyword}' lists the values allowed, at least one")),
+            (Bound::Flag, Data::Bool(set)) => Ok(Json::from(*set)),
+            (Bound::Flag, _) => Err(format!("'{keyword}' is true or false")),
+            (_, Data::Int(_) | Data::Float(_)) if self.types == NUMBERS => {
+                plain(given).ok_or_else(|| format!("'{keyword}' is a finite number"))
+            }
+            (_, Data::Int(count)) if *count >= 0 => Ok(Json::from(*count)),
+            _ if self.types == NUMBERS => Err(format!("'{keyword}' is a number")),
+            _ => Err(format!("'{keyword}' is a whole number, 0 or more")),
+        }
+    }
+
+    /// Whether it speaks of a value `types` allows.
+    fn applies(&self, types: &BTreeSet<String>) -> bool {
+        types.is_empty() || self.types.is_empty() || self.types.iter().any(|name| types.contains(*name))
+    }
+
+    /// Whether `other`, the same limit in another declaration, allows no value `own` doesn't.
+    fn holds(&self, own: &Json, other: &Json) -> bool {
+        let bound = match self.bound {
+            Bound::AtLeast => "minimum",
+            Bound::AtMost => "maximum",
+            Bound::Values | Bound::Flag => return own == other,
+        };
+        other.is_number() && holds_at(bound, own, other)
+    }
+}
+
+/// A scalar as JSON; `None` for anything else.
+fn plain(value: &Data) -> Option<Json> {
+    match value {
+        Data::None => Some(Json::Null),
+        Data::Bool(value) => Some(Json::from(*value)),
+        Data::Int(value) => Some(Json::from(*value)),
+        Data::Float(value) if value.is_finite() => Some(Json::from(*value)),
+        Data::Str(value) => Some(Json::from(value.as_str())),
+        _ => None,
+    }
+}
+
+/// Whether the number `value` is within `limit`, set as the keyword `bound`.
+fn holds_at(bound: &str, limit: &Json, value: &Json) -> bool {
+    limit_errors(&[(bound, limit.clone())].into_iter().collect(), value).is_empty()
+}
+
+/// What is wrong with `value` under `limits`, a schema of limits alone.
+fn limit_errors(limits: &Json, value: &Json) -> Vec<String> {
+    match Validator::new(limits, TypeChecker::Content) {
+        Ok(schema) => schema.iter_errors(value).iter().map(SchemaError::message).collect(),
+        Err(error) => vec![error.to_string()],
+    }
+}
 
 /// What a declaration says of the fields it doesn't name.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -105,6 +225,8 @@ pub struct Shape {
     pub items: Option<Box<Shape>>,
     pub others: Others,
     pub required: BTreeSet<String>,
+    /// Its limits, as a schema of those keywords alone; null when it has none.
+    pub limits: Json,
 }
 
 /// Where a field path ends in a declaration.
@@ -149,6 +271,22 @@ impl Shape {
         !self.types.is_empty() && !self.types.contains("object") && !self.types.contains("array")
     }
 
+    /// Every value it allows, when its declaration lists them or leaves only null and the booleans.
+    fn listed(&self) -> Option<Vec<Json>> {
+        let few = !self.types.is_empty() && self.types.iter().all(|name| name == "null" || name == "boolean");
+        let values = match self.limits["enum"].as_array() {
+            Some(values) => values.clone(),
+            None if few => vec![Json::Null, Json::from(false), Json::from(true)],
+            None => return None,
+        };
+        let allows = |value: &Json| {
+            let mut found = Vec::new();
+            fits(self, value, "", &mut found);
+            found.is_empty()
+        };
+        Some(values.into_iter().filter(allows).collect())
+    }
+
     fn allows(&self, kind: FieldType) -> bool {
         self.types.is_empty()
             || self.types.contains(kind.name())
@@ -186,9 +324,17 @@ fn shape_of(value: &Data, at: &str, found: &mut Vec<StateFinding>) -> Shape {
         return Shape::default();
     };
     let mut shape = Shape::default();
+    let mut limits = Vec::new();
     for (key, item) in pairs {
         let key = to_str(key);
         let path = format!("{at}.{key}");
+        if let Some(limit) = LIMITS.iter().find(|limit| limit.keyword == key) {
+            match limit.value(item) {
+                Ok(value) => limits.push((limit, value)),
+                Err(message) => invalid(found, &path, message),
+            }
+            continue;
+        }
         match key.as_str() {
             "type" => {
                 let names: Vec<&Data> = match item {
@@ -239,7 +385,11 @@ fn shape_of(value: &Data, at: &str, found: &mut Vec<StateFinding>) -> Shape {
                     path,
                     message: format!(
                         "'{other}' is not one of the keywords a declaration uses: {}",
-                        KEYWORDS.join(", ")
+                        KEYWORDS
+                            .into_iter()
+                            .chain(LIMITS.map(|limit| limit.keyword))
+                            .collect::<Vec<_>>()
+                            .join(", ")
                     ),
                 });
             }
@@ -254,7 +404,45 @@ fn shape_of(value: &Data, at: &str, found: &mut Vec<StateFinding>) -> Shape {
             });
         }
     }
+    limited(&mut shape, limits, at, found);
     shape
+}
+
+/// Gives `shape` its limits, with a finding for each that can't mean what it says: one for a type
+/// the declaration doesn't allow, a least above its most, or a listed value the rest refuses.
+fn limited(shape: &mut Shape, limits: Vec<(&Limit, Json)>, at: &str, found: &mut Vec<StateFinding>) {
+    if limits.is_empty() {
+        return;
+    }
+    let listed = limits.iter().filter(|(limit, _)| limit.bound == Bound::Values);
+    let values: Vec<Json> = listed.filter_map(|(_, values)| values.as_array().cloned()).flatten().collect();
+    if shape.types.is_empty() {
+        shape.types = values.iter().map(|value| type_of(value).to_owned()).collect();
+    }
+    for (limit, _) in limits.iter().filter(|(limit, _)| !limit.applies(&shape.types)) {
+        let message = format!(
+            "'{}' limits {}, and the declaration allows {}",
+            limit.keyword,
+            limit.types.join(" or "),
+            types_text(&shape.types)
+        );
+        invalid(found, &format!("{at}.{}", limit.keyword), message);
+    }
+    shape.limits = limits.into_iter().map(|(limit, value)| (limit.keyword, value)).collect();
+    for (least, most) in PAIRS {
+        let (low, high) = (&shape.limits[least], &shape.limits[most]);
+        if low.is_number() && high.is_number() && !holds_at("maximum", high, low) {
+            invalid(found, &format!("{at}.{least}"), format!("'{least}' {low} is above '{most}' {high}"));
+        }
+    }
+    for value in &values {
+        let mut wrong = Vec::new();
+        fits(shape, value, "", &mut wrong);
+        if !wrong.is_empty() {
+            let message = format!("'enum' lists {value}, which the rest of the declaration doesn't allow");
+            invalid(found, &format!("{at}.enum"), message);
+        }
+    }
 }
 
 /// A declaration the record gives (a participant's sheet), read as far as the subset goes.
@@ -288,6 +476,15 @@ pub fn shape_of_json(value: &Json) -> Shape {
         .filter_map(Json::as_str)
         .map(str::to_owned)
         .collect();
+    let keywords = LIMITS.iter().flat_map(|limit| [Some(limit.keyword), limit.stricter]).flatten();
+    let mut limits: Vec<(&str, Json)> =
+        keywords.filter_map(|keyword| Some((keyword, value.get(keyword)?.clone()))).collect();
+    if let Some(only) = value.get("const") {
+        limits.push(("enum", Json::from(vec![only.clone()])));
+    }
+    if !limits.is_empty() {
+        shape.limits = limits.into_iter().collect();
+    }
     shape
 }
 
@@ -430,6 +627,16 @@ pub fn check_with_writes(
                 message: format!("Kind '{kind}' is not declared in state_kinds"),
             });
         }
+    }
+    for (at, participant_kind) in &declared.kindless_artifacts {
+        found.push(StateFinding {
+            code: PARTICIPANT_KIND_MISSING,
+            path: format!("{at}.entity_kind"),
+            message: format!(
+                "Participant kind '{participant_kind}' declares its entity's state and names no kind in \
+                 state_kinds, so nothing checks one against the other"
+            ),
+        });
     }
     for artifact in &declared.artifacts {
         let Some(kind) = kinds.get(&artifact.entity_kind) else {
@@ -652,9 +859,10 @@ fn types_text(types: &BTreeSet<String>) -> String {
 }
 
 /// Finds where `schema` (found at `at`) allows a value `kind` doesn't, at every depth: a type, a
-/// field, elements or other fields the kind doesn't allow, or a field the kind requires that the
-/// schema leaves out and no starting calculation sets. `field` is where the two are, from the
-/// entity; `kept`, the engine's fields at the top, which the kind leaves out.
+/// value outside the kind's limits, a field, elements or other fields the kind doesn't allow, or a
+/// field the kind requires that the schema leaves out and no starting calculation sets. `field` is
+/// where the two are, from the entity; `kept`, the engine's fields at the top, which the kind
+/// leaves out.
 fn within(
     schema: &Shape,
     kind: &Shape,
@@ -668,9 +876,11 @@ fn within(
         found.push(StateFinding { code: SCHEMA_OUTSIDE_KIND, path, message });
     };
     let named = if field.is_empty() { "the entity".to_owned() } else { format!("'{}'", field.join(".")) };
-    let fits =
+    let allowed =
         |name: &String| kind.types.contains(name) || (name == "integer" && kind.types.contains("number"));
-    if !kind.types.is_empty() && (schema.types.is_empty() || !schema.types.iter().all(fits)) {
+    let enumerated = !schema.limits["enum"].is_null();
+    let types_fit = kind.types.is_empty() || (!schema.types.is_empty() && schema.types.iter().all(allowed));
+    if !enumerated && !types_fit {
         outside(
             format!("{at}.type"),
             format!(
@@ -679,6 +889,40 @@ fn within(
                 types_text(&kind.types)
             ),
         );
+    }
+    if let Some(values) = schema.listed() {
+        let refused = values.iter().filter(|value| {
+            let mut wrong = Vec::new();
+            if types_fit || enumerated {
+                fits(kind, value, "", &mut wrong);
+            }
+            !wrong.is_empty()
+        });
+        let refused: Vec<String> = refused.map(Json::to_string).collect();
+        if !refused.is_empty() {
+            outside(
+                if enumerated { format!("{at}.enum") } else { at.to_owned() },
+                format!("The schema lets {named} be {}, and the kind doesn't", refused.join(" or ")),
+            );
+        }
+        if enumerated {
+            return;
+        }
+    } else {
+        for limit in LIMITS.iter().filter(|limit| limit.applies(&schema.types)) {
+            let own = &kind.limits[limit.keyword];
+            // A list or a text is never shorter than nothing.
+            let least = (limit.bound == Bound::AtLeast && limit.types != NUMBERS).then(|| Json::from(0));
+            let set = [Some(limit.keyword), limit.stricter].into_iter().flatten();
+            let mut given = set.map(|keyword| &schema.limits[keyword]).chain(&least);
+            if own.is_null() || *own == false || given.any(|other| limit.holds(own, other)) {
+                continue;
+            }
+            outside(
+                format!("{at}.{}", limit.keyword),
+                format!("The kind limits {named} to '{}' {own}, and the schema allows more", limit.keyword),
+            );
+        }
     }
     let mut inner = Vec::new();
     for (name, declaration) in &schema.properties {
@@ -772,6 +1016,13 @@ fn fits(shape: &Shape, value: &Json, at: &str, found: &mut Vec<StateFinding>) {
         });
         return;
     }
+    if !shape.limits.is_null() {
+        found.extend(limit_errors(&shape.limits, value).into_iter().map(|error| StateFinding {
+            code: VALUE_OUTSIDE_LIMITS,
+            path: at.to_owned(),
+            message: format!("'{at}': {error}"),
+        }));
+    }
     let inside = |part: &str| if at.is_empty() { part.to_owned() } else { format!("{at}.{part}") };
     if let Some(fields) = value.as_object() {
         for (key, item) in fields {
@@ -854,10 +1105,10 @@ impl Declarations {
     }
 
     /// Where `value`, held at `field` of an entity of `kind`, doesn't fit the kind's declaration:
-    /// a field the kind doesn't declare, a type it doesn't allow, or a required field missing. A
-    /// declaration is read as the check reads it (`properties` without `additionalProperties` is
-    /// closed); a field the engine keeps, or one inside an open part, is not checked. Paths are
-    /// the field's, dotted, with `[i]` for a list's elements.
+    /// a field the kind doesn't declare, a type it doesn't allow, a value outside its limits, or a
+    /// required field missing. A declaration is read as the check reads it (`properties` without
+    /// `additionalProperties` is closed); a field the engine keeps, or one inside an open part, is
+    /// not checked. Paths are the field's, dotted, with `[i]` for a list's elements.
     pub fn validate(&self, kind: &str, field: &[String], value: &Json) -> Vec<StateFinding> {
         let mut found = Vec::new();
         let at = field.join(".");
@@ -1288,5 +1539,129 @@ mod tests {
         assert_eq!(validate("lantern", "soot", json!(1)), [(FIELD_UNDECLARED, "soot".to_owned())]);
         assert_eq!(validate("lantern", "hp", json!("any")), [], "the engine's fields are the engine's");
         assert_eq!(validate("candle", "glow", json!(1)), [(KIND_UNKNOWN, "glow".to_owned())]);
+    }
+
+    /// The kind `lantern` of `limits`: a field for each keyword.
+    const LIMITED: &str = "state_kinds:\n  lantern:\n    properties:\n      glow: {type: [integer, 'null'], minimum: 0, maximum: 9}\n      wick: {type: string, minLength: 1, maxLength: 3}\n      tags: {type: array, items: {type: string, enum: [red, blue]}, minItems: 1, maxItems: 2, uniqueItems: true}\n      mode: {enum: [low, high, null]}\n      lit: {type: boolean, enum: [true]}\n";
+
+    #[test]
+    fn a_value_outside_a_limit_is_a_finding_and_a_limit_speaks_only_of_its_type() {
+        let declarations = Declarations::read(&data(LIMITED), &Declared::default()).expect("kinds");
+        let validate = |field: &str, value: Json| -> Vec<(&'static str, String)> {
+            let found = declarations.validate("lantern", &[field.to_owned()], &value);
+            found.into_iter().map(|found| (found.code, found.path)).collect()
+        };
+        use serde_json::json;
+        for (field, value) in [
+            ("glow", json!(0)),
+            ("glow", json!(9)),
+            ("glow", json!(null)),
+            ("wick", json!("ééé")),
+            ("tags", json!(["red", "blue"])),
+            ("mode", json!(null)),
+            ("lit", json!(true)),
+        ] {
+            assert_eq!(validate(field, value.clone()), [], "{field} {value}");
+        }
+        for (field, value, path) in [
+            ("glow", json!(-1), "glow"),
+            ("glow", json!(10), "glow"),
+            ("wick", json!(""), "wick"),
+            ("wick", json!("long"), "wick"),
+            ("tags", json!([]), "tags"),
+            ("tags", json!(["red", "red"]), "tags"),
+            ("tags", json!(["green"]), "tags[0]"),
+            ("mode", json!("off"), "mode"),
+            ("lit", json!(false), "lit"),
+        ] {
+            assert_eq!(
+                validate(field, value.clone()),
+                [(VALUE_OUTSIDE_LIMITS, path.to_owned())],
+                "{field} {value}"
+            );
+        }
+        assert_eq!(
+            validate("mode", json!(3)),
+            [(FIELD_TYPE_UNDECLARED, "mode".to_owned())],
+            "the listed values say the type"
+        );
+    }
+
+    #[test]
+    fn a_limit_that_cannot_mean_what_it_says_is_a_finding() {
+        let fields = [
+            ("minimum: low", "minimum"),
+            ("minLength: -1, type: string", "minLength"),
+            ("maxItems: 1.5, type: array", "maxItems"),
+            ("uniqueItems: 1, type: array", "uniqueItems"),
+            ("enum: []", "enum"),
+            ("enum: [[1]]", "enum"),
+            ("type: string, minimum: 1", "minimum"),
+            ("type: integer, minimum: 3, maximum: 2", "minimum"),
+            ("type: string, minLength: 3, maxLength: 2", "minLength"),
+            ("type: string, enum: [red, 2]", "enum"),
+            ("type: integer, maximum: 2, enum: [1, 3]", "enum"),
+            ("pattern: a", "pattern"),
+        ];
+        for (declaration, keyword) in fields {
+            let yaml = format!("state_kinds:\n  lantern:\n    properties:\n      glow: {{{declaration}}}\n");
+            let (_, found) = declared_kinds(&data(&yaml)).expect("kinds");
+            let found: Vec<_> = found.into_iter().map(|found| (found.code, found.path)).collect();
+            let path = format!("$.state_kinds.lantern.properties.glow.{keyword}");
+            assert_eq!(found, [(KIND_SCHEMA_INVALID, path)], "{declaration}");
+        }
+        assert_eq!(declared_kinds(&data(LIMITED)).expect("kinds").1, []);
+    }
+
+    #[test]
+    fn an_artifacts_schema_may_be_tighter_than_its_kinds_limits_and_never_looser() {
+        let (kinds, _) = declared_kinds(&data(LIMITED)).expect("kinds");
+        let outside = |field: &str, schema: Json| -> Vec<String> {
+            let mut found = Vec::new();
+            let kind = &kinds["lantern"].properties[field];
+            let at = &mut vec![field.to_owned()];
+            within(&shape_of_json(&schema), kind, field, at, &BTreeSet::new(), &[], &mut found);
+            assert!(found.iter().all(|found| found.code == SCHEMA_OUTSIDE_KIND));
+            found.into_iter().map(|found| found.path).collect()
+        };
+        use serde_json::json;
+        for (field, schema) in [
+            ("glow", json!({"type": "integer", "minimum": 0, "maximum": 9})),
+            ("glow", json!({"type": "integer", "minimum": 2, "exclusiveMaximum": 9.5, "maximum": 9.0})),
+            ("glow", json!({"type": "integer", "exclusiveMinimum": 0, "maximum": 3})),
+            ("glow", json!({"type": "null"})),
+            ("glow", json!({"enum": [1, null]})),
+            ("glow", json!({"const": 9})),
+            ("wick", json!({"type": "string", "minLength": 2, "maxLength": 2})),
+            (
+                "tags",
+                json!({"type": "array", "items": {"enum": ["red"]}, "minItems": 1, "maxItems": 1, "uniqueItems": true}),
+            ),
+            ("mode", json!({"type": "string", "enum": ["low"]})),
+            ("mode", json!({"type": "null"})),
+            ("lit", json!({"type": "boolean", "enum": [true]})),
+        ] {
+            assert_eq!(outside(field, schema.clone()), [""; 0], "{field} {schema}");
+        }
+        for (field, schema, at) in [
+            ("glow", json!({"type": "integer"}), vec!["glow.minimum", "glow.maximum"]),
+            (
+                "glow",
+                json!({"type": "integer", "minimum": -1, "maximum": 10}),
+                vec!["glow.minimum", "glow.maximum"],
+            ),
+            ("glow", json!({"enum": [1, 10]}), vec!["glow.enum"]),
+            ("wick", json!({"type": "string"}), vec!["wick.minLength", "wick.maxLength"]),
+            (
+                "tags",
+                json!({"type": "array", "items": {"type": "string"}}),
+                vec!["tags.minItems", "tags.maxItems", "tags.uniqueItems", "tags.items.enum"],
+            ),
+            ("mode", json!({"type": "string"}), vec!["mode.enum"]),
+            ("mode", json!({"enum": ["low", "off"]}), vec!["mode.enum"]),
+            ("lit", json!({"type": "boolean"}), vec!["lit"]),
+        ] {
+            assert_eq!(outside(field, schema.clone()), at, "{field} {schema}");
+        }
     }
 }

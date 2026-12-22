@@ -92,6 +92,11 @@ pub fn declared(record: &Json) -> Declared {
                 written,
                 calculated,
             });
+        } else if state.as_object().is_some() {
+            declared.kindless_artifacts.push((
+                format!("$.participant_artifacts[{index}]"),
+                artifact["kind"].as_str().unwrap_or_default().to_owned(),
+            ));
         }
     }
     declared
