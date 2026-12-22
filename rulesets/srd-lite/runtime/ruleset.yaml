@@ -44728,19 +44728,6 @@ state_kinds:
       true_polymorph_unaware: {type: boolean}
       truesight_feet: {type: [integer, 'null']}
       truth_zone_aware: {type: boolean}
-      tsunami_swim_receipt:
-        type: object
-        properties:
-          body_id: {}
-          consumed: {}
-          destination: {}
-          extents: {}
-          height: {}
-          origin: {}
-          plane: {}
-          sequence: {}
-          source_id: {}
-          tick: {}
       turn_effect_blinded: {type: boolean}
       turn_effect_poisoned: {type: boolean}
       turn_effect_stunned: {type: boolean}
@@ -44846,15 +44833,10 @@ tools:
           field: _tsunami_segment_budget_mode
           value: _levitate_grip_budget_mode
       - set:
-          field: _tsunami_segment_budget_mode
-          value: '''walk'''
-        condition: _tsunami_ordinary_swim == true
-      - set:
           field: _ordinary_swim_budget_mode
           value: _tsunami_segment_budget_mode
-      - condition: mode == 'swim' and (_ordinary_water_swim == true or _tsunami_ordinary_swim == true) and
-          (actor_state.swim_speed == null or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement
-          != true
+      - condition: mode == 'swim' and (_ordinary_water_swim == true) and (actor_state.swim_speed == null
+          or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement != true
         on_true:
         - set:
             field: _ordinary_swim_budget_mode
@@ -44893,15 +44875,10 @@ tools:
           field: _tsunami_segment_budget_mode
           value: _levitate_grip_budget_mode
       - set:
-          field: _tsunami_segment_budget_mode
-          value: '''walk'''
-        condition: _tsunami_ordinary_swim == true
-      - set:
           field: _ordinary_swim_budget_mode
           value: _tsunami_segment_budget_mode
-      - condition: mode == 'swim' and (_ordinary_water_swim == true or _tsunami_ordinary_swim == true) and
-          (actor_state.swim_speed == null or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement
-          != true
+      - condition: mode == 'swim' and (_ordinary_water_swim == true) and (actor_state.swim_speed == null
+          or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement != true
         on_true:
         - set:
             field: _ordinary_swim_budget_mode
@@ -157655,26 +157632,14 @@ tools:
       - require:
           condition: combat.turn_active == true and combat.active_actor == _actor_state_id
           error: Move the active creature on its turn.
-      - call: qualify_srd_tsunami_swim_segment
-        params:
-          actor_state: '{_actor_state_id}'
-          destination: '{destination}'
-          mode: '{mode}'
-        export_context:
-          _tsunami_ordinary_swim: _tsunami_ordinary_swim
       - set:
           field: _tsunami_segment_budget_mode
           value: _levitate_grip_budget_mode
       - set:
-          field: _tsunami_segment_budget_mode
-          value: '''walk'''
-        condition: _tsunami_ordinary_swim == true
-      - set:
           field: _ordinary_swim_budget_mode
           value: _tsunami_segment_budget_mode
-      - condition: mode == 'swim' and (_ordinary_water_swim == true or _tsunami_ordinary_swim == true)
-          and (actor_state.swim_speed == null or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement
-          != true
+      - condition: mode == 'swim' and (_ordinary_water_swim == true) and (actor_state.swim_speed == null
+          or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement != true
         on_true:
         - set:
             field: _ordinary_swim_budget_mode
@@ -249991,7 +249956,6 @@ tools:
         export_context:
           _body_hit: _segment_hit
           _body_entry: _segment_entry
-          _body_exit: _segment_exit
     - set:
         field: _body_hit
         value: start[0] > _body_bounds.min[0] and start[0] < _body_bounds.max[0] and start[1] > _body_bounds.min[1]
@@ -251400,29 +251364,9 @@ tools:
                 end: '{_tsunami_swim_body.position}'
               export_context:
                 _body_hit: _body_hit
-            - condition: _body_hit == true
-              on_true:
-              - set:
-                  field: _tsunami_swim_receipt
-                  value: actor_state.tsunami_swim_receipt
-              - require:
-                  condition: mode == 'swim' and _tsunami_swim_receipt != null and _tsunami_swim_receipt.consumed
-                    == false and _tsunami_swim_receipt.source_id == _tsunami_swim_source.id and _tsunami_swim_receipt.tick
-                    == lasting_state.lasting_tick and _tsunami_swim_receipt.body_id == _tsunami_swim_body.id
-                  error: A creature caught in the water must actually succeed at the source Athletics
-                    check.
-              - require:
-                  condition: destination[0] == _tsunami_swim_receipt.destination[0] and _tsunami_swim_body.position[0]
-                    == _tsunami_swim_receipt.origin[0]
-                  error: Use only the actual checked swimming path.
-              - require:
-                  condition: destination[1] == _tsunami_swim_receipt.destination[1] and _tsunami_swim_body.position[1]
-                    == _tsunami_swim_receipt.origin[1]
-                  error: Use only the actual checked swimming path.
-              - require:
-                  condition: destination[2] == _tsunami_swim_receipt.destination[2] and _tsunami_swim_body.position[2]
-                    == _tsunami_swim_receipt.origin[2]
-                  error: Use only the actual checked swimming path.
+            - require:
+                condition: _body_hit != true
+                error: A creature caught in the water must actually succeed at the source Athletics check.
     metadata:
       category: internal
       visible_to_player: false
@@ -251490,112 +251434,6 @@ tools:
     - set:
         field: _tsunami_ordinary_swim
         value: false
-    - condition: mode == 'swim' and lasting_state.has_tsunami_sources == true and actor_state.tsunami_swim_receipt
-        != null
-      on_true:
-      - set:
-          field: _tsunami_segment_receipt
-          value: actor_state.tsunami_swim_receipt
-      - require:
-          condition: _tsunami_segment_receipt.consumed == false and _tsunami_segment_receipt.tick == lasting_state.lasting_tick
-          error: Only the current genuine successful Athletics receipt authorizes this source swim.
-      - call: initialize_srd_lite_constants_5766c11a9ecf
-        export_context: '*'
-      - set:
-          field: _tsunami_lookup
-          value: lasting_state.tsunami_sources
-        condition: lasting_state.tsunami_sources != null
-      - for_each:
-          collection: _tsunami_lookup
-          as: _tsunami_candidate
-          do:
-          - condition: _tsunami_candidate.id == _tsunami_segment_receipt.source_id
-            on_true:
-            - require:
-                condition: _tsunami_source == null
-                error: Tsunami source identity is ambiguous.
-            - set:
-                field: _tsunami_source
-                value: _tsunami_candidate
-      - require:
-          condition: _tsunami_source != null
-          error: Select an authentic retained Tsunami source.
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_actor_state_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - set:
-          field: _tsunami_segment_body
-          value: _info_scene_entity
-      - require:
-          condition: _tsunami_source.active == true and _tsunami_source.sequence == _tsunami_segment_receipt.sequence
-            and _tsunami_segment_body.id == _tsunami_segment_receipt.body_id and _tsunami_segment_body.metadata.plane
-            == _tsunami_segment_receipt.plane and _tsunami_segment_body.height == _tsunami_segment_receipt.height
-            and _tsunami_segment_body.footprint.half_extents[0] == _tsunami_segment_receipt.extents[0]
-            and _tsunami_segment_body.footprint.half_extents[1] == _tsunami_segment_receipt.extents[1]
-          error: The actual water source, body or plane changed before this swim segment.
-      - set:
-          field: _tsunami_checked_delta
-          value:
-          - _tsunami_segment_receipt.destination[0] - _tsunami_segment_receipt.origin[0]
-          - _tsunami_segment_receipt.destination[1] - _tsunami_segment_receipt.origin[1]
-          - _tsunami_segment_receipt.destination[2] - _tsunami_segment_receipt.origin[2]
-      - set:
-          field: _tsunami_checked_square
-          value: _tsunami_checked_delta[0] ** 2 + _tsunami_checked_delta[1] ** 2 + _tsunami_checked_delta[2]
-            ** 2
-      - require:
-          condition: _tsunami_checked_square > 0
-          error: A swim needs a genuine positive path.
-      - set:
-          field: _tsunami_segment_start_t
-          value: ((_tsunami_segment_body.position[0] - _tsunami_segment_receipt.origin[0]) * _tsunami_checked_delta[0]
-            + (_tsunami_segment_body.position[1] - _tsunami_segment_receipt.origin[1]) * _tsunami_checked_delta[1]
-            + (_tsunami_segment_body.position[2] - _tsunami_segment_receipt.origin[2]) * _tsunami_checked_delta[2])
-            * _tsunami_checked_square ** -1
-      - set:
-          field: _tsunami_segment_end_t
-          value: ((destination[0] - _tsunami_segment_receipt.origin[0]) * _tsunami_checked_delta[0] +
-            (destination[1] - _tsunami_segment_receipt.origin[1]) * _tsunami_checked_delta[1] + (destination[2]
-            - _tsunami_segment_receipt.origin[2]) * _tsunami_checked_delta[2]) * _tsunami_checked_square
-            ** -1
-      - require:
-          condition: _tsunami_segment_start_t >= -0.000001 and _tsunami_segment_end_t <= 1.000001 and
-            _tsunami_segment_end_t > _tsunami_segment_start_t
-          error: Use only the actually checked forward swim path.
-      - require:
-          condition: abs(_tsunami_segment_body.position[0] - _tsunami_segment_receipt.origin[0] - _tsunami_segment_start_t
-            * _tsunami_checked_delta[0]) < 0.000001 and abs(destination[0] - _tsunami_segment_receipt.origin[0]
-            - _tsunami_segment_end_t * _tsunami_checked_delta[0]) < 0.000001
-          error: The actual movement segment must lie on the saved checked swim path.
-      - require:
-          condition: abs(_tsunami_segment_body.position[1] - _tsunami_segment_receipt.origin[1] - _tsunami_segment_start_t
-            * _tsunami_checked_delta[1]) < 0.000001 and abs(destination[1] - _tsunami_segment_receipt.origin[1]
-            - _tsunami_segment_end_t * _tsunami_checked_delta[1]) < 0.000001
-          error: The actual movement segment must lie on the saved checked swim path.
-      - require:
-          condition: abs(_tsunami_segment_body.position[2] - _tsunami_segment_receipt.origin[2] - _tsunami_segment_start_t
-            * _tsunami_checked_delta[2]) < 0.000001 and abs(destination[2] - _tsunami_segment_receipt.origin[2]
-            - _tsunami_segment_end_t * _tsunami_checked_delta[2]) < 0.000001
-          error: The actual movement segment must lie on the saved checked swim path.
-      - call: resolve_srd_tsunami_body_segment
-        params:
-          source_id: '{_tsunami_source.id}'
-          moving_subject: '{_actor_state_id}'
-          start: '{_tsunami_segment_body.position}'
-          end: '{destination}'
-        export_context:
-          _body_hit: _body_hit
-          _body_exit: _body_exit
-      - require:
-          condition: _body_hit == true and _body_exit >= 0.999999
-          error: Stop at the actual water exit face; swimming beyond it needs its fall consequence first.
-      - set:
-          field: _tsunami_ordinary_swim
-          value: (actor_state.swim_speed == null or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement
-            != true
     metadata:
       category: internal
       visible_to_player: false
@@ -256704,15 +256542,10 @@ tools:
           field: _tsunami_segment_budget_mode
           value: _levitate_grip_budget_mode
       - set:
-          field: _tsunami_segment_budget_mode
-          value: '''walk'''
-        condition: _tsunami_ordinary_swim == true
-      - set:
           field: _ordinary_swim_budget_mode
           value: _tsunami_segment_budget_mode
-      - condition: mode == 'swim' and (_ordinary_water_swim == true or _tsunami_ordinary_swim == true)
-          and (actor_state.swim_speed == null or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement
-          != true
+      - condition: mode == 'swim' and (_ordinary_water_swim == true) and (actor_state.swim_speed == null
+          or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement != true
         on_true:
         - set:
             field: _ordinary_swim_budget_mode
@@ -256751,15 +256584,10 @@ tools:
           field: _tsunami_segment_budget_mode
           value: _levitate_grip_budget_mode
       - set:
-          field: _tsunami_segment_budget_mode
-          value: '''walk'''
-        condition: _tsunami_ordinary_swim == true
-      - set:
           field: _ordinary_swim_budget_mode
           value: _tsunami_segment_budget_mode
-      - condition: mode == 'swim' and (_ordinary_water_swim == true or _tsunami_ordinary_swim == true)
-          and (actor_state.swim_speed == null or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement
-          != true
+      - condition: mode == 'swim' and (_ordinary_water_swim == true) and (actor_state.swim_speed == null
+          or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement != true
         on_true:
         - set:
             field: _ordinary_swim_budget_mode
