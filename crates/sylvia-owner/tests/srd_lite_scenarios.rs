@@ -2491,6 +2491,18 @@ fn play_from_041_with(
     sources: impl FnOnce(&Path) -> BundledSources,
     saved: impl FnOnce(&Path),
 ) -> JsonMap {
+    play_updating("shipped-0.4.1", scenario, sources, saved)
+}
+
+/// `play`, starting from the SRD Lite in `tests/fixtures/<shipped>`, with the SRD Lite that
+/// `sources` gives as the update a `rules_update` step takes; then `saved` reads the scenario's
+/// campaign database before it is deleted.
+fn play_updating(
+    shipped: &str,
+    scenario: J,
+    sources: impl FnOnce(&Path) -> BundledSources,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
     let id = scenario["id"].as_str().unwrap();
     if !in_this_shard(id) {
         println!("{id}: played in another SYLVIA_SRD_SCENARIO_SHARD");
@@ -2498,7 +2510,7 @@ fn play_from_041_with(
     }
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let shipped = BundledPackages::new(BundledSources::from_repository_root(
-        &repository().join("tests").join("fixtures").join("shipped-0.4.1"),
+        &repository().join("tests").join("fixtures").join(shipped),
     ));
     let archive = shipped.bundled_srd_archive().unwrap();
     let scenario = scenario.as_object().unwrap().clone();
@@ -2656,7 +2668,12 @@ fn reads_the_updated_rules_reference(directory: &Path) {
 /// The starting SRD Lite state 0.4.1's Rift Awakening Plan gives a new campaign (its advancement),
 /// so the scenario's campaign is shaped like a real 0.4.1 save.
 fn rift_041_state() -> J {
-    let plan = read_json("tests/fixtures/shipped-0.4.1/campaign-plans/rift-awakening/plan.json");
+    rift_state("shipped-0.4.1")
+}
+
+/// The starting SRD Lite state the Rift Awakening Plan in `tests/fixtures/<shipped>` gives.
+fn rift_state(shipped: &str) -> J {
+    let plan = read_json(&format!("tests/fixtures/{shipped}/campaign-plans/rift-awakening/plan.json"));
     fn find(value: &J) -> Option<J> {
         match value {
             J::Object(map) if map.get("key") == Some(&json!("state")) && map.get("namespace").is_some() => {
@@ -2676,6 +2693,11 @@ fn rift_041_state() -> J {
 /// parameters as saved, and the player resumes. Then the player's message starts the GM's turn,
 /// which plays `after`.
 fn updated_mid_cast(id: &str, after: J, rolls: &[J]) -> JsonMap {
+    updated_mid_cast_from("shipped-0.4.1", id, after, rolls)
+}
+
+/// [`updated_mid_cast`] for a campaign on the SRD Lite in `tests/fixtures/<shipped>`.
+fn updated_mid_cast_from(shipped: &str, id: &str, after: J, rolls: &[J]) -> JsonMap {
     let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
     let pending = |path: &[&str]| {
         let mut full = vec![json!(LASTING), json!("pending_srd_actions"), json!("action-1")];
@@ -2684,11 +2706,12 @@ fn updated_mid_cast(id: &str, after: J, rolls: &[J]) -> JsonMap {
     };
     let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
     all_rolls.extend_from_slice(rolls);
-    play_from_041(json!({
-        "id": id, "description": "A 0.4.1 campaign takes the rules update with a cast open.",
+    let live = |_: &Path| BundledSources::from_repository_root(&repository());
+    let scenario = json!({
+        "id": id, "description": "A saved campaign takes the rules update with a cast open.",
         "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
-                          {"key": "state", "value": rift_041_state()}],
+                          {"key": "state", "value": rift_state(shipped)}],
         "participants": [bard],
         "rolls": all_rolls,
         "steps": [
@@ -2717,7 +2740,8 @@ fn updated_mid_cast(id: &str, after: J, rolls: &[J]) -> JsonMap {
                 {"subject": "receipt", "path": ["retry_offered"], "equals": false}]},
             after
         ]
-    }))
+    });
+    play_updating(shipped, scenario, live, passes_startup_check)
 }
 
 /// Design 11.3: after the update, the open window completes. The wolf fails its save and takes
@@ -8965,5 +8989,51 @@ fn a_creature_can_hold_its_breath() {
             tool("set_srd_respiration", json!({"target_state": "wolf-1", "medium": "water"})),
         ], json!([committed(1)]))]
     }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A campaign on the rules 0.4.2 shipped, stopped mid-fight with a cast open, takes these rules: no
+/// conflict, its state as it was, and the open cast completes.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_with_a_cast_open_takes_the_rules_update() {
+    let result = updated_mid_cast_from(
+        "shipped-0.4.2",
+        "update-042-mid-cast",
+        the_cast_settles(),
+        &the_wolf_fails_its_save(),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A character saved by 0.4.2 takes these rules between fights and has their species' traits from
+/// then on, with nothing about them changed by the update.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_character_has_their_species_traits_after_the_rules_update() {
+    let (character, state) = of_species("Elf");
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "update-042-elf", "description": "An elf saved by 0.4.2 takes the rules update.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"bram": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [character], "rolls": rolled(20, &[3, 17]),
+            "steps": [
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                    {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                {"kind": "resume", "expect": []},
+                step("I look away from the singer.", vec![saves("wisdom", "charmed")], json!([
+                    committed(0),
+                    {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details", 0],
+                     "equals": {"label": "D20 results", "value": [3, 17], "emphasis": false}}]))
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
