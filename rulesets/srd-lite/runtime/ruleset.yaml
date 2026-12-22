@@ -43263,10 +43263,6 @@ state_kinds:
         items: {}
       damage_vulnerabilities: {type: [array, 'null']}
       darkvision_feet: {type: [integer, 'null']}
-      data:
-        type: object
-        properties:
-          armor_class: {}
       death_creature_type: {}
       death_failures: {type: integer}
       death_old_age: {type: boolean}
@@ -262028,10 +262024,6 @@ tools:
       - set:
           field: _presence_ac
           value: target_state.armor_class
-      - set:
-          field: _presence_ac
-          value: target_state.data.armor_class
-        condition: target_state.data != null
       - require:
           condition: _presence_ac != null
           error: The actual creature needs its native Armor Class.
