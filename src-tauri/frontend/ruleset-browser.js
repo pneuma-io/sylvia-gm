@@ -76,6 +76,14 @@
   function setPackageInstallStatus(message) {
     $('package-install-status').textContent = message;
   }
+  /**
+   * How a character card's import went, brought into view: its preview is below the line that says so.
+   * @param {string} message
+   */
+  function setCharacterCardOutcome(message) {
+    setPackageInstallStatus(message);
+    $('package-install-status').scrollIntoView({ block: 'nearest' });
+  }
   /** @param {boolean} busy */
   function setCharacterCardBusy(busy) {
     state.characterCardBusy = busy;
@@ -105,6 +113,15 @@
       }
       $('character-card-preview-detail-text').textContent = details.join('\n');
       $('character-card-preview-details').open = false;
+      $('character-card-preview-warnings').textContent = (report.warnings || []).join(' ');
+      $('character-card-preview-warnings').hidden = !report.warnings?.length;
+      for (const [id, label, items] of [
+        ['character-card-preview-missing', 'Not in this file', report.missing],
+        ['character-card-preview-left-out', 'Left out', report.left_out],
+      ]) {
+        $(id).textContent = `${label}: ${(items || []).join('; ')}.`;
+        $(id).hidden = !items?.length;
+      }
       const notices = [...(report.unsupported || []), ...(report.omitted || [])].filter(
         (notice) => notice !== 'No source bytes discarded; unsupported behavior is not activated.',
       );
@@ -118,7 +135,7 @@
       $('character-card-preview-notices').hidden = !notices.length;
       $('character-card-preview').hidden = false;
     } catch (error) {
-      setPackageInstallStatus(friendlyCommandError('Character-card preview failed', error));
+      setCharacterCardOutcome(friendlyCommandError('Character-card preview failed', error));
     } finally {
       setCharacterCardBusy(false);
     }
@@ -133,7 +150,7 @@
         throw new Error('Character-card import was not confirmed');
       state.pendingCharacterCard = null;
       $('character-card-preview').hidden = true;
-      setPackageInstallStatus(
+      setCharacterCardOutcome(
         `Saved ${result.profile.name} as a Universal character card. Needs ruleset adaptations. Choose it during campaign setup and adapt it to your selected ruleset.`,
       );
       if (state.bridge.campaign_creation_catalog) {
@@ -141,7 +158,7 @@
         renderCharacterProfiles();
       }
     } catch (error) {
-      setPackageInstallStatus(friendlyCommandError('Character-card import failed', error));
+      setCharacterCardOutcome(friendlyCommandError('Character-card import failed', error));
     } finally {
       setCharacterCardBusy(false);
     }

@@ -56,8 +56,39 @@ fn profile_error(code: &str, message: &str, path: &str) -> DomainError {
     .into()
 }
 
-fn depth_error() -> DomainError {
-    profile_error("profile_depth_invalid", "Use at most 32 nesting levels.", "$")
+/// Why JSON from a file isn't read. Each reader says it in its own words.
+pub(crate) enum JsonRefusal {
+    /// Empty, or over the reader's limit.
+    Size,
+    At {
+        line: usize,
+        column: usize,
+    },
+    TooDeep,
+    NotFinite,
+    /// Not UTF-8, a member named twice, or a number JSON doesn't have.
+    Malformed,
+}
+
+impl From<JsonRefusal> for DomainError {
+    fn from(refusal: JsonRefusal) -> Self {
+        let (code, message) = match refusal {
+            JsonRefusal::Size => (
+                "profile_bytes_invalid",
+                "Supply a nonempty profile of at most 256 KiB; do not truncate.".to_owned(),
+            ),
+            JsonRefusal::At { line, column } => {
+                ("profile_json_invalid", format!("Correct malformed JSON at line {line}, column {column}."))
+            }
+            JsonRefusal::TooDeep => ("profile_depth_invalid", "Use at most 32 nesting levels.".into()),
+            JsonRefusal::NotFinite => ("profile_number_invalid", "Use finite JSON numbers.".into()),
+            JsonRefusal::Malformed => (
+                "profile_json_invalid",
+                "Use unique-member UTF-8 JSON, finite numbers and at most 32 nesting levels.".into(),
+            ),
+        };
+        profile_error(code, &message, "$")
+    }
 }
 
 /// The shape of a read document for the walk: containers in member order, and where a number
@@ -136,16 +167,14 @@ fn shape(text: &[u8], index: &mut usize) -> Shape {
 
 /// The shape walk: a stack popped from the end, children pushed in order; depth is checked
 /// before finiteness on each item.
-fn walk_shape(root: &Shape) -> DomainResult<()> {
+fn walk_shape(root: &Shape) -> Result<(), JsonRefusal> {
     let mut pending = vec![(root, 0usize)];
     while let Some((item, depth)) = pending.pop() {
         if depth > 32 {
-            return Err(depth_error());
+            return Err(JsonRefusal::TooDeep);
         }
         match item {
-            Shape::Infinite => {
-                return Err(profile_error("profile_number_invalid", "Use finite JSON numbers.", "$"));
-            }
+            Shape::Infinite => return Err(JsonRefusal::NotFinite),
             Shape::Container(children) => pending.extend(children.iter().map(|child| (child, depth + 1))),
             Shape::Other => {}
         }
@@ -169,48 +198,33 @@ fn deeper_than_32(value: &Json) -> bool {
     false
 }
 
-/// The same bounded, unique-member JSON read, for `character_card_import`.
-pub(crate) fn parse_profile_json(data: &[u8]) -> DomainResult<Json> {
-    parse(data)
-}
-
 /// Bound both decoding and recursive JSON before structural validation.
 fn parse(data: &[u8]) -> DomainResult<Json> {
-    if data.is_empty() || data.len() > MAX_PROFILE_BYTES {
-        return Err(profile_error(
-            "profile_bytes_invalid",
-            "Supply a nonempty profile of at most 256 KiB; do not truncate.",
-            "$",
-        ));
+    Ok(parse_json_within(data, MAX_PROFILE_BYTES)?)
+}
+
+/// The same unique-member, bounded-depth JSON read for a file of at most `limit` bytes.
+pub(crate) fn parse_json_within(data: &[u8], limit: usize) -> Result<Json, JsonRefusal> {
+    if data.is_empty() || data.len() > limit {
+        return Err(JsonRefusal::Size);
     }
-    let malformed = || {
-        profile_error(
-            "profile_json_invalid",
-            "Use unique-member UTF-8 JSON, finite numbers and at most 32 nesting levels.",
-            "$",
-        )
-    };
-    let Ok(text) = std::str::from_utf8(data) else { return Err(malformed()) };
+    let Ok(text) = std::str::from_utf8(data) else { return Err(JsonRefusal::Malformed) };
     let hooked = match loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
         Ok(hooked) => hooked,
         Err(HookFailure::Decode(error)) => {
-            return Err(profile_error(
-                "profile_json_invalid",
-                &format!("Correct malformed JSON at line {}, column {}.", error.lineno, error.colno),
-                "$",
-            ))
+            return Err(JsonRefusal::At { line: error.lineno, column: error.colno })
         }
-        Err(HookFailure::Constant(_) | HookFailure::Duplicate(_)) => return Err(malformed()),
+        Err(HookFailure::Constant(_) | HookFailure::Duplicate(_)) => return Err(JsonRefusal::Malformed),
         // Too deep: the walk's own depth refusal.
         Err(HookFailure::Unsupported(error)) if error.message == "Invalid JSON: recursion limit exceeded" => {
-            return Err(depth_error())
+            return Err(JsonRefusal::TooDeep)
         }
-        Err(HookFailure::Unsupported(_)) => return Err(malformed()),
+        Err(HookFailure::Unsupported(_)) => return Err(JsonRefusal::Malformed),
     };
     if hooked.non_finite {
         walk_shape(&shape(text.as_bytes(), &mut 0))?;
     } else if deeper_than_32(&hooked.value) {
-        return Err(depth_error());
+        return Err(JsonRefusal::TooDeep);
     }
     Ok(hooked.value)
 }
