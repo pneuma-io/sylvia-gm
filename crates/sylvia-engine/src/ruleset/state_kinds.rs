@@ -34,7 +34,7 @@
 
 use super::data_ops::to_str;
 use super::state_draft::{
-    draft, Access, ArtifactKind, Declared, FieldType, Holding, ELEMENT, ENGINE_COMBAT_FIELDS,
+    draft, Access, ArtifactKind, Declared, FieldType, Holding, Written, ELEMENT, ENGINE_COMBAT_FIELDS,
     ENGINE_ENTITY_FIELDS, HOST_PARTICIPANT_FIELDS,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -557,7 +557,7 @@ pub fn check_with_writes(
             continue;
         }
         if let (Some(written), [Found::Declared(shape)]) = (&access.write, found_at.as_slice()) {
-            let refused = written.iter().find(|written| !shape.allows(**written));
+            let refused = written.types.iter().find(|written| !shape.allows(**written));
             if let Some(written) =
                 refused.filter(|_| reported.insert((access.path.clone(), format!("{field} type"))))
             {
@@ -951,9 +951,7 @@ pub fn writes_to(access: &Access, field: &[String]) -> bool {
         return written[..field.len()] == *field;
     }
     field[..written.len()] == **written
-        && access.write.as_ref().is_some_and(|kinds| {
-            kinds.is_empty() || kinds.iter().any(|kind| matches!(kind, FieldType::Object | FieldType::List))
-        })
+        && access.write.as_ref().is_some_and(Written::may_hold_fields)
 }
 
 /// The runtime with its state declarations taken out: no `state_kinds`, and no `kind` on a
@@ -1060,6 +1058,19 @@ mod tests {
             findings(&yaml, &declared),
             [(FIELD_NEVER_WRITTEN, "$.state_kinds.lantern.properties.soot".to_owned())]
         );
+    }
+
+    #[test]
+    fn a_write_that_may_be_an_object_writes_the_fields_inside_it() {
+        let yaml = |value: &str| {
+            format!(
+                "{TOOLS}    - set: {{field: lamp.badge, value: \"{value}\"}}\nstate_kinds:\n  lantern:\n    properties:\n      glow: {{type: integer}}\n      wick: {{}}\n      badge: {{type: [object, 'null'], properties: {{mark: {{}}}}}}\n"
+            )
+        };
+        let mark = "$.state_kinds.lantern.properties.badge.properties.mark";
+        let nothing = Declared::default();
+        assert_eq!(findings(&yaml("null"), &nothing), [(FIELD_NEVER_WRITTEN, mark.to_owned())]);
+        assert_eq!(findings(&yaml("if(lamp.glow > 0, null, lamp.wick)"), &nothing), []);
     }
 
     #[test]
