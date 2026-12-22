@@ -44112,7 +44112,6 @@ state_kinds:
           properties:
             loyal_actor_ids: {}
             name: {}
-      plane_shift_linked_hands: {}
       prayer_cast_targets: {}
       prayer_of_healing_used: {type: boolean}
       prepared_spells:
@@ -147886,121 +147885,9 @@ tools:
                   destination: '{_travel_placement.position}'
                   plane: '{_travel_arrival.plane}'
                   teleport: true
-      - condition: spell == 'plane_shift'
-        on_true:
-        - require:
-            condition: len(_travel_targets) <= 8 and (len(_travel_targets) == 0 or all_targets_willing
-              == true)
-            error: Plane Shift permits only eight willing companions.
-        - call: srd_information_scene_entity
-          params:
-            subject: '{travel_destination_subject}'
-          export_context:
-            _info_scene_entity: _info_scene_entity
-            _info_position: _info_position
-        - set:
-            field: _travel_anchor
-            value: _info_scene_entity
-        - require:
-            condition: _travel_anchor.metadata.plane != null and _travel_anchor.metadata.plane != _travel_caster.metadata.plane
-            error: Plane Shift travels to an actual different plane.
-        - require:
-            condition: caster_state.plane_shift_linked_hands != null and _caster_state_id in caster_state.plane_shift_linked_hands
-            error: Record the actual closed linked-hands circle before Plane Shift.
-        - require:
-            condition: len(caster_state.plane_shift_linked_hands) == len(_travel_targets) + 1
-            error: The linked-hands circle must contain exactly these travelers.
-        - for_each:
-            collection: _travel_targets
-            as: _travel_target
-            do:
-            - require:
-                condition: _travel_target in caster_state.plane_shift_linked_hands and _travel_target
-                  != _caster_state_id
-                error: Each selected traveler must actually link hands in this circle.
-        - set:
-            field: _travel_hand_seen
-            value: []
-        - set:
-            field: _travel_hand_circle
-            value: caster_state.plane_shift_linked_hands
-        - set:
-            field: _travel_hand_previous
-            value: _travel_hand_circle[len(_travel_hand_circle) - 1]
-        - for_each:
-            collection: _travel_hand_circle
-            as: _travel_hand_member
-            do:
-            - require:
-                condition: _travel_hand_member not in _travel_hand_seen and (_travel_hand_member == _caster_state_id
-                  or _travel_hand_member in _travel_targets)
-                error: Every actual linked-hands member must be a unique selected traveler.
-            - call: validate_srd_travel_companion
-              params:
-                caster_state: '{_travel_hand_previous}'
-                target_state: '{_travel_hand_member}'
-                range_feet: 5
-                sight: false
-            - list_push:
-                list: _travel_hand_seen
-                value: _travel_hand_member
-            - set:
-                field: _travel_hand_previous
-                value: _travel_hand_member
-        - set:
-            field: _travel_fork_attuned
-            value: false
-        - set:
-            field: _travel_materials
-            value: _plane_shift_qualified_rods
-        - for_each:
-            collection: _travel_materials
-            as: _travel_material
-            do:
-            - set:
-                field: _travel_fork_attuned
-                value: true
-              condition: _travel_material.id in material_item_ids and _travel_material.attuned_plane ==
-                _travel_anchor.metadata.plane and 'plane_shift.1' in _travel_material.components
-        - require:
-            condition: _travel_fork_attuned == true
-            error: Use the actual forked metal rod attuned to the destination plane.
-        - require:
-            condition: caster_state.known_circle_sigils != null and _travel_anchor.metadata.sigil in caster_state.known_circle_sigils
-            error: Record the actual known destination sigil sequence.
-          condition: _travel_anchor.metadata.teleportation_circle == true
-        - call: resolve_srd_travel_placement
-          params:
-            subject: '{_caster_state_id}'
-            destination: '{_travel_anchor.position}'
-            plane: '{_travel_anchor.metadata.plane}'
-            excluded: '{_travel_excluded}'
-          export_context:
-            _travel_placement: _travel_placement
-        - call: move_srd_travel_subject
-          params:
-            subject: '{_caster_state_id}'
-            destination: '{_travel_placement.position}'
-            plane: '{_travel_anchor.metadata.plane}'
-            teleport: true
-        - for_each:
-            collection: _travel_targets
-            as: _travel_target
-            do:
-            - call: resolve_srd_travel_placement
-              params:
-                subject: '{_travel_target}'
-                destination: '{_travel_anchor.position}'
-                plane: '{_travel_anchor.metadata.plane}'
-                excluded: '{_travel_excluded}'
-              export_context:
-                _travel_placement: _travel_placement
-            - call: move_srd_travel_subject
-              params:
-                subject: '{_travel_target}'
-                destination: '{_travel_placement.position}'
-                plane: '{_travel_anchor.metadata.plane}'
-                teleport: true
+      - require:
+          condition: spell != 'plane_shift'
+          error: Record the actual closed linked-hands circle before Plane Shift.
       - condition: spell == 'teleportation_circle'
         on_true:
         - call: srd_information_scene_entity
