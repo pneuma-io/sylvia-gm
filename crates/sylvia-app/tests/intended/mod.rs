@@ -7,7 +7,7 @@
 //!   Sylvia's text (`differences.md` VP2). The owner answers its fixed internal-error text either
 //!   way. Each test asserts how many of its cases are such a pair.
 //! - **An intended change**, listed in `vectors/intended_628.json` with the `differences.md` row
-//!   that explains it (`VE…` for the engine's Ruleset validator, `VP…` for sylvia-app) and the
+//!   that explains it (`D…`, `VE…` for the engine's Ruleset validator, `VP…` for sylvia-app) and the
 //!   outcome Rust gives now. Every entry must be met exactly once.
 //!
 //! Every other outcome must be identical. `SYLVIA_VECTOR_DIFFS=<file>` appends every case that is
@@ -41,7 +41,10 @@ fn entries() -> &'static [(String, String, Json)] {
             .iter()
             .map(|entry| {
                 let row = entry["row"].as_str().expect("an entry names its row");
-                assert!(row.starts_with("VP") || row.starts_with("VE"), "a sylvia-app or engine row: {row}");
+                assert!(
+                    ["D", "VE", "VP"].iter().any(|kind| row.starts_with(kind)),
+                    "a difference row: {row}"
+                );
                 let test = entry["test"].as_str().expect("a test").to_owned();
                 let case = entry["case"].as_str().expect("a case").to_owned();
                 assert!(seen.insert((test.clone(), case.clone())), "listed twice: {test} {case}");
