@@ -107,6 +107,9 @@ pub struct FieldUse {
     pub types: BTreeSet<FieldType>,
     pub reads: usize,
     pub writes: usize,
+    /// The writes whose value shows no type (a variable's, a call's): any of them may be an
+    /// object or a list, whatever the other writes show.
+    pub untyped_writes: usize,
     /// The runtime path of its first read and of its first write.
     pub first_read: Option<String>,
     pub first_write: Option<String>,
@@ -117,6 +120,7 @@ impl FieldUse {
         self.types.extend(other.types.iter().copied());
         self.reads += other.reads;
         self.writes += other.writes;
+        self.untyped_writes += other.untyped_writes;
         if self.first_read.is_none() {
             self.first_read.clone_from(&other.first_read);
         }
@@ -592,6 +596,7 @@ impl Walk<'_> {
         match write {
             Some(kind) => {
                 used.writes += 1;
+                used.untyped_writes += usize::from(kind.is_none());
                 used.types.extend(kind);
                 used.first_write.get_or_insert_with(|| path.to_owned());
             }
@@ -974,22 +979,26 @@ struct Lists {
 impl Lists {
     /// A field is written when it, an object it is in, or a field in it is written, or the record
     /// or the engine writes its top-level field (`outside`). It is read when it, an object it is
-    /// in, or a field in it is read.
+    /// in, or a field in it is read. A write whose type doesn't show counts for an object: a field
+    /// set to null here and to a variable there may hold any fields. So does a write to an element
+    /// the tool picks as it runs: it may be any named one.
     fn new(fields: &BTreeMap<String, FieldUse>, outside: &BTreeSet<String>) -> Self {
         let written: Vec<(&str, &FieldUse)> = fields
             .iter()
             .filter(|(_, used)| used.writes > 0)
             .map(|(field, used)| (field.as_str(), used))
             .collect();
+        // A field whose whole name the tool works out could be any, so it shows no one of them
+        // written.
+        let shown = |field: &str| field.split('.').next() != Some(ELEMENT);
         let read: Vec<&str> =
             fields.iter().filter(|(_, used)| used.reads > 0).map(|(field, _)| field.as_str()).collect();
         let is_written = |field: &str| {
             outside.contains(field.split('.').next().unwrap_or_default())
-                || written.iter().any(|(other, used)| {
-                    *other == field
-                        || within(other, field)
-                        || (within(field, other)
-                            && (used.types.is_empty()
+                || written.iter().filter(|(other, _)| shown(other)).any(|(other, used)| {
+                    writes_name(other, field)
+                        || (writes_name(field, other)
+                            && (used.untyped_writes > 0
                                 || used.types.contains(&FieldType::Object)
                                 || used.types.contains(&FieldType::List)))
                 })
@@ -1010,6 +1019,14 @@ impl Lists {
                 .collect(),
         }
     }
+}
+
+/// Whether one path is the other or runs through it, an element standing for any name.
+fn writes_name(long: &str, short: &str) -> bool {
+    let mut names = long.split('.');
+    short
+        .split('.')
+        .all(|name| names.next().is_some_and(|other| other == name || other == ELEMENT || name == ELEMENT))
 }
 
 /// Whether `inner` is a field inside `outer`.
@@ -1256,6 +1273,26 @@ mod tests {
         assert_eq!(kind.read_never_written, ["lost"]);
         assert_eq!(kind.written_never_read, ["spare"]);
         assert_eq!(kind.two_types, ["spare"]);
+    }
+
+    #[test]
+    fn a_whole_write_from_a_variable_writes_the_fields_inside_it() {
+        let found = drafted(
+            "tools:\n  keep:\n    parameters:\n    - {name: who, resolve: entity}\n    - {name: given}\n    effects:\n    - set: {field: who.bag, value: 'null'}\n    - set: {field: who.tin, value: 'null'}\n    - set: {field: _bags, value: given}\n    - set: {field: who.bag, value: _bags}\n    - require: {condition: who.bag.size > 0 and who.tin.size > 0}\n",
+        );
+        let kind = &found.kinds[0];
+        assert_eq!(kind.fields["bag"].types, BTreeSet::from([FieldType::Null]));
+        assert_eq!((kind.fields["bag"].writes, kind.fields["bag"].untyped_writes), (2, 1));
+        // Nothing but null reaches the tin, so nothing writes a field in it.
+        assert_eq!(kind.read_never_written, ["tin.size"]);
+    }
+
+    #[test]
+    fn a_write_to_an_element_the_tool_picks_may_be_any_named_one() {
+        let found = drafted(
+            "tools:\n  fill:\n    parameters:\n    - {name: who, resolve: entity}\n    - {name: jar}\n    effects:\n    - increment: {field: 'who.jars.{jar}', amount: '1'}\n    - set: {field: 'who.{jar}', value: '1'}\n    - require: {condition: who.jars.oil > 0 and who.lids.oil > 0}\n",
+        );
+        assert_eq!(found.kinds[0].read_never_written, ["lids.oil"]);
     }
 
     #[test]

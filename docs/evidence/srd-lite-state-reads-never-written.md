@@ -1,12 +1,14 @@
 # SRD Lite: state the tools read and nothing writes
 
-The state declarations (`state_kinds` in `rulesets/srd-lite/runtime/ruleset.yaml`) list every field SRD Lite's tools keep. 285 of those fields, in 90 groups, are read by some tool and written by none. This table names, for each group, the spell whose tools read it and whether that spell is in SRD Lite's catalogue (`definitions.spells`).
+The state declarations (`state_kinds` in `rulesets/srd-lite/runtime/ruleset.yaml`) list every field SRD Lite's tools keep. 227 of those fields, in 81 groups, are read by some tool and written by none. This table names, for each group, the spell whose tools read it and whether that spell is in SRD Lite's catalogue (`definitions.spells`).
 
 - **Fault**: a spell in the catalogue, or ordinary play, reaches the read. A player can meet it.
 - **Dead upkeep**: only spells outside the catalogue reach the read. The full spell suite is kept for after launch; until then this upkeep can go, and its history names it.
 - **Dead read**: a read left behind with nothing to read.
 
-"Findings" is how many `state_field_never_written` findings the ruleset check gives the group. The check counts a write of an object as writing every field inside it, so a group whose parent object is written somewhere gives none.
+The groups are the "Read, never written" lists of `cargo xtask ruleset draft-state`. A field written whole, from a variable or as an object, counts as writing every field inside it, even where another tool sets it to null. A write to an element the tool picks as it runs counts for any named one. So a field inside a group some tool writes whole is not listed, though the draft doesn't see which fields that write holds.
+
+"Findings" is how many `state_field_never_written` findings the ruleset check gives the group. The check goes by the declarations, so it says nothing about the fields inside a group declared open (`{}`). Where the only writes to such a group set it to null, or write one field inside it, the group itself counts as written and gives none.
 
 | Kind | Group | Fields | Spell | In catalogue | Verdict | Findings | Notes |
 |---|---|---|---|---|---|---|---|
@@ -17,11 +19,6 @@ The state declarations (`state_kinds` in `rulesets/srd-lite/runtime/ruleset.yaml
 | creature | `equipment_abilities` | 2 | ordinary play |  | fault | 2 | no spell: Respiration reads it |
 | creature | `exhaustion_recovery_blocked` | 1 | ordinary play |  | fault | 1 | no spell: finishing a rest reads it |
 | creature | `finger_verbal_order` | 2 | Finger of Death (`finger_of_death`) | yes | fault | 0 |  |
-| creature | `form_base_abilities` | 3 | Polymorph (`polymorph`) | yes | fault | 0 | the shared transformation that Polymorph uses |
-| creature | `form_base_statistics` | 27 | Polymorph (`polymorph`) | yes | fault | 0 | as above |
-| creature | `form_melded_worn_armor` | 1 | Polymorph (`polymorph`) | yes | fault | 0 |  |
-| creature | `form_melded_worn_shield` | 1 | Polymorph (`polymorph`) | yes | fault | 0 |  |
-| creature | `hit_dice_pools` | 5 | ordinary play |  | fault | 0 | no spell: rests, level-up and resource recovery read it |
 | creature | `species` | 1 | ordinary play |  | fault | 1 | no spell: the space rule reads it (halfling); a character's species is in the sheet, never in state |
 | state | `freezing_sphere_ice` | 4 | Freezing Sphere (`freezing_sphere`) | yes | fault | 0 |  |
 | state | `thunderwave_current_cast` | 7 | Thunderwave (`thunderwave`) | yes | fault | 6 |  |
@@ -31,15 +28,13 @@ The state declarations (`state_kinds` in `rulesets/srd-lite/runtime/ruleset.yaml
 | creature | `animated_attack_bonus` | 1 | Animate Objects (`animate_objects`) | no | dead upkeep | 1 | the Slam check applies only when created_spell_id is animate_objects |
 | creature | `animated_command_turn` | 1 | Animate Objects (`animate_objects`) | no | dead upkeep | 1 |  |
 | creature | `animated_object_source_id` | 1 | Animate Objects (`animate_objects`) | no | dead upkeep | 1 |  |
-| creature | `animated_order` | 1 | Animate Dead (`animate_dead`) | no | dead upkeep | 0 | also Create Undead |
+| creature | `animated_order` | 1 | Animate Dead (`animate_dead`) | no | dead upkeep | 0 | also Create Undead; `animated_turn_order` is copied from it, so it goes with it |
 | creature | `animated_slam_expression` | 1 | Animate Objects (`animate_objects`) | no | dead upkeep | 1 |  |
 | creature | `animated_slam_modifier` | 1 | Animate Objects (`animate_objects`) | no | dead upkeep | 1 |  |
-| creature | `animated_turn_order` | 5 | Animate Dead (`animate_dead`) | no | dead upkeep | 0 | also Create Undead |
 | creature | `barrier_source_id` | 1 | Wall of Force (`wall_of_force`) | no | dead upkeep | 1 |  |
 | creature | `body_interred` | 1 | Hallow (`hallow`) | no | dead upkeep | 1 |  |
 | creature | `carried_by` | 1 | True Polymorph (`true_polymorph`) | no | dead upkeep | 1 |  |
 | creature | `concentration_active` | 1 | Clone (`clone`) | no | dead upkeep | 1 | read only when a Clone's original dies |
-| creature | `contingency_prepared` | 12 | Contingency (`contingency`) | no | dead upkeep | 0 |  |
 | creature | `created_insect_attacks_per_action` | 1 | Giant Insect (`giant_insect`) | no | dead upkeep | 1 |  |
 | creature | `created_insect_form` | 1 | Giant Insect (`giant_insect`) | no | dead upkeep | 1 |  |
 | creature | `creature_kind_tags` | 1 | Antipathy/Sympathy (`antipathy_sympathy`) | no | dead upkeep | 1 |  |
@@ -57,7 +52,6 @@ The state declarations (`state_kinds` in `rulesets/srd-lite/runtime/ruleset.yaml
 | creature | `metadata` | 1 | Detect Magic (`detect_magic`) | no | dead upkeep | 1 | read only by the information-spell scan (Detect Magic, Locate Object, Clairvoyance, Commune with Nature and others), none in the catalogue |
 | creature | `pending_secure_area_speech` | 1 | Forbiddance (`forbiddance`) | no | dead upkeep | 1 |  |
 | creature | `plane_shift_linked_hands` | 2 | Plane Shift (`plane_shift`) | no | dead upkeep | 1 |  |
-| creature | `prayer_cast_targets` | 3 | Prayer of Healing (`prayer_of_healing`) | no | dead upkeep | 0 |  |
 | creature | `reincarnate_native_traits` | 4 | Reincarnate (`reincarnate`) | no | dead upkeep | 4 |  |
 | creature | `retained_attack_source_id` | 1 |  |  | dead upkeep | 1 | no spell in the catalogue starts a retained spell attack: nothing sets that concentration family |
 | creature | `see_ethereal` | 1 | See Invisibility (`see_invisibility`) | no | dead upkeep | 1 | also True Seeing |
@@ -70,7 +64,6 @@ The state declarations (`state_kinds` in `rulesets/srd-lite/runtime/ruleset.yaml
 | creature | `simulacrum_repair` | 2 | Simulacrum (`simulacrum`) | no | dead upkeep | 0 |  |
 | creature | `species_lineage` | 1 | Clone (`clone`) | no | dead upkeep | 1 | also Reincarnate |
 | creature | `srd_object_patterns` | 9 | Creation (`creation`) | no | dead upkeep | 1 | read only in the Creation branch of the object tool it shares with Mending |
-| creature | `travel_exile_targets` | 1 | Banishment (`banishment`) | no | dead upkeep | 0 |  |
 | creature | `tsunami_swim_receipt` | 11 | Tsunami (`tsunami`) | no | dead upkeep | 11 |  |
 | creature | `water_breathing` | 1 | Water Breathing (`water_breathing`) | no | dead upkeep | 1 |  |
 | creature | `whirlpool_escape` | 5 | Control Water (`control_water`) | no | dead upkeep | 0 | the whirlpool is Control Water's |
@@ -103,9 +96,11 @@ The state declarations (`state_kinds` in `rulesets/srd-lite/runtime/ruleset.yaml
 
 | Verdict | Groups | Fields | Findings |
 |---|---|---|---|
-| fault | 16 | 69 | 25 |
-| dead upkeep | 69 | 211 | 76 |
+| fault | 11 | 32 | 25 |
+| dead upkeep | 65 | 190 | 76 |
 | dead read | 5 | 5 | 5 |
-| all | 90 | 285 | 106 |
+| all | 81 | 227 | 106 |
+
+Four more groups are read and are written only by a spell outside the catalogue, so they aren't listed: `animated_turn_order` (copied from `animated_order`, which nothing sets), `contingency_prepared`, `prayer_cast_targets` and `travel_exile_targets`.
 
 The check also finds two reads of the participant sheet's `languages`, which the sheet's schema doesn't declare (`derive_srd_control_character_facts`): a fault of the same sort, outside these groups.

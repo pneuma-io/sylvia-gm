@@ -42905,8 +42905,6 @@ state_kinds:
       altered_natural_attack_in_progress: {type: boolean}
       ammunition:
         type: object
-        properties:
-          bolt: {}
         additionalProperties: {type: integer}
       ammunition_expended: {}
       animal_messenger:

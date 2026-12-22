@@ -59,8 +59,13 @@ fn run(root: &Path, out: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The types written to a field; "not shown" beside them for a write whose value shows none.
 fn types(used: &FieldUse) -> String {
-    used.types.iter().map(|kind| kind.name()).collect::<Vec<_>>().join(", ")
+    let mut names: Vec<&str> = used.types.iter().map(|kind| kind.name()).collect();
+    if used.untyped_writes > 0 && !names.is_empty() {
+        names.push("not shown");
+    }
+    names.join(", ")
 }
 
 fn report(package: &PackageStateDraft) -> String {
@@ -295,7 +300,10 @@ fn schema_yaml(text: &mut String, label: &str, node: &Node<'_>, indent: usize) {
     }
     // Null alone says the field may be empty, not what it holds; elements alone say it holds
     // several, not whether a list or a map does.
-    let note = if types == ["null"] {
+    let untyped = node.used.is_some_and(|used| used.untyped_writes > 0);
+    let note = if types == ["null"] && untyped {
+        Some("null is written, and a value whose type no write shows: declare its type and null")
+    } else if types == ["null"] {
         Some("only null is written: declare its type and null")
     } else if types.is_empty() && !element.is_empty() {
         Some("its elements are read: a list (items) or a map (additionalProperties)")
