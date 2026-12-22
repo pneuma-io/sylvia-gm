@@ -60492,10 +60492,6 @@ tools:
             path: context._aura_life_healed
           optional: true
           omit_zero: true
-        - label: Rises as a Zombie
-          value:
-            path: context._finger_risen_names
-          optional: true
         - label: Life Bond · steed HP restored
           value:
             path: context._life_bond_restored
@@ -344305,9 +344301,6 @@ tools:
       - call: repeat_srd_control_water_waves
         params:
           caster_state: '{_actor_id}'
-    - set:
-        field: _finger_risen_names
-        value: null
     - condition: actor.has_finger_death_rises == true
       on_true:
       - call: start_srd_finger_death_rises
@@ -344315,6 +344308,21 @@ tools:
           caster_state: '{_actor_id}'
         export_context:
           _finger_risen_names: _finger_risen_names
+      - set:
+          field: _turn_effect_rows
+          value: []
+        condition: _turn_effect_rows == null
+      - condition: _finger_risen_names != null
+        on_true:
+        - for_each:
+            collection: _finger_risen_names
+            as: _finger_risen_name
+            do:
+            - list_push:
+                list: _turn_effect_rows
+                value:
+                  label: _finger_risen_name
+                  value: '''Rises as a Zombie'''
     - condition: state.has_prismatic_walls == true
       on_true:
       - condition: state.has_prismatic_walls == true
