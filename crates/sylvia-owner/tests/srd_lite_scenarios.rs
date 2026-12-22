@@ -8843,7 +8843,8 @@ fn heroic_inspiration_can_be_kept() {
 }
 
 /// The bard asks `listener` to go home with Suggestion, which only works on someone who understands
-/// her. Its save, when it makes one, shows a 3; `conditions` are the ones it ends with.
+/// her. Its save, when it makes one, shows a 3; `conditions` are the ones it ends with. Its languages
+/// stay as they were recorded, or unrecorded.
 fn suggests_to(id: &str, listener: Option<J>, rolls: &[i64], conditions: J) {
     let (mut bard, mut bard_state) = rift_member(0, "neri", None);
     bard["data"]["level"] = json!(3);
@@ -8855,6 +8856,7 @@ fn suggests_to(id: &str, listener: Option<J>, rolls: &[i64], conditions: J) {
     bard_state["resources"]["spell_slot_2"] = json!(2);
     bard_state["resource_maxima"]["spell_slot_2"] = json!(2);
     let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    let recorded = listener.clone().unwrap_or(J::Null);
     let target = if listener.is_some() { "guard-1" } else { "bram" };
     let mut replies = Vec::new();
     if let Some(languages) = listener {
@@ -8885,7 +8887,8 @@ fn suggests_to(id: &str, listener: Option<J>, rolls: &[i64], conditions: J) {
         "participants": [bard, fighter], "rolls": rolled(20, rolls),
         "steps": [step("\"Go home and rest.\"", replies, json!([
             committed(cast),
-            {"subject": "state", "path": [ENTITIES, target, "conditions"], "equals": conditions}
+            {"subject": "state", "path": [ENTITIES, target, "conditions"], "equals": conditions},
+            {"subject": "state", "path": [ENTITIES, target, "languages"], "equals": recorded}
         ]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
