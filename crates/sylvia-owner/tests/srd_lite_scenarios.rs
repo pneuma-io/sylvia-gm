@@ -8794,7 +8794,28 @@ fn a_halfling_rolls_an_attacks_1_again() {
                 "target_is_charmer": false, "fear_source_in_sight": false})),
             ends_the_fight(),
         ], json!([{"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 0],
-                   "equals": {"label": "Outcome", "value": "Hit", "emphasis": true}}]))]
+                   "equals": {"label": "Outcome", "value": "Hit", "emphasis": true}},
+                  {"subject": "tool_results", "path": [2, "result", "result", "result_card", "details", 1],
+                   "equals": {"label": "Luck", "value": "A 1, rolled again", "emphasis": false}}]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A halfling's save rolls its 1 again, and the save's card says so.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_halfling_saves_card_shows_luck() {
+    let (character, state) = of_species("Halfling");
+    let result = play(json!({
+        "id": "halfling-save", "description": "A halfling's save shows a 1.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": rolled(20, &[1, 15]),
+        "steps": [step("Bram steadies himself.", vec![saves("bram", "wisdom", "charmed")], json!([
+            {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details", 0],
+             "equals": {"label": "D20 results", "value": [15], "emphasis": false}},
+            {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details", 1],
+             "equals": {"label": "Luck", "value": "A 1, rolled again", "emphasis": false}}
+        ]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
