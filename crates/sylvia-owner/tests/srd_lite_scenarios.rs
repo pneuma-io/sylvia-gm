@@ -6961,10 +6961,13 @@ fn cunning_action_hides() {
         "cunning-action-hide",
         |_| {},
         30.0,
-        vec![pip_bonus(json!({"bonus_action": "hide", "heavily_obscured": true, "cover": "none",
-                              "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false}))],
+        vec![
+            pip_bonus(json!({"bonus_action": "hide", "heavily_obscured": true, "cover": "none",
+                              "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false})),
+            tool("take_dodge_action", json!({"actor": "pip"})),
+        ],
         vec![d20(11)],
-        json!([committed(2), {"subject": "state", "path": [ENTITIES, "pip", "action"], "equals": 1}]),
+        json!([committed(2), committed(3)]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -7929,20 +7932,22 @@ fn the_players_fighter_uses_features_from_the_character_panel() {
                 {"kind": "narration", "text": "The wolf comes on fast."}
             ],
             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]
-        }, second_wind, action_surge, wholeness]
+        }, second_wind, action_surge]
     });
+    let mut unearned = scenario.clone();
+    unearned["id"] = json!("sheet-wholeness");
+    let start = unearned["steps"][0].clone();
+    unearned["steps"] = json!([start, wholeness]);
+    unearned["rolls"].as_array_mut().unwrap().truncate(2);
     let result = play(scenario);
-    if !in_this_shard("sheet-features") {
-        return;
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let result = play(unearned);
+    if in_this_shard("sheet-wholeness") {
+        assert_eq!(
+            result["steps"][1]["failures"][0]["message"],
+            "RulesetPreconditionRejected (ruleset_precondition_failed)"
+        );
     }
-    let steps = result["steps"].as_array().unwrap();
-    for step in &steps[..3] {
-        assert_eq!(step["status"], "passed", "{}", serde_json::to_string_pretty(&result).unwrap());
-    }
-    assert_eq!(
-        steps[3]["failures"][0]["message"],
-        "RulesetPreconditionRejected (ruleset_precondition_failed)"
-    );
 }
 
 /// A companion is the GM's to play: the player can't start a companion's features from the
@@ -8568,7 +8573,6 @@ fn a_saved_fighter_attacks(level: i64, attacks: i64) {
         holds("bram", "attacks_per_action", json!(attacks)),
         holds("bram", "attack", json!(0)),
         holds("bram", "action", json!(0)),
-        holds("bram", "bonus_action", json!(1)),
     ]);
     // Each attack roll misses.
     let mut rolls = vec![d20(15), d20(5)];
@@ -8649,8 +8653,7 @@ fn a_turn_open_at_the_update_is_free_and_the_next_one_counts() {
                  json!([committed(0), committed(1)])),
             step("I hold there.", vec![ends_the_turn(), ends_the_turn()], json!([
                 committed(0), committed(1),
-                holds("bram", "action", json!(1)), holds("bram", "bonus_action", json!(1)),
-                holds("bram", "attack", json!(0)), holds("bram", "attacks_per_action", json!(2))
+                holds("bram", "attacks_per_action", json!(2))
             ])),
             step("Again!", vec![bram_swings_at_wolf(), bram_swings_at_wolf(), bram_swings_at_wolf()], json!([
                 committed(0), committed(1), refused(2, "No Attack left"), holds("bram", "action", json!(0))

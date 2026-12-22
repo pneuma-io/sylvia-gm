@@ -719,11 +719,39 @@ pub(super) fn resolve_panel_control(
     };
     let label = sylvia_domain::json_read::python_text(action.get("label").unwrap_or(&panel_action_id));
     let actor_parameter = tool.player_controls.actor_parameter.clone().or(binding_actor);
+    let parameters = with_copied_inputs(&tool, parameters);
     let control = ResolvedControl { tool, parameters, label, actor_parameter };
     if !callable_now {
         return Err(not_callable_reason(store, &snapshot.state, &control, &BTreeSet::new())?);
     }
     Ok(control)
+}
+
+/// The inputs a tool declares as a copy of another one (`x-sylvia-gm-derived`), each with the
+/// input it copies.
+pub(super) fn copied_inputs(tool: &super::content_reads::CatalogTool) -> Vec<(String, String)> {
+    let properties = tool.input_schema.get("properties").and_then(Json::as_object);
+    let copy = |(input, schema): (&String, &Json)| {
+        let derived = schema.get("x-sylvia-gm-derived")?;
+        (derived.get("kind")?.as_str()? == "copy")
+            .then(|| Some((input.clone(), derived.get("source")?.as_str()?.to_owned())))
+            .flatten()
+    };
+    properties.into_iter().flatten().filter_map(copy).collect()
+}
+
+/// `parameters` with the tool's copied inputs filled in, as they are for the Game Master's call,
+/// so a control binds only what the player chooses. An input the control gives itself stays.
+pub(super) fn with_copied_inputs(
+    tool: &super::content_reads::CatalogTool,
+    mut parameters: JsonMap,
+) -> JsonMap {
+    for (input, source) in copied_inputs(tool) {
+        if let (false, Some(value)) = (parameters.contains_key(&input), parameters.get(&source).cloned()) {
+            parameters.insert(input, value);
+        }
+    }
+    parameters
 }
 
 /// A panel action whose package has no tool for its intent.

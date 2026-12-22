@@ -331,6 +331,14 @@ fn unpicked(
             .filter(|(input, _)| !parameters.contains_key(*input))
             .map(|(input, _)| input.to_owned()),
     );
+    // A copy of an input still to pick is as open as that input.
+    let copies = direct_actions::copied_inputs(&tool);
+    let copied_later = copies.into_iter().filter(|(input, source)| {
+        open.contains(source) && !parameters.contains_key(source) && !parameters.contains_key(input)
+    });
+    let copied_later: Vec<String> = copied_later.map(|(input, _)| input).collect();
+    open.extend(copied_later);
+    let parameters = direct_actions::with_copied_inputs(&tool, parameters);
     let actor_parameter =
         tool.player_controls.actor_parameter.clone().or_else(|| control.character_input().map(str::to_owned));
     let control = ResolvedControl { tool, parameters, label: control.label.clone(), actor_parameter };
