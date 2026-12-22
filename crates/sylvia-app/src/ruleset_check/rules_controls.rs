@@ -2,7 +2,8 @@
 //! - who has each one at all (`granted_when`);
 //! - where each input the player picks gets its values (`choices`), and that every input the
 //!   control's tool requires is filled;
-//! - the player's words for each precondition of a tool a control runs (`reason`).
+//! - the player's words for each precondition of a tool a control runs (`reason`), which tell
+//!   the player only of the tool's plain inputs and the character that acts.
 //!
 //! The owner answers "can this be done now" from these declarations and the tools' own
 //! preconditions; nothing here names a ruleset, a tool or a control.
@@ -10,12 +11,13 @@
 use super::rules::{finding, runtime_tool};
 use super::PACKAGE_RECORD_PATH;
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::expr::parse_expression;
+use sylvia_engine::ruleset::expression_names::placeholders;
 use sylvia_engine::ruleset::resources::ENTITY_ROOT;
 use sylvia_engine::ruleset::state_kinds::{Declarations, Root, COMBAT_KIND, STATE_KIND};
 
@@ -24,6 +26,7 @@ const GRANTED_WHEN_INVALID: &str = "control_granted_when_invalid";
 const INPUT_UNFILLED: &str = "control_input_unfilled";
 const CHOICE_INVALID: &str = "control_choice_invalid";
 const REASON_MISSING: &str = "precondition_reason_missing";
+const REASON_READS: &str = "precondition_reason_reads";
 const ACTOR_KIND: &str = "control_actor_kind";
 
 /// The schema key of an input the engine measures before the tool runs (a distance, a sight line).
@@ -64,6 +67,14 @@ struct Choice {
 struct Range {
     min: String,
     max: String,
+}
+
+impl Declared {
+    /// The inputs the panel binds to the selected character.
+    fn acting(&self) -> BTreeSet<String> {
+        let bound = self.bindings.iter().filter(|(_, selection)| selection.as_str() == Some(ACTOR_SELECTION));
+        bound.map(|(input, _)| input.clone()).collect()
+    }
 }
 
 /// What a control's texts may read, and how the state check reads each root.
@@ -140,7 +151,8 @@ pub(super) fn controls(
     let read = declarations.unwrap_or(&empty);
     let artifacts = entity_kinds(record);
     let mut found = Vec::new();
-    let mut reached: Vec<&str> = Vec::new();
+    // Each tool a control runs, with the inputs every one of its controls binds to the character.
+    let mut reached: Vec<(&str, BTreeSet<String>)> = Vec::new();
     for (surface_index, surface) in manifest.ui_surfaces.iter().enumerate() {
         let mut shown = None;
         if let Some(source) = &surface.source {
@@ -173,15 +185,18 @@ pub(super) fn controls(
             }
             if let Some(tool) = tool {
                 found.extend(control.inputs(tool));
-                if !reached.contains(&tool.name.as_str()) {
-                    reached.push(&tool.name);
+                let acting = action.acting();
+                match reached.iter_mut().find(|(name, _)| *name == tool.name) {
+                    Some((_, every)) => every.retain(|input| acting.contains(input)),
+                    None => reached.push((&tool.name, acting)),
                 }
             }
         }
     }
-    for name in reached {
+    for (name, acting) in reached {
         if let Some(tool) = runtime_tool(runtime, name) {
             found.extend(reasons(id, name, tool));
+            found.extend(reason_reads(id, name, tool, &acting));
         }
     }
     found
@@ -190,17 +205,12 @@ pub(super) fn controls(
 /// The kind of the entity a control's tool takes its character as: the kind of the entity
 /// parameter the panel binds to the selected character.
 fn actor_kind(action: &Declared, tool: &Data) -> Option<String> {
-    let bound: Vec<&str> = action
-        .bindings
-        .iter()
-        .filter(|(_, selection)| selection.as_str() == Some(ACTOR_SELECTION))
-        .map(|(parameter, _)| parameter.as_str())
-        .collect();
+    let bound = action.acting();
     let Some(Data::List(parameters)) = tool.get_str("parameters") else { return None };
     parameters.iter().find_map(|parameter| {
         let name = text(parameter.get_str("name"))?;
         let entity = text(parameter.get_str("resolve")) == Some("entity");
-        (entity && bound.contains(&name)).then(|| text(parameter.get_str("kind")).map(str::to_owned))?
+        (entity && bound.contains(name)).then(|| text(parameter.get_str("kind")).map(str::to_owned))?
     })
 }
 
@@ -469,4 +479,41 @@ fn reasons(id: &str, name: &str, tool: &Data) -> Vec<RulesetDiagnostic> {
             )
         })
         .collect()
+}
+
+/// Each `reason` that tells the player of something they may not know: it reads anything but
+/// the tool's plain inputs, a field of the character that acts, and the ruleset's definitions.
+fn reason_reads(id: &str, name: &str, tool: &Data, acting: &BTreeSet<String>) -> Vec<RulesetDiagnostic> {
+    let Some(Data::List(conditions)) = tool.get_str("pre_conditions") else { return Vec::new() };
+    let known = |placeholder: &str| {
+        let (root, field) = placeholder.split_once('.').unwrap_or((placeholder, ""));
+        let Some(Data::List(parameters)) = tool.get_str("parameters") else { return false };
+        let input = parameters.iter().find(|parameter| text(parameter.get_str("name")) == Some(root));
+        match input {
+            Some(input) if text(input.get_str("resolve")).is_some() => {
+                acting.contains(root) && !field.is_empty()
+            }
+            Some(_) => true,
+            None => root == "definitions",
+        }
+    };
+    let mut found = Vec::new();
+    for (index, condition) in conditions.iter().enumerate() {
+        let reason = text(condition.get_str("reason")).unwrap_or_default();
+        for placeholder in placeholders(reason).into_iter().filter(|placeholder| !known(placeholder)) {
+            found.push(finding(
+                REASON_READS,
+                id,
+                PACKAGE_RUNTIME_PATH,
+                Some(format!("$.tools.{name}.pre_conditions[{index}].reason")),
+                format!(
+                    "tool '{name}', which a control runs: the reason tells the player '{{{placeholder}}}', which \
+                     may be hidden from them"
+                ),
+                "Name only the tool's plain inputs, a field of the character that acts, or a value under \
+                 definitions; say the rest in words, such as \"The target is out of reach.\"",
+            ));
+        }
+    }
+    found
 }

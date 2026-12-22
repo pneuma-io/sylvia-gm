@@ -148,19 +148,25 @@ pub const RULES: &[Rule] = &[
         requires: "every precondition of a tool a control runs has a reason in the player's words",
     },
     Rule {
+        code: "precondition_reason_reads",
+        requires: "a reason tells the player only of the tool's plain inputs, the character that acts and definitions",
+    },
+    Rule {
         code: "control_actor_kind",
         requires: "a control's tool takes its character as the entity kind of every character who can see it",
     },
     Rule {
         code: "resource_invalid",
         requires: "a resource is an integer field (or a map of integers) of a declared kind, refreshed at turn start \
-                   and refilled from one other resource, and given back only by tools that write it",
+                   and refilled from other resources that aren't refilled, each entry one that can be reached, and \
+                   given back only by tools that write it",
     },
     Rule { code: "spends_resource_unknown", requires: "a tool spends only declared resources" },
     Rule {
         code: "spends_invalid",
         requires: "a spend's holder is an input of the resource's kind, its amount a positive number, an integer \
-                   input or an integer measured fact, and its key given exactly when the resource is keyed",
+                   input or an integer measured fact, its key given exactly when the resource is keyed, and its when \
+                   a condition over the tool's inputs and definitions",
     },
     Rule {
         code: "resource_written_outside_spends",
