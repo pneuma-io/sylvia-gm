@@ -374,7 +374,8 @@ const outfitted = (source) => variant(armed(source), (projection) => {
   for (const surface of projection.surfaces) {
     const hero = surface.data?.entities?.hero;
     if (hero) Object.assign(hero, { inventory: ['chain_mail', ...hero.inventory, 'dungeoneers_pack',
-      'heirloom_greatsword_of_the_ironbound_company_of_the_northern_marches', '18_gp'], worn_armor: { inventory_item: 'chain_mail' } });
+      'heirloom_greatsword_of_the_ironbound_company_of_the_northern_marches', 'gp'], inventory_quantities: { ...hero.inventory_quantities, gp: 18 }, worn_armor: { inventory_item: 'chain_mail' } });
+    if (surface.renderer === 'inventory') surface.data.item_names = { ...surface.data.item_names, gp: '{count} gp' };
   }
 });
 

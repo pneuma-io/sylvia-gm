@@ -406,9 +406,26 @@ async fn completions_match_python() {
             (expected, outcome) => panic!("{name}: Python {expected}, Rust {outcome:?}"),
         }
         check_error(outcome.as_ref().err(), &scenario["error"], name);
+        let scenario = &attempted(scenario, whole_reply_attempts(scenario));
         check_hooks(&run, scenario, name);
         check_requests(&run, scenario, name);
     }
+}
+
+/// How often a whole reply is asked for before its error ends it: a timeout four times, and a
+/// rate limit, a lost connection or a busy service (HTTP 503) eleven.
+fn whole_reply_attempts(scenario: &Value) -> usize {
+    match scenario["error"]["class"].as_str() {
+        Some("ProviderTimeoutError") => 1 + sylvia_provider::retry::MAX_TIMEOUT_RETRIES as usize,
+        Some("RateLimitError" | "ProviderConnectionError") => every_attempt(),
+        _ if scenario["status"] == 503 => every_attempt(),
+        _ => 1,
+    }
+}
+
+/// The first attempt and every retry of the policy.
+fn every_attempt() -> usize {
+    1 + sylvia_provider::types::RetryConfig::default().max_retries as usize
 }
 
 #[tokio::test(start_paused = true)]
@@ -485,15 +502,19 @@ fn departed(scenario: &Value, name: &str) -> Value {
     if !["connect-error", "http-429"].contains(&name) {
         return scenario.clone();
     }
-    let attempts = 1 + sylvia_provider::types::RetryConfig::default().max_retries as usize;
+    attempted(scenario, every_attempt())
+}
+
+/// The scenario with its hooks and requests once for each of `attempts`.
+fn attempted(scenario: &Value, attempts: usize) -> Value {
     let repeated = |key: &str| {
         let once = scenario[key].as_array().unwrap();
         Value::Array((0..attempts).flat_map(|_| once.iter().cloned()).collect())
     };
-    let mut departed = scenario.clone();
-    departed["hooks"] = repeated("hooks");
-    departed["requests"] = repeated("requests");
-    departed
+    let mut attempted = scenario.clone();
+    attempted["hooks"] = repeated("hooks");
+    attempted["requests"] = repeated("requests");
+    attempted
 }
 
 #[test]

@@ -18,7 +18,7 @@ test('card preview is escaped, explicit, guarded against duplicate clicks and re
   state.campaignCreationCatalog=[];renderCharacterProfiles();
   document.getElementById('connecting-overlay').style.display='none';
   document.getElementById('character-card-preview').hidden=false;
-  window.cardCalls=[];state.bridge={preview_character_card_file:async()=>{cardCalls.push('preview');await new Promise(resolve=>setTimeout(resolve,30));return {status:'preview',source_sha256:'a'.repeat(64),name:'<img src=x onerror=alert(1)>',conversion_preview:{imported:['description'],transformed:[],preserved_only:['system_prompt'],unsupported:['foreign execution'],omitted:[]}}},confirm_character_card_import:async sha=>{cardCalls.push(sha);return {status:'imported',profile:{id:'source',name:'Vela'}}},campaign_creation_catalog:async()=>[{kind:'character_profile',id:'source',name:'Vela',summary:'A saved universal source.'}]};
+  window.cardCalls=[];state.bridge={preview_character_card_file:async()=>{cardCalls.push('preview');await new Promise(resolve=>setTimeout(resolve,30));return {status:'preview',source_sha256:'a'.repeat(64),name:'<img src=x onerror=alert(1)>',conversion_preview:{imported:['description'],transformed:[],preserved_only:['system_prompt'],unsupported:['foreign execution'],omitted:[],missing:['Personality','Tags'],left_out:['Lorebook entry "<b>Bell</b>" (not text)'],warnings:['This file holds something that looks like a key or password.']}}},confirm_character_card_import:async sha=>{cardCalls.push(sha);return {status:'imported',profile:{id:'source',name:'Vela'}}},campaign_creation_catalog:async()=>[{kind:'character_profile',id:'source',name:'Vela',summary:'A saved universal source.'}]};
   document.getElementById('settings-overlay').style.display='flex';
   document.querySelectorAll('[data-settings-tab]').forEach(el=>el.hidden=false);
   document.getElementById('import-character-card-btn').closest('[hidden]')?.removeAttribute('hidden');
@@ -28,7 +28,10 @@ test('card preview is escaped, explicit, guarded against duplicate clicks and re
  assert.match(await page.locator('#character-card-preview-title').innerText(),/Universal character card/);
  assert.equal(await page.locator('#character-card-preview-status').innerText(),'Needs ruleset adaptations');
  assert.equal(await page.locator('#character-card-preview-details').getAttribute('open'),null);
- assert.match(await page.locator('#character-card-preview-notices').innerText(),/foreign execution/);
+ assert.match(await page.locator('#character-card-preview-notices').innerText(),/foreign execution/);
+ assert.equal(await page.locator('#character-card-preview-warnings').innerText(),'This file holds something that looks like a key or password.');
+ assert.equal(await page.locator('#character-card-preview-missing').innerText(),'Not in this file: Personality; Tags.');
+ assert.equal(await page.locator('#character-card-preview-left-out').innerText(),'Left out: Lorebook entry "<b>Bell</b>" (not text).');
  await page.locator('#character-card-preview-details > summary').focus();
  await page.keyboard.press('Enter');
  assert.match(await page.locator('#character-card-preview-detail-text').innerText(),/preserved only: system_prompt/);
@@ -45,10 +48,13 @@ test('card preview is escaped, explicit, guarded against duplicate clicks and re
   assert.match(await page.locator('#character-card-preview-detail-text').innerText(),/preserved only: system_prompt/);
  }
  const output=process.env.SYLVIA_QA_SCREENSHOTS;if(output){fs.mkdirSync(output,{recursive:true});await page.locator('#character-card-preview').screenshot({path:path.join(output,'card-import-preview.png')});}
- await page.locator('#confirm-character-card-btn').evaluate(el=>el.click());
+ await page.setViewportSize({width:390,height:400});
+ await page.locator('#confirm-character-card-btn').evaluate(el=>{el.scrollIntoView();el.click();});
  await page.waitForFunction(()=>window.cardCalls.length===2&&!window.cardTest.state.pendingCharacterCard);
  assert.equal(await page.evaluate(()=>window.cardCalls[1]),'a'.repeat(64));
- assert.match(await page.locator('#package-install-status').innerText(),/Saved Vela as a Universal character card/);
+ assert.match(await page.locator('#package-install-status').innerText(),/Saved Vela as a Universal character card/);
+ // The outcome is in view, however far down the preview's buttons were.
+ assert(await page.locator('#package-install-status').evaluate(el=>{const box=el.getBoundingClientRect();return el.contains(document.elementFromPoint(box.x+5,box.y+5));}));
  assert.deepEqual(await page.evaluate(()=>window.cardTest.state.campaignCreationCatalog),[{kind:'character_profile',id:'source',name:'Vela',summary:'A saved universal source.'}]);
  // The import happened while the interview picker already existed. Its real options
  // must refresh, rather than merely enabling a stale placeholder-only select.
