@@ -40710,10 +40710,6 @@ state_kinds:
                 force_target: {}
                 forced_destination: {}
                 forego_save_targets: {}
-                freezing_globe_point: {}
-                freezing_sphere_hold: {}
-                freezing_surface_swimmers: {}
-                freezing_water: {}
                 gate_depiction_depth: {}
                 gate_destination_subject: {}
                 gate_diameter: {}
@@ -85940,10 +85936,6 @@ tools:
                 thunderwave_unsecured_objects: '{thunderwave_unsecured_objects}'
                 area_object_targets: '{_fire_dispatch_area_object_targets}'
                 shatter_object_targets: '{_instant_cast_shatter_object_targets}'
-                freezing_sphere_hold: '{freezing_sphere_hold}'
-                freezing_globe_point: '{freezing_globe_point}'
-                freezing_water: '{freezing_water}'
-                freezing_surface_swimmers: '{freezing_surface_swimmers}'
                 known_spell_effect: '{known_spell_effect}'
               export_context:
                 _spell_casting_ability: _spell_casting_ability
@@ -88852,10 +88844,6 @@ tools:
     - param_ice_storm_ground_zone_ids_9c71069478b55889
     - param_area_object_targets_b325f34908a15b6c
     - param_shatter_object_targets_21625067a220ea23
-    - param_freezing_sphere_hold_934c927fa1ccb185
-    - param_freezing_globe_point_a0ec2f43cfcb0843
-    - param_freezing_water_fa32cd0f906d8288
-    - param_freezing_surface_swimmers_b894e021f1840d45
     - param_disintegrate_source_kind_908fdfb141f1f1dd
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_divination_contact_target_c9185b6df8590d6a
@@ -89742,10 +89730,6 @@ tools:
         ice_storm_ground_zone_ids: '{ice_storm_ground_zone_ids}'
         area_object_targets: '{_instant_cast_area_object_targets}'
         shatter_object_targets: '{_instant_cast_shatter_object_targets}'
-        freezing_sphere_hold: '{freezing_sphere_hold}'
-        freezing_globe_point: '{freezing_globe_point}'
-        freezing_water: '{freezing_water}'
-        freezing_surface_swimmers: '{freezing_surface_swimmers}'
         disintegrate_source_kind: '{disintegrate_source_kind}'
         disintegrate_source_id: '{disintegrate_source_id}'
         divination_contact_target: '{divination_contact_target}'
@@ -90499,10 +90483,6 @@ tools:
     - param_ice_storm_ground_zone_ids_9c71069478b55889
     - param_area_object_targets_b325f34908a15b6c
     - param_shatter_object_targets_21625067a220ea23
-    - param_freezing_sphere_hold_934c927fa1ccb185
-    - param_freezing_globe_point_a0ec2f43cfcb0843
-    - param_freezing_water_fa32cd0f906d8288
-    - param_freezing_surface_swimmers_b894e021f1840d45
     - param_disintegrate_source_kind_908fdfb141f1f1dd
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_divination_contact_target_c9185b6df8590d6a
@@ -98234,16 +98214,6 @@ tools:
     - param_area_object_targets_b325f34908a15b6c
     - param_shatter_object_targets_21625067a220ea23
     - param_lasting_state_7bff8d20c3cf7d0f
-    - param_freezing_sphere_hold_934c927fa1ccb185
-    - name: freezing_globe_point
-      type: array
-      required: false
-      items:
-        type: number
-      min_items: 3
-      max_items: 3
-    - param_freezing_water_fa32cd0f906d8288
-    - param_freezing_surface_swimmers_b894e021f1840d45
     - param_known_spell_effect_c456f907323fe8b9
   resolve_spell_area_save_condition_target:
     pre_conditions:
@@ -113202,10 +113172,6 @@ tools:
           ice_storm_ground_zone_ids: '{_pending_action.parameters.ice_storm_ground_zone_ids}'
           area_object_targets: '{_pending_action.parameters.area_object_targets}'
           shatter_object_targets: '{_pending_action.parameters.shatter_object_targets}'
-          freezing_sphere_hold: '{_pending_action.parameters.freezing_sphere_hold}'
-          freezing_globe_point: '{_pending_action.parameters.freezing_globe_point}'
-          freezing_water: '{_pending_action.parameters.freezing_water}'
-          freezing_surface_swimmers: '{_pending_action.parameters.freezing_surface_swimmers}'
           disintegrate_source_kind: '{_pending_action.parameters.disintegrate_source_kind}'
           disintegrate_source_id: '{_pending_action.parameters.disintegrate_source_id}'
           fire_storm_cubes: '{_pending_action.parameters.fire_storm_cubes}'
@@ -118128,18 +118094,6 @@ tools:
         - key: '''shatter_object_targets'''
           missing: _instant_cast_shatter_object_targets == null
           value: _instant_cast_shatter_object_targets
-        - key: '''freezing_sphere_hold'''
-          missing: freezing_sphere_hold == null
-          value: freezing_sphere_hold
-        - key: '''freezing_globe_point'''
-          missing: freezing_globe_point == null
-          value: freezing_globe_point
-        - key: '''freezing_water'''
-          missing: freezing_water == null
-          value: freezing_water
-        - key: '''freezing_surface_swimmers'''
-          missing: freezing_surface_swimmers == null
-          value: freezing_surface_swimmers
         - key: '''disintegrate_source_kind'''
           missing: disintegrate_source_kind == null
           value: disintegrate_source_kind
@@ -119118,10 +119072,6 @@ tools:
     - param_ice_storm_ground_zone_ids_9c71069478b55889
     - param_area_object_targets_b325f34908a15b6c
     - param_shatter_object_targets_21625067a220ea23
-    - param_freezing_sphere_hold_934c927fa1ccb185
-    - param_freezing_globe_point_a0ec2f43cfcb0843
-    - param_freezing_water_fa32cd0f906d8288
-    - param_freezing_surface_swimmers_b894e021f1840d45
     - param_disintegrate_source_kind_908fdfb141f1f1dd
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_fire_storm_cubes_4ee536fedde24624
@@ -121298,10 +121248,6 @@ tools:
         ice_storm_ground_zone_ids: '{ice_storm_ground_zone_ids}'
         area_object_targets: '{area_object_targets}'
         shatter_object_targets: '{shatter_object_targets}'
-        freezing_sphere_hold: '{freezing_sphere_hold}'
-        freezing_globe_point: '{freezing_globe_point}'
-        freezing_water: '{freezing_water}'
-        freezing_surface_swimmers: '{freezing_surface_swimmers}'
         disintegrate_source_kind: '{disintegrate_source_kind}'
         disintegrate_source_id: '{disintegrate_source_id}'
         fire_storm_cubes: '{fire_storm_cubes}'
@@ -122065,10 +122011,6 @@ tools:
     - param_ice_storm_ground_zone_ids_9c71069478b55889
     - param_area_object_targets_b325f34908a15b6c
     - param_shatter_object_targets_21625067a220ea23
-    - param_freezing_sphere_hold_934c927fa1ccb185
-    - param_freezing_globe_point_a0ec2f43cfcb0843
-    - param_freezing_water_fa32cd0f906d8288
-    - param_freezing_surface_swimmers_b894e021f1840d45
     - param_disintegrate_source_kind_908fdfb141f1f1dd
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_fire_storm_cubes_4ee536fedde24624
@@ -303613,34 +303555,6 @@ tools:
         value: shatter_object_targets
       condition: shatter_object_targets != null
     - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_sphere_hold
-        value: null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_sphere_hold
-        value: freezing_sphere_hold
-      condition: freezing_sphere_hold != null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_globe_point
-        value: null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_globe_point
-        value: freezing_globe_point
-      condition: freezing_globe_point != null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_water
-        value: null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_water
-        value: freezing_water
-      condition: freezing_water != null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_surface_swimmers
-        value: null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_surface_swimmers
-        value: freezing_surface_swimmers
-      condition: freezing_surface_swimmers != null
-    - set:
         field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.disintegrate_source_kind
         value: null
     - set:
@@ -304425,10 +304339,6 @@ tools:
     - param_ice_storm_ground_zone_ids_9c71069478b55889
     - param_area_object_targets_b325f34908a15b6c
     - param_shatter_object_targets_21625067a220ea23
-    - param_freezing_sphere_hold_934c927fa1ccb185
-    - param_freezing_globe_point_a0ec2f43cfcb0843
-    - param_freezing_water_fa32cd0f906d8288
-    - param_freezing_surface_swimmers_b894e021f1840d45
     - param_disintegrate_source_kind_908fdfb141f1f1dd
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_fire_storm_cubes_4ee536fedde24624
@@ -368484,10 +368394,6 @@ parameter_declarations:
     name: form_id
     required: false
     default: ''
-  param_freezing_water_fa32cd0f906d8288:
-    name: freezing_water
-    required: false
-    default: ''
   param_gate_destination_subject_ab35fe9711fff9f4:
     name: gate_destination_subject
     required: false
@@ -374074,14 +373980,6 @@ parameter_declarations:
     max_items: 64
     unique_items: true
     default: []
-  param_freezing_surface_swimmers_b894e021f1840d45:
-    name: freezing_surface_swimmers
-    type: entity_id_list
-    required: false
-    default: []
-    resolve: entity_list
-    max_items: 64
-    unique_items: true
   param_trigger_exempt_creatures_0fbfbf8cf5e62c2a:
     name: trigger_exempt_creatures
     type: entity_id_list
@@ -374469,11 +374367,6 @@ parameter_declarations:
     default: false
   param_free_time_1e3e652ad305c156:
     name: free_time
-    type: boolean
-    required: false
-    default: false
-  param_freezing_sphere_hold_934c927fa1ccb185:
-    name: freezing_sphere_hold
     type: boolean
     required: false
     default: false
@@ -374879,14 +374772,6 @@ parameter_declarations:
     max_items: 3
     items:
       type: number
-  param_freezing_globe_point_a0ec2f43cfcb0843:
-    name: freezing_globe_point
-    type: array
-    required: false
-    items:
-      type: number
-    min_items: 3
-    max_items: 3
   param_witness_state_ids_2d1cb8e3e9d0894a:
     name: witness_state_ids
     type: array
@@ -379221,9 +379106,6 @@ parameter_declarations:
   param_wish_target_11cb019e597f1a34:
     name: wish_target
     required: false
-    resolve: entity
-  param_zombie_state_2de9b19ce1b602a1:
-    name: zombie_state
     resolve: entity
   param_srd_creature_spell_component_exemptions:
     name: spell_component_exemptions
