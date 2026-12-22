@@ -13,6 +13,7 @@ use sylvia_base::yaml::Data;
 use sylvia_base::JsonMap;
 use sylvia_domain::authority::{ActionCommand, ActionStatus, ResolveMechanicsChoiceCommand, WriterRole};
 use sylvia_domain::package_archive::admit_package_archive;
+use sylvia_domain::package_library::ParticipantArtifactDeclaration;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 
 pub const CAMPAIGN: &str = "try-campaign";
@@ -241,6 +242,34 @@ pub fn participant_artifacts(archive: &[u8], package: &str) -> Result<Option<J>,
             .collect(),
     )))
 }
+
+/// A runtime file's bytes and the package's participant declarations.
+pub type RuntimeAndParticipants = (Vec<u8>, Vec<ParticipantArtifactDeclaration>);
+
+/// The package's runtime file (the YAML with the runtime header) and its participant
+/// declarations, read from the archive the check was given: what its character rules load from.
+pub fn runtime_and_participants(
+    archive: &[u8],
+    package: &str,
+) -> Result<Option<RuntimeAndParticipants>, String> {
+    let admitted = admit_package_archive(archive).map_err(|error| error.message().to_owned())?;
+    let Some(index) = admitted.manifests.iter().position(|manifest| manifest.package_id == package) else {
+        return Ok(None);
+    };
+    for file in
+        admitted.files.iter().filter(|file| file.manifest == index && file.file.path().ends_with(".yaml"))
+    {
+        let bytes = admitted.read_file(file).map_err(|error| error.message().to_owned())?;
+        let Ok(Data::Dict(pairs)) = load_bounded_runtime_yaml(&bytes) else { continue };
+        if pairs.iter().any(|(key, _)| matches!(key, Data::Str(name) if name == RUNTIME_HEADER)) {
+            return Ok(Some((bytes, admitted.manifests[index].participant_artifacts.clone())));
+        }
+    }
+    Ok(None)
+}
+
+/// The key every runtime file starts with.
+const RUNTIME_HEADER: &str = "sylvia_gm_runtime";
 
 /// One top-level part of the package's runtime (`model_decision_boundary`, say), read from the
 /// archive the check was given.
