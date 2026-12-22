@@ -124,7 +124,7 @@ fn card(owner: &Owner, params: &JsonMap, importing: bool) -> Result<Json, Stop> 
             ("published", Json::Bool(false)),
             ("version", version.into()),
             ("source_sha256", preview.source_sha256.clone().into()),
-            ("conversion_preview", Json::Object(preview.report())),
+            ("conversion_preview", preview.report()),
             ("profile_preview", Json::Object(preview.profile)),
             ("campaign_ready", Json::Bool(false)),
             ("adaptation_required", Json::Bool(true)),
@@ -247,16 +247,22 @@ fn stopped(name: &str, stop: Stop) -> Result<Json, String> {
         Ok(Json::from(Reply::refused(vec![("code", code.into()), ("message", message.into())])))
     };
     let invalid = |correction: String, diagnostics: Vec<Json>| {
-        let detailed = matches!(
-            name,
-            "preview_character_card_import" | "import_character_card" | "read_character_profile_section"
-        );
+        // A card's correction is written for the player, who also reads it in Settings.
+        let card = matches!(name, "preview_character_card_import" | "import_character_card");
+        let detailed = card || name == "read_character_profile_section";
         Ok(Json::from(Reply::refused(vec![
             ("valid", Json::Bool(false)),
             ("code", "character_profile_invalid".into()),
             (
                 "message",
-                "Correct the source using its versioned character-profile or card-import definition.".into(),
+                if card {
+                    "If you wrote this file, correct it by get_character_card_import_contract and preview it \
+                     again. If the player gave it to you, leave their file as it is and tell them what correction \
+                     says."
+                } else {
+                    "Correct the source using its versioned character-profile or card-import definition."
+                }
+                .into(),
             ),
             (
                 "correction",
