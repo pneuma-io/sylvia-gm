@@ -126614,6 +126614,12 @@ tools:
     - require:
         condition: speaker_state.form_can_speak != false
         error: The actual transformed speaker cannot talk.
+    - call: refresh_srd_control_actor_facts
+      params:
+        target_state: '{_listener_state_id}'
+    - call: refresh_srd_control_actor_facts
+      params:
+        target_state: '{_speaker_state_id}'
     - set:
         field: _language_understands
         value: false
@@ -128876,8 +128882,9 @@ tools:
         value: 10 + _actor_perception
     - set:
         field: target_state.languages
-        value: actor.data.languages
-      condition: actor.data.languages != null
+        value:
+        - '''common'''
+      condition: target_state.languages == null and target_state.form_statistics_replaced != true
     - condition: target_state.awakened_source != null
       on_true:
       - set:
@@ -134615,6 +134622,9 @@ tools:
     - require:
         condition: _scene_distance <= 30 and _scene_same_plane == true and _scene_line_of_sight == true
         error: Bond members need actual same-plane range and a clear path to the target.
+    - call: refresh_srd_control_actor_facts
+      params:
+        target_state: '{_target_state_id}'
     - set:
         field: _bond_eligible
         value: target_state.languages != null and len(target_state.languages) > 0
@@ -135044,6 +135054,9 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   check_srd_detect_thoughts_eligible:
     effects:
+    - call: refresh_srd_control_actor_facts
+      params:
+        target_state: '{_target_state_id}'
     - set:
         field: _thought_eligible
         value: target_state.is_alive == true and ((target_state.languages != null and len(target_state.languages)
@@ -268290,6 +268303,9 @@ tools:
           caster_state: '{_caster_state_id}'
           subject: '{script_surface}'
           touch_confirmed: true
+      - call: refresh_srd_control_actor_facts
+        params:
+          target_state: '{_caster_state_id}'
       - require:
           condition: script_language != '' and caster_state.languages != null and script_language in caster_state.languages
           error: The apparent Script language must be one the caster knows.
