@@ -105,6 +105,15 @@
       }
       $('character-card-preview-detail-text').textContent = details.join('\n');
       $('character-card-preview-details').open = false;
+      $('character-card-preview-warnings').textContent = (report.warnings || []).join(' ');
+      $('character-card-preview-warnings').hidden = !report.warnings?.length;
+      for (const [id, label, items] of [
+        ['character-card-preview-missing', 'Not in this file', report.missing],
+        ['character-card-preview-left-out', 'Left out', report.left_out],
+      ]) {
+        $(id).textContent = `${label}: ${(items || []).join('; ')}.`;
+        $(id).hidden = !items?.length;
+      }
       const notices = [...(report.unsupported || []), ...(report.omitted || [])].filter(
         (notice) => notice !== 'No source bytes discarded; unsupported behavior is not activated.',
       );

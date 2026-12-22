@@ -3619,6 +3619,7 @@ version = "0.4.2"
 dependencies = [
  "fancy-regex",
  "flate2",
+ "regex",
  "rusqlite",
  "serde",
  "serde_json",
