@@ -591,6 +591,7 @@ fn signature(function: Function) -> Signature {
     use Function as F;
     let (reported, parameters, keyword_only): (&'static str, &'static [&'static str], bool) = match function {
         F::Len => ("_collection_length", &["value"], false),
+        F::If => ("if", &["condition", "a", "b"], false),
         F::Merge => ("_merge_objects", &["original", "changes"], false),
         F::Indices => ("indices", &["stop"], false),
         F::Portion => ("portion", &["value", "start", "stop"], false),
@@ -649,6 +650,9 @@ fn arity_error(signature: &Signature, given: usize) -> Option<EngineError> {
 
 fn call(function: Function, args: &[Node], ctx: &EvalContext<'_>) -> EvalResult<Value> {
     let name = function.name();
+    if let (Function::If, [condition, yes, no]) = (function, args) {
+        return evaluate(if evaluate(condition, ctx)?.truthy() { yes } else { no }, ctx);
+    }
     let values = args.iter().map(|arg| evaluate(arg, ctx)).collect::<EvalResult<Vec<_>>>()?;
     if matches!(function, Function::Max | Function::Min | Function::Abs | Function::Floor | Function::Ceil) {
         for (index, value) in values.iter().enumerate() {
@@ -822,6 +826,31 @@ mod tests {
         vars.insert("_nan".into(), Value::Float(f64::NAN));
         vars.insert("_l".into(), Value::list(vec![Value::Float(f64::NAN)]));
         assert_eq!(eval_with(vars, "_nan in _l"), Ok(Value::Bool(false)));
+    }
+
+    #[test]
+    fn if_works_out_only_the_value_it_gives() {
+        let vars = Dict::from([("_hands".into(), Value::Int(2)), ("_none".into(), Value::None)]);
+        let value = |text: &str| eval_with(vars.clone(), text);
+        assert_eq!(value("if(_hands > 1, _hands + 1, _none + 1)"), Ok(Value::Int(3)));
+        assert_eq!(value("if(_none == null, 1, _none + 1)"), Ok(Value::Int(1)));
+        assert_eq!(value("if(false, _none + 1, if(true, 'a', _none + 1))"), Ok(Value::str("a")));
+        // Taken, the same value fails, and so does a condition that can't be worked out.
+        assert!(value("if(_none == null, _none + 1, 1)").is_err());
+        assert!(value("if(_none + 1, 1, 1)").is_err());
+    }
+
+    #[test]
+    fn if_judges_its_condition_as_a_steps_condition_is_judged() {
+        let vars = Dict::from([
+            ("_list".into(), Value::list(Vec::new())),
+            ("_map".into(), Value::dict(Dict::new())),
+        ]);
+        for text in ["null", "false", "true", "0", "0.0", "1", "''", "'0'", "_list", "_map", "not _list"] {
+            let judged = eval_with(vars.clone(), &format!("if({text}, true, false)"));
+            let condition = eval_with(vars.clone(), text).map(|value| Value::Bool(value.truthy()));
+            assert_eq!(judged, condition, "{text}");
+        }
     }
 
     #[test]
