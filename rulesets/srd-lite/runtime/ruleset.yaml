@@ -39424,7 +39424,6 @@ state_kinds:
           weapon: {}
       phase: {type: [string, 'null']}
       second_surprised: {}
-      simulacrum_turn_source_id: {}
       step_wind_companion: {}
       transformation_magic_allowed: {type: boolean}
       turn_active: {type: [boolean, 'null']}
@@ -41811,7 +41810,6 @@ state_kinds:
                 max: {}
                 min: {}
       simulacrum_channel_caster_ids: {}
-      simulacrum_repair_caster_ids: {}
       smite_cast_records:
         type: object
         additionalProperties:
@@ -43484,7 +43482,6 @@ state_kinds:
       has_progressive_sources: {type: boolean}
       has_recovery_ability_reductions: {type: boolean}
       has_timed_actor_defenses: {type: boolean}
-      has_timed_senses: {}
       has_transformations: {type: boolean}
       haste_active_sources: {}
       haste_lethargy: {type: boolean}
@@ -44275,11 +44272,7 @@ state_kinds:
       severed_body_parts: {type: array}
       short_rest_hit_dice_available: {type: boolean}
       short_rest_hit_dice_tick: {}
-      simulacrum_character_data: {}
-      simulacrum_character_original: {}
-      simulacrum_character_source_sha256: {}
       simulacrum_melted: {type: boolean}
-      simulacrum_repair: {}
       size_category: {}
       size_category_adjustment: {type: integer}
       size_rank: {}
@@ -53575,10 +53568,6 @@ tools:
       - set:
           field: target_state.prayer_of_healing_used
           value: false
-    - call: finish_srd_simulacrum_repair
-      params:
-        caster_state: '{_target_state_id}'
-      condition: target_state.simulacrum_repair != null and _dream_rest_denied != true
     - call: settle_srd_travel_exile_returns
       condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
@@ -71607,8 +71596,6 @@ tools:
       error: No package combat turn is active.
     - condition: combat.active_actor == _actor_id
       error: Only the active creature can end its turn.
-    - condition: combat.simulacrum_turn_source_id == null
-      error: Finish the Simulacrum subphase before ending the creator's turn.
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
     - condition: lasting_state.reaction_retreat == null
@@ -81746,14 +81733,12 @@ tools:
       error: The Player Character belongs to a different ruleset package.
     - condition: caster == null or (caster.participant_id == _caster_state_id)
       error: The spellcaster artifact and mutable caster state must share one identity.
-    - condition: (caster != null or (caster_state.creature_kind == 'monster' and caster_state.spellcasting_profile.ability
-        != null)) or (caster_state.simulacrum_character_data != null)
-      error: NPC casting requires a prepared creature with saved spellcasting statistics.
-    - condition: (caster != null or slot_resource == null) or (caster_state.simulacrum_character_data
+    - condition: caster != null or (caster_state.creature_kind == 'monster' and caster_state.spellcasting_profile.ability
         != null)
+      error: NPC casting requires a prepared creature with saved spellcasting statistics.
+    - condition: caster != null or slot_resource == null
       error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot. Check input 'slot_resource'.
-    - condition: (caster == null and not (caster_state.simulacrum_character_data != null)) or slot_resource
-        != null
+    - condition: (caster == null) or slot_resource != null
       error: A character must select the spell slot or cantrip resource. Check input 'slot_resource'.
     - condition: (spell in caster_state.prepared_spells or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in caster_state.prepared_spells)) or (casting_mode == 'ritual'
@@ -83345,9 +83330,6 @@ tools:
         field: _spell_hit_window_deferred
         value: false
     - set:
-        field: _sim_pc_cast
-        value: false
-    - set:
         field: _casting_pc_actor
         value: caster != null
     - set:
@@ -83357,24 +83339,6 @@ tools:
         field: _casting_character_data
         value: caster.data
       condition: caster != null
-    - condition: caster == null and caster_state.simulacrum_character_data != null
-      on_true:
-      - call: read_srd_simulacrum_character_capabilities
-        params:
-          caster_state: '{_caster_state_id}'
-        export_context:
-          _sim_pc_data: _sim_pc_data
-      - call: initialize_srd_lite_constants_472ed37789e6
-        export_context: '*'
-      - set:
-          field: _casting_character_data
-          value: _sim_pc_data
-      - require:
-          condition: caster_state.worn_armor == null and caster_state.worn_shield == null
-          error: PC-copy equipped casting needs the source-owned equipment adapter.
-      - require:
-          condition: casting_mode != 'ritual'
-          error: The copy needs an actual spellbook for a Ritual.
     - call: require_srd_simulacrum_channel
       params:
         caster_state: '{_caster_state_id}'
@@ -83493,37 +83457,20 @@ tools:
         - require:
             condition: _casting_untrained_armor == false
             error: You cannot cast spells while wearing armor without the required armor training.
-      - condition: _sim_pc_cast == true
-        on_true:
-        - call: validate_srd_simulacrum_character_grants
-          params:
-            spell: '{_ms}'
-            selected_source: '{spell_grant}'
-            ritual: '{_ritual_cast}'
-            caster_state: '{_caster_state_id}'
-          export_context:
-            _casting_ability: _grant_ability
-            _character_focus_kinds: _grant_focus
-            _grant_slots_allowed: _grant_slots_allowed
-            _grant_free_limit: _grant_free_limit
-            _grant_free_pool: _grant_free_pool
-            _grant_free_label: _grant_free_label
-            _ritual_book_required: _ritual_book_required
-        on_false:
-        - call: validate_srd_spell_grants
-          params:
-            caster: '{_caster_id}'
-            spell: '{_ms}'
-            selected_source: '{spell_grant}'
-            ritual: '{_ritual_cast}'
-          export_context:
-            _casting_ability: _grant_ability
-            _character_focus_kinds: _grant_focus
-            _grant_slots_allowed: _grant_slots_allowed
-            _grant_free_limit: _grant_free_limit
-            _grant_free_pool: _grant_free_pool
-            _grant_free_label: _grant_free_label
-            _ritual_book_required: _ritual_book_required
+      - call: validate_srd_spell_grants
+        params:
+          caster: '{_caster_id}'
+          spell: '{_ms}'
+          selected_source: '{spell_grant}'
+          ritual: '{_ritual_cast}'
+        export_context:
+          _casting_ability: _grant_ability
+          _character_focus_kinds: _grant_focus
+          _grant_slots_allowed: _grant_slots_allowed
+          _grant_free_limit: _grant_free_limit
+          _grant_free_pool: _grant_free_pool
+          _grant_free_label: _grant_free_label
+          _ritual_book_required: _ritual_book_required
       - require:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
@@ -89126,8 +89073,7 @@ tools:
       scouting eye or unrelated source. Omitted/false keeps private effects private. Range extents do
       not establish recipients, illumination, damage or safe movement.'
     pre_conditions:
-    - condition: (caster == null and caster_state.simulacrum_character_data == null) or slot_resource
-        != null
+    - condition: (caster == null) or slot_resource != null
       error: Missing input 'slot_resource'. Select the actual character spell-slot, cantrip or Ritual
         resource.
     - condition: spell not in definitions.spell_casting or 'verbal' not in definitions.spell_casting[spell].components
@@ -89229,14 +89175,12 @@ tools:
       error: The Player Character belongs to a different ruleset package.
     - condition: caster == null or (caster.participant_id == _caster_state_id)
       error: The spellcaster artifact and mutable caster state must share one identity.
-    - condition: (caster != null or (caster_state.creature_kind == 'monster' and caster_state.spellcasting_profile.ability
-        != null)) or (caster_state.simulacrum_character_data != null)
-      error: NPC casting requires a prepared creature with saved spellcasting statistics.
-    - condition: (caster != null or slot_resource == null) or (caster_state.simulacrum_character_data
+    - condition: caster != null or (caster_state.creature_kind == 'monster' and caster_state.spellcasting_profile.ability
         != null)
+      error: NPC casting requires a prepared creature with saved spellcasting statistics.
+    - condition: caster != null or slot_resource == null
       error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot. Check input 'slot_resource'.
-    - condition: (caster == null and not (caster_state.simulacrum_character_data != null)) or slot_resource
-        != null
+    - condition: (caster == null) or slot_resource != null
       error: A character must select the spell slot or cantrip resource. Check input 'slot_resource'.
     - condition: (spell in caster_state.prepared_spells or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in caster_state.prepared_spells)) or (casting_mode == 'ritual'
@@ -103274,8 +103218,7 @@ tools:
         details:
           path: context._spell_detail_rows
     pre_conditions:
-    - condition: (caster == null and caster_state.simulacrum_character_data == null) or slot_resource
-        != null
+    - condition: (caster == null) or slot_resource != null
       error: Missing input 'slot_resource'. Select the actual character spell-slot, cantrip or Ritual
         resource.
     - condition: spell not in definitions.spell_casting or 'verbal' not in definitions.spell_casting[spell].components
@@ -103934,14 +103877,12 @@ tools:
       error: The Player Character belongs to a different ruleset package.
     - condition: caster == null or (caster.participant_id == _caster_state_id)
       error: The spellcaster artifact and mutable caster state must share one identity.
-    - condition: (caster != null or (caster_state.creature_kind == 'monster' and caster_state.spellcasting_profile.ability
-        != null)) or (caster_state.simulacrum_character_data != null)
-      error: NPC casting requires a prepared creature with saved spellcasting statistics.
-    - condition: (caster != null or slot_resource == null) or (caster_state.simulacrum_character_data
+    - condition: caster != null or (caster_state.creature_kind == 'monster' and caster_state.spellcasting_profile.ability
         != null)
+      error: NPC casting requires a prepared creature with saved spellcasting statistics.
+    - condition: caster != null or slot_resource == null
       error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot.
-    - condition: (caster == null and not (caster_state.simulacrum_character_data != null)) or slot_resource
-        != null
+    - condition: (caster == null) or slot_resource != null
       error: A character must select the spell slot or cantrip resource.
     - condition: spell in caster_state.prepared_spells or (casting_mode == 'ritual' and caster != null
         and caster.data.wizard_spellbook != null and spell in caster.data.wizard_spellbook)
@@ -103964,9 +103905,6 @@ tools:
           or divination_contact_target == 'own_patron'
         error: Contact Patron grants a free cast only when contacting your own patron.
     - set:
-        field: _sim_pc_cast
-        value: false
-    - set:
         field: _casting_pc_actor
         value: caster != null
     - set:
@@ -103976,24 +103914,6 @@ tools:
         field: _casting_character_data
         value: caster.data
       condition: caster != null
-    - condition: caster == null and caster_state.simulacrum_character_data != null
-      on_true:
-      - call: read_srd_simulacrum_character_capabilities
-        params:
-          caster_state: '{_caster_state_id}'
-        export_context:
-          _sim_pc_data: _sim_pc_data
-      - call: initialize_srd_lite_constants_472ed37789e6
-        export_context: '*'
-      - set:
-          field: _casting_character_data
-          value: _sim_pc_data
-      - require:
-          condition: caster_state.worn_armor == null and caster_state.worn_shield == null
-          error: PC-copy equipped casting needs the source-owned equipment adapter.
-      - require:
-          condition: casting_mode != 'ritual'
-          error: The copy needs an actual spellbook for a Ritual.
     - set:
         field: _ritual_book_required
         value: false
@@ -104097,37 +104017,20 @@ tools:
         - require:
             condition: _casting_untrained_armor == false
             error: You cannot cast spells while wearing armor without the required armor training.
-      - condition: _sim_pc_cast == true
-        on_true:
-        - call: validate_srd_simulacrum_character_grants
-          params:
-            spell: '{spell}'
-            selected_source: '{spell_grant}'
-            ritual: '{_ritual_cast}'
-            caster_state: '{_caster_state_id}'
-          export_context:
-            _casting_ability: _grant_ability
-            _character_focus_kinds: _grant_focus
-            _grant_slots_allowed: _grant_slots_allowed
-            _grant_free_limit: _grant_free_limit
-            _grant_free_pool: _grant_free_pool
-            _grant_free_label: _grant_free_label
-            _ritual_book_required: _ritual_book_required
-        on_false:
-        - call: validate_srd_spell_grants
-          params:
-            caster: '{_caster_id}'
-            spell: '{spell}'
-            selected_source: '{spell_grant}'
-            ritual: '{_ritual_cast}'
-          export_context:
-            _casting_ability: _grant_ability
-            _character_focus_kinds: _grant_focus
-            _grant_slots_allowed: _grant_slots_allowed
-            _grant_free_limit: _grant_free_limit
-            _grant_free_pool: _grant_free_pool
-            _grant_free_label: _grant_free_label
-            _ritual_book_required: _ritual_book_required
+      - call: validate_srd_spell_grants
+        params:
+          caster: '{_caster_id}'
+          spell: '{spell}'
+          selected_source: '{spell_grant}'
+          ritual: '{_ritual_cast}'
+        export_context:
+          _casting_ability: _grant_ability
+          _character_focus_kinds: _grant_focus
+          _grant_slots_allowed: _grant_slots_allowed
+          _grant_free_limit: _grant_free_limit
+          _grant_free_pool: _grant_free_pool
+          _grant_free_label: _grant_free_label
+          _ritual_book_required: _ritual_book_required
       - require:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
@@ -114330,8 +114233,7 @@ tools:
     - condition: caster_state.rage_active != true
       error: A creature in a Rage can't cast spells. Its Rage ends at the end of its turn unless an attack
         or a forced saving throw extends it.
-    - condition: (caster == null and caster_state.simulacrum_character_data == null) or slot_resource
-        != null
+    - condition: (caster == null) or slot_resource != null
       error: Missing input 'slot_resource'. Select the actual character spell-slot, cantrip or Ritual
         resource.
     - condition: spell not in definitions.spell_casting or 'verbal' not in definitions.spell_casting[spell].components
@@ -114430,14 +114332,12 @@ tools:
       error: The Player Character belongs to a different ruleset package.
     - condition: caster == null or (caster.participant_id == _caster_state_id)
       error: The spellcaster artifact and mutable caster state must share one identity.
-    - condition: (caster != null or (caster_state.creature_kind == 'monster' and caster_state.spellcasting_profile.ability
-        != null)) or (caster_state.simulacrum_character_data != null)
-      error: NPC casting requires a prepared creature with saved spellcasting statistics.
-    - condition: (caster != null or slot_resource == null) or (caster_state.simulacrum_character_data
+    - condition: caster != null or (caster_state.creature_kind == 'monster' and caster_state.spellcasting_profile.ability
         != null)
+      error: NPC casting requires a prepared creature with saved spellcasting statistics.
+    - condition: caster != null or slot_resource == null
       error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot. Check input 'slot_resource'.
-    - condition: (caster == null and not (caster_state.simulacrum_character_data != null)) or slot_resource
-        != null
+    - condition: (caster == null) or slot_resource != null
       error: A character must select the spell slot or cantrip resource. Check input 'slot_resource'.
     - condition: (spell in caster_state.prepared_spells or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in caster_state.prepared_spells)) or (casting_mode == 'ritual'
@@ -115852,9 +115752,6 @@ tools:
         field: _spell_hit_window_deferred
         value: false
     - set:
-        field: _sim_pc_cast
-        value: false
-    - set:
         field: _casting_pc_actor
         value: caster != null
     - set:
@@ -115864,24 +115761,6 @@ tools:
         field: _casting_character_data
         value: caster.data
       condition: caster != null
-    - condition: caster == null and caster_state.simulacrum_character_data != null
-      on_true:
-      - call: read_srd_simulacrum_character_capabilities
-        params:
-          caster_state: '{_caster_state_id}'
-        export_context:
-          _sim_pc_data: _sim_pc_data
-      - call: initialize_srd_lite_constants_472ed37789e6
-        export_context: '*'
-      - set:
-          field: _casting_character_data
-          value: _sim_pc_data
-      - require:
-          condition: caster_state.worn_armor == null and caster_state.worn_shield == null
-          error: PC-copy equipped casting needs the source-owned equipment adapter.
-      - require:
-          condition: casting_mode != 'ritual'
-          error: The copy needs an actual spellbook for a Ritual.
     - call: require_srd_simulacrum_channel
       params:
         caster_state: '{_caster_state_id}'
@@ -115995,37 +115874,20 @@ tools:
         - require:
             condition: _casting_untrained_armor == false
             error: You cannot cast spells while wearing armor without the required armor training.
-      - condition: _sim_pc_cast == true
-        on_true:
-        - call: validate_srd_simulacrum_character_grants
-          params:
-            spell: '{_ms}'
-            selected_source: '{spell_grant}'
-            ritual: '{_ritual_cast}'
-            caster_state: '{_caster_state_id}'
-          export_context:
-            _casting_ability: _grant_ability
-            _character_focus_kinds: _grant_focus
-            _grant_slots_allowed: _grant_slots_allowed
-            _grant_free_limit: _grant_free_limit
-            _grant_free_pool: _grant_free_pool
-            _grant_free_label: _grant_free_label
-            _ritual_book_required: _ritual_book_required
-        on_false:
-        - call: validate_srd_spell_grants
-          params:
-            caster: '{_caster_id}'
-            spell: '{_ms}'
-            selected_source: '{spell_grant}'
-            ritual: '{_ritual_cast}'
-          export_context:
-            _casting_ability: _grant_ability
-            _character_focus_kinds: _grant_focus
-            _grant_slots_allowed: _grant_slots_allowed
-            _grant_free_limit: _grant_free_limit
-            _grant_free_pool: _grant_free_pool
-            _grant_free_label: _grant_free_label
-            _ritual_book_required: _ritual_book_required
+      - call: validate_srd_spell_grants
+        params:
+          caster: '{_caster_id}'
+          spell: '{_ms}'
+          selected_source: '{spell_grant}'
+          ritual: '{_ritual_cast}'
+        export_context:
+          _casting_ability: _grant_ability
+          _character_focus_kinds: _grant_focus
+          _grant_slots_allowed: _grant_slots_allowed
+          _grant_free_limit: _grant_free_limit
+          _grant_free_pool: _grant_free_pool
+          _grant_free_label: _grant_free_label
+          _ritual_book_required: _ritual_book_required
       - require:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
@@ -121719,8 +121581,7 @@ tools:
         details:
           path: context._spell_detail_rows
     pre_conditions:
-    - condition: (caster == null and caster_state.simulacrum_character_data == null) or slot_resource
-        != null
+    - condition: (caster == null) or slot_resource != null
       error: Missing input 'slot_resource'. Select the actual character spell-slot, cantrip or Ritual
         resource.
     - condition: spell not in definitions.spell_casting or 'verbal' not in definitions.spell_casting[spell].components
@@ -133686,8 +133547,7 @@ tools:
         details:
           path: context._spell_detail_rows
     pre_conditions:
-    - condition: (caster == null and caster_state.simulacrum_character_data == null) or slot_resource
-        != null
+    - condition: (caster == null) or slot_resource != null
       error: Missing input 'slot_resource'. Select the actual character spell-slot, cantrip or Ritual
         resource.
     - condition: spell not in definitions.spell_casting or 'verbal' not in definitions.spell_casting[spell].components
@@ -262652,7 +262512,7 @@ tools:
         - require:
             condition: len(original_state.conditions) == 0 and original_state.has_transformations != true
               and original_state.has_timed_actor_defenses != true and original_state.has_actor_spell_modifiers
-              != true and original_state.has_timed_senses != true
+              != true
             error: Copying active external condition/statistics effects needs their separate source owners.
       - set:
           field: _sim_pc_data
@@ -275601,162 +275461,16 @@ tools:
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_original_state_2d37e43217885278
-  check_srd_simulacrum_repair_distance:
-    effects:
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_caster_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _sim_repair_caster
-        value: _info_scene_entity
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_duplicate_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _sim_repair_body
-        value: _info_scene_entity
-    - call: measure_srd_information_distance
-      params:
-        start: '{_sim_repair_caster.position}'
-        end: '{_sim_repair_body.position}'
-      export_context:
-        _scene_distance: _scene_distance
-        _scene_direction: _scene_direction
-    - set:
-        field: _grid_bodies
-        value:
-        - _sim_repair_caster
-        - _sim_repair_body
-    - call: measure_srd_body_grid_distance
-      params:
-        bodies: '{_grid_bodies}'
-      export_context:
-        _scene_distance: _grid_distance
-    - set:
-        field: _sim_repair_near
-        value: _scene_distance <= 5 and _sim_repair_caster.metadata.plane == _sim_repair_body.metadata.plane
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_duplicate_state_4f55f5a55b7e237f
-  observe_srd_simulacrum_repair:
-    effects:
-    - set:
-        field: _sim_repair_active
-        value: caster_state.simulacrum_repair != null
-    - condition: _sim_repair_active == true
-      on_true:
-      - set:
-          field: _sim_repair_near
-          value: false
-      - call: read_srd_simulacrum_source
-        params:
-          target_state: '{caster_state.simulacrum_repair.duplicate}'
-        export_context:
-          _sim_active: _sim_active
-      - call: check_srd_simulacrum_repair_distance
-        params:
-          caster_state: '{_caster_state_id}'
-          duplicate_state: '{caster_state.simulacrum_repair.duplicate}'
-        export_context:
-          _sim_repair_near: _sim_repair_near
-        condition: _sim_active == true
-      - set:
-          field: caster_state.simulacrum_repair.valid
-          value: false
-        condition: _sim_repair_near != true or caster_state.rest_kind != 'long' or caster_state.rest_phase
-          == 'abandoned' or caster_state.dream_rest_serial != caster_state.simulacrum_repair.rest_serial
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
   observe_srd_simulacrum_repairs:
     effects:
     - set:
-        field: _sim_repair_casters
-        value: []
-    - set:
-        field: _sim_any_repair_active
-        value: false
-    - set:
-        field: _sim_repair_casters
-        value: lasting_state.simulacrum_repair_caster_ids
-      condition: lasting_state.simulacrum_repair_caster_ids != null
-    - for_each:
-        collection: _sim_repair_casters
-        as: _sim_repair_caster_id
-        do:
-        - call: observe_srd_simulacrum_repair
-          params:
-            caster_state: '{_sim_repair_caster_id}'
-          export_context:
-            _sim_repair_active: _sim_repair_active
-        - set:
-            field: _sim_any_repair_active
-            value: true
-          condition: _sim_repair_active == true
-    - set:
         field: lasting_state.has_simulacrum_repairs
-        value: _sim_any_repair_active
+        value: false
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_lasting_state_7bff8d20c3cf7d0f
-  finish_srd_simulacrum_repair:
-    effects:
-    - condition: caster_state.simulacrum_repair != null
-      on_true:
-      - call: observe_srd_simulacrum_repair
-        params:
-          caster_state: '{_caster_state_id}'
-      - call: apply_srd_simulacrum_repair
-        params:
-          caster_state: '{_caster_state_id}'
-          duplicate_state: '{caster_state.simulacrum_repair.duplicate}'
-        condition: caster_state.rest_phase == 'complete' and caster_state.rest_kind == 'long' and caster_state.simulacrum_repair.valid
-          == true and caster_state.dream_rest_serial == caster_state.simulacrum_repair.rest_serial
-      - set:
-          field: caster_state.simulacrum_repair
-          value: null
-      - call: observe_srd_simulacrum_repairs
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-  apply_srd_simulacrum_repair:
-    effects:
-    - call: read_srd_simulacrum_source
-      params:
-        target_state: '{_duplicate_state_id}'
-      export_context:
-        _sim_record: _sim_record
-        _sim_active: _sim_active
-    - condition: _sim_active == true and _sim_record.caster == _caster_state_id and duplicate_state.hit_point_recovery_blocked
-        != true
-      on_true:
-      - heal:
-          target: duplicate_state
-          amount: caster_state.simulacrum_repair.amount
-      - set:
-          field: duplicate_state.bloodied
-          value: duplicate_state.hp <= duplicate_state.max_hp // 2
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_duplicate_state_4f55f5a55b7e237f
   dispel_srd_simulacrum_source:
     effects:
     - call: read_srd_simulacrum_source
@@ -276064,7 +275778,7 @@ tools:
           != true and len(original_state.conditions) == 0 and (original_state.timed_condition_source_ids
           == null or len(original_state.timed_condition_source_ids) == 0) and original_state.has_transformations
           != true and original_state.has_timed_actor_defenses != true and original_state.has_actor_spell_modifiers
-          != true and original_state.has_timed_senses != true
+          != true
         error: Copying external effects, temporary HP or exhaustion needs their source owners.
     - call: project_srd_simulacrum_naked_character
       params:
@@ -276081,27 +275795,6 @@ tools:
     parameters:
     - param_original_state_2d37e43217885278
     - param_target_character_115ee703de5226a5
-  read_srd_simulacrum_character_capabilities:
-    effects:
-    - call: read_srd_simulacrum_source
-      params:
-        target_state: '{_caster_state_id}'
-      export_context:
-        _sim_record: _sim_record
-        _sim_active: _sim_active
-    - require:
-        condition: _sim_active == true and caster_state.creature_type == 'construct' and caster_state.simulacrum_character_data
-          != null and caster_state.simulacrum_character_original == _sim_record.original and caster_state.simulacrum_character_source_sha256
-          == '46caf9afebae4016c8ee304af967edfa90b4cbcfd5b89c0619e471eaf5b41ef2'
-        error: Choose the actual live PC-original Simulacrum, not an aliased participant.
-    - set:
-        field: _sim_pc_data
-        value: caster_state.simulacrum_character_data
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
   project_srd_simulacrum_naked_character:
     description: Calculate this actual PC original's equipment-free defenses and movement using the native
       armor/class projection without changing carried or worn stock.
@@ -276472,393 +276165,6 @@ tools:
     parameters:
     - param_original_state_2d37e43217885278
     - param_target_character_115ee703de5226a5
-  validate_srd_simulacrum_character_grants:
-    effects:
-    - call: read_srd_simulacrum_character_capabilities
-      params:
-        caster_state: '{_caster_state_id}'
-      export_context:
-        _sim_pc_data: _sim_pc_data
-    - set:
-        field: _grant_profile
-        value: _sim_pc_data
-    - set:
-        field: _ritual_book_required
-        value: false
-    - require:
-        condition: _grant_profile.spellcasting_grants != null and len(_grant_profile.spellcasting_grants)
-          <= 32
-        error: Record the character's spellcasting grants before casting; an ability alone does not grant
-          a spell.
-    - set:
-        field: _grant_records
-        value: _grant_profile.spellcasting_grants
-    - call: initialize_srd_lite_constants_19b9dd498324
-      export_context: '*'
-    - set:
-        field: _class_records
-        value: _grant_profile.classes
-    - set:
-        field: _class_ids
-        value: []
-    - set:
-        field: _class_total
-        value: 0
-    - for_each:
-        collection: _class_records
-        as: _class
-        do:
-        - require:
-            condition: _class.id not in _class_ids and _class.level >= 1 and _class.level <= 20
-            error: Record each class once with its actual class level.
-        - list_push:
-            list: _class_ids
-            value: _class.id
-        - set:
-            field: _class_total
-            value: _class_total + _class.level
-    - require:
-        condition: _class_total == _grant_profile.level and _class_total <= 20
-        error: Character level must equal the sum of its class levels.
-    - condition: _grant_profile.origin_feats != null
-      on_true:
-      - set:
-          field: _origin_feats
-          value: _grant_profile.origin_feats
-      - for_each:
-          collection: _origin_feats
-          as: _feat
-          do:
-          - set:
-              field: _initiate_maximum
-              value: _initiate_maximum + 1
-            condition: _feat == 'magic_initiate'
-    - for_each:
-        collection: _grant_records
-        as: _grant
-        do:
-        - require:
-            condition: _grant.source not in _grant_sources
-            error: Record each spellcasting source once; split grants cannot evade preparation limits.
-        - list_push:
-            list: _grant_sources
-            value: _grant.source
-        - table_lookup:
-            table: definitions.spell_grants
-            key: _grant.source
-            required: true
-          store_as: _grant_policy
-        - set:
-            field: _grant_level
-            value: _grant_profile.level
-        - condition: _grant_policy.class_id != ''
-          on_true:
-          - set:
-              field: _grant_level
-              value: 0
-          - for_each:
-              collection: _class_records
-              as: _class
-              do:
-              - set:
-                  field: _grant_level
-                  value: _class.level
-                condition: _class.id == _grant_policy.class_id
-        - require:
-            condition: _grant_level >= _grant_policy.minimum and _grant_level <= 20
-            error: This spell source requires its granting class or character level.
-        - require:
-            condition: (_grant.ability == 'intelligence' or _grant.ability == 'wisdom' or _grant.ability
-              == 'charisma') and (_grant_policy.ability == '' or _grant.ability == _grant_policy.ability)
-            error: The spellcasting ability must match the granting class or the saved feature choice.
-        - require:
-            condition: _grant_profile.subclasses != null and _grant_policy.class_id in _grant_profile.subclasses
-              and _grant_profile.subclasses[_grant_policy.class_id] == _grant_policy.subclass
-            error: This spell source requires its granting subclass.
-          condition: _grant_policy.subclass != ''
-        - condition: _grant_policy.species != ''
-          on_true:
-          - require:
-              condition: _grant_profile.species == _grant_policy.species
-              error: This spell lineage must match the character's species.
-          - set:
-              field: _lineage_count
-              value: _lineage_count + 1
-        - set:
-            field: _land_count
-            value: _land_count + 1
-          condition: _grant_policy.subclass == 'circle_of_land'
-        - set:
-            field: _initiate_count
-            value: _initiate_count + 1
-          condition: _grant_policy.feat == 'magic_initiate'
-        - set:
-            field: _grant_spells
-            value: _grant.spells
-        - set:
-            field: _grant_seen_spells
-            value: []
-        - set:
-            field: _grant_cantrips
-            value: 0
-        - set:
-            field: _grant_leveled
-            value: 0
-        - for_each:
-            collection: _grant_spells
-            as: _granted_spell
-            do:
-            - require:
-                condition: _granted_spell not in _grant_seen_spells
-                error: A spell can appear only once within a spellcasting grant.
-            - list_push:
-                list: _grant_seen_spells
-                value: _granted_spell
-            - table_lookup:
-                table: definitions.spell_casting
-                key: _granted_spell
-                required: true
-              store_as: _granted_header
-            - set:
-                field: _spell_source_legal
-                value: false
-            - condition: _granted_spell in _grant_policy.fixed
-              on_true:
-              - set:
-                  field: _spell_source_legal
-                  value: _grant_level >= _grant_policy.fixed[_granted_spell]
-              on_false:
-              - set:
-                  field: _allowed_lists
-                  value: _grant_policy.lists
-              - set:
-                  field: _allowed_lists
-                  value:
-                  - bard
-                  - cleric
-                  - druid
-                  - wizard
-                condition: _grant.source == 'bard' and _grant_level >= 10 and _granted_header.level >
-                  0
-              - for_each:
-                  collection: _allowed_lists
-                  as: _list
-                  do:
-                  - set:
-                      field: _spell_source_legal
-                      value: true
-                    condition: _list in _granted_header.classes and _granted_header.level >= _grant_policy.min_spell_level
-                      and _granted_header.level <= _grant_policy.max_level[_grant_level - 1]
-            - require:
-                condition: _spell_source_legal == true
-                error: A saved spell is not granted by this source at the character's actual class or
-                  lineage level.
-            - require:
-                condition: _grant_profile.wizard_spellbook != null and _granted_spell in _grant_profile.wizard_spellbook
-                error: A prepared Wizard spell must be recorded in the character's spellbook.
-              condition: _grant_policy.book == true and _granted_header.level > 0
-            - condition: _granted_header.level == 0
-              on_true:
-              - set:
-                  field: _grant_cantrips
-                  value: _grant_cantrips + 1
-              on_false:
-              - set:
-                  field: _grant_leveled
-                  value: _grant_leveled + 1
-        - require:
-            condition: _grant_cantrips <= _grant_policy.cantrips[_grant_level - 1] and _grant_leveled
-              <= _grant_policy.prepared[_grant_level - 1]
-            error: The saved spellcasting grant exceeds its cantrip or prepared-spell limit.
-        - require:
-            condition: _grant.source != 'magical_discoveries' or len(_grant_spells) <= 2
-            error: Magical Discoveries grants two spells in total, including cantrips.
-        - condition: complete == true
-          on_true:
-          - condition: _grant.source == 'magical_discoveries'
-            on_true:
-            - require:
-                condition: len(_grant_spells) == 2
-                error: Complete Magical Discoveries by choosing both spells, which may be cantrips.
-            on_false:
-            - require:
-                condition: _grant_cantrips == _grant_policy.complete_cantrips[_grant_level - 1] and _grant_leveled
-                  == _grant_policy.complete_spells[_grant_level - 1]
-                error: Complete this source's required cantrip and leveled-spell choices before confirming
-                  the character.
-        - set:
-            field: _ritual_book_match
-            value: false
-        - condition: ritual == true and _grant.source == 'wizard' and spell in _grant_profile.wizard_spellbook
-            and (selected_source == '' or selected_source == 'wizard')
-          on_true:
-          - table_lookup:
-              table: definitions.spell_casting
-              key: spell
-              required: true
-            store_as: _ritual_header
-          - require:
-              condition: _ritual_header.ritual == true and 'wizard' in _ritual_header.classes and _ritual_header.level
-                > 0 and _ritual_header.level <= _grant_policy.max_level[_grant_level - 1]
-              error: Ritual Adept requires an eligible Wizard Ritual in the spellbook.
-          - set:
-              field: _ritual_book_match
-              value: true
-          - set:
-              field: _ritual_book_required
-              value: true
-        - condition: (spell in _grant_spells and (selected_source == '' or selected_source == _grant.source))
-            or _ritual_book_match == true
-          on_true:
-          - set:
-              field: _grant_matches
-              value: _grant_matches + 1
-          - set:
-              field: _grant_ability
-              value: _grant.ability
-          - set:
-              field: _grant_focus
-              value: _grant_policy.focus
-          - set:
-              field: _grant_slots_allowed
-              value: _grant_policy.slots_allowed
-          - set:
-              field: _grant_free_limit
-              value: _grant_policy.free_uses[_grant_level - 1]
-          - set:
-              field: _grant_free_limit
-              value: 2 + ((_grant_profile.level - 1) // 4)
-            condition: _grant_policy.free_proficiency == true
-          - set:
-              field: _grant_free_pool
-              value: _grant_policy.free_pool
-          - set:
-              field: _grant_free_pool
-              value: spell
-            condition: _grant_policy.free_per_spell == true
-          - call: initialize_srd_lite_constants_b9d79a40302e
-            export_context: '*'
-          - condition: _grant.source in _ancestry_pool_aliases
-            on_true:
-            - set:
-                field: _ancestry_source_pool_aliases
-                value: _ancestry_pool_aliases[_grant.source]
-            - set:
-                field: _grant_free_pool
-                value: _ancestry_source_pool_aliases[spell]
-              condition: spell in _ancestry_source_pool_aliases
-          - set:
-              field: _grant_free_label
-              value: _grant_policy.free_label
-    - require:
-        condition: _lineage_count <= 1 and _land_count <= 1 and _initiate_count <= _initiate_maximum
-        error: Spell sources must respect the selected lineage, land and number of Magic Initiate feats.
-    - condition: complete == true
-      on_true:
-      - require:
-          condition: _initiate_count == _initiate_maximum
-          error: Record a complete spell source for every selected Magic Initiate feat.
-      - require:
-          condition: _lineage_count == 1
-          error: Choose and complete the species' spellcasting lineage.
-        condition: _grant_profile.species == 'elf' or _grant_profile.species == 'gnome' or _grant_profile.species
-          == 'tiefling'
-      - for_each:
-          collection: _class_records
-          as: _complete_class
-          do:
-          - condition: _complete_class.id in definitions.spell_grants
-            on_true:
-            - table_lookup:
-                table: definitions.spell_grants
-                key: _complete_class.id
-                required: true
-              store_as: _complete_class_policy
-            - set:
-                field: _automatic_sources
-                value: _complete_class_policy.automatic_sources
-            - for_each:
-                collection: _automatic_sources
-                as: _required_source
-                do:
-                - table_lookup:
-                    table: definitions.spell_grants
-                    key: _required_source
-                    required: true
-                  store_as: _required_policy
-                - condition: _complete_class.level >= _required_policy.minimum
-                  on_true:
-                  - require:
-                      condition: _required_source in _grant_sources
-                      error: Record every spell source automatically granted by the character's class
-                        and selected subclass.
-                    condition: _required_policy.subclass == '' or (_grant_profile.subclasses != null and
-                      _complete_class.id in _grant_profile.subclasses and _grant_profile.subclasses[_complete_class.id]
-                      == _required_policy.subclass)
-            - require:
-                condition: _land_count == 1
-                error: Choose and complete one Circle of the Land spell list.
-              condition: _complete_class.id == 'druid' and _complete_class.level >= 3 and _grant_profile.subclasses
-                != null and _grant_profile.subclasses.druid == 'circle_of_land'
-            - condition: _complete_class.id == 'wizard'
-              on_true:
-              - set:
-                  field: _required_book_size
-                  value: 6 + 2 * (_complete_class.level - 1)
-              - set:
-                  field: _required_savant_choices
-                  value: 0
-              - condition: _complete_class.level >= 3 and _grant_profile.subclasses != null and _grant_profile.subclasses.wizard
-                  == 'evoker'
-                on_true:
-                - set:
-                    field: _required_book_size
-                    value: _required_book_size + 2
-                - set:
-                    field: _required_savant_choices
-                    value: 2
-              - require:
-                  condition: _grant_profile.wizard_spellbook != null and len(_grant_profile.wizard_spellbook)
-                    >= _required_book_size
-                  error: Complete the Wizard spellbook entries earned at each class level.
-              - condition: _required_savant_choices > 0
-                on_true:
-                - set:
-                    field: _savant_book
-                    value: _grant_profile.wizard_spellbook
-                - set:
-                    field: _savant_choices
-                    value: 0
-                - for_each:
-                    collection: _savant_book
-                    as: _savant_spell
-                    do:
-                    - table_lookup:
-                        table: definitions.spell_casting
-                        key: _savant_spell
-                        required: true
-                      store_as: _savant_header
-                    - set:
-                        field: _savant_choices
-                        value: _savant_choices + 1
-                      condition: '''wizard'' in _savant_header.classes and _savant_header.school == ''evocation''
-                        and _savant_header.level >= 1 and _savant_header.level <= 2'
-                - require:
-                    condition: _savant_choices >= _required_savant_choices
-                    error: Evocation Savant requires two Wizard Evocation spellbook choices of level 1
-                      or 2.
-    - require:
-        condition: spell == '' or _grant_matches == 1
-        error: Select one saved spellcasting grant for this spell; multiple sources require spell_grant.
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_complete_b0581a9662233e85
-    - param_spell_e21e1adc20cef255
-    - param_selected_source_58bf50694d9da49d
-    - param_ritual_e06c2900a5c715c8
   qualify_srd_astral_companion:
     effects:
     - require:
@@ -303127,8 +302433,7 @@ tools:
   begin_srd_after_hit_smite:
     description: Reserve an after-hit spell Bonus Action on this saved final weapon hit.
     pre_conditions:
-    - condition: (caster == null and caster_state.simulacrum_character_data == null) or slot_resource
-        != null
+    - condition: (caster == null) or slot_resource != null
       error: Missing input 'slot_resource'. Select the actual character spell-slot, cantrip or Ritual
         resource.
     - condition: spell not in definitions.spell_casting or 'verbal' not in definitions.spell_casting[spell].components
@@ -303230,14 +302535,12 @@ tools:
       error: The Player Character belongs to a different ruleset package.
     - condition: caster == null or (caster.participant_id == _caster_state_id)
       error: The spellcaster artifact and mutable caster state must share one identity.
-    - condition: (caster != null or (caster_state.creature_kind == 'monster' and caster_state.spellcasting_profile.ability
-        != null)) or (caster_state.simulacrum_character_data != null)
-      error: NPC casting requires a prepared creature with saved spellcasting statistics.
-    - condition: (caster != null or slot_resource == null) or (caster_state.simulacrum_character_data
+    - condition: caster != null or (caster_state.creature_kind == 'monster' and caster_state.spellcasting_profile.ability
         != null)
+      error: NPC casting requires a prepared creature with saved spellcasting statistics.
+    - condition: caster != null or slot_resource == null
       error: NPC spell uses and casting level come from the saved stat block; do not supply a spell slot. Check input 'slot_resource'.
-    - condition: (caster == null and not (caster_state.simulacrum_character_data != null)) or slot_resource
-        != null
+    - condition: (caster == null) or slot_resource != null
       error: A character must select the spell slot or cantrip resource. Check input 'slot_resource'.
     - condition: (spell in caster_state.prepared_spells or (spell in definitions.srd_lite_aliases and
         definitions.srd_lite_aliases[spell] in caster_state.prepared_spells)) or (casting_mode == 'ritual'
@@ -303308,9 +302611,6 @@ tools:
         field: _spell_hit_window_deferred
         value: false
     - set:
-        field: _sim_pc_cast
-        value: false
-    - set:
         field: _casting_pc_actor
         value: caster != null
     - set:
@@ -303320,24 +302620,6 @@ tools:
         field: _casting_character_data
         value: caster.data
       condition: caster != null
-    - condition: caster == null and caster_state.simulacrum_character_data != null
-      on_true:
-      - call: read_srd_simulacrum_character_capabilities
-        params:
-          caster_state: '{_caster_state_id}'
-        export_context:
-          _sim_pc_data: _sim_pc_data
-      - call: initialize_srd_lite_constants_472ed37789e6
-        export_context: '*'
-      - set:
-          field: _casting_character_data
-          value: _sim_pc_data
-      - require:
-          condition: caster_state.worn_armor == null and caster_state.worn_shield == null
-          error: PC-copy equipped casting needs the source-owned equipment adapter.
-      - require:
-          condition: casting_mode != 'ritual'
-          error: The copy needs an actual spellbook for a Ritual.
     - call: require_srd_simulacrum_channel
       params:
         caster_state: '{_caster_state_id}'
@@ -303456,37 +302738,20 @@ tools:
         - require:
             condition: _casting_untrained_armor == false
             error: You cannot cast spells while wearing armor without the required armor training.
-      - condition: _sim_pc_cast == true
-        on_true:
-        - call: validate_srd_simulacrum_character_grants
-          params:
-            spell: '{_ms}'
-            selected_source: '{spell_grant}'
-            ritual: '{_ritual_cast}'
-            caster_state: '{_caster_state_id}'
-          export_context:
-            _casting_ability: _grant_ability
-            _character_focus_kinds: _grant_focus
-            _grant_slots_allowed: _grant_slots_allowed
-            _grant_free_limit: _grant_free_limit
-            _grant_free_pool: _grant_free_pool
-            _grant_free_label: _grant_free_label
-            _ritual_book_required: _ritual_book_required
-        on_false:
-        - call: validate_srd_spell_grants
-          params:
-            caster: '{_caster_id}'
-            spell: '{_ms}'
-            selected_source: '{spell_grant}'
-            ritual: '{_ritual_cast}'
-          export_context:
-            _casting_ability: _grant_ability
-            _character_focus_kinds: _grant_focus
-            _grant_slots_allowed: _grant_slots_allowed
-            _grant_free_limit: _grant_free_limit
-            _grant_free_pool: _grant_free_pool
-            _grant_free_label: _grant_free_label
-            _ritual_book_required: _ritual_book_required
+      - call: validate_srd_spell_grants
+        params:
+          caster: '{_caster_id}'
+          spell: '{_ms}'
+          selected_source: '{spell_grant}'
+          ritual: '{_ritual_cast}'
+        export_context:
+          _casting_ability: _grant_ability
+          _character_focus_kinds: _grant_focus
+          _grant_slots_allowed: _grant_slots_allowed
+          _grant_free_limit: _grant_free_limit
+          _grant_free_pool: _grant_free_pool
+          _grant_free_label: _grant_free_label
+          _ritual_book_required: _ritual_book_required
       - require:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
@@ -349727,8 +348992,6 @@ tools:
       error: No package combat turn is active.
     - condition: combat.active_actor == _actor_id
       error: Only the active creature can end its turn.
-    - condition: combat.simulacrum_turn_source_id == null
-      error: Finish the Simulacrum subphase before ending the creator's turn.
     effects:
     - call: initialize_srd_lite_constants_b0687c946dfe
       export_context: '*'
@@ -370135,18 +369398,6 @@ tools:
     - set:
         field: _form_extra_damage_amount
         value: 0
-  initialize_srd_lite_constants_472ed37789e6:
-    description: Initialize the shared immutable context values.
-    metadata:
-      category: internal
-      visible_to_player: false
-    effects:
-    - set:
-        field: _sim_pc_cast
-        value: true
-    - set:
-        field: _casting_pc_actor
-        value: true
   initialize_srd_lite_constants_786158b3575e:
     description: Initialize the shared immutable context values.
     metadata:
@@ -384233,10 +383484,6 @@ parameter_declarations:
   param_drink_4225d7411d07d44b:
     name: drink
     type: boolean
-  param_duplicate_state_4f55f5a55b7e237f:
-    name: duplicate_state
-    kind: creature
-    resolve: entity
   param_duration_rounds_0d2bb578f6905339:
     name: duration_rounds
     type: integer
