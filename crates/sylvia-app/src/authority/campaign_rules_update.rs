@@ -985,7 +985,7 @@ fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'s
 fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
     ease_first_type(before, after, classes);
     ease_choices(before, after, classes)?;
-    if [&*before, &*after].iter().all(|schema| schema.get("properties").is_some_and(Json::is_object)) {
+    if [&*before, &*after].iter().all(|schema| schema.get("properties").and_then(Json::as_object).is_some()) {
         let closed = before.get("additionalProperties") == Some(&Json::Bool(false))
             && !before.contains_key("patternProperties");
         ease_inputs(before, after, closed, classes)?;
