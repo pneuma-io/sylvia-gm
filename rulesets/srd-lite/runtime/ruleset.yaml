@@ -290172,6 +290172,7 @@ tools:
         params:
           caster_state: '{_caster_state_id}'
           summon_state: '{_finger_zombie_id}'
+          lasting_state: '{_lasting_state_id}'
         condition: _finger_zombie_present == true and combat.encounter_active == true and combat.current_actor
           == _caster_state_id
       - set:
