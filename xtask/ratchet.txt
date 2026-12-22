@@ -89,9 +89,9 @@ ruleset-check pneuma.riichi-mahjong:control_granted_when_missing 1
 ruleset-check pneuma.riichi-mahjong:precondition_reason_missing 1
 ruleset-check pneuma.riichi-mahjong:state_kinds_missing 1
 ruleset-check sylvia.srd-lite.bg3:control_granted_when_missing 46
-ruleset-check sylvia.srd-lite.bg3:precondition_reason_missing 112
-ruleset-check sylvia.srd-lite.bg3:runtime_expression_name_unknown 751
-ruleset-check sylvia.srd-lite.bg3:runtime_placeholder_name_unknown 13
-ruleset-check sylvia.srd-lite.bg3:state_field_never_written 106
+ruleset-check sylvia.srd-lite.bg3:precondition_reason_missing 108
+ruleset-check sylvia.srd-lite.bg3:runtime_expression_name_unknown 742
+ruleset-check sylvia.srd-lite.bg3:runtime_placeholder_name_unknown 10
+ruleset-check sylvia.srd-lite.bg3:state_field_never_written 29
 ruleset-check sylvia.srd-lite.bg3:state_field_undeclared 2
 ruleset-check sylvia.srd-lite.bg3:tool_schema_drift 4
