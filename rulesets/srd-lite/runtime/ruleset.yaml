@@ -44875,7 +44875,6 @@ state_kinds:
             main_hand: {}
             off_hand: {}
           additionalProperties: {}
-      whirlpool_escape: {}
       wind_walk_descent:
         type: object
         properties:
@@ -182184,12 +182183,6 @@ tools:
                 area_id: '{area_id}'
                 timing: entry
                 witness_state_ids: '{witness_state_ids}'
-              export_context:
-                _whirl_triggered: _whirl_triggered
-            - set:
-                field: target_state.whirlpool_escape
-                value: null
-              condition: _whirl_triggered == true
             on_false:
             - condition: _hazard_dispatch_source.mode == 'wall_ice'
               on_true:
@@ -224988,9 +224981,6 @@ tools:
     - set:
         field: _whirl_event_source
         value: lasting_state.persistent_spell_areas[_environment_area_key]
-    - set:
-        field: _whirl_triggered
-        value: false
     - require:
         condition: _whirl_event_source.water_effect == 'whirlpool' and _whirl_event_source.mode == 'control_water'
         error: Use this actual Whirlpool source.
@@ -225150,9 +225140,6 @@ tools:
             - set:
                 field: lasting_state.persistent_spell_areas.{_environment_area_key}.whirlpool_end_targets
                 value: _whirl_prior_targets
-          - set:
-              field: _whirl_triggered
-              value: true
           - call: apply_srd_qualifying_damage
             params:
               target: '{_target_state_id}'
@@ -225209,7 +225196,6 @@ tools:
         end: '{end}'
       export_context:
         _whirl_current: _whirl_current
-        _whirl_source: _whirl_source
         _body_moving: _body_moving
         _whirl_shape: _whirl_shape
         _whirl_start_inside: _whirl_start_inside
@@ -225226,12 +225212,8 @@ tools:
           field: _whirl_away
           value: _whirl_end_radius_squared > _whirl_start_radius_squared
       - require:
-          condition: actor_state.whirlpool_escape.source_id == _environment_area_key and actor_state.whirlpool_escape.sequence
-            == _whirl_source.sequence and actor_state.whirlpool_escape.effect_sequence == _whirl_source.whirlpool_effect_sequence
-            and actor_state.whirlpool_escape.succeeded == true and actor_state.whirlpool_escape.consumed
-            != true
+          condition: _whirl_away != true
           error: Pass the actual Whirlpool Athletics Action before swimming away.
-        condition: _whirl_away == true
     metadata:
       category: internal
       visible_to_player: false
