@@ -8,6 +8,7 @@ mechanic_families:
     parameters:
     - &id001
       name: actor
+      kind: actor
       type: entity_id
       source: choice
       resolve: entity
@@ -188,6 +189,7 @@ mechanic_families:
         condition: state.seats == null
         on_true:
         - create_entity:
+            kind: actor
             id: _player_id + ".seat"
             value:
               name: player.data.name
@@ -217,6 +219,7 @@ mechanic_families:
                 pao_wind: null
                 revealed: false
         - create_entity:
+            kind: actor
             id: _player_id + ".right"
             value:
               name: '"Right opponent"'
@@ -246,6 +249,7 @@ mechanic_families:
                 pao_wind: null
                 revealed: false
         - create_entity:
+            kind: actor
             id: _player_id + ".across"
             value:
               name: '"Across opponent"'
@@ -275,6 +279,7 @@ mechanic_families:
                 pao_wind: null
                 revealed: false
         - create_entity:
+            kind: actor
             id: _player_id + ".left"
             value:
               name: '"Left opponent"'
@@ -1308,6 +1313,7 @@ mechanic_families:
     parameters:
     - &id002
       name: actor
+      kind: actor
       type: entity_id
       source: choice
       resolve: entity
@@ -3599,6 +3605,7 @@ mechanic_families:
   take_action:
     parameters:
     - name: actor
+      kind: actor
       type: entity_id
       source: state
       from_state: state.actor
@@ -6979,11 +6986,170 @@ participant_artifacts:
         enum:
         - player
     additionalProperties: false
+  entity_kind: player
   entity_state_schema:
     type: object
     properties: {}
     additionalProperties: false
   initial_state_calculations: []
+state_kinds:
+  actor:
+    type: object
+    properties:
+      control: {type: string}
+      game:
+        type: object
+        properties:
+          choices: {type: array}
+          decision_actions: {type: array}
+          discards:
+            type: array
+            items:
+              type: object
+              properties:
+                claimed: {}
+                riichi: {}
+                tile: {}
+          double_riichi: {type: boolean}
+          draw_count: {type: integer}
+          forbidden_discards: {type: array}
+          hand:
+            type: array
+            items: {}
+          ippatsu: {type: boolean}
+          last_draw: {}
+          melds:
+            type: array
+            items:
+              type: object
+              properties:
+                base: {}
+                form: {}
+                opened: {}
+                quad: {}
+                source_seat: {}
+                tiles: {}
+          pao_dragon: {}
+          pao_wind: {}
+          public_table:
+            type: object
+            properties:
+              dealer: {}
+              dora_indicators: {}
+              honba: {}
+              last_discard: {}
+              live_count: {type: integer}
+              message: {}
+              phase: {}
+              round_wind: {}
+              seats: {}
+              sticks: {}
+          revealed: {type: boolean}
+          riichi: {type: boolean}
+          riichi_furiten: {type: boolean}
+          riichi_waits: {type: array}
+          rinshan: {type: boolean}
+          temporary_furiten: {type: boolean}
+      name: {type: string}
+      participant_id: {}
+      persona: {type: string}
+      score: {type: integer}
+      seat: {type: integer}
+  # The player's own entity holds nothing: their hand and score are on the seat, an actor.
+  player: {type: object, additionalProperties: false}
+  state:
+    type: object
+    properties:
+      abort_after_discard: {type: boolean}
+      action_selection: {}
+      actor: {}
+      any_call: {type: boolean}
+      choice_ids: {}
+      choices: {}
+      dead:
+        type: array
+        items: {}
+      dealer: {type: integer}
+      finished: {type: boolean}
+      honba: {type: integer}
+      kan_count: {type: integer}
+      kan_owners:
+        type: array
+        items: {}
+      kan_pending_dora: {type: integer}
+      last_discard:
+        type: [object, 'null']
+        properties:
+          rinshan: {}
+          seat: {}
+          tile: {}
+      live:
+        type: array
+        items: {}
+      match_format: {}
+      match_result:
+        type: [object, 'null']
+        properties:
+          match_format: {}
+          standings: {}
+          winner: {}
+      message: {type: string}
+      pending_calls:
+        type: array
+        items:
+          type: object
+          properties:
+            op: {}
+            seat: {}
+      pending_kan:
+        type: [object, 'null']
+        properties:
+          op: {}
+          seat: {}
+      pending_riichi: {}
+      phase: {type: string}
+      player: {}
+      public_observation:
+        type: object
+        properties:
+          match_result: {}
+          result: {}
+          table: {}
+      responders:
+        type: array
+        items: {}
+      responses: {type: array}
+      result:
+        type: [object, 'null']
+        properties:
+          dealer_stays: {type: boolean}
+          deltas: {}
+          kind: {type: string}
+          nagashi: {}
+          reason: {}
+          tenpai: {}
+          winners: {}
+      ron_seats: {type: array}
+      round_wind: {type: integer}
+      seats:
+        type: array
+        items: {}
+      sequence: {type: integer}
+      sticks: {type: integer}
+      table:
+        type: object
+        properties:
+          areas: {}
+          format: {type: integer}
+          layout: {type: string}
+          status: {}
+          title: {type: string}
+      win_source: {type: string}
+      win_tsumo: {type: boolean}
+      winners:
+        type: array
+        items: {}
+      winning_tile: {}
 state_schemas:
 - key: state
   schema:

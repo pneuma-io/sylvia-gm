@@ -1,6 +1,6 @@
 //! Compare sylvia_app::ruleset_source with 0.4.1's `compile_ruleset_source`.
 //!
-//! The shipped Riichi Mahjong source is read from the repository.
+//! The Riichi Mahjong source is the one 0.4.1 shipped, read from its frozen copy.
 
 use serde_json::json;
 use sylvia_app::ruleset_source::compile_ruleset_source;
