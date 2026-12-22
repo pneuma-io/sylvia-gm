@@ -381,7 +381,7 @@ operating_guide: null
 ";
 
 /// A rules update can only choose an installed package, and a package whose action still calls a
-/// tool it no longer has is refused when it is installed.
+/// tool it has dropped is refused when it is installed.
 #[test]
 fn a_package_that_calls_a_tool_it_dropped_never_becomes_a_candidate() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("rules-update-dropped-tool");

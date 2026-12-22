@@ -18,6 +18,7 @@
 //!     - one_of:                 # the first the holder can pay pays, in this order
 //!       - {resource: nerve, amount: 1, holder: sailor}
 //!       - {resource: stamina, amount: 2, holder: sailor}
+//!     - {resource: nerve, amount: 1, holder: sailor, when: stance == 'braced'}
 //! ```
 //!
 //! This module reads the declarations into types. Their findings are the Ruleset check's
@@ -26,7 +27,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use sylvia_base::yaml::Data;
 
 /// The section's key in a runtime.
@@ -60,7 +61,9 @@ pub struct Resource {
     #[serde(default)]
     pub keyed: bool,
     pub refresh: Option<Refresh>,
-    pub refill: Option<Refill>,
+    /// In the author's order: the first source that can pay refills it.
+    #[serde(default, deserialize_with = "one_or_more")]
+    pub refill: Vec<Refill>,
     /// The tools that may give it back; each writes the field.
     #[serde(default)]
     pub granted_by: Vec<String>,
@@ -90,6 +93,20 @@ pub struct Refill {
     pub gives: Amount,
 }
 
+/// A `refill` as declared: one source, or a list of them.
+fn one_or_more<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Refill>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Declared {
+        One(Refill),
+        Ordered(Vec<Refill>),
+    }
+    Ok(match Declared::deserialize(deserializer)? {
+        Declared::One(refill) => vec![refill],
+        Declared::Ordered(refills) => refills,
+    })
+}
+
 /// One payment: `amount` of `resource`, held by the tool input `holder`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -99,6 +116,9 @@ pub struct Payment {
     pub holder: String,
     /// For a keyed resource: the tool input that picks the count.
     pub key: Option<String>,
+    /// The condition under which this payment is part of the cost, over the tool's inputs and
+    /// `definitions`; without one it always is.
+    pub when: Option<String>,
 }
 
 /// One entry of a tool's `spends`.
@@ -118,6 +138,18 @@ impl Spend {
         match self {
             Self::OneOf { one_of } => one_of,
             Self::Pay(payment) => std::slice::from_ref(payment),
+        }
+    }
+
+    /// Its payments, each with its path, for the entry at `path`.
+    pub fn located(&self, path: &str) -> Vec<(String, &Payment)> {
+        match self {
+            Self::OneOf { one_of } => one_of
+                .iter()
+                .enumerate()
+                .map(|(choice, payment)| (format!("{path}.one_of[{choice}]"), payment))
+                .collect(),
+            Self::Pay(payment) => vec![(path.to_owned(), payment)],
         }
     }
 }
@@ -167,7 +199,7 @@ tools:
     - one_of:
       - {resource: shots, amount: 1, holder: sailor}
       - {resource: stamina, amount: 2, holder: sailor}
-    - {resource: charm_use, amount: effort, holder: sailor, key: charm}
+    - {resource: charm_use, amount: effort, holder: sailor, key: charm, when: effort > 1}
 ";
 
     #[test]
@@ -177,7 +209,7 @@ tools:
         assert_eq!(resources["shots"].path(), ["gear", "loaded_shots"]);
         assert_eq!(
             resources["shots"].refill,
-            Some(Refill { from: "stamina".into(), spend: 1, gives: Amount::Number(2) })
+            [Refill { from: "stamina".into(), spend: 1, gives: Amount::Number(2) }]
         );
         assert_eq!(
             resources["stamina"].refresh.as_ref().map(|refresh| refresh.at.as_str()),
@@ -190,6 +222,24 @@ tools:
         assert_eq!(spends[0].payments().len(), 2);
         assert_eq!(spends[1].payments()[0].amount, Amount::Text("effort".into()));
         assert_eq!(spends[1].payments()[0].key.as_deref(), Some("charm"));
+        assert_eq!(spends[1].payments()[0].when.as_deref(), Some("effort > 1"));
+        assert_eq!(spends[0].payments()[0].when, None);
+    }
+
+    #[test]
+    fn a_refill_is_one_source_or_a_list_in_the_authors_order() {
+        let sources = |refill: &str| {
+            let raw =
+                data(&format!("resources: {{shots: {{label: Shot, kind: sailor, field: shots{refill}}}}}"));
+            let shots = declared(&raw).expect("resources").remove("shots").expect("shots");
+            shots.refill.into_iter().map(|refill| refill.from).collect::<Vec<_>>()
+        };
+        assert!(sources("").is_empty());
+        assert_eq!(sources(", refill: {from: stamina, spend: 1, gives: 2}"), ["stamina"]);
+        assert_eq!(
+            sources(", refill: [{from: surge, spend: 1, gives: 2}, {from: stamina, spend: 1, gives: 2}]"),
+            ["surge", "stamina"]
+        );
     }
 
     #[test]

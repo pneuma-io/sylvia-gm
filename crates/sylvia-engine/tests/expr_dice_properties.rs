@@ -124,8 +124,9 @@ mod before {
         "completions",
     ];
 
+    /// 0.4.1's functions, and `if`, which the language has gained since (D229).
     pub fn function_whitelist() -> Vec<&'static str> {
-        let mut names: Vec<&'static str> = ["max", "min", "abs", "floor", "ceil", "len", "merge"]
+        let mut names: Vec<&'static str> = ["max", "min", "abs", "floor", "ceil", "len", "merge", "if"]
             .into_iter()
             .chain(COLLECTION_FUNCTIONS)
             .collect();

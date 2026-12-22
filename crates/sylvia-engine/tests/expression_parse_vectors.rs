@@ -60,6 +60,9 @@ fn expected(case: &Value, difference: Option<&Value>) -> Value {
     expected
 }
 
+/// How the unknown-function message's list begins now.
+const LISTED_NOW: &str = "Available: abs, ceil, completions, floor, if, ";
+
 fn check_case(case: &Value) -> Option<String> {
     let text = case["text"].as_str().unwrap();
     let actual = parse_expression(text);
@@ -74,6 +77,8 @@ fn check_case(case: &Value) -> Option<String> {
         (Err(error), Some(expected)) => {
             // The generator writes `'<text>'` inside a message as `'\0'`.
             let expected = expected.as_str().unwrap().replace("'\\0'", &format!("'{text}'"));
+            // The language has gained `if` since (D229), and the message lists it.
+            let expected = expected.replace("Available: abs, ceil, completions, floor, ", LISTED_NOW);
             error.message == expected && error.class_name() == case["class"].as_str().unwrap()
         }
         _ => false,
