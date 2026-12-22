@@ -2491,6 +2491,18 @@ fn play_from_041_with(
     sources: impl FnOnce(&Path) -> BundledSources,
     saved: impl FnOnce(&Path),
 ) -> JsonMap {
+    play_updating("shipped-0.4.1", scenario, sources, saved)
+}
+
+/// `play`, starting from the SRD Lite in `tests/fixtures/<shipped>`, with the SRD Lite that
+/// `sources` gives as the update a `rules_update` step takes; then `saved` reads the scenario's
+/// campaign database before it is deleted.
+fn play_updating(
+    shipped: &str,
+    scenario: J,
+    sources: impl FnOnce(&Path) -> BundledSources,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
     let id = scenario["id"].as_str().unwrap();
     if !in_this_shard(id) {
         println!("{id}: played in another SYLVIA_SRD_SCENARIO_SHARD");
@@ -2498,7 +2510,7 @@ fn play_from_041_with(
     }
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let shipped = BundledPackages::new(BundledSources::from_repository_root(
-        &repository().join("tests").join("fixtures").join("shipped-0.4.1"),
+        &repository().join("tests").join("fixtures").join(shipped),
     ));
     let archive = shipped.bundled_srd_archive().unwrap();
     let scenario = scenario.as_object().unwrap().clone();
@@ -2656,7 +2668,12 @@ fn reads_the_updated_rules_reference(directory: &Path) {
 /// The starting SRD Lite state 0.4.1's Rift Awakening Plan gives a new campaign (its advancement),
 /// so the scenario's campaign is shaped like a real 0.4.1 save.
 fn rift_041_state() -> J {
-    let plan = read_json("tests/fixtures/shipped-0.4.1/campaign-plans/rift-awakening/plan.json");
+    rift_state("shipped-0.4.1")
+}
+
+/// The starting SRD Lite state the Rift Awakening Plan in `tests/fixtures/<shipped>` gives.
+fn rift_state(shipped: &str) -> J {
+    let plan = read_json(&format!("tests/fixtures/{shipped}/campaign-plans/rift-awakening/plan.json"));
     fn find(value: &J) -> Option<J> {
         match value {
             J::Object(map) if map.get("key") == Some(&json!("state")) && map.get("namespace").is_some() => {
@@ -2676,7 +2693,25 @@ fn rift_041_state() -> J {
 /// parameters as saved, and the player resumes. Then the player's message starts the GM's turn,
 /// which plays `after`.
 fn updated_mid_cast(id: &str, after: J, rolls: &[J]) -> JsonMap {
-    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    updated_mid_cast_from("shipped-0.4.1", id, after, rolls)
+}
+
+/// [`updated_mid_cast`] for a campaign on the SRD Lite in `tests/fixtures/<shipped>`.
+fn updated_mid_cast_from(shipped: &str, id: &str, after: J, rolls: &[J]) -> JsonMap {
+    let cast = json!({"spell": "vicious_mockery", "caster": "neri", "caster_state": "neri",
+                      "slot_resource": "cantrip", "verbal_component_available": true, "target": "wolf-1"});
+    updated_with_open_cast(shipped, id, rift_member(0, "neri", Some("companion")), cast, after, rolls)
+}
+
+/// [`updated_mid_cast_from`] with the open cast's own caster and `cast`, the call that opens it.
+fn updated_with_open_cast(
+    shipped: &str,
+    id: &str,
+    (bard, bard_state): (J, J),
+    cast: J,
+    after: J,
+    rolls: &[J],
+) -> JsonMap {
     let pending = |path: &[&str]| {
         let mut full = vec![json!(LASTING), json!("pending_srd_actions"), json!("action-1")];
         full.extend(path.iter().map(|key| json!(key)));
@@ -2684,11 +2719,12 @@ fn updated_mid_cast(id: &str, after: J, rolls: &[J]) -> JsonMap {
     };
     let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
     all_rolls.extend_from_slice(rolls);
-    play_from_041(json!({
-        "id": id, "description": "A 0.4.1 campaign takes the rules update with a cast open.",
+    let live = |_: &Path| BundledSources::from_repository_root(&repository());
+    let scenario = json!({
+        "id": id, "description": "A saved campaign takes the rules update with a cast open.",
         "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
-                          {"key": "state", "value": rift_041_state()}],
+                          {"key": "state", "value": rift_state(shipped)}],
         "participants": [bard],
         "rolls": all_rolls,
         "steps": [
@@ -2699,9 +2735,7 @@ fn updated_mid_cast(id: &str, after: J, rolls: &[J]) -> JsonMap {
                     "second_surprised": false, "tie_winner": "first",
                     "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                                  body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
-                tool("begin_srd_spell_action", json!({
-                    "spell": "vicious_mockery", "caster": "neri", "caster_state": "neri",
-                    "slot_resource": "cantrip", "verbal_component_available": true, "target": "wolf-1"}))
+                tool("begin_srd_spell_action", cast)
             ], "stopped": true, "expect": [
                 {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
                 {"subject": "receipt", "path": ["retry_offered"], "equals": false}]},
@@ -2717,7 +2751,8 @@ fn updated_mid_cast(id: &str, after: J, rolls: &[J]) -> JsonMap {
                 {"subject": "receipt", "path": ["retry_offered"], "equals": false}]},
             after
         ]
-    }))
+    });
+    play_updating(shipped, scenario, live, passes_startup_check)
 }
 
 /// Design 11.3: after the update, the open window completes. The wolf fails its save and takes
@@ -3151,9 +3186,9 @@ impl NeriCast {
                "selection":selection,"expect":expect})
     }
 
-    /// Play `id`: the fight starts, then `cast`.
-    fn play(&self, id: &str, cast: J) -> JsonMap {
-        let (mut bard, mut bard_state) = rift_member(0, "neri", None);
+    /// Neri with the class levels, spell, slots and component pouch the cast needs.
+    fn caster(&self, role: Option<&str>) -> (J, J) {
+        let (mut bard, mut bard_state) = rift_member(0, "neri", role);
         let (class, levels, ability) = self.class;
         bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
         bard["data"]["level"] = json!(1 + levels);
@@ -3172,6 +3207,12 @@ impl NeriCast {
             bard_state["resource_maxima"][self.slot] = json!(2);
         }
         (self.edit)(&mut bard_state);
+        (bard, bard_state)
+    }
+
+    /// Play `id`: the fight starts, then `cast`.
+    fn play(&self, id: &str, cast: J) -> JsonMap {
+        let (bard, bard_state) = self.caster(None);
         let mut entities = json!({"neri": bard_state});
         let mut bodies =
             vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", self.wolf_at, "beast")];
@@ -8910,6 +8951,197 @@ fn a_suggestion_needs_a_shared_language() {
     suggests_to("suggestion-goblin", Some(json!(["goblin"])), &[], json!([]));
 }
 
+/// The Rift Awakening bard with enough levels and one 5th- or 7th-level `slot` for `spell`, from
+/// `class` (its id, levels and spellcasting ability).
+fn high_level_bard(spell: &str, class: (&str, i64, &str), slot: &str) -> (J, J) {
+    let (mut bard, mut state) = rift_member(0, "neri", None);
+    let (id, levels, ability) = class;
+    bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": id, "level": levels}));
+    bard["data"]["level"] = json!(1 + levels);
+    bard["data"]["spellcasting_grants"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"ability": ability, "source": id, "spells": [spell]}));
+    state["prepared_spells"].as_array_mut().unwrap().push(json!(spell));
+    state["resources"][slot] = json!(1);
+    state["resource_maxima"][slot] = json!(1);
+    (bard, state)
+}
+
+/// A Humanoid guard with `hp` Hit Points.
+fn guard(hp: i64) -> J {
+    let mut guard = wolf();
+    for (field, value) in [
+        ("creature_id", json!("guard-1")),
+        ("name", json!("Guard")),
+        ("creature_type", json!("humanoid")),
+        ("hit_points", json!(hp)),
+    ] {
+        guard["arguments"][field] = value;
+    }
+    guard
+}
+
+/// Geas charms who fails the save. Acting against its command deals 5d10 Psychic damage, and only
+/// once a day.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn geas_charms_and_punishes_once_a_day() {
+    let (cleric, cleric_state) = high_level_bard("geas", ("cleric", 9, "wisdom"), "spell_slot_5");
+    let breaks = || {
+        tool(
+            "violate_srd_geas",
+            json!({"target_state": "guard-1", "source_id": "tc1",
+                   "directly_counter": true, "action_evidence": "The guard opens the gate."}),
+        )
+    };
+    let mut rolls = rolled(20, &[3]);
+    rolls.extend(rolled(10, &[5, 5, 5, 5, 5]));
+    let result = play(json!({
+        "id": "geas", "description": "A guard under a Geas breaks its command twice in a day.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": cleric_state}}],
+        "participants": [cleric], "rolls": rolls,
+        "steps": [step("\"Keep this gate shut.\"", vec![
+            guard(60),
+            tool("cast_spell_outside_combat",
+                 json!({"spell": "geas", "caster": "neri", "caster_state": "neri", "target": "guard-1",
+                        "targets": ["guard-1"], "slot_resource": "spell_slot_5",
+                        "verbal_component_available": true, "targets_max_distance": 10,
+                        "caster_can_see_all_targets": true, "all_targets_have_clear_path": true,
+                        "geas_command": "Keep this gate shut."})),
+            breaks(),
+            breaks(),
+        ], json!([
+            committed(1), committed(2), committed(3),
+            {"subject": "state", "path": [ENTITIES, "guard-1", "conditions"], "equals": ["charmed"]},
+            {"subject": "state", "path": [ENTITIES, "guard-1", "hp"], "equals": 35}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Finger of Death's caster, who fights with it.
+fn finger_of_death_caster() -> (J, J) {
+    high_level_bard("finger_of_death", ("sorcerer", 13, "charisma"), "spell_slot_7")
+}
+
+/// The guard's failed save and the spell's 7d8 + 30, more than enough.
+fn a_killing_finger() -> Vec<J> {
+    let mut rolls = rolled(20, &[2]);
+    rolls.extend(rolled(8, &[4, 4, 4, 4, 4, 4, 4]));
+    rolls
+}
+
+fn finger_of_death(tool_name: &str, extra: J) -> J {
+    let mut arguments = json!({
+        "spell": "finger_of_death", "caster": "neri", "caster_state": "neri", "target": "guard-1",
+        "slot_resource": "spell_slot_7", "verbal_component_available": true,
+        "somatic_component_available": true});
+    arguments.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    tool(tool_name, arguments)
+}
+
+/// The zombie `finger_zombie_1` is up, and the guard's body is used.
+fn the_guard_rose() -> Vec<J> {
+    vec![
+        json!({"subject": "state", "path": [ENTITIES, "finger_zombie_1", "is_alive"], "equals": true}),
+        json!({"subject": "state", "path": [ENTITIES, "guard-1", "body_animated_actor_id"],
+               "equals": "finger_zombie_1"}),
+    ]
+}
+
+/// A Humanoid killed by Finger of Death rises at the start of the caster's next turn, takes the
+/// turn after hers, and can attack. Bram stands in its way, so it rises beside him.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn finger_of_deaths_victim_rises_and_attacks() {
+    let (caster, caster_state) = finger_of_death_caster();
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    let mut rolls = rolled(20, &[18, 10, 2]);
+    rolls.extend(a_killing_finger());
+    rolls.extend(rolled(20, &[12]));
+    rolls.extend(rolled(8, &[5]));
+    let slam = json!({"target": "wolf-1", "attack_name": "Slam", "attack_modifier": 3,
+                      "damage_expression": "d8", "damage_modifier": 1, "damage_type": "bludgeoning"});
+    let mut risen = vec![committed(2), committed(5)];
+    risen.extend(the_guard_rose());
+    let result = play(json!({
+        "id": "finger-of-death-zombie", "description": "A guard killed by Finger of Death fights on.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": caster_state, "bram": fighter_state}}],
+        "participants": [caster, fighter], "rolls": rolls,
+        "steps": [
+            step("I point at the guard.", vec![
+                guard(11), wolf(),
+                tool("start_group_combat_encounter", json!({
+                    "combatants": ["neri", "guard-1", "wolf-1"],
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("bram", [25.0, 1.0, 0.0], "humanoid"),
+                                                 body("guard-1", [25.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                finger_of_death("cast_spell", json!({})),
+                tool("end_combat_turn", json!({})),
+                tool("take_dodge_action", json!({"actor": "wolf-1"})),
+                tool("end_combat_turn", json!({})),
+            ], J::Array(risen)),
+            step("\"Get the wolf!\"", vec![
+                tool("take_dodge_action", json!({"actor": "neri"})),
+                tool("end_combat_turn", json!({})),
+                wolf_attacks(slam),
+                ends_the_fight(),
+            ], json!([committed(2), wolf_hp(5)]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// When the kill ends the fight, the zombie rises then.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn finger_of_deaths_victim_rises_when_the_fight_ends() {
+    let (caster, caster_state) = finger_of_death_caster();
+    let mut rolls = rolled(20, &[15, 5]);
+    rolls.extend(a_killing_finger());
+    let mut expect = vec![committed(2), committed(3)];
+    expect.extend(the_guard_rose());
+    let result = play(json!({
+        "id": "finger-of-death-last-foe", "description": "Finger of Death kills the last foe.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": caster_state}}],
+        "participants": [caster], "rolls": rolls,
+        "steps": [step("I point at the guard.", vec![
+            guard(11),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "guard-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("guard-1", [25.0, 0.0, 0.0], "humanoid")])]})),
+            finger_of_death("cast_spell", json!({})),
+            ends_the_fight(),
+        ], J::Array(expect))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Outside a fight there are no turns, and the zombie rises with the cast.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn finger_of_deaths_victim_rises_outside_a_fight() {
+    let (caster, caster_state) = finger_of_death_caster();
+    let mut expect = vec![committed(1)];
+    expect.extend(the_guard_rose());
+    let result = play(json!({
+        "id": "finger-of-death-no-fight", "description": "Finger of Death outside a fight.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": caster_state}}],
+        "participants": [caster], "rolls": a_killing_finger(),
+        "steps": [step("I point at the guard.", vec![
+            guard(11),
+            finger_of_death("cast_spell_outside_combat",
+                            json!({"target_distance": 25, "caster_can_see_target": true})),
+        ], J::Array(expect))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A Long Rest a fight interrupts after its first hour still gives what a Short Rest would: the
 /// level 5 bard has her Bardic Inspiration back.
 #[test]
@@ -9021,6 +9253,20 @@ fn rage_adds_its_damage_to_an_opportunity_attack() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A campaign on the rules 0.4.2 shipped, stopped mid-fight with a cast open, takes these rules: no
+/// conflict, its state as it was, and the open cast completes.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_with_a_cast_open_takes_the_rules_update() {
+    let result = updated_mid_cast_from(
+        "shipped-0.4.2",
+        "update-042-mid-cast",
+        the_cast_settles(),
+        &the_wolf_fails_its_save(),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The sixth level of Exhaustion kills.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -9038,5 +9284,68 @@ fn six_levels_of_exhaustion_kill() {
             {"subject": "state", "path": [ENTITIES, "wolf-1", "is_alive"], "equals": false}
         ]))]
     }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// 0.4.2's rules let a Freezing Sphere ask to hold the globe, which never happened, and a cast left
+/// open keeps the wish. These rules have no such input: the campaign updates, and the open cast
+/// finishes as the burst.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_open_freezing_sphere_finishes_after_the_rules_update() {
+    let neri = NeriCast::new("freezing_sphere", "cast-point", "spell_slot_6", json!({}));
+    let mut after = the_cast_settles();
+    after["expect"] = json!([
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+        {"subject": "state", "path": [LASTING, "pending_srd_actions"], "equals": {}},
+        {"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_6"], "equals": 1},
+        neri_hp_is(9),
+        wolf_hp_is(1)
+    ]);
+    let result = updated_with_open_cast(
+        "shipped-0.4.2",
+        "update-042-freezing-sphere",
+        neri.caster(Some("companion")),
+        json!({"spell": "freezing_sphere", "caster": "neri", "caster_state": "neri",
+               "slot_resource": "spell_slot_6", "verbal_component_available": true,
+               "somatic_component_available": true, "material_component_available": true,
+               "material_item_ids": ["component_pouch"], "environment_origin": [60, 20, 0],
+               "freezing_sphere_hold": true}),
+        after,
+        &[rolled(6, &[2; 10]), rolled(20, &[18])].concat(),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A character saved by 0.4.2 takes these rules between fights and has their species' traits from
+/// then on, with nothing about them changed by the update.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_character_has_their_species_traits_after_the_rules_update() {
+    let (character, state) = of_species("Elf");
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "update-042-elf", "description": "An elf saved by 0.4.2 takes the rules update.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"bram": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [character], "rolls": rolled(20, &[3, 17]),
+            "steps": [
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                    {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                {"kind": "resume", "expect": []},
+                step("I look away from the singer.", vec![saves("bram", "wisdom", "charmed")], json!([
+                    committed(0),
+                    {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details", 0],
+                     "equals": {"label": "D20 results", "value": [3, 17], "emphasis": false}}]))
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
