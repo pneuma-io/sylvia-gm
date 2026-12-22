@@ -125,7 +125,9 @@ pub async fn prepare_round_catalog(
         state.obligations.engine_transition_review_pending = combat.get("turn_active")
             == Some(&Json::Bool(true))
             && combat.get("active_actor_kind").and_then(Json::as_str) == Some("monster")
-            && combat.get("action_available") == Some(&Json::Bool(false));
+            // Kept by rulesets that hold the turn's action on the fight; one that declares it as a
+            // resource requires the transition only once the action is spent.
+            && combat.get("action_available") != Some(&Json::Bool(true));
     }
     Ok(())
 }

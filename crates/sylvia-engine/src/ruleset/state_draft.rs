@@ -587,14 +587,7 @@ impl Walk<'_> {
         (root == "state").then(|| (root.to_owned(), Reach::EntityId))
     }
 
-    fn record(
-        &mut self,
-        holder: &str,
-        reach: Reach,
-        field: &[String],
-        write: Option<Written>,
-        path: &str,
-    ) {
+    fn record(&mut self, holder: &str, reach: Reach, field: &[String], write: Option<Written>, path: &str) {
         if field.is_empty() || field.iter().any(String::is_empty) {
             return;
         }
@@ -746,7 +739,12 @@ impl Walk<'_> {
             }
             "increment" | "decrement" => {
                 if let Some(field) = text("field") {
-                    self.write(&field, None, Written::one(Some(FieldType::Integer)), &format!("{path}.field"));
+                    self.write(
+                        &field,
+                        None,
+                        Written::one(Some(FieldType::Integer)),
+                        &format!("{path}.field"),
+                    );
                 }
                 if let Some(amount) = text("amount") {
                     self.expression(&amount, &format!("{path}.amount"));

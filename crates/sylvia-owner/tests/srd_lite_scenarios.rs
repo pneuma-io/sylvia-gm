@@ -159,10 +159,13 @@ fn trace(directory: &Path) -> Vec<String> {
         let entities: J = serde_json::from_str(&entities).unwrap_or(J::Null);
         for (id, entity) in entities.as_object().into_iter().flatten() {
             lines.push(format!(
-                "ENTITY {id} saves={} type={} hp={} reaction={}",
+                "ENTITY {id} saves={} type={} hp={} action={} bonus={} attack={} reaction={}",
                 entity["saving_throw_modifiers"],
                 entity["creature_type"],
                 entity["hp"],
+                entity["action"],
+                entity["bonus_action"],
+                entity["attack"],
                 entity["reaction_available"]
             ));
         }
@@ -174,13 +177,12 @@ fn trace(directory: &Path) -> Vec<String> {
     {
         let combat: J = serde_json::from_str(&combat).unwrap_or(J::Null);
         lines.push(format!(
-            "COMBAT phase={} actor={} kind={} can_act={} prepared={} action_available={}",
+            "COMBAT phase={} actor={} kind={} can_act={} prepared={}",
             combat["phase"],
             combat["active_actor"],
             combat["active_actor_kind"],
             combat["active_actor_can_act"],
-            combat["active_actor_prepared_spells"],
-            combat["action_available"]
+            combat["active_actor_prepared_spells"]
         ));
     }
     let mut messages = connection
@@ -910,7 +912,7 @@ fn the_bard_gives_bardic_inspiration_in_a_fight() {
                 {"subject": "state", "path": [ENTITIES, "bram", "bardic_inspiration_die", "sides"], "equals": 6},
                 {"subject": "state", "path": [ENTITIES, "bram", "bardic_inspiration_die", "source"], "equals": "neri"},
                 {"subject": "state", "path": [ENTITIES, "neri", "resources", "bardic_inspiration"], "equals": 2},
-                {"subject": "state", "path": [ENTITIES, "neri", "bonus_action_available"], "equals": false}
+                {"subject": "state", "path": [ENTITIES, "neri", "bonus_action"], "equals": 0}
             ]
         }]
     });
@@ -2451,8 +2453,8 @@ fn queued_attacks_after(id: &str, after: Vec<J>, attacks: usize, rolls: Vec<J>, 
     }))
 }
 
-/// A queued attack after the turn's Action is spent is refused with the Ruleset's own reason,
-/// never a generic "unavailable".
+/// A queued attack after the turn's Action is spent is refused naming what is missing, never a
+/// generic "unavailable".
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_second_attack_names_the_spent_action() {
@@ -2467,7 +2469,7 @@ fn a_second_attack_names_the_spent_action() {
         vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
         json!([
             {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
-            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "No attacks left this turn."}
+            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "No Attack left"}
         ]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -3789,7 +3791,7 @@ fn an_action_spell_is_refused_once_the_action_is_spent() {
         vec![json!({"sides": 20, "value": 3}), json!({"sides": 8, "value": 6})],
         json!([
             {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
-            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "Action already used this turn."}
+            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "No Action left"}
         ]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -3806,7 +3808,7 @@ fn a_bonus_action_spell_is_refused_once_the_bonus_action_is_spent() {
         vec![json!({"sides": 4, "value": 3}), json!({"sides": 4, "value": 2})],
         json!([
             {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
-            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "Bonus action already used this turn."}
+            {"subject": "receipt", "path": ["steps", 1, "error"], "equals": "No Bonus Action left"}
         ]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -4480,8 +4482,8 @@ fn a_monster_dashes() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The wolf's Bite spends its action, so Disengage, Dash and Hide are withheld from then on. Its
-/// stat block grants Hide as a Bonus Action, so its turn stays open and that is still offered.
+/// The wolf's Bite spends its action, so a Disengage after it is refused. Its stat block grants
+/// Hide as a Bonus Action, so its turn stays open and that is still offered.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_monster_that_has_attacked_cannot_disengage() {
@@ -4494,11 +4496,8 @@ fn a_monster_that_has_attacked_cannot_disengage() {
         vec![
             wolf_bites(json!({})),
             tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-            offered(
-                ends_the_turn(),
-                &["spend_srd_bonus_action", "end_combat_turn"],
-                &["take_disengage_action", "dash_combat_action", "hide_srd_action"],
-            ),
+            wolf_takes("take_disengage_action", json!({})),
+            offered(ends_the_turn(), &["spend_srd_bonus_action", "end_combat_turn"], &[]),
         ],
         vec![
             json!({"sides": 20, "value": 15}),
@@ -4508,7 +4507,8 @@ fn a_monster_that_has_attacked_cannot_disengage() {
         ],
         json!([
             {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"},
-            {"subject": "tool_results", "path": [6, "result", "status"], "equals": "action_committed"}
+            refused(6, "No Action left"),
+            committed(7)
         ]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -4646,7 +4646,7 @@ fn a_bonus_action_disengage_leaves_the_action_for_an_attack() {
 }
 
 /// A wolf whose Bonus Actions include Hide spends its Bonus Action on Hide: the same Stealth check
-/// as the Hide action. Its action is still offered; its spent Bonus Action is not.
+/// as the Hide action. Its action is still its own; a second Bonus Action is refused.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_bonus_action_hide_keeps_the_action() {
@@ -4664,17 +4664,15 @@ fn a_bonus_action_hide_keeps_the_action() {
                 json!({"bonus_action": "hide", "heavily_obscured": true, "cover": "none",
                        "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false}),
             ),
-            offered(
-                ends_the_turn(),
-                &["take_dodge_action", "dash_combat_action"],
-                &["spend_srd_bonus_action"],
-            ),
+            wolf_takes("spend_srd_bonus_action", json!({"bonus_action": "disengage"})),
+            offered(ends_the_turn(), &["take_dodge_action", "dash_combat_action"], &[]),
         ],
         vec![json!({"sides": 20, "value": 11})],
         json!([
             {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
             {"subject": "state", "path": [ENTITIES, "wolf-1", "hidden_check_total"], "equals": 15},
-            {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"}
+            refused(5, "No Bonus Action left"),
+            committed(6)
         ]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -6921,7 +6919,7 @@ fn cunning_action_dashes_and_keeps_the_action() {
         vec![d20(14), d6(4)],
         json!([
             committed(2),
-            {"subject": "state", "path": [COMBAT, "movement_remaining"], "equals": 60},
+            {"subject": "state", "path": [ENTITIES, "pip", "movement_remaining"], "equals": 60},
             committed(3),
             wolf_hp(33)
         ]),
@@ -6930,7 +6928,7 @@ fn cunning_action_dashes_and_keeps_the_action() {
 }
 
 /// Cunning Action: Pip Disengages as a Bonus Action beside the wolf. Her Action is still offered;
-/// her spent Bonus Action is not.
+/// a second Bonus Action is refused.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn cunning_action_disengages_once_per_turn() {
@@ -6940,11 +6938,12 @@ fn cunning_action_disengages_once_per_turn() {
         5.0,
         vec![
             pip_bonus(json!({"bonus_action": "disengage"})),
-            offered(ends_the_turn(), &["take_dodge_action"], &["spend_srd_bonus_action"]),
+            pip_bonus(json!({"bonus_action": "dash"})),
+            offered(ends_the_turn(), &["take_dodge_action"], &[]),
             ends_the_turn(),
         ],
         vec![],
-        json!([committed(2), committed(3), committed(4)]),
+        json!([committed(2), refused(3, "No Bonus Action left"), committed(4), committed(5)]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -6960,7 +6959,7 @@ fn cunning_action_hides() {
         vec![pip_bonus(json!({"bonus_action": "hide", "heavily_obscured": true, "cover": "none",
                               "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false}))],
         vec![d20(11)],
-        json!([committed(2), {"subject": "state", "path": [COMBAT, "action_available"], "equals": true}]),
+        json!([committed(2), {"subject": "state", "path": [ENTITIES, "pip", "action"], "equals": 1}]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -7056,8 +7055,8 @@ fn the_player_dashes_on_her_turn() {
         vec![],
         json!([
             committed(2),
-            {"subject": "state", "path": [COMBAT, "movement_remaining"], "equals": 60},
-            {"subject": "state", "path": [COMBAT, "action_available"], "equals": false}
+            {"subject": "state", "path": [ENTITIES, "pip", "movement_remaining"], "equals": 60},
+            {"subject": "state", "path": [ENTITIES, "pip", "action"], "equals": 0}
         ]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -7573,7 +7572,7 @@ fn rage_adds_its_damage_and_resists_physical_damage() {
                 wolf_hp(29),
                 mara(&["rage_active"], json!(true)),
                 mara(&["resources", "rage"], json!(1)),
-                mara(&["bonus_action_available"], json!(false)),
+                mara(&["bonus_action"], json!(0)),
                 mara(&["damage_resistances"], json!(["bludgeoning", "piercing", "slashing"]))
             ]),
         )],
@@ -7762,7 +7761,7 @@ fn lay_on_hands_is_a_touch_in_a_fight() {
                 committed(3),
                 tess(&["hp"], json!(10)),
                 tess(&["resources", "lay_on_hands"], json!(3)),
-                tess(&["bonus_action_available"], json!(false))
+                tess(&["bonus_action"], json!(0))
             ]),
         )],
         vec![d20(15), d20(5)],
@@ -7845,8 +7844,8 @@ fn the_players_rogue_takes_cunning_action_from_the_character_panel() {
     let mut dash = sheet_action("cunning-dash", "pip");
     dash["expect"] = json!([
         {"subject": "receipt", "path": ["status"], "equals": "committed"},
-        {"subject": "state", "path": [COMBAT, "movement_remaining"], "equals": 60},
-        {"subject": "state", "path": [ENTITIES, "pip", "bonus_action_available"], "equals": false}]);
+        {"subject": "state", "path": [ENTITIES, "pip", "movement_remaining"], "equals": 60},
+        {"subject": "state", "path": [ENTITIES, "pip", "bonus_action"], "equals": 0}]);
     let mut disengage = sheet_action("cunning-disengage", "pip");
     disengage["expect"] = json!([]);
     let scenario = json!({
@@ -7898,7 +7897,7 @@ fn the_players_fighter_uses_features_from_the_character_panel() {
         {"subject": "receipt", "path": ["status"], "equals": "committed"},
         {"subject": "state", "path": [ENTITIES, "bram", "resources", "second_wind"], "equals": wind - 1},
         {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": 16},
-        {"subject": "state", "path": [ENTITIES, "bram", "bonus_action_available"], "equals": false}]);
+        {"subject": "state", "path": [ENTITIES, "bram", "bonus_action"], "equals": 0}]);
     let mut action_surge = sheet_action("action-surge", "bram");
     action_surge["expect"] = json!([
         {"subject": "receipt", "path": ["status"], "equals": "committed"},
@@ -8504,5 +8503,177 @@ fn leaving_a_failed_response_outside_a_fight_ends_no_turn() {
             assert_eq!(actions, 0, "nothing ran");
         },
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Whether `actor`'s field holds `equals`.
+fn holds(actor: &str, field: &str, equals: J) -> J {
+    json!({"subject": "state", "path": [ENTITIES, actor, field], "equals": equals})
+}
+
+/// The call at `index` was refused with `reason`.
+fn refused(index: usize, reason: &str) -> J {
+    json!({"subject": "tool_results", "path": [index, "result", "reason"], "equals": reason})
+}
+
+/// The starter Fighter as Bram, at `level`.
+fn fighter_of_level(level: i64) -> (J, J) {
+    let (mut fighter, state) = starter("fighter", "bram");
+    fighter["data"]["level"] = json!(level);
+    fighter["data"]["classes"] = json!([{"id": "fighter", "level": level}]);
+    (fighter, state)
+}
+
+/// Bram, his turn first, 5 ft from the sturdy wolf.
+fn bram_meets_the_wolf() -> Vec<J> {
+    vec![
+        sturdy_wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ]
+}
+
+/// The bundled rules update, taken through the owner's preview and adoption.
+fn takes_the_update() -> [J; 2] {
+    [
+        json!({"kind": "rules_update", "expect": [
+            {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+            {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+            {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]}),
+        json!({"kind": "resume", "expect": []}),
+    ]
+}
+
+/// A fighter saved before the update fights a wolf after it: his Attack action gives the attacks
+/// his level has, and once they are gone the next one is refused.
+fn a_saved_fighter_attacks(level: i64, attacks: i64) {
+    let (fighter, state) = fighter_of_level(level);
+    let first = usize::try_from(attacks).unwrap() + 2;
+    let mut replies = bram_meets_the_wolf();
+    replies.extend((0..=attacks).map(|_| bram_swings_at_wolf()));
+    let mut expect: Vec<J> = (2..first).map(committed).collect();
+    expect.push(refused(first, "No Attack left"));
+    expect.extend([
+        holds("bram", "attacks_per_action", json!(attacks)),
+        holds("bram", "attack", json!(0)),
+        holds("bram", "action", json!(0)),
+        holds("bram", "bonus_action", json!(1)),
+    ]);
+    // Each attack roll misses.
+    let mut rolls = vec![d20(15), d20(5)];
+    rolls.extend((0..attacks).map(|_| d20(2)));
+    let [update, resume] = takes_the_update();
+    let result = play_from_041(json!({
+        "id": format!("attacks-041-level-{level}"), "description": "A saved fighter attacks after the update.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [fighter], "rolls": rolls,
+        "steps": [update, resume, step("I go for the wolf.", replies, J::Array(expect))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_saved_level_five_fighter_has_two_attacks_after_the_update() {
+    a_saved_fighter_attacks(5, 2);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_saved_level_twenty_fighter_has_four_attacks_after_the_update() {
+    a_saved_fighter_attacks(20, 4);
+}
+
+/// A character entering play at level 5 has two attacks. A creature with no record of its attacks
+/// has one: the wolf bites once, and its second bite is refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_new_level_five_fighter_has_two_attacks_and_a_wolf_has_one() {
+    let (fighter, state) = fighter_of_level(5);
+    let mut replies = bram_meets_the_wolf();
+    replies.extend([
+        bram_swings_at_wolf(),
+        bram_swings_at_wolf(),
+        ends_the_turn(),
+        wolf_attacks(json!({"target": "bram"})),
+        wolf_attacks(json!({"target": "bram"})),
+    ]);
+    let result = play(json!({
+        "id": "attacks-level-5", "description": "A level 5 fighter and a wolf attack.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [fighter],
+        "rolls": [d20(15), d20(5), d20(2), d20(2), d20(2)],
+        "steps": [step("I go for the wolf.", replies, json!([
+            committed(2), committed(3), committed(4), committed(5), refused(6, "No Action left"),
+            holds("bram", "attacks_per_action", json!(2))
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A 0.4.1 campaign takes the update with Bram's turn open and his action already spent. What is
+/// left of that turn is refused for no cost; his next turn starts with everything back and limits
+/// him again.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_turn_open_at_the_update_is_free_and_the_next_one_counts() {
+    let (fighter, state) = fighter_of_level(5);
+    let mut before = bram_meets_the_wolf();
+    before.push(tool("take_dodge_action", json!({"actor": "bram"})));
+    let mut stopped = step("I raise my guard.", before, json!([committed(2)]));
+    stopped["replies"].as_array_mut().unwrap().pop();
+    stopped["stopped"] = json!(true);
+    let [update, resume] = takes_the_update();
+    let result = play_from_041(json!({
+        "id": "update-open-turn-041", "description": "The update lands in the middle of a turn.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [fighter],
+        "rolls": [d20(15), d20(5), d20(2), d20(2), d20(2), d20(2)],
+        "steps": [
+            stopped, update, resume,
+            step("I swing anyway.", vec![bram_swings_at_wolf(), bram_swings_at_wolf()],
+                 json!([committed(0), committed(1)])),
+            step("I hold there.", vec![ends_the_turn(), ends_the_turn()], json!([
+                committed(0), committed(1),
+                holds("bram", "action", json!(1)), holds("bram", "bonus_action", json!(1)),
+                holds("bram", "attack", json!(0)), holds("bram", "attacks_per_action", json!(2))
+            ])),
+            step("Again!", vec![bram_swings_at_wolf(), bram_swings_at_wolf(), bram_swings_at_wolf()], json!([
+                committed(0), committed(1), refused(2, "No Attack left"), holds("bram", "action", json!(0))
+            ]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The Haste action pays for the attack that says it uses it, once, and leaves the action.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_hasted_fighter_attacks_with_the_haste_action_and_keeps_the_action() {
+    let (fighter, mut state) = fighter_of_level(5);
+    state["spell_haste"] = json!(true);
+    let mut hasted = bram_swings_at_wolf();
+    hasted["arguments"]["use_haste_action"] = json!(true);
+    let mut replies = bram_meets_the_wolf();
+    replies.extend([hasted.clone(), hasted, bram_swings_at_wolf(), bram_swings_at_wolf()]);
+    let result = play(json!({
+        "id": "haste-action", "description": "A hasted fighter attacks.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [fighter],
+        "rolls": [d20(15), d20(5), d20(2), d20(2), d20(2)],
+        "steps": [step("I go for the wolf.", replies, json!([
+            committed(2), refused(3, "No Haste action left"), committed(4), committed(5),
+            holds("bram", "haste_action", json!(0)), holds("bram", "action", json!(0))
+        ]))]
+    }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

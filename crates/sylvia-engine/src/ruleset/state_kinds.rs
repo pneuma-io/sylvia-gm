@@ -950,8 +950,7 @@ pub fn writes_to(access: &Access, field: &[String]) -> bool {
     if written.len() >= field.len() {
         return written[..field.len()] == *field;
     }
-    field[..written.len()] == **written
-        && access.write.as_ref().is_some_and(Written::may_hold_fields)
+    field[..written.len()] == **written && access.write.as_ref().is_some_and(Written::may_hold_fields)
 }
 
 /// The runtime with its state declarations taken out: no `state_kinds`, and no `kind` on a

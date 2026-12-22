@@ -308,7 +308,7 @@ fn an_option_says_whether_it_can_be_done_now_why_not_and_what_it_costs() {
         assert_eq!(ann["cost"]["spends"][0]["alternatives"][0]["resource"], "strokes");
         let bo = option(character(&options, "bo"), "pull-oar").unwrap();
         assert_eq!(bo["available"], false, "{bo:#}");
-        assert_eq!(bo["reason"], "Not enough Oar stroke left");
+        assert_eq!(bo["reason"], "No Oar stroke left");
         let shaken = option(character(&options, "bo"), "raise-signal").unwrap();
         assert_eq!(
             (shaken["available"].clone(), shaken["reason"].clone()),
