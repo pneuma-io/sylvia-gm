@@ -7828,7 +7828,9 @@ fn true_strike_begins_against_a_creature_in_reach() {
                 "true_strike_weapon": "dagger", "true_strike_attack_mode": "melee",
                 "true_strike_damage_choice": "weapon", "true_strike_two_handed": false})),
             tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-        ], json!([committed(2), committed(3)]))]
+        ], json!([committed(2), committed(3),
+            {"subject": "tool_results", "path": [3, "result", "result", "result_card", "details", 2],
+             "equals": {"label": "Target AC", "value": 12, "emphasis": false}}]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -8964,6 +8966,57 @@ fn a_creature_can_hold_its_breath() {
             wolf(),
             tool("set_srd_respiration", json!({"target_state": "wolf-1", "medium": "water"})),
         ], json!([committed(1)]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Rage counts on an Opportunity Attack made with Strength: 6 + 3 Strength + 2 Rage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn rage_adds_its_damage_to_an_opportunity_attack() {
+    let result = barbarian_fight(
+        "rage-opportunity",
+        |_| {},
+        vec![step(
+            "I rage and dare the wolf to run.",
+            vec![
+                rage(),
+                ends_the_turn(),
+                tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [20, 0, 0]})),
+                tool(
+                    "prepare_srd_coordinate_opportunity",
+                    json!({"reactor_state": "mara", "actor_can_see_target": true, "target_can_see_actor": true,
+                           "take_reaction": true, "weapon": "greataxe"}),
+                ),
+                tool(
+                    "resolve_opportunity_attack",
+                    json!({"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                           "disadvantage": false}),
+                ),
+            ],
+            json!([committed(6), wolf_hp(29)]),
+        )],
+        vec![d20(14), json!({"sides": 12, "value": 6})],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The sixth level of Exhaustion kills.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn six_levels_of_exhaustion_kill() {
+    let (character, state) = starter("fighter", "bram");
+    let result = play(json!({
+        "id": "exhaustion-kills", "description": "The wolf is driven to exhaustion.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": [],
+        "steps": [step("I chase it until it drops.", vec![
+            wolf(),
+            tool("gain_srd_exhaustion", json!({"target": "wolf-1", "levels": 6})),
+        ], json!([
+            committed(1),
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "is_alive"], "equals": false}
+        ]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
