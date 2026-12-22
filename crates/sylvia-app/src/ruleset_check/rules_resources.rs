@@ -13,14 +13,15 @@
 use super::rules::{finding, runtime_tool};
 use super::PACKAGE_RECORD_PATH;
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::PackageManifest;
 use sylvia_engine::expr::parse_expression;
+use sylvia_engine::ruleset::expression_names::roots_read;
 use sylvia_engine::ruleset::resources::{
-    self, Amount, Payment, Resource, ENTITY_ROOT, SECTION, SPENDS, TURN_START,
+    self, Amount, Payment, Refill, Resource, ENTITY_ROOT, SECTION, SPENDS, TURN_START,
 };
 use sylvia_engine::ruleset::state_draft::Access;
 use sylvia_engine::ruleset::state_kinds::{writes_to, Declarations, Root, COMBAT_KIND, STATE_KIND};
@@ -37,6 +38,8 @@ const FIELD_SHARED: &str = "resource_field_shared";
 
 /// The schema key of an input the engine measures before the tool runs (a distance, a sight line).
 const MEASURED_FACT: &str = "x-sylvia-gm-fact";
+/// The root a condition reads the ruleset's own tables by.
+const DEFINITIONS: &str = "definitions";
 
 /// The findings about the package's resources, its tools' costs, the writes to a resource's
 /// field and its controls' cost hints.
@@ -144,12 +147,16 @@ impl Check<'_> {
                 "refresh",
             ));
         }
-        if let Some(refill) = &resource.refill {
-            let from = self.declared.get(&refill.from);
-            let problem = match from {
+        for (index, refill) in resource.refill.iter().enumerate() {
+            // A list is two sources or more; one source is written on its own.
+            let at = match resource.refill.len() {
+                1 => format!("{at}.refill"),
+                _ => format!("{at}.refill[{index}]"),
+            };
+            let problem = match self.declared.get(&refill.from) {
                 None => Some(format!("is refilled from '{}', which isn't a declared resource", refill.from)),
                 Some(_) if refill.from == name => Some("is refilled from itself".to_owned()),
-                Some(from) if from.refill.is_some() => Some(format!(
+                Some(from) if !from.refill.is_empty() => Some(format!(
                     "is refilled from '{}', which is itself refilled: a refill that chains can't be declared yet",
                     refill.from
                 )),
@@ -164,18 +171,25 @@ impl Check<'_> {
             };
             if let Some(problem) = problem {
                 found.push(self.invalid(
-                    format!("{at}.refill.from"),
+                    format!("{at}.from"),
                     format!("resource '{name}' {problem}"),
                     "Refill from another unkeyed resource of the same holder that isn't refilled itself.",
                 ));
             }
-            found.extend(self.expression(
-                name,
-                resource,
-                &refill.gives,
-                &format!("{at}.refill.gives"),
-                "refill",
-            ));
+            if let Some(earlier) =
+                resource.refill[..index].iter().position(|earlier| shadows(earlier, refill))
+            {
+                found.push(self.invalid(
+                    at.clone(),
+                    format!(
+                        "resource '{name}' can never be refilled by this entry: refill[{earlier}] comes first and \
+                         converts '{}' too, for no more and into no fewer",
+                        refill.from
+                    ),
+                    "Remove the entry, or put it before the one that always pays first.",
+                ));
+            }
+            found.extend(self.expression(name, resource, &refill.gives, &format!("{at}.gives"), "refill"));
         }
         let field = resource.path();
         for (index, tool) in resource.granted_by.iter().enumerate() {
@@ -279,17 +293,52 @@ impl Check<'_> {
         let facts = measured_facts(manifest, tool);
         let mut found = Vec::new();
         for (index, spend) in spends.iter().enumerate() {
-            let alternatives = matches!(spend, resources::Spend::OneOf { .. });
-            for (choice, payment) in spend.payments().iter().enumerate() {
-                let at = if alternatives {
-                    format!("$.tools.{tool}.{SPENDS}[{index}].one_of[{choice}]")
-                } else {
-                    format!("$.tools.{tool}.{SPENDS}[{index}]")
-                };
+            for (at, payment) in spend.located(&format!("$.tools.{tool}.{SPENDS}[{index}]")) {
                 found.extend(self.payment(tool, definition, payment, &facts, &at));
+                if let Some(when) = &payment.when {
+                    found.extend(self.when(tool, definition, when, &facts, &format!("{at}.when")));
+                }
             }
         }
         found
+    }
+
+    /// A payment's `when`: it parses, and it reads only the tool's inputs (the holder among
+    /// them) and the ruleset's definitions. A field an input's kind doesn't declare is the state
+    /// check's finding, which reads every tool's expressions.
+    fn when(
+        &self,
+        tool: &str,
+        definition: &Data,
+        when: &str,
+        facts: &BTreeMap<String, String>,
+        at: &str,
+    ) -> Vec<RulesetDiagnostic> {
+        let invalid = |message: String, guidance: &str| {
+            self.finding(SPENDS_INVALID, at.to_owned(), format!("tool '{tool}': {message}"), guidance)
+        };
+        let Some(roots) = roots_read(when) else {
+            return vec![invalid(
+                format!("the condition {when:?} doesn't parse"),
+                "Write a condition over the tool's inputs, such as an input compared with a value.",
+            )];
+        };
+        let mut names = inputs(definition);
+        names.extend(facts.keys().cloned());
+        names.insert(DEFINITIONS.to_owned());
+        roots
+            .into_iter()
+            .filter(|root| !names.contains(root))
+            .map(|root| {
+                invalid(
+                    format!(
+                        "the condition {when:?} reads '{root}', which it can't: it reads only the tool's inputs and \
+                         {DEFINITIONS}"
+                    ),
+                    "Read an input of the tool, or a value under definitions.",
+                )
+            })
+            .collect()
     }
 
     fn payment(
@@ -297,7 +346,7 @@ impl Check<'_> {
         tool: &str,
         definition: &Data,
         payment: &Payment,
-        facts: &[String],
+        facts: &BTreeMap<String, String>,
         at: &str,
     ) -> Vec<RulesetDiagnostic> {
         let Some(resource) = self.declared.get(&payment.resource) else {
@@ -349,7 +398,7 @@ impl Check<'_> {
             Amount::Text(name) => {
                 let input = parameter(definition, name)
                     .is_some_and(|input| text(input.get_str("type")) == Some("integer"));
-                if !input && !facts.contains(name) {
+                if !input && facts.get(name).map(String::as_str) != Some("integer") {
                     found.push(invalid(
                         "amount",
                         format!("the amount '{name}' is no integer input or integer measured fact of the tool"),
@@ -567,20 +616,43 @@ fn parameter<'a>(definition: &'a Data, name: &str) -> Option<&'a Data> {
     parameters.iter().find(|parameter| text(parameter.get_str("name")) == Some(name))
 }
 
-/// The integer inputs the engine measures for the tool before it runs.
-fn measured_facts(manifest: &PackageManifest, tool: &str) -> Vec<String> {
+/// The names a tool's inputs are read by: each input's, and `_<name>_id` for one that resolves.
+fn inputs(definition: &Data) -> BTreeSet<String> {
+    let Some(Data::List(parameters)) = definition.get_str("parameters") else { return BTreeSet::new() };
+    let mut names = BTreeSet::new();
+    for parameter in parameters {
+        let Some(name) = text(parameter.get_str("name")) else { continue };
+        names.insert(name.to_owned());
+        if matches!(text(parameter.get_str("resolve")), Some("entity" | "participant")) {
+            names.insert(format!("_{name}_id"));
+        }
+    }
+    names
+}
+
+/// Whether a refill listed before another always pays first where the other could: it converts
+/// the same resource, takes no more of it and gives no fewer.
+fn shadows(earlier: &Refill, later: &Refill) -> bool {
+    let gives = match (&earlier.gives, &later.gives) {
+        (Amount::Number(earlier), Amount::Number(later)) => earlier >= later,
+        (earlier, later) => earlier == later,
+    };
+    earlier.from == later.from && earlier.spend <= later.spend && gives
+}
+
+/// The inputs the engine measures for the tool before it runs, each with its type.
+fn measured_facts(manifest: &PackageManifest, tool: &str) -> BTreeMap<String, String> {
     let Some(declaration) = manifest.tools.iter().find(|declaration| declaration.name == tool) else {
-        return Vec::new();
+        return BTreeMap::new();
     };
     let properties = declaration.input_schema.get("properties").and_then(Json::as_object);
     properties
         .into_iter()
         .flatten()
-        .filter(|(_, property)| {
-            property.get(MEASURED_FACT).is_some_and(|fact| !fact.is_null())
-                && property.get("type").and_then(Json::as_str) == Some("integer")
+        .filter(|(_, property)| property.get(MEASURED_FACT).is_some_and(|fact| !fact.is_null()))
+        .map(|(name, property)| {
+            (name.clone(), property.get("type").and_then(Json::as_str).unwrap_or_default().to_owned())
         })
-        .map(|(name, _)| name.clone())
         .collect()
 }
 

@@ -204,7 +204,10 @@ flag", "the mast is in reach") rather than one long condition: one that reads th
 turn the control off beforehand.
 
 Each precondition of a tool a control runs carries a `reason` beside its `error`: `error`
-is the Game Master's words (it may name the input to change), `reason` the player's.
+is the Game Master's words (it may name the input to change), `reason` the player's. Since a
+player reads it, a `reason`'s `{placeholders}` name only the tool's plain inputs, fields of
+the character the control acts for, and `definitions`: never another creature, the campaign's
+state or the fight, whose hidden facts it would tell.
 
 A participant artifact with an entity-state schema names the state kind its entity is with
 `entity_kind`; the ruleset check reports one that declares `state_kinds` and leaves it out. A
@@ -237,7 +240,8 @@ holder can't pay refuses the action.
   number or an expression over `actor_state` (the holder's entity).
 - `refill: {from, spend, gives}`: paying with none left first converts `spend` of resource
   `from` (same holder, not itself refilled or keyed) into `gives`, a number or an expression
-  over `actor_state`.
+  over `actor_state`. A list of two or more is tried in the order written: the first source
+  that can pay is the one converted.
 
 A tool's `spends` lists what it costs. Each entry is a payment, `{resource, amount, holder}`,
 or `one_of`, a list of payments of which the first the holder can pay pays, in the order
@@ -246,12 +250,20 @@ and its `kind` must be the resource's. `amount` is a positive number, an integer
 the tool, or an integer measured fact the tool declares (`x-sylvia-gm-fact`, such as the
 length of a path). A keyed resource's payment names the input that picks the count in `key`.
 
+A payment may say when it applies: `when` is a condition over the tool's inputs (an entity
+input's fields included, the holder's among them) and `definitions`. A payment whose `when` is
+false is no part of the cost: it isn't charged or stated, and `one_of` passes over it. An
+amount that works out to 0 is the same. A `one_of` in which nothing applies costs nothing; one
+in which something applies but can't be paid is unpaid.
+
 ```yaml
 resources:
   stamina: {label: Stamina, kind: sailor, field: stamina,
             refresh: {at: turn_start, to: actor_state.max_stamina}}
   shots:   {label: Loaded shot, kind: sailor, field: loaded_shots,
-            refill: {from: stamina, spend: 1, gives: actor_state.hands}}
+            refill: [{from: surge, spend: 1, gives: 1},
+                     {from: stamina, spend: 1, gives: actor_state.hands}]}
+  surge:   {label: Surge, kind: sailor, field: surge, granted_by: [take_shore_leave]}
   nerve:   {label: Nerve, kind: sailor, field: nerve, granted_by: [take_shore_leave]}
 tools:
   brace:
@@ -259,11 +271,13 @@ tools:
     - one_of:
       - {resource: nerve, amount: 1, holder: sailor}
       - {resource: stamina, amount: 2, holder: sailor}
+    - {resource: shots, amount: 1, holder: sailor, when: stance == 'covered'}
 ```
 
 The ruleset check reports a resource that isn't an integer field of a declared kind, a
-give-back tool that doesn't write it, a spend of an undeclared resource or with a holder,
-amount or key the tool lacks, a tool that writes a resource's field outside its cost, and a
+give-back tool that doesn't write it, a refill entry an earlier one always comes before, a
+spend of an undeclared resource or with a holder, amount or key the tool lacks, a `when` that
+doesn't parse or reads anything but the tool's inputs and `definitions`, a tool that writes a resource's field outside its cost, and a
 control that still states its own `cost`. These can't be declared yet, and each is a
 finding that says so: a resource shared by a party or side (held by `state` or `combat`), a
 refresh at any time but the holder's turn start, and a refill from a resource that is
@@ -480,6 +494,19 @@ ChatGPT allowance savings.
 Engine-private action arguments remain canonical in storage for ledger integrity.
 Desktop/player snapshots and public replay projections omit those arguments;
 this does not alter the saved action, its receipt or its idempotency identity.
+
+An expression may choose between two values: `if(condition, a, b)` gives `a` when the
+condition is true and `b` otherwise. It takes exactly three arguments, and works out only the
+value it gives, so the other may read something that isn't there. "True" is the one rule the
+language has, the same for a step's `condition`, a precondition, a payment's `when`, `and`,
+`or` and `not`: null, false, 0, empty text, an empty list and an empty object are false, and
+anything else is true. A field written with an `if` whose values have different types is
+written with both. For example, a sailor who is winded has one shot, and any other as many as
+they have hands:
+
+```yaml
+refill: {from: stamina, spend: 1, gives: "if(actor_state.winded == true, 1, actor_state.hands)"}
+```
 
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,
 `joined`, `replaced`, `without`, `occurrences`, `one`, `ordered`, `text`, `total`),
