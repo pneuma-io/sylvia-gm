@@ -24,7 +24,7 @@ pub mod process;
 pub mod transcript;
 
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs};
-use crate::error::{ErrorKind, ProviderError, ProviderResult};
+use crate::error::{ErrorKind, ProviderError, ProviderResult, BUSY_STATUSES};
 use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
 use crate::json_value::{is_set, text_of, Malformed};
@@ -725,11 +725,12 @@ impl ClaudeProvider {
                         match outcome {
                             Ok(()) => return Ok(()),
                             Err(error)
-                                if error.is(ErrorKind::IncompleteStream)
+                                if error.busy
+                                    || error.is(ErrorKind::IncompleteStream)
                                     || error.is(ErrorKind::Connection) =>
                             {
-                                // The process had gone: serve the request once on a fresh one,
-                                // but only before the caller saw anything.
+                                // The process had gone, or its service was busy: serve the request
+                                // once on a fresh one, but only before the caller saw anything.
                                 if yielded {
                                     self.audit_failure(&mut planned, &error).await;
                                     return Err(error);
@@ -755,9 +756,9 @@ impl ClaudeProvider {
             let outcome =
                 self.fresh(messages, tools, route.as_ref(), timeout, plan.clone(), co, &mut yielded).await;
             let Err(error) = outcome else { return outcome };
-            // Only a connection failure or a timeout Claude Code itself reported, before the
-            // caller saw anything, is tried again; nothing reached the caller, so nothing was
-            // saved. A process that exited or fell silent is not.
+            // Only a connection failure, a timeout or a busy service Claude Code itself reported,
+            // before the caller saw anything, is tried again; nothing reached the caller, so
+            // nothing was saved. A process that exited or fell silent is not.
             let Some(said) = self.take_runtime_error() else { return Err(error) };
             retries.spent((self.attempt_time)(started.elapsed().as_secs_f64()));
             let delay = if yielded { None } else { retries.wait_after(&error) };
@@ -1302,8 +1303,9 @@ impl ClaudeProvider {
             let kind = event.get("type").and_then(Json::as_str);
             let parent = is_set(event.get("parent_tool_use_id"));
             if kind == Some("system") && is_text(event.get("subtype"), "api_retry") {
-                // A 429 is the service asking to slow down; anything else may pass.
-                let reason = if event.get("error_status").and_then(Json::as_i64) == Some(429) {
+                // A 429 is the service asking to slow down, as is a busy one; anything else may pass.
+                let status = event.get("error_status").and_then(Json::as_i64);
+                let reason = if status == Some(429) || is_busy(status) {
                     RetryReason::RateLimited
                 } else {
                     RetryReason::Failed
@@ -1670,7 +1672,8 @@ impl ClaudeProvider {
                         if failure.is(ErrorKind::TokenLimit) {
                             self.refuse_reported_window();
                         }
-                        if failure.is(ErrorKind::Connection) || failure.is(ErrorKind::Timeout) {
+                        if failure.busy || failure.is(ErrorKind::Connection) || failure.is(ErrorKind::Timeout)
+                        {
                             *self.runtime_error.lock().expect("runtime error") =
                                 Some(runtime_text(event.get("result"), event.get("errors")));
                         }
@@ -2108,6 +2111,10 @@ pub fn runtime_failure(event: &JsonMap) -> ProviderError {
             "This model is unavailable to the selected Claude account. Choose another model.",
         );
     }
+    if is_busy(status) || (status.is_none() && any(&BUSY_PHRASES)) {
+        return ProviderError::new(ErrorKind::Unavailable, "Claude's service is busy. Saved work is kept.")
+            .at_busy_service(None);
+    }
     // A status, when Claude Code gives one, says more than its words.
     if status.is_none() {
         if let Some(failure) = connection_failure(&text) {
@@ -2118,6 +2125,13 @@ pub fn runtime_failure(event: &JsonMap) -> ProviderError {
         ErrorKind::Provider,
         "Claude did not complete its response. Saved work is kept; no API fallback was started.",
     )
+}
+
+/// Anthropic's name for a busy service, in an error Claude Code passes on without its status.
+const BUSY_PHRASES: [&str; 1] = ["overloaded_error"];
+
+fn is_busy(status: Option<i64>) -> bool {
+    status.is_some_and(|status| BUSY_STATUSES.iter().any(|busy| i64::from(*busy) == status))
 }
 
 /// System error codes for a network or a server name that cannot be reached.

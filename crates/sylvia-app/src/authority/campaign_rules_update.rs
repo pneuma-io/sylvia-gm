@@ -698,9 +698,10 @@ fn state_predicate_change(
 /// its typed shape, which may refuse an earlier call. Also reviewed, each checked against the
 /// prior declaration: the state predicate changes `state_predicate_change` accepts; an input the
 /// host derived (`x-sylvia-gm-derived`) that is dropped (`dropped_host_input`), since the model
-/// never supplied it; and a participant reference widened to an entity reference
-/// (`widened_actor_reference`), since every participant's ID is its entity's ID, together with
-/// an entity reference input the host now copies from it. No saved data holds such a call: the
+/// never supplied it; an optional input that is dropped (`dropped_optional_inputs`); and a
+/// participant reference widened to an entity reference (`widened_actor_reference`), since every
+/// participant's ID is its entity's ID, together with an entity reference input the host now
+/// copies from it. No saved data holds such a call: the
 /// preview already requires a completed turn, no pending rules decision and no unfinished action
 /// sequence, so no saved tool arguments are checked or replayed against the new schema.
 fn tool_input_change(
@@ -721,7 +722,11 @@ fn tool_input_change(
     const REFERENCE: &str = "x-sylvia-gm-reference";
     const DERIVED: &str = "x-sylvia-gm-derived";
     let derived = |child: &Json| child.get(DERIVED).is_some_and(|value| !value.is_null());
-    // An input the host derived may be dropped: the model never supplied it.
+    // An input the host derived may be dropped, since the model never supplied it, and so may an
+    // optional one: a call the rules finish from saved state names each input it passes, and one
+    // its tool doesn't declare is ignored (`tests/nested_call_inputs.rs`). A dropped required input
+    // still stops the update: the tool did its work from that input, so without it the same name
+    // does something else.
     let (Some(old), Some(new)) = (
         before.get("properties").and_then(Json::as_object),
         after.get("properties").and_then(Json::as_object),
@@ -730,13 +735,25 @@ fn tool_input_change(
     };
     let dropped: Vec<String> = old.keys().filter(|name| !new.contains_key(*name)).cloned().collect();
     if !dropped.is_empty() {
-        if !dropped.iter().all(|name| derived(&before["properties"][name])) {
+        let needed = |name: &String| match before.get("required") {
+            None => false,
+            Some(Json::Array(names)) => names.iter().any(|other| other.as_str() == Some(name)),
+            Some(_) => true,
+        };
+        let (host, model): (Vec<&String>, Vec<&String>) =
+            dropped.iter().partition(|name| derived(&before["properties"][*name]));
+        if model.iter().any(|name| needed(name)) {
             return None;
+        }
+        if !host.is_empty() {
+            classes.push("dropped_host_input");
+        }
+        if !model.is_empty() {
+            classes.push("dropped_optional_inputs");
         }
         if let Some(properties) = before.get_mut("properties").and_then(Json::as_object_mut) {
             properties.retain(|name, _| !dropped.contains(name));
         }
-        classes.push("dropped_host_input");
     }
     // Required inputs may only be dropped: an existing call still supplies every one left.
     let required = |schema: &JsonMap| -> Option<BTreeSet<String>> {
@@ -1712,6 +1729,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if flag("dropped_host_input") {
         notice.push_str("Some actions stop taking a value Sylvia worked out for them. ");
     }
+    if flag("dropped_optional_inputs") {
+        notice.push_str("Some actions stop taking an optional detail. ");
+    }
     if flag("added_panel_data") {
         notice.push_str("Panels show additional information. ");
     }
@@ -1875,8 +1895,8 @@ mod tests {
         assert_eq!(tool_input_change(&plain, &only_guidance, None).unwrap(), ["changed_model_guidance"]);
     }
 
-    /// A call that satisfied the old schema must satisfy the new one: a newly required input, a
-    /// new required input, a removed input, or a changed typed shape is not reviewed.
+    /// A newly required input, a new required input, a removed required input, or a changed typed
+    /// shape is not reviewed.
     #[test]
     fn changes_an_existing_call_could_fail_are_not() {
         let base = schema(json!({"target": {"type": "string"}, "range": {"type": "number"}}), &["target"]);
@@ -1888,12 +1908,21 @@ mod tests {
             &["target", "extra"],
         );
         assert!(tool_input_change(&base, &new_required, None).is_none());
-        let removed = schema(json!({"target": {"type": "string"}}), &["target"]);
+        let removed = schema(json!({"range": {"type": "number"}}), &[]);
         assert!(tool_input_change(&base, &removed, None).is_none());
         let typed = schema(json!({"spot": {"type": "object", "properties": {"x": {"type": "number"}}}}), &[]);
         let retyped =
             schema(json!({"spot": {"type": "object", "properties": {"y": {"type": "number"}}}}), &[]);
         assert!(tool_input_change(&typed, &retyped, None).is_none());
+    }
+
+    /// An optional input may be dropped: the update waits for the turn to finish, so no call that
+    /// gave it is still to run.
+    #[test]
+    fn an_optional_input_may_be_dropped() {
+        let before = schema(json!({"target": {"type": "string"}, "range": {"type": "number"}}), &["target"]);
+        let after = schema(json!({"target": {"type": "string"}}), &["target"]);
+        assert_eq!(tool_input_change(&before, &after, None).unwrap(), ["dropped_optional_inputs"]);
     }
 
     /// An optional or defaulted input hidden from the model is guidance; a required one with no
