@@ -44137,7 +44137,6 @@ state_kinds:
           turn_active: {}
       otherworldly_turn_ended: {type: boolean}
       passive_perception: {type: [integer, 'null']}
-      pending_secure_area_speech: {}
       pending_srd_completion_id: {}
       pending_srd_sanctuary_ray_index: {}
       pending_srd_targeting_id: {}
@@ -188640,9 +188639,6 @@ tools:
                   field: _secure_entered
                   value: false
               - set:
-                  field: _secure_password_spoken
-                  value: false
-              - set:
                   field: _secure_password_admitted
                   value: false
               - set:
@@ -188679,35 +188675,11 @@ tools:
               - condition: _secure_entered == true
                 on_true:
                 - set:
-                    field: _secure_password_spoken
-                    value: false
-                - condition: event == 'entry' and _secure_source.password != '' and target_state.pending_secure_area_speech
-                    != null
-                  on_true:
-                  - condition: target_state.pending_secure_area_speech == _secure_source.password and
-                      'unconscious' not in target_state.conditions and target_state.form_can_speak !=
-                      false
-                    on_true:
-                    - set:
-                        field: _secure_password_spoken
-                        value: true
-                    - condition: lasting_state.has_spell_environments == true
-                      on_true:
-                      - call: resolve_srd_environment_actor
-                        params:
-                          target_state: '{_target_state_id}'
-                        export_context:
-                          _environment_entirely_silenced: _environment_entirely_silenced
-                      - set:
-                          field: _secure_password_spoken
-                          value: false
-                        condition: _environment_entirely_silenced == true
-                - set:
                     field: _secure_password_admitted
-                    value: _secure_password_spoken == true
+                    value: false
                 - set:
                     field: lasting_state.spell_secure_area_sources.{_secure_id}.password_admissions.{_target_state_id}
-                    value: _secure_password_admitted
+                    value: false
               - condition: _secure_creature_type in _secure_source.chosen_types
                 on_true:
                 - set:
@@ -188742,7 +188714,7 @@ tools:
                       value:
                         clock: _secure_event_clock
                         turn: _secure_event_turn
-                        password_spoken: _secure_password_spoken
+                        password_spoken: false
                         password_admitted: _secure_password_admitted
                   - condition: event == 'entry'
                     on_true:
