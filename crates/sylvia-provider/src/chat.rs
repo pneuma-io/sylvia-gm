@@ -1034,8 +1034,19 @@ pub fn status_error_message(status: u16, body: &[u8]) -> String {
 ///
 /// With `retryable` (the non-streaming path), statuses in the set become retryable rate-limit
 /// or connection errors and the rest are classified; without it (the streaming path), Python's
-/// fixed ranges apply. `retry_after_header` is the response's `retry-after` value.
+/// fixed ranges apply. `retry_after_header` is the response's `retry-after` value. A busy
+/// service's error ([`crate::error::BUSY_STATUSES`]) is marked as one on both paths.
 pub fn status_error(
+    status: u16,
+    message: &str,
+    retry_after_header: Option<&str>,
+    retryable: Option<&BTreeSet<u16>>,
+) -> ProviderError {
+    status_failure(status, message, retry_after_header, retryable)
+        .answered_with(status, crate::retry::retry_after_seconds(retry_after_header))
+}
+
+fn status_failure(
     status: u16,
     message: &str,
     retry_after_header: Option<&str>,
