@@ -42940,10 +42940,8 @@ state_kinds:
       animated_object_active: {type: boolean}
       animated_object_command: {type: string}
       animated_object_source_id: {}
-      animated_order: {}
       animated_slam_expression: {}
       animated_slam_modifier: {}
-      animated_turn_order: {}
       arcane_hand_grapple_ids: {}
       arcane_hand_id: {}
       arcane_hand_interposing: {type: boolean}
@@ -230543,9 +230541,6 @@ tools:
         field: actor_state.animated_control_active
         value: true
     - set:
-        field: actor_state.animated_order
-        value: null
-    - set:
         field: actor_state.created_source_attack
         value:
           name: '''Slam'''
@@ -230846,12 +230841,6 @@ tools:
       - set:
           field: actor_state.animated_control_active
           value: false
-      - set:
-          field: actor_state.animated_order
-          value: null
-      - set:
-          field: actor_state.animated_turn_order
-          value: null
     - set:
         field: _animated_control_active
         value: actor_state.animated_control_active
@@ -231293,55 +231282,37 @@ tools:
       - require:
           condition: _animated_native_body == true and actor_state.form_statistics_replaced != true
           error: Use this spell's actual installed native Undead body.
-      - set:
-          field: actor_state.animated_turn_order
-          value: null
-      - set:
-          field: actor_state.animated_turn_order
-          value: actor_state.animated_order
-        condition: actor_state.animated_order != null
-      - set:
-          field: actor_state.animated_order
-          value: null
-        condition: actor_state.animated_order != null and actor_state.animated_order.kind == 'specific'
-      - condition: actor_state.animated_turn_order == null or (actor_state.animated_turn_order.kind ==
-          'specific' and actor_state.animated_turn_order.action == 'dodge')
+      - condition: combat.action_available == true
         on_true:
-        - condition: combat.action_available == true
+        - condition: (actor_state.speed - actor_state.exhaustion_level * 5 > 0 and (actor_state.spell_speed_reduction
+            == null or actor_state.speed - actor_state.exhaustion_level * 5 > actor_state.spell_speed_reduction))
+            and (not ('grappled' in actor_state.conditions or 'incapacitated' in actor_state.conditions
+            or 'paralyzed' in actor_state.conditions or 'petrified' in actor_state.conditions or 'restrained'
+            in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious' in actor_state.conditions))
           on_true:
-          - condition: (actor_state.speed - actor_state.exhaustion_level * 5 > 0 and (actor_state.spell_speed_reduction
-              == null or actor_state.speed - actor_state.exhaustion_level * 5 > actor_state.spell_speed_reduction))
-              and (not ('grappled' in actor_state.conditions or 'incapacitated' in actor_state.conditions
-              or 'paralyzed' in actor_state.conditions or 'petrified' in actor_state.conditions or 'restrained'
-              in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious' in actor_state.conditions))
-            on_true:
-            - call: take_srd_animated_undead_dodge
-              params:
-                actor_state: '{_actor_state_id}'
-            on_false:
-            - call: spend_srd_action
-              params:
-                magic_action: false
-            - set:
-                field: combat.action_taken
-                value: '''dodge'''
+          - call: take_srd_animated_undead_dodge
+            params:
+              actor_state: '{_actor_state_id}'
+          on_false:
+          - call: spend_srd_action
+            params:
+              magic_action: false
           - set:
-              field: _animated_dodge_taken
-              value: true
-          - set:
-              field: _animated_dodge_benefit
-              value: actor_state.dodging
-          - set:
-              field: _animated_dodge_label
-              value: '''Default Dodge'''
-          - set:
-              field: _animated_dodge_label
-              value: '''Commanded Dodge'''
-            condition: actor_state.animated_turn_order != null
-          - set:
-              field: _animated_dodge_label
-              value: '''Dodge without benefit'''
-            condition: _animated_dodge_benefit != true
+              field: combat.action_taken
+              value: '''dodge'''
+        - set:
+            field: _animated_dodge_taken
+            value: true
+        - set:
+            field: _animated_dodge_benefit
+            value: actor_state.dodging
+        - set:
+            field: _animated_dodge_label
+            value: '''Default Dodge'''
+        - set:
+            field: _animated_dodge_label
+            value: '''Dodge without benefit'''
+          condition: _animated_dodge_benefit != true
     metadata:
       category: internal
       visible_to_player: false
@@ -231374,13 +231345,9 @@ tools:
       export_context:
         _animated_control_active: _animated_control_active
     - require:
-        condition: actor_state.animated_turn_order != null and actor_state.animated_turn_order.kind ==
-          'specific' and actor_state.animated_turn_order.action == 'attack' and actor_state.animated_turn_order.caster
-          == actor_state.created_caster_state_id and _actor_state_id in actor_state.animated_turn_order.selected_actor_ids
-          and actor_state.animated_turn_order.issued_tick <= lasting_state.lasting_tick
+        condition: _animated_control_active != true
         error: A controlled Zombie needs its actual saved next-turn attack command; general task execution
           remains unsupported.
-      condition: _animated_control_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -231747,9 +231714,6 @@ tools:
     - set:
         field: actor_state.animated_control_active
         value: true
-    - set:
-        field: actor_state.animated_order
-        value: null
     - set:
         field: actor_state.created_source_attack
         value:
@@ -232642,9 +232606,6 @@ tools:
         field: actor_state.animated_control_active
         value: true
     - set:
-        field: actor_state.animated_order
-        value: null
-    - set:
         field: actor_state.created_source_attack
         value:
           name: '''Bite'''
@@ -233217,9 +233178,6 @@ tools:
         field: actor_state.animated_control_active
         value: true
     - set:
-        field: actor_state.animated_order
-        value: null
-    - set:
         field: actor_state.created_source_attack
         value:
           name: '''Rotting Fist'''
@@ -233419,13 +233377,9 @@ tools:
       export_context:
         _animated_control_active: _animated_control_active
     - require:
-        condition: actor_state.animated_turn_order != null and actor_state.animated_turn_order.kind ==
-          'specific' and actor_state.animated_turn_order.action == 'attack' and actor_state.animated_turn_order.caster
-          == actor_state.created_caster_state_id and _actor_state_id in actor_state.animated_turn_order.selected_actor_ids
-          and actor_state.animated_turn_order.issued_tick <= lasting_state.lasting_tick
+        condition: _animated_control_active != true
         error: A controlled Ghoul needs its actual saved next-turn attack command; general task execution
           remains unsupported.
-      condition: _animated_control_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -233520,13 +233474,9 @@ tools:
       export_context:
         _animated_control_active: _animated_control_active
     - require:
-        condition: actor_state.animated_turn_order != null and actor_state.animated_turn_order.kind ==
-          'specific' and actor_state.animated_turn_order.action == 'attack' and actor_state.animated_turn_order.caster
-          == actor_state.created_caster_state_id and _actor_state_id in actor_state.animated_turn_order.selected_actor_ids
-          and actor_state.animated_turn_order.issued_tick <= lasting_state.lasting_tick
+        condition: _animated_control_active != true
         error: A controlled Ghast needs its actual saved next-turn attack command; general task execution
           remains unsupported.
-      condition: _animated_control_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -293530,13 +293480,9 @@ tools:
       export_context:
         _animated_control_active: _animated_control_active
     - require:
-        condition: actor_state.animated_turn_order != null and actor_state.animated_turn_order.kind ==
-          'specific' and actor_state.animated_turn_order.action == 'attack' and actor_state.animated_turn_order.caster
-          == actor_state.created_caster_state_id and _actor_state_id in actor_state.animated_turn_order.selected_actor_ids
-          and actor_state.animated_turn_order.issued_tick <= lasting_state.lasting_tick
+        condition: _animated_control_active != true
         error: A controlled Mummy needs its actual saved next-turn attack command; general task execution
           remains unsupported.
-      condition: _animated_control_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -295108,13 +295054,9 @@ tools:
       export_context:
         _animated_control_active: _animated_control_active
     - require:
-        condition: actor_state.animated_turn_order != null and actor_state.animated_turn_order.kind ==
-          'specific' and actor_state.animated_turn_order.action == 'attack' and actor_state.animated_turn_order.caster
-          == actor_state.created_caster_state_id and _actor_state_id in actor_state.animated_turn_order.selected_actor_ids
-          and actor_state.animated_turn_order.issued_tick <= lasting_state.lasting_tick
+        condition: _animated_control_active != true
         error: A controlled Mummy needs its actual saved next-turn attack command; general task execution
           remains unsupported.
-      condition: _animated_control_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -295973,9 +295915,6 @@ tools:
         field: actor_state.animated_control_active
         value: true
     - set:
-        field: actor_state.animated_order
-        value: null
-    - set:
         field: actor_state.created_source_attack
         value:
           name: '''Necrotic Sword'''
@@ -296267,13 +296206,9 @@ tools:
       export_context:
         _animated_control_active: _animated_control_active
     - require:
-        condition: actor_state.animated_turn_order != null and actor_state.animated_turn_order.kind ==
-          'specific' and actor_state.animated_turn_order.action == 'attack' and actor_state.animated_turn_order.caster
-          == actor_state.created_caster_state_id and _actor_state_id in actor_state.animated_turn_order.selected_actor_ids
-          and actor_state.animated_turn_order.issued_tick <= lasting_state.lasting_tick
+        condition: _animated_control_active != true
         error: A controlled Wight needs its actual saved next-turn attack command; general task execution
           remains unsupported.
-      condition: _animated_control_active == true
     - set:
         field: _wight_native_actor_id
         value: _actor_state_id
@@ -297758,13 +297693,9 @@ tools:
       export_context:
         _animated_control_active: _animated_control_active
     - require:
-        condition: actor_state.animated_turn_order != null and actor_state.animated_turn_order.kind ==
-          'specific' and actor_state.animated_turn_order.action == 'attack' and actor_state.animated_turn_order.caster
-          == actor_state.created_caster_state_id and _actor_state_id in actor_state.animated_turn_order.selected_actor_ids
-          and actor_state.animated_turn_order.issued_tick <= lasting_state.lasting_tick
+        condition: _animated_control_active != true
         error: A controlled Wight needs its actual saved next-turn attack command; general task execution
           remains unsupported.
-      condition: _animated_control_active == true
     - set:
         field: _wight_native_actor_id
         value: _actor_state_id
@@ -300039,9 +299970,6 @@ tools:
         field: actor_state.animated_control_active
         value: true
     - set:
-        field: actor_state.animated_order
-        value: null
-    - set:
         field: actor_state.created_source_attack
         value:
           name: '''Shortsword'''
@@ -300200,13 +300128,9 @@ tools:
       export_context:
         _animated_control_active: _animated_control_active
     - require:
-        condition: actor_state.animated_turn_order != null and actor_state.animated_turn_order.kind ==
-          'specific' and actor_state.animated_turn_order.action == 'attack' and actor_state.animated_turn_order.caster
-          == actor_state.created_caster_state_id and _actor_state_id in actor_state.animated_turn_order.selected_actor_ids
-          and actor_state.animated_turn_order.issued_tick <= lasting_state.lasting_tick
+        condition: _animated_control_active != true
         error: A controlled Skeleton needs its actual saved next-turn attack command; general task execution
           remains unsupported.
-      condition: _animated_control_active == true
     - require:
         condition: _animated_slam_record.bone_source_scene_id == actor_state.created_bone_source_scene_id
           and actor_state.created_bone_source_scene_id != null
