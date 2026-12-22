@@ -179,33 +179,70 @@ fn held(resource: &Resource, entity: &str, field: &str, counts: &dyn Counts) -> 
     })
 }
 
-/// The part of a cost an option's check can decide before the player picks its open inputs: a
-/// payment whose holder, amount or key is still to pick is left to the check on the pick, and
-/// an entry left with no payment goes. Every payment when nothing is open.
-pub fn decided_part(spends: &[Spend], open: &BTreeSet<String>) -> Vec<Spend> {
-    let decided = |payment: &&Payment| {
-        let named = |name: &str| open.contains(name);
-        let amount = match &payment.amount {
-            Amount::Number(_) => false,
-            Amount::Text(name) => named(name),
-        };
-        !(named(&payment.holder) || amount || payment.key.as_deref().is_some_and(named))
-    };
-    spends
-        .iter()
-        .filter_map(|spend| {
-            let kept: Vec<Payment> = spend.payments().iter().filter(decided).cloned().collect();
-            match (spend, kept.len()) {
-                (_, 0) => None,
-                (Spend::Pay(_), _) => Some(Spend::Pay(kept.into_iter().next().expect("one kept"))),
-                (Spend::OneOf { .. }, _) => Some(Spend::OneOf { one_of: kept }),
-            }
-        })
-        .collect()
+/// Whether a payment is part of this run's cost.
+enum Applies {
+    Yes,
+    No,
+    /// It reads an input an option's check leaves open.
+    OnThePick,
 }
 
-/// The plan of `spends` for these inputs: every entry payable, each with its charge, or the
-/// entries that can't be paid. While turns aren't running a `turn_start` resource is free. An
+/// The entries of `spends` that make up this run's cost. A payment whose `when` is false, or
+/// whose amount works out to 0, is no part of it: not charged, not stated, and passed over
+/// inside `one_of`; an entry left with no payment costs nothing. An entry with a payment that
+/// reads an input in `open` (its `when`, amount, holder or key) is left to the check on the
+/// pick, which decides whether that payment applies and pays. `holds` gives a `when`'s value,
+/// or `None` when it reads an open input.
+pub fn applying(
+    spends: &[Spend],
+    params: &Dict,
+    open: &BTreeSet<String>,
+    holds: &dyn Fn(&str) -> Result<Option<bool>, ExecError>,
+) -> Result<Vec<Spend>, ExecError> {
+    let mut cost = Vec::new();
+    for spend in spends {
+        let mut kept = Vec::new();
+        let mut on_the_pick = false;
+        for payment in spend.payments() {
+            match applies(payment, params, open, holds)? {
+                Applies::Yes => kept.push(payment.clone()),
+                Applies::No => {}
+                Applies::OnThePick => on_the_pick = true,
+            }
+        }
+        if !on_the_pick && !kept.is_empty() {
+            cost.push(Spend::OneOf { one_of: kept });
+        }
+    }
+    Ok(cost)
+}
+
+fn applies(
+    payment: &Payment,
+    params: &Dict,
+    open: &BTreeSet<String>,
+    holds: &dyn Fn(&str) -> Result<Option<bool>, ExecError>,
+) -> Result<Applies, ExecError> {
+    if let Some(when) = &payment.when {
+        match holds(when)? {
+            Some(true) => {}
+            Some(false) => return Ok(Applies::No),
+            None => return Ok(Applies::OnThePick),
+        }
+    }
+    let to_pick = |name: &str| open.contains(name);
+    let amount_to_pick = matches!(&payment.amount, Amount::Text(name) if to_pick(name));
+    Ok(if !amount_to_pick && amount_of(&payment.amount, params).is_some_and(|amount| amount <= 0) {
+        Applies::No
+    } else if amount_to_pick || to_pick(&payment.holder) || payment.key.as_deref().is_some_and(to_pick) {
+        Applies::OnThePick
+    } else {
+        Applies::Yes
+    })
+}
+
+/// The plan of a cost ([`applying`]'s entries) for these inputs: every entry payable, each with
+/// its charge, or the entries that can't be paid. While turns aren't running a `turn_start` resource is free. An
 /// input the cost names that isn't given is a failure of the Ruleset's declaration, which
 /// admission and the Ruleset check keep from happening.
 pub fn plan(
@@ -291,17 +328,17 @@ fn priced(
     if have >= amount {
         return Ok((price, Some(Charge { entity, field, have, amount, refill: None })));
     }
-    let Some(refill) = &resource.refill else { return Ok((price, None)) };
-    let Some(from) = resources.get(&refill.from) else { return Ok((price, None)) };
-    let gives = count_value(&refill.gives, &entity, counts).unwrap_or(0);
-    let available = held(from, &entity, &from.field, counts);
-    // Outside running turns a per-turn source is free too: the conversion takes nothing from it.
-    let spend = if !running && per_turn(from) { 0 } else { refill.spend };
-    if gives <= 0 || available < spend || have + gives < amount {
-        return Ok((price, None));
-    }
-    let refilled = Refilled { field: from.field.clone(), have: available, spend, gives };
-    Ok((price, Some(Charge { entity, field, have, amount, refill: Some(refilled) })))
+    let refilled = resource.refill.iter().find_map(|refill| {
+        let from = resources.get(&refill.from)?;
+        let gives = count_value(&refill.gives, &entity, counts).unwrap_or(0);
+        let available = held(from, &entity, &from.field, counts);
+        // Outside running turns a per-turn source is free too: the conversion takes nothing.
+        let spend = if !running && per_turn(from) { 0 } else { refill.spend };
+        let pays = gives > 0 && available >= spend && have + gives >= amount;
+        pays.then(|| Refilled { field: from.field.clone(), have: available, spend, gives })
+    });
+    let charge = refilled.map(|refilled| Charge { entity, field, have, amount, refill: Some(refilled) });
+    Ok((price, charge))
 }
 
 /// Takes the charges on the bridge: each count touched is written once, as it holds after every
@@ -419,7 +456,7 @@ mod tests {
             field: field.into(),
             keyed: false,
             refresh: None,
-            refill: None,
+            refill: Vec::new(),
             granted_by: Vec::new(),
         }
     }
@@ -427,7 +464,7 @@ mod tests {
     fn resources() -> BTreeMap<String, Resource> {
         let mut shots = resource("Loaded shot", "shots");
         shots.refresh = Some(Refresh { at: "turn_start".into(), to: Amount::Number(0) });
-        shots.refill = Some(Refill { from: "stamina".into(), spend: 1, gives: Amount::Text("hands".into()) });
+        shots.refill = vec![Refill { from: "stamina".into(), spend: 1, gives: Amount::Text("hands".into()) }];
         let mut charms = resource("Charm use", "charms");
         charms.keyed = true;
         BTreeMap::from([
@@ -439,7 +476,7 @@ mod tests {
     }
 
     fn pay(resource: &str, amount: Amount) -> Payment {
-        Payment { resource: resource.into(), amount, holder: "sailor".into(), key: None }
+        Payment { resource: resource.into(), amount, holder: "sailor".into(), key: None, when: None }
     }
 
     fn params() -> Dict {
@@ -497,6 +534,94 @@ mod tests {
         let refill = Refilled { field: "stamina".into(), have: 1, spend: 1, gives: 2 };
         assert_eq!(charges[0].refill, Some(refill));
         assert!(matches!(plan(&fire, &resources(), &params(), &counts(&[]), true), Ok(Plan::Unpaid { .. })));
+    }
+
+    #[test]
+    fn the_first_refill_that_can_pay_is_the_one_used() {
+        let mut resources = resources();
+        resources.insert("surge".to_owned(), resource("Surge", "surge"));
+        let shots = resources.get_mut("shots").expect("shots");
+        shots.refill.insert(0, Refill { from: "surge".into(), spend: 1, gives: Amount::Number(1) });
+        let refilled_from = |amount: i64, held: &[(&str, i64)]| {
+            let fire = vec![Spend::Pay(pay("shots", Amount::Number(amount)))];
+            match plan(&fire, &resources, &params(), &counts(held), true) {
+                Ok(Plan::Pay { charges, .. }) => {
+                    Some(charges[0].refill.as_ref().map(|refill| refill.field.clone()))
+                }
+                _ => None,
+            }
+        };
+        let from = |field: &str| Some(Some(field.to_owned()));
+        assert_eq!(refilled_from(1, &[("surge", 1), ("stamina", 1)]), from("surge"));
+        assert_eq!(refilled_from(1, &[("stamina", 1)]), from("stamina"));
+        // The surge gives one: a cost of two passes it over for the stamina, which gives two.
+        assert_eq!(refilled_from(2, &[("surge", 1), ("stamina", 1)]), from("stamina"));
+        assert_eq!(refilled_from(1, &[]), None);
+        // A count that is still held pays before any refill.
+        assert_eq!(refilled_from(1, &[("shots", 1), ("surge", 1)]), Some(None));
+    }
+
+    /// The resources `spends` costs, entry by entry, with `open` still to pick; each `when` is
+    /// "yes", "no", or anything else for one that reads an open input.
+    fn costs(spends: &[Spend], open: &[&str]) -> Vec<Vec<String>> {
+        let open = open.iter().map(|name| (*name).to_owned()).collect();
+        let holds = |when: &str| {
+            Ok(match when {
+                "yes" => Some(true),
+                "no" => Some(false),
+                _ => None,
+            })
+        };
+        let cost = applying(spends, &params(), &open, &holds).expect("decided");
+        let names = |spend: &Spend| spend.payments().iter().map(|pay| pay.resource.clone()).collect();
+        cost.iter().map(names).collect()
+    }
+
+    fn pay_when(resource: &str, when: &str) -> Payment {
+        Payment { when: Some(when.into()), ..pay(resource, Amount::Number(1)) }
+    }
+
+    #[test]
+    fn a_payment_whose_when_is_false_or_whose_amount_is_none_is_no_part_of_the_cost() {
+        let free = pay("stamina", Amount::Text("none".into()));
+        let mut given = params();
+        given.insert("none".into(), Value::Int(0));
+        let holds = |when: &str| Ok(Some(when == "yes"));
+        let cost = |spends: &[Spend]| applying(spends, &given, &BTreeSet::new(), &holds).expect("decided");
+        assert!(cost(&[Spend::Pay(pay_when("nerve", "no")), Spend::Pay(free.clone())]).is_empty());
+        assert_eq!(cost(&[Spend::Pay(pay_when("nerve", "yes"))]).len(), 1);
+        // Inside one_of each is passed over, and one with nothing left costs nothing.
+        let one_of = |one_of: Vec<Payment>| Spend::OneOf { one_of };
+        let kept = cost(&[one_of(vec![pay_when("nerve", "no"), free.clone(), pay_when("shots", "yes")])]);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].payments(), [pay_when("shots", "yes")]);
+        assert!(cost(&[one_of(vec![pay_when("nerve", "no"), free])]).is_empty());
+        let nothing = plan(&[], &resources(), &params(), &counts(&[]), true);
+        assert_eq!(nothing.ok(), Some(Plan::Pay { cost: Vec::new(), charges: Vec::new() }));
+        // One that applies and can't be paid is unpaid, though another there doesn't apply.
+        let short = cost(&[one_of(vec![pay_when("nerve", "yes"), pay_when("stamina", "no")])]);
+        let Ok(Plan::Unpaid { short, .. }) =
+            plan(&short, &resources(), &given, &counts(&[("stamina", 9)]), true)
+        else {
+            panic!("the nerve applies and there is none")
+        };
+        assert_eq!(unpaid_text(&short), "Not enough Nerve left");
+    }
+
+    #[test]
+    fn an_entry_that_turns_on_an_open_input_is_left_to_the_pick() {
+        let effort = || pay("nerve", Amount::Text("effort".into()));
+        let stamina = || pay("stamina", Amount::Number(1));
+        assert_eq!(costs(&[Spend::Pay(effort()), Spend::Pay(stamina())], &["effort"]), [["stamina"]]);
+        assert_eq!(costs(&[Spend::Pay(pay_when("nerve", "open"))], &["stance"]), [[""; 0]; 0]);
+        // An alternative left to the pick may be the one that pays, so the whole entry is.
+        let either = Spend::OneOf { one_of: vec![stamina(), effort()] };
+        assert_eq!(costs(std::slice::from_ref(&either), &["effort"]), [[""; 0]; 0]);
+        assert_eq!(costs(&[either], &[]), [["stamina", "nerve"]]);
+        // A payment that doesn't apply is out whatever its other inputs turn out to be.
+        let never = Payment { when: Some("no".into()), ..effort() };
+        let either = Spend::OneOf { one_of: vec![never, stamina()] };
+        assert_eq!(costs(&[either], &["effort"]), [["stamina"]]);
     }
 
     #[test]
@@ -616,7 +741,7 @@ mod tests {
         stamina.refresh = Some(Refresh { at: "turn_start".into(), to: Amount::Number(3) });
         resources.insert("stamina".into(), stamina);
         let mut nerve = resource("Nerve", "nerve");
-        nerve.refill = Some(Refill { from: "stamina".into(), spend: 2, gives: Amount::Number(1) });
+        nerve.refill = vec![Refill { from: "stamina".into(), spend: 2, gives: Amount::Number(1) }];
         resources.insert("nerve".into(), nerve);
         let steady = vec![Spend::Pay(pay("nerve", Amount::Number(1)))];
         let held = counts(&[("stamina", 2)]);

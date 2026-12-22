@@ -321,6 +321,62 @@ fn a_refill_that_chains_is_found() {
     assert!(finding.message.contains("chains"), "{finding:?}");
 }
 
+/// The one count a shot's refill gives in Tidewatch.
+const HANDS: &str = "actor_state.hands";
+
+/// Tidewatch with a second source for a shot, listed after stamina.
+fn refilled_also_from(source: &str) -> impl FnOnce(&str) -> String + '_ {
+    move |text: &str| {
+        let one = format!("{{from: stamina, spend: 1, gives: {HANDS}}}");
+        assert!(text.contains(&one), "Tidewatch holds {one:?}");
+        text.replacen(&one, &format!("[{one}, {source}]"), 1)
+    }
+}
+
+#[test]
+fn a_count_may_choose_with_if() {
+    let gives = |gives: &str| findings_after(replaced(HANDS, &format!("\"{gives}\"")));
+    assert_eq!(gives(&format!("if({HANDS} > 2, 2, {HANDS})")), Vec::new());
+    // The branch not taken is read too, and an if takes three arguments.
+    let finding = only(&gives("if(true, 1, actor_state.arms)"), "state_field_undeclared");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.shots.refill.gives"));
+    let finding = only(&gives("if(true, 1)"), "resource_invalid");
+    assert!(finding.message.contains("doesn't parse"), "{finding:?}");
+}
+
+#[test]
+fn an_if_writing_two_types_is_found_as_two_writes_are() {
+    let written = |value: &str| findings_after(replaced("value: '3'", &format!("value: \"{value}\"")));
+    assert_eq!(written("if(sailor.hands > 1, 3, 2)"), Vec::new());
+    let found = all_findings_after(replaced("value: '3'", "value: \"if(sailor.hands > 1, 3, 'three')\""));
+    let finding = only(&found, "state_field_type_undeclared");
+    assert!(finding.message.contains("string"), "{finding:?}");
+}
+
+#[test]
+fn a_refill_may_list_its_sources_in_order() {
+    assert_eq!(all_findings_after(refilled_also_from("{from: nerve, spend: 1, gives: 1}")), Vec::new());
+    // The same source again is reached when it takes less than the entry before it, or gives another count.
+    let source = "{from: stamina, spend: 1, gives: 3}";
+    assert_eq!(all_findings_after(refilled_also_from(source)), Vec::new());
+}
+
+#[test]
+fn a_listed_refill_source_is_checked_as_a_single_one_is() {
+    let found = findings_after(refilled_also_from("{from: charm_use, spend: 1, gives: 1}"));
+    let finding = only(&found, "resource_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.shots.refill[1].from"));
+    assert!(finding.message.contains("keyed"), "{finding:?}");
+}
+
+#[test]
+fn a_refill_entry_that_can_never_be_reached_is_found() {
+    let found = findings_after(refilled_also_from(&format!("{{from: stamina, spend: 2, gives: {HANDS}}}")));
+    let finding = only(&found, "resource_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.resources.shots.refill[1]"));
+    assert!(finding.message.contains("refill[0] comes first"), "{finding:?}");
+}
+
 #[test]
 fn a_tool_giving_a_resource_back_without_writing_it_is_found() {
     let found = findings_after(replaced(
@@ -329,6 +385,59 @@ fn a_tool_giving_a_resource_back_without_writing_it_is_found() {
     ));
     let finding = only(&found, "resource_invalid");
     assert_eq!(finding.path.as_deref(), Some("$.resources.nerve.granted_by[1]"));
+}
+
+/// Tidewatch with `invoke_charm` paying its nerve only `when`.
+fn nerve_when(when: &str) -> impl FnOnce(&str) -> String + '_ {
+    move |text: &str| {
+        let always = "amount: effort, holder: sailor}";
+        assert!(text.contains(always), "Tidewatch holds {always:?}");
+        text.replacen(always, &format!("amount: effort, holder: sailor, when: \"{when}\"}}"), 1)
+    }
+}
+
+#[test]
+fn a_spend_may_apply_only_when_its_condition_over_the_inputs_holds() {
+    for when in [
+        "effort > 1",
+        "charm == 'storm' and sailor.hands > 0",
+        "effort > definitions.easy",
+        "_sailor_id != ''",
+    ] {
+        assert_eq!(all_findings_after(nerve_when(when)), Vec::new(), "{when}");
+    }
+}
+
+#[test]
+fn a_spends_condition_that_doesnt_parse_is_found() {
+    let finding = only(&findings_after(nerve_when("effort >")), "spends_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.spends[1].when"));
+    assert!(finding.message.contains("doesn't parse"), "{finding:?}");
+}
+
+#[test]
+fn a_spends_condition_reading_past_the_tools_inputs_is_found() {
+    for (when, name) in [("combat.turns_running == true", "'combat'"), ("efort > 1", "'efort'")] {
+        let finding = only(&findings_after(nerve_when(when)), "spends_invalid");
+        assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.spends[1].when"));
+        assert!(finding.message.contains(name), "{finding:?}");
+    }
+}
+
+#[test]
+fn a_spends_condition_reading_a_field_the_kind_lacks_is_found_once() {
+    let finding = only(&findings_after(nerve_when("sailor.arms > 1")), "state_field_undeclared");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.spends[1].when"));
+}
+
+#[test]
+fn a_condition_inside_one_of_is_checked_at_its_own_place() {
+    let found = findings_after(replaced(
+        "{resource: stamina, amount: 2, holder: sailor}",
+        "{resource: stamina, amount: 2, holder: sailor, when: tide > 1}",
+    ));
+    let finding = only(&found, "spends_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.brace.spends[0].one_of[1].when"));
 }
 
 #[test]

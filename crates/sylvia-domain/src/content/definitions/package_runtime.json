@@ -643,40 +643,20 @@
       }
      },
      "refill": {
-      "type": "object",
-      "required": [
-       "from",
-       "spend",
-       "gives"
-      ],
-      "additionalProperties": false,
-      "description": "Paying with none left first converts another resource of the same holder.",
-      "properties": {
-       "from": {
-        "type": "string",
-        "pattern": "^[a-z][a-z0-9_]*$",
-        "description": "The resource converted."
+      "description": "Paying with none left first converts another resource of the same holder. A list is tried in the author's order: the first source that can pay is the one converted.",
+      "anyOf": [
+       {
+        "$ref": "#/$defs/RulesetRefill"
        },
-       "spend": {
-        "type": "integer",
-        "minimum": 1,
-        "description": "How much of it one refill takes."
-       },
-       "gives": {
-        "description": "How many one refill gives: a number, or an expression over actor_state.",
-        "anyOf": [
-         {
-          "type": "integer",
-          "minimum": 0
-         },
-         {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 500
-         }
-        ]
+       {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 8,
+        "items": {
+         "$ref": "#/$defs/RulesetRefill"
+        }
        }
-      }
+      ]
      },
      "granted_by": {
       "type": "array",
@@ -689,6 +669,42 @@
       "description": "The tools that may give the resource back (a rest, a feature): each must write the field."
      }
     }
+   },
+   "RulesetRefill": {
+    "type": "object",
+    "required": [
+     "from",
+     "spend",
+     "gives"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "from": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "The resource converted."
+     },
+     "spend": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How much of it one refill takes."
+     },
+     "gives": {
+      "description": "How many one refill gives: a number, or an expression over actor_state.",
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0
+       },
+       {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+       }
+      ]
+     }
+    },
+    "description": "One source: spend of it gives this many."
    },
    "RulesetPayment": {
     "type": "object",
@@ -726,6 +742,12 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*$",
       "description": "For a keyed resource: the tool input that picks the count."
+     },
+     "when": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "The condition under which this payment is part of the cost, over the tool's inputs and definitions. When it is false the payment isn't charged or stated, and one_of passes over it. Without one it always applies."
      }
     }
    },
