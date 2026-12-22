@@ -30,6 +30,10 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::path::{Path, PathBuf};
 use sylvia_base::CodedError;
 
+/// WAL needs memory shared between connections, which a browser page's SQLite doesn't have. Its
+/// database is in the page's memory, so its journal is too.
+const JOURNAL_MODE: &str = if cfg!(target_family = "wasm") { "memory" } else { "wal" };
+
 /// Run before migrations, under the ownership lock.
 pub type BeforeMigration = Box<dyn FnOnce() -> Result<(), CodedError> + Send>;
 
@@ -228,10 +232,11 @@ impl AuthorityStore {
                 [],
             )?;
         }
-        let journal_mode: Option<Value> =
-            connection.query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0)).optional()?;
+        let journal_mode: Option<Value> = connection
+            .query_row(&format!("PRAGMA journal_mode = {JOURNAL_MODE}"), [], |row| row.get(0))
+            .optional()?;
         match journal_mode {
-            Some(mode) if schema::casefold_equals(&stored_text(&mode)?, "wal") => Ok(()),
+            Some(mode) if schema::casefold_equals(&stored_text(&mode)?, JOURNAL_MODE) => Ok(()),
             _ => Err(schema_identity("Authority schema identity could not be verified")),
         }
     }

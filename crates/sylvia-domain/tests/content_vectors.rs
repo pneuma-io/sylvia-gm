@@ -124,7 +124,12 @@ fn catalogue_matches_python_bytes() {
     let hashes = catalogue["definition_sha256"].as_object().unwrap();
     assert_eq!(hashes.len(), 24);
     // Definitions changed on purpose since Python recorded them (docs/rust-port/differences.md).
-    const CHANGED: [(&str, &str, &str); 5] = [
+    const CHANGED: [(&str, &str, &str); 6] = [
+        (
+            "character_profile_v2",
+            "3f6a516b24eefc1f312a24008d53cb1a73ab208175ea9085753bcde73cf20c93",
+            "D233: an imported character's kept original may be 48 MiB (#1192)",
+        ),
         (
             "package_runtime",
             "be830784d93887c6944dcdf12ef821ebe53fa36d7f2c29a439f36121c23a2785",

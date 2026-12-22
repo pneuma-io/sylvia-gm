@@ -52,6 +52,10 @@ impl OwnerLock {
             file.flush().map_err(OwnerLockError::Io)?;
         }
         file.seek(SeekFrom::Start(0)).map_err(OwnerLockError::Io)?;
+        if cfg!(target_family = "wasm") {
+            // A page's files are its own memory: no other owner can reach them, and WASI has no locks.
+            return Ok(Self { path, file: Some(file) });
+        }
         match file.try_lock() {
             Ok(()) => Ok(Self { path, file: Some(file) }),
             // Every failure of the lock call is a conflict.

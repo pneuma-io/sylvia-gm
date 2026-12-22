@@ -83,7 +83,7 @@
     "ok": false,
     "error": {
      "code": "character_card_invalid",
-     "message": "Unsupported card envelope; use flat V1 or explicit V2 2.0 / V3 3.0",
+     "message": "This file isn't a character card. Export the character from its app as a PNG or JSON character card.",
      "diagnostics": [],
      "diagnostic_id": "416f6c634eb84b55b1583bf44b04e374"
     }

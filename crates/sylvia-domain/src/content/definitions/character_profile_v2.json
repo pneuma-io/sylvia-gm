@@ -513,7 +513,7 @@
      "byte_count": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 16777216
+      "maximum": 50331648
      }
     },
     "required": [
