@@ -653,8 +653,8 @@ fn what_a_level_writes_is_held_to_the_kind_the_participant_names() {
     assert!(empty.contains("'boon' is null, declared as string"), "{empty}");
 }
 
-/// Without a declared kind for the participant there is nothing to hold a write against: the
-/// ruleset check tells the author, and no other schema stands in.
+/// Without a declared kind for the participant there is nothing to hold a write against, and no
+/// other schema stands in.
 #[test]
 fn a_ruleset_that_declares_no_kind_for_its_participant_levels_unchecked() {
     let runtime = with_step("set: {field: character_state.scratch, value: '1'}");

@@ -154,9 +154,9 @@ After the tool runs, the path checks the result:
   in the runtime's `state_kinds`. Only the top-level fields this level wrote are checked, each at
   every depth, as they are held: a field that may be left empty needs `null` among its types, and
   a required field may not be removed. Fields other tools wrote during play are left as they are,
-  and so are the ones the engine keeps itself. A participant with no declared kind gets no state
-  check here; the ruleset check reports what is missing. `entity_state_schema`, which is what
-  creation and the player see, plays no part.
+  and so are the ones the engine keeps itself. **A participant that names no
+  declared kind gets no state check**: its levels pass whatever they write, so name the kind.
+  `entity_state_schema`, which is what creation and the player see, plays no part.
 
 A result that fails either check is refused, and the character is unchanged.
 
