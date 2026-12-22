@@ -19,8 +19,9 @@
 #                        the import-cycle guard (`cargo xtask cycles`), the ratchet (`cargo xtask
 #                        ratchet`), the shipped owner's feature gates (`cargo xtask
 #                        owner-features`), the allowed dependencies between workspace crates
-#                        (`cargo xtask deps`) and SRD Lite's record and Plan bindings (`cargo
-#                        xtask srd-lite check`)
+#                        (`cargo xtask deps`), the crates a browser page runs compiled for it
+#                        (`cargo xtask browser-check`, no C compiler needed) and SRD Lite's
+#                        record and Plan bindings (`cargo xtask srd-lite check`)
 #   release-inputs       `cargo xtask check-release source`: versions, notices, the WebUI
 #                        inventory, the bundle's resources (docs/rust-port/release-build.md)
 #   tests-<crate>        `cargo test` of one workspace crate (a run without --share or --part
@@ -169,6 +170,8 @@ part_lint() {
   cargo xtask owner-features || return 1
   # Every dependency between workspace crates is in xtask/crate-deps.txt (xtask/src/deps.rs).
   cargo xtask deps || return 1
+  # The crates a browser page runs still compile for it (xtask/src/browser_check.rs).
+  cargo xtask browser-check || return 1
   # SRD Lite's record, contracts and refusal inputs match its sources, and every bundled Lite Plan
   # is bound to the bundled SRD Lite: a ready campaign starts on the snapshot its Plan retains, so
   # a Plan left behind would start new campaigns on older rules (xtask/src/srd_lite/mod.rs).

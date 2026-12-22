@@ -160,6 +160,7 @@ write the type, lint, test or `cargo xtask ratchet` entry, then delete the comme
 | Lints, including no boolean-flag parameters, no `todo!`/`unimplemented!`/`dbg!`, and `#[expect(..., reason = "...")]` in place of `#[allow]` | `[workspace.lints]` in `Cargo.toml`, `cargo clippy --workspace --all-targets -- -D warnings`, the same clippy on `src-tauri/Cargo.toml` and on the owner's `fault-plan` build |
 | No new import cycle of more than three files | `cargo xtask cycles` |
 | The shipped owner has no test-only features or crates | `cargo xtask owner-features` |
+| `sylvia-app` and the crates below it compile for a browser page | `cargo xtask browser-check` (needs no C compiler) |
 | No new dependency between workspace crates without its line in `xtask/crate-deps.txt` | `cargo xtask deps` |
 | No new Python or history comments, name-only docs, untyped JSON maps or Python exception names | `cargo xtask ratchet` (`xtask/ratchet.txt`) |
 | Every harness limit registered with its reason and leading harness | `cargo xtask ratchet` and `docs/architecture/harness-limits.md` |

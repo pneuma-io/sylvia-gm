@@ -28,7 +28,7 @@ sylvia-engine = { workspace = true, features = ["vector-hooks"] }
 sylvia-compare = { path = "../sylvia-compare" }
 flate2.workspace = true
 rusqlite.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
 
 [lints]
 workspace = true
