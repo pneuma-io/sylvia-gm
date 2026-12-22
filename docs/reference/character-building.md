@@ -174,8 +174,8 @@ unless every answer passes.
   `ruleset_level`, `ruleset_result_schema`, `ruleset_unwritable` and `ruleset_derive`.
 - **Reported, never refusing:** a label or reason that can't be written (`ruleset_label`,
   `ruleset_reason_placeholder`), and `choice_unanswerable`. The latter is a choice none of whose
-  options could be taken, such as every one already known. It isn't offered, and the level goes
-  ahead without it. If the apply tool can't do without that pick, the level is
+  options could be taken, such as every one already known, or an `assign` whose `values` don't
+  match its options in number. It isn't offered, and the level goes ahead without it. If the apply tool can't do without that pick, the level is
   `checked_then_refused`, which counts against the Ruleset.
 
 ## What the ruleset check holds you to

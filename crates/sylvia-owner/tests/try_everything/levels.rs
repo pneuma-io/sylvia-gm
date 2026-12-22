@@ -11,8 +11,10 @@
 //!   rules' own check refuses are `offered_refused`; a refusal after that check passed is
 //!   `checked_then_refused`; offer text that shows engine words is `engine_words`. Defects that
 //!   never refuse (a choice nothing could answer, a wording defect) are counted in the notes.
-//! - A level the offer closes (its own reason), or one the draw can't answer (the draw's limit,
-//!   not the rules'), ends that character's climb; every level above it stays owed.
+//! - A choice no answer fits is the rules' fault and an `offered_refused`: a total no spread of
+//!   the points on offer meets (200 tried), or values that don't match the options they go on.
+//! - A level the offer closes (its own reason), or one the draw doesn't know how to answer, ends
+//!   that character's climb; every level above it stays owed.
 //! - Every level's picks, and the level each climb reached, are printed with the seed, so a
 //!   failure is rebuilt from the log alone.
 //!
@@ -26,7 +28,7 @@ use crate::verdict::{cause, engine_words, Kind};
 use crate::Seeded;
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};
-use sylvia_app::character_building::{Character as Sheet, Offer, OfferedChoice, Rules, Stage};
+use sylvia_app::character_building::{Character as Sheet, Offer, OfferedChoice, Rules, Stage, UNANSWERABLE};
 
 /// The situation name a levelling finding is reported under.
 pub const LEVELLING: &str = "levelling";
@@ -47,10 +49,19 @@ pub enum Step {
     Applied { character: Box<Sheet>, level: i64, picks: J, defects: Vec<String> },
     /// The offer is closed, with the rules' reason (the highest level, say).
     Closed(String),
-    /// The draw found no answer the rules take for a choice: the check's limit.
+    /// The draw doesn't know how to answer a choice: the check's limit.
     Undrawn(String),
     /// The rules refused the level: a failure, already in the findings.
     Failed,
+}
+
+/// One choice's draw.
+enum Drawn {
+    Answer(J),
+    /// The rules refused every answer tried: the last one, and what they said of it.
+    Refused(J, String),
+    /// Nothing the draw knows how to answer.
+    Nothing,
 }
 
 /// One character's climb.
@@ -161,6 +172,19 @@ impl Levelling {
                     ));
                 }
             }
+            // A choice whose values don't match its options can never be answered, whatever the
+            // character has: the rules' mistake. (One with nothing left to pick may be no mistake,
+            // and is counted as a defect.)
+            for defect in offer.findings.iter().filter(|found| found.code == UNANSWERABLE) {
+                let id = defect.choice.as_deref().unwrap_or_default().split('.').next().unwrap_or_default();
+                if self.assigns(id) && read.insert(defect.reason.clone()) {
+                    let text = format!("{}: {}", defect.code, defect.reason);
+                    findings.push((
+                        place.clone(),
+                        finding(&self.package, &place, Kind::OfferedRefused, &text, &picks, tag),
+                    ));
+                }
+            }
             if !offer.open {
                 return Step::Closed(offer.reason.unwrap_or_default());
             }
@@ -168,8 +192,16 @@ impl Levelling {
                 break;
             };
             match self.draw(campaign, character, &picks, choice, previous, seeded) {
-                Some(drawn) => set(&mut picks, choice, drawn),
-                None => return Step::Undrawn(choice.key()),
+                Drawn::Answer(drawn) => set(&mut picks, choice, drawn),
+                Drawn::Refused(given, why) => {
+                    set(&mut picks, choice, given);
+                    findings.push((
+                        place.clone(),
+                        finding(&self.package, &place, Kind::OfferedRefused, &why, &picks, tag),
+                    ));
+                    return Step::Failed;
+                }
+                Drawn::Nothing => return Step::Undrawn(choice.key()),
             }
         }
         let refusing: Vec<_> = self
@@ -212,7 +244,9 @@ impl Levelling {
     }
 
     /// An answer for `choice` drawn from what it offers: the last level's answer to the same
-    /// choice four times in five when the offer still allows it, otherwise a fresh draw.
+    /// choice four times in five when the offer still allows it, otherwise a fresh draw. A fresh
+    /// draw isn't asked about first, so a wrong offer shows when the level is checked; only an
+    /// allocation is, since most random spreads miss its total.
     fn draw(
         &self,
         campaign: &J,
@@ -221,7 +255,7 @@ impl Levelling {
         choice: &OfferedChoice,
         previous: &J,
         seeded: &mut Seeded,
-    ) -> Option<J> {
+    ) -> Drawn {
         let available: Vec<&str> = choice
             .options
             .iter()
@@ -230,24 +264,24 @@ impl Levelling {
             .collect();
         if let Some(again) = answer(previous, choice) {
             if seeded.below(5) > 0 && self.takes(campaign, character, picks, choice, again) {
-                return Some(again.clone());
+                return Drawn::Answer(again.clone());
             }
         } else if choice.pick == "one" {
             let held: Vec<&str> = available.iter().copied().filter(|id| on_sheet(character, id)).collect();
             if !held.is_empty() && seeded.below(5) > 0 {
                 let again = json!(held[seeded.below(held.len())]);
                 if self.takes(campaign, character, picks, choice, &again) {
-                    return Some(again);
+                    return Drawn::Answer(again);
                 }
             }
         }
-        match choice.pick {
+        let drawn = match choice.pick {
             "one" => (!available.is_empty()).then(|| json!(available[seeded.below(available.len())])),
             "many" => {
                 let (min, max) = choice.count.unwrap_or((1, 1));
                 let max = max.min(i64::try_from(available.len()).unwrap_or(i64::MAX));
                 if max < min || min < 0 {
-                    return None;
+                    return Drawn::Nothing;
                 }
                 let size = min
                     + i64::try_from(seeded.below(usize::try_from(max - min + 1).unwrap_or(1))).unwrap_or(0);
@@ -255,7 +289,8 @@ impl Levelling {
             }
             "allocate" => {
                 // A point may cost more than one: a spread is kept when the rules find nothing
-                // wrong with this choice's answer.
+                // wrong with this choice's answer. When they refuse every one, that is theirs.
+                let mut refused = Drawn::Nothing;
                 let points = choice.points.unwrap_or(0);
                 let room: Vec<(&str, i64)> = choice
                     .options
@@ -278,11 +313,12 @@ impl Levelling {
                         *spread.entry(id).or_insert(0) += 1;
                     }
                     let candidate = json!(spread);
-                    if self.takes(campaign, character, picks, choice, &candidate) {
-                        return Some(candidate);
+                    match self.refusal(campaign, character, picks, choice, &candidate) {
+                        None => return Drawn::Answer(candidate),
+                        Some(why) => refused = Drawn::Refused(candidate, why),
                     }
                 }
-                None
+                return refused;
             }
             "assign" => {
                 let values = choice.values.clone().unwrap_or_default();
@@ -296,19 +332,40 @@ impl Levelling {
                 Some(json!(text.chars().take(choice.max_length.unwrap_or(40).max(1)).collect::<String>()))
             }
             _ => None,
-        }
+        };
+        drawn.map_or(Drawn::Nothing, Drawn::Answer)
     }
 
     /// Whether the rules take `given` for `choice`, with the picks so far.
     fn takes(&self, campaign: &J, character: &Sheet, picks: &J, choice: &OfferedChoice, given: &J) -> bool {
+        self.refusal(campaign, character, picks, choice, given).is_none()
+    }
+
+    /// What the rules say against `given` for `choice`, with the picks so far.
+    fn refusal(
+        &self,
+        campaign: &J,
+        character: &Sheet,
+        picks: &J,
+        choice: &OfferedChoice,
+        given: &J,
+    ) -> Option<String> {
         let mut trial = picks.clone();
         set(&mut trial, choice, given.clone());
         let key = choice.key();
-        !self
-            .rules
+        self.rules
             .check(Stage::Advancement, character, &trial, campaign)
             .iter()
-            .any(|found| found.choice.as_deref() == Some(key.as_str()))
+            .find(|found| found.refuses() && found.choice.as_deref() == Some(key.as_str()))
+            .map(|found| format!("{}: {}", found.code, found.reason))
+    }
+
+    /// Whether the choice `id` places a list of values, one on each option.
+    fn assigns(&self, id: &str) -> bool {
+        let choices = self.rules.declaration().all_choices();
+        choices
+            .iter()
+            .any(|(flow, choice)| *flow == "advancement" && choice.id == id && choice.pick.name() == "assign")
     }
 }
 
@@ -505,6 +562,35 @@ tools:
             })
             .count();
         assert!(kept >= 28, "the held path was taken {kept} times in 40");
+    }
+
+    /// Points no spread can spend exactly, and three values for two options: no answer fits
+    /// either, and both are the rules' to mend.
+    #[test]
+    fn a_choice_no_answer_fits_is_offered_refused_in_the_rules_words() {
+        let refused = |choice: &str| {
+            let runtime = RUNTIME.replace("definitions:\n", "definitions:\n  paces: [1, 2, 3]\n").replace(
+                "    choices:\n    - id: path\n",
+                &format!("    choices:\n{choice}    - id: path\n"),
+            );
+            let climb = levelling(&runtime, due()).climb("wren", &start(), 1, 7);
+            let kinds: BTreeSet<&str> = climb.findings.iter().map(|(_, found)| found.kind.name()).collect();
+            assert_eq!(kinds.into_iter().collect::<Vec<_>>(), ["offered_refused"]);
+            (climb.findings[0].1.cause.clone(), climb.findings[0].1.vector["picks"].clone(), climb.stopped)
+        };
+        let (cause, picks, stopped) = refused(
+            "    - id: pack\n      label: Pack\n      pick: allocate\n      points: '3'\n      options: {from: definitions.paths, label: option.name, cost: 'amount * 2'}\n",
+        );
+        assert!(cause.starts_with("allocation_total: "), "{cause}");
+        assert!(picks["pack"].as_object().is_some(), "the last spread tried is kept: {picks}");
+        assert_eq!(stopped.as_deref(), Some("level 2: refused"));
+        // The path leaves this one out and the level goes on, so the climb does too.
+        let (cause, _, stopped) = refused(
+            "    - id: pace\n      label: Pace\n      pick: assign\n      values: definitions.paces\n      options: {from: definitions.paths, label: option.name}\n",
+        );
+        assert!(cause.starts_with("choice_unanswerable: "), "{cause}");
+        assert!(cause.contains("values to place on"), "{cause}");
+        assert_eq!(stopped, None);
     }
 
     #[test]

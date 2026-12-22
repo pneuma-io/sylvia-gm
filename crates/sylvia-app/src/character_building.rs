@@ -805,11 +805,15 @@ impl Rules {
             if !answerable(&offered_choice) {
                 // Nothing on offer can answer it: not the player's to fix, so it isn't offered
                 // and the level goes ahead without it.
-                walk.findings.push(Finding::ruleset(
-                    UNANSWERABLE,
-                    Some(&key),
-                    format!("{at}: nothing is left to choose for {}.", offered_choice.label),
-                ));
+                let label = &offered_choice.label;
+                let reason = match &offered_choice.values {
+                    Some(values) => {
+                        let options = offered_choice.options.iter().filter(|option| option.available).count();
+                        format!("{at}: {label} has {} values to place on {options} options.", values.len())
+                    }
+                    None => format!("{at}: nothing is left to choose for {label}."),
+                };
+                walk.findings.push(Finding::ruleset(UNANSWERABLE, Some(&key), reason));
                 return None;
             }
             walk.offered.push(offered_choice.clone());
