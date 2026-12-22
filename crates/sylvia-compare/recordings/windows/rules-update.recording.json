@@ -4368,7 +4368,7 @@
      ],
      "compatible": false,
      "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
-     "confirmation": "b9869ac931c81ec134789e5c758284371ce65f6e7e7180200f092da971c40070"
+     "confirmation": "4e87f4fc0cbd083782d24d1caa9a63de7de3a31686c2d8cbf6b30b135c1b7678"
     }
    }
   },
@@ -4636,7 +4636,7 @@
      ],
      "compatible": false,
      "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
-     "confirmation": "ff2e658340078650307d46c2c818c37f4aacae3707bdf9490fd2e3d49188796f"
+     "confirmation": "4e80ff368cd38335b57645f2ad67691b2ed1b22c3640d0497577bddd0b521c44"
     }
    }
   },
