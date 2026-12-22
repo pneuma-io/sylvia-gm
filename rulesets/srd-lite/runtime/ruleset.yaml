@@ -227845,7 +227845,8 @@ tools:
         error: Ghoul Claw needs this actual validated character's native species.
     - set:
         field: _ghoul_claw_elf
-        value: target_character.data.species == 'elf'
+        value: target_character.data.species in definitions.srd_species_ids and definitions.srd_species_ids[target_character.data.species]
+          == 'elf'
     metadata:
       category: internal
       visible_to_player: false
