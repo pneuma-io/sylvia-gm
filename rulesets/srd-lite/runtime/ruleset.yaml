@@ -40303,7 +40303,9 @@ state_kinds:
                 _form_extra_damage_amount: {}
                 _form_extra_damage_roll: {}
                 _form_primary_damage_amount: {}
+                _heroic_note: {}
                 _hit_holy_source_ids: {}
+                _luck_note: {}
                 _mirror_dice: {}
                 _mirror_redirected: {}
                 _mirror_remaining: {}
@@ -54928,6 +54930,12 @@ tools:
         params:
           target_state: '{_actor_state_id}'
     - set:
+        field: _luck_note
+        value: null
+    - set:
+        field: _heroic_note
+        value: null
+    - set:
         field: _test_kind
         value: kind
     - set:
@@ -56083,6 +56091,8 @@ tools:
         use_glibness: '{use_glibness}'
         finding_target: '{_rider_native_finding_id}'
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _d20_test: _d20_test
         _outcome: _outcome
         _adjusted_total: _adjusted_total
@@ -56414,6 +56424,8 @@ tools:
         forego_save: false
         save_avoids_condition: '{condition}'
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _d20_test: _d20_test
         _outcome: _outcome
         _adjusted_total: _adjusted_total
@@ -57569,6 +57581,9 @@ tools:
     - set:
         field: _stabilization_disadvantage
         value: disadvantage == true and advantage != true and actor_state.spell_foresight != true
+    - set:
+        field: _luck_note
+        value: null
     - call: apply_srd_luck
       params:
         actor_state: '{_actor_state_id}'
@@ -61294,6 +61309,8 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _d20_total: _adjusted_total
         _d20_outcome: _outcome
         _outcome: _outcome
@@ -65001,6 +65018,8 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _escape_outcome: _outcome
         _escape_total: _adjusted_total
         _d20_test: _d20_test
@@ -66146,6 +66165,8 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _d20_total: _adjusted_total
         _d20_outcome: _outcome
         _outcome: _outcome
@@ -66561,6 +66582,8 @@ tools:
         forego_save: false
         finding_target: '{_rider_native_finding_id}'
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _d20_total: _adjusted_total
         _d20_outcome: _outcome
         _outcome: _outcome
@@ -66952,6 +66975,8 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _d20_total: _adjusted_total
         _d20_outcome: _outcome
         _outcome: _outcome
@@ -109506,6 +109531,12 @@ tools:
         - key: '''_hit_holy_source_ids'''
           missing: _pending_action.context._hit_holy_source_ids == null
           value: _pending_action.context._hit_holy_source_ids
+        - key: '''_luck_note'''
+          missing: _pending_action.context._luck_note == null
+          value: _pending_action.context._luck_note
+        - key: '''_heroic_note'''
+          missing: _pending_action.context._heroic_note == null
+          value: _pending_action.context._heroic_note
         - key: '''_mirror_dice'''
           missing: _pending_action.context._mirror_dice == null
           value: _pending_action.context._mirror_dice
@@ -123013,6 +123044,12 @@ tools:
           - key: '''_hit_holy_source_ids'''
             missing: _hit_holy_source_ids == null
             value: _hit_holy_source_ids
+          - key: '''_luck_note'''
+            missing: _luck_note == null
+            value: _luck_note
+          - key: '''_heroic_note'''
+            missing: _heroic_note == null
+            value: _heroic_note
           - key: '''_mirror_dice'''
             missing: _mirror_dice == null
             value: _mirror_dice
@@ -365420,6 +365457,7 @@ tools:
         advantage: '{advantage}'
         disadvantage: '{disadvantage}'
       export_context:
+        _luck_note: _luck_note
         _stabilization_check: _stabilization_check
         _stabilization_total: _stabilization_total
         _stabilization_outcome: _stabilization_outcome
