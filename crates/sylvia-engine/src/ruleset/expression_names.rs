@@ -531,6 +531,21 @@ impl Reads<'_> {
     }
 }
 
+/// The names an expression reads at its root: each field path's first name, indexes included,
+/// and each `{placeholder}`'s first name. `None` when the text isn't an expression.
+pub fn roots_read(expression: &str) -> Option<BTreeSet<String>> {
+    let node = parse_expression(expression).ok()?;
+    let mut roots = BTreeSet::new();
+    field_roots(&node, &mut roots);
+    roots.extend(placeholder_roots(expression));
+    Some(roots)
+}
+
+/// The first name of each `{placeholder}` of a text.
+pub fn placeholder_roots(text: &str) -> BTreeSet<String> {
+    placeholders(text).iter().filter_map(|path| path.split('.').next()).map(str::to_owned).collect()
+}
+
 /// The first name of every field path in an expression, indexes included.
 fn field_roots(node: &Node, roots: &mut BTreeSet<String>) {
     match node {
