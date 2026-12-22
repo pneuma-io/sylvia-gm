@@ -43566,7 +43566,6 @@ state_kinds:
       is_object: {type: boolean}
       jump_distance_multiplier: {type: integer}
       known_charm_caster_ids: {}
-      known_circle_sigils: {}
       known_travel_plants: {}
       language_reader: {}
       languages:
@@ -84054,13 +84053,9 @@ tools:
           diameter: '{gate_diameter}'
           front: '{gate_front}'
           depiction_depth: '{gate_depiction_depth}'
-    - call: validate_srd_circle_cast
-      params:
-        caster_state: '{_caster_state_id}'
-        destination_subject: '{travel_destination_subject}'
-        point: '{travel_destination}'
-        depiction_depth: '{circle_depiction_depth}'
-      condition: _ms == 'teleportation_circle'
+    - require:
+        condition: _ms != 'teleportation_circle'
+        error: The destination's actual sigil sequence must be known.
     - condition: _ms == 'create_undead'
       on_true:
       - call: require_srd_created_undead_night
@@ -116459,13 +116454,9 @@ tools:
           diameter: '{gate_diameter}'
           front: '{gate_front}'
           depiction_depth: '{gate_depiction_depth}'
-    - call: validate_srd_circle_cast
-      params:
-        caster_state: '{_caster_state_id}'
-        destination_subject: '{travel_destination_subject}'
-        point: '{travel_destination}'
-        depiction_depth: '{circle_depiction_depth}'
-      condition: _ms == 'teleportation_circle'
+    - require:
+        condition: _ms != 'teleportation_circle'
+        error: The destination's actual sigil sequence must be known.
     - condition: _ms == 'create_undead'
       on_true:
       - call: require_srd_created_undead_night
@@ -147678,158 +147669,9 @@ tools:
       - require:
           condition: spell != 'plane_shift'
           error: Record the actual closed linked-hands circle before Plane Shift.
-      - condition: spell == 'teleportation_circle'
-        on_true:
-        - call: srd_information_scene_entity
-          params:
-            subject: '{travel_destination_subject}'
-          export_context:
-            _info_scene_entity: _info_scene_entity
-            _info_position: _info_position
-        - set:
-            field: _travel_anchor
-            value: _info_scene_entity
-        - require:
-            condition: _travel_anchor.metadata.teleportation_circle == true and _travel_anchor.metadata.plane
-              == _travel_caster.metadata.plane
-            error: The destination must be an actual permanent circle on the same plane.
-        - require:
-            condition: caster_state.known_circle_sigils != null and _travel_anchor.metadata.sigil in caster_state.known_circle_sigils
-            error: The destination's actual sigil sequence must be known.
-        - call: measure_srd_information_distance
-          params:
-            start: '{_travel_caster.position}'
-            end: '{travel_destination}'
-          export_context:
-            _scene_distance: _scene_distance
-        - set:
-            field: _travel_distance
-            value: _scene_distance
-        - require:
-            condition: _travel_distance <= 10
-            error: Draw the actual circle within ten feet.
-        - set:
-            field: lasting_state.travel_circles
-            value: []
-          condition: lasting_state.travel_circles == null
-        - set:
-            field: _travel_next_turn
-            value: 1
-        - set:
-            field: _travel_next_turn
-            value: caster_state.turns_started + 1
-          condition: caster_state.turns_started != null
-        - set:
-            field: _travel_saved_circles
-            value: lasting_state.travel_circles
-        - set:
-            field: _circle_day
-            value: lasting_state.lasting_tick // 28800
-        - set:
-            field: _circle_prior_day
-            value: -2
-        - set:
-            field: _circle_prior_count
-            value: 0
-        - set:
-            field: _circle_permanent_id
-            value: ''''''
-        - set:
-            field: _circle_records
-            value: _travel_saved_circles
-        - for_each:
-            collection: _circle_records
-            as: _circle_record
-            do:
-            - condition: _circle_record.cast_day != null and _circle_record.caster == _caster_state_id
-                and _circle_record.map_id == lasting_state.spatial_scene.map.id and _circle_record.plane
-                == _travel_caster.metadata.plane and _circle_record.origin[0] == travel_destination[0]
-                and _circle_record.origin[1] == travel_destination[1] and _circle_record.origin[2] ==
-                travel_destination[2] and _circle_record.cast_day >= _circle_prior_day
-              on_true:
-              - set:
-                  field: _circle_prior_day
-                  value: _circle_record.cast_day
-              - set:
-                  field: _circle_prior_count
-                  value: _circle_record.consecutive_days
-            - set:
-                field: _circle_permanent_id
-                value: _circle_record.permanent_circle_id
-              condition: _circle_record.permanent == true and _circle_record.caster == _caster_state_id
-                and _circle_record.map_id == lasting_state.spatial_scene.map.id and _circle_record.plane
-                == _travel_caster.metadata.plane and _circle_record.origin[0] == travel_destination[0]
-                and _circle_record.origin[1] == travel_destination[1] and _circle_record.origin[2] ==
-                travel_destination[2]
-        - set:
-            field: _circle_days
-            value: 1
-        - set:
-            field: _circle_days
-            value: _circle_prior_count
-          condition: _circle_prior_day == _circle_day
-        - set:
-            field: _circle_days
-            value: _circle_prior_count + 1
-          condition: _circle_prior_day == _circle_day - 1
-        - set:
-            field: _circle_permanent
-            value: _circle_days >= 365
-        - set:
-            field: _circle_create
-            value: _circle_permanent == true and _circle_permanent_id == ''
-        - condition: _circle_create == true
-          on_true:
-          - call: record_srd_result_text
-            params:
-              text: teleportation_circle:{_caster_state_id}:{lasting_state.lasting_tick}
-            export_context:
-              _recorded_result_text: _recorded_result_text
-          - set:
-              field: _circle_permanent_id
-              value: _recorded_result_text
-        - set:
-            field: _circle_permanent
-            value: true
-          condition: _circle_permanent_id != ''
-        - list_push:
-            list: _travel_saved_circles
-            value:
-              caster: _caster_state_id
-              origin: travel_destination
-              destination: _travel_anchor.id
-              plane: _travel_caster.metadata.plane
-              expires_tick: lasting_state.lasting_tick + 2
-              end_turn: _travel_next_turn
-              active: true
-              cast_day: _circle_day
-              consecutive_days: _circle_days
-              permanent: _circle_permanent
-              created_tick: lasting_state.lasting_tick
-              map_id: lasting_state.spatial_scene.map.id
-              permanent_circle_id: _circle_permanent_id
-        - set:
-            field: lasting_state.travel_circles
-            value: _travel_saved_circles
-        - condition: _circle_create == true
-          on_true:
-          - call: record_srd_result_text
-            params:
-              text: sigil:{_circle_permanent_id}
-            export_context:
-              _recorded_result_text: _recorded_result_text
-          - set:
-              field: _circle_new_sigil
-              value: _recorded_result_text
-          - call: create_srd_permanent_circle
-            params:
-              caster_state: '{_caster_state_id}'
-              circle_id: '{_circle_permanent_id}'
-              sigil: '{_circle_new_sigil}'
-              point: '{travel_destination}'
-              plane: '{_travel_caster.metadata.plane}'
-              lighting: '{_travel_caster.metadata.lighting}'
-              depiction_depth: '{circle_depiction_depth}'
+      - require:
+          condition: spell != 'teleportation_circle'
+          error: The destination's actual sigil sequence must be known.
       - list_push:
           list: _spell_summary_rows
           value:
@@ -168886,11 +168728,6 @@ tools:
             == _teleport_anchor.position[0] and _teleport_known_destination.position[1] == _teleport_anchor.position[1]
             and _teleport_known_destination.position[2] == _teleport_anchor.position[2] and _teleport_known_destination.plane
             == _teleport_anchor.metadata.plane
-    - set:
-        field: _teleport_familiarity
-        value: '''permanent_circle'''
-      condition: _teleport_anchor.metadata.teleportation_circle == true and caster_state.known_circle_sigils
-        != null and _teleport_anchor.metadata.sigil in caster_state.known_circle_sigils
     - condition: _teleport_familiarity == ''
       on_true:
       - call: resolve_srd_illumination_point_sight
@@ -194638,170 +194475,6 @@ tools:
     - param_caster_state_5310b8b23a525eea
     - param_target_state_cb03a83d0b3e524f
     - param_object_id_2b5cfd2dd4c129d5
-    - param_lasting_state_7bff8d20c3cf7d0f
-  create_srd_permanent_circle:
-    effects:
-    - set:
-        field: _circle_creation_paid
-        value: false
-    - require:
-        condition: lasting_state.travel_circles != null
-        error: There is no completed circle casting.
-    - set:
-        field: _circle_creation_records
-        value: lasting_state.travel_circles
-    - for_each:
-        collection: _circle_creation_records
-        as: _circle_creation_record
-        do:
-        - set:
-            field: _circle_creation_paid
-            value: true
-          condition: _circle_creation_record.caster == _caster_state_id and _circle_creation_record.created_tick
-            == lasting_state.lasting_tick and _circle_creation_record.consecutive_days >= 365 and _circle_creation_record.permanent_circle_id
-            == circle_id and _circle_creation_record.plane == plane and _circle_creation_record.origin[0]
-            == point[0] and _circle_creation_record.origin[1] == point[1] and _circle_creation_record.origin[2]
-            == point[2]
-    - require:
-        condition: _circle_creation_paid == true
-        error: Only the completed 365-day casting receipt creates this circle.
-    - set:
-        field: _world_origin
-        value: point
-    - set:
-        field: _circle_extent
-        value:
-        - 10
-        - 10
-        - depiction_depth
-    - require:
-        condition: circle_id != ''
-        error: Choose a unique ID for the created scenery object.
-    - set:
-        field: _world_prior_entities
-        value: lasting_state.spatial_scene.entities
-    - for_each:
-        collection: _world_prior_entities
-        as: _world_prior_entity
-        do:
-        - require:
-            condition: _world_prior_entity.id != circle_id
-            error: A created object cannot replace an existing scene identity.
-    - set:
-        field: _world_created_metadata
-        value:
-          plane: plane
-          teleportation_circle: true
-          sigil: sigil
-          lighting: lighting
-          source_caster: _caster_state_id
-          created_tick: lasting_state.lasting_tick
-          daily_casts: 365
-          depiction_only: true
-          is_object: false
-    - set:
-        field: _world_created_marker
-        value:
-          is_object: false
-    - set:
-        field: _world_created_metadata
-        value: merge(_world_created_metadata, _world_created_marker)
-    - set:
-        field: _world_created_entity
-        value:
-          id: circle_id
-          map_id: lasting_state.spatial_scene.map.id
-          position: _world_origin
-          footprint:
-            kind: '''circle'''
-            radius: 5
-          height: _circle_extent[2]
-          facing:
-          - 1
-          - 0
-          active: true
-          movement: '''passable'''
-          visibility: '''clear'''
-          metadata: _world_created_metadata
-    - list_push:
-        list: _world_prior_entities
-        value: _world_created_entity
-    - set:
-        field: lasting_state.spatial_scene.entities
-        value: _world_prior_entities
-    - set:
-        field: lasting_state.spatial_scene.map.revision
-        value: lasting_state.spatial_scene.map.revision + 1
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - name: circle_id
-    - name: sigil
-    - param_plane_1f147b6f378b0935
-    - param_point_5302e4c3a7d97ba4
-    - param_lighting_f0d7dfca6634fba3
-    - param_depiction_depth_f5df9b4c84c568c4
-    - param_lasting_state_7bff8d20c3cf7d0f
-  validate_srd_circle_cast:
-    effects:
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_caster_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-    - set:
-        field: _circle_cast_actor
-        value: _info_scene_entity
-    - call: srd_information_scene_entity
-      params:
-        subject: '{destination_subject}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-    - set:
-        field: _circle_cast_anchor
-        value: _info_scene_entity
-    - require:
-        condition: _circle_cast_actor.metadata.plane != null and _circle_cast_anchor.metadata.teleportation_circle
-          == true and _circle_cast_anchor.metadata.plane == _circle_cast_actor.metadata.plane
-        error: The destination must be an actual permanent circle on the same plane.
-    - require:
-        condition: caster_state.known_circle_sigils != null and _circle_cast_anchor.metadata.sigil in
-          caster_state.known_circle_sigils
-        error: The destination's actual sigil sequence must be known.
-    - require:
-        condition: (point[0] - _circle_cast_actor.position[0]) ** 2 + (point[1] - _circle_cast_actor.position[1])
-          ** 2 + (point[2] - _circle_cast_actor.position[2]) ** 2 <= 100
-        error: Draw the actual circle within ten feet.
-    - require:
-        condition: point[0] - 5 >= lasting_state.spatial_scene.map.bounds.min[0] and point[0] + 5 <= lasting_state.spatial_scene.map.bounds.max[0]
-        error: The printed radius-five circle must fit the actual map bounds.
-    - require:
-        condition: point[1] - 5 >= lasting_state.spatial_scene.map.bounds.min[1] and point[1] + 5 <= lasting_state.spatial_scene.map.bounds.max[1]
-        error: The printed radius-five circle must fit the actual map bounds.
-    - require:
-        condition: point[2] >= lasting_state.spatial_scene.map.bounds.min[2] and point[2] + depiction_depth
-          <= lasting_state.spatial_scene.map.bounds.max[2]
-        error: The chosen circle depiction must fit the actual map bounds.
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_destination_subject_054c4f8b0dea9349
-    - param_point_5302e4c3a7d97ba4
-    - param_depiction_depth_f5df9b4c84c568c4
     - param_lasting_state_7bff8d20c3cf7d0f
   interrupt_srd_circle_study:
     effects:
@@ -303059,13 +302732,9 @@ tools:
           diameter: '{gate_diameter}'
           front: '{gate_front}'
           depiction_depth: '{gate_depiction_depth}'
-    - call: validate_srd_circle_cast
-      params:
-        caster_state: '{_caster_state_id}'
-        destination_subject: '{travel_destination_subject}'
-        point: '{travel_destination}'
-        depiction_depth: '{circle_depiction_depth}'
-      condition: _ms == 'teleportation_circle'
+    - require:
+        condition: _ms != 'teleportation_circle'
+        error: The destination's actual sigil sequence must be known.
     - condition: _ms == 'create_undead'
       on_true:
       - call: require_srd_created_undead_night
