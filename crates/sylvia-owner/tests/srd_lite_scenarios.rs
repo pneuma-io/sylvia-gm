@@ -8932,6 +8932,197 @@ fn a_suggestion_needs_a_shared_language() {
     suggests_to("suggestion-goblin", Some(json!(["goblin"])), &[], json!([]));
 }
 
+/// The Rift Awakening bard with enough levels and one 5th- or 7th-level `slot` for `spell`, from
+/// `class` (its id, levels and spellcasting ability).
+fn high_level_bard(spell: &str, class: (&str, i64, &str), slot: &str) -> (J, J) {
+    let (mut bard, mut state) = rift_member(0, "neri", None);
+    let (id, levels, ability) = class;
+    bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": id, "level": levels}));
+    bard["data"]["level"] = json!(1 + levels);
+    bard["data"]["spellcasting_grants"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"ability": ability, "source": id, "spells": [spell]}));
+    state["prepared_spells"].as_array_mut().unwrap().push(json!(spell));
+    state["resources"][slot] = json!(1);
+    state["resource_maxima"][slot] = json!(1);
+    (bard, state)
+}
+
+/// A Humanoid guard with `hp` Hit Points.
+fn guard(hp: i64) -> J {
+    let mut guard = wolf();
+    for (field, value) in [
+        ("creature_id", json!("guard-1")),
+        ("name", json!("Guard")),
+        ("creature_type", json!("humanoid")),
+        ("hit_points", json!(hp)),
+    ] {
+        guard["arguments"][field] = value;
+    }
+    guard
+}
+
+/// Geas charms who fails the save. Acting against its command deals 5d10 Psychic damage, and only
+/// once a day.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn geas_charms_and_punishes_once_a_day() {
+    let (cleric, cleric_state) = high_level_bard("geas", ("cleric", 9, "wisdom"), "spell_slot_5");
+    let breaks = || {
+        tool(
+            "violate_srd_geas",
+            json!({"target_state": "guard-1", "source_id": "tc1",
+                   "directly_counter": true, "action_evidence": "The guard opens the gate."}),
+        )
+    };
+    let mut rolls = rolled(20, &[3]);
+    rolls.extend(rolled(10, &[5, 5, 5, 5, 5]));
+    let result = play(json!({
+        "id": "geas", "description": "A guard under a Geas breaks its command twice in a day.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": cleric_state}}],
+        "participants": [cleric], "rolls": rolls,
+        "steps": [step("\"Keep this gate shut.\"", vec![
+            guard(60),
+            tool("cast_spell_outside_combat",
+                 json!({"spell": "geas", "caster": "neri", "caster_state": "neri", "target": "guard-1",
+                        "targets": ["guard-1"], "slot_resource": "spell_slot_5",
+                        "verbal_component_available": true, "targets_max_distance": 10,
+                        "caster_can_see_all_targets": true, "all_targets_have_clear_path": true,
+                        "geas_command": "Keep this gate shut."})),
+            breaks(),
+            breaks(),
+        ], json!([
+            committed(1), committed(2), committed(3),
+            {"subject": "state", "path": [ENTITIES, "guard-1", "conditions"], "equals": ["charmed"]},
+            {"subject": "state", "path": [ENTITIES, "guard-1", "hp"], "equals": 35}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Finger of Death's caster, who fights with it.
+fn finger_of_death_caster() -> (J, J) {
+    high_level_bard("finger_of_death", ("sorcerer", 13, "charisma"), "spell_slot_7")
+}
+
+/// The guard's failed save and the spell's 7d8 + 30, more than enough.
+fn a_killing_finger() -> Vec<J> {
+    let mut rolls = rolled(20, &[2]);
+    rolls.extend(rolled(8, &[4, 4, 4, 4, 4, 4, 4]));
+    rolls
+}
+
+fn finger_of_death(tool_name: &str, extra: J) -> J {
+    let mut arguments = json!({
+        "spell": "finger_of_death", "caster": "neri", "caster_state": "neri", "target": "guard-1",
+        "slot_resource": "spell_slot_7", "verbal_component_available": true,
+        "somatic_component_available": true});
+    arguments.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    tool(tool_name, arguments)
+}
+
+/// The zombie `finger_zombie_1` is up, and the guard's body is used.
+fn the_guard_rose() -> Vec<J> {
+    vec![
+        json!({"subject": "state", "path": [ENTITIES, "finger_zombie_1", "is_alive"], "equals": true}),
+        json!({"subject": "state", "path": [ENTITIES, "guard-1", "body_animated_actor_id"],
+               "equals": "finger_zombie_1"}),
+    ]
+}
+
+/// A Humanoid killed by Finger of Death rises at the start of the caster's next turn, takes the
+/// turn after hers, and can attack. Bram stands in its way, so it rises beside him.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn finger_of_deaths_victim_rises_and_attacks() {
+    let (caster, caster_state) = finger_of_death_caster();
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    let mut rolls = rolled(20, &[18, 10, 2]);
+    rolls.extend(a_killing_finger());
+    rolls.extend(rolled(20, &[12]));
+    rolls.extend(rolled(8, &[5]));
+    let slam = json!({"target": "wolf-1", "attack_name": "Slam", "attack_modifier": 3,
+                      "damage_expression": "d8", "damage_modifier": 1, "damage_type": "bludgeoning"});
+    let mut risen = vec![committed(2), committed(5)];
+    risen.extend(the_guard_rose());
+    let result = play(json!({
+        "id": "finger-of-death-zombie", "description": "A guard killed by Finger of Death fights on.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": caster_state, "bram": fighter_state}}],
+        "participants": [caster, fighter], "rolls": rolls,
+        "steps": [
+            step("I point at the guard.", vec![
+                guard(11), wolf(),
+                tool("start_group_combat_encounter", json!({
+                    "combatants": ["neri", "guard-1", "wolf-1"],
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("bram", [25.0, 1.0, 0.0], "humanoid"),
+                                                 body("guard-1", [25.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                finger_of_death("cast_spell", json!({})),
+                tool("end_combat_turn", json!({})),
+                tool("take_dodge_action", json!({"actor": "wolf-1"})),
+                tool("end_combat_turn", json!({})),
+            ], J::Array(risen)),
+            step("\"Get the wolf!\"", vec![
+                tool("take_dodge_action", json!({"actor": "neri"})),
+                tool("end_combat_turn", json!({})),
+                wolf_attacks(slam),
+                ends_the_fight(),
+            ], json!([committed(2), wolf_hp(5)]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// When the kill ends the fight, the zombie rises then.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn finger_of_deaths_victim_rises_when_the_fight_ends() {
+    let (caster, caster_state) = finger_of_death_caster();
+    let mut rolls = rolled(20, &[15, 5]);
+    rolls.extend(a_killing_finger());
+    let mut expect = vec![committed(2), committed(3)];
+    expect.extend(the_guard_rose());
+    let result = play(json!({
+        "id": "finger-of-death-last-foe", "description": "Finger of Death kills the last foe.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": caster_state}}],
+        "participants": [caster], "rolls": rolls,
+        "steps": [step("I point at the guard.", vec![
+            guard(11),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "guard-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("guard-1", [25.0, 0.0, 0.0], "humanoid")])]})),
+            finger_of_death("cast_spell", json!({})),
+            ends_the_fight(),
+        ], J::Array(expect))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Outside a fight there are no turns, and the zombie rises with the cast.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn finger_of_deaths_victim_rises_outside_a_fight() {
+    let (caster, caster_state) = finger_of_death_caster();
+    let mut expect = vec![committed(1)];
+    expect.extend(the_guard_rose());
+    let result = play(json!({
+        "id": "finger-of-death-no-fight", "description": "Finger of Death outside a fight.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": caster_state}}],
+        "participants": [caster], "rolls": a_killing_finger(),
+        "steps": [step("I point at the guard.", vec![
+            guard(11),
+            finger_of_death("cast_spell_outside_combat",
+                            json!({"target_distance": 25, "caster_can_see_target": true})),
+        ], J::Array(expect))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A Long Rest a fight interrupts after its first hour still gives what a Short Rest would: the
 /// level 5 bard has her Bardic Inspiration back.
 #[test]
