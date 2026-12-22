@@ -361,13 +361,11 @@ impl CharacterProfile {
 /// this form; only the library holds the settings.
 pub fn without_kept_settings(value: &Json) -> Json {
     fn remove(value: &mut Json) {
-        match value {
-            Json::Object(members) => {
-                members.shift_remove("foreign_configuration");
-                members.values_mut().for_each(remove);
-            }
-            Json::Array(items) => items.iter_mut().for_each(remove),
-            _ => {}
+        if let Some(members) = value.as_object_mut() {
+            members.shift_remove("foreign_configuration");
+            members.values_mut().for_each(remove);
+        } else if let Some(items) = value.as_array_mut() {
+            items.iter_mut().for_each(remove);
         }
     }
     let mut value = value.clone();
