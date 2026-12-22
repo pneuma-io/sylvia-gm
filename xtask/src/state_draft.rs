@@ -59,8 +59,13 @@ fn run(root: &Path, out: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The types written to a field; "not shown" beside them for a write whose value shows none.
 fn types(used: &FieldUse) -> String {
-    used.types.iter().map(|kind| kind.name()).collect::<Vec<_>>().join(", ")
+    let mut names: Vec<&str> = used.types.iter().map(|kind| kind.name()).collect();
+    if used.untyped_writes > 0 && !names.is_empty() {
+        names.push("not shown");
+    }
+    names.join(", ")
 }
 
 fn report(package: &PackageStateDraft) -> String {
@@ -182,10 +187,12 @@ fn any_private(text: &mut String, package: &PackageStateDraft) {
 }
 
 fn lists(text: &mut String, kind: &Kind) {
+    let computed: Vec<String> = kind.fields.keys().filter(|field| computed_name(field)).cloned().collect();
     let sections = [
         ("Read, never written", &kind.read_never_written, true),
         ("Written, never read", &kind.written_never_read, false),
         ("Written with two types", &kind.two_types, false),
+        ("Written under a name the tool works out", &computed, false),
     ];
     if sections.iter().all(|(_, list, _)| list.is_empty()) {
         return;
@@ -251,6 +258,12 @@ fn proposed(kind: &str) -> String {
     }
 }
 
+/// Whether the tool works out the field's whole name as it runs. The write is some field the kind
+/// declares under its own name, so it declares none; the report lists it.
+fn computed_name(field: &str) -> bool {
+    field.split('.').next() == Some(ELEMENT)
+}
+
 /// The kinds written as `state_kinds` declarations in the JSON Schema subset, and the row schemas
 /// of the object-row tables that have none. The engine's fields and the participant's record
 /// (the host's fields and the sheet's schema) are left out: they are declared already.
@@ -263,26 +276,31 @@ fn declarations(package: &PackageStateDraft) -> String {
         if kind.name == PARTICIPANT_KIND {
             continue;
         }
-        let kept: &[&str] = if kind.name == "combat" { ENGINE_COMBAT_FIELDS } else { ENGINE_ENTITY_FIELDS };
-        let _ = writeln!(text, "  # holders, each to carry kind: {}", kind.holders.join(", "));
-        let _ = writeln!(text, "  {}:\n    type: object\n    properties:", key(&proposed(&kind.name)));
-        let mut root = Node::default();
-        for (field, used) in &kind.fields {
-            if kept.contains(&field.split('.').next().unwrap_or_default()) {
-                continue;
-            }
-            let mut node = &mut root;
-            for segment in field.split('.') {
-                node = node.children.entry(segment).or_default();
-            }
-            node.used = Some(used);
-        }
-        for (name, node) in &root.children {
-            schema_yaml(&mut text, &key(name), node, 6);
-        }
+        kind_declaration(&mut text, kind);
     }
     row_schemas(&mut text, package);
     text
+}
+
+/// One kind's declaration: its fields by name, without the engine's and the worked-out ones.
+fn kind_declaration(text: &mut String, kind: &Kind) {
+    let kept: &[&str] = if kind.name == "combat" { ENGINE_COMBAT_FIELDS } else { ENGINE_ENTITY_FIELDS };
+    let _ = writeln!(text, "  # holders, each to carry kind: {}", kind.holders.join(", "));
+    let _ = writeln!(text, "  {}:\n    type: object\n    properties:", key(&proposed(&kind.name)));
+    let mut root = Node::default();
+    for (field, used) in &kind.fields {
+        if computed_name(field) || kept.contains(&field.split('.').next().unwrap_or_default()) {
+            continue;
+        }
+        let mut node = &mut root;
+        for segment in field.split('.') {
+            node = node.children.entry(segment).or_default();
+        }
+        node.used = Some(used);
+    }
+    for (name, node) in &root.children {
+        schema_yaml(text, &key(name), node, 6);
+    }
 }
 
 fn schema_yaml(text: &mut String, label: &str, node: &Node<'_>, indent: usize) {
@@ -295,7 +313,10 @@ fn schema_yaml(text: &mut String, label: &str, node: &Node<'_>, indent: usize) {
     }
     // Null alone says the field may be empty, not what it holds; elements alone say it holds
     // several, not whether a list or a map does.
-    let note = if types == ["null"] {
+    let untyped = node.used.is_some_and(|used| used.untyped_writes > 0);
+    let note = if types == ["null"] && untyped {
+        Some("null is written, and a value whose type no write shows: declare its type and null")
+    } else if types == ["null"] {
         Some("only null is written: declare its type and null")
     } else if types.is_empty() && !element.is_empty() {
         Some("its elements are read: a list (items) or a map (additionalProperties)")
@@ -305,6 +326,10 @@ fn schema_yaml(text: &mut String, label: &str, node: &Node<'_>, indent: usize) {
     if let Some(note) = note {
         let _ = writeln!(text, "{pad}{label}: {{}}  # {note}");
         return;
+    }
+    // `null` is a type's name here, quoted as JSON Schema has it.
+    for name in types.iter_mut().filter(|name| **name == "null") {
+        *name = "'null'";
     }
     let declared_type = match types.as_slice() {
         [] => None,
@@ -385,5 +410,40 @@ fn key(name: &str) -> String {
         name.to_owned()
     } else {
         format!("'{}'", name.replace('\'', "''"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_the_tool_works_out_is_reported_and_declares_no_field() {
+        let written = |types: &[FieldType]| FieldUse {
+            types: types.iter().copied().collect(),
+            writes: 1,
+            first_write: Some("$.tools.shine.effects[0].set.field".into()),
+            ..FieldUse::default()
+        };
+        let kind = Kind {
+            name: "lamp_state".into(),
+            holders: vec!["lamp_state".into()],
+            fields: BTreeMap::from([
+                ("*".to_owned(), written(&[FieldType::Boolean, FieldType::Null])),
+                ("*.tint".to_owned(), written(&[FieldType::String])),
+                ("glow".to_owned(), written(&[FieldType::Integer, FieldType::Null])),
+                ("notes.*".to_owned(), written(&[FieldType::String])),
+            ]),
+            ..Kind::default()
+        };
+        let mut text = String::new();
+        kind_declaration(&mut text, &kind);
+        assert_eq!(
+            text,
+            "  # holders, each to carry kind: lamp_state\n  lamp:\n    type: object\n    properties:\n      glow: {type: [integer, 'null']}\n      notes: {}  # its elements are read: a list (items) or a map (additionalProperties)\n"
+        );
+        let mut report = String::new();
+        lists(&mut report, &kind);
+        assert!(report.contains("### Written under a name the tool works out (2)\n\n- `*` (boolean, null) at `$.tools.shine.effects[0].set.field`\n- `*.tint`"), "{report}");
     }
 }

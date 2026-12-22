@@ -951,6 +951,56 @@ pub fn writes_to(access: &Access, field: &[String]) -> bool {
         && matches!(access.write, Some(None | Some(FieldType::Object | FieldType::List)))
 }
 
+/// The runtime with its state declarations taken out: no `state_kinds`, and no `kind` on a
+/// parameter (a tool's own or a pooled declaration) or a `create_entity` step. Play reads neither,
+/// so a runtime and this one play alike.
+pub fn without_state_declarations(raw: &Data) -> Data {
+    fn drop_kind(item: &mut Data) {
+        if let Data::Dict(pairs) = item {
+            pairs.retain(|(key, _)| key.as_str() != Some("kind"));
+        }
+    }
+    fn steps(value: &mut Data) {
+        match value {
+            Data::Dict(pairs) => {
+                for (key, item) in pairs.iter_mut() {
+                    if key.as_str() == Some("create_entity") {
+                        drop_kind(item);
+                    }
+                    steps(item);
+                }
+            }
+            Data::List(items) | Data::Tuple(items) => items.iter_mut().for_each(steps),
+            _ => {}
+        }
+    }
+    let mut runtime = raw.clone();
+    let Data::Dict(sections) = &mut runtime else { return runtime };
+    sections.retain(|(key, _)| key.as_str() != Some(STATE_KINDS));
+    for (key, section) in sections.iter_mut() {
+        match (key.as_str(), section) {
+            (Some("tools"), Data::Dict(tools)) => {
+                for (_, tool) in tools.iter_mut() {
+                    let Data::Dict(parts) = tool else { continue };
+                    for (part, value) in parts.iter_mut() {
+                        match (part.as_str(), value) {
+                            (Some("parameters"), Data::List(parameters)) => {
+                                parameters.iter_mut().for_each(drop_kind)
+                            }
+                            (_, value) => steps(value),
+                        }
+                    }
+                }
+            }
+            (Some("parameter_declarations"), Data::Dict(pool)) => {
+                pool.iter_mut().for_each(|(_, declaration)| drop_kind(declaration))
+            }
+            (_, section) => steps(section),
+        }
+    }
+    runtime
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1150,6 +1200,18 @@ mod tests {
                 (KIND_SCHEMA_INVALID, "$.state_kinds.Lantern.required".to_owned()),
             ]
         );
+    }
+
+    #[test]
+    fn taking_out_the_declarations_leaves_every_other_kind_key() {
+        let declared = data(
+            "state_kinds:\n  lantern:\n    properties:\n      glow: {type: integer}\ntools:\n  light:\n    parameters:\n    - {name: lamp, resolve: entity, kind: lantern}\n    - param_wick\n    effects:\n    - create_entity: {id: spark, kind: lantern, value: {glow: 1}}\n    - set: {field: shown, value: {kind: literal, value: 1}}\nparameter_declarations:\n  param_wick: {name: wick, resolve: entity, kind: lantern}\nui_surfaces:\n  glow: {kind: state, path: glow}\n",
+        );
+        let plain = data(
+            "tools:\n  light:\n    parameters:\n    - {name: lamp, resolve: entity}\n    - param_wick\n    effects:\n    - create_entity: {id: spark, value: {glow: 1}}\n    - set: {field: shown, value: {kind: literal, value: 1}}\nparameter_declarations:\n  param_wick: {name: wick, resolve: entity}\nui_surfaces:\n  glow: {kind: state, path: glow}\n",
+        );
+        assert_eq!(without_state_declarations(&declared), plain);
+        assert_eq!(without_state_declarations(&plain), plain);
     }
 
     const LANTERN: &str = "tools:\n  shine:\n    parameters:\n    - {name: lamp, resolve: entity, kind: lantern}\n    effects:\n    - set: {field: lamp.glow, value: '3'}\n    - set: {field: lamp.wick.length, value: '2'}\n    - set: {field: lamp.tags, value: \"['a']\"}\n    - set: {field: lamp.wax, value: '1'}\nstate_kinds:\n  lantern:\n    type: object\n    properties:\n      glow: {type: integer}\n      wick: {type: object, properties: {length: {type: number}}}\n      tags: {type: array, items: {type: string}}\n      soot: {type: integer}\n      wax: {type: integer}\n    required: [glow, soot, wax]\n";
