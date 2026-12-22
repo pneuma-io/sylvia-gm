@@ -8543,13 +8543,11 @@ fn of_species(species: &str) -> (J, J) {
     (character, state)
 }
 
-/// Bram's `ability` save against DC 15, made to avoid `condition` (`none` for no condition).
-fn saves(ability: &str, condition: &str) -> J {
+/// `who`'s `ability` save against DC 15, made to avoid `condition`.
+fn saves(who: &str, ability: &str, condition: &str) -> J {
     tool(
-        "d20_test",
-        json!({"actor": "bram", "actor_state": "bram", "kind": "saving_throw", "ability": ability,
-               "target_number": 15, "circumstantial_modifier": 0, "advantage": false,
-               "disadvantage": false, "save_avoids_condition": condition}),
+        "resolve_srd_condition_saving_throw",
+        json!({"target": who, "ability": ability, "condition": condition, "source_save_dc": 15}),
     )
 }
 
@@ -8573,21 +8571,21 @@ fn species_rolls(species: &str, call: J, faces: &[i64], results: J) {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_elf_has_advantage_against_being_charmed() {
-    species_rolls("Elf", saves("wisdom", "charmed"), &[3, 17], json!([3, 17]));
+    species_rolls("Elf", saves("bram", "wisdom", "charmed"), &[3, 17], json!([3, 17]));
 }
 
 /// Dwarven Resilience: a dwarf has Advantage on a save against being poisoned.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_dwarf_has_advantage_against_being_poisoned() {
-    species_rolls("Dwarf", saves("constitution", "poisoned"), &[3, 17], json!([3, 17]));
+    species_rolls("Dwarf", saves("bram", "constitution", "poisoned"), &[3, 17], json!([3, 17]));
 }
 
 /// Brave: a halfling has Advantage on a save against being frightened.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_halfling_has_advantage_against_being_frightened() {
-    species_rolls("Halfling", saves("wisdom", "frightened"), &[3, 17], json!([3, 17]));
+    species_rolls("Halfling", saves("bram", "wisdom", "frightened"), &[3, 17], json!([3, 17]));
 }
 
 /// Gnomish Cunning: a gnome has Advantage on every Intelligence, Wisdom and Charisma save.
@@ -8595,7 +8593,7 @@ fn a_halfling_has_advantage_against_being_frightened() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_gnome_has_advantage_on_mental_saves() {
     for ability in ["intelligence", "wisdom", "charisma"] {
-        species_rolls("Gnome", saves(ability, "none"), &[3, 17], json!([3, 17]));
+        species_rolls("Gnome", saves("bram", ability, "stunned"), &[3, 17], json!([3, 17]));
     }
 }
 
@@ -8720,14 +8718,14 @@ fn thunderwave_stops_at_a_wall() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_species_written_as_its_id_has_its_traits() {
-    species_rolls("elf", saves("wisdom", "charmed"), &[3, 17], json!([3, 17]));
+    species_rolls("elf", saves("bram", "wisdom", "charmed"), &[3, 17], json!([3, 17]));
 }
 
 /// A species the rules have no traits for gives none, and nothing fails.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_species_the_rules_do_not_know_gives_no_traits() {
-    species_rolls("Clockwork Heron", saves("wisdom", "charmed"), &[3], json!([3]));
+    species_rolls("Clockwork Heron", saves("bram", "wisdom", "charmed"), &[3], json!([3]));
     species_rolls("Clockwork Heron", skill_check("bram", "strength", "athletics"), &[1], json!([1]));
 }
 
@@ -8735,9 +8733,7 @@ fn a_species_the_rules_do_not_know_gives_no_traits() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_without_a_species_has_no_traits() {
-    let mut save = saves("wisdom", "charmed");
-    save["arguments"]["actor"] = json!("wolf-1");
-    save["arguments"]["actor_state"] = json!("wolf-1");
+    let save = saves("wolf-1", "wisdom", "charmed");
     let (character, state) = starter("fighter", "bram");
     let result = play(json!({
         "id": "no-species", "description": "A wolf saves against being charmed.", "covers": [],
@@ -8763,7 +8759,7 @@ fn an_elf_the_gm_plays_has_the_traits() {
         "id": "gm-elf", "description": "An elf the GM plays saves against being charmed.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
         "participants": [bard, fighter], "rolls": rolled(20, &[3, 17]),
-        "steps": [step("Bram, don't look at the singer!", vec![saves("wisdom", "charmed")], json!([
+        "steps": [step("Bram, don't look at the singer!", vec![saves("bram", "wisdom", "charmed")], json!([
             committed(0),
             {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details", 0],
              "equals": {"label": "D20 results", "value": [3, 17], "emphasis": false}}
