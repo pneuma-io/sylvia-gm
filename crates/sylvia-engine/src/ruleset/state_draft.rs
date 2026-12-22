@@ -29,6 +29,7 @@
 use super::authoring_shape::EVALUATED_VALUE_FIELDS;
 use super::data_ops::to_str;
 use super::expression_names::placeholders;
+use super::resources;
 use crate::exec::bridge::MAX_HP;
 use crate::expr::parser::{parse_expression, BinaryOp, Function, Literal, Node, UnaryOp};
 use std::collections::{BTreeMap, BTreeSet};
@@ -245,8 +246,9 @@ pub struct Access {
     pub holding: Holding,
     /// The field's segments, an element written [`ELEMENT`].
     pub field: Vec<String>,
-    /// For a write, the type the written value shows, when it shows one.
-    pub write: Option<Option<FieldType>>,
+    /// For a write, the types the written value shows: none when it shows none, and one for each
+    /// branch of an `if` that shows its own.
+    pub write: Option<BTreeSet<FieldType>>,
     /// The runtime path of the text that reads or writes it.
     pub path: String,
 }
@@ -404,8 +406,18 @@ fn walk_tool(name: &str, tool: &Data, out: &mut StateDraft) {
                     if let Some(Data::Str(text)) = condition.get_str("error") {
                         walk.placeholders(text, &format!("{path}.error"));
                     }
+                    if let Some(Data::Str(text)) = condition.get_str("reason") {
+                        walk.placeholders(text, &format!("{path}.reason"));
+                    }
                 }
                 _ => {}
+            }
+        }
+    }
+    for (index, spend) in resources::spends(tool).unwrap_or_default().iter().enumerate() {
+        for (path, payment) in spend.located(&format!("$.tools.{name}.{}[{index}]", resources::SPENDS)) {
+            if let Some(when) = &payment.when {
+                walk.expression(when, &format!("{path}.when"));
             }
         }
     }
@@ -553,7 +565,7 @@ impl Walk<'_> {
         holder: &str,
         reach: Reach,
         field: &[String],
-        write: Option<Option<FieldType>>,
+        write: Option<BTreeSet<FieldType>>,
         path: &str,
     ) {
         if field.is_empty() || field.iter().any(String::is_empty) {
@@ -580,7 +592,7 @@ impl Walk<'_> {
             tool: self.tool.to_owned(),
             holding,
             field: field.to_vec(),
-            write,
+            write: write.clone(),
             path: path.to_owned(),
         });
         let reach = if write.is_some() && reach == Reach::ParticipantParameter {
@@ -590,9 +602,9 @@ impl Walk<'_> {
         };
         let used = self.holder_entry(holder, reach).fields.entry(key).or_default();
         match write {
-            Some(kind) => {
+            Some(kinds) => {
                 used.writes += 1;
-                used.types.extend(kind);
+                used.types.extend(kinds);
                 used.first_write.get_or_insert_with(|| path.to_owned());
             }
             None => {
@@ -604,12 +616,12 @@ impl Walk<'_> {
 
     /// A write of `value` to the written field `field`; an object literal writes each of its
     /// fields too.
-    fn write(&mut self, field: &str, value: Option<&Data>, kind: Option<FieldType>, path: &str) {
+    fn write(&mut self, field: &str, value: Option<&Data>, kinds: BTreeSet<FieldType>, path: &str) {
         let segments = split_field(field);
         let Some(head) = segments.first() else { return };
         let Some((holder, reach)) = self.written_holder(head) else { return };
         let field: Vec<String> = segments[1..].iter().map(|segment| element_of(segment)).collect();
-        self.write_at(&holder, reach, field, value, kind, path);
+        self.write_at(&holder, reach, field, value, kinds, path);
     }
 
     fn write_at(
@@ -618,15 +630,15 @@ impl Walk<'_> {
         reach: Reach,
         field: Vec<String>,
         value: Option<&Data>,
-        kind: Option<FieldType>,
+        kinds: BTreeSet<FieldType>,
         path: &str,
     ) {
-        self.record(holder, reach, &field, Some(kind), path);
+        self.record(holder, reach, &field, Some(kinds), path);
         if let Some(Data::Dict(pairs)) = value {
             for (key, item) in pairs {
                 let mut inner = field.clone();
                 inner.push(to_str(key));
-                self.write_at(holder, reach, inner, Some(item), type_of_value(item), path);
+                self.write_at(holder, reach, inner, Some(item), types_of_value(item), path);
             }
         }
     }
@@ -700,12 +712,13 @@ impl Walk<'_> {
             "set" => {
                 if let Some(field) = text("field") {
                     let value = body.get_str("value");
-                    self.write(&field, value, value.and_then(type_of_value), &format!("{path}.field"));
+                    let kinds = value.map(types_of_value).unwrap_or_default();
+                    self.write(&field, value, kinds, &format!("{path}.field"));
                 }
             }
             "increment" | "decrement" => {
                 if let Some(field) = text("field") {
-                    self.write(&field, None, Some(FieldType::Integer), &format!("{path}.field"));
+                    self.write(&field, None, BTreeSet::from([FieldType::Integer]), &format!("{path}.field"));
                 }
                 if let Some(amount) = text("amount") {
                     self.expression(&amount, &format!("{path}.amount"));
@@ -713,7 +726,7 @@ impl Walk<'_> {
             }
             "list_push" | "list_pop" => {
                 if let Some(list) = text("list") {
-                    self.write(&list, None, Some(FieldType::List), &format!("{path}.list"));
+                    self.write(&list, None, BTreeSet::from([FieldType::List]), &format!("{path}.list"));
                 }
             }
             "create_entity" => {
@@ -737,18 +750,18 @@ impl Walk<'_> {
                     }
                     self.creating = kind;
                     for (key, value) in fields {
-                        let kind_of = type_of_value(value);
+                        let kinds = types_of_value(value);
                         if let Some(literal) = &literal {
                             self.write_at(
                                 literal,
                                 Reach::EntityId,
                                 vec![to_str(key)],
                                 Some(value),
-                                kind_of,
+                                kinds,
                                 &at,
                             );
                         } else if self.parameters.contains_key(&id) || placeholder {
-                            self.write(&format!("{id}.{}", to_str(key)), Some(value), kind_of, &at);
+                            self.write(&format!("{id}.{}", to_str(key)), Some(value), kinds, &at);
                         } else {
                             let holder = format!("created in {}", self.tool);
                             self.write_at(
@@ -756,7 +769,7 @@ impl Walk<'_> {
                                 Reach::Created,
                                 vec![to_str(key)],
                                 Some(value),
-                                kind_of,
+                                kinds,
                                 &at,
                             );
                         }
@@ -1105,6 +1118,28 @@ pub(super) fn field_paths(node: &Node, out: &mut Vec<(String, Vec<String>)>) {
     }
 }
 
+/// The types a written value shows: one, or for an `if` one for each branch that shows its own.
+pub fn types_of_value(value: &Data) -> BTreeSet<FieldType> {
+    fn branches(node: &Node, kinds: &mut BTreeSet<FieldType>) {
+        match node {
+            Node::Call(Function::If, arguments) => {
+                arguments[1..].iter().for_each(|branch| branches(branch, kinds));
+            }
+            other => kinds.extend(type_of_node(other)),
+        }
+    }
+    let mut kinds = BTreeSet::new();
+    match value {
+        Data::Str(text) if !matches!(text.as_str(), "true" | "false" | "null") => {
+            if let Ok(node) = parse_expression(text) {
+                branches(&node, &mut kinds);
+            }
+        }
+        other => kinds.extend(type_of_value(other)),
+    }
+    kinds
+}
+
 /// The type a written value shows: a literal's, or an expression's when its form decides it.
 pub fn type_of_value(value: &Data) -> Option<FieldType> {
     match value {
@@ -1170,6 +1205,14 @@ fn type_of_node(node: &Node) -> Option<FieldType> {
                 }
             }
         }
+        // One type when both branches agree; inside a larger expression only that is known.
+        Node::Call(Function::If, arguments) => {
+            match (type_of_node(&arguments[1])?, type_of_node(&arguments[2])?) {
+                (yes, no) if yes == no => Some(yes),
+                (yes, no) if numeric(yes) && numeric(no) => Some(FieldType::Number),
+                _ => None,
+            }
+        }
         Node::Call(function, _) => match function {
             Function::Len | Function::Floor | Function::Ceil | Function::Occurrences => {
                 Some(FieldType::Integer)
@@ -1186,7 +1229,7 @@ fn type_of_node(node: &Node) -> Option<FieldType> {
             | Function::Indices
             | Function::Partitions
             | Function::Completions => Some(FieldType::List),
-            Function::Abs | Function::Max | Function::Min => None,
+            Function::Abs | Function::Max | Function::Min | Function::If => None,
         },
     }
 }
@@ -1333,5 +1376,23 @@ mod tests {
         assert_eq!(kind("text(x)"), Some(FieldType::String));
         assert_eq!(kind("true"), Some(FieldType::Boolean));
         assert_eq!(type_of_value(&Data::Int(3)), Some(FieldType::Integer));
+        assert_eq!(kind("if(x, 1, 2) + 1"), Some(FieldType::Integer));
+        assert_eq!(kind("if(x, 1, 'a')"), None);
+    }
+
+    #[test]
+    fn an_if_shows_the_type_of_each_branch() {
+        let kinds = |text: &str| types_of_value(&Data::Str(text.into()));
+        assert_eq!(kinds("if(x, 1, 2)"), BTreeSet::from([FieldType::Integer]));
+        assert_eq!(kinds("if(x, 1, if(y, 'a', z))"), BTreeSet::from([FieldType::Integer, FieldType::String]));
+        assert_eq!(kinds("x.y"), BTreeSet::new());
+        // Two types in one write are the disagreement two writes of them are.
+        let draft = drafted(
+            "tools:\n  t:\n    parameters: [{name: who, type: string, resolve: entity, kind: who}]\n    \
+             effects:\n    - set: {field: who.glow, value: \"if(who.lit == true, 1, who.word + 'a')\"}\n",
+        );
+        let who = &draft.holders["who"];
+        assert!(["lit", "word"].iter().all(|field| who.fields[*field].reads == 1), "{who:?}");
+        assert_eq!(who.fields["glow"].types.len(), 2);
     }
 }

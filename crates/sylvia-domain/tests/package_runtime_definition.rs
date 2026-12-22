@@ -86,3 +86,30 @@ fn a_runtime_may_declare_resources_and_what_its_tools_spend() {
         .truncate(1)));
     assert!(refused(|runtime| runtime["tools"]["polish"]["spends"] = json!([])));
 }
+
+#[test]
+fn a_runtime_may_say_when_a_payment_applies_and_list_its_refills() {
+    let runtime = |refill: serde_json::Value, when: serde_json::Value| {
+        json!({
+            "sylvia_gm_runtime": {"format": 1, "state_namespace": "test.ns"},
+            "tools": {"polish": {
+                "parameters": [{"name": "item", "type": "entity_id", "kind": "token"}],
+                "spends": [{"resource": "cloth", "amount": 1, "holder": "item", "when": when}]
+            }},
+            "resources": {
+                "cloth": {"label": "Cloth", "kind": "token", "field": "cloth", "refill": refill}
+            }
+        })
+    };
+    let admits =
+        |refill, when| validate_content_shape("package_runtime", &runtime(refill, when), None).is_ok();
+    let wax = json!({"from": "wax", "spend": 1, "gives": 3});
+    let rags = json!({"from": "rags", "spend": 2, "gives": "actor_state.hands"});
+    assert!(admits(wax.clone(), json!("item.dull == true")));
+    assert!(admits(json!([wax, rags]), json!("item.dull == true")));
+    // One source is written on its own, and a condition is text.
+    assert!(!admits(json!([wax]), json!("item.dull == true")));
+    assert!(!admits(json!([wax, {"from": "rags"}]), json!("item.dull == true")));
+    assert!(!admits(wax.clone(), json!("")));
+    assert!(!admits(wax, json!(true)));
+}

@@ -239,6 +239,62 @@ fn a_precondition_of_a_tool_a_control_runs_without_a_reason_is_found() {
     assert_eq!(finding.path.as_deref(), Some("$.tools.raise_flag.pre_conditions[0]"));
 }
 
+/// The flag ruleset with a mate to hand the flag to, whom no control binds to the character, and
+/// this reason.
+fn reason_after(reason: &'static str) -> impl FnOnce(&str) -> String {
+    move |text: &str| {
+        let text = replaced("reason: Choose a flag to raise.", reason)(text);
+        let mate =
+            "    - name: mate\n      type: entity_id\n      source: choice\n      resolve: entity\n      \
+                    required: false\n    - name: flag\n";
+        replaced("    - name: flag\n", mate)(&text)
+    }
+}
+
+#[test]
+fn a_reason_may_name_a_plain_input_and_the_acting_character() {
+    let found =
+        findings_after(reason_after("reason: '{sailor.name} has no {flag}, only {definitions.flag}.'"));
+    assert!(found.iter().all(|finding| finding.code != "precondition_reason_reads"), "{found:#?}");
+}
+
+#[test]
+fn a_reason_naming_what_the_player_may_not_know_is_found() {
+    for (reason, named) in [
+        ("reason: '{mate.name} is out of sight.'", "{mate.name}"),
+        ("reason: 'The ship is at {state.position}.'", "{state.position}"),
+        ("reason: 'It is round {combat.round}.'", "{combat.round}"),
+        ("reason: '{_sailor_id} has no flag.'", "{_sailor_id}"),
+        ("reason: '{sailor} has no flag.'", "{sailor}"),
+    ] {
+        let finding = only(&findings_after(reason_after(reason)), "precondition_reason_reads");
+        assert_eq!(finding.path.as_deref(), Some("$.tools.raise_flag.pre_conditions[0].reason"));
+        assert!(finding.message.contains(named), "{finding:?}");
+    }
+}
+
+#[test]
+fn a_source_may_choose_with_if_wherever_it_writes_an_expression() {
+    let found = findings_after(|text: &str| {
+        let text = replaced("condition: flag != ''", "condition: if(flag == '', false, height > 0)")(text);
+        let text = replaced(
+            "actor_state.rank >= 1",
+            "if(actor_state.captain == true, true, actor_state.rank >= 1)",
+        )(&text);
+        let text = replaced(
+            "from: state.flags",
+            "from: if(state.storm == true, state.storm_flags, state.flags)",
+        )(&text);
+        replaced("max: actor_state.rank", "max: if(actor_state.rank > 3, 3, actor_state.rank)")(&text)
+    });
+    assert_eq!(found, Vec::new());
+    // Each argument's names are read, and any other number of arguments doesn't parse.
+    let found = findings_after(replaced("actor_state.rank >= 1", "if(true, true, crew.rank >= 1)"));
+    assert!(only(&found, "control_granted_when_invalid").message.contains("'crew'"));
+    let found = findings_after(replaced("actor_state.rank >= 1", "if(actor_state.captain, true)"));
+    assert!(only(&found, "control_granted_when_invalid").message.contains("doesn't parse"));
+}
+
 /// Two kinds of player character, parrots and sailors (in schema order), each naming the state kind its entity is.
 const TWO_CREWS: &str = "participant_artifacts:
 - kind: parrot

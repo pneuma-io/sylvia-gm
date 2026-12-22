@@ -31,6 +31,9 @@ state_kinds:
       max_stamina: {type: integer}
       shots: {type: integer}
       nerve: {type: integer}
+      line: {type: integer}
+      hands: {type: integer}
+      windless: {type: boolean}
 resources:
   stamina:
     label: Stamina
@@ -41,12 +44,19 @@ resources:
     label: Loaded shot
     kind: sailor
     field: shots
-    refresh: {at: turn_start, to: 1}
+    refresh: {at: turn_start, to: 'if(actor_state.windless == true, 0, 1)'}
     refill: {from: stamina, spend: 1, gives: 1}
   nerve:
     label: Nerve
     kind: sailor
     field: nerve
+  line:
+    label: Line
+    kind: sailor
+    field: line
+    refill:
+      - {from: nerve, spend: 1, gives: 1}
+      - {from: stamina, spend: 1, gives: 'if(actor_state.hands == null, 2, actor_state.hands + 1)'}
 action_guarantees:
   format: 1
   boundaries:
@@ -111,6 +121,24 @@ tools:
       - {resource: nerve, amount: effort, holder: sailor}
     effects:
       - set: {field: state.heaved, value: true}
+  haul:
+    parameters:
+      - {name: sailor, type: string, resolve: entity, kind: sailor}
+    spends:
+      - {resource: line, amount: 1, holder: sailor}
+    effects:
+      - set: {field: state.hauled, value: true}
+  climb:
+    parameters:
+      - {name: sailor, type: string, resolve: entity, kind: sailor}
+      - {name: grip, type: string}
+    spends:
+      - {resource: stamina, amount: 2, holder: sailor, when: grip == 'both'}
+      - one_of:
+          - {resource: nerve, amount: 1, holder: sailor, when: grip == 'bare' and sailor.max_stamina < 9}
+          - {resource: shots, amount: 1, holder: sailor, when: grip == 'hooked'}
+    effects:
+      - set: {field: state.climbed, value: true}
   begin_turn:
     parameters:
       - {name: sailor, type: string, resolve: entity, kind: sailor}
@@ -141,6 +169,10 @@ fn mechanic(name: &str) -> PackageMechanic {
     if name == "aim_shot" {
         properties.insert("mark".into(), json!({"type": "string", "x-sylvia-gm-reference": "entity"}));
         required.push("mark");
+    }
+    if name == "climb" {
+        properties.insert("grip".into(), json!({"type": "string"}));
+        required.push("grip");
     }
     if name == "heave" {
         properties.insert("effort".into(), json!({"type": "integer"}));
@@ -290,6 +322,50 @@ fn a_refill_converts_stamina_when_no_shot_is_loaded() {
 }
 
 #[test]
+fn a_listed_refill_converts_the_first_source_that_can_pay() {
+    let left = |sailor: Json| {
+        let ann_after =
+            Watch::new(json!({ "ann": sailor })).running().after("haul", ann()).entities["ann"].clone();
+        (ann_after["line"].clone(), ann_after["nerve"].clone(), ann_after["stamina"].clone())
+    };
+    assert_eq!(left(json!({"line": 0, "nerve": 1, "stamina": 1})), (json!(0), json!(0), json!(1)));
+    assert_eq!(left(json!({"line": 0, "nerve": 0, "stamina": 1})), (json!(1), json!(0), json!(0)));
+    // A count may choose: the branch for a sailor whose hands were never written isn't read here.
+    assert_eq!(
+        left(json!({"line": 0, "nerve": 0, "stamina": 1, "hands": 3})),
+        (json!(3), json!(0), json!(0))
+    );
+    let empty = Watch::new(json!({"ann": {"line": 0, "nerve": 0, "stamina": 0}})).running();
+    assert!(empty.refusal("haul", ann()).contains("Not enough Line left"));
+}
+
+fn climb(grip: &str) -> Json {
+    json!({"sailor": "ann", "grip": grip})
+}
+
+#[test]
+fn a_payment_is_charged_only_when_its_condition_holds() {
+    let sailor = json!({"stamina": 3, "max_stamina": 3, "nerve": 1, "shots": 1});
+    let watch = Watch::new(json!({ "ann": sailor })).running();
+    let left = |grip: &str| {
+        let after = watch.after("climb", climb(grip)).entities["ann"].clone();
+        (after["stamina"].clone(), after["nerve"].clone(), after["shots"].clone())
+    };
+    assert_eq!(left("both"), (json!(1), json!(1), json!(1)));
+    assert_eq!(left("bare"), (json!(3), json!(0), json!(1)));
+    assert_eq!(left("hooked"), (json!(3), json!(1), json!(0)));
+    // No entry applies, inside one_of or out of it: the climb costs nothing.
+    assert_eq!(left("ladder"), (json!(3), json!(1), json!(1)));
+}
+
+#[test]
+fn an_alternative_that_applies_and_cannot_be_paid_is_unpaid_whatever_else_is_held() {
+    let sailor = json!({"stamina": 3, "max_stamina": 3, "nerve": 0, "shots": 1});
+    let watch = Watch::new(json!({ "ann": sailor })).running();
+    assert!(watch.refusal("climb", climb("bare")).contains("Not enough Nerve left"));
+}
+
+#[test]
 fn a_tool_refused_after_paying_spends_nothing_even_through_a_refill() {
     for sailor in [json!({"shots": 1, "stamina": 2}), json!({"shots": 0, "stamina": 2})] {
         let watch = Watch::new(json!({ "ann": sailor })).running();
@@ -342,6 +418,15 @@ fn a_turn_start_refreshes_its_holder_and_starts_the_turns() {
     assert_eq!(after.combat["turns_running"], true);
     // The effects see the refreshed counts.
     assert_eq!(after.state["turn_of"], 4);
+}
+
+#[test]
+fn a_refresh_may_choose_its_count_by_the_holder() {
+    for (windless, shots) in [(true, 0), (false, 1)] {
+        let sailor = json!({"shots": 5, "stamina": 1, "max_stamina": 1, "windless": windless});
+        let after = Watch::new(json!({ "ann": sailor })).after("begin_turn", ann());
+        assert_eq!(after.entities["ann"]["shots"], shots);
+    }
 }
 
 #[test]
@@ -459,4 +544,26 @@ fn a_payment_whose_amount_is_still_to_pick_is_left_to_the_pick() {
     assert_eq!(option.cost, vec![Cost { alternatives: vec![price("stamina", "Stamina", 1)] }]);
     let picked = watch.decide("heave", json!({"sailor": "ann", "effort": 2}), &[]);
     assert_eq!(picked.reason.as_deref(), Some("Not enough Nerve left"));
+    // An amount that works out to none is no part of the cost.
+    let idle = watch.decide("heave", json!({"sailor": "ann", "effort": 0}), &[]);
+    assert_eq!((idle.reason, idle.cost), (None, option.cost));
+}
+
+#[test]
+fn each_pick_of_an_option_shows_the_cost_that_applies_to_it() {
+    let watch =
+        Watch::new(json!({"ann": {"stamina": 0, "max_stamina": 3, "nerve": 1, "shots": 0}})).running();
+    // Which cost applies turns on the grip, so nothing is stated or refused before the pick.
+    let option = watch.decide("climb", ann(), &["grip"]);
+    assert_eq!((option.reason, option.cost), (None, Vec::new()));
+    let both = watch.decide("climb", climb("both"), &[]);
+    assert_eq!(both.reason.as_deref(), Some("Not enough Stamina left"));
+    assert_eq!(both.cost, vec![Cost { alternatives: vec![price("stamina", "Stamina", 2)] }]);
+    let bare = watch.decide("climb", climb("bare"), &[]);
+    assert_eq!(
+        (bare.reason, bare.cost),
+        (None, vec![Cost { alternatives: vec![price("nerve", "Nerve", 1)] }])
+    );
+    let ladder = watch.decide("climb", climb("ladder"), &[]);
+    assert_eq!((ladder.reason, ladder.cost), (None, Vec::new()));
 }
