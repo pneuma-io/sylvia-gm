@@ -43575,7 +43575,6 @@ state_kinds:
       initial_advancement_queue: {}
       initial_advancement_target: {}
       initiative_modifier: {type: [integer, 'null']}
-      intrinsic_magic_weapon_ids: {}
       inventory:
         type: array
         items: {}
@@ -108328,9 +108327,6 @@ tools:
         condition: _modifier_target_profile.profile == 'shillelagh'
       - condition: _modifier_target_profile.profile == 'magic_weapon'
         on_true:
-        - require:
-            condition: target_state.intrinsic_magic_weapon_ids == null or _modifier_weapon not in target_state.intrinsic_magic_weapon_ids
-            error: Magic Weapon requires a nonmagical weapon.
         - set:
             field: _magic_weapon_existing_records
             value: []
