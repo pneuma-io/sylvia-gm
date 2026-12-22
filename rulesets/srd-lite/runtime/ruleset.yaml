@@ -39785,9 +39785,7 @@ state_kinds:
             active: {type: boolean}
             body: {}
             caster: {}
-            caster_turn: {}
             death_tick: {}
-            other_language: {}
             sequence: {}
             spell: {type: string}
             status: {type: string}
@@ -59845,6 +59843,8 @@ tools:
           self_restoration: none
           witness_state_ids: '{witness_state_ids}'
           known_spell_effect: '{known_spell_effect}'
+        export_context:
+          _finger_risen_names: _finger_risen_names
       - log:
           message: Group combat ended because no living creature remains in the Initiative order.
     - set:
@@ -59880,6 +59880,10 @@ tools:
         - label: Conditions after
           value:
             path: context.completed_actor.conditions
+        - label: Rises as a Zombie
+          value:
+            path: context._finger_risen_names
+          optional: true
         details_label: Saving throws
         details:
           path: context._timed_condition_save_details
@@ -59976,6 +59980,8 @@ tools:
           self_restoration: none
           witness_state_ids: '{witness_state_ids}'
           known_spell_effect: '{known_spell_effect}'
+        export_context:
+          _finger_risen_names: _finger_risen_names
       - log:
           message: Combat encounter ended before a defeated creature could receive a turn.
     - set:
@@ -60006,6 +60012,10 @@ tools:
         - label: Conditions after
           value:
             path: context.completed_actor.conditions
+        - label: Rises as a Zombie
+          value:
+            path: context._finger_risen_names
+          optional: true
         details_label: Saving throws
         details:
           path: context._timed_condition_save_details
@@ -60236,6 +60246,39 @@ tools:
     - set:
         field: combat.monk_focus_action_available
         value: false
+    - set:
+        field: _finger_risen_names
+        value: null
+    - condition: lasting_state.finger_death_rise_ids != null
+      on_true:
+      - set:
+          field: _finger_ended_names
+          value: []
+      - set:
+          field: _finger_ended_ids
+          value: lasting_state.finger_death_rise_ids
+      - for_each:
+          collection: _finger_ended_ids
+          as: _finger_ended_id
+          do:
+          - condition: lasting_state.finger_death_rise_records[_finger_ended_id].active == true
+            on_true:
+            - call: start_srd_finger_death_rises
+              params:
+                caster_state: '{lasting_state.finger_death_rise_records[_finger_ended_id].caster}'
+              export_context:
+                _finger_risen_names: _finger_risen_names
+            - set:
+                field: _finger_ended_names
+                value: _finger_ended_names + _finger_risen_names
+              condition: _finger_risen_names != null
+      - set:
+          field: _finger_risen_names
+          value: null
+      - set:
+          field: _finger_risen_names
+          value: _finger_ended_names
+        condition: len(_finger_ended_names) > 0
     - call: refresh_srd_lite_pending_area_preview
       params: {}
     metadata:
@@ -60252,6 +60295,10 @@ tools:
             labels:
               fighting_stopped: Fighting stopped
               one_side_defeated: One side defeated
+        - label: Rises as a Zombie
+          value:
+            path: context._finger_risen_names
+          optional: true
         details:
         - label: Self-Restoration removed
           value:
@@ -60449,6 +60496,10 @@ tools:
             path: context._aura_life_healed
           optional: true
           omit_zero: true
+        - label: Rises as a Zombie
+          value:
+            path: context._finger_risen_names
+          optional: true
         - label: Life Bond · steed HP restored
           value:
             path: context._life_bond_restored
@@ -74736,7 +74787,8 @@ tools:
     pre_conditions:
     - condition: combat.encounter_active == true and combat.current_actor == _caster_state_id
       error: A creature can enter the active Initiative order only on its caster's turn.
-    - condition: summon_state.summon_caster_state_id == _caster_state_id
+    - condition: summon_state.summon_caster_state_id == _caster_state_id or summon_state.created_caster_state_id
+        == _caster_state_id
       error: The Initiative creature must belong to this summoner.
     effects:
     - set:
@@ -97290,7 +97342,23 @@ tools:
           caster_state: '{_caster_state_id}'
           corpse_state: '{_target_id}'
         condition: spell == 'finger_of_death' and _card_damage > 0 and target.is_alive == false and target.death_creature_type
-          == 'humanoid'
+          == 'humanoid' and target.current_body_source_id == null and target.form_statistics_replaced !=
+          true
+      - condition: spell == 'finger_of_death' and combat.encounter_active != true and lasting_state.finger_death_rise_ids
+          != null
+        on_true:
+        - call: start_srd_finger_death_rises
+          params:
+            caster_state: '{_caster_state_id}'
+          export_context:
+            _finger_risen_names: _finger_risen_names
+        - condition: _finger_risen_names != null
+          on_true:
+          - list_push:
+              list: _spell_summary_rows
+              value:
+                label: '''Rises as a Zombie'''
+                value: target.name
       on_false:
       - call: initialize_srd_lite_constants_a33da6a36941
         export_context: '*'
@@ -289460,15 +289528,6 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
   record_srd_finger_death_rise:
     effects:
-    - require:
-        condition: corpse_state.is_alive == false and corpse_state.death_tick != null and corpse_state.death_tick
-          == lasting_state.lasting_tick and corpse_state.death_creature_type == 'humanoid' and corpse_state.death_was_undead
-          != true
-        error: Record this spell's actual Humanoid death.
-    - require:
-        condition: corpse_state.current_body_source_id == null and corpse_state.form_statistics_replaced
-          != true
-        error: Transferred, occupied and replaced death bodies remain unsupported.
     - condition: lasting_state.finger_death_rise_ids == null
       on_true:
       - set:
@@ -289480,9 +289539,6 @@ tools:
       - set:
           field: lasting_state.finger_death_rise_sequence
           value: 0
-    - require:
-        condition: len(lasting_state.finger_death_rise_ids) < 128
-        error: Resolve retained body consequences first.
     - set:
         field: lasting_state.finger_death_rise_sequence
         value: lasting_state.finger_death_rise_sequence + 1
@@ -289507,13 +289563,6 @@ tools:
         field: corpse_state.finger_death_rise_id
         value: _finger_rise_id
     - set:
-        field: _finger_caster_turn
-        value: 0
-    - set:
-        field: _finger_caster_turn
-        value: caster_state.turns_started
-      condition: caster_state.turns_started != null
-    - set:
         field: lasting_state.finger_death_rise_records.{_finger_rise_id}
         value:
           active: true
@@ -289521,8 +289570,6 @@ tools:
           caster: _caster_state_id
           body: _corpse_state_id
           death_tick: corpse_state.death_tick
-          caster_turn: _finger_caster_turn + 1
-          other_language: null
           sequence: lasting_state.finger_death_rise_sequence
           zombie: null
           spell: '''finger_of_death'''
@@ -289557,23 +289604,7 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
   prepare_srd_finger_death_zombie:
-    pre_conditions:
-    - condition: len(other_language) >= 1 and len(other_language) <= 80
-      error: Admit the other understood language in 1 to 80 characters.
     effects:
-    - require:
-        condition: corpse_state.is_alive == false and corpse_state.death_tick != null
-        error: Animate only a recorded actual death, never pocket absence.
-    - require:
-        condition: corpse_state.body_available == true and corpse_state.body_animated_actor_id == null
-        error: The actual corpse is unavailable or already belongs to an animated body.
-    - require:
-        condition: corpse_state.death_creature_type == 'humanoid' and corpse_state.death_was_undead !=
-          true and (corpse_state.size_rank == 1 or corpse_state.size_rank == 2)
-        error: Only Small or Medium original Humanoid bodies are supported for this rise.
-    - require:
-        condition: other_language != 'common'
-        error: Admit the printed other understood language.
     - call: initialize_srd_lite_constants_208e463af07f
       export_context: '*'
     - set:
@@ -289825,7 +289856,6 @@ tools:
         actor_state: '{creature_id}'
         corpse_state: '{_corpse_state_id}'
         caster_state: '{_source_caster_id}'
-        other_language: '{other_language}'
         rise_id: '{rise_id}'
     narrative:
       on_success: The creature is prepared. Use its stable ID for the intended encounter.
@@ -289837,7 +289867,6 @@ tools:
     - param_creature_id_7fc4fd8b232f1a22
     - param_corpse_state_6bcdfaad9076a62a
     - param_source_caster_c73639ea0e43987b
-    - param_other_language_0794d4f1dab58d43
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_rise_id_c137e0f829a95526
   finish_srd_finger_death_zombie:
@@ -289920,11 +289949,27 @@ tools:
     - set:
         field: actor_state.languages
         value: []
+    - call: read_srd_languages
+      params:
+        target_state: '{_corpse_state_id}'
+      export_context:
+        _known_languages: _known_languages
     - set:
-        field: actor_state.created_understood_languages
+        field: _zombie_understood_languages
         value:
         - '''common'''
-        - other_language
+    - for_each:
+        collection: _known_languages
+        as: _known_language
+        do:
+        - list_push:
+            list: _zombie_understood_languages
+            value: _known_language
+          condition: _known_language not in _zombie_understood_languages and len(_zombie_understood_languages)
+            < 2
+    - set:
+        field: actor_state.created_understood_languages
+        value: _zombie_understood_languages
     - set:
         field: actor_state.resources.hit_die
         value: 2
@@ -289994,162 +290039,109 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_corpse_state_6bcdfaad9076a62a
     - param_caster_state_5310b8b23a525eea
-    - param_other_language_0794d4f1dab58d43
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_rise_id_c137e0f829a95526
   create_srd_finger_death_zombie_scene:
+    description: Put the zombie where its corpse lies on the map, or in the nearest free space. A fight
+      without a map, and a corpse that isn't on the map, need no place.
     effects:
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_corpse_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
     - set:
-        field: _native_rise_origin
-        value: _info_position
+        field: _finger_zombie_present
+        value: lasting_state.spatial_scene == null
     - set:
-        field: _native_rise_scene
-        value: _info_scene_entity
-    - require:
-        condition: _native_rise_scene.metadata.participant_ref == _corpse_state_id and _native_rise_scene.footprint.kind
-          == 'box' and _native_rise_scene.metadata.creature_type == 'humanoid' and _native_rise_scene.metadata.plane
-          != null and _native_rise_scene.height > 0
-        error: Use this original corpse actual box body, plane and admitted appearance height.
-    - require:
-        condition: (corpse_state.inventory == null or len(corpse_state.inventory) == 0) and corpse_state.form_statistics_replaced != true
-          and corpse_state.current_body_source_id == null
-        error: Changed physical bodies and carried/worn corpse gear remain unsupported.
-    - set:
-        field: _native_created_actor_position
-        value: _native_rise_origin
-    - set:
-        field: _native_created_actor_height
-        value: _native_rise_scene.height
-    - set:
-        field: _native_created_actor_lighting
-        value: _native_rise_scene.metadata.lighting
-    - set:
-        field: _created_actor_plane
-        value: _native_rise_scene.metadata.plane
-    - set:
-        field: _native_half_extent
-        value: 2.5
-    - set:
-        field: _native_creature_type
-        value: '''undead'''
-    - set:
-        field: _native_spell
-        value: '''finger_of_death'''
-    - call: update_srd_spell_force_scene
-      params:
-        force_id: '{_native_rise_scene.id}'
-        position: '{_native_rise_origin}'
-        active: false
-    - require:
-        condition: _native_created_actor_position[0] - _native_half_extent >= lasting_state.spatial_scene.map.bounds.min[0]
-          and _native_created_actor_position[0] + _native_half_extent <= lasting_state.spatial_scene.map.bounds.max[0]
-        error: The full printed footprint requires an unoccupied space within the map.
-    - require:
-        condition: _native_created_actor_position[1] - _native_half_extent >= lasting_state.spatial_scene.map.bounds.min[1]
-          and _native_created_actor_position[1] + _native_half_extent <= lasting_state.spatial_scene.map.bounds.max[1]
-        error: The full printed footprint requires an unoccupied space within the map.
-    - require:
-        condition: _native_created_actor_position[2] >= lasting_state.spatial_scene.map.bounds.min[2]
-          and _native_created_actor_position[2] + _native_created_actor_height <= lasting_state.spatial_scene.map.bounds.max[2]
-        error: The full printed footprint requires an unoccupied space within the map.
-    - set:
-        field: _created_actor_prior_scene
-        value: lasting_state.spatial_scene.entities
-    - for_each:
-        collection: _created_actor_prior_scene
-        as: _created_actor_existing
-        do:
-        - require:
-            condition: _created_actor_existing.id != summon_id
-            error: The created actor needs a unique scene ID.
-    - set:
-        field: _created_actor_scene
-        value:
-          id: summon_id
-          map_id: lasting_state.spatial_scene.map.id
-          position: _native_created_actor_position
-          footprint:
-            kind: '''box'''
-            half_extents:
-            - _native_half_extent
-            - _native_half_extent
-          height: _native_created_actor_height
-          facing:
-          - 1
-          - 0
+        field: _finger_corpse_body
+        value: null
+    - condition: lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _created_actor_prior_scene
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _created_actor_prior_scene
+          as: _finger_scene_body
+          do:
+          - set:
+              field: _finger_corpse_body
+              value: _finger_scene_body
+            condition: _finger_corpse_body == null and _finger_scene_body.active == true and (_finger_scene_body.id
+              == _corpse_state_id or _finger_scene_body.metadata.participant_ref == _corpse_state_id)
+    - condition: _finger_corpse_body != null
+      on_true:
+      - set:
+          field: _created_actor_plane
+          value: '''material'''
+      - set:
+          field: _created_actor_plane
+          value: _finger_corpse_body.metadata.plane
+        condition: _finger_corpse_body.metadata.plane != null
+      - call: update_srd_spell_force_scene
+        params:
+          force_id: '{_finger_corpse_body.id}'
+          position: '{_finger_corpse_body.position}'
+          active: false
+      - set:
+          field: _created_actor_prior_scene
+          value: lasting_state.spatial_scene.entities
+      - list_push:
+          list: _created_actor_prior_scene
+          value:
+            id: summon_id
+            map_id: lasting_state.spatial_scene.map.id
+            position: _finger_corpse_body.position
+            footprint:
+              kind: '''box'''
+              half_extents:
+              - 2.5
+              - 2.5
+            height: _finger_corpse_body.height
+            facing:
+            - 1
+            - 0
+            active: true
+            movement: '''blocking'''
+            visibility: '''opaque'''
+            metadata:
+              source_ref: '''finger_of_death'''
+              source_caster: null
+              participant_ref: summon_id
+              creature_type: '''undead'''
+              plane: _created_actor_plane
+              lighting: _finger_corpse_body.metadata.lighting
+              native_controller: _controller_state_id
+      - set:
+          field: lasting_state.spatial_scene.entities
+          value: _created_actor_prior_scene
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: snapshot
+        store_as: _info_snapshot
+      - set:
+          field: _created_actor_missing_plane_matches
+          value: _created_actor_plane == 'material'
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: placement
+          snapshot: '{_info_snapshot}'
+          query:
+            map_id: '{lasting_state.spatial_scene.map.id}'
+            moving_entity_id: '{summon_id}'
+            origin: '{_finger_corpse_body.position}'
+            exclude_entity_ids: []
+            metadata_filter:
+              key: plane
+              value: '{_created_actor_plane}'
+              missing_matches: '{_created_actor_missing_plane_matches}'
+            max_candidates: 10000
+        store_as: _created_actor_placement
+      - call: update_srd_spell_force_scene
+        params:
+          force_id: '{summon_id}'
+          position: '{_created_actor_placement.position}'
           active: true
-          movement: '''blocking'''
-          visibility: '''opaque'''
-          metadata:
-            source_ref: _native_spell
-            source_caster: null
-            participant_ref: summon_id
-            creature_type: _native_creature_type
-            plane: _created_actor_plane
-            lighting: _native_created_actor_lighting
-            native_controller: _controller_state_id
-    - list_push:
-        list: _created_actor_prior_scene
-        value: _created_actor_scene
-    - set:
-        field: lasting_state.spatial_scene.entities
-        value: _created_actor_prior_scene
-    - set:
-        field: lasting_state.spatial_scene.map.revision
-        value: lasting_state.spatial_scene.map.revision + 1
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
-    - set:
-        field: _created_actor_missing_plane_matches
-        value: _created_actor_plane == 'material'
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: placement
-        snapshot: '{_info_snapshot}'
-        query:
-          map_id: '{lasting_state.spatial_scene.map.id}'
-          moving_entity_id: '{summon_id}'
-          origin: '{_native_created_actor_position}'
-          exclude_entity_ids: []
-          metadata_filter:
-            key: plane
-            value: '{_created_actor_plane}'
-            missing_matches: '{_created_actor_missing_plane_matches}'
-          max_candidates: 10000
-      store_as: _created_actor_placement
-    - require:
-        condition: _created_actor_placement.supported == true
-        error: Exact created-actor placement is unsupported for curved solids or this candidate bound.
-    - require:
-        condition: _created_actor_placement.found == true and _created_actor_placement.distance == 0
-        error: The full printed footprint requires an unoccupied space within the map.
-    - call: qualify_srd_created_actor_unoccupied
-      params:
-        summon_id: '{summon_id}'
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
+        condition: _created_actor_placement.found == true
+      - set:
+          field: _finger_zombie_present
+          value: true
     metadata:
       category: internal
       visible_to_player: false
@@ -290158,86 +290150,22 @@ tools:
     - param_controller_state_a7bf7f0e02c169fc
     - param_summon_id_0971bc590d5a222a
     - param_lasting_state_7bff8d20c3cf7d0f
-  register_srd_finger_death_zombie_initiative:
-    effects:
-    - require:
-        condition: combat.group_order == true and combat.encounter_active == true and combat.current_actor
-          == _caster_state_id and combat.active_actor == _caster_state_id and combat.turn_active == true
-        error: An active complete group caster-start turn is required.
-    - set:
-        field: _finger_order
-        value: combat.order
-    - require:
-        condition: len(_finger_order) < 16
-        error: This ordinary entrant uses the existing 16-creature group bound.
-    - for_each:
-        collection: _finger_order
-        as: _finger_entry
-        do:
-        - require:
-            condition: _finger_entry.entity_id != _zombie_state_id and _finger_entry.initiative_result
-              != null
-            error: Retain a complete order without duplicate entrant.
-    - call: roll_srd_actor_group_initiative
-      params:
-        actor_state: '{_zombie_state_id}'
-      export_context:
-        _actor_initiative_entry: _actor_initiative_entry
-    - list_push:
-        list: _finger_order
-        value: _actor_initiative_entry
-    - sort:
-        collection: _finger_order
-        by: initiative_result
-        direction: desc
-    - set:
-        field: _finger_index
-        value: 0
-    - set:
-        field: _finger_caster_found
-        value: false
-    - for_each:
-        collection: _finger_order
-        as: _finger_entry
-        do:
-        - condition: _finger_entry.entity_id == _caster_state_id
-          on_true:
-          - set:
-              field: combat.turn_index
-              value: _finger_index
-          - set:
-              field: _finger_caster_found
-              value: true
-        - set:
-            field: _finger_index
-            value: _finger_index + 1
-    - require:
-        condition: _finger_caster_found == true
-        error: Retain the actual current caster in this order.
-    - set:
-        field: combat.order
-        value: _finger_order
-    - set:
-        field: combat.lasting_epoch_round
-        value: combat.round
-    - set:
-        field: combat.lasting_epoch_tick
-        value: lasting_state.lasting_tick - 2 * combat.turn_index * (len(combat.order) ** -1)
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_zombie_state_2de9b19ce1b602a1
-    - param_lasting_state_7bff8d20c3cf7d0f
   start_srd_finger_death_rises:
+    description: Every Humanoid this caster killed with Finger of Death rises as a Zombie, if its body
+      is still there to rise.
     effects:
+    - set:
+        field: _finger_risen_names
+        value: null
+    - set:
+        field: _finger_names
+        value: []
     - set:
         field: _finger_pending
         value: lasting_state.finger_death_rise_ids
     - set:
-        field: _finger_has_pending
-        value: false
+        field: _finger_still_pending
+        value: []
     - for_each:
         collection: _finger_pending
         as: _finger_rise_id
@@ -290247,22 +290175,31 @@ tools:
             value: lasting_state.finger_death_rise_records[_finger_rise_id]
         - condition: _finger_rise.active == true and _finger_rise.caster == _caster_state_id
           on_true:
-          - require:
-              condition: caster_state.turns_started == _finger_rise.caster_turn
-              error: Resolve the actual next caster turn; overdue turn chronology remains unsupported.
           - call: settle_srd_finger_death_rise
             params:
               caster_state: '{_caster_state_id}'
               corpse_state: '{_finger_rise.body}'
               rise_id: '{_finger_rise_id}'
-        - set:
-            field: _finger_has_pending
-            value: true
-          condition: lasting_state.finger_death_rise_records[_finger_rise_id].active == true and _finger_rise.caster
-            == _caster_state_id
+            export_context:
+              _finger_risen_name: _finger_risen_name
+          - list_push:
+              list: _finger_names
+              value: _finger_risen_name
+            condition: _finger_risen_name != null
+        - list_push:
+            list: _finger_still_pending
+            value: _finger_rise_id
+          condition: _finger_rise.active == true and _finger_rise.caster != _caster_state_id
+    - set:
+        field: lasting_state.finger_death_rise_ids
+        value: _finger_still_pending
     - set:
         field: caster_state.has_finger_death_rises
-        value: _finger_has_pending
+        value: false
+    - set:
+        field: _finger_risen_names
+        value: _finger_names
+      condition: len(_finger_names) > 0
     metadata:
       category: internal
       visible_to_player: false
@@ -290272,29 +290209,22 @@ tools:
   settle_srd_finger_death_rise:
     effects:
     - set:
+        field: _finger_risen_name
+        value: null
+    - set:
         field: _finger_rise
         value: lasting_state.finger_death_rise_records[rise_id]
-    - require:
-        condition: _finger_rise.active == true and _finger_rise.caster == _caster_state_id and _finger_rise.body
-          == _corpse_state_id
-        error: Retain the exact pending caster/body witness.
-    - condition: corpse_state.is_alive == true or corpse_state.death_tick != _finger_rise.death_tick
+    - condition: corpse_state.is_alive == true or corpse_state.death_tick != _finger_rise.death_tick or
+        corpse_state.body_available != true or corpse_state.body_animated_actor_id != null or caster_state.is_alive
+        != true
       on_true:
       - set:
           field: lasting_state.finger_death_rise_records.{rise_id}.active
           value: false
       - set:
           field: lasting_state.finger_death_rise_records.{rise_id}.status
-          value: '''cancelled_original_body'''
-    - condition: lasting_state.finger_death_rise_records[rise_id].active == true
-      on_true:
-      - require:
-          condition: _finger_rise.other_language != null
-          error: Admit the printed other Zombie language first.
-      - require:
-          condition: corpse_state.body_available == true and corpse_state.body_animated_actor_id == null
-          error: Resolve the real original body; destruction or prior consumption cannot create a second
-            body.
+          value: '''did_not_rise'''
+      on_false:
       - call: record_srd_result_text
         params:
           text: finger_zombie_{_finger_rise.sequence}
@@ -290308,17 +290238,23 @@ tools:
           corpse_state: '{_corpse_state_id}'
           controller_state: '{_caster_state_id}'
           summon_id: '{_finger_zombie_id}'
+        export_context:
+          _finger_zombie_present: _finger_zombie_present
       - call: prepare_srd_finger_death_zombie
         params:
           creature_id: '{_finger_zombie_id}'
           corpse_state: '{_corpse_state_id}'
           source_caster: '{_caster_state_id}'
-          other_language: '{_finger_rise.other_language}'
           rise_id: '{rise_id}'
-      - call: register_srd_finger_death_zombie_initiative
+      - call: register_srd_summon_in_initiative
         params:
           caster_state: '{_caster_state_id}'
-          zombie_state: '{_finger_zombie_id}'
+          summon_state: '{_finger_zombie_id}'
+        condition: _finger_zombie_present == true and combat.encounter_active == true and combat.current_actor
+          == _caster_state_id
+      - set:
+          field: _finger_risen_name
+          value: corpse_state.name
     metadata:
       category: internal
       visible_to_player: false
@@ -344459,11 +344395,16 @@ tools:
       - call: repeat_srd_control_water_waves
         params:
           caster_state: '{_actor_id}'
+    - set:
+        field: _finger_risen_names
+        value: null
     - condition: actor.has_finger_death_rises == true
       on_true:
       - call: start_srd_finger_death_rises
         params:
           caster_state: '{_actor_id}'
+        export_context:
+          _finger_risen_names: _finger_risen_names
     - condition: state.has_prismatic_walls == true
       on_true:
       - condition: state.has_prismatic_walls == true
