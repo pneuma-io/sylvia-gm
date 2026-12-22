@@ -362,6 +362,38 @@ fn an_artifacts_schema_outside_its_entity_kind_is_found_in_the_record() {
     }
 }
 
+/// A participant artifact that declares its entity's state and names no kind is found in the record
+/// once the runtime declares kinds; one that declares no entity state has nothing to name.
+#[test]
+fn an_artifact_that_names_no_kind_for_its_entity_is_found_in_the_record() {
+    let artifact = "participant_artifacts:
+- kind: hero
+  schema_id: example.hero
+  schema: {'$id': example.hero, type: object, properties: {}, additionalProperties: false}
+";
+    let state = "  entity_state_schema: {type: object, properties: {}, additionalProperties: false}
+  initial_state_calculations: []
+";
+    let kinds = "state_kinds:\n  hero: {type: object, additionalProperties: false}\n";
+    let found = |artifact: &str, kinds: &str| {
+        let source = format!("{}{kinds}", SOURCE.replace("participant_artifacts: []\n", artifact));
+        let compiled =
+            compile_ruleset_source(source.as_bytes()).expect("the coin ruleset with a hero compiles");
+        let archive = materialize_package_archive(&[compiled.draft]).expect("it archives");
+        let mut found = check_package(&admit_package_archive(&archive.archive).expect("it admits"));
+        found.retain(|finding| finding.code == "state_participant_kind_missing");
+        found
+    };
+    let unnamed = found(&format!("{artifact}{state}"), kinds);
+    let finding = only(&unnamed, "state_participant_kind_missing");
+    assert_eq!(finding.file.as_deref(), Some(PACKAGE_RECORD_PATH));
+    assert_eq!(finding.path.as_deref(), Some("$.participant_artifacts[0].entity_kind"));
+    assert!(finding.message.contains("'hero'"), "{finding:?}");
+    assert_eq!(found(&format!("{artifact}  entity_kind: hero\n{state}"), kinds), []);
+    assert_eq!(found(artifact, kinds), [], "no entity state declared");
+    assert_eq!(found(&format!("{artifact}{state}"), ""), [], "no kinds declared to name one of");
+}
+
 #[test]
 fn every_rule_is_listed_once() {
     let mut codes: Vec<&str> = RULES.iter().map(|rule| rule.code).collect();

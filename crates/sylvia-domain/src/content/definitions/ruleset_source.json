@@ -2354,7 +2354,7 @@
       "minLength": 1,
       "maxLength": 64,
       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-      "description": "The name of the state kind this participant's entity is. entity_state_schema owns its shape; state_kinds does not declare it again."
+      "description": "The kind in state_kinds that describes this participant's entity in full. entity_state_schema is the part creation and the player see, and allows nothing the kind does not."
      },
      "initial_state_validation": {
       "type": "object",

@@ -26,8 +26,9 @@
 //! names and no others, where JSON Schema would leave it open. A map says so with
 //! `additionalProperties`. The check and [`Declarations::validate`] read declarations the same way.
 //!
-//! A participant artifact in the record may name the kind that describes its entity in full
-//! (`entity_kind`). Its `entity_state_schema` stays what creation and the player see, and must fit
+//! A participant artifact in the record that declares its entity's state (`entity_state_schema`)
+//! names the kind that describes the entity in full (`entity_kind`): without it, nothing ties what
+//! creation writes to what the tools hold. The schema stays what creation and the player see, and must fit
 //! within that kind at every depth, its limits as tight as the kind's or tighter; the record writes
 //! only the fields the schema requires and the ones its starting calculations set.
 //!
@@ -60,6 +61,8 @@ pub const KINDS_MISSING: &str = "state_kinds_missing";
 pub const KIND_SCHEMA_INVALID: &str = "state_kind_schema_invalid";
 /// A parameter or a created entity names a kind that isn't declared.
 pub const KIND_UNKNOWN: &str = "state_kind_unknown";
+/// A participant artifact that declares its entity's state and names no kind for it.
+pub const PARTICIPANT_KIND_MISSING: &str = "state_participant_kind_missing";
 /// A holder whose fields a tool uses has no kind.
 pub const HOLDER_KIND_MISSING: &str = "state_holder_kind_missing";
 /// A kind declares a field the engine or the host keeps.
@@ -624,6 +627,16 @@ pub fn check_with_writes(
                 message: format!("Kind '{kind}' is not declared in state_kinds"),
             });
         }
+    }
+    for (at, participant_kind) in &declared.kindless_artifacts {
+        found.push(StateFinding {
+            code: PARTICIPANT_KIND_MISSING,
+            path: format!("{at}.entity_kind"),
+            message: format!(
+                "Participant kind '{participant_kind}' declares its entity's state and names no kind in \
+                 state_kinds, so nothing checks one against the other"
+            ),
+        });
     }
     for artifact in &declared.artifacts {
         let Some(kind) = kinds.get(&artifact.entity_kind) else {

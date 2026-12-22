@@ -200,6 +200,9 @@ pub struct Declared {
     pub participant_data: Option<Json>,
     /// Each participant artifact that names the kind describing its entity in full.
     pub artifacts: Vec<ArtifactKind>,
+    /// Each participant artifact that declares its entity's state and names no kind: where the
+    /// record declares it, and its participant kind.
+    pub kindless_artifacts: Vec<(String, String)>,
 }
 
 /// A participant artifact's entity kind, as the record names it.

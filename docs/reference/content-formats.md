@@ -201,7 +201,8 @@ Each precondition of a tool a control runs carries a `reason` beside its `error`
 is the Game Master's words (it may name the input to change), `reason` the player's.
 
 A participant artifact with an entity-state schema names the state kind its entity is with
-`entity_kind`. A control is checked against the kind of every character who can see it,
+`entity_kind`; the ruleset check reports one that declares `state_kinds` and leaves it out. A
+control is checked against the kind of every character who can see it,
 and its tool's character input must have that kind.
 
 ```json

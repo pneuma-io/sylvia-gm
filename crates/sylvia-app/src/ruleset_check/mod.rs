@@ -107,11 +107,15 @@ pub const RULES: &[Rule] = &[
     Rule { code: "state_kinds_missing", requires: "a runtime whose tools hold state declares its state_kinds" },
     Rule {
         code: "state_kind_schema_invalid",
-        requires: "each kind is declared in the JSON Schema subset: type, properties, items, additionalProperties, required",
+        requires: "each kind is declared in the JSON Schema subset: type, properties, items, additionalProperties, required and the limits on a value",
     },
     Rule {
         code: "state_kind_unknown",
         requires: "every kind a parameter, a created entity or a participant artifact names is declared",
+    },
+    Rule {
+        code: "state_participant_kind_missing",
+        requires: "every participant artifact that declares its entity's state names the entity's kind",
     },
     Rule {
         code: "state_holder_kind_missing",
