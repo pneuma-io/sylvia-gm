@@ -2001,6 +2001,36 @@ mod tests {
         }
     }
 
+    /// The shape of an action that writes on characters: a list of updates, each with a character
+    /// and the fields to write. Its one required field may become optional beside two new ones.
+    #[test]
+    fn a_character_update_may_take_new_fields() {
+        let count = json!({"type": "integer", "minimum": 0, "maximum": 100});
+        let list = json!({"type": "array", "items": {
+            "type": "object", "properties": {"item": {"type": "string"}, "count": count},
+            "required": ["item", "count"], "additionalProperties": false}});
+        let update = |fields: serde_json::Value| {
+            let mut declared = schema(
+                json!({"updates": {"type": "array", "minItems": 1, "items": {
+                    "type": "object", "properties": {"participant_id": {"type": "string"}, "fields": fields},
+                    "required": ["participant_id", "fields"], "additionalProperties": false}}}),
+                &["updates"],
+            );
+            let key = json!({"namespace": "test", "key": "character"});
+            declared.input_schema.insert("x-sylvia-gm-character-update".into(), key);
+            declared
+        };
+        let before = update(json!({"type": "object", "properties": {"pack": list}, "required": ["pack"],
+                                   "additionalProperties": false}));
+        let fields = json!({"pack": list, "gave": list, "received": list});
+        let after = update(json!({"type": "object", "properties": fields, "additionalProperties": false}));
+        assert_eq!(
+            tool_input_change(&before, &after, None).unwrap(),
+            ["relaxed_required_inputs", "added_optional_inputs"]
+        );
+        assert!(tool_input_change(&after, &before, None).is_none());
+    }
+
     /// Anything else inside an input stops the update, in an object and in the items of a list.
     #[test]
     fn other_changes_inside_an_input_are_not() {
