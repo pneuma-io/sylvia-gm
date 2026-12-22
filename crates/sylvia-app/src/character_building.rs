@@ -15,8 +15,10 @@
 
 use crate::package_mechanic::{runtime_parameters, PackageHost};
 use crate::package_runtime::{parse_runtime, PackageRuntimeFailure, RuntimeBytes};
+use crate::ruleset_check::state_draft::declared;
 use serde::Serialize;
 use serde_json::json;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
@@ -29,6 +31,7 @@ use sylvia_engine::expr::{evaluate_expression, Dict, EvalContext, Value};
 use sylvia_engine::ruleset::character_building::{
     self as format, CharacterBuilding, Choice, Flow, Pick, Requirement,
 };
+use sylvia_engine::ruleset::state_kinds::{Declarations, STATE_KINDS};
 
 /// The id the character has inside an apply run. Nothing outside the run sees it.
 const CHARACTER_ID: &str = "character";
@@ -254,6 +257,9 @@ pub struct Rules {
     host: Arc<PackageHost>,
     building: CharacterBuilding,
     participant: Option<ParticipantArtifactDeclaration>,
+    /// The Ruleset's state kinds, with the one that describes the participant's entity in full.
+    /// `None` when the participant has no declared kind: nothing to hold a write against.
+    entity: Option<(Declarations, String)>,
 }
 
 impl std::fmt::Debug for Rules {
@@ -272,8 +278,9 @@ pub enum Unavailable {
 }
 
 impl Rules {
-    /// The rules of one package. `participant` is the package's character declaration, whose
-    /// schemas every result is checked against. The package's version and hash play no part:
+    /// The rules of one package. `participant` is the package's character declaration: every
+    /// sheet made is held to its schema, and the state a level writes to the kind it names. The
+    /// package's version and hash play no part:
     /// the same answers and seed roll the same dice after a data-only update.
     pub fn load(
         package_id: &str,
@@ -286,13 +293,15 @@ impl Rules {
                 PackageRuntimeFailure::Uncaught { class, message } => format!("{class}: {message}"),
             }])
         })?;
-        let section = runtime
-            .ruleset
-            .iter()
-            .find(|(key, _)| matches!(key, Data::Str(key) if key == format::SECTION))
-            .map(|(_, value)| value)
-            .filter(|value| !matches!(value, Data::None))
-            .ok_or(Unavailable::NoCharacterBuilding)?;
+        let part = |name: &str| {
+            runtime
+                .ruleset
+                .iter()
+                .find(|(key, _)| matches!(key, Data::Str(key) if key == name))
+                .map(|(_, value)| value)
+                .filter(|value| !matches!(value, Data::None))
+        };
+        let section = part(format::SECTION).ok_or(Unavailable::NoCharacterBuilding)?;
         let section = section
             .to_loaded()
             .to_json()
@@ -308,11 +317,22 @@ impl Rules {
         let building = format::parse(&section, &tools).map_err(|findings| {
             Unavailable::Invalid(findings.iter().map(|f| format!("{}: {}", f.path, f.message)).collect())
         })?;
+        let entity = participant.and_then(|participant| {
+            let record = json!({"participant_artifacts": [
+                {"kind": participant.kind, "entity_kind": participant.entity_kind},
+            ]});
+            let kinds = Data::Dict(vec![(Data::Str(STATE_KINDS.into()), part(STATE_KINDS)?.clone())]);
+            let declarations = Declarations::read(&kinds, &declared(&record))?;
+            // A kind it names and doesn't declare is the ruleset check's finding.
+            let kind = declarations.kind_of(&participant.kind)?.to_owned();
+            declarations.kinds.contains_key(&kind).then_some((declarations, kind))
+        });
         Ok(Self {
             package_id: package_id.to_owned(),
             host: PackageHost::shared(&runtime),
             building,
             participant: participant.cloned(),
+            entity,
         })
     }
 
@@ -492,7 +512,7 @@ impl Rules {
             }
             next.state = to_json(&state).map_err(unwritable("state"))?;
         }
-        self.check_schemas(character, &next)?;
+        self.check_result(character, &next)?;
         Ok(Applied {
             character: next,
             level: offer.next_level,
@@ -1224,89 +1244,56 @@ impl Rules {
         Ok((next, to_json(&context).map_err(unwritable("summary"))?))
     }
 
-    /// The result against the package's participant and state schemas.
-    /// The sheet against its schema, and the state fields this level wrote against theirs. A
-    /// field another tool wrote earlier, declared or not, is that tool's and never refuses a
-    /// level here: tool writes in play aren't checked against the schema, and placement leaves
-    /// the state open for the same reason.
-    fn check_schemas(&self, before: &Character, character: &Character) -> Result<(), Refusal> {
-        let Some(declaration) = &self.participant else { return Ok(()) };
-        let refuse = |what: &str, error: String| {
-            Refusal::one(Finding::ruleset(
-                "ruleset_result_schema",
-                None,
-                format!("The {what} the rules made doesn't fit the package's schema: {error}"),
-            ))
-        };
-        sylvia_domain::schema_admission::validate_json_value(
-            &character.data,
-            &declaration.schema,
-            "character",
-        )
-        .map_err(|error| refuse("sheet", error.message().to_string()))?;
-        if let Some(schema) = &declaration.entity_state_schema {
-            let schema = Json::from(schema.clone());
-            let (old, new) = (&before.state, &character.state);
-            let mut written: Vec<String> = Vec::new();
-            for state in [old, new] {
-                for field in state.as_object().into_iter().flat_map(|fields| fields.keys()) {
-                    if old.get(field) != new.get(field) {
-                        written.push(field.clone());
-                    }
-                }
-            }
-            written.sort();
-            written.dedup();
-            let declared = |field: &str| schema["properties"].get(field).is_some();
-            if schema["additionalProperties"] == Json::Bool(false) {
-                if let Some(field) =
-                    written.iter().find(|field| new.get(field.as_str()).is_some() && !declared(field))
-                {
-                    return Err(refuse("state", format!("this level wrote the undeclared field '{field}'")));
-                }
-            }
-            let scoped = written_scope(&schema, &written);
-            let scoped = scoped.as_object().expect("a narrowed object schema is an object");
-            sylvia_domain::schema_admission::validate_json_value(&character.state, scoped, "character state")
-                .map_err(|error| refuse("state", error.message().to_string()))?;
+    /// The sheet against the participant's schema, and the state fields this level wrote against
+    /// the kind that describes its entity. A field another tool wrote earlier, declared or not, is
+    /// that tool's and never refuses a level here.
+    fn check_result(&self, before: &Character, character: &Character) -> Result<(), Refusal> {
+        let refuse = |error: String| Refusal::one(Finding::ruleset("ruleset_result_schema", None, error));
+        if let Some(participant) = &self.participant {
+            sylvia_domain::schema_admission::validate_json_value(
+                &character.data,
+                &participant.schema,
+                "character",
+            )
+            .map_err(|error| {
+                refuse(format!(
+                    "The sheet the rules made doesn't fit the package's schema: {}",
+                    error.message()
+                ))
+            })?;
         }
-        Ok(())
+        let Some((declarations, kind)) = &self.entity else { return Ok(()) };
+        let mut wrong: Vec<String> = Vec::new();
+        for field in written_fields(&before.state, &character.state) {
+            match character.state.get(field) {
+                Some(value) => wrong.extend(
+                    declarations
+                        .validate(kind, &[field.to_owned()], value)
+                        .into_iter()
+                        .map(|found| found.message),
+                ),
+                None if declarations.kinds[kind].required.contains(field) => {
+                    wrong.push(format!("'{field}' is required and was removed"));
+                }
+                None => {}
+            }
+        }
+        if wrong.is_empty() {
+            return Ok(());
+        }
+        Err(refuse(format!("The state the rules made doesn't fit kind '{kind}': {}", wrong.join("; "))))
     }
 }
 
-/// An object schema narrowed to the `written` fields: their declared schemas and requirements
-/// stay, every other field is left open. `allOf` branches and an `if`'s `then` are narrowed the
-/// same way. An undeclared written field is checked by the caller.
-fn written_scope(schema: &Json, written: &[String]) -> Json {
-    let mut scoped = schema.clone();
-    let is_written = |field: &str| written.iter().any(|known| known == field);
-    if let Some(properties) = scoped.get_mut("properties").and_then(Json::as_object_mut) {
-        properties.retain(|field, _| is_written(field));
-    }
-    // A written field the schema doesn't name meets the schema it gives every other field.
-    if let Some(extra) = schema.get("additionalProperties").filter(|extra| extra.as_object().is_some()) {
-        if scoped.get("properties").and_then(Json::as_object).is_none() {
-            scoped["properties"] = json!({});
-        }
-        for field in written.iter().filter(|field| schema["properties"].get(field.as_str()).is_none()) {
-            scoped["properties"][field.as_str()] = extra.clone();
-        }
-    }
-    if let Some(required) = scoped.get_mut("required").and_then(Json::as_array_mut) {
-        required.retain(|field| field.as_str().is_some_and(is_written));
-    }
-    if scoped.get("additionalProperties").is_some() {
-        scoped["additionalProperties"] = Json::Bool(true);
-    }
-    if let Some(branches) = scoped.get_mut("allOf").and_then(Json::as_array_mut) {
-        for branch in branches.iter_mut().filter(|branch| branch.as_object().is_some()) {
-            *branch = written_scope(branch, written);
-        }
-    }
-    if let Some(consequence) = schema.get("then").filter(|then| then.as_object().is_some()) {
-        scoped["then"] = written_scope(consequence, written);
-    }
-    scoped
+/// The top-level fields that differ between two states: added, changed or removed.
+fn written_fields<'a>(before: &'a Json, after: &'a Json) -> BTreeSet<&'a str> {
+    [before, after]
+        .into_iter()
+        .filter_map(Json::as_object)
+        .flat_map(|fields| fields.keys())
+        .filter(|field| before.get(field.as_str()) != after.get(field.as_str()))
+        .map(String::as_str)
+        .collect()
 }
 
 /// The walk's running answers.

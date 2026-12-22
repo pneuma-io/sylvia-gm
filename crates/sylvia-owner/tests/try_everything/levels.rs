@@ -233,11 +233,7 @@ impl Levelling {
                 return Some(again.clone());
             }
         } else if choice.pick == "one" {
-            let held: Vec<&str> = available
-                .iter()
-                .copied()
-                .filter(|id| holds(&character.data, id) || holds(&character.state, id))
-                .collect();
+            let held: Vec<&str> = available.iter().copied().filter(|id| on_sheet(character, id)).collect();
             if !held.is_empty() && seeded.below(5) > 0 {
                 let again = json!(held[seeded.below(held.len())]);
                 if self.takes(campaign, character, picks, choice, &again) {
@@ -350,6 +346,11 @@ fn set(picks: &mut J, choice: &OfferedChoice, given: J) {
             picks[&choice.id][row] = given;
         }
     }
+}
+
+/// Whether the character already has `id`, on the sheet or in its live state.
+fn on_sheet(Sheet { data, state, .. }: &Sheet, id: &str) -> bool {
+    holds(data, id) || holds(state, id)
 }
 
 /// Whether `id` is among `value`'s texts or keys, however deep.

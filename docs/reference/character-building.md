@@ -1,16 +1,13 @@
 # Character building: a Ruleset author's reference
 
 A Ruleset says, as data, which choices a new character or a new level asks for, and which of its
-own tools turns the answers into the character. Everything that makes or levels a character goes
-through that declaration:
-
-- the level-up card and New Campaign's starting levels;
-- the Game Master's level-up for a companion;
-- Builder;
-- the try-everything check.
+own tools turns the answers into the character. One path reads that declaration
+(`sylvia_app::character_building::Rules`). The try-everything check builds characters through it
+today. The level-up card, New Campaign's starting levels, the Game Master's level-up for a
+companion and Builder are to move onto it; until each does, it still works its own way.
 
 The choices are offered from the declaration and the answers are checked against it. The
-Ruleset's own tool applies them. No model assembles a character, and nothing in the app knows
+Ruleset's own tool applies them. No model assembles a character, and nothing in the path knows
 your game's classes, features or tables.
 
 This page covers the section `character_building` in the Ruleset's runtime. The parser and its
@@ -153,9 +150,13 @@ play no part in that seed.
 After the tool runs, the path checks the result:
 
 - **The sheet** must match the participant schema.
-- **The state** is checked only on the fields this level wrote: against their declared schemas,
-  a closed schema's rule against undeclared fields, and an `additionalProperties` schema. Fields
-  other tools wrote during play are left as they are.
+- **The state** must fit the state kind the participant artifact names in `entity_kind`, declared
+  in the runtime's `state_kinds`. Only the top-level fields this level wrote are checked, each at
+  every depth, as they are held: a field that may be left empty needs `null` among its types, and
+  a required field may not be removed. Fields other tools wrote during play are left as they are,
+  and so are the ones the engine keeps itself. A participant with no declared kind gets no state
+  check here; the ruleset check reports what is missing. `entity_state_schema`, which is what
+  creation and the player see, plays no part.
 
 A result that fails either check is refused, and the character is unchanged.
 
