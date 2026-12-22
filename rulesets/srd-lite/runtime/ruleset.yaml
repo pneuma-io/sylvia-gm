@@ -12888,6 +12888,7 @@ definitions:
   srd_advancement_class_levels:
     barbarian:
     - level: 1
+      attacks_per_action: 1
       features:
       - Rage
       - Unarmored Defense
@@ -12913,6 +12914,7 @@ definitions:
         options: []
         within: []
     - level: 2
+      attacks_per_action: 1
       features:
       - Danger Sense
       - Reckless Attack
@@ -12929,6 +12931,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 3
+      attacks_per_action: 1
       features:
       - Barbarian Subclass
       - Primal Knowledge
@@ -12976,6 +12979,7 @@ definitions:
           note: ''
         within: []
     - level: 4
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -12997,6 +13001,7 @@ definitions:
         options: []
         within: []
     - level: 5
+      attacks_per_action: 2
       features:
       - Extra Attack
       - Fast Movement
@@ -13013,6 +13018,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 6
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -13027,6 +13033,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 7
+      attacks_per_action: 2
       features:
       - Feral Instinct
       - Instinctive Pounce
@@ -13043,6 +13050,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 8
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13057,6 +13065,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 9
+      attacks_per_action: 2
       features:
       - Brutal Strike
       feature_ids:
@@ -13071,6 +13080,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 10
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -13092,6 +13102,7 @@ definitions:
         options: []
         within: []
     - level: 11
+      attacks_per_action: 2
       features:
       - Relentless Rage
       feature_ids:
@@ -13106,6 +13117,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 12
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13120,6 +13132,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 13
+      attacks_per_action: 2
       features:
       - Improved Brutal Strike
       feature_ids:
@@ -13134,6 +13147,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 14
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -13148,6 +13162,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 15
+      attacks_per_action: 2
       features:
       - Persistent Rage
       feature_ids:
@@ -13162,6 +13177,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 16
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13176,6 +13192,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 17
+      attacks_per_action: 2
       features:
       - Improved Brutal Strike
       feature_ids:
@@ -13190,6 +13207,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 18
+      attacks_per_action: 2
       features:
       - Indomitable Might
       feature_ids:
@@ -13204,6 +13222,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 19
+      attacks_per_action: 2
       features:
       - Epic Boon
       feature_ids:
@@ -13218,6 +13237,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 20
+      attacks_per_action: 2
       features:
       - Primal Champion
       feature_ids:
@@ -13235,6 +13255,7 @@ definitions:
       choices: []
     bard:
     - level: 1
+      attacks_per_action: 1
       features:
       - Bardic Inspiration
       - Spellcasting
@@ -13251,6 +13272,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 2
+      attacks_per_action: 1
       features:
       - Expertise
       - Jack of All Trades
@@ -13274,6 +13296,7 @@ definitions:
         options: []
         within: []
     - level: 3
+      attacks_per_action: 1
       features:
       - Bard Subclass
       feature_ids:
@@ -13288,6 +13311,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 4
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13302,6 +13326,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 5
+      attacks_per_action: 1
       features:
       - Font of Inspiration
       feature_ids:
@@ -13316,6 +13341,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 6
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -13330,6 +13356,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 7
+      attacks_per_action: 1
       features:
       - Countercharm
       feature_ids:
@@ -13344,6 +13371,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 8
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13358,6 +13386,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 9
+      attacks_per_action: 1
       features:
       - Expertise
       feature_ids:
@@ -13379,6 +13408,7 @@ definitions:
         options: []
         within: []
     - level: 10
+      attacks_per_action: 1
       features:
       - Magical Secrets
       feature_ids:
@@ -13393,6 +13423,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 11
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -13405,6 +13436,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 12
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13419,6 +13451,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 13
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -13431,6 +13464,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 14
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -13445,6 +13479,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 15
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -13457,6 +13492,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 16
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13471,6 +13507,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 17
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -13483,6 +13520,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 18
+      attacks_per_action: 1
       features:
       - Superior Inspiration
       feature_ids:
@@ -13497,6 +13535,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 19
+      attacks_per_action: 1
       features:
       - Epic Boon
       feature_ids:
@@ -13511,6 +13550,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 20
+      attacks_per_action: 1
       features:
       - Words of Creation
       feature_ids:
@@ -13526,6 +13566,7 @@ definitions:
       choices: []
     cleric:
     - level: 1
+      attacks_per_action: 1
       features:
       - Spellcasting
       - Divine Order
@@ -13557,6 +13598,7 @@ definitions:
           note: ''
         within: []
     - level: 2
+      attacks_per_action: 1
       features:
       - Channel Divinity
       feature_ids:
@@ -13571,6 +13613,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 3
+      attacks_per_action: 1
       features:
       - Cleric Subclass
       feature_ids:
@@ -13585,6 +13628,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 4
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13599,6 +13643,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 5
+      attacks_per_action: 1
       features:
       - Sear Undead
       feature_ids:
@@ -13613,6 +13658,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 6
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -13627,6 +13673,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 7
+      attacks_per_action: 1
       features:
       - Blessed Strikes
       feature_ids:
@@ -13641,6 +13688,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 8
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13655,6 +13703,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 9
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -13667,6 +13716,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 10
+      attacks_per_action: 1
       features:
       - Divine Intervention
       feature_ids:
@@ -13681,6 +13731,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 11
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -13693,6 +13744,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 12
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13707,6 +13759,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 13
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -13719,6 +13772,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 14
+      attacks_per_action: 1
       features:
       - Improved Blessed Strikes
       feature_ids:
@@ -13733,6 +13787,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 15
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -13745,6 +13800,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 16
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13759,6 +13815,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 17
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -13773,6 +13830,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 18
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -13785,6 +13843,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 19
+      attacks_per_action: 1
       features:
       - Epic Boon
       feature_ids:
@@ -13799,6 +13858,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 20
+      attacks_per_action: 1
       features:
       - Greater Divine Intervention
       feature_ids:
@@ -13814,6 +13874,7 @@ definitions:
       choices: []
     druid:
     - level: 1
+      attacks_per_action: 1
       features:
       - Spellcasting
       - Druidic
@@ -13847,6 +13908,7 @@ definitions:
           note: ''
         within: []
     - level: 2
+      attacks_per_action: 1
       features:
       - Wild Shape
       - Wild Companion
@@ -13863,6 +13925,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 3
+      attacks_per_action: 1
       features:
       - Druid Subclass
       feature_ids:
@@ -13877,6 +13940,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 4
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13891,6 +13955,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 5
+      attacks_per_action: 1
       features:
       - Wild Resurgence
       feature_ids:
@@ -13905,6 +13970,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 6
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -13919,6 +13985,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 7
+      attacks_per_action: 1
       features:
       - Elemental Fury
       feature_ids:
@@ -13933,6 +14000,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 8
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13947,6 +14015,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 9
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -13959,6 +14028,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 10
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -13973,6 +14043,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 11
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -13985,6 +14056,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 12
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -13999,6 +14071,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 13
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -14011,6 +14084,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 14
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -14025,6 +14099,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 15
+      attacks_per_action: 1
       features:
       - Improved Elemental Fury
       feature_ids:
@@ -14039,6 +14114,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 16
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14053,6 +14129,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 17
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -14065,6 +14142,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 18
+      attacks_per_action: 1
       features:
       - Beast Spells
       feature_ids:
@@ -14079,6 +14157,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 19
+      attacks_per_action: 1
       features:
       - Epic Boon
       feature_ids:
@@ -14093,6 +14172,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 20
+      attacks_per_action: 1
       features:
       - Archdruid
       feature_ids:
@@ -14108,6 +14188,7 @@ definitions:
       choices: []
     fighter:
     - level: 1
+      attacks_per_action: 1
       features:
       - Fighting Style
       - Second Wind
@@ -14133,6 +14214,7 @@ definitions:
         options: []
         within: []
     - level: 2
+      attacks_per_action: 1
       features:
       - Action Surge (one use)
       - Tactical Mind
@@ -14149,6 +14231,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 3
+      attacks_per_action: 1
       features:
       - Fighter Subclass
       feature_ids:
@@ -14163,6 +14246,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 4
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14184,6 +14268,7 @@ definitions:
         options: []
         within: []
     - level: 5
+      attacks_per_action: 2
       features:
       - Extra Attack
       - Tactical Shift
@@ -14200,6 +14285,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 6
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14214,6 +14300,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 7
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -14228,6 +14315,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 8
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14242,6 +14330,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 9
+      attacks_per_action: 2
       features:
       - Indomitable (one use)
       - Tactical Master
@@ -14258,6 +14347,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 10
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -14279,6 +14369,7 @@ definitions:
         options: []
         within: []
     - level: 11
+      attacks_per_action: 3
       features:
       - Two Extra Attacks
       feature_ids:
@@ -14293,6 +14384,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 12
+      attacks_per_action: 3
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14307,6 +14399,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 13
+      attacks_per_action: 3
       features:
       - Indomitable (two uses)
       - Studied Attacks
@@ -14323,6 +14416,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 14
+      attacks_per_action: 3
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14337,6 +14431,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 15
+      attacks_per_action: 3
       features:
       - Subclass feature
       feature_ids:
@@ -14351,6 +14446,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 16
+      attacks_per_action: 3
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14372,6 +14468,7 @@ definitions:
         options: []
         within: []
     - level: 17
+      attacks_per_action: 3
       features:
       - Action Surge (two uses)
       - Indomitable (three uses)
@@ -14388,6 +14485,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 18
+      attacks_per_action: 3
       features:
       - Subclass feature
       feature_ids:
@@ -14402,6 +14500,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 19
+      attacks_per_action: 3
       features:
       - Epic Boon
       feature_ids:
@@ -14416,6 +14515,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 20
+      attacks_per_action: 4
       features:
       - Three Extra Attacks
       feature_ids:
@@ -14431,6 +14531,7 @@ definitions:
       choices: []
     monk:
     - level: 1
+      attacks_per_action: 1
       features:
       - Martial Arts
       - Unarmored Defense
@@ -14447,6 +14548,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 2
+      attacks_per_action: 1
       features:
       - Monk's Focus
       - Unarmored Movement
@@ -14465,6 +14567,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 3
+      attacks_per_action: 1
       features:
       - Deflect Attacks
       - Monk Subclass
@@ -14481,6 +14584,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 4
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       - Slow Fall
@@ -14497,6 +14601,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 5
+      attacks_per_action: 2
       features:
       - Extra Attack
       - Stunning Strike
@@ -14513,6 +14618,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 6
+      attacks_per_action: 2
       features:
       - Empowered Strikes
       - Subclass feature
@@ -14529,6 +14635,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 7
+      attacks_per_action: 2
       features:
       - Evasion
       feature_ids:
@@ -14543,6 +14650,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 8
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14557,6 +14665,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 9
+      attacks_per_action: 2
       features:
       - Acrobatic Movement
       feature_ids:
@@ -14571,6 +14680,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 10
+      attacks_per_action: 2
       features:
       - Heightened Focus
       - Self-Restoration
@@ -14587,6 +14697,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 11
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -14601,6 +14712,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 12
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14615,6 +14727,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 13
+      attacks_per_action: 2
       features:
       - Deflect Energy
       feature_ids:
@@ -14629,6 +14742,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 14
+      attacks_per_action: 2
       features:
       - Disciplined Survivor
       feature_ids:
@@ -14643,6 +14757,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 15
+      attacks_per_action: 2
       features:
       - Perfect Focus
       feature_ids:
@@ -14657,6 +14772,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 16
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14671,6 +14787,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 17
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -14685,6 +14802,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 18
+      attacks_per_action: 2
       features:
       - Superior Defense
       feature_ids:
@@ -14699,6 +14817,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 19
+      attacks_per_action: 2
       features:
       - Epic Boon
       feature_ids:
@@ -14713,6 +14832,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 20
+      attacks_per_action: 2
       features:
       - Body and Mind
       feature_ids:
@@ -14728,6 +14848,7 @@ definitions:
       choices: []
     paladin:
     - level: 1
+      attacks_per_action: 1
       features:
       - Lay On Hands
       - Spellcasting
@@ -14753,6 +14874,7 @@ definitions:
         options: []
         within: []
     - level: 2
+      attacks_per_action: 1
       features:
       - Fighting Style
       - Paladin's Smite
@@ -14769,6 +14891,7 @@ definitions:
       fighting_style_alternative: blessed_warrior
       choices: []
     - level: 3
+      attacks_per_action: 1
       features:
       - Channel Divinity
       - Paladin Subclass
@@ -14785,6 +14908,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 4
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14799,6 +14923,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 5
+      attacks_per_action: 2
       features:
       - Extra Attack
       - Faithful Steed
@@ -14815,6 +14940,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 6
+      attacks_per_action: 2
       features:
       - Aura of Protection
       feature_ids:
@@ -14829,6 +14955,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 7
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -14843,6 +14970,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 8
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14857,6 +14985,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 9
+      attacks_per_action: 2
       features:
       - Abjure Foes
       feature_ids:
@@ -14871,6 +15000,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 10
+      attacks_per_action: 2
       features:
       - Aura of Courage
       feature_ids:
@@ -14885,6 +15015,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 11
+      attacks_per_action: 2
       features:
       - Radiant Strikes
       feature_ids:
@@ -14899,6 +15030,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 12
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14913,6 +15045,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 13
+      attacks_per_action: 2
       features: []
       feature_ids: []
       ability_budget: 0
@@ -14925,6 +15058,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 14
+      attacks_per_action: 2
       features:
       - Restoring Touch
       feature_ids:
@@ -14939,6 +15073,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 15
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -14953,6 +15088,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 16
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -14967,6 +15103,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 17
+      attacks_per_action: 2
       features: []
       feature_ids: []
       ability_budget: 0
@@ -14979,6 +15116,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 18
+      attacks_per_action: 2
       features:
       - Aura Expansion
       feature_ids:
@@ -14993,6 +15131,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 19
+      attacks_per_action: 2
       features:
       - Epic Boon
       feature_ids:
@@ -15007,6 +15146,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 20
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -15022,6 +15162,7 @@ definitions:
       choices: []
     ranger:
     - level: 1
+      attacks_per_action: 1
       features:
       - Spellcasting
       - Favored Enemy
@@ -15047,6 +15188,7 @@ definitions:
         options: []
         within: []
     - level: 2
+      attacks_per_action: 1
       features:
       - Deft Explorer
       - Fighting Style
@@ -15077,6 +15219,7 @@ definitions:
         options: []
         within: []
     - level: 3
+      attacks_per_action: 1
       features:
       - Ranger Subclass
       feature_ids:
@@ -15091,6 +15234,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 4
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15105,6 +15249,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 5
+      attacks_per_action: 2
       features:
       - Extra Attack
       feature_ids:
@@ -15119,6 +15264,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 6
+      attacks_per_action: 2
       features:
       - Roving
       feature_ids:
@@ -15133,6 +15279,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 7
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -15147,6 +15294,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 8
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15161,6 +15309,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 9
+      attacks_per_action: 2
       features:
       - Expertise
       feature_ids:
@@ -15182,6 +15331,7 @@ definitions:
         options: []
         within: []
     - level: 10
+      attacks_per_action: 2
       features:
       - Tireless
       feature_ids:
@@ -15196,6 +15346,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 11
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -15210,6 +15361,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 12
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15224,6 +15376,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 13
+      attacks_per_action: 2
       features:
       - Relentless Hunter
       feature_ids:
@@ -15238,6 +15391,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 14
+      attacks_per_action: 2
       features:
       - Nature's Veil
       feature_ids:
@@ -15252,6 +15406,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 15
+      attacks_per_action: 2
       features:
       - Subclass feature
       feature_ids:
@@ -15266,6 +15421,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 16
+      attacks_per_action: 2
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15280,6 +15436,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 17
+      attacks_per_action: 2
       features:
       - Precise Hunter
       feature_ids:
@@ -15294,6 +15451,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 18
+      attacks_per_action: 2
       features:
       - Feral Senses
       feature_ids:
@@ -15308,6 +15466,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 19
+      attacks_per_action: 2
       features:
       - Epic Boon
       feature_ids:
@@ -15322,6 +15481,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 20
+      attacks_per_action: 2
       features:
       - Foe Slayer
       feature_ids:
@@ -15337,6 +15497,7 @@ definitions:
       choices: []
     rogue:
     - level: 1
+      attacks_per_action: 1
       features:
       - Expertise
       - Sneak Attack
@@ -15378,6 +15539,7 @@ definitions:
         options: []
         within: []
     - level: 2
+      attacks_per_action: 1
       features:
       - Cunning Action
       feature_ids:
@@ -15392,6 +15554,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 3
+      attacks_per_action: 1
       features:
       - Rogue Subclass
       - Steady Aim
@@ -15408,6 +15571,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 4
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15422,6 +15586,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 5
+      attacks_per_action: 1
       features:
       - Cunning Strike
       - Uncanny Dodge
@@ -15438,6 +15603,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 6
+      attacks_per_action: 1
       features:
       - Expertise
       feature_ids:
@@ -15459,6 +15625,7 @@ definitions:
         options: []
         within: []
     - level: 7
+      attacks_per_action: 1
       features:
       - Evasion
       - Reliable Talent
@@ -15475,6 +15642,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 8
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15489,6 +15657,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 9
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -15503,6 +15672,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 10
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15517,6 +15687,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 11
+      attacks_per_action: 1
       features:
       - Improved Cunning Strike
       feature_ids:
@@ -15531,6 +15702,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 12
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15545,6 +15717,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 13
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -15559,6 +15732,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 14
+      attacks_per_action: 1
       features:
       - Devious Strikes
       feature_ids:
@@ -15573,6 +15747,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 15
+      attacks_per_action: 1
       features:
       - Slippery Mind
       feature_ids:
@@ -15587,6 +15762,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 16
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15601,6 +15777,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 17
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -15615,6 +15792,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 18
+      attacks_per_action: 1
       features:
       - Elusive
       feature_ids:
@@ -15629,6 +15807,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 19
+      attacks_per_action: 1
       features:
       - Epic Boon
       feature_ids:
@@ -15643,6 +15822,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 20
+      attacks_per_action: 1
       features:
       - Stroke of Luck
       feature_ids:
@@ -15658,6 +15838,7 @@ definitions:
       choices: []
     sorcerer:
     - level: 1
+      attacks_per_action: 1
       features:
       - Spellcasting
       - Innate Sorcery
@@ -15674,6 +15855,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 2
+      attacks_per_action: 1
       features:
       - Font of Magic
       - Metamagic
@@ -15697,6 +15879,7 @@ definitions:
         options: []
         within: []
     - level: 3
+      attacks_per_action: 1
       features:
       - Sorcerer Subclass
       feature_ids:
@@ -15711,6 +15894,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 4
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15725,6 +15909,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 5
+      attacks_per_action: 1
       features:
       - Sorcerous Restoration
       feature_ids:
@@ -15739,6 +15924,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 6
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -15753,6 +15939,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 7
+      attacks_per_action: 1
       features:
       - Sorcery Incarnate
       feature_ids:
@@ -15767,6 +15954,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 8
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15781,6 +15969,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 9
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -15793,6 +15982,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 10
+      attacks_per_action: 1
       features:
       - Metamagic
       feature_ids:
@@ -15814,6 +16004,7 @@ definitions:
         options: []
         within: []
     - level: 11
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -15826,6 +16017,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 12
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15840,6 +16032,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 13
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -15852,6 +16045,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 14
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -15866,6 +16060,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 15
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -15878,6 +16073,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 16
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -15892,6 +16088,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 17
+      attacks_per_action: 1
       features:
       - Metamagic
       feature_ids:
@@ -15913,6 +16110,7 @@ definitions:
         options: []
         within: []
     - level: 18
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -15927,6 +16125,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 19
+      attacks_per_action: 1
       features:
       - Epic Boon
       feature_ids:
@@ -15941,6 +16140,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 20
+      attacks_per_action: 1
       features:
       - Arcane Apotheosis
       feature_ids:
@@ -15956,6 +16156,7 @@ definitions:
       choices: []
     warlock:
     - level: 1
+      attacks_per_action: 1
       features:
       - Eldritch Invocations
       - Pact Magic
@@ -15979,6 +16180,7 @@ definitions:
         options: []
         within: []
     - level: 2
+      attacks_per_action: 1
       features:
       - Magical Cunning
       feature_ids:
@@ -16000,6 +16202,7 @@ definitions:
         options: []
         within: []
     - level: 3
+      attacks_per_action: 1
       features:
       - Warlock Subclass
       feature_ids:
@@ -16014,6 +16217,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 4
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -16028,6 +16232,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 5
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -16047,6 +16252,7 @@ definitions:
         options: []
         within: []
     - level: 6
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -16061,6 +16267,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 7
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -16080,6 +16287,7 @@ definitions:
         options: []
         within: []
     - level: 8
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -16094,6 +16302,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 9
+      attacks_per_action: 1
       features:
       - Contact Patron
       feature_ids:
@@ -16115,6 +16324,7 @@ definitions:
         options: []
         within: []
     - level: 10
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -16129,6 +16339,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 11
+      attacks_per_action: 1
       features:
       - Mystic Arcanum (level 6 spell)
       feature_ids:
@@ -16143,6 +16354,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 12
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -16164,6 +16376,7 @@ definitions:
         options: []
         within: []
     - level: 13
+      attacks_per_action: 1
       features:
       - Mystic Arcanum (level 7 spell)
       feature_ids:
@@ -16178,6 +16391,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 14
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -16192,6 +16406,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 15
+      attacks_per_action: 1
       features:
       - Mystic Arcanum (level 8 spell)
       feature_ids:
@@ -16213,6 +16428,7 @@ definitions:
         options: []
         within: []
     - level: 16
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -16227,6 +16443,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 17
+      attacks_per_action: 1
       features:
       - Mystic Arcanum (level 9 spell)
       feature_ids:
@@ -16241,6 +16458,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 18
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -16260,6 +16478,7 @@ definitions:
         options: []
         within: []
     - level: 19
+      attacks_per_action: 1
       features:
       - Epic Boon
       feature_ids:
@@ -16274,6 +16493,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 20
+      attacks_per_action: 1
       features:
       - Eldritch Master
       feature_ids:
@@ -16289,6 +16509,7 @@ definitions:
       choices: []
     wizard:
     - level: 1
+      attacks_per_action: 1
       features:
       - Spellcasting
       - Ritual Adept
@@ -16307,6 +16528,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 2
+      attacks_per_action: 1
       features:
       - Scholar
       feature_ids:
@@ -16334,6 +16556,7 @@ definitions:
         - nature
         - religion
     - level: 3
+      attacks_per_action: 1
       features:
       - Wizard Subclass
       feature_ids:
@@ -16348,6 +16571,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 4
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -16362,6 +16586,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 5
+      attacks_per_action: 1
       features:
       - Memorize Spell
       feature_ids:
@@ -16376,6 +16601,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 6
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -16390,6 +16616,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 7
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -16402,6 +16629,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 8
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -16416,6 +16644,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 9
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -16428,6 +16657,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 10
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -16442,6 +16672,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 11
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -16454,6 +16685,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 12
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -16468,6 +16700,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 13
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -16480,6 +16713,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 14
+      attacks_per_action: 1
       features:
       - Subclass feature
       feature_ids:
@@ -16494,6 +16728,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 15
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -16506,6 +16741,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 16
+      attacks_per_action: 1
       features:
       - Ability Score Improvement
       feature_ids:
@@ -16520,6 +16756,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 17
+      attacks_per_action: 1
       features: []
       feature_ids: []
       ability_budget: 0
@@ -16532,6 +16769,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 18
+      attacks_per_action: 1
       features:
       - Spell Mastery
       feature_ids:
@@ -16546,6 +16784,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 19
+      attacks_per_action: 1
       features:
       - Epic Boon
       feature_ids:
@@ -16560,6 +16799,7 @@ definitions:
       fighting_style_alternative: ''
       choices: []
     - level: 20
+      attacks_per_action: 1
       features:
       - Signature Spells
       feature_ids:
