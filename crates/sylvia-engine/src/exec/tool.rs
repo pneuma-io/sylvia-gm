@@ -819,26 +819,34 @@ fn settle(
         }
         spending::set_turns_running(bridge, true);
     }
-    let mut unpaid = None;
-    if let (true, Some(spends)) = (decided, &tool.spends) {
-        let running = spending::turns_running(bridge.combat());
-        let counts = BridgeCounts { bridge: &*bridge, evaluate: &evaluate };
-        let spends = spending::decided_part(spends, &ctx.budget.open_inputs);
-        match spending::plan(&spends, &ledger.resources, &ctx.params, &counts, running)? {
-            Plan::Pay { cost, charges } => {
-                ctx.extras.charges = charges;
-                ctx.extras.cost = cost;
-            }
-            Plan::Unpaid { cost, short } => {
-                unpaid = Some(spending::unpaid_text(&short));
-                ctx.extras.cost = cost;
-            }
-        }
-    }
     if wrote {
         refresh_entity_snapshots(ctx)?;
     }
-    Ok(unpaid)
+    let (true, Some(spends)) = (decided, &tool.spends) else { return Ok(None) };
+    let open = &ctx.budget.open_inputs;
+    let holds = |when: &str| {
+        if reads_open(when, open) {
+            return Ok(None);
+        }
+        ctx.with_eval(|eval| crate::expr::evaluate_condition(when, eval)).map(Some).map_err(|error| {
+            ExecError::ruleset_expression(format!("the cost's condition {when:?}: {}", error.message()))
+        })
+    };
+    let spends = spending::applying(spends, &ctx.params, open, &holds)?;
+    let Some(bridge) = ctx.state_bridge.as_deref() else { return Ok(None) };
+    let running = spending::turns_running(bridge.combat());
+    let counts = BridgeCounts { bridge, evaluate: &evaluate };
+    Ok(match spending::plan(&spends, &ledger.resources, &ctx.params, &counts, running)? {
+        Plan::Pay { cost, charges } => {
+            ctx.extras.charges = charges;
+            ctx.extras.cost = cost;
+            None
+        }
+        Plan::Unpaid { cost, short } => {
+            ctx.extras.cost = cost;
+            Some(spending::unpaid_text(&short))
+        }
+    })
 }
 
 /// Runs one tool. A suspended choice is the only exception that leaves it.
