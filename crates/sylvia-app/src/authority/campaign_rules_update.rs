@@ -694,9 +694,9 @@ fn state_predicate_change(
 /// The reviewed changes to a tool's inputs, or `None` when anything else changed. Reviewed: model
 /// guidance (descriptions and Sylvia's annotations, `x-sylvia-gm-fact` and `x-sylvia-gm-role` among
 /// them, and an optional or defaulted input hidden from the model, `x-sylvia-gm-model-hidden`),
-/// what `ease_inputs` and `ease_choices` take out at any depth, since every earlier call still
-/// satisfies it, and a bare object (or a list of them) given its typed shape,
-/// which may refuse an earlier call. Also reviewed, each checked against the
+/// what `ease_inputs` and `ease_choices` take out at any depth, and a bare object (or a list of
+/// them) given its typed shape. Only that shape, and a text's first list of choices, may refuse an
+/// earlier call. Also reviewed, each checked against the
 /// prior declaration: the state predicate changes `state_predicate_change` accepts; an input the
 /// host derived (`x-sylvia-gm-derived`) that is dropped (`dropped_host_input`), since the model
 /// never supplied it; an optional input that is dropped (`dropped_optional_inputs`); and a
@@ -941,8 +941,9 @@ fn ease_inputs(
 
 /// The same question for the text an input or a field takes: it may gain choices, or take any text
 /// where it took a list. A dropped input is ignored by the engine; a removed choice is refused by
-/// it, so losing one, or going from any text to a list, stops the update: the rules may still pass
-/// on a choice a save holds.
+/// it, so losing one stops the update: the rules may still pass on a choice a save holds. A list
+/// where there was none only writes down what the text always had to be, as a typed shape does for
+/// a bare object, so it is reviewed too.
 fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
     let choices = |schema: &JsonMap| match schema.get("enum") {
         None | Some(Json::Null) => Some(None),
@@ -958,7 +959,7 @@ fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'s
         return Some(());
     }
     let (old, new) = (choices(before)?, choices(after)?);
-    if new.is_some_and(|new| old.is_none_or(|old| !old.is_subset(&new))) {
+    if old.zip(new).is_some_and(|(old, new)| !old.is_subset(&new)) {
         return None;
     }
     if !classes.contains(&"changed_input_choices") {
@@ -969,8 +970,8 @@ fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'s
     Some(())
 }
 
-/// `ease_choices` for an input, and both questions for every object inside it: through an object's `properties` and an array's
-/// `items`, and nowhere else. Whatever it leaves is compared whole.
+/// `ease_choices` for an input, and both questions for every object inside it: through an object's
+/// `properties` and an array's `items`, and nowhere else. Whatever it leaves is compared whole.
 fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
     ease_choices(before, after, classes)?;
     let holds = |schema: &JsonMap, key: &str| schema.get(key).is_some_and(Json::is_object);
@@ -2034,8 +2035,8 @@ mod tests {
         assert!(tool_input_change(&after, &before, None).is_none());
     }
 
-    /// Text may gain choices, or take any text where it took a list, in an input and inside one.
-    /// Losing a choice, swapping one, or going from any text to a list stops the update.
+    /// Text may gain choices, take any text where it took a list, or get its first list, in an input
+    /// and inside one. Losing a choice or swapping one stops the update.
     #[test]
     fn text_may_gain_choices_and_never_lose_one() {
         let shapes = |text: serde_json::Value| {
@@ -2055,7 +2056,8 @@ mod tests {
             for after in [&fewer, &other] {
                 assert!(tool_input_change(&before[at], &after[at], None).is_none(), "{at}");
             }
-            assert!(tool_input_change(&open[at], &before[at], None).is_none(), "{at}");
+            let first_list = tool_input_change(&open[at], &before[at], None);
+            assert_eq!(first_list.unwrap(), ["changed_input_choices"], "{at}");
         }
     }
 
@@ -2077,10 +2079,6 @@ mod tests {
             ("a new required field", inside(with("loaded", text.clone()), Some(&["hold", "loaded"]))),
             ("a newly required field", inside(fields.clone(), Some(&["hold", "deck"]))),
             ("a changed type", inside(with("deck", json!({"type": "integer"})), Some(&["hold"]))),
-            (
-                "any text, then a list",
-                inside(with("deck", json!({"type": "string", "enum": ["low"]})), Some(&["hold"])),
-            ),
             (
                 "fewer choices",
                 inside(with("hold", json!({"type": "string", "enum": ["aft"]})), Some(&["hold"])),
