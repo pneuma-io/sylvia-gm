@@ -8614,6 +8614,7 @@ fn a_new_level_five_fighter_has_two_attacks_and_a_wolf_has_one() {
         ends_the_turn(),
         wolf_attacks(json!({"target": "bram"})),
         wolf_attacks(json!({"target": "bram"})),
+        ends_the_turn(),
     ]);
     let result = play(json!({
         "id": "attacks-level-5", "description": "A level 5 fighter and a wolf attack.", "covers": [],
@@ -8621,7 +8622,7 @@ fn a_new_level_five_fighter_has_two_attacks_and_a_wolf_has_one() {
         "participants": [fighter],
         "rolls": [d20(15), d20(5), d20(2), d20(2), d20(2)],
         "steps": [step("I go for the wolf.", replies, json!([
-            committed(2), committed(3), committed(4), committed(5), refused(6, "No Action left"),
+            committed(2), committed(3), committed(4), committed(5), refused(6, "No Action left"), committed(7),
             holds("bram", "attacks_per_action", json!(2))
         ]))]
     }));
