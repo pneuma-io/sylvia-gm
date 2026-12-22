@@ -44226,7 +44226,7 @@ state_kinds:
           mode: {type: string}
           origin: {}
           plane: {}
-          remaining_distance: {type: integer}
+          remaining_distance: {type: number}
           scene_id: {}
           settled_tick: {}
           settling: {type: boolean}
@@ -44436,6 +44436,7 @@ state_kinds:
         items:
           type: object
           properties:
+            attuned_plane: {type: string}
             components: {}
             id: {}
             inventory_item: {}

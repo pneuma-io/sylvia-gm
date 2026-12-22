@@ -234,6 +234,7 @@
   "minimum_model_capability_tier": "sylvia.capability.t06",
   "participant_artifacts": [
     {
+      "entity_kind": "creature",
       "entity_state_schema": {
         "additionalProperties": false,
         "properties": {

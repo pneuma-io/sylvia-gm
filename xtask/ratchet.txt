@@ -94,4 +94,5 @@ ruleset-check sylvia.srd-lite.bg3:runtime_expression_name_unknown 742
 ruleset-check sylvia.srd-lite.bg3:runtime_placeholder_name_unknown 10
 ruleset-check sylvia.srd-lite.bg3:state_field_never_written 29
 ruleset-check sylvia.srd-lite.bg3:state_field_undeclared 2
+ruleset-check sylvia.srd-lite.bg3:state_kind_schema_outside_kind 4
 ruleset-check sylvia.srd-lite.bg3:tool_schema_drift 4

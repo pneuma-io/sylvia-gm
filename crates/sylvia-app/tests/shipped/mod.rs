@@ -20,9 +20,10 @@ pub fn repository() -> PathBuf {
 /// Where a repository path's bytes come from: content 0.4.1 shipped is read from the frozen copy;
 /// everything else from the checkout.
 pub fn recorded(path: impl AsRef<str>) -> PathBuf {
-    const SHIPPED: [&str; 5] = [
+    const SHIPPED: [&str; 6] = [
         "rulesets/srd-lite/",
         "rulesets/riichi-mahjong/riichi-mahjong-0.1.1.sylvia-gm-package",
+        "rulesets/riichi-mahjong/ruleset-source.yaml",
         "campaign-plans/",
         "campaign-settings/severed-lands/",
         "app-data/campaign/",
