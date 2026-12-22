@@ -9025,7 +9025,7 @@ fn a_042_character_has_their_species_traits_after_the_rules_update() {
                     {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
                     {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
                 {"kind": "resume", "expect": []},
-                step("I look away from the singer.", vec![saves("wisdom", "charmed")], json!([
+                step("I look away from the singer.", vec![saves("bram", "wisdom", "charmed")], json!([
                     committed(0),
                     {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details", 0],
                      "equals": {"label": "D20 results", "value": [3, 17], "emphasis": false}}]))
