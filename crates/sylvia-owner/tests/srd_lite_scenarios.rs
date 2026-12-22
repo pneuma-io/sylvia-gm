@@ -8659,7 +8659,7 @@ fn a_turn_open_at_the_update_is_free_and_the_next_one_counts() {
                 tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [0, 0, 0]})),
             ], json!([
                 committed(0), committed(1), committed(2), committed(3),
-                holds("bram", "movement_spent", json!(10)), holds("bram", "movement_remaining", json!(50))
+                holds("bram", "movement_spent", json!(10.0)), holds("bram", "movement_remaining", json!(50.0))
             ])),
             step("I hold there.", vec![ends_the_turn(), ends_the_turn()], json!([
                 committed(0), committed(1),
