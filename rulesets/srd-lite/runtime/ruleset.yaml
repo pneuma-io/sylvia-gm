@@ -44141,14 +44141,6 @@ state_kinds:
           owner: {}
           source_sha256: {}
           species: {}
-      reincarnation:
-        type: object
-        properties:
-          caster: {}
-          complete: {type: boolean}
-          created_tick: {}
-          roll: {}
-          species: {type: [string, 'null']}
       resource_maxima:
         type: [object, 'null']
         properties:
@@ -143329,12 +143321,6 @@ tools:
             export_context:
               _feast_id: _feast_id
             condition: spell == 'heroes_feast'
-          - call: begin_srd_reincarnation
-            params:
-              target_state: '{_target_state_id}'
-              caster_state: '{_caster_state_id}'
-              lasting_state: '{_lasting_state_id}'
-            condition: spell == 'reincarnate'
           - condition: spell == 'dispel_magic'
             on_true:
             - condition: recovery_choice != 'environment'
@@ -143573,16 +143559,6 @@ tools:
               field: _recovery_outcome
               value: '''Unaffected'''
             condition: spell == 'gentle_repose' and target_state.is_alive == true
-          - condition: spell == 'reincarnate'
-            on_true:
-            - set:
-                field: _recovery_outcome
-                value: '''Unaffected'''
-            - set:
-                field: _recovery_outcome
-                value: '''New body choice pending'''
-              condition: target_state.reincarnation != null and target_state.reincarnation.complete ==
-                false
           - call: record_srd_spell_target_result
             params:
               target: '{_target_state_id}'
@@ -144323,96 +144299,6 @@ tools:
       category: internal
       visible_to_player: false
     parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
-  roll_srd_reincarnate_species:
-    effects:
-    - dice:
-        expression: d10
-      store_as: _species_roll
-    - set:
-        field: target_state.reincarnation.roll
-        value: _species_roll
-    - set:
-        field: target_state.reincarnation.species
-        value: null
-    - set:
-        field: target_state.reincarnation.species
-        value: '''dragonborn'''
-      condition: _species_roll.total == 2
-    - set:
-        field: target_state.reincarnation.species
-        value: '''dwarf'''
-      condition: _species_roll.total == 3
-    - set:
-        field: target_state.reincarnation.species
-        value: '''elf'''
-      condition: _species_roll.total == 4
-    - set:
-        field: target_state.reincarnation.species
-        value: '''gnome'''
-      condition: _species_roll.total == 5
-    - set:
-        field: target_state.reincarnation.species
-        value: '''goliath'''
-      condition: _species_roll.total == 6
-    - set:
-        field: target_state.reincarnation.species
-        value: '''halfling'''
-      condition: _species_roll.total == 7
-    - set:
-        field: target_state.reincarnation.species
-        value: '''human'''
-      condition: _species_roll.total == 8
-    - set:
-        field: target_state.reincarnation.species
-        value: '''orc'''
-      condition: _species_roll.total == 9
-    - set:
-        field: target_state.reincarnation.species
-        value: '''tiefling'''
-      condition: _species_roll.total == 10
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-  begin_srd_reincarnation:
-    pre_conditions:
-    - condition: target_state.body_disintegrated != true
-      error: A disintegrated body can be revived only by True Resurrection or Wish.
-    effects:
-    - call: refresh_srd_corpse_protection
-      params:
-        target_state: '{_target_state_id}'
-        lasting_state: '{_lasting_state_id}'
-    - condition: target_state.is_alive == false
-      on_true:
-      - require:
-          condition: target_state.death_tick != null and target_state.soul_willing != null and target_state.body_available
-            != null
-          error: Record this Humanoid's death, remains and willing soul facts.
-      - condition: target_state.death_creature_type == 'humanoid' and target_state.soul_willing == true
-          and target_state.body_available == true and lasting_state.lasting_tick - target_state.death_tick
-          - target_state.death_protected_ticks <= 288000
-        on_true:
-        - require:
-            condition: target_state.reincarnation == null or target_state.reincarnation.complete == true
-            error: Complete the source-owned body choices before another Reincarnate.
-        - set:
-            field: target_state.reincarnation
-            value:
-              caster: _caster_state_id
-              created_tick: lasting_state.lasting_tick
-              complete: false
-        - call: roll_srd_reincarnate_species
-          params:
-            target_state: '{_target_state_id}'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_caster_state_5310b8b23a525eea
     - param_lasting_state_7bff8d20c3cf7d0f
   check_srd_recovery_space:
     effects:
@@ -266670,12 +266556,6 @@ tools:
           export_context:
             _feast_id: _feast_id
           condition: spell == 'heroes_feast'
-        - call: begin_srd_reincarnation
-          params:
-            target_state: '{_target_state_id}'
-            caster_state: '{_caster_state_id}'
-            lasting_state: '{_lasting_state_id}'
-          condition: spell == 'reincarnate'
         - condition: spell == 'dispel_magic'
           on_true:
           - condition: recovery_choice != 'environment'
@@ -266914,15 +266794,6 @@ tools:
             field: _recovery_outcome
             value: '''Unaffected'''
           condition: spell == 'gentle_repose' and target_state.is_alive == true
-        - condition: spell == 'reincarnate'
-          on_true:
-          - set:
-              field: _recovery_outcome
-              value: '''Unaffected'''
-          - set:
-              field: _recovery_outcome
-              value: '''New body choice pending'''
-            condition: target_state.reincarnation != null and target_state.reincarnation.complete == false
         - call: record_srd_spell_target_result
           params:
             target: '{_target_state_id}'
