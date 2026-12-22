@@ -2,7 +2,9 @@
 //! player-known scene (`tactical_grid`) with 0.4.1's recorded answers.
 
 use serde_json::{json, Value as Json};
+use std::collections::BTreeSet;
 use std::path::Path;
+use sylvia_app::package_mechanic::Seen;
 use sylvia_app::package_runtime::{
     materialize_player_action_checker, materialize_player_action_previewer, PackageRuntimeFailure,
 };
@@ -67,7 +69,10 @@ fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
         if case["kind"] == "check" {
             match materialize_player_action_checker(package_id, &tool, &data) {
                 Err(error) => failure(error),
-                Ok(checker) => json!({"reason": checker.check(parameters, state, participants)}),
+                Ok(checker) => {
+                    let seen = Seen { state: state.clone(), participants: participants.clone() };
+                    json!({"reason": checker.decide(parameters, &seen, &BTreeSet::new()).reason})
+                }
             }
         } else {
             match materialize_player_action_previewer(package_id, &tool, &data) {
