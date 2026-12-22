@@ -202,6 +202,12 @@ pub fn stream_item(event: &ServerSentEvent) -> Result<StreamItem, Malformed> {
     Ok(StreamItem::Chunk(data))
 }
 
+/// Whether an event's `error` member says the service is busy ([`reports_busy`]).
+pub fn stream_busy(event: &ServerSentEvent) -> bool {
+    sylvia_base::json::loads(&event.data)
+        .is_ok_and(|data| data.get("error").is_some_and(crate::error::reports_busy))
+}
+
 /// `DoneTrackingStream.observe`: whether the raw bytes so far contained the `[DONE]` sentinel.
 #[derive(Debug, Default, Clone)]
 pub struct DoneTracker {

@@ -475,7 +475,8 @@ async fn status_error(response: &mut HttpResponse, read: Duration) -> Result<Pro
         return Ok(ProviderError::new(
             ErrorKind::Unavailable,
             format!("Gemini unavailable (HTTP {status})."),
-        ));
+        )
+        .answered_with(status, crate::retry::retry_after_seconds(response.header("retry-after"))));
     }
     let body = read_body(response, read).await?;
     let text = sylvia_base::text::casefold(&String::from_utf8_lossy(&body));
