@@ -29,7 +29,8 @@
 //! `TRY_EVERYTHING_SAMPLE_CHARACTERS` (2) and `TRY_EVERYTHING_SAMPLE_PAIRS` (12 per situation):
 //! the sample's size; each case costs the owner's queue about ten worker-seconds, so these hold
 //! the sample to about ten minutes on eight workers,
-//! `TRY_EVERYTHING_TIMING=1` (print where the cases' time went),
+//! `TRY_EVERYTHING_TIMING=1` (print where the cases' time went, and what each read of the
+//! player's options cost),
 //! `TRY_EVERYTHING_CHUNK` (cases per chunk, 32: a situation's cases run in chunks, each on its own
 //! copy of the saved campaign, under the worker limit),
 //! `TRY_EVERYTHING_UPDATE=1` (record a passing complete run), `TRY_EVERYTHING_REPLAY` (a kept
@@ -695,12 +696,17 @@ async fn run_job_inner(
         return result;
     }
     let lit: Vec<&Offer> = offered.offers.iter().filter(|offer| offer.lit).collect();
-    // A dark control the character would act through: its tool takes the character.
+    // Every dark control: its tool called with the selection the page would send. While the
+    // decision is the Game Master's, a control that takes no character isn't the character's to
+    // use at all (its tool commits for the Game Master), so only the character's own are called.
     let dark: Vec<&Offer> = offered
         .offers
         .iter()
         .filter(|offer| !offer.lit && offer.intent.is_some())
-        .filter(|offer| offer.bindings.values().any(|source| source == "actor" || source == "party"))
+        .filter(|offer| {
+            offered.player_decides
+                || offer.bindings.values().any(|source| source == "actor" || source == "party")
+        })
         .collect();
     let verdicts = match availability(&store, &lit).await {
         Ok(verdicts) => verdicts,
