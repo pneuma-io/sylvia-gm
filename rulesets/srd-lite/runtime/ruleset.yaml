@@ -44066,7 +44066,6 @@ state_kinds:
       melee_reach: {}
       memory_link_incapacitated: {}
       memory_unaware: {}
-      metadata: {}
       moonbeam_pending_form_reversion:
         type: [object, 'null']
         properties:
@@ -157370,50 +157369,6 @@ tools:
       visible_to_player: false
     parameters:
     - param_lasting_state_7bff8d20c3cf7d0f
-  identify_srd_inventory_object_spells:
-    effects:
-    - call: validate_srd_inventory_spell_weapon
-      params:
-        actor_state: '{_actor_state_id}'
-        weapon: '{weapon}'
-    - set:
-        field: _identify_weapon_spells
-        value: []
-    - set:
-        field: _identify_weapon_records
-        value: []
-    - set:
-        field: _identify_weapon_records
-        value: lasting_state.turn_effects
-      condition: lasting_state.turn_effects != null
-    - for_each:
-        collection: _identify_weapon_records
-        as: _identify_weapon_record
-        do:
-        - condition: _identify_weapon_record.kind == 'actor_spell_modifier' and _identify_weapon_record.target
-            == _actor_state_id and _identify_weapon_record.weapon == weapon and _identify_weapon_record.concentration
-            != true and lasting_state.lasting_tick + 0.000000001 < _identify_weapon_record.expires_tick
-            and (_identify_weapon_record.spell == 'magic_weapon' or _identify_weapon_record.spell == 'shillelagh')
-          on_true:
-          - set:
-              field: _identify_weapon_active
-              value: _identify_weapon_record.spell == 'magic_weapon'
-          - set:
-              field: _identify_weapon_active
-              value: true
-            condition: _identify_weapon_record.spell == 'shillelagh' and actor_state.held_items != null
-              and weapon in actor_state.held_items
-          - list_push:
-              list: _identify_weapon_spells
-              value: _identify_weapon_record.spell
-            condition: _identify_weapon_active == true and _identify_weapon_record.spell not in _identify_weapon_spells
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_weapon_73979bc6ddb1ae68
-    - param_lasting_state_7bff8d20c3cf7d0f
   identify_srd_anchored_object_spells:
     effects:
     - set:
@@ -157431,8 +157386,7 @@ tools:
         as: _identify_object_record
         do:
         - condition: _identify_object_record.kind == 'illumination_spell' and _identify_object_record.source
-            != '' and (_identify_object_record.source == subject.id or (subject.metadata.participant_ref
-            != null and _identify_object_record.source == subject.metadata.participant_ref))
+            != '' and (_identify_object_record.source == subject.id)
           on_true:
           - call: check_srd_illumination_record
             params:
@@ -157444,23 +157398,6 @@ tools:
               list: _identify_object_spells
               value: _identify_object_record.spell
             condition: _illumination_active == true and _identify_object_record.spell not in _identify_object_spells
-    - condition: subject.metadata.is_object == true and subject.metadata.inventory_owner_ref != null and
-        subject.metadata.inventory_weapon_id != null
-      on_true:
-      - call: identify_srd_inventory_object_spells
-        params:
-          actor_state: '{subject.metadata.inventory_owner_ref}'
-          weapon: '{subject.metadata.inventory_weapon_id}'
-        export_context:
-          _identify_weapon_spells: _identify_weapon_spells
-      - for_each:
-          collection: _identify_weapon_spells
-          as: _identify_weapon_spell
-          do:
-          - list_push:
-              list: _identify_object_spells
-              value: _identify_weapon_spell
-            condition: _identify_weapon_spell not in _identify_object_spells
     metadata:
       category: internal
       visible_to_player: false
@@ -302171,14 +302108,6 @@ tools:
     - set:
         field: _world_native_metadata
         value: merge(_world_native_metadata, _world_native_patch)
-    - condition: subject_state.metadata != null
-      on_true:
-      - set:
-          field: _world_native_metadata
-          value: merge(_world_native_metadata, subject_state.metadata)
-      - set:
-          field: _world_native_metadata
-          value: merge(_world_native_metadata, _world_native_patch)
     metadata:
       category: internal
       visible_to_player: false
