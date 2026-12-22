@@ -39836,7 +39836,6 @@ state_kinds:
       has_extradimensional_pending_returns: {type: boolean}
       has_extradimensional_sources: {type: boolean}
       has_find_path_sources: {type: boolean}
-      has_flame_blade_light: {type: boolean}
       has_flaming_sphere: {type: boolean}
       has_floating_disk_sources: {type: boolean}
       has_foresight: {type: boolean}
@@ -39871,7 +39870,6 @@ state_kinds:
       has_plant_growth_terrain: {type: boolean}
       has_prismatic_walls: {type: boolean}
       has_regenerate: {type: boolean}
-      has_retained_spell_attacks: {type: boolean}
       has_reverse_gravity_pending_returns: {}
       has_reverse_gravity_sources: {type: boolean}
       has_rope_trick_pending_drops: {type: boolean}
@@ -44235,7 +44233,6 @@ state_kinds:
       rest_sleep_ticks: {type: integer}
       rest_trance_ticks: {type: integer}
       resurrection_tax: {type: boolean}
-      retained_attack_source_id: {}
       revival_penalty: {type: integer}
       saving_throw_modifiers:
         type: [object, 'null']
@@ -75294,12 +75291,6 @@ tools:
         lasting_state: '{_lasting_state_id}'
       condition: source_state.concentration_effect_family == 'dragon_breath' and source_state.dragon_breath_source_id
         != null
-    - call: retire_srd_retained_spell_attack_source
-      params:
-        source_id: '{source_state.retained_attack_source_id}'
-        lasting_state: '{_lasting_state_id}'
-      condition: source_state.concentration_effect_family == 'retained_spell_attack' and source_state.retained_attack_source_id
-        != null
     - condition: source_state.concentration_effect_family == 'gust_of_wind'
       on_true:
       - call: retire_srd_gust_source
@@ -77140,11 +77131,6 @@ tools:
         - call: refresh_srd_dragon_breath
           params:
             lasting_state: '{_lasting_state_id}'
-      - condition: lasting_state.has_retained_spell_attacks == true
-        on_true:
-        - call: refresh_srd_retained_spell_attacks
-          params:
-            lasting_state: '{_lasting_state_id}'
       - condition: lasting_state.has_sunbeam_sources == true
         on_true:
         - call: refresh_srd_sunbeam
@@ -78380,10 +78366,6 @@ tools:
       params:
         lasting_state: '{_lasting_state_id}'
       condition: lasting_state.has_sunbeam_blinds == true
-    - call: refresh_srd_retained_spell_attacks
-      params:
-        lasting_state: '{_lasting_state_id}'
-      condition: lasting_state.has_retained_spell_attacks == true
     - call: refresh_srd_dragon_breath
       params:
         lasting_state: '{_lasting_state_id}'
@@ -112438,23 +112420,6 @@ tools:
       export_context: '*'
       condition: _pending_action.kind == 'spell_attack' and _pending_action.status == 'open' and _pending_action.owner_kind
         == 'produce_flame'
-    - condition: _pending_action.kind == 'spell_attack' and _pending_action.status == 'open' and _pending_action.owner_kind
-        == 'retained_spell_attack'
-      on_true:
-      - set:
-          field: _retained_event
-          value: _pending_action
-      - call: complete_srd_vampiric_touch_attack
-        params:
-          caster_state: '{_retained_event.retained_attack_parameters.caster_state}'
-          target: '{_retained_event.retained_attack_parameters.target}'
-          _retained_attack_bonus: '{_retained_event.retained_attack_parameters._retained_attack_bonus}'
-          _retained_dice_count: '{_retained_event.retained_attack_parameters._retained_dice_count}'
-          _retained_max_range: '{_retained_event.retained_attack_parameters._retained_max_range}'
-          _retained_casting_ability: '{_retained_event.retained_attack_parameters._retained_casting_ability}'
-          source_id: '{_retained_event.retained_attack_parameters.source_id}'
-          pending_action_id: '{pending_action_id}'
-        export_context: '*'
     - condition: _pending_action.kind == 'spell_attack' and _pending_action.status == 'open' and _pending_action.stage
         == 'spell_attack_reaction' and _pending_action.lite_scorching_ray_cursor != null
       on_true:
@@ -112505,7 +112470,7 @@ tools:
           witness_state_ids: '{_pending_action.lite_scorching_ray_cursor.parameters.witness_state_ids}'
           minor_elementals_damage_type: '{_pending_action.lite_scorching_ray_cursor.parameters.minor_elementals_damage_type}'
           pending_action_id: '{pending_action_id}'
-          lasting_state: '{_lasting_state_id}'
+          lasting_state: null
         export_context:
           _spell_summary_rows: _spell_summary_rows
           _spell_detail_rows: _spell_detail_rows
@@ -112896,8 +112861,8 @@ tools:
         minor_same_plane: '{_pending_action.parameters.minor_same_plane}'
       export_context: '*'
       condition: (_pending_action.kind == 'spell_attack' and _pending_action.status == 'open' and _pending_action.owner_kind
-        != 'produce_flame' and _pending_action.owner_kind != 'chromatic_orb' and _pending_action.owner_kind
-        != 'retained_spell_attack') and _pending_action.lite_scorching_ray_cursor == null
+        != 'produce_flame' and _pending_action.owner_kind != 'chromatic_orb') and _pending_action.lite_scorching_ray_cursor
+        == null
     - call: complete_srd_chromatic_orb_attack
       params:
         pending_action_id: '{pending_action_id}'
@@ -125364,23 +125329,6 @@ tools:
           field: _information_sunlight
           value: true
         condition: _sunbeam_sunlight == true
-    - condition: lasting_state.has_flame_blade_light == true
-      on_true:
-      - call: resolve_srd_flame_blade_light
-        params:
-          point: '{point}'
-          plane: '{plane}'
-        export_context:
-          _flame_magic_bright: _flame_magic_bright
-          _flame_magic_dim: _flame_magic_dim
-      - set:
-          field: _light_magic_dim
-          value: true
-        condition: _flame_magic_dim == true
-      - set:
-          field: _light_magic_bright
-          value: true
-        condition: _flame_magic_bright == true
     - condition: lasting_state.has_flaming_sphere == true
       on_true:
       - call: resolve_srd_flaming_sphere_light
@@ -143610,12 +143558,6 @@ tools:
             - set:
                 field: _dispel_remove
                 value: _dispel_succeeded
-            - call: finish_srd_retained_spell_attack_removal
-              params:
-                caster_state: '{_dispel_effect.caster}'
-                source_id: '{_dispel_effect.source_id}'
-                lasting_state: '{_lasting_state_id}'
-              condition: _dispel_succeeded == true and _dispel_effect.kind == 'retained_spell_attack'
             - condition: _dispel_roll == null
               on_true:
               - list_push:
@@ -152992,10 +152934,6 @@ tools:
       params:
         lasting_state: '{_lasting_state_id}'
       condition: lasting_state.has_moonbeam == true
-    - call: refresh_srd_flame_blade_darkness
-      params:
-        lasting_state: '{_lasting_state_id}'
-      condition: lasting_state.has_flame_blade_light == true
     - call: refresh_srd_flaming_sphere_darkness
       params:
         lasting_state: '{_lasting_state_id}'
@@ -168760,22 +168698,6 @@ tools:
       params:
         target_state: '{_target_state_id}'
       condition: _removed_senses == true and target_state.respiration_medium != null
-    - condition: lasting_state.has_retained_spell_attacks == true
-      on_true:
-      - for_each:
-          collection: removed_effects
-          as: _retained_removed
-          do:
-          - call: finish_srd_retained_spell_attack_removal
-            params:
-              caster_state: '{_retained_removed.caster}'
-              source_id: '{_retained_removed.source_id}'
-              lasting_state: '{_lasting_state_id}'
-            condition: _retained_removed.kind == 'retained_spell_attack' and _retained_removed.target
-              == _target_state_id
-      - call: refresh_srd_retained_spell_attacks
-        params:
-          lasting_state: '{_lasting_state_id}'
     - condition: lasting_state.has_dragon_breath == true
       on_true:
       - for_each:
@@ -282834,131 +282756,6 @@ tools:
     - param_minor_elementals_damage_type_9c99a3aafb5abaaa
     - param_observe_damage_type_2bf36d01317f8603
     - param_render_damage_snapshot_aaa9166b81ec70f5
-  check_srd_retained_spell_attack_record:
-    effects:
-    - set:
-        field: _retained_live
-        value: record.kind == 'retained_spell_attack' and record.active == true and record.caster == _caster_state_id
-          and lasting_state.lasting_tick != null and lasting_state.lasting_tick < record.expires_tick
-          and caster_state.concentration_spell_id == record.spell and caster_state.concentration_effect_family
-          == 'retained_spell_attack' and caster_state.concentration_started_tick == record.created_tick
-    - set:
-        field: _retained_live
-        value: _retained_live == true and caster_state.retained_attack_source_id == record.source_id and
-          caster_state.is_alive == true and caster_state.hp > 0 and not ('incapacitated' in caster_state.conditions
-          or 'paralyzed' in caster_state.conditions or 'petrified' in caster_state.conditions or 'stunned'
-          in caster_state.conditions or 'unconscious' in caster_state.conditions)
-    - set:
-        field: _retained_active
-        value: _retained_live == true and record.suppressed != true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_record_6f8a25da8bc52225
-    - param_lasting_state_7bff8d20c3cf7d0f
-  refresh_srd_retained_spell_attacks:
-    effects:
-    - call: initialize_srd_lite_constants_997a75ad090b
-      export_context: '*'
-    - set:
-        field: _retained_any
-        value: false
-    - set:
-        field: _retained_records
-        value: lasting_state.turn_effects
-      condition: lasting_state.turn_effects != null
-    - for_each:
-        collection: _retained_records
-        as: _retained_record
-        do:
-        - condition: _retained_record.kind == 'retained_spell_attack'
-          on_true:
-          - call: check_srd_retained_spell_attack_record
-            params:
-              caster_state: '{_retained_record.caster}'
-              record: '{_retained_record}'
-            export_context:
-              _retained_live: _retained_live
-          - condition: _retained_live == true
-            on_true:
-            - list_push:
-                list: _retained_kept
-                value: _retained_record
-            - set:
-                field: _retained_any
-                value: true
-          on_false:
-          - list_push:
-              list: _retained_kept
-              value: _retained_record
-    - set:
-        field: lasting_state.turn_effects
-        value: _retained_kept
-    - set:
-        field: lasting_state.has_retained_spell_attacks
-        value: _retained_any == true
-    - call: refresh_srd_flame_blade_light_index
-      params:
-        lasting_state: '{_lasting_state_id}'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retire_srd_retained_spell_attack_source:
-    effects:
-    - set:
-        field: _retained_retired
-        value: false
-    - call: initialize_srd_lite_constants_997a75ad090b
-      export_context: '*'
-    - set:
-        field: _retained_records
-        value: lasting_state.turn_effects
-      condition: lasting_state.turn_effects != null
-    - for_each:
-        collection: _retained_records
-        as: _retained_record
-        do:
-        - condition: _retained_record.kind == 'retained_spell_attack' and _retained_record.source_id ==
-            source_id
-          on_true:
-          - set:
-              field: _retained_retired
-              value: true
-          on_false:
-          - list_push:
-              list: _retained_kept
-              value: _retained_record
-    - set:
-        field: lasting_state.turn_effects
-        value: _retained_kept
-    - call: refresh_srd_retained_spell_attacks
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_source_id_da8b650d256d2fc5
-    - param_lasting_state_7bff8d20c3cf7d0f
-  finish_srd_retained_spell_attack_removal:
-    effects:
-    - call: end_srd_concentration_node
-      params:
-        source_state: '{_caster_state_id}'
-        target_state: '{_caster_state_id}'
-      condition: caster_state.concentration_effect_family == 'retained_spell_attack' and caster_state.concentration_cast_id
-        == source_id and caster_state.retained_attack_source_id == source_id
-    - call: retire_srd_retained_spell_attack_source
-      params:
-        source_id: '{source_id}'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_source_id_da8b650d256d2fc5
   qualify_srd_scene_hand_occupancy:
     effects:
     - call: qualify_srd_scene_hand_native_occupancy
@@ -282967,30 +282764,8 @@ tools:
         hand_capacity: '{hand_capacity}'
         holdings: '{holdings}'
       export_context:
-        _scene_hand_capacity: _scene_hand_capacity
-        _scene_hands_used: _scene_hands_used
         _scene_free_hand_count: _scene_free_hand_count
         _scene_hand_record: _scene_hand_record
-    - condition: lasting_state.has_retained_spell_attacks == true
-      on_true:
-      - call: check_srd_flame_blade_hand_occupancy
-        params:
-          caster_state: '{_actor_state_id}'
-          native_record: '{_scene_hand_record}'
-          native_indices: '{_scene_hands_used}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _flame_hand_occupied: _flame_hand_occupied
-          _flame_hand_index: _flame_hand_index
-          _flame_hand_source_id: _flame_hand_source_id
-      - condition: _flame_hand_occupied == true
-        on_true:
-        - list_push:
-            list: _scene_hands_used
-            value: _flame_hand_index
-        - set:
-            field: _scene_free_hand_count
-            value: _scene_hand_capacity - len(_scene_hands_used)
     metadata:
       category: internal
       visible_to_player: false
@@ -283090,84 +282865,6 @@ tools:
         additionalProperties: false
       max_items: 9
     - param_lasting_state_f791c68f01bb49c8
-  check_srd_flame_blade_hand_occupancy:
-    effects:
-    - set:
-        field: _flame_source
-        value: null
-    - set:
-        field: _flame_records
-        value: []
-    - set:
-        field: _flame_records
-        value: lasting_state.turn_effects
-      condition: lasting_state.turn_effects != null
-    - for_each:
-        collection: _flame_records
-        as: _flame_candidate
-        do:
-        - condition: _flame_candidate.kind == 'retained_spell_attack' and _flame_candidate.spell == 'flame_blade'
-            and _flame_candidate.caster == _caster_state_id and _flame_candidate.source_id == caster_state.retained_attack_source_id
-          on_true:
-          - call: check_srd_retained_spell_attack_record
-            params:
-              caster_state: '{_caster_state_id}'
-              record: '{_flame_candidate}'
-            export_context:
-              _retained_live: _retained_live
-              _retained_active: _retained_active
-          - set:
-              field: _flame_source
-              value: _flame_candidate
-            condition: _retained_live == true
-    - set:
-        field: _flame_hand_occupied
-        value: false
-    - set:
-        field: _flame_hand_index
-        value: -1
-    - set:
-        field: _flame_hand_source_id
-        value: ''''''
-    - condition: _flame_source != null and _retained_active == true and _flame_source.blade_manifested
-        == true
-      on_true:
-      - require:
-          condition: _flame_source.hand_body.height == native_record.height and _flame_source.hand_body.footprint.kind
-            == native_record.footprint.kind and _flame_source.hand_body.form_source_id == native_record.form_source_id
-          error: Flame Blade's body changed; release and evoke it in the current hand.
-      - condition: native_record.footprint.kind == 'box'
-        on_true:
-        - require:
-            condition: _flame_source.hand_body.footprint.half_extents[0] == native_record.footprint.half_extents[0]
-              and _flame_source.hand_body.footprint.half_extents[1] == native_record.footprint.half_extents[1]
-            error: Flame Blade's Box body changed; release and evoke it again.
-        on_false:
-        - require:
-            condition: native_record.footprint.kind == 'circle' and _flame_source.hand_body.footprint.radius
-              == native_record.footprint.radius
-            error: Flame Blade's circular body changed; release and evoke it again.
-      - require:
-          condition: _flame_source.hand_index >= 0 and _flame_source.hand_index < native_record.capacity
-            and _flame_source.hand_index not in native_indices
-          error: Flame Blade's hand must remain in this anatomy and free of actual items.
-      - set:
-          field: _flame_hand_occupied
-          value: true
-      - set:
-          field: _flame_hand_index
-          value: _flame_source.hand_index
-      - set:
-          field: _flame_hand_source_id
-          value: _flame_source.source_id
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_native_record_a14681868cea761a
-    - param_native_indices_23d2a6a38713696d
-    - param_lasting_state_7bff8d20c3cf7d0f
   qualify_srd_scene_hand_native_occupancy:
     effects:
     - call: srd_information_scene_entity
@@ -283455,328 +283152,6 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_hand_capacity_ccd44a64284b5424
     - param_holdings_6cf9bbd7865d33d3
-  resolve_srd_flame_blade_light_path:
-    effects:
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
-    - set:
-        field: _flame_light_blocked
-        value: false
-    - set:
-        field: _flame_barriers
-        value: lasting_state.spatial_scene.geometry
-    - for_each:
-        collection: _flame_barriers
-        as: _flame_barrier
-        do:
-        - condition: _flame_barrier.active == true and _flame_barrier.visibility == 'opaque'
-          on_true:
-          - set:
-              field: _flame_barrier_plane
-              value: '''material'''
-          - set:
-              field: _flame_barrier_plane
-              value: _flame_barrier.metadata.plane
-            condition: _flame_barrier.metadata.plane != null
-          - condition: _flame_barrier_plane == plane
-            on_true:
-            - call: srd_information_segment_interval
-              params:
-                start: '{start}'
-                end: '{end}'
-                volume: '{_flame_barrier.volume}'
-              export_context:
-                _segment_hit: _segment_hit
-                _segment_entry: _segment_entry
-                _segment_exit: _segment_exit
-            - condition: _segment_hit == true and _segment_exit > _segment_entry
-              on_true:
-              - require:
-                  condition: _flame_barrier.volume.kind == 'box' or _flame_barrier.volume.kind == 'cylinder'
-                  error: Flame Blade light obstruction needs admitted Box or Cylinder interior geometry.
-              - set:
-                  field: _flame_path_fraction
-                  value: (_segment_entry + _segment_exit) * 0.5
-              - set:
-                  field: _flame_path_0
-                  value: start[0] + (end[0] - start[0]) * _flame_path_fraction
-              - set:
-                  field: _flame_path_1
-                  value: start[1] + (end[1] - start[1]) * _flame_path_fraction
-              - set:
-                  field: _flame_path_2
-                  value: start[2] + (end[2] - start[2]) * _flame_path_fraction
-              - set:
-                  field: _flame_path_interior
-                  value: false
-              - set:
-                  field: _flame_path_interior
-                  value: _flame_path_0 > _flame_barrier.volume.min[0] and _flame_path_0 < _flame_barrier.volume.max[0]
-                    and _flame_path_1 > _flame_barrier.volume.min[1] and _flame_path_1 < _flame_barrier.volume.max[1]
-                    and _flame_path_2 > _flame_barrier.volume.min[2] and _flame_path_2 < _flame_barrier.volume.max[2]
-                condition: _flame_barrier.volume.kind == 'box'
-              - set:
-                  field: _flame_path_interior
-                  value: (_flame_path_0 - _flame_barrier.volume.center[0]) ** 2 + (_flame_path_1 - _flame_barrier.volume.center[1])
-                    ** 2 < _flame_barrier.volume.radius ** 2 and _flame_path_2 > _flame_barrier.volume.center[2]
-                    and _flame_path_2 < _flame_barrier.volume.center[2] + _flame_barrier.volume.height
-                condition: _flame_barrier.volume.kind == 'cylinder'
-              - set:
-                  field: _flame_light_blocked
-                  value: true
-                condition: _flame_path_interior == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_start_d98e3be2ca5dca70
-    - param_end_2ff639971e9448b4
-    - param_plane_1f147b6f378b0935
-    - param_lasting_state_7bff8d20c3cf7d0f
-  refresh_srd_flame_blade_light_index:
-    effects:
-    - set:
-        field: lasting_state.has_flame_blade_light
-        value: false
-    - set:
-        field: _flame_index_records
-        value: []
-    - set:
-        field: _flame_index_records
-        value: lasting_state.turn_effects
-      condition: lasting_state.turn_effects != null
-    - for_each:
-        collection: _flame_index_records
-        as: _flame_index_record
-        do:
-        - set:
-            field: lasting_state.has_flame_blade_light
-            value: true
-          condition: _flame_index_record.kind == 'retained_spell_attack' and _flame_index_record.spell
-            == 'flame_blade' and _flame_index_record.active == true and lasting_state.lasting_tick < _flame_index_record.expires_tick
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
-  check_srd_flame_blade_light_record:
-    effects:
-    - set:
-        field: _flame_light_active
-        value: false
-    - set:
-        field: _flame_light_origin
-        value: null
-    - set:
-        field: _flame_light_plane
-        value: null
-    - call: check_srd_retained_spell_attack_record
-      params:
-        caster_state: '{_caster_state_id}'
-        record: '{record}'
-      export_context:
-        _retained_active: _retained_active
-    - condition: _retained_active == true and record.spell == 'flame_blade' and record.blade_manifested
-        == true
-      on_true:
-      - call: qualify_srd_scene_hand_occupancy
-        params:
-          actor_state: '{_caster_state_id}'
-        export_context:
-          _scene_hands_used: _scene_hands_used
-      - require:
-          condition: record.hand_index in _scene_hands_used
-          error: Flame Blade's manifested hand needs current anatomical qualification.
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_caster_state_id}'
-        export_context:
-          _info_position: _info_position
-          _info_scene_entity: _info_scene_entity
-      - set:
-          field: _flame_light_origin
-          value: _info_position
-      - set:
-          field: _flame_light_plane
-          value: '''material'''
-      - set:
-          field: _flame_light_plane
-          value: _info_scene_entity.metadata.plane
-        condition: _info_scene_entity.metadata.plane != null
-      - set:
-          field: _flame_light_active
-          value: true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_record_6f8a25da8bc52225
-  resolve_srd_flame_blade_light:
-    effects:
-    - set:
-        field: _flame_magic_bright
-        value: false
-    - set:
-        field: _flame_magic_dim
-        value: false
-    - set:
-        field: _flame_light_records
-        value: []
-    - set:
-        field: _flame_light_records
-        value: lasting_state.turn_effects
-      condition: lasting_state.has_flame_blade_light == true
-    - for_each:
-        collection: _flame_light_records
-        as: _flame_light_record
-        do:
-        - condition: _flame_light_record.kind == 'retained_spell_attack' and _flame_light_record.spell
-            == 'flame_blade'
-          on_true:
-          - call: check_srd_flame_blade_light_record
-            params:
-              caster_state: '{_flame_light_record.caster}'
-              record: '{_flame_light_record}'
-            export_context:
-              _flame_light_active: _flame_light_active
-              _flame_light_origin: _flame_light_origin
-              _flame_light_plane: _flame_light_plane
-          - condition: _flame_light_active == true and _flame_light_plane == plane
-            on_true:
-            - call: measure_srd_information_distance
-              params:
-                start: '{_flame_light_origin}'
-                end: '{point}'
-              export_context:
-                _flame_light_distance: _scene_distance
-            - condition: _flame_light_distance <= 20
-              on_true:
-              - call: resolve_srd_flame_blade_light_path
-                params:
-                  start: '{_flame_light_origin}'
-                  end: '{point}'
-                  plane: '{plane}'
-                export_context:
-                  _flame_light_blocked: _flame_light_blocked
-              - condition: _flame_light_blocked != true
-                on_true:
-                - set:
-                    field: _flame_magic_dim
-                    value: true
-                - set:
-                    field: _flame_magic_bright
-                    value: true
-                  condition: _flame_light_distance <= 10
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_point_5302e4c3a7d97ba4
-    - param_plane_1f147b6f378b0935
-    - param_lasting_state_7bff8d20c3cf7d0f
-  refresh_srd_flame_blade_darkness:
-    effects:
-    - set:
-        field: _flame_overlap_records
-        value: []
-    - set:
-        field: _flame_overlap_records
-        value: lasting_state.turn_effects
-      condition: lasting_state.has_flame_blade_light == true and lasting_state.has_illumination_spells
-        == true
-    - for_each:
-        collection: _flame_overlap_records
-        as: _flame_overlap_dark
-        do:
-        - condition: _flame_overlap_dark.kind == 'illumination_spell' and _flame_overlap_dark.spell ==
-            'darkness'
-          on_true:
-          - call: check_srd_illumination_record
-            params:
-              caster_state: '{_flame_overlap_dark.caster}'
-              record: '{_flame_overlap_dark}'
-            export_context:
-              _illumination_active: _illumination_active
-              _illumination_origin: _illumination_origin
-              _illumination_plane: _illumination_plane
-              _illumination_covered: _illumination_covered
-          - set:
-              field: _flame_dark_origin
-              value: _illumination_origin
-          - set:
-              field: _flame_dark_plane
-              value: _illumination_plane
-          - for_each:
-              collection: _flame_overlap_records
-              as: _flame_overlap_other
-              do:
-              - condition: _flame_overlap_other.kind == 'retained_spell_attack' and _flame_overlap_other.spell
-                  == 'flame_blade' and _flame_overlap_other.slot_level <= 2
-                on_true:
-                - call: check_srd_flame_blade_light_record
-                  params:
-                    caster_state: '{_flame_overlap_other.caster}'
-                    record: '{_flame_overlap_other}'
-                  export_context:
-                    _flame_light_active: _flame_light_active
-                    _flame_light_origin: _flame_light_origin
-                    _flame_light_plane: _flame_light_plane
-                - condition: _flame_light_active == true and _flame_light_plane == _flame_dark_plane
-                  on_true:
-                  - call: measure_srd_information_distance
-                    params:
-                      start: '{_flame_light_origin}'
-                      end: '{_flame_dark_origin}'
-                    export_context:
-                      _flame_overlap_distance: _scene_distance
-                  - condition: _flame_overlap_distance <= 20 + _flame_overlap_dark.dark_radius
-                    on_true:
-                    - set:
-                        field: _flame_overlap_fraction
-                        value: 0
-                    - set:
-                        field: _flame_overlap_fraction
-                        value: max(0, (_flame_overlap_distance - _flame_overlap_dark.dark_radius) * _flame_overlap_distance
-                          ** -1)
-                      condition: _flame_overlap_distance > 0
-                    - set:
-                        field: _flame_overlap_point
-                        value:
-                        - _flame_light_origin[0] + (_flame_dark_origin[0] - _flame_light_origin[0]) *
-                          _flame_overlap_fraction
-                        - _flame_light_origin[1] + (_flame_dark_origin[1] - _flame_light_origin[1]) *
-                          _flame_overlap_fraction
-                        - _flame_light_origin[2] + (_flame_dark_origin[2] - _flame_light_origin[2]) *
-                          _flame_overlap_fraction
-                    - call: resolve_srd_flame_blade_light_path
-                      params:
-                        start: '{_flame_light_origin}'
-                        end: '{_flame_overlap_point}'
-                        plane: '{_flame_light_plane}'
-                      export_context:
-                        _flame_light_blocked: _flame_light_blocked
-                    - require:
-                        condition: _flame_light_blocked != true
-                        error: Occluded overlap needs admitted clipped light volumes.
-                    - call: finish_srd_retained_spell_attack_removal
-                      params:
-                        caster_state: '{_flame_overlap_other.caster}'
-                        source_id: '{_flame_overlap_other.source_id}'
-            condition: _illumination_active == true and _illumination_covered != true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
   resolve_srd_magic_jar_body_equipment:
     description: Internal shared armor/shield calculation; does not mutate equipment or spend time.
     effects:
@@ -315265,10 +314640,6 @@ tools:
       params:
         lasting_state: '{_lasting_state_id}'
       condition: lasting_state.has_dragon_breath == true
-    - call: refresh_srd_retained_spell_attacks
-      params:
-        lasting_state: '{_lasting_state_id}'
-      condition: lasting_state.has_retained_spell_attacks == true
     - call: refresh_srd_sunbeam
       params:
         lasting_state: '{_lasting_state_id}'
@@ -326965,142 +326336,6 @@ tools:
     - param_caster_state_5310b8b23a525eea
     - param_record_6f8a25da8bc52225
     - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_check_srd_flame_blade_hand_occupancy:
-    effects:
-    - set:
-        field: _flame_source
-        value: null
-    - set:
-        field: _flame_records
-        value: []
-    - set:
-        field: _flame_records
-        value: lasting_state.turn_effects
-      condition: lasting_state.turn_effects != null
-    - for_each:
-        collection: _flame_records
-        as: _flame_candidate
-        do:
-        - condition: _flame_candidate.kind == 'retained_spell_attack' and _flame_candidate.spell == 'flame_blade'
-            and _flame_candidate.caster == _caster_state_id and _flame_candidate.source_id == caster_state.retained_attack_source_id
-          on_true:
-          - call: retained_spell_query_check_srd_retained_spell_attack_record
-            params:
-              caster_state: '{_caster_state_id}'
-              record: '{_flame_candidate}'
-              lasting_state: '{_lasting_state_id}'
-            export_context:
-              _retained_live: _retained_live
-              _retained_active: _retained_active
-          - set:
-              field: _flame_source
-              value: _flame_candidate
-            condition: _retained_live == true
-    - set:
-        field: _flame_hand_occupied
-        value: false
-    - set:
-        field: _flame_hand_index
-        value: -1
-    - set:
-        field: _flame_hand_source_id
-        value: ''''''
-    - condition: _flame_source != null and _retained_active == true and _flame_source.blade_manifested
-        == true
-      on_true:
-      - require:
-          condition: _flame_source.hand_body.height == native_record.height and _flame_source.hand_body.footprint.kind
-            == native_record.footprint.kind and _flame_source.hand_body.form_source_id == native_record.form_source_id
-          error: Flame Blade's body changed; release and evoke it in the current hand.
-      - condition: native_record.footprint.kind == 'box'
-        on_true:
-        - require:
-            condition: _flame_source.hand_body.footprint.half_extents[0] == native_record.footprint.half_extents[0]
-              and _flame_source.hand_body.footprint.half_extents[1] == native_record.footprint.half_extents[1]
-            error: Flame Blade's Box body changed; release and evoke it again.
-        on_false:
-        - require:
-            condition: native_record.footprint.kind == 'circle' and _flame_source.hand_body.footprint.radius
-              == native_record.footprint.radius
-            error: Flame Blade's circular body changed; release and evoke it again.
-      - require:
-          condition: _flame_source.hand_index >= 0 and _flame_source.hand_index < native_record.capacity
-            and _flame_source.hand_index not in native_indices
-          error: Flame Blade's hand must remain in this anatomy and free of actual items.
-      - set:
-          field: _flame_hand_occupied
-          value: true
-      - set:
-          field: _flame_hand_index
-          value: _flame_source.hand_index
-      - set:
-          field: _flame_hand_source_id
-          value: _flame_source.source_id
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_native_record_a14681868cea761a
-    - param_native_indices_23d2a6a38713696d
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_check_srd_flame_blade_light_record:
-    effects:
-    - set:
-        field: _flame_light_active
-        value: false
-    - set:
-        field: _flame_light_origin
-        value: null
-    - set:
-        field: _flame_light_plane
-        value: null
-    - call: retained_spell_query_check_srd_retained_spell_attack_record
-      params:
-        caster_state: '{_caster_state_id}'
-        record: '{record}'
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _retained_active: _retained_active
-    - condition: _retained_active == true and record.spell == 'flame_blade' and record.blade_manifested
-        == true
-      on_true:
-      - call: retained_spell_query_qualify_srd_scene_hand_occupancy
-        params:
-          actor_state: '{_caster_state_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _scene_hands_used: _scene_hands_used
-      - require:
-          condition: record.hand_index in _scene_hands_used
-          error: Flame Blade's manifested hand needs current anatomical qualification.
-      - call: retained_spell_query_srd_information_scene_entity
-        params:
-          subject: '{_caster_state_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _info_position: _info_position
-          _info_scene_entity: _info_scene_entity
-      - set:
-          field: _flame_light_origin
-          value: _info_position
-      - set:
-          field: _flame_light_plane
-          value: '''material'''
-      - set:
-          field: _flame_light_plane
-          value: _info_scene_entity.metadata.plane
-        condition: _info_scene_entity.metadata.plane != null
-      - set:
-          field: _flame_light_active
-          value: true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_record_6f8a25da8bc52225
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_check_srd_form_light:
     effects:
     - set:
@@ -328176,30 +327411,6 @@ tools:
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_check_srd_retained_spell_attack_record:
-    effects:
-    - set:
-        field: _retained_live
-        value: record.kind == 'retained_spell_attack' and record.active == true and record.caster == _caster_state_id
-          and lasting_state.lasting_tick != null and lasting_state.lasting_tick < record.expires_tick
-          and caster_state.concentration_spell_id == record.spell and caster_state.concentration_effect_family
-          == 'retained_spell_attack' and caster_state.concentration_started_tick == record.created_tick
-    - set:
-        field: _retained_live
-        value: _retained_live == true and caster_state.retained_attack_source_id == record.source_id and
-          caster_state.is_alive == true and caster_state.hp > 0 and not ('incapacitated' in caster_state.conditions
-          or 'paralyzed' in caster_state.conditions or 'petrified' in caster_state.conditions or 'stunned'
-          in caster_state.conditions or 'unconscious' in caster_state.conditions)
-    - set:
-        field: _retained_active
-        value: _retained_live == true and record.suppressed != true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_record_6f8a25da8bc52225
     - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_check_srd_secure_area_information:
     effects:
@@ -330864,12 +330075,6 @@ tools:
         source_id: '{source_state.dragon_breath_source_id}'
         lasting_state: '{_lasting_state_id}'
       condition: source_state.concentration_effect_family == 'dragon_breath' and source_state.dragon_breath_source_id
-        != null
-    - call: retained_spell_query_retire_srd_retained_spell_attack_source
-      params:
-        source_id: '{source_state.retained_attack_source_id}'
-        lasting_state: '{_lasting_state_id}'
-      condition: source_state.concentration_effect_family == 'retained_spell_attack' and source_state.retained_attack_source_id
         != null
     - condition: source_state.concentration_effect_family == 'gust_of_wind'
       on_true:
@@ -334313,233 +333518,6 @@ tools:
     - param_caster_id_4f503644c31d7b6e
     - param_target_id_2f903d791e4b6766
     - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_qualify_srd_scene_hand_native_occupancy:
-    effects:
-    - call: retained_spell_query_srd_information_scene_entity
-      params:
-        subject: '{_actor_state_id}'
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _hands_body
-        value: _info_scene_entity
-    - require:
-        condition: actor_state.creature_kind != null and _hands_body.metadata.is_object != true and _hands_body.metadata.plane
-          != null
-        error: Hand anatomy needs an actual admitted creature body and plane.
-    - require:
-        condition: actor_state.held_items != null and actor_state.inventory != null
-        error: Record the actual held items through their existing inventory owner first.
-    - set:
-        field: _hands_held_actual
-        value: actor_state.held_items
-    - require:
-        condition: len(_hands_held_actual) <= 8
-        error: At most eight held items are admitted here.
-    - set:
-        field: _hands_form
-        value: null
-    - set:
-        field: _hands_form
-        value: actor_state.form_current_source_id
-      condition: actor_state.form_current_source_id != null
-    - set:
-        field: _hands_shield_item
-        value: null
-    - condition: actor_state.worn_shield != null
-      on_true:
-      - require:
-          condition: actor_state.worn_shield.inventory_item != null and actor_state.worn_shield.inventory_item
-            in actor_state.inventory
-          error: The actual wielded shield must remain in its owner's inventory.
-      - set:
-          field: _hands_shield_item
-          value: actor_state.worn_shield.inventory_item
-        condition: actor_state.weapon_sets.active_set != 'ranged'
-    - set:
-        field: _scene_hand_record
-        value: null
-    - condition: hand_capacity != null
-      on_true:
-      - require:
-          condition: holdings != null
-          error: Supply the current factual grasp assignments.
-      - set:
-          field: _scene_hand_record
-          value:
-            capacity: hand_capacity
-            holdings: holdings
-            footprint: _hands_body.footprint
-            height: _hands_body.height
-            form_source_id: null
-            held_items: _hands_held_actual
-            worn_shield_inventory_item: null
-      - condition: _hands_form != null
-        on_true:
-        - set:
-            field: _hands_record_patch
-            value:
-              form_source_id: _hands_form
-        - set:
-            field: _scene_hand_record
-            value: merge(_scene_hand_record, _hands_record_patch)
-      - condition: _hands_shield_item != null
-        on_true:
-        - set:
-            field: _hands_record_patch
-            value:
-              worn_shield_inventory_item: _hands_shield_item
-        - set:
-            field: _scene_hand_record
-            value: merge(_scene_hand_record, _hands_record_patch)
-      on_false:
-      - require:
-          condition: holdings == null
-          error: Hand assignments require their anatomical capacity.
-      - set:
-          field: _scene_hand_record
-          value: _hands_body.metadata.srd_hand_occupancy
-        condition: _hands_body.metadata.srd_hand_occupancy != null
-    - require:
-        condition: _scene_hand_record != null
-        error: Record current anatomical hand capacity and grasps before requiring a free hand.
-    - require:
-        condition: len(_scene_hand_record) == 7 and _scene_hand_record.capacity >= 0 and _scene_hand_record.capacity
-          <= 8 and _scene_hand_record.height == _hands_body.height and _scene_hand_record.footprint.kind
-          == _hands_body.footprint.kind and _scene_hand_record.form_source_id == _hands_form and _scene_hand_record.worn_shield_inventory_item
-          == _hands_shield_item
-        error: Hand anatomy or wielded shield changed; record the current facts again.
-    - condition: _hands_body.footprint.kind == 'box'
-      on_true:
-      - require:
-          condition: _scene_hand_record.footprint.half_extents[0] == _hands_body.footprint.half_extents[0]
-            and _scene_hand_record.footprint.half_extents[1] == _hands_body.footprint.half_extents[1]
-          error: The recorded hands need the exact current Box body.
-      on_false:
-      - require:
-          condition: _hands_body.footprint.kind == 'circle' and _scene_hand_record.footprint.radius ==
-            _hands_body.footprint.radius
-          error: The recorded hands need the exact current circular body.
-    - require:
-        condition: len(_scene_hand_record.held_items) == len(_hands_held_actual)
-        error: Held items changed; record the current hand assignments again.
-    - set:
-        field: _hands_accounted
-        value: []
-    - set:
-        field: _scene_hands_used
-        value: []
-    - set:
-        field: _hands_assignments
-        value: _scene_hand_record.holdings
-    - require:
-        condition: len(_hands_assignments) <= 9
-        error: Too many grasp assignments.
-    - for_each:
-        collection: _hands_assignments
-        as: _hands_assignment
-        do:
-        - require:
-            condition: len(_hands_assignment) == 2 and len(_hands_assignment.inventory_item) <= 300 and
-              _hands_assignment.inventory_item in actor_state.inventory and (_hands_assignment.inventory_item
-              in _hands_held_actual or _hands_assignment.inventory_item == _hands_shield_item) and _hands_assignment.inventory_item
-              not in _hands_accounted
-            error: Each grasp must name one actual held inventory item or wielded shield.
-        - list_push:
-            list: _hands_accounted
-            value: _hands_assignment.inventory_item
-        - set:
-            field: _hands_indices
-            value: _hands_assignment.hand_indices
-        - require:
-            condition: len(_hands_indices) >= 1 and len(_hands_indices) <= 8
-            error: A held item needs its actual bounded grasp indices.
-        - set:
-            field: _hands_assignment_seen
-            value: []
-        - for_each:
-            collection: _hands_indices
-            as: _hands_index
-            do:
-            - require:
-                condition: _hands_index >= 0 and _hands_index < _scene_hand_record.capacity and _hands_index
-                  not in _hands_assignment_seen
-                error: A grasp index must be a distinct hand in the current anatomy.
-            - list_push:
-                list: _hands_assignment_seen
-                value: _hands_index
-            - list_push:
-                list: _scene_hands_used
-                value: _hands_index
-              condition: _hands_index not in _scene_hands_used
-    - for_each:
-        collection: _hands_held_actual
-        as: _hands_held_item
-        do:
-        - require:
-            condition: _hands_held_item in _hands_accounted and _hands_held_item in _scene_hand_record.held_items
-            error: All current held items need current factual hand assignments.
-    - require:
-        condition: _hands_shield_item in _hands_accounted
-        error: Account for the actual wielded shield's occupied hand.
-      condition: _hands_shield_item != null
-    - set:
-        field: _scene_hand_capacity
-        value: _scene_hand_record.capacity
-    - set:
-        field: _scene_free_hand_count
-        value: _scene_hand_capacity - len(_scene_hands_used)
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_hand_capacity_ccd44a64284b5424
-    - param_holdings_6cf9bbd7865d33d3
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_qualify_srd_scene_hand_occupancy:
-    effects:
-    - call: retained_spell_query_qualify_srd_scene_hand_native_occupancy
-      params:
-        actor_state: '{_actor_state_id}'
-        hand_capacity: '{hand_capacity}'
-        holdings: '{holdings}'
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _scene_hand_capacity: _scene_hand_capacity
-        _scene_hands_used: _scene_hands_used
-        _scene_free_hand_count: _scene_free_hand_count
-        _scene_hand_record: _scene_hand_record
-    - condition: lasting_state.has_retained_spell_attacks == true
-      on_true:
-      - call: retained_spell_query_check_srd_flame_blade_hand_occupancy
-        params:
-          caster_state: '{_actor_state_id}'
-          native_record: '{_scene_hand_record}'
-          native_indices: '{_scene_hands_used}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _flame_hand_occupied: _flame_hand_occupied
-          _flame_hand_index: _flame_hand_index
-          _flame_hand_source_id: _flame_hand_source_id
-      - condition: _flame_hand_occupied == true
-        on_true:
-        - list_push:
-            list: _scene_hands_used
-            value: _flame_hand_index
-        - set:
-            field: _scene_free_hand_count
-            value: _scene_hand_capacity - len(_scene_hands_used)
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_hand_capacity_ccd44a64284b5424
-    - param_holdings_6cf9bbd7865d33d3
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_qualify_srd_secure_area_point:
     effects:
     - require:
@@ -336163,32 +335141,6 @@ tools:
       visible_to_player: false
     parameters:
     - param_lasting_state_f791c68f01bb49c8
-  retained_spell_query_refresh_srd_flame_blade_light_index:
-    effects:
-    - set:
-        field: lasting_state.has_flame_blade_light
-        value: false
-    - set:
-        field: _flame_index_records
-        value: []
-    - set:
-        field: _flame_index_records
-        value: lasting_state.turn_effects
-      condition: lasting_state.turn_effects != null
-    - for_each:
-        collection: _flame_index_records
-        as: _flame_index_record
-        do:
-        - set:
-            field: lasting_state.has_flame_blade_light
-            value: true
-          condition: _flame_index_record.kind == 'retained_spell_attack' and _flame_index_record.spell
-            == 'flame_blade' and _flame_index_record.active == true and lasting_state.lasting_tick < _flame_index_record.expires_tick
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_refresh_srd_flaming_sphere_darkness:
     effects:
     - call: initialize_srd_lite_constants_f68db9f9b129
@@ -336552,56 +335504,6 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_f791c68f01bb49c8
-  retained_spell_query_refresh_srd_retained_spell_attacks:
-    effects:
-    - call: initialize_srd_lite_constants_997a75ad090b
-      export_context: '*'
-    - set:
-        field: _retained_any
-        value: false
-    - set:
-        field: _retained_records
-        value: lasting_state.turn_effects
-      condition: lasting_state.turn_effects != null
-    - for_each:
-        collection: _retained_records
-        as: _retained_record
-        do:
-        - condition: _retained_record.kind == 'retained_spell_attack'
-          on_true:
-          - call: retained_spell_query_check_srd_retained_spell_attack_record
-            params:
-              caster_state: '{_retained_record.caster}'
-              record: '{_retained_record}'
-              lasting_state: '{_lasting_state_id}'
-            export_context:
-              _retained_live: _retained_live
-          - condition: _retained_live == true
-            on_true:
-            - list_push:
-                list: _retained_kept
-                value: _retained_record
-            - set:
-                field: _retained_any
-                value: true
-          on_false:
-          - list_push:
-              list: _retained_kept
-              value: _retained_record
-    - set:
-        field: lasting_state.turn_effects
-        value: _retained_kept
-    - set:
-        field: lasting_state.has_retained_spell_attacks
-        value: _retained_any == true
-    - call: retained_spell_query_refresh_srd_flame_blade_light_index
-      params:
-        lasting_state: '{_lasting_state_id}'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_refresh_srd_spell_barriers:
     effects:
     - set:
@@ -340710,157 +339612,6 @@ tools:
     - param_actor_626cffaede114fb6
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_resolve_srd_flame_blade_light:
-    effects:
-    - set:
-        field: _flame_magic_bright
-        value: false
-    - set:
-        field: _flame_magic_dim
-        value: false
-    - set:
-        field: _flame_light_records
-        value: []
-    - set:
-        field: _flame_light_records
-        value: lasting_state.turn_effects
-      condition: lasting_state.has_flame_blade_light == true
-    - for_each:
-        collection: _flame_light_records
-        as: _flame_light_record
-        do:
-        - condition: _flame_light_record.kind == 'retained_spell_attack' and _flame_light_record.spell
-            == 'flame_blade'
-          on_true:
-          - call: retained_spell_query_check_srd_flame_blade_light_record
-            params:
-              caster_state: '{_flame_light_record.caster}'
-              record: '{_flame_light_record}'
-              lasting_state: '{_lasting_state_id}'
-            export_context:
-              _flame_light_active: _flame_light_active
-              _flame_light_origin: _flame_light_origin
-              _flame_light_plane: _flame_light_plane
-          - condition: _flame_light_active == true and _flame_light_plane == plane
-            on_true:
-            - call: measure_srd_information_distance
-              params:
-                start: '{_flame_light_origin}'
-                end: '{point}'
-              export_context:
-                _flame_light_distance: _scene_distance
-            - condition: _flame_light_distance <= 20
-              on_true:
-              - call: retained_spell_query_resolve_srd_flame_blade_light_path
-                params:
-                  start: '{_flame_light_origin}'
-                  end: '{point}'
-                  plane: '{plane}'
-                  lasting_state: '{_lasting_state_id}'
-                export_context:
-                  _flame_light_blocked: _flame_light_blocked
-              - condition: _flame_light_blocked != true
-                on_true:
-                - set:
-                    field: _flame_magic_dim
-                    value: true
-                - set:
-                    field: _flame_magic_bright
-                    value: true
-                  condition: _flame_light_distance <= 10
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_point_5302e4c3a7d97ba4
-    - param_plane_1f147b6f378b0935
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_resolve_srd_flame_blade_light_path:
-    effects:
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
-    - set:
-        field: _flame_light_blocked
-        value: false
-    - set:
-        field: _flame_barriers
-        value: lasting_state.spatial_scene.geometry
-    - for_each:
-        collection: _flame_barriers
-        as: _flame_barrier
-        do:
-        - condition: _flame_barrier.active == true and _flame_barrier.visibility == 'opaque'
-          on_true:
-          - set:
-              field: _flame_barrier_plane
-              value: '''material'''
-          - set:
-              field: _flame_barrier_plane
-              value: _flame_barrier.metadata.plane
-            condition: _flame_barrier.metadata.plane != null
-          - condition: _flame_barrier_plane == plane
-            on_true:
-            - call: srd_information_segment_interval
-              params:
-                start: '{start}'
-                end: '{end}'
-                volume: '{_flame_barrier.volume}'
-              export_context:
-                _segment_hit: _segment_hit
-                _segment_entry: _segment_entry
-                _segment_exit: _segment_exit
-            - condition: _segment_hit == true and _segment_exit > _segment_entry
-              on_true:
-              - require:
-                  condition: _flame_barrier.volume.kind == 'box' or _flame_barrier.volume.kind == 'cylinder'
-                  error: Flame Blade light obstruction needs admitted Box or Cylinder interior geometry.
-              - set:
-                  field: _flame_path_fraction
-                  value: (_segment_entry + _segment_exit) * 0.5
-              - set:
-                  field: _flame_path_0
-                  value: start[0] + (end[0] - start[0]) * _flame_path_fraction
-              - set:
-                  field: _flame_path_1
-                  value: start[1] + (end[1] - start[1]) * _flame_path_fraction
-              - set:
-                  field: _flame_path_2
-                  value: start[2] + (end[2] - start[2]) * _flame_path_fraction
-              - set:
-                  field: _flame_path_interior
-                  value: false
-              - set:
-                  field: _flame_path_interior
-                  value: _flame_path_0 > _flame_barrier.volume.min[0] and _flame_path_0 < _flame_barrier.volume.max[0]
-                    and _flame_path_1 > _flame_barrier.volume.min[1] and _flame_path_1 < _flame_barrier.volume.max[1]
-                    and _flame_path_2 > _flame_barrier.volume.min[2] and _flame_path_2 < _flame_barrier.volume.max[2]
-                condition: _flame_barrier.volume.kind == 'box'
-              - set:
-                  field: _flame_path_interior
-                  value: (_flame_path_0 - _flame_barrier.volume.center[0]) ** 2 + (_flame_path_1 - _flame_barrier.volume.center[1])
-                    ** 2 < _flame_barrier.volume.radius ** 2 and _flame_path_2 > _flame_barrier.volume.center[2]
-                    and _flame_path_2 < _flame_barrier.volume.center[2] + _flame_barrier.volume.height
-                condition: _flame_barrier.volume.kind == 'cylinder'
-              - set:
-                  field: _flame_light_blocked
-                  value: true
-                condition: _flame_path_interior == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_start_d98e3be2ca5dca70
-    - param_end_2ff639971e9448b4
-    - param_plane_1f147b6f378b0935
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_resolve_srd_flaming_sphere_light:
     effects:
     - set:
@@ -341552,24 +340303,6 @@ tools:
           field: _information_sunlight
           value: true
         condition: _sunbeam_sunlight == true
-    - condition: lasting_state.has_flame_blade_light == true
-      on_true:
-      - call: retained_spell_query_resolve_srd_flame_blade_light
-        params:
-          point: '{point}'
-          plane: '{plane}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _flame_magic_bright: _flame_magic_bright
-          _flame_magic_dim: _flame_magic_dim
-      - set:
-          field: _light_magic_dim
-          value: true
-        condition: _flame_magic_dim == true
-      - set:
-          field: _light_magic_bright
-          value: true
-        condition: _flame_magic_bright == true
     - condition: lasting_state.has_flaming_sphere == true
       on_true:
       - call: retained_spell_query_resolve_srd_flaming_sphere_light
@@ -345924,43 +344657,6 @@ tools:
     parameters:
     - param_illusion_id_49b0beba8120dfa3
     - param_clear_concentration_a2c9b567ac41a7bd
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_retire_srd_retained_spell_attack_source:
-    effects:
-    - set:
-        field: _retained_retired
-        value: false
-    - call: initialize_srd_lite_constants_997a75ad090b
-      export_context: '*'
-    - set:
-        field: _retained_records
-        value: lasting_state.turn_effects
-      condition: lasting_state.turn_effects != null
-    - for_each:
-        collection: _retained_records
-        as: _retained_record
-        do:
-        - condition: _retained_record.kind == 'retained_spell_attack' and _retained_record.source_id ==
-            source_id
-          on_true:
-          - set:
-              field: _retained_retired
-              value: true
-          on_false:
-          - list_push:
-              list: _retained_kept
-              value: _retained_record
-    - set:
-        field: lasting_state.turn_effects
-        value: _retained_kept
-    - call: retained_spell_query_refresh_srd_retained_spell_attacks
-      params:
-        lasting_state: '{_lasting_state_id}'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_source_id_da8b650d256d2fc5
     - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_retire_srd_reverse_gravity_caster:
     effects:
@@ -371581,18 +370277,6 @@ tools:
     - set:
         field: _sunburst_cover_frames
         value: []
-  initialize_srd_lite_constants_997a75ad090b:
-    description: Initialize the shared immutable context values.
-    metadata:
-      category: internal
-      visible_to_player: false
-    effects:
-    - set:
-        field: _retained_records
-        value: []
-    - set:
-        field: _retained_kept
-        value: []
   initialize_srd_lite_constants_786b99ee9d8d:
     description: Initialize the shared immutable context values.
     metadata:
@@ -383776,10 +382460,6 @@ parameter_declarations:
     name: candidate
     type: object
     from_state: state.spatial_scene
-  param_native_record_a14681868cea761a:
-    name: native_record
-    type: object
-    from_state: state.spatial_scene
   param_scene_snapshot_63567fa39486b536:
     name: scene_snapshot
     type: object
@@ -383997,12 +382677,6 @@ parameter_declarations:
       type: integer
     min_items: 1
     max_items: 2
-  param_native_indices_23d2a6a38713696d:
-    name: native_indices
-    type: array
-    items:
-      type: integer
-    max_items: 8
   param_offset_4c866fe30964eb74:
     name: offset
     type: array
