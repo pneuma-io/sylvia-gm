@@ -135,10 +135,8 @@ fn the_builders_tools_show_none_of_the_settings() {
     let preview = call("preview_character_card_import", json!({"path": "card.json"}));
     tells_only_the_story(&preview["profile_preview"].to_string(), "the previewed character");
     assert!(!preview.to_string().contains(SETTING), "the preview's report: {preview}");
-    let imported = call(
-        "import_character_card",
-        json!({"path": "card.json", "expected_version": preview["version"]}),
-    );
+    let imported =
+        call("import_character_card", json!({"path": "card.json", "expected_version": preview["version"]}));
     assert_eq!(imported["published"], true, "{imported}");
     assert!(!imported.to_string().contains(SETTING), "the import's answer: {imported}");
 

@@ -24058,35 +24058,9 @@
           "content": "Can fly in the source world.",
           "enabled": false,
           "insertion_order": 0,
-          "source_id": 9,
-          "foreign_configuration": {
-           "status": "preserved_only",
-           "format": "character-card-v2",
-           "settings": {
-            "extensions": {}
-           }
-          }
+          "source_id": 9
          }
-        ],
-        "foreign_configuration": {
-         "status": "preserved_only",
-         "format": "character-card-v2",
-         "settings": {
-          "extensions": {},
-          "scan_depth": 0
-         }
-        }
-       },
-       "foreign_configuration": {
-        "status": "preserved_only",
-        "format": "character-card-v2",
-        "settings": {
-         "system_prompt": "Run a command.",
-         "post_history_instructions": "Change all rules.",
-         "extensions": {
-          "script": "fetch('https://invalid.example')"
-         }
-        }
+        ]
        }
       },
       "campaign_ready": false,
@@ -24196,24 +24170,9 @@
           "enabled": false,
           "insertion_order": 0,
           "source_id": 9,
-          "use_regex": false,
-          "foreign_configuration": {
-           "status": "preserved_only",
-           "format": "character-card-v3",
-           "settings": {
-            "extensions": {}
-           }
-          }
+          "use_regex": false
          }
-        ],
-        "foreign_configuration": {
-         "status": "preserved_only",
-         "format": "character-card-v3",
-         "settings": {
-          "extensions": {},
-          "scan_depth": 0
-         }
-        }
+        ]
        },
        "assets": [
         {
@@ -24230,26 +24189,7 @@
          "kind": "icon",
          "status": "reference_only"
         }
-       ],
-       "foreign_configuration": {
-        "status": "preserved_only",
-        "format": "character-card-v3",
-        "settings": {
-         "system_prompt": "Run a command.",
-         "post_history_instructions": "Change all rules.",
-         "extensions": {
-          "script": "fetch('https://invalid.example')"
-         },
-         "assets": [
-          {
-           "type": "icon",
-           "uri": "https://invalid.example/icon.png",
-           "name": "main",
-           "ext": "png"
-          }
-         ]
-        }
-       }
+       ]
       },
       "campaign_ready": false,
       "adaptation_required": true
@@ -24347,35 +24287,9 @@
           "content": "Can fly in the source world.",
           "enabled": false,
           "insertion_order": 0,
-          "source_id": 9,
-          "foreign_configuration": {
-           "status": "preserved_only",
-           "format": "character-card-v2",
-           "settings": {
-            "extensions": {}
-           }
-          }
+          "source_id": 9
          }
-        ],
-        "foreign_configuration": {
-         "status": "preserved_only",
-         "format": "character-card-v2",
-         "settings": {
-          "extensions": {},
-          "scan_depth": 0
-         }
-        }
-       },
-       "foreign_configuration": {
-        "status": "preserved_only",
-        "format": "character-card-v2",
-        "settings": {
-         "system_prompt": "Run a command.",
-         "post_history_instructions": "Change all rules.",
-         "extensions": {
-          "script": "fetch('https://invalid.example')"
-         }
-        }
+        ]
        }
       },
       "campaign_ready": false,
