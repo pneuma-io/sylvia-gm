@@ -10,8 +10,10 @@ use crate::dice::Dice;
 use crate::expr::eval::{evaluate_expression, EvalContext};
 use crate::expr::value::{py_eq, Dict, Object, Value};
 use crate::expr::ExecutionBudget;
+use crate::ruleset::expression_names;
 use crate::ruleset::resources::{spends_of, Spend, ENTITY_ROOT};
 use crate::ruleset::runtime_tables::{ToolDef, ToolParameter};
+use std::collections::BTreeSet;
 use sylvia_base::yaml::Data;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +30,12 @@ pub struct ToolResult {
     pub logs: Value,
     pub public_context: Option<Value>,
     pub private_random_sampled: bool,
+    /// A decided run's cost, paid or not: the cost the player is told, and with a refusal for
+    /// what can't be paid, the cost that refused it.
+    pub cost: Vec<spending::Cost>,
+    /// A refusing precondition's own words for the player (its `reason`), when it declares them:
+    /// the first failed precondition's.
+    pub player_reason: Option<String>,
 }
 
 impl Default for ToolResult {
@@ -45,6 +53,8 @@ impl Default for ToolResult {
             logs: Value::list(Vec::new()),
             public_context: None,
             private_random_sampled: false,
+            cost: Vec::new(),
+            player_reason: None,
         }
     }
 }
@@ -240,17 +250,41 @@ fn count_bound(bound: &Value) -> Option<i64> {
     }
 }
 
+/// Whether an expression reads one of an option check's open inputs: the input itself, or its
+/// id (`_<name>_id`). Text that isn't an expression is read for its placeholders.
+pub fn reads_open(expression: &str, open: &BTreeSet<String>) -> bool {
+    if open.is_empty() {
+        return false;
+    }
+    let roots = expression_names::roots_read(expression)
+        .unwrap_or_else(|| expression_names::placeholder_roots(expression));
+    any_open(&roots, open)
+}
+
+/// Whether a text's `{placeholders}` name one of an option check's open inputs.
+fn names_open(text: &str, open: &BTreeSet<String>) -> bool {
+    !open.is_empty() && any_open(&expression_names::placeholder_roots(text), open)
+}
+
+fn any_open(roots: &BTreeSet<String>, open: &BTreeSet<String>) -> bool {
+    open.iter().any(|name| roots.contains(name) || roots.contains(&format!("_{name}_id")))
+}
+
 fn validate_params(
     tool: &ExecTool,
     params: &Dict,
     bridge: Option<&dyn StateBridge>,
     unknown: &mut Vec<String>,
+    open: &BTreeSet<String>,
 ) -> Result<Vec<String>, ExecError> {
     let mut errors = Vec::new();
     for parameter in &tool.parameters {
         let name = parameter.name_text();
         let value = params.get(&name).cloned().unwrap_or(Value::None);
         if parameter.required.truthy() && (value == Value::None || is_text(&value, "")) {
+            if open.contains(&name) {
+                continue;
+            }
             errors.push(format!("Missing required parameter '{name}'"));
             continue;
         }
@@ -628,7 +662,7 @@ pub fn prepare_tool_context<'a>(
         merged.insert(key.clone(), value.clone());
     }
     let mut unknown = Vec::new();
-    let errors = validate_params(tool, &merged, bridge.as_deref(), &mut unknown)?;
+    let errors = validate_params(tool, &merged, bridge.as_deref(), &mut unknown, &budget.open_inputs)?;
     if !errors.is_empty() {
         let mut unique: Vec<String> = Vec::new();
         for id in unknown {
@@ -648,17 +682,19 @@ pub fn prepare_tool_context<'a>(
     let mut ctx = build_context(tool, &merged, bridge, host, combat, budget, dice, choice, procedure, mode);
     inject_distance_vars(tool, &merged, &mut ctx);
     let mut failures: Vec<String> = Vec::new();
+    let mut player_reason: Option<String> = None;
     let mut evaluation_error: Option<String> = None;
     let conditions = match &tool.pre_conditions {
         Value::List(items) | Value::Tuple(items) => (**items).clone(),
         _ => Vec::new(),
     };
     for condition in &conditions {
-        let (expression, template) = match condition {
-            Value::Str(text) => (text.to_string(), "Pre-condition failed".to_owned()),
+        let (expression, template, reason) = match condition {
+            Value::Str(text) => (text.to_string(), "Pre-condition failed".to_owned(), None),
             Value::Dict(map) => (
                 map.get("condition").map_or_else(String::new, Value::to_str),
                 map.get("error").map_or_else(|| "Pre-condition failed".to_owned(), Value::to_str),
+                map.get("reason").map(Value::to_str),
             ),
             other => {
                 return Err(ExecError::Python {
@@ -667,10 +703,16 @@ pub fn prepare_tool_context<'a>(
                 })
             }
         };
+        if reads_open(&expression, &budget.open_inputs) || names_open(&template, &budget.open_inputs) {
+            continue;
+        }
         match ctx.with_eval(|eval| crate::expr::evaluate_condition(&expression, eval)) {
             Ok(true) => {}
             Ok(false) => {
                 let message = resolve_template(&template, &ctx);
+                if failures.is_empty() {
+                    player_reason = reason.map(|reason| resolve_template(&reason, &ctx));
+                }
                 if !failures.contains(&message) && failures.len() < 64 {
                     failures.push(message);
                 }
@@ -699,6 +741,7 @@ pub fn prepare_tool_context<'a>(
         let first = failures[0].clone();
         let mut result = failure_with_context(&ctx, first, "precondition")?;
         result.failure_reasons = failures;
+        result.player_reason = player_reason;
         return Ok(Prepared::Result(Box::new(result)));
     }
     if let Some(error) = evaluation_error {
@@ -712,6 +755,7 @@ pub fn prepare_tool_context<'a>(
         if let Some(unpaid) = settle(tool, ledger, host, &mut ctx)? {
             let mut result = failure_with_context(&ctx, unpaid.clone(), "precondition")?;
             result.failure_reasons = vec![unpaid];
+            result.cost = std::mem::take(&mut ctx.extras.cost);
             return Ok(Prepared::Result(Box::new(result)));
         }
     }
@@ -779,9 +823,16 @@ fn settle(
     if let (true, Some(spends)) = (decided, &tool.spends) {
         let running = spending::turns_running(bridge.combat());
         let counts = BridgeCounts { bridge: &*bridge, evaluate: &evaluate };
-        match spending::plan(spends, &ledger.resources, &ctx.params, &counts, running)? {
-            Plan::Pay { charges, .. } => ctx.extras.charges = charges,
-            Plan::Unpaid { short, .. } => unpaid = Some(spending::unpaid_text(&short)),
+        let spends = spending::decided_part(spends, &ctx.budget.open_inputs);
+        match spending::plan(&spends, &ledger.resources, &ctx.params, &counts, running)? {
+            Plan::Pay { cost, charges } => {
+                ctx.extras.charges = charges;
+                ctx.extras.cost = cost;
+            }
+            Plan::Unpaid { cost, short } => {
+                unpaid = Some(spending::unpaid_text(&short));
+                ctx.extras.cost = cost;
+            }
         }
     }
     if wrote {
@@ -848,6 +899,7 @@ pub fn execute_tool(
         narrative_hooks: collect_narrative(&ctx),
         narrative_directives: collect_directives(&ctx)?,
         logs: logs(&ctx),
+        cost: std::mem::take(&mut ctx.extras.cost),
         ..ToolResult::default()
     })
 }

@@ -1,7 +1,10 @@
 //! The check's ratchet, in `ratchet.json` beside it, which `cargo xtask ratchet` also reads.
 //!
 //! - Coverage can't fall: characters, character-levels checked, situations, offers, owner
-//!   checks, alone runs, pairs, sequences, dark controls called, player texts read.
+//!   checks, alone runs, pairs, sequences, dark controls called, player texts read. A control is
+//!   either lit (checked by the owner and run alone) or dark (its tool called), so each of the
+//!   first two is held together with the dark calls: a control may change sides, but it can't
+//!   stop being tried.
 //! - Owed character-levels close only by being checked: the possible count can't fall, so a level
 //!   can't leave the owed list by leaving the denominator.
 //! - A skip the record doesn't list is lost coverage.
@@ -16,6 +19,8 @@
 //! - Failure counts fall if fewer cases run (a narrower selection, a skipped situation, a control
 //!   left out). Coverage can't fall in the same record, a new skip fails, and a narrowed run never
 //!   writes the record.
+//! - A lit control could be made dark to lose its refusals. Its tool is then called for the
+//!   character, and committing is a `hidden_capability`.
 //! - A failure could be moved to a name nobody watches. Every name counts, `unclassified`
 //!   included, and the lint refuses a record with a name the check doesn't know.
 //! - A cause could be split or reworded so the old one "goes". Totals are counted per finding,
@@ -76,13 +81,29 @@ fn number(value: &J, key: &str) -> usize {
     value[key].as_u64().and_then(|n| usize::try_from(n).ok()).unwrap_or(0)
 }
 
+/// The count of dark controls' tools called, and the counts of lit controls tried.
+const DARK: &str = "dark_controls_called";
+const LIT: [&str; 2] = ["owner_checks", "alone"];
+
 /// What a complete run did worse than the record.
 pub fn compare_complete(recorded: &J, report: &PackageReport) -> Vec<String> {
     let package = &report.package;
     let mut problems = Vec::new();
     let now = record(report);
-    for (name, count) in report.coverage.counts() {
-        let before = number(&recorded["coverage"], &name);
+    let counts = report.coverage.counts();
+    let called = |name: &str| counts.get(name).copied().unwrap_or(0);
+    for (name, count) in &counts {
+        // A dark control's own count falls when the control lights up; both sums below hold it.
+        if name == DARK {
+            continue;
+        }
+        let (mut name, mut count) = (name.clone(), *count);
+        let mut before = number(&recorded["coverage"], &name);
+        if LIT.contains(&name.as_str()) {
+            count += called(DARK);
+            before += number(&recorded["coverage"], DARK);
+            name = format!("{name} with {DARK}");
+        }
         if count < before {
             problems.push(format!("{package}: coverage {name} fell from {before} to {count}"));
         }
@@ -160,8 +181,36 @@ pub fn file(reports: &[PackageReport], previous: Option<&J>) -> J {
     }
     json!({
         "format": 1,
-        "about": "The try-everything check's ratchet (crates/sylvia-owner/tests/try_everything/ratchet.rs). Coverage can't fall, possible character-levels can't fall (owed levels close only by being checked), a skip the record doesn't list fails, failure counts can't rise, and a sample may only find causes recorded here. Only the complete run with TRY_EVERYTHING_UPDATE=1 moves it, and only when it passes; raising a failure count is a hand edit a reviewer sees.",
+        "about": "The try-everything check's ratchet (crates/sylvia-owner/tests/try_everything/ratchet.rs). Coverage can't fall (a control may go from lit to dark, but not untried), possible character-levels can't fall (owed levels close only by being checked), a skip the record doesn't list fails, failure counts can't rise, and a sample may only find causes recorded here. Only the complete run with TRY_EVERYTHING_UPDATE=1 moves it, and only when it passes; raising a failure count is a hand edit a reviewer sees.",
         "failure_names": Kind::ALL.iter().map(|kind| kind.name()).collect::<Vec<_>>(),
         "packages": packages,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::report::Coverage;
+
+    fn report(lit: usize, dark: usize) -> PackageReport {
+        PackageReport {
+            package: "example.rowing".into(),
+            coverage: Coverage { checked: lit, alone: lit, dark_called: dark, ..Coverage::default() },
+            ..PackageReport::default()
+        }
+    }
+
+    #[test]
+    fn a_control_may_change_between_lit_and_dark_but_not_stop_being_tried() {
+        let recorded = record(&report(10, 4));
+        assert_eq!(compare_complete(&recorded, &report(7, 7)), Vec::<String>::new());
+        assert_eq!(compare_complete(&recorded, &report(12, 2)), Vec::<String>::new());
+        assert_eq!(
+            compare_complete(&recorded, &report(7, 6)),
+            [
+                "example.rowing: coverage alone with dark_controls_called fell from 14 to 13",
+                "example.rowing: coverage owner_checks with dark_controls_called fell from 14 to 13",
+            ]
+        );
+    }
 }
