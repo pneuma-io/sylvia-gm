@@ -184,13 +184,20 @@ fn state(
                 }
                 "state_field_type_undeclared" => "Write a value of the declared type, or widen the declaration.",
                 "state_holder_kind_missing" => "Give the parameter or the create_entity step a 'kind:'.",
+                "state_participant_kind_missing" => {
+                    "Give the participant artifact an 'entity_kind': the kind in state_kinds its entity is."
+                }
                 "state_kind_unknown" => "Declare the kind under state_kinds, or correct its name.",
                 "state_engine_field_declared" => "Remove the declaration: the engine declares the field.",
                 "state_kind_schema_outside_kind" => {
-                    "Declare in the kind every field, element and type the schema allows, or narrow the schema; \
+                    "Declare in the kind every field, element, type and value the schema allows, or narrow the \
+                     schema; \
                      the kind may require only what the schema requires or a starting calculation sets."
                 }
-                _ => "Write the declaration with type, properties, items, additionalProperties and required only.",
+                _ => {
+                    "Write the declaration with type, properties, items, additionalProperties, required and the \
+                     limits enum, minimum, maximum, minLength, maxLength, minItems, maxItems and uniqueItems only."
+                }
             };
             // Findings about a participant artifact are the record's.
             let file = if found.path.starts_with("$.participant_artifacts") {
