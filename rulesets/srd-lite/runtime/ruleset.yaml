@@ -290030,6 +290030,9 @@ tools:
       - set:
           field: lasting_state.spatial_scene.entities
           value: _created_actor_prior_scene
+      - set:
+          field: lasting_state.spatial_scene.map.revision
+          value: lasting_state.spatial_scene.map.revision + 1
       - spatial_query:
           scene: state.spatial_scene
           operation: snapshot
