@@ -275,23 +275,21 @@ fn a_reason_naming_what_the_player_may_not_know_is_found() {
 
 #[test]
 fn a_source_may_choose_with_if_wherever_it_writes_an_expression() {
+    const RANKED: &str = "actor_state.rank >= 1";
     let found = findings_after(|text: &str| {
         let text = replaced("condition: flag != ''", "condition: if(flag == '', false, height > 0)")(text);
-        let text = replaced(
-            "actor_state.rank >= 1",
-            "if(actor_state.captain == true, true, actor_state.rank >= 1)",
-        )(&text);
+        let text = replaced(RANKED, &format!("if({RANKED}, true, false)"))(&text);
         let text = replaced(
             "from: state.flags",
             "from: if(state.storm == true, state.storm_flags, state.flags)",
         )(&text);
-        replaced("max: actor_state.rank", "max: if(actor_state.rank > 3, 3, actor_state.rank)")(&text)
+        replaced("min: '1'", "min: if(state.storm == true, 2, 1)")(&text)
     });
     assert_eq!(found, Vec::new());
     // Each argument's names are read, and any other number of arguments doesn't parse.
-    let found = findings_after(replaced("actor_state.rank >= 1", "if(true, true, crew.rank >= 1)"));
+    let found = findings_after(replaced(RANKED, "if(true, true, crew.rank >= 1)"));
     assert!(only(&found, "control_granted_when_invalid").message.contains("'crew'"));
-    let found = findings_after(replaced("actor_state.rank >= 1", "if(actor_state.captain, true)"));
+    let found = findings_after(replaced(RANKED, "if(true, true)"));
     assert!(only(&found, "control_granted_when_invalid").message.contains("doesn't parse"));
 }
 

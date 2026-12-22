@@ -104,7 +104,7 @@ fn a_runtime_may_say_when_a_payment_applies_and_list_its_refills() {
     let admits =
         |refill, when| validate_content_shape("package_runtime", &runtime(refill, when), None).is_ok();
     let wax = json!({"from": "wax", "spend": 1, "gives": 3});
-    let rags = json!({"from": "rags", "spend": 2, "gives": "actor_state.hands"});
+    let rags = json!({"from": "rags", "spend": 2, "gives": "2 + 1"});
     assert!(admits(wax.clone(), json!("item.dull == true")));
     assert!(admits(json!([wax, rags]), json!("item.dull == true")));
     // One source is written on its own, and a condition is text.

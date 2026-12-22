@@ -321,25 +321,26 @@ fn a_refill_that_chains_is_found() {
     assert!(finding.message.contains("chains"), "{finding:?}");
 }
 
+/// The one count a shot's refill gives in Tidewatch.
+const HANDS: &str = "actor_state.hands";
+
 /// Tidewatch with a second source for a shot, listed after stamina.
 fn refilled_also_from(source: &str) -> impl FnOnce(&str) -> String + '_ {
     move |text: &str| {
-        let one = "refill: {from: stamina, spend: 1, gives: actor_state.hands}";
-        assert!(text.contains(one), "Tidewatch holds {one:?}");
-        let listed =
-            format!("refill:\n    - {{from: stamina, spend: 1, gives: actor_state.hands}}\n    - {source}");
-        text.replacen(one, &listed, 1)
+        let one = format!("{{from: stamina, spend: 1, gives: {HANDS}}}");
+        assert!(text.contains(&one), "Tidewatch holds {one:?}");
+        text.replacen(&one, &format!("[{one}, {source}]"), 1)
     }
 }
 
 #[test]
 fn a_count_may_choose_with_if() {
-    let gives = |gives: &str| findings_after(replaced("actor_state.hands}", &format!("\"{gives}\"}}")));
-    assert_eq!(gives("if(actor_state.nerve == 0, 1, actor_state.hands)"), Vec::new());
+    let gives = |gives: &str| findings_after(replaced(HANDS, &format!("\"{gives}\"")));
+    assert_eq!(gives(&format!("if({HANDS} > 2, 2, {HANDS})")), Vec::new());
     // The branch not taken is read too, and an if takes three arguments.
-    let finding = only(&gives("if(actor_state.nerve == 0, 1, actor_state.arms)"), "state_field_undeclared");
+    let finding = only(&gives("if(true, 1, actor_state.arms)"), "state_field_undeclared");
     assert_eq!(finding.path.as_deref(), Some("$.resources.shots.refill.gives"));
-    let finding = only(&gives("if(actor_state.nerve == 0, 1)"), "resource_invalid");
+    let finding = only(&gives("if(true, 1)"), "resource_invalid");
     assert!(finding.message.contains("doesn't parse"), "{finding:?}");
 }
 
@@ -370,7 +371,7 @@ fn a_listed_refill_source_is_checked_as_a_single_one_is() {
 
 #[test]
 fn a_refill_entry_that_can_never_be_reached_is_found() {
-    let found = findings_after(refilled_also_from("{from: stamina, spend: 2, gives: actor_state.hands}"));
+    let found = findings_after(refilled_also_from(&format!("{{from: stamina, spend: 2, gives: {HANDS}}}")));
     let finding = only(&found, "resource_invalid");
     assert_eq!(finding.path.as_deref(), Some("$.resources.shots.refill[1]"));
     assert!(finding.message.contains("refill[0] comes first"), "{finding:?}");
