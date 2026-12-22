@@ -44272,7 +44272,6 @@ state_kinds:
         additionalProperties: {}
       scrying_uneasy: {type: boolean}
       secret_chest_serial: {}
-      sending_blocks: {}
       severed_body_parts: {type: array}
       short_rest_hit_dice_available: {type: boolean}
       short_rest_hit_dice_tick: {}
@@ -135037,15 +135036,6 @@ tools:
       - require:
           condition: divination_subject_met == true or divination_described_by_acquaintance == true
           error: Sending needs a creature met by the caster or described by someone who has met it.
-      - condition: target_state.sending_blocks != null and _caster_state_id in target_state.sending_blocks
-          and lasting_state.lasting_tick < target_state.sending_blocks[_caster_state_id]
-        on_true:
-        - set:
-            field: _message_delivered
-            value: false
-        - set:
-            field: _message_block_reason
-            value: '''The recipient has blocked this sender.'''
       - condition: _message_delivered == true and _message_source_plane != _message_target_plane
         on_true:
         - dice:
