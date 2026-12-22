@@ -39821,7 +39821,6 @@ state_kinds:
       has_animal_messengers: {type: boolean}
       has_animated_undead: {type: boolean}
       has_appearance_spells: {type: boolean}
-      has_arcane_hands: {}
       has_astral_pending_returns: {type: boolean}
       has_attack_rider_spells: {type: boolean}
       has_befuddlement_sources: {type: boolean}
@@ -129139,20 +129138,6 @@ tools:
     - set:
         field: _route_zones
         value: lasting_state.spatial_scene.zones
-    - condition: lasting_state.has_arcane_hands == true and lasting_state.has_spell_forces == true
-      on_true:
-      - call: collect_srd_arcane_hand_terrain
-        params:
-          actor_subject: '{actor_subject}'
-        export_context:
-          _hand_interposing_zones: _hand_interposing_zones
-      - for_each:
-          collection: _hand_interposing_zones
-          as: _hand_terrain_zone
-          do:
-          - list_push:
-              list: _route_zones
-              value: _hand_terrain_zone
     - set:
         field: _route_plant_records
         value: []
@@ -258552,72 +258537,6 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_origin_subject_64222d3b5e7402c5
     - param_lasting_state_7bff8d20c3cf7d0f
-  collect_srd_arcane_hand_terrain:
-    effects:
-    - set:
-        field: _hand_interposing_zones
-        value: []
-    - condition: lasting_state.has_spell_forces == true and len(actor_subject) > 0
-      on_true:
-      - call: srd_information_scene_entity
-        params:
-          subject: '{actor_subject}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - set:
-          field: _hand_enemy_of
-          value: []
-      - set:
-          field: _hand_enemy_of
-          value: _info_scene_entity.metadata.enemy_of
-        condition: _info_scene_entity.metadata.enemy_of != null
-      - set:
-          field: _hand_interposer_ids
-          value: lasting_state.spell_force_ids
-      - for_each:
-          collection: _hand_interposer_ids
-          as: _hand_interposer_id
-          do:
-          - set:
-              field: _hand_interposer
-              value: lasting_state.spell_force_records[_hand_interposer_id]
-          - condition: _hand_interposer.spell == 'arcane_hand' and _hand_interposer.active == true and
-              _hand_interposer.hand_option == 'interposing_hand' and _hand_interposer.suppressed != true
-              and lasting_state.lasting_tick < _hand_interposer.expires_tick and _hand_interposer.caster
-              in _hand_enemy_of
-            on_true:
-            - call: srd_information_scene_entity
-              params:
-                subject: '{_hand_interposer_id}'
-              export_context:
-                _info_scene_entity: _info_scene_entity
-                _info_position: _info_position
-            - set:
-                field: _hand_interposing_zone
-                value:
-                  shape:
-                    kind: '''box'''
-                    min:
-                    - _info_position[0] - 5
-                    - _info_position[1] - 5
-                    - _info_position[2]
-                    max:
-                    - _info_position[0] + 5
-                    - _info_position[1] + 5
-                    - _info_position[2] + _info_scene_entity.height
-                  metadata:
-                    plane: _info_scene_entity.metadata.plane
-                    difficult: true
-            - list_push:
-                list: _hand_interposing_zones
-                value: _hand_interposing_zone
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_subject_a2442a5cae110359
-    - param_lasting_state_7bff8d20c3cf7d0f
   clear_srd_arcane_hand_mode:
     effects:
     - condition: caster_state.arcane_hand_id == force_id
@@ -325247,20 +325166,6 @@ tools:
     - set:
         field: _route_zones
         value: lasting_state.spatial_scene.zones
-    - condition: lasting_state.has_arcane_hands == true and lasting_state.has_spell_forces == true
-      on_true:
-      - call: collect_srd_arcane_hand_terrain
-        params:
-          actor_subject: '{actor_subject}'
-        export_context:
-          _hand_interposing_zones: _hand_interposing_zones
-      - for_each:
-          collection: _hand_interposing_zones
-          as: _hand_terrain_zone
-          do:
-          - list_push:
-              list: _route_zones
-              value: _hand_terrain_zone
     - set:
         field: _route_plant_records
         value: []
