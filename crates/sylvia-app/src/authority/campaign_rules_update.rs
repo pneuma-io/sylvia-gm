@@ -694,9 +694,9 @@ fn state_predicate_change(
 /// The reviewed changes to a tool's inputs, or `None` when anything else changed. Reviewed: model
 /// guidance (descriptions and Sylvia's annotations, `x-sylvia-gm-fact` and `x-sylvia-gm-role` among
 /// them, and an optional or defaulted input hidden from the model, `x-sylvia-gm-model-hidden`),
-/// narrowed or widened string choices, an input that stops being required and a new optional
-/// input, which every earlier call still satisfies, and a bare object (or a list of them) given
-/// its typed shape, which may refuse an earlier call. Also reviewed, each checked against the
+/// narrowed or widened string choices, what `ease_inputs` takes out at any depth, since every
+/// earlier call still satisfies it, and a bare object (or a list of them) given its typed shape,
+/// which may refuse an earlier call. Also reviewed, each checked against the
 /// prior declaration: the state predicate changes `state_predicate_change` accepts; an input the
 /// host derived (`x-sylvia-gm-derived`) that is dropped (`dropped_host_input`), since the model
 /// never supplied it; an optional input that is dropped (`dropped_optional_inputs`); and a
@@ -723,11 +723,12 @@ fn tool_input_change(
     const REFERENCE: &str = "x-sylvia-gm-reference";
     const DERIVED: &str = "x-sylvia-gm-derived";
     let derived = |child: &Json| child.get(DERIVED).is_some_and(|value| !value.is_null());
-    // An input the host derived may be dropped, since the model never supplied it, and so may an
+    // `ease_inputs` keeps every old input; a tool's own optional input is the one exception. An
+    // input the host derived may be dropped, since the model never supplied it, and so may an
     // optional one: a call the rules finish from saved state names each input it passes, and one
-    // its tool doesn't declare is ignored (`tests/nested_call_inputs.rs`). A dropped required input
-    // still stops the update: the tool did its work from that input, so without it the same name
-    // does something else.
+    // its tool doesn't declare is ignored (`tests/nested_call_inputs.rs`). A field dropped inside
+    // an input isn't ignored that way, so it stops the update. A dropped required input stops it
+    // too: the tool did its work from that input, so without it the same name does something else.
     let (Some(old), Some(new)) = (
         before.get("properties").and_then(Json::as_object),
         after.get("properties").and_then(Json::as_object),
@@ -755,33 +756,13 @@ fn tool_input_change(
         if let Some(properties) = before.get_mut("properties").and_then(Json::as_object_mut) {
             properties.retain(|name, _| !dropped.contains(name));
         }
-    }
-    // Required inputs may only be dropped: an existing call still supplies every one left.
-    let required = |schema: &JsonMap| -> Option<BTreeSet<String>> {
-        match schema.get("required") {
-            None => Some(BTreeSet::new()),
-            Some(Json::Array(names)) => names.iter().map(|name| name.as_str().map(str::to_owned)).collect(),
-            Some(_) => None,
+        if let Some(names) = before.get_mut("required").and_then(Json::as_array_mut) {
+            names.retain(|name| !dropped.iter().any(|gone| name.as_str() == Some(gone)));
         }
-    };
-    let (mut was_required, now_required) = (required(&before)?, required(&after)?);
-    was_required.retain(|name| !dropped.contains(name));
-    if !now_required.is_subset(&was_required) {
-        return None;
     }
-    if now_required != was_required {
-        classes.push("relaxed_required_inputs");
-    }
-    before.shift_remove("required");
-    after.shift_remove("required");
-    let names: Vec<String> = match (before.get("properties"), after.get("properties")) {
-        (Some(Json::Object(old)), Some(Json::Object(new)))
-            if old.keys().all(|name| new.contains_key(name)) =>
-        {
-            old.keys().cloned().collect()
-        }
-        _ => return None,
-    };
+    // A tool never takes an input it doesn't declare, whatever its schema says.
+    let now_required = ease_inputs(&mut before, &mut after, true, &mut classes)?;
+    let names: Vec<String> = before.get("properties")?.as_object()?.keys().cloned().collect();
     // A participant reference may widen to an entity reference, and an entity reference input
     // the model gave may instead be copied by the host from a widened one.
     let reference = |properties: &Json, name: &str| {
@@ -797,17 +778,6 @@ fn tool_input_change(
         .collect();
     if !widened.is_empty() {
         classes.push("widened_actor_reference");
-    }
-    // A new input is accepted only when it is optional.
-    if let Some(Json::Object(properties)) = after.get_mut("properties") {
-        let added: Vec<String> = properties.keys().filter(|name| !names.contains(name)).cloned().collect();
-        if added.iter().any(|name| now_required.contains(name)) {
-            return None;
-        }
-        if !added.is_empty() {
-            classes.push("added_optional_inputs");
-            properties.retain(|name, _| !added.contains(name));
-        }
     }
     let mut choices_changed = false;
     for name in &names {
@@ -888,6 +858,7 @@ fn tool_input_change(
                 classes.push("typed_object_inputs");
             }
         }
+        ease_inside(&mut left, &mut right, &mut classes)?;
         let (left_enum, right_enum) = (left.get("enum").cloned(), right.get("enum").cloned());
         let enums_equal = match (&left_enum, &right_enum) {
             (None, None) => true,
@@ -948,6 +919,78 @@ fn tool_input_change(
         classes.push("changed_model_guidance");
     }
     Some(classes)
+}
+
+/// The one question the review asks of a set of inputs, a tool's own or the fields of an object
+/// inside one: is every call that was valid before still valid? Every old input is still there, no
+/// input becomes required, and a new one is optional. `None` when that fails. Otherwise what
+/// changed is taken out of both schemas and named in `classes`, so the rest can be compared whole,
+/// and the names still required are returned. `closed` says an undeclared input was refused
+/// before: where one was let through, an earlier call may hold anything under a new input's name.
+fn ease_inputs(
+    before: &mut JsonMap,
+    after: &mut JsonMap,
+    closed: bool,
+    classes: &mut Vec<&'static str>,
+) -> Option<BTreeSet<String>> {
+    let mut note = |class| {
+        if !classes.contains(&class) {
+            classes.push(class);
+        }
+    };
+    let required = |schema: &mut JsonMap| -> Option<BTreeSet<String>> {
+        match schema.shift_remove("required") {
+            None => Some(BTreeSet::new()),
+            Some(Json::Array(names)) => names.iter().map(|name| name.as_str().map(str::to_owned)).collect(),
+            Some(_) => None,
+        }
+    };
+    let (was_required, now_required) = (required(before)?, required(after)?);
+    if !now_required.is_subset(&was_required) {
+        return None;
+    }
+    if now_required != was_required {
+        note("relaxed_required_inputs");
+    }
+    let old = before.get("properties")?.as_object()?;
+    let new = after.get_mut("properties")?.as_object_mut()?;
+    if !old.keys().all(|name| new.contains_key(name)) {
+        return None;
+    }
+    if new.len() > old.len() {
+        if !closed || new.keys().any(|name| !old.contains_key(name) && now_required.contains(name)) {
+            return None;
+        }
+        note("added_optional_inputs");
+        new.retain(|name, _| old.contains_key(name));
+    }
+    Some(now_required)
+}
+
+/// `ease_inputs` for every object inside an input: through an object's `properties` and an array's
+/// `items`, and nowhere else. Whatever it leaves is compared whole.
+fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
+    let holds = |schema: &JsonMap, key: &str| schema.get(key).is_some_and(Json::is_object);
+    if holds(before, "properties") && holds(after, "properties") {
+        let closed = before.get("additionalProperties") == Some(&Json::Bool(false))
+            && !before.contains_key("patternProperties");
+        ease_inputs(before, after, closed, classes)?;
+        let (old, new) =
+            (before.get_mut("properties")?.as_object_mut()?, after.get_mut("properties")?.as_object_mut()?);
+        for (name, field) in old.iter_mut() {
+            if let (Some(field), Some(other)) =
+                (field.as_object_mut(), new.get_mut(name).and_then(Json::as_object_mut))
+            {
+                ease_inside(field, other, classes)?;
+            }
+        }
+    }
+    if let (Some(Json::Object(items)), Some(Json::Object(other))) =
+        (before.get_mut("items"), after.get_mut("items"))
+    {
+        ease_inside(items, other, classes)?;
+    }
+    Some(())
 }
 
 /// When `right` gives a bare object input (or a list of bare objects) in `left` its typed shape,
@@ -1915,6 +1958,110 @@ mod tests {
         let retyped =
             schema(json!({"spot": {"type": "object", "properties": {"y": {"type": "number"}}}}), &[]);
         assert!(tool_input_change(&typed, &retyped, None).is_none());
+    }
+
+    /// `fields` as the fields of an object inside an input, and inside the items of a list there.
+    fn inside(fields: serde_json::Value, required: Option<&[&str]>) -> [ToolDeclaration; 2] {
+        let mut object = json!({"type": "object", "properties": fields, "additionalProperties": false});
+        if let Some(names) = required {
+            object["required"] = json!(names);
+        }
+        let entry = |fields: serde_json::Value| {
+            json!({"type": "object", "properties": {"crew": {"type": "string"}, "cargo": fields},
+                   "required": ["crew", "cargo"], "additionalProperties": false})
+        };
+        let list = json!({"type": "array", "items": entry(object.clone())});
+        [
+            schema(json!({"voyage": entry(object)}), &["voyage"]),
+            schema(json!({"voyages": list}), &["voyages"]),
+        ]
+    }
+
+    /// The same question is asked inside an input as of the input itself, in an object and in the
+    /// items of a list: a field may stop being required, also when the whole list of required names
+    /// goes, and an optional field may be added.
+    #[test]
+    fn a_field_inside_an_input_may_be_relaxed_or_added() {
+        let before = inside(json!({"hold": {"type": "string"}, "deck": {"type": "string"}}), Some(&["hold"]));
+        let relaxed = inside(json!({"hold": {"type": "string"}, "deck": {"type": "string"}}), None);
+        let added = inside(
+            json!({"hold": {"type": "string"}, "deck": {"type": "string"},
+                   "loaded": {"type": "array", "items": {"type": "string"}}}),
+            Some(&["hold"]),
+        );
+        let both = inside(
+            json!({"hold": {"type": "string"}, "deck": {"type": "string"}, "loaded": {"type": "string"}}),
+            None,
+        );
+        for at in 0..2 {
+            let change = |after: &[ToolDeclaration; 2]| tool_input_change(&before[at], &after[at], None);
+            assert_eq!(change(&relaxed).unwrap(), ["relaxed_required_inputs"]);
+            assert_eq!(change(&added).unwrap(), ["added_optional_inputs"]);
+            assert_eq!(change(&both).unwrap(), ["relaxed_required_inputs", "added_optional_inputs"]);
+        }
+    }
+
+    /// Anything else inside an input stops the update, in an object and in the items of a list.
+    #[test]
+    fn other_changes_inside_an_input_are_not() {
+        let fields = json!({"hold": {"type": "string", "enum": ["fore", "aft"]},
+                            "tons": {"type": "integer", "maximum": 10}, "deck": {"type": "string"}});
+        let before = inside(fields.clone(), Some(&["hold"]));
+        let with = |name: &str, value: serde_json::Value| {
+            let mut changed = fields.clone();
+            changed[name] = value;
+            changed
+        };
+        let mut dropped = fields.clone();
+        dropped.as_object_mut().unwrap().remove("deck");
+        let text = json!({"type": "string"});
+        for (what, after) in [
+            ("a new required field", inside(with("loaded", text.clone()), Some(&["hold", "loaded"]))),
+            ("a newly required field", inside(fields.clone(), Some(&["hold", "deck"]))),
+            ("a changed type", inside(with("deck", json!({"type": "integer"})), Some(&["hold"]))),
+            (
+                "fewer choices",
+                inside(with("hold", json!({"type": "string", "enum": ["aft"]})), Some(&["hold"])),
+            ),
+            (
+                "a higher limit",
+                inside(with("tons", json!({"type": "integer", "maximum": 20})), Some(&["hold"])),
+            ),
+            (
+                "a lower limit",
+                inside(with("tons", json!({"type": "integer", "maximum": 5})), Some(&["hold"])),
+            ),
+            ("a dropped optional field", inside(dropped, Some(&["hold"]))),
+            ("alternatives", inside(with("deck", json!({"oneOf": [text]})), Some(&["hold"]))),
+        ] {
+            for at in 0..2 {
+                assert!(tool_input_change(&before[at], &after[at], None).is_none(), "{what}, {at}");
+            }
+        }
+    }
+
+    /// An object that takes fields it doesn't declare can't gain one: an earlier call may already
+    /// hold something else under that name. Opening or closing an object stops the update too.
+    #[test]
+    fn an_open_object_inside_an_input_gains_no_field() {
+        let cargo = |fields: serde_json::Value, rest: serde_json::Value| {
+            let mut object = json!({"type": "object", "properties": fields});
+            object.as_object_mut().unwrap().extend(rest.as_object().unwrap().clone());
+            schema(json!({"cargo": object}), &["cargo"])
+        };
+        let (one, two) = (
+            json!({"hold": {"type": "string"}}),
+            json!({"hold": {"type": "string"}, "deck": {"type": "string"}}),
+        );
+        let named = json!({"additionalProperties": false, "patternProperties": {"^d": {"type": "integer"}}});
+        for open in [json!({}), json!({"additionalProperties": true}), named] {
+            assert!(tool_input_change(&cargo(one.clone(), open.clone()), &cargo(two.clone(), open), None)
+                .is_none());
+        }
+        let (open, closed) =
+            (cargo(one.clone(), json!({})), cargo(one, json!({"additionalProperties": false})));
+        assert!(tool_input_change(&open, &closed, None).is_none());
+        assert!(tool_input_change(&closed, &open, None).is_none());
     }
 
     /// An optional input may be dropped: the update waits for the turn to finish, so no call that
