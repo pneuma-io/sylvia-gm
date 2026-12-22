@@ -253,6 +253,7 @@ fn declarations(value: &Json) -> Vec<ParticipantArtifactDeclaration> {
                 .map(|item| item.as_object().cloned().unwrap())
                 .collect(),
             initial_state_validation: fields["initial_state_validation"].as_object().cloned(),
+            entity_kind: None,
         })
         .collect()
 }
