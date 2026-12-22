@@ -8630,8 +8630,8 @@ fn a_new_level_five_fighter_has_two_attacks_and_a_wolf_has_one() {
 }
 
 /// A 0.4.1 campaign takes the update with Bram's turn open and his action already spent. What is
-/// left of that turn is refused for no cost; his next turn starts with everything back and limits
-/// him again.
+/// left of that turn is refused for no cost, and he can still move in it; his next turn starts with
+/// everything back and limits him again.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_turn_open_at_the_update_is_free_and_the_next_one_counts() {
@@ -8652,6 +8652,13 @@ fn a_turn_open_at_the_update_is_free_and_the_next_one_counts() {
             stopped, update, resume,
             step("I swing anyway.", vec![bram_swings_at_wolf(), bram_swings_at_wolf()],
                  json!([committed(0), committed(1)])),
+            step("I step round it and break into a run.", vec![
+                tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [0, 5, 0]})),
+                tool("dash_combat_action", json!({"actor": "bram"})),
+            ], json!([
+                committed(0), committed(1),
+                holds("bram", "movement_spent", json!(5)), holds("bram", "movement_remaining", json!(55))
+            ])),
             step("I hold there.", vec![ends_the_turn(), ends_the_turn()], json!([
                 committed(0), committed(1),
                 holds("bram", "attacks_per_action", json!(2))
