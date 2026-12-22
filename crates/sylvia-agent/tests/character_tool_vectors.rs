@@ -71,6 +71,7 @@ fn declaration(fields: &J) -> ParticipantArtifactDeclaration {
             .map(map)
             .collect(),
         initial_state_validation: fields["initial_state_validation"].as_object().cloned(),
+        entity_kind: None,
     }
 }
 

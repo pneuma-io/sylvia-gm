@@ -43610,7 +43610,16 @@ state_kinds:
       hidden: {type: boolean}
       hidden_check_total: {}
       hit_dice: {}
-      hit_dice_pools: {}
+      hit_dice_pools:
+        type: [array, 'null']
+        items:
+          type: object
+          properties:
+            class_id: {type: string}
+            size: {type: integer}
+            remaining: {type: integer}
+            maximum: {type: integer}
+          required: [class_id, size, remaining, maximum]
       hit_die: {type: string}
       hit_die_size: {type: [integer, null]}
       hit_point_recovery_blocked: {type: boolean}

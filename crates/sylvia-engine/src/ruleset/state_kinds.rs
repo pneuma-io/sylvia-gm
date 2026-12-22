@@ -17,6 +17,15 @@
 //! - a participant parameter read is the participant's record: the host's fields, and `data`, the
 //!   sheet the record's participant schema describes.
 //!
+//! A declaration with `properties` and no `additionalProperties` is closed: it has the fields it
+//! names and no others, where JSON Schema would leave it open. A map says so with
+//! `additionalProperties`. The check and [`Declarations::validate`] read declarations the same way.
+//!
+//! A participant artifact in the record may name the kind that describes its entity in full
+//! (`entity_kind`). Its `entity_state_schema` stays what creation and the player see, and must fit
+//! within that kind at every depth; the record writes only the fields the schema requires and the
+//! ones its starting calculations set.
+//!
 //! The engine declares the fields it keeps itself ([`ENGINE_COMBAT_FIELDS`],
 //! [`ENGINE_ENTITY_FIELDS`]) and the host the participant record's ([`HOST_PARTICIPANT_FIELDS`]);
 //! a kind that declares one again is a finding.
@@ -25,8 +34,8 @@
 
 use super::data_ops::to_str;
 use super::state_draft::{
-    draft, Access, Declared, FieldType, Holding, ELEMENT, ENGINE_COMBAT_FIELDS, ENGINE_ENTITY_FIELDS,
-    HOST_PARTICIPANT_FIELDS,
+    draft, Access, ArtifactKind, Declared, FieldType, Holding, ELEMENT, ENGINE_COMBAT_FIELDS,
+    ENGINE_ENTITY_FIELDS, HOST_PARTICIPANT_FIELDS,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::yaml::Data;
@@ -55,6 +64,11 @@ pub const FIELD_UNDECLARED: &str = "state_field_undeclared";
 pub const FIELD_NEVER_WRITTEN: &str = "state_field_never_written";
 /// A value written with a type its field's declaration doesn't allow.
 pub const FIELD_TYPE_UNDECLARED: &str = "state_field_type_undeclared";
+/// A participant artifact's `entity_state_schema` allows a value the kind it names doesn't.
+pub const SCHEMA_OUTSIDE_KIND: &str = "state_kind_schema_outside_kind";
+/// A value [`Declarations::validate`] reads lacks a field its declaration requires. Values are
+/// play's, so this is no rule of the check.
+pub const VALUE_FIELD_MISSING: &str = "state_value_field_missing";
 
 /// One finding: its rule, the runtime path it is about, and what is wrong.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -267,6 +281,13 @@ pub fn shape_of_json(value: &Json) -> Shape {
         values if values.as_object().is_some() => Others::Values(Box::new(shape_of_json(values))),
         _ => Others::Unsaid,
     };
+    shape.required = value["required"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Json::as_str)
+        .map(str::to_owned)
+        .collect();
     shape
 }
 
@@ -369,15 +390,15 @@ pub fn check_with_writes(
                 && !ENGINE_ENTITY_FIELDS.contains(&top)
                 && !ENGINE_COMBAT_FIELDS.contains(&top)
         });
-        let found = if holds_state {
-            vec![StateFinding {
+        let mut found = Vec::new();
+        if holds_state {
+            found.push(StateFinding {
                 code: KINDS_MISSING,
                 path: format!("$.{STATE_KINDS}"),
                 message: "The tools hold state, and the runtime declares no state_kinds".into(),
-            }]
-        } else {
-            Vec::new()
-        };
+            });
+        }
+        found.extend(declared.artifacts.iter().map(unknown_entity_kind));
         return (found, Vec::new());
     };
     for (name, shape) in &kinds {
@@ -408,6 +429,25 @@ pub fn check_with_writes(
                 path,
                 message: format!("Kind '{kind}' is not declared in state_kinds"),
             });
+        }
+    }
+    for artifact in &declared.artifacts {
+        let Some(kind) = kinds.get(&artifact.entity_kind) else {
+            found.push(unknown_entity_kind(artifact));
+            continue;
+        };
+        if let Some(schema) = &artifact.entity_state_schema {
+            let at = format!("{}.entity_state_schema", artifact.at);
+            let kept = kept(&artifact.entity_kind);
+            within(
+                &shape_of_json(schema),
+                kind,
+                &at,
+                &mut Vec::new(),
+                &artifact.calculated,
+                kept,
+                &mut found,
+            );
         }
     }
     let by_id: BTreeMap<&str, &str> =
@@ -541,7 +581,16 @@ pub fn check_with_writes(
             .chain(match name.as_str() {
                 STATE_KIND => declared.state.iter().map(String::as_str).collect::<Vec<_>>(),
                 COMBAT_KIND => Vec::new(),
-                _ => declared.participant.iter().map(String::as_str).collect(),
+                // Without a named kind, any entity kind may be the participants'.
+                _ if declared.artifacts.is_empty() => {
+                    declared.participant.iter().map(String::as_str).collect()
+                }
+                _ => declared
+                    .artifacts
+                    .iter()
+                    .filter(|artifact| artifact.entity_kind == *name)
+                    .flat_map(|artifact| artifact.written.iter().map(String::as_str))
+                    .collect(),
             })
             .collect();
         let written = writes.get(name.as_str()).map(Vec::as_slice).unwrap_or_default();
@@ -571,6 +620,187 @@ pub fn check_with_writes(
     (found, writes)
 }
 
+fn unknown_entity_kind(artifact: &ArtifactKind) -> StateFinding {
+    StateFinding {
+        code: KIND_UNKNOWN,
+        path: format!("{}.entity_kind", artifact.at),
+        message: format!(
+            "Participant kind '{}' names entity kind '{}', which is not declared in state_kinds",
+            artifact.participant_kind, artifact.entity_kind
+        ),
+    }
+}
+
+/// Whether a declaration allows fields it doesn't name, of any shape.
+fn open(shape: &Shape) -> bool {
+    match shape.others {
+        Others::Any => true,
+        Others::Unsaid => shape.properties.is_empty() && shape.items.is_none() && !shape.scalar(),
+        Others::None | Others::Values(_) => false,
+    }
+}
+
+fn types_text(types: &BTreeSet<String>) -> String {
+    if types.is_empty() {
+        "any type".into()
+    } else {
+        types.iter().cloned().collect::<Vec<_>>().join(" or ")
+    }
+}
+
+/// Finds where `schema` (found at `at`) allows a value `kind` doesn't, at every depth: a type, a
+/// field, elements or other fields the kind doesn't allow, or a field the kind requires that the
+/// schema leaves out and no starting calculation sets. `field` is where the two are, from the
+/// entity; `kept`, the engine's fields at the top, which the kind leaves out.
+fn within(
+    schema: &Shape,
+    kind: &Shape,
+    at: &str,
+    field: &mut Vec<String>,
+    calculated: &BTreeSet<String>,
+    kept: &[&str],
+    found: &mut Vec<StateFinding>,
+) {
+    let mut outside = |path: String, message: String| {
+        found.push(StateFinding { code: SCHEMA_OUTSIDE_KIND, path, message });
+    };
+    let named = if field.is_empty() { "the entity".to_owned() } else { format!("'{}'", field.join(".")) };
+    let fits =
+        |name: &String| kind.types.contains(name) || (name == "integer" && kind.types.contains("number"));
+    if !kind.types.is_empty() && (schema.types.is_empty() || !schema.types.iter().all(fits)) {
+        outside(
+            format!("{at}.type"),
+            format!(
+                "The schema lets {named} be {}, and the kind allows {}",
+                types_text(&schema.types),
+                types_text(&kind.types)
+            ),
+        );
+    }
+    let mut inner = Vec::new();
+    for (name, declaration) in &schema.properties {
+        if field.is_empty() && kept.contains(&name.as_str()) {
+            continue;
+        }
+        let path = format!("{at}.properties.{name}");
+        match kind.find(std::slice::from_ref(name)) {
+            Found::Declared(shape) => inner.push((name.clone(), declaration, shape, path)),
+            Found::Open => {}
+            Found::Missing => {
+                let mut whole = field.clone();
+                whole.push(name.clone());
+                outside(path, format!("The schema declares '{}', and the kind doesn't", whole.join(".")));
+            }
+        }
+    }
+    let element = [ELEMENT.to_owned()];
+    if let Some(items) = &schema.items {
+        match kind.find(&element) {
+            Found::Declared(shape) => inner.push((ELEMENT.to_owned(), items, shape, format!("{at}.items"))),
+            Found::Open => {}
+            Found::Missing => outside(
+                format!("{at}.items"),
+                format!("The schema lets {named} hold elements, and the kind doesn't"),
+            ),
+        }
+    }
+    match (&schema.others, &kind.others) {
+        (Others::None, _) => {}
+        (Others::Unsaid, _) if !open(schema) => {}
+        (Others::Values(values), Others::Values(shape)) => {
+            inner.push((ELEMENT.to_owned(), values, shape, format!("{at}.additionalProperties")))
+        }
+        (Others::Values(_), _) if open(kind) => {}
+        (Others::Values(_), _) => outside(
+            format!("{at}.additionalProperties"),
+            format!("The schema lets {named} hold other fields, and the kind doesn't"),
+        ),
+        (_, _) if open(kind) => {}
+        (_, _) => outside(at.to_owned(), format!("The schema leaves {named} open, and the kind doesn't")),
+    }
+    for name in &kind.required {
+        let mut whole = field.clone();
+        whole.push(name.clone());
+        let whole = whole.join(".");
+        if !schema.required.contains(name) && !calculated.contains(&whole) {
+            outside(
+                format!("{at}.required"),
+                format!("The kind requires '{whole}', which the schema doesn't require and no starting calculation sets"),
+            );
+        }
+    }
+    for (name, declaration, shape, path) in inner {
+        field.push(name);
+        within(declaration, shape, &path, field, calculated, &[], found);
+        field.pop();
+    }
+}
+
+/// The JSON Schema type name of `value`.
+fn type_of(value: &Json) -> &'static str {
+    if value.is_null() {
+        "null"
+    } else if value.is_boolean() {
+        "boolean"
+    } else if value.is_i64() || value.is_u64() {
+        "integer"
+    } else if value.is_number() {
+        "number"
+    } else if value.is_string() {
+        "string"
+    } else if value.is_array() {
+        "array"
+    } else {
+        "object"
+    }
+}
+
+/// Finds where `value`, found at `at`, doesn't fit `shape`.
+fn fits(shape: &Shape, value: &Json, at: &str, found: &mut Vec<StateFinding>) {
+    let name = type_of(value);
+    let allowed = shape.types.is_empty()
+        || shape.types.contains(name)
+        || (name == "integer" && shape.types.contains("number"));
+    if !allowed {
+        found.push(StateFinding {
+            code: FIELD_TYPE_UNDECLARED,
+            path: at.to_owned(),
+            message: format!("'{at}' is {name}, declared as {}", types_text(&shape.types)),
+        });
+        return;
+    }
+    let inside = |part: &str| if at.is_empty() { part.to_owned() } else { format!("{at}.{part}") };
+    if let Some(fields) = value.as_object() {
+        for (key, item) in fields {
+            let declaration = match (shape.properties.get(key), &shape.others) {
+                (Some(declaration), _) => declaration,
+                (None, Others::Values(declaration)) => &**declaration,
+                (None, _) if open(shape) => continue,
+                (None, _) => {
+                    found.push(StateFinding {
+                        code: FIELD_UNDECLARED,
+                        path: inside(key),
+                        message: format!("'{}' is not declared", inside(key)),
+                    });
+                    continue;
+                }
+            };
+            fits(declaration, item, &inside(key), found);
+        }
+        for required in shape.required.iter().filter(|name| !fields.contains_key(*name)) {
+            found.push(StateFinding {
+                code: VALUE_FIELD_MISSING,
+                path: inside(required),
+                message: format!("'{}' is required and missing", inside(required)),
+            });
+        }
+    } else if let (Some(items), Some(declaration)) = (value.as_array(), &shape.items) {
+        for (index, item) in items.iter().enumerate() {
+            fits(declaration, item, &format!("{at}[{index}]"), found);
+        }
+    }
+}
+
 /// What a root name of a text checked outside the tools reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Root {
@@ -588,6 +818,8 @@ pub enum Root {
 pub struct Declarations {
     pub kinds: BTreeMap<String, Shape>,
     pub participant_data: Option<Shape>,
+    /// Each participant kind whose artifact names its entity's kind, with that kind.
+    pub entity_kinds: BTreeMap<String, String>,
 }
 
 impl Declarations {
@@ -600,7 +832,53 @@ impl Declarations {
                 .entry(reserved.to_owned())
                 .or_insert_with(|| Shape { others: Others::None, ..Shape::default() });
         }
-        Some(Self { kinds, participant_data: declared.participant_data.as_ref().map(shape_of_json) })
+        let entity_kinds = declared
+            .artifacts
+            .iter()
+            .map(|artifact| (artifact.participant_kind.clone(), artifact.entity_kind.clone()))
+            .collect();
+        Some(Self {
+            kinds,
+            participant_data: declared.participant_data.as_ref().map(shape_of_json),
+            entity_kinds,
+        })
+    }
+
+    /// The kind describing the entity of a participant of `participant_kind`, when its artifact
+    /// names one.
+    pub fn kind_of(&self, participant_kind: &str) -> Option<&str> {
+        self.entity_kinds.get(participant_kind).map(String::as_str)
+    }
+
+    /// Where `value`, held at `field` of an entity of `kind`, doesn't fit the kind's declaration:
+    /// a field the kind doesn't declare, a type it doesn't allow, or a required field missing. A
+    /// declaration is read as the check reads it (`properties` without `additionalProperties` is
+    /// closed); a field the engine keeps, or one inside an open part, is not checked. Paths are
+    /// the field's, dotted, with `[i]` for a list's elements.
+    pub fn validate(&self, kind: &str, field: &[String], value: &Json) -> Vec<StateFinding> {
+        let mut found = Vec::new();
+        let at = field.join(".");
+        let Some(shape) = self.kinds.get(kind) else {
+            found.push(StateFinding {
+                code: KIND_UNKNOWN,
+                path: at,
+                message: format!("Kind '{kind}' is not declared in state_kinds"),
+            });
+            return found;
+        };
+        if field.first().is_some_and(|top| kept(kind).contains(&top.as_str())) {
+            return found;
+        }
+        match shape.find(field) {
+            Found::Declared(declaration) => fits(declaration, value, &at, &mut found),
+            Found::Open => {}
+            Found::Missing => found.push(StateFinding {
+                code: FIELD_UNDECLARED,
+                path: at.clone(),
+                message: format!("Kind '{kind}' doesn't declare '{at}'"),
+            }),
+        }
+        found
     }
 
     /// The declaration of `field` in `kind`, when the kind declares it by name or by element.
@@ -934,5 +1212,138 @@ mod tests {
         );
         assert_eq!(without_state_declarations(&declared), plain);
         assert_eq!(without_state_declarations(&plain), plain);
+    }
+
+    const LANTERN: &str = "tools:\n  shine:\n    parameters:\n    - {name: lamp, resolve: entity, kind: lantern}\n    effects:\n    - set: {field: lamp.glow, value: '3'}\n    - set: {field: lamp.wick.length, value: '2'}\n    - set: {field: lamp.tags, value: \"['a']\"}\n    - set: {field: lamp.wax, value: '1'}\nstate_kinds:\n  lantern:\n    type: object\n    properties:\n      glow: {type: integer}\n      wick: {type: object, properties: {length: {type: number}}}\n      tags: {type: array, items: {type: string}}\n      soot: {type: integer}\n      wax: {type: integer}\n    required: [glow, soot, wax]\n";
+
+    /// A record whose one participant artifact names `lantern`, with `schema` as what creation
+    /// sees; its starting calculations set `soot`.
+    fn keeper(schema: Json) -> Declared {
+        let written: BTreeSet<String> = schema["required"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_str)
+            .map(str::to_owned)
+            .chain(["soot".to_owned()])
+            .collect();
+        Declared {
+            participant: written.clone(),
+            artifacts: vec![ArtifactKind {
+                at: "$.participant_artifacts[0]".into(),
+                participant_kind: "keeper".into(),
+                entity_kind: "lantern".into(),
+                entity_state_schema: Some(schema),
+                written,
+                calculated: BTreeSet::from(["soot".to_owned()]),
+            }],
+            ..Declared::default()
+        }
+    }
+
+    #[test]
+    fn an_artifacts_schema_that_fits_within_its_kind_makes_no_finding() {
+        let schema = serde_json::json!({
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["glow", "wax"],
+            "properties": {
+                "glow": {"type": "integer", "minimum": 0},
+                "hp": {"type": "integer"},
+                "wick": {"type": "object", "properties": {"length": {"type": "integer"}}},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "wax": {"type": "integer"}
+            }
+        });
+        assert_eq!(findings(LANTERN, &keeper(schema)), []);
+    }
+
+    #[test]
+    fn an_artifacts_schema_allowing_what_its_kind_does_not_is_a_finding_where_it_does() {
+        let schema = serde_json::json!({
+            "type": "object",
+            "required": ["glow"],
+            "properties": {
+                "glow": {"type": "number"},
+                "mood": {"type": "string"},
+                "wick": {"type": "object", "additionalProperties": {"type": "string"}},
+                "tags": {"type": "array", "items": {"type": "integer"}}
+            }
+        });
+        let at = "$.participant_artifacts[0].entity_state_schema";
+        assert_eq!(
+            findings(LANTERN, &keeper(schema)),
+            [
+                (SCHEMA_OUTSIDE_KIND, format!("{at}.properties.glow.type")),
+                (SCHEMA_OUTSIDE_KIND, format!("{at}.properties.mood")),
+                (SCHEMA_OUTSIDE_KIND, format!("{at}.properties.tags.items.type")),
+                (SCHEMA_OUTSIDE_KIND, format!("{at}.properties.wick.additionalProperties")),
+                (SCHEMA_OUTSIDE_KIND, format!("{at}.required")),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_record_writes_only_what_its_schema_requires_and_its_calculations_set_on_the_kind_it_names() {
+        let yaml = "tools:\n  shine:\n    parameters:\n    - {name: lamp, resolve: entity, kind: lantern}\n    effects:\n    - set: {field: lamp.glow, value: '3'}\nstate_kinds:\n  lantern:\n    properties:\n      glow: {type: integer}\n      soot: {type: integer}\n      badge: {type: string}\n  torch:\n    properties:\n      soot: {type: integer}\n";
+        let schema = serde_json::json!({
+            "type": "object",
+            "properties": {"glow": {"type": "integer"}, "badge": {"type": "string"}}
+        });
+        let mut declared = keeper(schema);
+        declared.artifacts.push(ArtifactKind {
+            at: "$.participant_artifacts[1]".into(),
+            participant_kind: "guest".into(),
+            entity_kind: "lamp_post".into(),
+            ..ArtifactKind::default()
+        });
+        assert_eq!(
+            findings(yaml, &declared),
+            [
+                (FIELD_NEVER_WRITTEN, "$.state_kinds.lantern.properties.badge".to_owned()),
+                (FIELD_NEVER_WRITTEN, "$.state_kinds.torch.properties.soot".to_owned()),
+                (KIND_UNKNOWN, "$.participant_artifacts[1].entity_kind".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_value_is_validated_against_its_kind_as_the_check_reads_it() {
+        let raw = data("state_kinds:\n  lantern:\n    properties:\n      glow: {type: integer}\n      wick:\n        type: object\n        properties: {length: {type: number}}\n        required: [length]\n      notes: {type: object, additionalProperties: {type: string}}\n      tags: {type: array, items: {type: string}}\n");
+        let declarations =
+            Declarations::read(&raw, &keeper(serde_json::json!({"type": "object"}))).expect("kinds");
+        assert_eq!(declarations.kind_of("keeper"), Some("lantern"));
+        assert_eq!(declarations.kind_of("guest"), None);
+        let validate = |kind: &str, field: &str, value: Json| -> Vec<(&'static str, String)> {
+            let field: Vec<String> = field.split('.').map(str::to_owned).collect();
+            declarations
+                .validate(kind, &field, &value)
+                .into_iter()
+                .map(|found| (found.code, found.path))
+                .collect()
+        };
+        use serde_json::json;
+        assert_eq!(validate("lantern", "glow", json!(3)), []);
+        assert_eq!(
+            validate("lantern", "glow", json!("bright")),
+            [(FIELD_TYPE_UNDECLARED, "glow".to_owned())]
+        );
+        assert_eq!(
+            validate("lantern", "wick", json!({"length": 2.5, "colour": "red"})),
+            [(FIELD_UNDECLARED, "wick.colour".to_owned())],
+            "properties without additionalProperties is closed"
+        );
+        assert_eq!(validate("lantern", "wick", json!({})), [(VALUE_FIELD_MISSING, "wick.length".to_owned())]);
+        assert_eq!(
+            validate("lantern", "notes", json!({"a": "x", "b": 1})),
+            [(FIELD_TYPE_UNDECLARED, "notes.b".to_owned())]
+        );
+        assert_eq!(
+            validate("lantern", "tags", json!(["a", 2])),
+            [(FIELD_TYPE_UNDECLARED, "tags[1]".to_owned())]
+        );
+        assert_eq!(validate("lantern", "soot", json!(1)), [(FIELD_UNDECLARED, "soot".to_owned())]);
+        assert_eq!(validate("lantern", "hp", json!("any")), [], "the engine's fields are the engine's");
+        assert_eq!(validate("candle", "glow", json!(1)), [(KIND_UNKNOWN, "glow".to_owned())]);
     }
 }
