@@ -22,7 +22,7 @@ pub fn repository() -> PathBuf {
 pub fn recorded(path: impl AsRef<str>) -> PathBuf {
     const SHIPPED: [&str; 5] = [
         "rulesets/srd-lite/",
-        "rulesets/riichi-mahjong/riichi-mahjong-0.1.1.sylvia-gm-package",
+        "rulesets/riichi-mahjong/",
         "campaign-plans/",
         "campaign-settings/severed-lands/",
         "app-data/campaign/",
