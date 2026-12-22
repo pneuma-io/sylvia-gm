@@ -42891,7 +42891,6 @@ state_kinds:
           spell: {type: string}
           spell_level: {}
           started_tick: {}
-      bard_level: {}
       bardic_inspiration_die:
         type: [object, 'null']
         properties:
@@ -52579,10 +52578,6 @@ tools:
     - set:
         field: _rest_bard_level
         value: 0
-    - set:
-        field: _rest_bard_level
-        value: target_state.bard_level
-      condition: target_state.bard_level != null
     - condition: target_character != null
       on_true:
       - set:
@@ -52851,12 +52846,20 @@ tools:
     effects:
     - condition: target_state.rest_phase == 'active'
       on_true:
-      - call: recover_srd_rest_resources
-        params:
-          target_state: '{_target_state_id}'
-          kind: short
-        condition: target_state.rest_kind == 'long' and target_state.rest_segment_ticks + 0.000000001
-          >= 1200
+      - condition: target_state.rest_kind == 'long' and target_state.rest_segment_ticks + 0.000000001 >= 1200
+        on_true:
+        - condition: target_state.creature_kind == 'character'
+          on_true:
+          - call: recover_srd_rest_resources
+            params:
+              target_state: '{_target_state_id}'
+              kind: short
+              target_character: '{_target_state_id}'
+          on_false:
+          - call: recover_srd_rest_resources
+            params:
+              target_state: '{_target_state_id}'
+              kind: short
       - set:
           field: target_state.rest_phase
           value: '''interrupted'''
