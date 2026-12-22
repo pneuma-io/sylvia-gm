@@ -71,13 +71,13 @@ ruleset-names crates/sylvia-app 457
 ruleset-names crates/sylvia-base 4
 ruleset-names crates/sylvia-domain 99
 ruleset-names crates/sylvia-engine 73
-ruleset-names crates/sylvia-owner 1367
+ruleset-names crates/sylvia-owner 1368
 ruleset-names crates/sylvia-provider 51
 ruleset-names crates/sylvia-store 26
 ruleset-names xtask 55
 ruleset-names src-tauri/src 7
-ruleset-names src-tauri/frontend 283
-ruleset-names tests 775
+ruleset-names src-tauri/frontend 280
+ruleset-names tests 785
 
 # undeclared-roles: entries in rulesets/undeclared-roles.json, by package
 undeclared-roles pneuma.riichi-mahjong 1
