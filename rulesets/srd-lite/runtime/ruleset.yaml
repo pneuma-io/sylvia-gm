@@ -309707,7 +309707,6 @@ tools:
       visible_to_player: false
     parameters:
     - name: roll
-      type: object
     - name: advantage
       type: boolean
     - name: disadvantage
@@ -309745,7 +309744,6 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - name: roll
-      type: object
     - name: advantage
       type: boolean
     - name: disadvantage
@@ -309791,7 +309789,6 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - name: roll
-      type: object
     - name: advantage
       type: boolean
     - name: disadvantage
