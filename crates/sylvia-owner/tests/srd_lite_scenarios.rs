@@ -9231,7 +9231,7 @@ fn a_042_open_freezing_sphere_finishes_after_the_rules_update() {
                "slot_resource": "spell_slot_6", "verbal_component_available": true,
                "somatic_component_available": true, "material_component_available": true,
                "material_item_ids": ["component_pouch"], "environment_origin": [60, 20, 0],
-               "freezing_sphere_hold": true}),
+               "targets": ["wolf-1"], "freezing_sphere_hold": true}),
         after,
         &[rolled(6, &[2; 10]), rolled(20, &[18])].concat(),
     );
@@ -9261,7 +9261,7 @@ fn a_042_character_has_their_species_traits_after_the_rules_update() {
                 step("I look away from the singer.", vec![saves("bram", "wisdom", "charmed")], json!([
                     committed(0),
                     {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details", 0],
-                     "equals": {"label": "D20 results", "value": [3, 17], "emphasis": false}}]))
+                     "equals": {"label": "D20 results", "value": [17, 3], "emphasis": false}}]))
             ]
         }),
         |_| BundledSources::from_repository_root(&repository()),
