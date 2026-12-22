@@ -43001,7 +43001,6 @@ state_kinds:
       clone_body_vessels: {type: array}
       clone_serial: {}
       clone_transfer_pending: {type: boolean}
-      concentration_active: {}
       concentration_armor_class_source_ids: {}
       concentration_cast_id: {type: string}
       concentration_charisma_target_state_ids: {}
@@ -44338,7 +44337,6 @@ state_kinds:
       secret_chest_serial: {}
       see_ethereal: {}
       see_invisible: {}
-      selected_clone_body_source_id: {}
       sending_blocks: {}
       severed_body_parts: {type: array}
       short_rest_hit_dice_available: {type: boolean}
@@ -44381,7 +44379,6 @@ state_kinds:
       source: {}
       source_stat_block_sha256: {type: string}
       species: {}
-      species_lineage: {}
       speed: {type: [integer, 'null']}
       spell_armor_class_floor: {}
       spell_beacon_of_hope: {}
@@ -239534,15 +239531,6 @@ tools:
       - set:
           field: _clone_physical_body
           value: merge(_clone_physical_body, _clone_physical_field)
-    - condition: target_state.species_lineage != null
-      on_true:
-      - set:
-          field: _clone_physical_field
-          value:
-            species_lineage: target_state.species_lineage
-      - set:
-          field: _clone_physical_body
-          value: merge(_clone_physical_body, _clone_physical_field)
     - condition: _info_scene_entity.metadata.appearance != null
       on_true:
       - set:
@@ -239711,21 +239699,10 @@ tools:
         - set:
             field: _clone_body
             value: null
-        - condition: target_state.selected_clone_body_source_id != null
-          on_true:
-          - for_each:
-              collection: _clone_candidates
-              as: _clone_candidate
-              do:
-              - set:
-                  field: _clone_body
-                  value: _clone_candidate
-                condition: _clone_candidate.source_id == target_state.selected_clone_body_source_id
-          on_false:
-          - set:
-              field: _clone_body
-              value: _clone_candidates[0]
-            condition: len(_clone_candidates) == 1
+        - set:
+            field: _clone_body
+            value: _clone_candidates[0]
+          condition: len(_clone_candidates) == 1
         - set:
             field: target_state.clone_transfer_pending
             value: len(_clone_candidates) > 1 and _clone_body == null
@@ -239737,11 +239714,6 @@ tools:
         - condition: _clone_body != null and _clone_body.physical_profile != null and target_state.form_statistics_replaced
             != true and target_state.form_cloud != true and target_state.magic_jar_role == null
           on_true:
-          - call: end_srd_concentration_node
-            params:
-              source_state: '{_target_state_id}'
-              target_state: '{_target_state_id}'
-            condition: target_state.concentration_active == true
           - call: srd_information_scene_entity
             params:
               subject: '{_target_state_id}'
@@ -240284,11 +240256,6 @@ tools:
     - call: record_srd_actual_death
       params:
         target_state: '{_target_state_id}'
-    - call: end_srd_concentration_node
-      params:
-        source_state: '{_target_state_id}'
-        target_state: '{_target_state_id}'
-      condition: target_state.concentration_active == true
     - call: settle_srd_clone_death
       params:
         target_state: '{_target_state_id}'
