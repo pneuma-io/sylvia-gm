@@ -43389,11 +43389,6 @@ state_kinds:
           cast_id: {}
           concentration_sequence: {}
           created_time_stop_id: {}
-      feast_completed: {}
-      feast_consuming: {}
-      feast_consumption_interrupted: {type: boolean}
-      feast_consumption_tick: {}
-      feast_hit_point_roll: {}
       fighter_level: {}
       fighting_actor_ids:
         type: array
@@ -43529,7 +43524,6 @@ state_kinds:
       help_mode: {type: [string, 'null']}
       help_source: {}
       helped_ally_state_id: {}
-      heroes_feast_until: {}
       heroic_inspiration: {type: boolean}
       heroic_inspiration_grant:
         type: object
@@ -56540,7 +56534,7 @@ tools:
         != null
       error: This condition save needs a living creature's authoritative ability modifier.
     effects:
-    - condition: (target.has_timed_actor_defenses == true) or target.heroes_feast_until != null
+    - condition: target.has_timed_actor_defenses == true
       on_true:
       - call: check_srd_target_condition_immunity
         params:
@@ -58236,12 +58230,10 @@ tools:
       - set:
           field: _lasting_damage_resistance
           value: false
-      - condition: ((_effective_damage > 0 and (target.concentration_resistance_source_ids != null or
-          target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources
-          == true
+      - condition: ((_effective_damage > 0 and (target.concentration_resistance_source_ids != null)) or
+          lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources == true
         on_true:
-        - condition: _effective_damage > 0 and (target.concentration_resistance_source_ids != null or
-            target.heroes_feast_until != null)
+        - condition: _effective_damage > 0 and (target.concentration_resistance_source_ids != null)
           on_true:
           - call: resolve_srd_concentration_damage_resistance
             params:
@@ -73498,8 +73490,8 @@ tools:
     - set:
         field: _mount_balance_was_prone
         value: '''prone'' in target.conditions'
-    - condition: (target.has_timed_actor_defenses == true or target.has_actor_spell_modifiers == true
-        or target.has_transformations == true) or target.heroes_feast_until != null
+    - condition: target.has_timed_actor_defenses == true or target.has_actor_spell_modifiers == true or
+        target.has_transformations == true
       on_true:
       - call: check_srd_target_condition_immunity
         params:
@@ -77008,17 +77000,6 @@ tools:
           field: _lasting_damage_resistance
           value: true
         condition: _registered_summon_active == true and damage_type == target_state.concentration_selected_damage_type
-    - condition: target_state.heroes_feast_until != null and damage_type == 'poison'
-      on_true:
-      - call: resolve_srd_feast_immunity
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _feast_active: _feast_active
-      - set:
-          field: _lasting_damage_resistance
-          value: true
-        condition: _feast_active == true
     narrative:
       on_success: Active package concentration resistance is resolved once for this damage type.
       on_failure: Active concentration resistance cannot be resolved.
@@ -79830,19 +79811,6 @@ tools:
       - call: refresh_srd_guards_wards_web_target
         params:
           target_state: '{_target_state_id}'
-    - condition: target_state.heroes_feast_until != null
-      on_true:
-      - set:
-          field: _recovery_feast_projection
-          value: lasting_state.lasting_tick < target_state.heroes_feast_until
-      - condition: _recovery_feast_projection == true
-        on_true:
-        - remove_condition:
-            target: target_state
-            condition: poisoned
-        - remove_condition:
-            target: target_state
-            condition: frightened
     - condition: target_state.haste_lethargy == true
       on_true:
       - call: project_srd_haste_lethargy
@@ -102526,17 +102494,6 @@ tools:
         field: _source_condition_immune
         value: true
       condition: target_state.form_prone_immune == true and condition == 'prone'
-    - condition: target_state.heroes_feast_until != null
-      on_true:
-      - call: resolve_srd_feast_immunity
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _feast_active: _feast_active
-      - set:
-          field: _source_condition_immune
-          value: true
-        condition: _feast_active == true and (condition == 'frightened' or condition == 'poisoned')
     - condition: lasting_state.has_magic_circle_sources == true and (condition == 'charmed' or condition
         == 'frightened' or condition == 'possession')
       on_true:
@@ -107690,10 +107647,6 @@ tools:
         actor_state: '{_actor_state_id}'
         action_kind: '{action_kind}'
       condition: actor_state.has_control_order_sources == true
-    - set:
-        field: actor_state.feast_consumption_interrupted
-        value: true
-      condition: actor_state.feast_consuming != null
     metadata:
       category: internal
       visible_to_player: false
@@ -107855,9 +107808,8 @@ tools:
           true or target_state.timed_condition_charmed == true)
     - set:
         field: _suppress_actor_condition
-        value: ('frightened' in _actor_defense_condition_immunities or 'frightened' in _actor_modifier_immunities
-          or target_state.form_body_suppressed_frightened == true) or (target_state.heroes_feast_until
-          != null and lasting_state.lasting_tick < target_state.heroes_feast_until)
+        value: '''frightened'' in _actor_defense_condition_immunities or ''frightened'' in _actor_modifier_immunities
+          or target_state.form_body_suppressed_frightened == true'
     - condition: _suppress_actor_condition == true
       on_true:
       - set:
@@ -107922,9 +107874,8 @@ tools:
               == 'planar_binding')
           - set:
               field: lasting_state.timed_condition_sources.{_actor_suppression_source_id}.suppressed
-              value: (_actor_source_suppressed or _actor_suppression_source.body_immunity_suppressed ==
-                true) or (_actor_suppression_source.condition == 'poisoned' and target_state.heroes_feast_until
-                != null and lasting_state.lasting_tick < target_state.heroes_feast_until)
+              value: _actor_source_suppressed or _actor_suppression_source.body_immunity_suppressed ==
+                true
     - set:
         field: target_state.timed_condition_unowned_paralyzed
         value: '''paralyzed'' in target_state.conditions'
@@ -108236,21 +108187,6 @@ tools:
       - set:
           field: target_state.form_condition_was_suppressed_prone
           value: target_state.form_body_suppressed_prone == true
-    - condition: target_state.heroes_feast_until != null
-      on_true:
-      - call: resolve_srd_feast_immunity
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _feast_active: _feast_active
-      - condition: _feast_active == true
-        on_true:
-        - remove_condition:
-            target: target_state
-            condition: frightened
-        - remove_condition:
-            target: target_state
-            condition: poisoned
     - call: resolve_srd_freedom_native_conditions
       params:
         target_state: '{_target_state_id}'
@@ -146014,81 +145950,15 @@ tools:
       visible_to_player: false
     parameters:
     - param_feast_id_42c5867d7eddf992
-  observe_srd_feast_consumer:
-    effects:
-    - set:
-        field: _feast_consumer_pending
-        value: false
-    - condition: target_state.feast_consuming != null
-      on_true:
-      - set:
-          field: _feast
-          value: lasting_state.recovery_feasts[target_state.feast_consuming]
-      - condition: target_state.is_alive == true and target_state.feast_consumption_interrupted != true
-        on_true:
-        - set:
-            field: _feast_consumer_pending
-            value: true
-        - condition: lasting_state.lasting_tick >= _feast.vanishes_tick
-          on_true:
-          - call: finish_srd_feast_consumption_internal
-            params:
-              target_state: '{_target_state_id}'
-              lasting_state: '{_lasting_state_id}'
-              feast_id: '{target_state.feast_consuming}'
-          - set:
-              field: _feast_consumer_pending
-              value: false
-        on_false:
-        - set:
-            field: target_state.feast_consuming
-            value: null
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
   observe_srd_feast_consumers:
     effects:
     - set:
-        field: _feast_consumers
-        value: lasting_state.recovery_feast_consumer_ids
-    - set:
-        field: _feast_pending
-        value: []
-    - for_each:
-        collection: _feast_consumers
-        as: _feast_consumer
-        do:
-        - call: observe_srd_feast_consumer
-          params:
-            target_state: '{_feast_consumer}'
-            lasting_state: '{_lasting_state_id}'
-          export_context:
-            _feast_consumer_pending: _feast_consumer_pending
-        - list_push:
-            list: _feast_pending
-            value: _feast_consumer
-          condition: _feast_consumer_pending == true
-    - set:
         field: lasting_state.recovery_feast_consumer_ids
-        value: _feast_pending
+        value: []
     metadata:
       category: internal
       visible_to_player: false
     parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
-  resolve_srd_feast_immunity:
-    effects:
-    - set:
-        field: _feast_active
-        value: target_state.heroes_feast_until != null and lasting_state.lasting_tick < target_state.heroes_feast_until
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
   roll_srd_reincarnate_species:
     effects:
@@ -146957,65 +146827,6 @@ tools:
     - param_item_7213cea508c49e6c
     - param_attuned_766ecbc990f2ca87
     - param_lasting_state_7bff8d20c3cf7d0f
-  finish_srd_feast_consumption_internal:
-    effects:
-    - condition: target_state.feast_completed != feast_id
-      on_true:
-      - set:
-          field: lasting_state.lasting_tick
-          value: 0
-        condition: lasting_state.lasting_tick == null
-      - set:
-          field: _feast
-          value: lasting_state.recovery_feasts[feast_id]
-      - require:
-          condition: _feast != null and target_state.feast_consuming == feast_id and target_state.feast_consumption_interrupted
-            != true
-          error: This creature has no uninterrupted feast consumption.
-      - require:
-          condition: target_state.is_alive == true and lasting_state.lasting_tick >= _feast.vanishes_tick
-            and target_state.feast_consumption_tick + 1200 <= _feast.vanishes_tick
-          error: The full one-hour consumption must finish before benefits apply.
-      - dice:
-          expression: 2d10
-        store_as: _feast_hp
-      - set:
-          field: _feast_expiry
-          value: _feast.vanishes_tick + 28800
-      - call: install_srd_timed_hit_point_bonus
-        params:
-          target_state: '{_target_state_id}'
-          lasting_state: '{_lasting_state_id}'
-          caster_state: '{_feast.caster}'
-          spell: heroes_feast
-          duration_rounds: 14400
-          hit_point_bonus: '{_feast_hp.total}'
-          actual_spell_level: 6
-          expires_tick: '{_feast_expiry}'
-        condition: lasting_state.lasting_tick < _feast.vanishes_tick + 28800
-      - set:
-          field: target_state.heroes_feast_until
-          value: _feast.vanishes_tick + 28800
-      - set:
-          field: target_state.feast_consuming
-          value: null
-      - set:
-          field: target_state.feast_completed
-          value: feast_id
-      - set:
-          field: target_state.feast_hit_point_roll
-          value: _feast_hp
-      - call: refresh_srd_timed_condition_target
-        params:
-          target_state: '{_target_state_id}'
-          lasting_state: '{_lasting_state_id}'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - param_feast_id_42c5867d7eddf992
   record_srd_deceased_body_internal:
     pre_conditions:
     - condition: target_state.is_alive == false
@@ -269354,12 +269165,10 @@ tools:
         - set:
             field: _bond_lasting_damage_resistance
             value: false
-        - condition: ((_bond_effective_damage > 0 and (target.concentration_resistance_source_ids != null
-            or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources
-            == true
+        - condition: ((_bond_effective_damage > 0 and (target.concentration_resistance_source_ids != null))
+            or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources == true
           on_true:
-          - condition: _bond_effective_damage > 0 and (target.concentration_resistance_source_ids != null
-              or target.heroes_feast_until != null)
+          - condition: _bond_effective_damage > 0 and (target.concentration_resistance_source_ids != null)
             on_true:
             - call: resolve_srd_concentration_damage_resistance
               params:
@@ -278316,11 +278125,10 @@ tools:
     - set:
         field: _lasting_damage_resistance
         value: false
-    - condition: ((_effective_damage > 0 and (target.concentration_resistance_source_ids != null or target.heroes_feast_until
-        != null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources == true
+    - condition: ((_effective_damage > 0 and (target.concentration_resistance_source_ids != null)) or
+        lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources == true
       on_true:
-      - condition: _effective_damage > 0 and (target.concentration_resistance_source_ids != null or target.heroes_feast_until
-          != null)
+      - condition: _effective_damage > 0 and (target.concentration_resistance_source_ids != null)
         on_true:
         - call: resolve_srd_concentration_damage_resistance
           params:
@@ -284624,11 +284432,10 @@ tools:
     - set:
         field: _lasting_damage_resistance
         value: false
-    - condition: ((_effective_damage > 0 and (target.concentration_resistance_source_ids != null or target.heroes_feast_until
-        != null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources == true
+    - condition: ((_effective_damage > 0 and (target.concentration_resistance_source_ids != null)) or
+        lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources == true
       on_true:
-      - condition: _effective_damage > 0 and (target.concentration_resistance_source_ids != null or target.heroes_feast_until
-          != null)
+      - condition: _effective_damage > 0 and (target.concentration_resistance_source_ids != null)
         on_true:
         - call: resolve_srd_concentration_damage_resistance
           params:
@@ -284773,11 +284580,11 @@ tools:
               field: _minor_lasting_damage_resistance
               value: false
           - condition: ((_minor_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-              null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or
-              lasting_state.has_hallow_sources == true
+              null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources ==
+              true
             on_true:
             - condition: _minor_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-                null or target.heroes_feast_until != null)
+                null)
               on_true:
               - call: resolve_srd_concentration_damage_resistance
                 params:
@@ -284902,11 +284709,11 @@ tools:
               field: _curse_lasting_damage_resistance
               value: false
           - condition: ((_curse_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-              null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or
-              lasting_state.has_hallow_sources == true
+              null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources ==
+              true
             on_true:
             - condition: _curse_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-                null or target.heroes_feast_until != null)
+                null)
               on_true:
               - set:
                   field: _actor_call_expression_1
@@ -285546,11 +285353,10 @@ tools:
         field: _component_1_lasting_damage_resistance
         value: false
     - condition: ((_component_1_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-        null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources
-        == true
+        null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources == true
       on_true:
       - condition: _component_1_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-          null or target.heroes_feast_until != null)
+          null)
         on_true:
         - call: resolve_srd_concentration_damage_resistance
           params:
@@ -285641,11 +285447,10 @@ tools:
         field: _component_2_lasting_damage_resistance
         value: false
     - condition: ((_component_2_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-        null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources
-        == true
+        null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources == true
       on_true:
       - condition: _component_2_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-          null or target.heroes_feast_until != null)
+          null)
         on_true:
         - call: resolve_srd_concentration_damage_resistance
           params:
@@ -285803,11 +285608,11 @@ tools:
               field: _minor_lasting_damage_resistance
               value: false
           - condition: ((_minor_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-              null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or
-              lasting_state.has_hallow_sources == true
+              null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources ==
+              true
             on_true:
             - condition: _minor_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-                null or target.heroes_feast_until != null)
+                null)
               on_true:
               - call: resolve_srd_concentration_damage_resistance
                 params:
@@ -285932,11 +285737,11 @@ tools:
               field: _curse_lasting_damage_resistance
               value: false
           - condition: ((_curse_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-              null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or
-              lasting_state.has_hallow_sources == true
+              null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources ==
+              true
             on_true:
             - condition: _curse_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-                null or target.heroes_feast_until != null)
+                null)
               on_true:
               - set:
                   field: _actor_call_expression_1
@@ -289809,11 +289614,10 @@ tools:
         field: _component_1_lasting_damage_resistance
         value: false
     - condition: ((_component_1_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-        null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources
-        == true
+        null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources == true
       on_true:
       - condition: _component_1_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-          null or target.heroes_feast_until != null)
+          null)
         on_true:
         - call: resolve_srd_concentration_damage_resistance
           params:
@@ -289904,11 +289708,10 @@ tools:
         field: _component_2_lasting_damage_resistance
         value: false
     - condition: ((_component_2_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-        null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources
-        == true
+        null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources == true
       on_true:
       - condition: _component_2_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-          null or target.heroes_feast_until != null)
+          null)
         on_true:
         - call: resolve_srd_concentration_damage_resistance
           params:
@@ -290066,11 +289869,11 @@ tools:
               field: _minor_lasting_damage_resistance
               value: false
           - condition: ((_minor_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-              null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or
-              lasting_state.has_hallow_sources == true
+              null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources ==
+              true
             on_true:
             - condition: _minor_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-                null or target.heroes_feast_until != null)
+                null)
               on_true:
               - call: resolve_srd_concentration_damage_resistance
                 params:
@@ -290195,11 +289998,11 @@ tools:
               field: _curse_lasting_damage_resistance
               value: false
           - condition: ((_curse_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-              null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or
-              lasting_state.has_hallow_sources == true
+              null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources ==
+              true
             on_true:
             - condition: _curse_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-                null or target.heroes_feast_until != null)
+                null)
               on_true:
               - set:
                   field: _actor_call_expression_1
@@ -292216,11 +292019,10 @@ tools:
     - set:
         field: _lasting_damage_resistance
         value: false
-    - condition: ((_effective_damage > 0 and (target.concentration_resistance_source_ids != null or target.heroes_feast_until
-        != null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources == true
+    - condition: ((_effective_damage > 0 and (target.concentration_resistance_source_ids != null)) or
+        lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources == true
       on_true:
-      - condition: _effective_damage > 0 and (target.concentration_resistance_source_ids != null or target.heroes_feast_until
-          != null)
+      - condition: _effective_damage > 0 and (target.concentration_resistance_source_ids != null)
         on_true:
         - call: resolve_srd_concentration_damage_resistance
           params:
@@ -292365,11 +292167,11 @@ tools:
               field: _minor_lasting_damage_resistance
               value: false
           - condition: ((_minor_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-              null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or
-              lasting_state.has_hallow_sources == true
+              null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources ==
+              true
             on_true:
             - condition: _minor_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-                null or target.heroes_feast_until != null)
+                null)
               on_true:
               - call: resolve_srd_concentration_damage_resistance
                 params:
@@ -292494,11 +292296,11 @@ tools:
               field: _curse_lasting_damage_resistance
               value: false
           - condition: ((_curse_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-              null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or
-              lasting_state.has_hallow_sources == true
+              null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources ==
+              true
             on_true:
             - condition: _curse_effective_damage > 0 and (target.concentration_resistance_source_ids !=
-                null or target.heroes_feast_until != null)
+                null)
               on_true:
               - set:
                   field: _actor_call_expression_1
@@ -303209,11 +303011,11 @@ tools:
             field: _hit_type_lasting_damage_resistance
             value: false
         - condition: ((_hit_type_effective_damage > 0 and (target.concentration_resistance_source_ids
-            != null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or
-            lasting_state.has_hallow_sources == true
+            != null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources ==
+            true
           on_true:
           - condition: _hit_type_effective_damage > 0 and (target.concentration_resistance_source_ids
-              != null or target.heroes_feast_until != null)
+              != null)
             on_true:
             - call: resolve_srd_concentration_damage_resistance
               params:
@@ -304043,11 +303845,11 @@ tools:
             field: _hit_type_lasting_damage_resistance
             value: false
         - condition: ((_hit_type_effective_damage > 0 and (target.concentration_resistance_source_ids
-            != null or target.heroes_feast_until != null)) or lasting_state.has_spell_wards == true) or
-            lasting_state.has_hallow_sources == true
+            != null)) or lasting_state.has_spell_wards == true) or lasting_state.has_hallow_sources ==
+            true
           on_true:
           - condition: _hit_type_effective_damage > 0 and (target.concentration_resistance_source_ids
-              != null or target.heroes_feast_until != null)
+              != null)
             on_true:
             - call: resolve_srd_concentration_damage_resistance
               params:
@@ -324109,10 +323911,6 @@ tools:
           _spell_summary_rows: _spell_summary_rows
           _spell_detail_rows: _spell_detail_rows
         condition: _spell_cast_failed != true and (_spell_definition.family == 'spell_magic_zone')
-    - set:
-        field: caster_state.feast_consumption_interrupted
-        value: true
-      condition: caster_state.feast_consuming != null
     - condition: _pending_spell_operation_lost != true
       on_true:
       - call: cast_spell_created_guardian
@@ -334034,18 +333832,6 @@ tools:
         field: _source_condition_immune
         value: true
       condition: target_state.form_prone_immune == true and condition == 'prone'
-    - condition: target_state.heroes_feast_until != null
-      on_true:
-      - call: retained_spell_query_resolve_srd_feast_immunity
-        params:
-          target_state: '{_target_state_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _feast_active: _feast_active
-      - set:
-          field: _source_condition_immune
-          value: true
-        condition: _feast_active == true and (condition == 'frightened' or condition == 'poisoned')
     - condition: lasting_state.has_magic_circle_sources == true and (condition == 'charmed' or condition
         == 'frightened' or condition == 'possession')
       on_true:
@@ -342594,19 +342380,6 @@ tools:
         params:
           target_state: '{_target_state_id}'
           lasting_state: '{_lasting_state_id}'
-    - condition: target_state.heroes_feast_until != null
-      on_true:
-      - set:
-          field: _recovery_feast_projection
-          value: lasting_state.lasting_tick < target_state.heroes_feast_until
-      - condition: _recovery_feast_projection == true
-        on_true:
-        - remove_condition:
-            target: target_state
-            condition: poisoned
-        - remove_condition:
-            target: target_state
-            condition: frightened
     - condition: target_state.haste_lethargy == true
       on_true:
       - call: retained_spell_query_project_srd_haste_lethargy
@@ -345947,17 +345720,6 @@ tools:
     - param_actor_626cffaede114fb6
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_resolve_srd_feast_immunity:
-    effects:
-    - set:
-        field: _feast_active
-        value: target_state.heroes_feast_until != null and lasting_state.lasting_tick < target_state.heroes_feast_until
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_resolve_srd_flame_blade_light:
     effects:
     - set:
@@ -349027,9 +348789,8 @@ tools:
           true or target_state.timed_condition_charmed == true)
     - set:
         field: _suppress_actor_condition
-        value: ('frightened' in _actor_defense_condition_immunities or 'frightened' in _actor_modifier_immunities
-          or target_state.form_body_suppressed_frightened == true) or (target_state.heroes_feast_until
-          != null and lasting_state.lasting_tick < target_state.heroes_feast_until)
+        value: '''frightened'' in _actor_defense_condition_immunities or ''frightened'' in _actor_modifier_immunities
+          or target_state.form_body_suppressed_frightened == true'
     - condition: _suppress_actor_condition == true
       on_true:
       - set:
@@ -349094,9 +348855,8 @@ tools:
               == 'planar_binding')
           - set:
               field: lasting_state.timed_condition_sources.{_actor_suppression_source_id}.suppressed
-              value: (_actor_source_suppressed or _actor_suppression_source.body_immunity_suppressed ==
-                true) or (_actor_suppression_source.condition == 'poisoned' and target_state.heroes_feast_until
-                != null and lasting_state.lasting_tick < target_state.heroes_feast_until)
+              value: _actor_source_suppressed or _actor_suppression_source.body_immunity_suppressed ==
+                true
     - set:
         field: target_state.timed_condition_unowned_paralyzed
         value: '''paralyzed'' in target_state.conditions'
@@ -349408,22 +349168,6 @@ tools:
       - set:
           field: target_state.form_condition_was_suppressed_prone
           value: target_state.form_body_suppressed_prone == true
-    - condition: target_state.heroes_feast_until != null
-      on_true:
-      - call: retained_spell_query_resolve_srd_feast_immunity
-        params:
-          target_state: '{_target_state_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _feast_active: _feast_active
-      - condition: _feast_active == true
-        on_true:
-        - remove_condition:
-            target: target_state
-            condition: frightened
-        - remove_condition:
-            target: target_state
-            condition: poisoned
     - call: retained_spell_query_resolve_srd_freedom_native_conditions
       params:
         target_state: '{_target_state_id}'
@@ -378198,10 +377942,6 @@ tools:
             field: _guardian_movement_damage
             value: _guardian_movement_damage + _guardian_child_damage
     - call: observe_srd_prayer_movement
-    - set:
-        field: actor_state.feast_consumption_interrupted
-        value: true
-      condition: actor_state.feast_consuming != null
     - set:
         field: time_stop_state.time_stop_source.spell_action_active
         value: false
