@@ -43220,7 +43220,6 @@ state_kinds:
       disintegrated_by_caster: {}
       disintegrated_items: {}
       dispel_evil_save_dc: {}
-      distance_travelled: {}
       divination_repetition_epoch: {}
       divination_repetitions:
         type: object
@@ -43988,7 +43987,6 @@ state_kinds:
           form_ids: {}
           sequence: {}
       moonbeam_shapechange_sources: {}
-      movement_remaining: {}
       multiattack:
         type: [array, 'null']
         items:
@@ -73432,92 +73430,6 @@ tools:
     parameters:
     - param_target_be55e922774f9bfc
     - param_levels_5ea44f9b62e93f6b
-  spend_srd_movement:
-    description: Spend exact feet from one official movement mode, including Difficult Terrain.
-    pre_conditions:
-    - condition: distance >= 1
-      error: Movement distance must be at least 1 foot.
-    - condition: not ('grappled' in target.conditions or 'paralyzed' in target.conditions or 'petrified'
-        in target.conditions or 'restrained' in target.conditions or 'stunned' in target.conditions or
-        'unconscious' in target.conditions)
-      error: The creature's Speed is 0 while this condition persists.
-    - condition: target.spell_speed_reduction == null or target.speed - target.exhaustion_level * 5 >
-        target.spell_speed_reduction
-      error: The creature's Speed is 0 while the spell effect persists.
-    - condition: target.movement_remaining[mode] != null
-      error: The target does not have that movement mode.
-    - condition: target.movement_remaining[mode] >= distance
-      error: The target has insufficient movement remaining.
-    - condition: difficult_terrain == false or target.movement_remaining[mode] >= distance * 2
-      error: The target has insufficient movement remaining for Difficult Terrain.
-    - condition: target.timed_control_speed_zero != true
-      error: Hypnotic Pattern sets every movement Speed to zero.
-    - condition: target.control_order_moving == true or (target.control_dancing != true and target.control_fear_active
-        != true and (target.control_confusion_active != true or target.control_confusion_mode == 'free'))
-      error: Resolve the spell's required movement instead of voluntary movement.
-    - condition: target.has_control_order_sources != true or target.control_order_moving == true or target.control_order_movement_pending
-        != true
-      error: Perform prescribed movement through the source-owned order resolver.
-    - condition: target.affliction_movement_pending != true or target.control_order_moving == true
-      error: Perform compulsory movement through its saved source owner.
-    effects:
-    - set:
-        field: _movement_cost
-        value: distance
-    - increment:
-        field: _movement_cost
-        amount: distance
-      condition: difficult_terrain == true
-    - decrement:
-        field: target.movement_remaining.{mode}
-        amount: _movement_cost
-    - increment:
-        field: target.distance_travelled.{mode}
-        amount: distance
-    - call: invalidate_srd_find_path_routes
-      params:
-        subject: '{_target_id}'
-      condition: lasting_state.has_find_path_sources == true and distance > 0
-    - call: invalidate_srd_information_world_motion
-      params:
-        subject: '{_target_id}'
-      condition: lasting_state.information_world_observers != null and len(lasting_state.information_world_observers)
-        > 0 and distance > 0
-    narrative:
-      on_success: Exact package movement is spent.
-      on_failure: The movement is rejected.
-    metadata:
-      category: movement
-    parameters:
-    - param_target_be55e922774f9bfc
-    - param_mode_2075eafdcf7a0020
-    - name: distance
-      type: integer
-      minimum: 1
-    - param_difficult_terrain_8e515a10fe928317
-    - param_lasting_state_7bff8d20c3cf7d0f
-  reset_srd_movement:
-    description: Reset one movement mode to the creature's authoritative Speed for a new turn.
-    pre_conditions:
-    - condition: target.movement_rates[mode] != null
-      error: The target does not have that movement mode.
-    effects:
-    - set:
-        field: target.movement_remaining.{mode}
-        value: max(0, target.movement_rates[mode] - target.exhaustion_level * 5)
-    - set:
-        field: target.movement_remaining.{mode}
-        value: 0
-      condition: target.spell_speed_reduction != null and target.speed - target.exhaustion_level * 5 <=
-        target.spell_speed_reduction
-    narrative:
-      on_success: The selected movement mode is reset.
-      on_failure: The movement mode cannot be reset.
-    metadata:
-      category: movement
-    parameters:
-    - param_target_be55e922774f9bfc
-    - param_mode_2075eafdcf7a0020
   validate_srd_concentration_d20_target:
     pre_conditions:
     - condition: target_state.is_alive == true
@@ -376600,15 +376512,6 @@ parameter_declarations:
     - dim
     - darkness
     - magical_darkness
-  param_mode_2075eafdcf7a0020:
-    name: mode
-    type: enum
-    enum_values:
-    - burrow
-    - climb
-    - fly
-    - ground
-    - swim
   param_slot_resource_1dfc249ceb978cf8:
     name: slot_resource
     type: enum
@@ -379159,9 +379062,6 @@ parameter_declarations:
     name: destination_subject
   param_detail_06403436aa58ebf0:
     name: detail
-  param_difficult_terrain_8e515a10fe928317:
-    name: difficult_terrain
-    type: boolean
   param_directly_counter_6b1f60fd608e06b9:
     name: directly_counter
     type: boolean
