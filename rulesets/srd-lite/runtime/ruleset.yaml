@@ -43398,7 +43398,6 @@ state_kinds:
       form_current_source_id: {}
       form_equipment_character_id: {}
       form_equipment_melded: {type: boolean}
-      form_equipment_mode: {}
       form_has_recharge: {type: boolean}
       form_hover: {type: boolean}
       form_melded_worn_armor: {}
@@ -44777,11 +44776,6 @@ state_kinds:
           inventory_item: {type: string}
           magic_bonus: {type: integer}
       worn_shield: {}
-      worn_warding_bond_ring:
-        type: object
-        properties:
-          inventory_item: {}
-          material_id: {}
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -79873,280 +79867,272 @@ tools:
     - set:
         field: _plane_shift_qualified_rods
         value: []
-    - condition: spell == 'warding_bond'
+    - require:
+        condition: spell != 'warding_bond'
+        error: Both connected creatures must actually wear their platinum rings.
+    - set:
+        field: _material_rows
+        value: []
+    - set:
+        field: _material_used_ids
+        value: []
+    - table_lookup:
+        table: definitions.spell_casting
+        key: spell
+        required: false
+      store_as: _requirements
+    - require:
+        condition: _requirements != null
+        error: This spell choice is unavailable in the locked117 SRD Lite catalogue. Preserve its source
+          and adapt the unsupported choice before launch.
+    - condition: '''material'' in _requirements.components and not components_waived'
       on_true:
-      - call: resolve_srd_warding_bond_materials
-        params:
-          caster_state: '{_caster_state_id}'
-          target_state: '{bond_target}'
-          item_ids: '{item_ids}'
-          materials_available: '{materials_available}'
-        export_context:
-          _material_rows: _material_rows
-      on_false:
       - set:
-          field: _material_rows
-          value: []
-      - set:
-          field: _material_used_ids
-          value: []
-      - table_lookup:
-          table: definitions.spell_casting
-          key: spell
-          required: false
-        store_as: _requirements
+          field: _permitted_focus_kinds
+          value: permitted_focus_kinds
       - require:
-          condition: _requirements != null
-          error: This spell choice is unavailable in the locked117 SRD Lite catalogue. Preserve its source
-            and adapt the unsupported choice before launch.
-      - condition: '''material'' in _requirements.components and not components_waived'
+          condition: materials_available == true
+          error: The Material component must be accessible with a hand or as its focus description allows.
+      - require:
+          condition: len(item_ids) == 0 or (caster_state.spell_materials != null and caster_state.inventory
+            != null)
+          error: Record the carried material supplies before casting this spell.
+      - set:
+          field: _material_supply_rows
+          value: []
+      - set:
+          field: _material_supply_rows
+          value: caster_state.spell_materials
+        condition: caster_state.spell_materials != null
+      - require:
+          condition: len(_material_supply_rows) <= 128
+          error: Use at most 128 material supplies.
+      - set:
+          field: _material_ids
+          value: []
+      - set:
+          field: _material_items
+          value: []
+      - for_each:
+          collection: _material_supply_rows
+          as: _supply
+          do:
+          - require:
+              condition: _supply.id not in _material_ids and _supply.inventory_item not in _material_items
+              error: Material supply IDs and inventory entries must be unique.
+          - require:
+              condition: len(_supply.id) >= 1 and len(_supply.id) <= 64 and len(_supply.inventory_item)
+                <= 300 and len(_supply.components) <= 339
+              error: Material supply identifiers and component lists exceed their limits.
+          - list_push:
+              list: _material_ids
+              value: _supply.id
+          - list_push:
+              list: _material_items
+              value: _supply.inventory_item
+      - set:
+          field: _material_item_ids
+          value: item_ids
+      - condition: len(item_ids) == 0
         on_true:
         - set:
-            field: _permitted_focus_kinds
-            value: permitted_focus_kinds
-        - require:
-            condition: materials_available == true
-            error: The Material component must be accessible with a hand or as its focus description allows.
-        - require:
-            condition: len(item_ids) == 0 or (caster_state.spell_materials != null and caster_state.inventory
-              != null)
-            error: Record the carried material supplies before casting this spell.
-        - set:
-            field: _material_supply_rows
-            value: []
-        - set:
-            field: _material_supply_rows
-            value: caster_state.spell_materials
-          condition: caster_state.spell_materials != null
-        - require:
-            condition: len(_material_supply_rows) <= 128
-            error: Use at most 128 material supplies.
-        - set:
-            field: _material_ids
-            value: []
-        - set:
-            field: _material_items
-            value: []
-        - for_each:
-            collection: _material_supply_rows
-            as: _supply
-            do:
-            - require:
-                condition: _supply.id not in _material_ids and _supply.inventory_item not in _material_items
-                error: Material supply IDs and inventory entries must be unique.
-            - require:
-                condition: len(_supply.id) >= 1 and len(_supply.id) <= 64 and len(_supply.inventory_item)
-                  <= 300 and len(_supply.components) <= 339
-                error: Material supply identifiers and component lists exceed their limits.
-            - list_push:
-                list: _material_ids
-                value: _supply.id
-            - list_push:
-                list: _material_items
-                value: _supply.inventory_item
-        - set:
-            field: _material_item_ids
-            value: item_ids
-        - condition: len(item_ids) == 0
-          on_true:
-          - set:
-              field: _auto_material_parts
-              value: _requirements.material_parts
-          - for_each:
-              collection: _auto_material_parts
-              as: _auto_part
-              do:
-              - set:
-                  field: _auto_units
-                  value: _auto_part.quantity
-              - set:
-                  field: _auto_units
-                  value: _auto_part.quantity * target_count
-                condition: _auto_part.scale == 'target'
-              - set:
-                  field: _auto_direct
-                  value: []
-              - set:
-                  field: _auto_focus
-                  value: []
-              - for_each:
-                  collection: _material_supply_rows
-                  as: _auto_supply
-                  do:
-                  - condition: _auto_supply.id not in _material_item_ids and caster_state.inventory !=
-                      null and _auto_supply.inventory_item in caster_state.inventory
-                    on_true:
-                    - list_push:
-                        list: _auto_direct
-                        value: _auto_supply.inventory_item
-                      condition: _auto_part.id in _auto_supply.components and _auto_supply.value_cp >=
-                        _auto_part.minimum_value_cp and _auto_supply.quantity >= _auto_units
-                    - list_push:
-                        list: _auto_focus
-                        value: _auto_supply.inventory_item
-                      condition: _requirements.focus_substitution and _auto_supply.quantity >= 1 and (_auto_supply.kind
-                        == 'component_pouch' or _auto_supply.kind in _permitted_focus_kinds)
-              - require:
-                  condition: len(_auto_direct) > 0 or _requirements.focus_substitution
-                  error: You don't have the costly material this spell needs.
-              - require:
-                  condition: len(_auto_direct) > 0 or len(_auto_focus) > 0
-                  error: You need a component pouch or a spellcasting focus to cast this.
-              - set:
-                  field: _auto_pick
-                  value: null
-              - set:
-                  field: _auto_ordered
-                  value: ordered(_auto_focus)
-              - set:
-                  field: _auto_pick
-                  value: _auto_ordered[0]
-                condition: len(_auto_ordered) > 0
-              - set:
-                  field: _auto_ordered
-                  value: ordered(_auto_direct)
-              - set:
-                  field: _auto_pick
-                  value: _auto_ordered[0]
-                condition: len(_auto_ordered) > 0
-              - for_each:
-                  collection: _material_supply_rows
-                  as: _auto_supply
-                  do:
-                  - list_push:
-                      list: _material_item_ids
-                      value: _auto_supply.id
-                    condition: _auto_supply.inventory_item == _auto_pick
-        - require:
-            condition: len(_material_item_ids) > 0
-            error: Select the saved material supply or permitted focus/pouch for this spell.
-        - set:
-            field: _material_parts
+            field: _auto_material_parts
             value: _requirements.material_parts
         - for_each:
-            collection: _material_parts
-            as: _part
+            collection: _auto_material_parts
+            as: _auto_part
             do:
             - set:
-                field: _required_units
-                value: _part.quantity
+                field: _auto_units
+                value: _auto_part.quantity
             - set:
-                field: _required_units
-                value: _part.quantity * target_count
-              condition: _part.scale == 'target'
+                field: _auto_units
+                value: _auto_part.quantity * target_count
+              condition: _auto_part.scale == 'target'
             - set:
-                field: _selected_material
-                value: null
-            - set:
-                field: _updated_materials
+                field: _auto_direct
                 value: []
             - set:
-                field: _exhausted_inventory
+                field: _auto_focus
                 value: []
-            - set:
-                field: _material_supply_rows
-                value: caster_state.spell_materials
             - for_each:
                 collection: _material_supply_rows
-                as: _supply
+                as: _auto_supply
                 do:
-                - set:
-                    field: _remaining_units
-                    value: _supply.quantity
-                - set:
-                    field: _substitution
-                    value: false
-                - set:
-                    field: _substitution
-                    value: _supply.kind == 'component_pouch' or _supply.kind in _permitted_focus_kinds
-                  condition: _requirements.focus_substitution
-                - condition: _selected_material == null and _supply.id in _material_item_ids and _supply.id
-                    not in _material_used_ids and _supply.inventory_item in caster_state.inventory
+                - condition: _auto_supply.id not in _material_item_ids and caster_state.inventory != null
+                    and _auto_supply.inventory_item in caster_state.inventory
                   on_true:
-                  - condition: (_part.id in _supply.components and _supply.value_cp >= _part.minimum_value_cp
-                      and _supply.quantity >= _required_units) or (_substitution and _supply.quantity
-                      >= 1)
+                  - list_push:
+                      list: _auto_direct
+                      value: _auto_supply.inventory_item
+                    condition: _auto_part.id in _auto_supply.components and _auto_supply.value_cp >= _auto_part.minimum_value_cp
+                      and _auto_supply.quantity >= _auto_units
+                  - list_push:
+                      list: _auto_focus
+                      value: _auto_supply.inventory_item
+                    condition: _requirements.focus_substitution and _auto_supply.quantity >= 1 and (_auto_supply.kind
+                      == 'component_pouch' or _auto_supply.kind in _permitted_focus_kinds)
+            - require:
+                condition: len(_auto_direct) > 0 or _requirements.focus_substitution
+                error: You don't have the costly material this spell needs.
+            - require:
+                condition: len(_auto_direct) > 0 or len(_auto_focus) > 0
+                error: You need a component pouch or a spellcasting focus to cast this.
+            - set:
+                field: _auto_pick
+                value: null
+            - set:
+                field: _auto_ordered
+                value: ordered(_auto_focus)
+            - set:
+                field: _auto_pick
+                value: _auto_ordered[0]
+              condition: len(_auto_ordered) > 0
+            - set:
+                field: _auto_ordered
+                value: ordered(_auto_direct)
+            - set:
+                field: _auto_pick
+                value: _auto_ordered[0]
+              condition: len(_auto_ordered) > 0
+            - for_each:
+                collection: _material_supply_rows
+                as: _auto_supply
+                do:
+                - list_push:
+                    list: _material_item_ids
+                    value: _auto_supply.id
+                  condition: _auto_supply.inventory_item == _auto_pick
+      - require:
+          condition: len(_material_item_ids) > 0
+          error: Select the saved material supply or permitted focus/pouch for this spell.
+      - set:
+          field: _material_parts
+          value: _requirements.material_parts
+      - for_each:
+          collection: _material_parts
+          as: _part
+          do:
+          - set:
+              field: _required_units
+              value: _part.quantity
+          - set:
+              field: _required_units
+              value: _part.quantity * target_count
+            condition: _part.scale == 'target'
+          - set:
+              field: _selected_material
+              value: null
+          - set:
+              field: _updated_materials
+              value: []
+          - set:
+              field: _exhausted_inventory
+              value: []
+          - set:
+              field: _material_supply_rows
+              value: caster_state.spell_materials
+          - for_each:
+              collection: _material_supply_rows
+              as: _supply
+              do:
+              - set:
+                  field: _remaining_units
+                  value: _supply.quantity
+              - set:
+                  field: _substitution
+                  value: false
+              - set:
+                  field: _substitution
+                  value: _supply.kind == 'component_pouch' or _supply.kind in _permitted_focus_kinds
+                condition: _requirements.focus_substitution
+              - condition: _selected_material == null and _supply.id in _material_item_ids and _supply.id
+                  not in _material_used_ids and _supply.inventory_item in caster_state.inventory
+                on_true:
+                - condition: (_part.id in _supply.components and _supply.value_cp >= _part.minimum_value_cp
+                    and _supply.quantity >= _required_units) or (_substitution and _supply.quantity >=
+                    1)
+                  on_true:
+                  - set:
+                      field: _selected_material
+                      value: _supply.id
+                  - list_push:
+                      list: _material_used_ids
+                      value: _supply.id
+                  - list_push:
+                      list: _plane_shift_qualified_rods
+                      value: _supply
+                    condition: spell == 'plane_shift' and _part.id == 'plane_shift.1' and _part.id in
+                      _supply.components and _supply.value_cp >= _part.minimum_value_cp and _supply.quantity
+                      >= _required_units
+                  - condition: (_part.consumed or (spell == 'forbiddance' and secure_area_final_consumption
+                      == true))
                     on_true:
                     - set:
-                        field: _selected_material
-                        value: _supply.id
+                        field: _remaining_units
+                        value: _supply.quantity - _required_units
+                    - call: format_srd_information_projection
+                      params:
+                        message: '{_supply.inventory_item}: {_required_units}; {_remaining_units} remaining'
+                      export_context:
+                        _srd_material_card_value: _info_projection_message
                     - list_push:
-                        list: _material_used_ids
-                        value: _supply.id
+                        list: _material_rows
+                        value:
+                          label: '''Material consumed'''
+                          value: _srd_material_card_value
                     - list_push:
-                        list: _plane_shift_qualified_rods
-                        value: _supply
-                      condition: spell == 'plane_shift' and _part.id == 'plane_shift.1' and _part.id in
-                        _supply.components and _supply.value_cp >= _part.minimum_value_cp and _supply.quantity
-                        >= _required_units
-                    - condition: (_part.consumed or (spell == 'forbiddance' and secure_area_final_consumption
-                        == true))
-                      on_true:
-                      - set:
-                          field: _remaining_units
-                          value: _supply.quantity - _required_units
-                      - call: format_srd_information_projection
-                        params:
-                          message: '{_supply.inventory_item}: {_required_units}; {_remaining_units} remaining'
-                        export_context:
-                          _srd_material_card_value: _info_projection_message
-                      - list_push:
-                          list: _material_rows
-                          value:
-                            label: '''Material consumed'''
-                            value: _srd_material_card_value
-                      - list_push:
-                          list: _exhausted_inventory
-                          value: _supply.inventory_item
-                        condition: _remaining_units == 0
-                      on_false:
-                      - call: format_srd_information_projection
-                        params:
-                          message: '{_supply.inventory_item} (retained)'
-                        export_context:
-                          _srd_material_card_value: _info_projection_message
-                      - list_push:
-                          list: _material_rows
-                          value:
-                            label: '''Material used'''
-                            value: _srd_material_card_value
-                - set:
-                    field: _material_remaining_patch
-                    value:
-                      quantity: _remaining_units
-                - set:
-                    field: _material_remaining_supply
-                    value: merge(_supply, _material_remaining_patch)
+                        list: _exhausted_inventory
+                        value: _supply.inventory_item
+                      condition: _remaining_units == 0
+                    on_false:
+                    - call: format_srd_information_projection
+                      params:
+                        message: '{_supply.inventory_item} (retained)'
+                      export_context:
+                        _srd_material_card_value: _info_projection_message
+                    - list_push:
+                        list: _material_rows
+                        value:
+                          label: '''Material used'''
+                          value: _srd_material_card_value
+              - set:
+                  field: _material_remaining_patch
+                  value:
+                    quantity: _remaining_units
+              - set:
+                  field: _material_remaining_supply
+                  value: merge(_supply, _material_remaining_patch)
+              - list_push:
+                  list: _updated_materials
+                  value: _material_remaining_supply
+          - require:
+              condition: _selected_material != null
+              error: The selected Material supply is not carried, lacks the required component, quantity
+                or value, or cannot substitute for a priced/consumed component.
+          - condition: (_part.consumed or (spell == 'forbiddance' and secure_area_final_consumption ==
+              true)) and validate_only != true
+            on_true:
+            - set:
+                field: caster_state.spell_materials
+                value: _updated_materials
+            - set:
+                field: _retained_inventory
+                value: []
+            - set:
+                field: _material_inventory
+                value: caster_state.inventory
+            - for_each:
+                collection: _material_inventory
+                as: _item
+                do:
                 - list_push:
-                    list: _updated_materials
-                    value: _material_remaining_supply
-            - require:
-                condition: _selected_material != null
-                error: The selected Material supply is not carried, lacks the required component, quantity
-                  or value, or cannot substitute for a priced/consumed component.
-            - condition: (_part.consumed or (spell == 'forbiddance' and secure_area_final_consumption
-                == true)) and validate_only != true
-              on_true:
-              - set:
-                  field: caster_state.spell_materials
-                  value: _updated_materials
-              - set:
-                  field: _retained_inventory
-                  value: []
-              - set:
-                  field: _material_inventory
-                  value: caster_state.inventory
-              - for_each:
-                  collection: _material_inventory
-                  as: _item
-                  do:
-                  - list_push:
-                      list: _retained_inventory
-                      value: _item
-                    condition: _item not in _exhausted_inventory
-              - set:
-                  field: caster_state.inventory
-                  value: _retained_inventory
+                    list: _retained_inventory
+                    value: _item
+                  condition: _item not in _exhausted_inventory
+            - set:
+                field: caster_state.inventory
+                value: _retained_inventory
     metadata:
       category: internal
       visible_to_player: false
@@ -221801,82 +221787,6 @@ tools:
       visible_to_player: false
     parameters:
     - param_subject_64bc3481e8b2de39
-  read_srd_warding_bond_ring:
-    effects:
-    - require:
-        condition: actor_state.inventory != null and actor_state.spell_materials != null
-        error: A platinum ring needs the actor's actual inventory and material stock.
-    - set:
-        field: _ring_material
-        value: null
-    - set:
-        field: _ring_stock
-        value: actor_state.spell_materials
-    - for_each:
-        collection: _ring_stock
-        as: _ring_lot
-        do:
-        - condition: _ring_lot.id == material_id
-          on_true:
-          - require:
-              condition: _ring_material == null
-              error: The material stock ID is duplicated.
-          - set:
-              field: _ring_material
-              value: _ring_lot
-    - require:
-        condition: _ring_material != null and _ring_material.kind == 'specific' and 'warding_bond.1' in
-          _ring_material.components and _ring_material.quantity == 1 and _ring_material.value_cp >= 5000
-        error: Wear one source-qualified platinum ring worth at least 50 GP.
-    - set:
-        field: _ring_count
-        value: 0
-    - set:
-        field: _ring_inventory
-        value: actor_state.inventory
-    - for_each:
-        collection: _ring_inventory
-        as: _ring_item
-        do:
-        - set:
-            field: _ring_count
-            value: _ring_count + 1
-          condition: _ring_item == _ring_material.inventory_item
-    - require:
-        condition: _ring_count == 1
-        error: The ring must identify one actual carried item.
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_material_id_bbea13ea1b09ea53
-  check_srd_warding_bond_ring_worn:
-    effects:
-    - set:
-        field: _ward_ring_worn
-        value: false
-    - condition: actor_state.worn_warding_bond_ring != null and actor_state.worn_warding_bond_ring.material_id
-        == material_id and actor_state.worn_warding_bond_ring.inventory_item == inventory_item and actor_state.inventory
-        != null and inventory_item in actor_state.inventory and actor_state.form_equipment_mode != 'melded'
-        and actor_state.form_equipment_melded != true and actor_state.form_no_objects != true
-      on_true:
-      - call: read_srd_warding_bond_ring
-        params:
-          actor_state: '{_actor_state_id}'
-          material_id: '{material_id}'
-        export_context:
-          _ring_material: _ring_material
-      - set:
-          field: _ward_ring_worn
-          value: _ring_material.inventory_item == inventory_item
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_material_id_bbea13ea1b09ea53
-    - name: inventory_item
   retire_srd_spell_ward_record:
     effects:
     - set:
@@ -222069,23 +221979,9 @@ tools:
       condition: _candidate_ward.mode == 'holy'
     - condition: _candidate_ward.mode == 'bond' and _candidate_ward.target_state_id == _target_state_id
       on_true:
-      - call: check_srd_warding_bond_ring_worn
-        params:
-          actor_state: '{_caster_state_id}'
-          material_id: '{_candidate_ward.caster_ring.material_id}'
-          inventory_item: '{_candidate_ward.caster_ring.inventory_item}'
-        export_context:
-          _bond_caster_wearing: _ward_ring_worn
-      - call: check_srd_warding_bond_ring_worn
-        params:
-          actor_state: '{_target_state_id}'
-          material_id: '{_candidate_ward.target_ring.material_id}'
-          inventory_item: '{_candidate_ward.target_ring.inventory_item}'
-        export_context:
-          _bond_target_wearing: _ward_ring_worn
       - set:
           field: _ward_recipient_eligible
-          value: _bond_caster_wearing == true and _bond_target_wearing == true
+          value: false
     metadata:
       category: internal
       visible_to_player: false
@@ -222503,76 +222399,9 @@ tools:
           - list_push:
               list: _ward_chosen
               value: _ward_chosen_scene.metadata.participant_ref
-    - condition: _ward_profile.ward_mode == 'bond'
-      on_true:
-      - require:
-          condition: target_state != null and _target_state_id != _caster_state_id and target_willing
-            == true and caster_can_touch_target == true
-          error: Touch another actual willing creature for Warding Bond.
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_target_state_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - set:
-          field: _ward_bond_target
-          value: _info_scene_entity
-      - require:
-          condition: _ward_bond_target.metadata.plane == _ward_origin.metadata.plane
-          error: The actual touched creature must be on the caster's plane.
-      - call: measure_srd_information_distance
-        params:
-          start: '{_ward_origin.position}'
-          end: '{_ward_bond_target.position}'
-        export_context:
-          _scene_distance: _scene_distance
-      - set:
-          field: _grid_bodies
-          value:
-          - _ward_origin
-          - _ward_bond_target
-      - call: measure_srd_body_grid_distance
-        params:
-          bodies: '{_grid_bodies}'
-        export_context:
-          _scene_distance: _grid_distance
-      - require:
-          condition: _scene_distance <= 5
-          error: The actual Warding Bond target is outside touch.
-      - require:
-          condition: caster_state.worn_warding_bond_ring != null and target_state.worn_warding_bond_ring
-            != null
-          error: Both connected creatures must actually wear platinum rings.
-      - require:
-          condition: caster_state.worn_warding_bond_ring.inventory_item != target_state.worn_warding_bond_ring.inventory_item
-          error: The two rings need distinct actual inventory identities.
-      - call: check_srd_warding_bond_ring_worn
-        params:
-          actor_state: '{_caster_state_id}'
-          material_id: '{caster_state.worn_warding_bond_ring.material_id}'
-          inventory_item: '{caster_state.worn_warding_bond_ring.inventory_item}'
-        export_context:
-          _bond_caster_wearing: _ward_ring_worn
-      - call: check_srd_warding_bond_ring_worn
-        params:
-          actor_state: '{_target_state_id}'
-          material_id: '{target_state.worn_warding_bond_ring.material_id}'
-          inventory_item: '{target_state.worn_warding_bond_ring.inventory_item}'
-        export_context:
-          _bond_target_wearing: _ward_ring_worn
-      - require:
-          condition: _bond_caster_wearing == true and _bond_target_wearing == true
-          error: The actual two worn rings are required for the connection.
-      - set:
-          field: _ward_target_id
-          value: _target_state_id
-      - set:
-          field: _ward_caster_ring
-          value: caster_state.worn_warding_bond_ring
-      - set:
-          field: _ward_target_ring
-          value: target_state.worn_warding_bond_ring
+    - require:
+        condition: _ward_profile.ward_mode != 'bond'
+        error: Both connected creatures must actually wear platinum rings.
     - call: refresh_srd_spell_wards
       condition: lasting_state.has_spell_wards == true
     - set:
@@ -222744,60 +222573,6 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
     - param_known_spell_effect_c456f907323fe8b9
-  resolve_srd_warding_bond_materials:
-    effects:
-    - require:
-        condition: _caster_state_id != _target_state_id
-        error: Warding Bond touches another creature.
-    - require:
-        condition: materials_available == true
-        error: The actual required pair of rings must be worn.
-    - require:
-        condition: caster_state.worn_warding_bond_ring != null and target_state.worn_warding_bond_ring
-          != null
-        error: Both connected creatures must actually wear their platinum rings.
-    - require:
-        condition: caster_state.worn_warding_bond_ring.material_id in item_ids
-        error: Select the caster's actual worn ring in the Material inputs.
-    - require:
-        condition: caster_state.worn_warding_bond_ring.inventory_item != target_state.worn_warding_bond_ring.inventory_item
-        error: The two rings need distinct actual inventory identities.
-    - call: check_srd_warding_bond_ring_worn
-      params:
-        actor_state: '{_caster_state_id}'
-        material_id: '{caster_state.worn_warding_bond_ring.material_id}'
-        inventory_item: '{caster_state.worn_warding_bond_ring.inventory_item}'
-      export_context:
-        _bond_caster_wearing: _ward_ring_worn
-    - call: check_srd_warding_bond_ring_worn
-      params:
-        actor_state: '{_target_state_id}'
-        material_id: '{target_state.worn_warding_bond_ring.material_id}'
-        inventory_item: '{target_state.worn_warding_bond_ring.inventory_item}'
-      export_context:
-        _bond_target_wearing: _ward_ring_worn
-    - require:
-        condition: _bond_caster_wearing == true and _bond_target_wearing == true
-        error: Both required rings must remain actually worn and carried.
-    - set:
-        field: _material_rows
-        value:
-        - label: '''Material worn (retained)'''
-          value: caster_state.worn_warding_bond_ring.inventory_item
-        - label: '''Material worn (retained)'''
-          value: target_state.worn_warding_bond_ring.inventory_item
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_target_state_cb03a83d0b3e524f
-    - name: item_ids
-      type: array
-      items:
-        type: string
-    - name: materials_available
-      type: boolean
   read_srd_magic_zone_body:
     effects:
     - set:
@@ -329755,23 +329530,9 @@ tools:
       condition: _candidate_ward.mode == 'holy'
     - condition: _candidate_ward.mode == 'bond' and _candidate_ward.target_state_id == _target_state_id
       on_true:
-      - call: check_srd_warding_bond_ring_worn
-        params:
-          actor_state: '{_caster_state_id}'
-          material_id: '{_candidate_ward.caster_ring.material_id}'
-          inventory_item: '{_candidate_ward.caster_ring.inventory_item}'
-        export_context:
-          _bond_caster_wearing: _ward_ring_worn
-      - call: check_srd_warding_bond_ring_worn
-        params:
-          actor_state: '{_target_state_id}'
-          material_id: '{_candidate_ward.target_ring.material_id}'
-          inventory_item: '{_candidate_ward.target_ring.inventory_item}'
-        export_context:
-          _bond_target_wearing: _ward_ring_worn
       - set:
           field: _ward_recipient_eligible
-          value: _bond_caster_wearing == true and _bond_target_wearing == true
+          value: false
     metadata:
       category: internal
       visible_to_player: false
