@@ -129575,17 +129575,20 @@ tools:
       - resource: surged_action
         amount: 1
         holder: actor_state
-        when: lasting_state.timed_condition_sources[source_id].control_profile == 'command' and lasting_state.timed_condition_sources[source_id].order_kind
+        when: lasting_state.timed_condition_sources != null and source_id in lasting_state.timed_condition_sources
+          and lasting_state.timed_condition_sources[source_id].control_profile == 'command' and lasting_state.timed_condition_sources[source_id].order_kind
           == 'flee'
       - resource: action
         amount: 1
         holder: actor_state
-        when: lasting_state.timed_condition_sources[source_id].control_profile == 'command' and lasting_state.timed_condition_sources[source_id].order_kind
+        when: lasting_state.timed_condition_sources != null and source_id in lasting_state.timed_condition_sources
+          and lasting_state.timed_condition_sources[source_id].control_profile == 'command' and lasting_state.timed_condition_sources[source_id].order_kind
           == 'flee'
     - resource: bonus_action
       amount: 1
       holder: actor_state
-      when: actor_state.spell_slow == true and actor_state.control_confusion_active != true and lasting_state.timed_condition_sources[source_id].control_profile
+      when: actor_state.spell_slow == true and actor_state.control_confusion_active != true and lasting_state.timed_condition_sources
+        != null and source_id in lasting_state.timed_condition_sources and lasting_state.timed_condition_sources[source_id].control_profile
         == 'command' and lasting_state.timed_condition_sources[source_id].order_kind == 'flee'
     effects:
     - require:
@@ -363981,6 +363984,9 @@ tools:
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
+    - condition: actor_state != null
+      error: Name the character whose shield changes. Check input 'actor_state'.
+      reason: Choose whose shield to change.
   project_srd_saved_held_items:
     description: Private held-item projection for an already-authorized physical release; preserves existing
       release callbacks.
