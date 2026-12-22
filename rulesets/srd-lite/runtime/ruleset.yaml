@@ -42937,7 +42937,6 @@ state_kinds:
       breathes_air: {type: boolean}
       breathes_water: {type: boolean}
       can_hover: {type: [boolean, 'null']}
-      carried_by: {}
       challenge_rating_eighths: {}
       circle_study:
         type: object
@@ -44792,7 +44791,6 @@ state_kinds:
           armor_type: {type: string}
           inventory_item: {type: string}
           magic_bonus: {type: integer}
-      worn_by: {}
       worn_shield: {}
       worn_warding_bond_ring:
         type: object
@@ -271749,8 +271747,7 @@ tools:
       on_true:
       - require:
           condition: target_state.is_object == true and target_state.magical == false and target_state.hp
-            > 0 and (target_state.worn_by == null or target_state.worn_by == '') and (target_state.carried_by
-            == null or target_state.carried_by == '')
+            > 0
           error: Choose an intact nonmagical object that is neither worn nor carried.
       - call: lookup_srd_transformation_form
         params:
