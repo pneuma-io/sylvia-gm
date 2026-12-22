@@ -42299,26 +42299,6 @@ state_kinds:
           source_sha256: {}
           started_tick: {}
           subject: {}
-      time_stop_source:
-        type: object
-        properties:
-          active: {type: boolean}
-          cast_id: {}
-          caster: {}
-          end_reason: {type: string}
-          ending: {type: boolean}
-          origin: {}
-          plane: {}
-          remaining: {}
-          scene_id: {}
-          spell_action_active: {type: boolean}
-          suspended_actor_budget: {}
-          suspended_combat:
-            type: object
-            properties:
-              turn_active: {}
-            additionalProperties: {}
-          turn_running: {type: boolean}
       timed_condition_active_target_ids:
         type: array
         items: {}
@@ -51583,8 +51563,7 @@ tools:
       params:
         actor_state: '{_actor_state_id}'
       condition: combat.turn_active == true and combat.active_actor == _actor_state_id
-    - condition: combat.encounter_active == true or (time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true)
+    - condition: combat.encounter_active == true
       on_true:
       - call: spend_srd_action
         params:
@@ -51600,13 +51579,6 @@ tools:
         target_state: '{_actor_state_id}'
         lasting_state: '{_lasting_state_id}'
       condition: actor_state.has_transformations == true
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - condition: slot == 'shield' and actor_state.weapon_sets != null
       on_true:
       - set:
@@ -55753,16 +55725,6 @@ tools:
       - call: end_srd_mislead_attack_source
         params:
           caster_state: '{_actor_state_id}'
-    - condition: time_stop_state.time_stop_source != null
-      on_true:
-      - set:
-          field: time_stop_state.time_stop_source.spell_action_active
-          value: false
-    - condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
-      on_true:
-      - call: finalize_srd_time_stop
-        params: {}
     metadata:
       category: core
       result_card:
@@ -56115,13 +56077,6 @@ tools:
         _target_number: _target_number
         _rider_check_disadvantage: _rider_check_disadvantage
         _rider_finding_advantage: _rider_finding_advantage
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: settle_srd_travel_exile_returns
       condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
@@ -57555,13 +57510,6 @@ tools:
     - set:
         field: _conditions_after
         value: target.conditions
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       on_success: The stabilization attempt is resolved.
       on_failure: The stabilization attempt cannot be resolved.
@@ -58570,14 +58518,6 @@ tools:
       - call: observe_srd_phantom_steed_damage
         params:
           target_state: '{target}'
-    - condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and source_state_id !=
-        null and len(source_state_id) > 0 and _effective_damage > 0
-      on_true:
-      - call: observe_srd_time_stop_creature_effect
-        params:
-          target_state: '{target}'
-          source_state: '{source_state_id}'
     narrative:
       on_success: Damage is applied in official SRD order.
       on_failure: The damage action is rejected.
@@ -58603,9 +58543,6 @@ tools:
     - condition: target.is_alive == true
       error: Ordinary healing cannot restore a dead creature.
     effects:
-    - set:
-        field: _time_stop_healing_before
-        value: target.hp
     - set:
         field: _beacon_healing_amount
         value: amount
@@ -58649,12 +58586,6 @@ tools:
     - set:
         field: _death_failures_after
         value: target.death_failures
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{target}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and target.hp > _time_stop_healing_before
     narrative:
       on_success: The healing attempt is resolved; ongoing prohibitions and the maximum apply.
       on_failure: The healing action is rejected.
@@ -59736,9 +59667,6 @@ tools:
       error: End the active combat turn before advancing Initiative order.
     - condition: _completed_actor_id == combat.current_actor
       error: Only the current Initiative creature can be completed.
-    - condition: not (time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true)
-      error: Finish Time Stop turns before ordinary initiative or time advances.
     effects:
     - call: resolve_srd_timed_condition_end_turn
       params:
@@ -59842,9 +59770,6 @@ tools:
       error: End the active combat turn before advancing Initiative order.
     - condition: _completed_actor_id == combat.current_actor
       error: Only the current Initiative creature can be completed.
-    - condition: not (time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true)
-      error: Finish Time Stop turns before ordinary initiative or time advances.
     effects:
     - call: resolve_srd_timed_condition_end_turn
       params:
@@ -60223,9 +60148,6 @@ tools:
       error: Only the current Initiative creature can begin this combat turn.
     - condition: actor.speed >= 0
       error: Combat Speed cannot be negative.
-    - condition: not (time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true) or (time_stop_state.time_stop_source.turn_running == true and _actor_id == time_stop_state.time_stop_source.caster)
-      error: Only the bound Time Stop caster can begin an extra turn.
     - condition: actor.created_spell_id != 'simulacrum'
       error: Use the creator's source-owned Simulacrum subphase.
     effects:
@@ -60687,13 +60609,6 @@ tools:
     - set:
         field: _resource_after
         value: actor_state.resources.action_surge
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: combat
       model_behavior: leaves_player_intent_pending
@@ -60957,13 +60872,6 @@ tools:
       export_context:
         _carried_companion_name: _carried_companion_name
       condition: combat.step_wind_companion != null
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: invalidate_srd_find_path_routes
       params:
         subject: '{_actor_state_id}'
@@ -61389,13 +61297,6 @@ tools:
         value: combat.movement_remaining
     - log:
         message: The active combatant gains extra movement equal to Speed.
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       on_success: The combatant Dashes and can continue moving this turn.
       on_failure: The Dash action is rejected.
@@ -61557,13 +61458,6 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
       condition: bonus_action == 'hide'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       on_success: The granted Bonus Action budget is spent.
       on_failure: The Bonus Action cannot be spent.
@@ -61666,11 +61560,6 @@ tools:
     - condition: actor_state.spell_slow != true
       error: Slow prevents Reactions.
     effects:
-    - call: check_srd_time_stop_actor
-      params:
-        actor_state: '{_actor_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: consume_srd_dominated_reaction_authorization
       params:
         actor_state: '{_actor_state_id}'
@@ -61738,13 +61627,6 @@ tools:
         reaction: '{reaction}'
     - log:
         message: The creature spends its Reaction.
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       on_success: The granted Reaction budget is spent.
       on_failure: The Reaction cannot be spent.
@@ -62219,9 +62101,6 @@ tools:
         lasting_state: '{_lasting_state_id}'
     - call: initialize_srd_lite_constants_786cd95c50df
       export_context: '*'
-    - call: begin_srd_time_stop_action_effect
-      params:
-        actor_state: '{_actor_state_id}'
     - set:
         field: _hit_holy_source_ids
         value: []
@@ -62619,13 +62498,6 @@ tools:
         export_context:
           _holy_aura_save: _holy_aura_save
           _holy_aura_blinded: _holy_aura_blinded
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -64245,13 +64117,6 @@ tools:
         _unarmed_pending_action_id: _unarmed_pending_action_id
     - condition: _unarmed_smite_deferred != true
       on_true:
-      - set:
-          field: time_stop_state.time_stop_source.spell_action_active
-          value: false
-        condition: time_stop_state.time_stop_source != null
-      - call: finalize_srd_time_stop
-        condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-          == true
       - call: finish_srd_shared_action_settlements
         params:
           lasting_state: '{_lasting_state_id}'
@@ -64491,9 +64356,6 @@ tools:
         actor_state: '{_actor_state_id}'
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
-    - call: begin_srd_time_stop_action_effect
-      params:
-        actor_state: '{_actor_state_id}'
     - call: resolve_srd_unarmed_effect
       params:
         actor: '{_actor_id}'
@@ -64583,13 +64445,6 @@ tools:
     - set:
         field: combat.pending_reaction
         value: null
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -65022,13 +64877,6 @@ tools:
         force_id: '{_hand_escape_id}'
         force_target: '{_actor_state_id}'
       condition: _escape_success == true and _hand_escape_current == true
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -65173,13 +65021,6 @@ tools:
         value: dodge
     - log:
         message: The active creature takes the Dodge action.
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -65264,13 +65105,6 @@ tools:
         value: disengage
     - log:
         message: The active creature's movement does not provoke Opportunity Attacks this turn.
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -65426,13 +65260,6 @@ tools:
     - set:
         field: actor_state.help_mode
         value: '''ability_check'''
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -65638,13 +65465,6 @@ tools:
           dice_count: 0
           damage_die: d4
           damage_type: bludgeoning
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -65722,13 +65542,6 @@ tools:
     - set:
         field: _reveal_reason
         value: reason
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: settle_srd_travel_exile_returns
       condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
@@ -65802,13 +65615,6 @@ tools:
         disadvantage: '{disadvantage}'
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -66190,13 +65996,6 @@ tools:
     - set:
         field: _success
         value: _d20_outcome == 'success'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -66612,13 +66411,6 @@ tools:
         target_state: '{_target_state_id}'
         search_success: '{_success}'
       condition: target_state != null
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -66994,13 +66786,6 @@ tools:
     - set:
         field: _success
         value: _d20_outcome == 'success'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -67294,13 +67079,6 @@ tools:
         value: _ammunition_before + _ammunition_recovered
     - log:
         message: The creature spends one minute recovering half its expended ammunition, rounded down.
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       template: Recovered {_ammunition_recovered} {ammunition_type}; {_ammunition_after} now available.
       result_fields:
@@ -68207,9 +67985,6 @@ tools:
           error: Ranged weapon attacks are impossible through this current Storm area.
     - call: initialize_srd_lite_constants_786cd95c50df
       export_context: '*'
-    - call: begin_srd_time_stop_action_effect
-      params:
-        actor_state: '{_actor_state_id}'
     - set:
         field: _hit_holy_source_ids
         value: []
@@ -69141,13 +68916,6 @@ tools:
         _holy_aura_save: _holy_aura_save
         _holy_aura_blinded: _holy_aura_blinded
       condition: len(_hit_holy_source_ids) > 0
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -69771,9 +69539,6 @@ tools:
         normal_range: '{normal_range}'
         attack_distance: '{_lite_weapon_distance}'
       condition: actor.awakened_plant_form != null and actor.form_attack_in_progress != true
-    - call: begin_srd_time_stop_action_effect
-      params:
-        actor_state: '{_actor_id}'
     - condition: actor.created_spell_id == 'find_steed' and actor.form_attack_in_progress != true
       on_true:
       - call: qualify_srd_created_actor_attack_geometry
@@ -71137,13 +70902,6 @@ tools:
         _holy_aura_save: _holy_aura_save
         _holy_aura_blinded: _holy_aura_blinded
       condition: len(_hit_holy_source_ids) > 0
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -71734,13 +71492,6 @@ tools:
         _end_turn_save_count: _end_turn_save_count
         _end_turn_conditions: _end_turn_conditions
         _end_turn_card_title: _end_turn_card_title
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -71862,13 +71613,6 @@ tools:
     - set:
         field: _wholeness_hp_restored
         value: _wholeness_hp_after - _wholeness_hp_before
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       on_success: The Wholeness of Body use and actual healing are committed.
       on_failure: Wholeness of Body cannot be used.
@@ -72025,13 +71769,6 @@ tools:
     - set:
         field: _resource_after
         value: actor_state.resources.bardic_inspiration
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       on_success: The ally holds a Bardic Inspiration die.
       on_failure: Bardic Inspiration cannot be given.
@@ -72327,13 +72064,6 @@ tools:
         value: actor_state.resources.lay_on_hands
     - log:
         message: Lay on Hands drew {_loh_cost} Hit Points from the pool.
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       on_success: Lay on Hands is spent and its healing is committed.
       on_failure: Lay on Hands cannot be used.
@@ -72555,13 +72285,6 @@ tools:
         value: actor_state.rage_damage_bonus
     - log:
         message: 'Rage: {_rage_outcome}.'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       on_success: The Rage is committed.
       on_failure: The Rage cannot be entered or extended.
@@ -73121,13 +72844,6 @@ tools:
     - set:
         field: _second_wind_hp_restored
         value: _second_wind_hp_after - _second_wind_hp_before
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       on_success: Second Wind is spent and its healing is committed.
       on_failure: Second Wind cannot be used.
@@ -73321,14 +73037,6 @@ tools:
       - set:
           field: target.timed_condition_unowned_poisoned
           value: true
-    - condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and source_state_id !=
-        null and len(source_state_id) > 0
-      on_true:
-      - call: observe_srd_time_stop_creature_effect
-        params:
-          target_state: '{target}'
-          source_state: '{source_state_id}'
     - condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
       on_true:
@@ -73373,9 +73081,6 @@ tools:
   remove_srd_condition:
     description: Remove one official SRD condition from a mutable campaign creature.
     effects:
-    - set:
-        field: _time_stop_removed_condition
-        value: condition in target.conditions
     - set:
         field: _contagion_cure_allowed
         value: true
@@ -73571,14 +73276,6 @@ tools:
             target_state: '{target}'
             lasting_state: state
             condition: poisoned
-    - condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and _time_stop_removed_condition
-        == true and condition not in target.conditions
-      on_true:
-      - call: observe_srd_time_stop_creature_effect
-        params:
-          target_state: '{target}'
-          source_state: '{time_stop_state.time_stop_source.caster}'
     - condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
       on_true:
@@ -74931,13 +74628,6 @@ tools:
     - set:
         field: summon_state.summon_command
         value: command
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       on_success: The summoned creature receives the verbal command for its next turn.
       on_failure: The command cannot reach this active summoned creature.
@@ -75049,13 +74739,6 @@ tools:
             prior_rows: '{_summon_breath_rows}'
           export_context:
             _summon_breath_rows: _spell_detail_rows
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -75871,12 +75554,6 @@ tools:
     - set:
         field: caster_state.concentration_spell_level
         value: actual_spell_level
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     narrative:
       on_success: The package-owned Guidance effect begins and replaces the caster's prior concentration.
       on_failure: The lasting concentration effect cannot be installed.
@@ -76037,12 +75714,6 @@ tools:
     - set:
         field: caster_state.concentration_spell_level
         value: actual_spell_level
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     narrative:
       on_success: The package-owned concentration Armor Class effect begins.
       on_failure: The concentration Armor Class effect cannot be installed.
@@ -76213,12 +75884,6 @@ tools:
     - set:
         field: caster_state.concentration_spell_level
         value: actual_spell_level
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     narrative:
       on_success: The package-owned concentration resistance effect begins.
       on_failure: The concentration resistance effect cannot be installed.
@@ -77063,10 +76728,6 @@ tools:
     metadata:
       category: internal
       visible_to_player: false
-    pre_conditions:
-    - condition: not (time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true)
-      error: Finish Time Stop turns before ordinary initiative or time advances.
     parameters:
     - param_lasting_state_a0a632fef1e150e2
     - name: initialize
@@ -77080,10 +76741,6 @@ tools:
         condition: combat.encounter_active == true or lasting_state.has_active_symbol_auras != true or
           elapsed_ticks <= 2
         error: Advance one round at a time while an active Symbol aura affects exploration.
-    - require:
-        condition: not (time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-          == true)
-        error: Other creatures' time cannot advance during Time Stop.
     - condition: lasting_state.lasting_tick == null
       on_true:
       - set:
@@ -77424,9 +77081,6 @@ tools:
     pre_conditions:
     - condition: combat.encounter_active != true
       error: Free-time lasting-effect advancement is unavailable during an encounter.
-    - condition: not (time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true)
-      error: Finish Time Stop turns before ordinary initiative or time advances.
     effects:
     - set:
         field: _time_passed_seconds
@@ -78446,12 +78100,6 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -79735,12 +79383,6 @@ tools:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.ongoing_duration
         value: true
       condition: spell_cast_id != ''
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     narrative:
       on_success: The failed save installs one bounded durable timed condition source.
       on_failure: The timed condition source cannot be installed.
@@ -81587,13 +81229,6 @@ tools:
         value:
           spells: _prep_used_spells + _prep_changed_spells
           cantrips: _prep_used_cantrips + _prep_changed_cantrips
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: resources
       result_card:
@@ -91889,12 +91524,6 @@ tools:
       export_context:
         _hit_point_bonus_delta: _hit_point_bonus_delta
         _new_hit_point_bonus: _new_hit_point_bonus
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -92231,12 +91860,6 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -92462,12 +92085,6 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -92535,12 +92152,6 @@ tools:
     - set:
         field: lasting_state.turn_effects
         value: _kept_ward_effects
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -96978,9 +96589,6 @@ tools:
     - condition: cover != 'total'
       error: A target behind Total Cover cannot be targeted by this spell.
     effects:
-    - set:
-        field: _time_stop_healing_before
-        value: target.hp
     - call: initialize_srd_lite_constants_edf6727b634f
       export_context: '*'
     - set:
@@ -97099,12 +96707,6 @@ tools:
     - list_push:
         list: _spell_detail_rows
         value: _spell_target_detail
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{target}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and target.hp > _time_stop_healing_before
     narrative:
       on_success: The package-defined spell restores the selected creature's Hit Points.
       on_failure: The spell-healing family cannot be resolved.
@@ -99232,9 +98834,6 @@ tools:
     - condition: target.is_alive == true
       error: Ordinary spell healing cannot restore a dead creature.
     effects:
-    - set:
-        field: _time_stop_healing_before
-        value: target.hp
     - call: initialize_srd_lite_constants_edf6727b634f
       export_context: '*'
     - set:
@@ -99307,12 +98906,6 @@ tools:
     - list_push:
         list: _spell_detail_rows
         value: _spell_target_detail
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{target}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and target.hp > _time_stop_healing_before
     - call: observe_srd_astral_receiving
       params:
         target: '{_target_id}'
@@ -100643,13 +100236,6 @@ tools:
     - call: refresh_srd_monk_bonus_availability
       params:
         actor_state: '{_actor_state_id}'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -100900,11 +100486,6 @@ tools:
     - condition: actor_state.form_wind_only_actions != true
       error: Wind Walk permits only Dash or its own reversion Magic action.
     effects:
-    - call: check_srd_time_stop_actor
-      params:
-        actor_state: '{_actor_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - condition: actor_state.stinking_cloud_condition_source_id != null
       on_true:
       - call: qualify_srd_stinking_cloud_poison
@@ -101101,13 +100682,6 @@ tools:
     - set:
         field: _focus_movement_remaining
         value: combat.movement_remaining
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: combat
       model_behavior: resolves_player_intent
@@ -102774,12 +102348,6 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -103161,13 +102729,6 @@ tools:
       - set:
           field: state.has_binding_channels
           value: true
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - condition: _ms == 'simulacrum' and caster_state.extended_casting.spell == 'simulacrum'
       on_true:
       - set:
@@ -103489,13 +103050,6 @@ tools:
           _continued_cast_stage: _continued_cast_stage
           _continued_cast_rounds: _continued_cast_rounds
           _continued_cast_required_rounds: _continued_cast_required_rounds
-      - set:
-          field: time_stop_state.time_stop_source.spell_action_active
-          value: false
-        condition: time_stop_state.time_stop_source != null
-      - call: finalize_srd_time_stop
-        condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-          == true
     - call: settle_srd_travel_exile_returns
       condition: state.travel_exile_targets != null and len(state.travel_exile_targets) > 0
     - call: settle_srd_levitate_returns
@@ -104796,12 +104350,6 @@ tools:
       params:
         target_state: '{_target_state_id}'
       condition: target_state.respiration_medium != null
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -105087,13 +104635,6 @@ tools:
         lasting_state: state
       export_context:
         _sense_dismiss_count: _sense_dismiss_count
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -105659,12 +105200,6 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -106545,13 +106080,6 @@ tools:
         visible_fear_casters: '{visible_fear_casters}'
         lasting_state: state
         known_spell_effect: '{known_spell_effect}'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -106766,13 +106294,6 @@ tools:
       params:
         target_state: '{_actor_state_id}'
         lasting_state: '{_lasting_state_id}'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -106885,13 +106406,6 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -107082,11 +106596,6 @@ tools:
     - condition: actor_state.creature_kind != 'object'
       error: This creature is an object and has no creature actions or ability tests.
     effects:
-    - call: check_srd_time_stop_actor
-      params:
-        actor_state: '{_actor_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - condition: actor_state.stinking_cloud_condition_source_id != null
       on_true:
       - call: qualify_srd_stinking_cloud_poison
@@ -108039,12 +107548,6 @@ tools:
         field: target_state.has_actor_weapon_modifiers
         value: true
       condition: mode == 'magic_weapon' or mode == 'shillelagh'
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     - call: refresh_srd_lite_persistent_spell_map
       params:
         lasting_state: '{_lasting_state_id}'
@@ -119477,13 +118980,6 @@ tools:
         _scene_target_entity_id: _scene_target_entity_id
         _scene_can_see: _scene_can_see
         _scene_can_hear: _scene_can_hear
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: settle_srd_travel_exile_returns
       condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
@@ -120598,16 +120094,6 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
   validate_srd_reaction_spell_trigger:
     effects:
-    - condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.active == true
-      on_true:
-      - call: qualify_srd_time_stop_actor
-        params:
-          actor_state: '{_caster_state_id}'
-        export_context:
-          _time_stop_actor_can_act: _time_stop_actor_can_act
-      - require:
-          condition: _time_stop_actor_can_act == true
-          error: Only the Time Stop caster can react during its extra turns.
     - require:
         condition: lasting_state.pending_srd_actions != null and reaction_trigger_id in lasting_state.pending_srd_actions
         error: A Reaction spell requires an actual saved trigger.
@@ -122419,13 +121905,6 @@ tools:
         field: actor_state.timed_condition_unowned_restrained
         value: false
       condition: restraint == 'restrained'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       model_behavior: supports_player_intent
       category: combat
@@ -122658,13 +122137,6 @@ tools:
     - set:
         field: actor_state.ally_state_ids
         value: _relationship_allies
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: social
       result_card:
@@ -122730,13 +122202,6 @@ tools:
         field: _creature_attitude
         value: '''indifferent'''
       condition: actor_state.actor_spell_indifferent_toward != null and _toward_state_id in actor_state.actor_spell_indifferent_toward
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: social
       result_card:
@@ -125579,13 +125044,6 @@ tools:
         _info_movement_direction: _info_movement_direction
         _info_perception: _info_perception
         _info_orb: _info_orb
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -126132,13 +125590,6 @@ tools:
     - set:
         field: _info_dismissed
         value: true
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -126567,13 +126018,6 @@ tools:
       export_context:
         _operated_position: _operated_position
         _operated_modality: _operated_modality
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: exploration
       result_card:
@@ -127367,8 +126811,7 @@ tools:
         - call: spend_srd_action
           params:
             magic_action: false
-          condition: combat.encounter_active == true or (time_stop_state.time_stop_source != null and
-            time_stop_state.time_stop_source.active == true)
+          condition: combat.encounter_active == true
         - call: d20_test
           params:
             actor_state: '{_listener_state_id}'
@@ -127397,13 +126840,6 @@ tools:
       - set:
           field: _language_influence_outcome
           value: _d20_outcome
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -128936,11 +128372,6 @@ tools:
         actor_state: '{_actor_state_id}'
         destination: '{destination}'
         mode: '{mode}'
-    - call: check_srd_time_stop_actor
-      params:
-        actor_state: '{_actor_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - set:
         field: _celestial_entry_count
         value: null
@@ -129183,11 +128614,6 @@ tools:
       - set:
           field: _guardian_movement_damage
           value: _guardian_movement_damage + _guardian_child_damage
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{_actor_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: refresh_srd_floating_disks
       condition: lasting_state.has_floating_disk_sources == true and lasting_state.disk_relocating !=
         true
@@ -129805,13 +129231,6 @@ tools:
         blocked_route: '{blocked_route}'
         lasting_state: state
         known_spell_effect: '{known_spell_effect}'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -129858,13 +129277,6 @@ tools:
         completion_evidence: '{completion_evidence}'
         task_kind: '{task_kind}'
         lasting_state: state
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -131119,12 +130531,6 @@ tools:
             cast_id: spell_cast_id
             concentration_sequence: _condition_concentration_sequence
             created_time_stop_id: null
-      - set:
-          field: caster_state.eyebite_time_stop_receipt.created_time_stop_id
-          value: time_stop_state.time_stop_source.cast_id
-        condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-          == true and _caster_state_id == time_stop_state.time_stop_source.caster and time_stop_state.time_stop_source.turn_running
-          == true and spell_cast_id != ''
     - require:
         condition: spell != 'antipathy_sympathy'
         error: Save the anchor's actual size before selecting Antipathy/Sympathy.
@@ -132889,13 +132295,6 @@ tools:
         field: actor_state.size_rank
         value: actor.data.size_rank
       condition: actor_state.actor_size_projected != true
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: creature-fact
       activity_label: Record creature size
@@ -132917,13 +132316,6 @@ tools:
         value: actor_state.size_category_adjustment
       condition: actor_state.actor_size_projected == true and actor_state.enlarge_scaled_items != null
         and item in actor_state.enlarge_scaled_items and actor_state.inventory != null and item in actor_state.inventory
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: equipment
       result_card:
@@ -133477,13 +132869,6 @@ tools:
       - set:
           field: lasting_state.has_binding_channels
           value: true
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - condition: _ms == 'simulacrum' and caster_state.extended_casting.spell == 'simulacrum'
       on_true:
       - set:
@@ -133827,13 +133212,6 @@ tools:
           _continued_cast_stage: _continued_cast_stage
           _continued_cast_rounds: _continued_cast_rounds
           _continued_cast_required_rounds: _continued_cast_required_rounds
-      - set:
-          field: time_stop_state.time_stop_source.spell_action_active
-          value: false
-        condition: time_stop_state.time_stop_source != null
-      - call: finalize_srd_time_stop
-        condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-          == true
     - set:
         field: _pending_action_id
         value: null
@@ -134061,13 +133439,6 @@ tools:
       export_context:
         _divination_answer: _divination_answer
         _divination_questions_remaining: _divination_questions_remaining
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: exploration
       result_card:
@@ -135409,13 +134780,6 @@ tools:
         lasting_state: state
       export_context:
         _divination_dismissed: _divination_dismissed
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -139671,8 +139035,7 @@ tools:
           or 'unconscious' in actor_state.conditions or 'paralyzed' in actor_state.conditions or 'petrified'
           in actor_state.conditions)
         error: An incapacitated creature cannot take the transformation's Magic action.
-    - condition: combat.encounter_active == true or (time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true)
+    - condition: combat.encounter_active == true
       on_true:
       - require:
           condition: combat.turn_active == true and combat.active_actor == _actor_state_id
@@ -139733,13 +139096,6 @@ tools:
             same_size: '{same_size}'
             same_basic_shape: '{same_basic_shape}'
             validate_only: false
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -141162,12 +140518,6 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -141618,9 +140968,6 @@ tools:
     description: Use one actual named Beast-form attack and its source-owned numbers and anatomy.
     effects:
     - call: require_srd_pending_window_closed
-    - call: begin_srd_time_stop_action_effect
-      params:
-        actor_state: '{_actor_state_id}'
     - call: project_srd_transformation
       params:
         target_state: '{_actor_state_id}'
@@ -141775,13 +141122,6 @@ tools:
       condition: ((_attack_outcome == 'hit' or _attack_outcome == 'critical_hit') and _form_attack.prone_max_size_rank
         >= 0 and target_state.size_rank <= _form_attack.prone_max_size_rank) and _mirror_redirected !=
         true
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -142014,12 +141354,6 @@ tools:
       - set:
           field: _befuddlement_note
           value: '''Cannot cast spells or take the Magic action; next Intelligence save in 30 days.'''
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -142965,9 +142299,6 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   restore_srd_returned_hit_points:
     effects:
-    - set:
-        field: _time_stop_healing_before
-        value: target_state.hp
     - require:
         condition: target_state.is_alive == true and target_state.hp == 0
         error: Initial returned Hit Points require the committed0HP revival transition.
@@ -142992,13 +142323,6 @@ tools:
     - set:
         field: target_state.bloodied
         value: target_state.hp <= target_state.max_hp // 2
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{target_state}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and target_state.hp >
-        _time_stop_healing_before
     metadata:
       category: internal
       visible_to_player: false
@@ -146824,11 +146148,6 @@ tools:
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
       condition: lasting_state.has_object_force_sources == true
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{subject}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: resolve_srd_symbol_boundary
       params:
         target_state: '{_travel_guard_target}'
@@ -147789,13 +147108,6 @@ tools:
               label: _revised_tree_location.subject
               value: _revised_tree_location.position
           condition: len(_revised_tree_rows) < 128
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -148023,15 +147335,6 @@ tools:
           value: lasting_state.spatial_scene.map.id
     - call: initialize_srd_lite_constants_1126da3478c2
       export_context: '*'
-    - set:
-        field: _time_stop_creation_receipt
-        value: null
-    - set:
-        field: _time_stop_creation_receipt
-        value: time_stop_state.time_stop_source.cast_id
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and _caster_state_id == time_stop_state.time_stop_source.caster and time_stop_state.time_stop_source.turn_running
-        == true
     - table_lookup:
         table: definitions.spells
         key: spell
@@ -149215,10 +148518,6 @@ tools:
           created_time_stop_id: null
           known_spell_effect: known_spell_effect
           srd_lite_spell_birth_map: _visual_birth_map
-    - set:
-        field: lasting_state.persistent_spell_areas.{_environment_cast_id}.created_time_stop_id
-        value: _time_stop_creation_receipt
-      condition: _time_stop_creation_receipt != null
     - set:
         field: _environment_registered
         value: lasting_state.persistent_spell_area_ids
@@ -151566,12 +150865,6 @@ tools:
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.spell_level
         value: actual_spell_level
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     narrative:
       on_success: The failed save installs one bounded durable timed condition source.
       on_failure: The timed condition source cannot be installed.
@@ -152985,12 +152278,6 @@ tools:
     - call: sync_srd_illumination_invisible
       params:
         actor_state: '{_target_state_id}'
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -153368,13 +152655,6 @@ tools:
         lasting_state: state
       export_context:
         _dismiss_light_count: _dismiss_light_count
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: refresh_srd_lite_persistent_spell_map
       params:
         lasting_state: state
@@ -154328,9 +153608,6 @@ tools:
     description: Attack with the active Alter Self growth using saved proficiency and caster modifier.
     effects:
     - call: require_srd_pending_window_closed
-    - call: begin_srd_time_stop_action_effect
-      params:
-        actor_state: '{_actor_state_id}'
     - call: project_srd_transformation
       params:
         target_state: '{_actor_state_id}'
@@ -154424,13 +153701,6 @@ tools:
     - set:
         field: actor_state.altered_natural_attack_in_progress
         value: false
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -155257,13 +154527,6 @@ tools:
     - set:
         field: caster_state.imprisonment_statuettes.{material_id}
         value: _target_state_id
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: combat
       visible_to_player: true
@@ -156781,13 +156044,6 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context:
         _travel_dismiss_count: _travel_dismiss_count
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -158396,12 +157652,6 @@ tools:
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.spell_level
         value: actual_spell_level
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     narrative:
       on_success: The failed save installs one bounded durable timed condition source.
       on_failure: The timed condition source cannot be installed.
@@ -162701,12 +161951,6 @@ tools:
       - set:
           field: _object_scene
           value: _lite_object_patched_body
-      - call: observe_srd_time_stop_object_effect
-        params:
-          subject_id: '{object_id}'
-          source_state: '{_caster_state_id}'
-        condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-          == true and (spell == 'mending' or spell == 'knock' or spell == 'arcane_lock')
       - call: refresh_srd_spell_triggers
         condition: state.has_spell_triggers == true
       - list_push:
@@ -162845,12 +162089,6 @@ tools:
             patch:
               metadata: '{_world_metadata}'
           store_as: _world_mutation
-        - call: observe_srd_time_stop_object_effect
-          params:
-            subject_id: '{object_id}'
-            source_state: '{_caster_state_id}'
-          condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-            == true and (spell == 'mending' or spell == 'knock' or spell == 'arcane_lock')
         - call: refresh_srd_spell_triggers
           condition: state.has_spell_triggers == true
         - list_push:
@@ -162960,12 +162198,6 @@ tools:
             patch:
               metadata: '{_world_metadata}'
           store_as: _world_mutation
-        - call: observe_srd_time_stop_object_effect
-          params:
-            subject_id: '{object_id}'
-            source_state: '{_caster_state_id}'
-          condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-            == true and (spell == 'mending' or spell == 'knock' or spell == 'arcane_lock')
         - call: refresh_srd_spell_triggers
           condition: state.has_spell_triggers == true
         - list_push:
@@ -163117,12 +162349,6 @@ tools:
             patch:
               metadata: '{_world_metadata}'
           store_as: _world_mutation
-        - call: observe_srd_time_stop_object_effect
-          params:
-            subject_id: '{object_id}'
-            source_state: '{_caster_state_id}'
-          condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-            == true and (spell == 'mending' or spell == 'knock' or spell == 'arcane_lock')
         - call: refresh_srd_spell_triggers
           condition: state.has_spell_triggers == true
         - list_push:
@@ -163390,12 +162616,6 @@ tools:
               patch:
                 metadata: '{_world_metadata}'
             store_as: _world_mutation
-          - call: observe_srd_time_stop_object_effect
-            params:
-              subject_id: '{object_id}'
-              source_state: '{_caster_state_id}'
-            condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-              == true and (spell == 'mending' or spell == 'knock' or spell == 'arcane_lock')
           - call: refresh_srd_spell_triggers
             condition: state.has_spell_triggers == true
           - list_push:
@@ -163609,12 +162829,6 @@ tools:
                 footprint: '{_world_footprint}'
                 height: '{_world_height}'
             store_as: _world_mutation
-          - call: observe_srd_time_stop_object_effect
-            params:
-              subject_id: '{object_id}'
-              source_state: '{_caster_state_id}'
-            condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-              == true and (spell == 'mending' or spell == 'knock' or spell == 'arcane_lock')
           - call: refresh_srd_spell_triggers
             condition: state.has_spell_triggers == true
         - condition: object_fabricate_layout != 'box' or _world_new_volume < _world_existing_volume
@@ -163675,12 +162889,6 @@ tools:
                   height: '{_world_stock_height}'
                   position: '{_world_stock_position}'
               store_as: _world_mutation
-            - call: observe_srd_time_stop_object_effect
-              params:
-                subject_id: '{object_id}'
-                source_state: '{_caster_state_id}'
-              condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-                == true and (spell == 'mending' or spell == 'knock' or spell == 'arcane_lock')
             - call: refresh_srd_spell_triggers
               condition: state.has_spell_triggers == true
           - condition: _world_stock_height <= 0
@@ -163717,12 +162925,6 @@ tools:
                   metadata: '{_world_metadata}'
                   active: false
               store_as: _world_mutation
-            - call: observe_srd_time_stop_object_effect
-              params:
-                subject_id: '{object_id}'
-                source_state: '{_caster_state_id}'
-              condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-                == true and (spell == 'mending' or spell == 'knock' or spell == 'arcane_lock')
             - call: refresh_srd_spell_triggers
               condition: state.has_spell_triggers == true
           - condition: object_fabricate_layout == 'box'
@@ -164015,12 +163217,6 @@ tools:
               movement: '{_world_movement}'
               visibility: '{_world_visibility}'
           store_as: _world_mutation
-        - call: observe_srd_time_stop_object_effect
-          params:
-            subject_id: '{object_id}'
-            source_state: '{_caster_state_id}'
-          condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-            == true and (spell == 'mending' or spell == 'knock' or spell == 'arcane_lock')
         - call: refresh_srd_spell_triggers
           condition: state.has_spell_triggers == true
         - list_push:
@@ -166312,12 +165508,6 @@ tools:
         caster_state: '{_caster_state_id}'
         source_id: '{_prismatic_source_id}'
         ray: '{ray}'
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -168150,13 +167340,6 @@ tools:
             caster_state: '{_caster_state_id}'
             cast_id: '{cast_id}'
             source_id: '{_contingency_dismiss_id}'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - for_each:
         collection: _solid_wall_dismiss_ids
         as: _solid_wall_dismiss_id
@@ -168493,13 +167676,6 @@ tools:
     - set:
         field: _teleport_knowledge
         value: familiarity
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: information
       result_card:
@@ -183374,15 +182550,7 @@ tools:
           observe_base_damage: true
         export_context:
           _source_base_effective_damage: _source_base_effective_damage
-          _effective_damage: _effective_damage
           _is_alive_after: _is_alive_after
-      - call: observe_srd_time_stop_creature_effect
-        params:
-          target_state: '{_heat_holder}'
-          source_state: '{_heat_source.caster}'
-        condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-          == true and _heat_source.created_time_stop_id != null and _heat_source.created_time_stop_id
-          == time_stop_state.time_stop_source.cast_id and _effective_damage > 0
       - set:
           field: _heat_damage_row
           value:
@@ -184017,15 +183185,6 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   cast_spell_heat_metal_spell:
     effects:
-    - set:
-        field: _time_stop_creation_receipt
-        value: null
-    - set:
-        field: _time_stop_creation_receipt
-        value: time_stop_state.time_stop_source.cast_id
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and _caster_state_id == time_stop_state.time_stop_source.caster and time_stop_state.time_stop_source.turn_running
-        == true
     - call: initialize_srd_lite_constants_dc191b8a9362
       export_context: '*'
     - set:
@@ -184099,10 +183258,6 @@ tools:
           source_caster_id: _spell_cast_owner_id
           ongoing_duration: spell_cast_id != ''
           created_time_stop_id: null
-    - set:
-        field: _heat_source.created_time_stop_id
-        value: _time_stop_creation_receipt
-      condition: _time_stop_creation_receipt != null
     - set:
         field: _heat_records
         value: []
@@ -193327,13 +192482,6 @@ tools:
         > 0
       params:
         known_spell_effect: '{known_spell_effect}'
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending ==
-        true
     - call: settle_srd_travel_exile_returns
       condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
@@ -193541,13 +192689,6 @@ tools:
       - set:
           field: actor_state.find_path_current_plane
           value: actor_plane
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: information
       result_card:
@@ -193952,13 +193093,6 @@ tools:
     - set:
         field: _path_recorded_place
         value: current_place
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: information
       result_card:
@@ -194695,13 +193829,6 @@ tools:
     - set:
         field: _demiplane_knowledge_answer
         value: nature_and_contents_known
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: information
       result_card:
@@ -200616,11 +199743,6 @@ tools:
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
       condition: lasting_state.has_object_force_sources == true
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{subject}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: resolve_srd_symbol_boundary
       params:
         target_state: '{_travel_guard_target}'
@@ -201368,13 +200490,6 @@ tools:
         object_id: '{replica_id}'
         material_id: '{replica_material_id}'
         role: replica
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -204834,13 +203949,6 @@ tools:
         lasting_state: state
       export_context:
         _grip_contact: _grip_contact
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: exploration
       result_card:
@@ -207075,9 +206183,6 @@ tools:
         field: _world_access
         value: _object_scene.metadata.srd_object_access
     - set:
-        field: _time_stop_access_closed
-        value: _world_access.closed
-    - set:
         field: _world_locks
         value: []
     - set:
@@ -207210,12 +206315,6 @@ tools:
           patch:
             metadata: '{_world_metadata}'
         store_as: _world_mutation
-      - call: observe_srd_time_stop_object_effect
-        params:
-          subject_id: '{object_id}'
-          source_state: '{_actor_state_id}'
-        condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-          == true and (operation == 'speak_password' or _world_access.closed != _time_stop_access_closed)
       - call: refresh_srd_spell_triggers
         condition: state.has_spell_triggers == true
       on_false:
@@ -207310,12 +206409,6 @@ tools:
             movement: '{_world_movement}'
             visibility: '{_world_visibility}'
         store_as: _world_mutation
-      - call: observe_srd_time_stop_object_effect
-        params:
-          subject_id: '{object_id}'
-          source_state: '{_actor_state_id}'
-        condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-          == true and (operation == 'speak_password' or _world_access.closed != _time_stop_access_closed)
       - call: refresh_srd_spell_triggers
         condition: state.has_spell_triggers == true
     - call: sync_srd_demiplane_door
@@ -208655,13 +207748,6 @@ tools:
               damage_roll_base_remainder: '{_sphere_roll_remainder}'
             export_context:
               _effective_damage: _effective_damage
-          - call: observe_srd_time_stop_creature_effect
-            params:
-              target_state: '{_target_state_id}'
-              source_state: '{_sphere_event_source.caster}'
-            condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-              == true and _sphere_event_source.created_time_stop_id != null and _sphere_event_source.created_time_stop_id
-              == time_stop_state.time_stop_source.cast_id and _effective_damage > 0
           - call: revert_srd_moonbeam_form
             params:
               target_state: '{_target_state_id}'
@@ -214354,8 +213440,7 @@ tools:
       - require:
           condition: actor_state.skill_check_modifiers.athletics != null
           error: Record the creature's actual Athletics modifier before this check.
-    - condition: combat.encounter_active == true or (time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true)
+    - condition: combat.encounter_active == true
       on_true:
       - require:
           condition: combat.turn_active == true and combat.active_actor == _actor_state_id
@@ -214427,13 +213512,6 @@ tools:
         elapsed_rounds: 1
         known_spell_effect: '{known_spell_effect}'
       condition: combat.encounter_active != true
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -218782,13 +217860,6 @@ tools:
               damage_roll_base_remainder: '{_sphere_roll_remainder}'
             export_context:
               _effective_damage: _effective_damage
-          - call: observe_srd_time_stop_creature_effect
-            params:
-              target_state: '{_target_state_id}'
-              source_state: '{_sphere_event_source.caster}'
-            condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-              == true and _sphere_event_source.created_time_stop_id != null and _sphere_event_source.created_time_stop_id
-              == time_stop_state.time_stop_source.cast_id and _effective_damage > 0
           - call: revert_srd_moonbeam_form
             params:
               target_state: '{_target_state_id}'
@@ -224435,15 +223506,6 @@ tools:
     - param_spell_cast_owner_f05fc35da48cbe1f
   cast_srd_spell_ward:
     effects:
-    - set:
-        field: _time_stop_creation_receipt
-        value: null
-    - set:
-        field: _time_stop_creation_receipt
-        value: time_stop_state.time_stop_source.cast_id
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and _caster_state_id == time_stop_state.time_stop_source.caster and time_stop_state.time_stop_source.turn_running
-        == true
     - table_lookup:
         table: definitions.spells
         key: spell
@@ -224656,10 +223718,6 @@ tools:
           dispel_ongoing: true
           created_time_stop_id: null
           known_spell_effect: known_spell_effect
-    - set:
-        field: lasting_state.spell_ward_sources.{_new_ward_id}.created_time_stop_id
-        value: _time_stop_creation_receipt
-      condition: _time_stop_creation_receipt != null
     - set:
         field: _retained_ward_ids
         value: []
@@ -227764,13 +226822,6 @@ tools:
         value: dodge
     - log:
         message: The active creature takes the Dodge action.
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       on_success: Dodge remains active until the start of this creature's next turn unless its benefit
         is lost.
@@ -231166,13 +230217,6 @@ tools:
     - set:
         field: _ally_patron_name
         value: patron_name
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: exploration
       result_card:
@@ -233505,238 +232549,6 @@ tools:
       visible_to_player: false
     parameters:
     - param_lasting_state_7bff8d20c3cf7d0f
-  restore_srd_time_stop_budget:
-    effects:
-    - condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.ending == true
-      on_true:
-      - set:
-          field: _srd_factored_context
-          value: []
-      - call: restore_srd_lite_shared_suspended_budget
-        params:
-          caster_state: '{_caster_state_id}'
-          lasting_state: '{_lasting_state_id}'
-          _srd_factored_context: '{_srd_factored_context}'
-        export_context: '*'
-      - condition: lasting_state.time_stop_source.suspended_combat.turn_active == true
-        on_true:
-        - set:
-            field: combat.active_actor_at_zero_hp
-            value: caster_state.hp == 0
-        - set:
-            field: combat.active_actor_stable
-            value: caster_state.stable == true
-        - set:
-            field: combat.active_actor_spell_slow
-            value: caster_state.spell_slow == true
-        - set:
-            field: combat.active_actor_form_wind_only_actions
-            value: caster_state.form_wind_only_actions == true
-        - set:
-            field: combat.active_actor_form_restricted
-            value: caster_state.form_statistics_replaced == true and caster_state.form_can_cast != true
-        - condition: caster_state.spell_haste != true
-          on_true:
-          - set:
-              field: combat.haste_action_available
-              value: false
-          - set:
-              field: combat.haste_action_selected
-              value: false
-          - set:
-              field: combat.haste_action_granted
-              value: false
-        - set:
-            field: combat.active_actor_can_act
-            value: caster_state.is_alive == true and caster_state.hp > 0 and not ('incapacitated' in caster_state.conditions
-              or 'paralyzed' in caster_state.conditions or 'petrified' in caster_state.conditions or 'stunned'
-              in caster_state.conditions or 'unconscious' in caster_state.conditions)
-        - call: refresh_srd_movement_budget
-          params:
-            actor_state: '{_caster_state_id}'
-        - call: refresh_srd_attack_availability
-      - set:
-          field: lasting_state.time_stop_source.ending
-          value: false
-      - set:
-          field: lasting_state.time_stop_source.turn_running
-          value: false
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_lasting_state_7bff8d20c3cf7d0f
-  finalize_srd_time_stop:
-    effects:
-    - call: restore_srd_time_stop_budget
-      params:
-        caster_state: '{lasting_state.time_stop_source.caster}'
-      condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.ending == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
-  check_srd_time_stop_actor:
-    effects:
-    - call: qualify_srd_time_stop_actor
-      params:
-        actor_state: '{_actor_state_id}'
-      export_context:
-        _time_stop_actor_can_act: _time_stop_actor_can_act
-    - require:
-        condition: _time_stop_actor_can_act == true
-        error: Time Stop freezes this other creature's actions, movement and reactions.
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-  qualify_srd_time_stop_actor:
-    effects:
-    - set:
-        field: _time_stop_actor_can_act
-        value: true
-    - set:
-        field: _time_stop_actor_can_act
-        value: _actor_state_id == lasting_state.time_stop_source.caster
-      condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.active == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_lasting_state_7bff8d20c3cf7d0f
-  observe_srd_time_stop_movement:
-    effects:
-    - set:
-        field: _time_stop_move_ended
-        value: false
-    - condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.active == true
-        and (subject_id == lasting_state.time_stop_source.caster or subject_id == lasting_state.time_stop_source.scene_id)
-      on_true:
-      - call: srd_information_scene_entity
-        params:
-          subject: '{subject_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - call: measure_srd_information_distance
-        params:
-          start: '{lasting_state.time_stop_source.origin}'
-          end: '{_info_position}'
-        export_context:
-          _time_stop_distance: _scene_distance
-      - condition: _info_scene_entity.metadata.plane != lasting_state.time_stop_source.plane or _time_stop_distance
-          > 1000
-        on_true:
-        - set:
-            field: lasting_state.time_stop_source.active
-            value: false
-        - set:
-            field: lasting_state.time_stop_source.ending
-            value: true
-        - set:
-            field: lasting_state.time_stop_source.end_reason
-            value: '''departure'''
-        - set:
-            field: _time_stop_move_ended
-            value: true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_subject_id_815d4c4775e0486e
-    - param_lasting_state_7bff8d20c3cf7d0f
-  observe_srd_time_stop_creature_effect:
-    effects:
-    - set:
-        field: _time_stop_effect_ended
-        value: false
-    - condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.active == true
-        and _source_state_id == lasting_state.time_stop_source.caster and _target_state_id != lasting_state.time_stop_source.caster
-      on_true:
-      - set:
-          field: lasting_state.time_stop_source.active
-          value: false
-      - set:
-          field: lasting_state.time_stop_source.ending
-          value: true
-      - set:
-          field: lasting_state.time_stop_source.end_reason
-          value: '''other_creature'''
-      - set:
-          field: _time_stop_effect_ended
-          value: true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_source_state_cbad7fcd1a5c7410
-    - param_lasting_state_7bff8d20c3cf7d0f
-  observe_srd_time_stop_object_effect:
-    effects:
-    - set:
-        field: _time_stop_effect_ended
-        value: false
-    - condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.active == true
-        and _source_state_id == lasting_state.time_stop_source.caster
-      on_true:
-      - call: srd_information_scene_entity
-        params:
-          subject: '{subject_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - set:
-          field: _time_stop_object
-          value: _info_scene_entity
-      - set:
-          field: _time_stop_holders
-          value: []
-      - list_push:
-          list: _time_stop_holders
-          value: _time_stop_object.metadata.worn_by
-        condition: _time_stop_object.metadata.worn_by != null
-      - list_push:
-          list: _time_stop_holders
-          value: _time_stop_object.metadata.carried_by
-        condition: _time_stop_object.metadata.carried_by != null
-      - for_each:
-          collection: _time_stop_holders
-          as: _time_stop_holder
-          do:
-          - condition: _time_stop_holder != null and _time_stop_holder != ''
-            on_true:
-            - call: srd_information_scene_entity
-              params:
-                subject: '{_time_stop_holder}'
-              export_context:
-                _info_scene_entity: _info_scene_entity
-                _info_position: _info_position
-            - condition: _info_scene_entity.id != lasting_state.time_stop_source.scene_id
-              on_true:
-              - set:
-                  field: lasting_state.time_stop_source.active
-                  value: false
-              - set:
-                  field: lasting_state.time_stop_source.ending
-                  value: true
-              - set:
-                  field: lasting_state.time_stop_source.end_reason
-                  value: '''other_held_object'''
-              - set:
-                  field: _time_stop_effect_ended
-                  value: true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_subject_id_815d4c4775e0486e
-    - param_source_state_cbad7fcd1a5c7410
-    - param_lasting_state_7bff8d20c3cf7d0f
   begin_srd_time_stop_spell_effect:
     effects:
     - call: begin_srd_time_stop_action_effect
@@ -233748,12 +232560,7 @@ tools:
     parameters:
     - param_caster_state_5310b8b23a525eea
   begin_srd_time_stop_action_effect:
-    effects:
-    - set:
-        field: lasting_state.time_stop_source.spell_action_active
-        value: true
-      condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.active == true
-        and _actor_state_id == lasting_state.time_stop_source.caster
+    effects: []
     metadata:
       category: internal
       visible_to_player: false
@@ -234487,13 +233294,6 @@ tools:
           - set:
               field: _truth_known_count
               value: _truth_known_count + 1
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: exploration
       result_card:
@@ -235500,13 +234300,6 @@ tools:
       store_as: _world_mutation
     - call: refresh_srd_spell_triggers
       condition: state.has_spell_triggers == true
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: exploration
       result_card:
@@ -236275,13 +235068,6 @@ tools:
       store_as: _world_mutation
     - call: refresh_srd_spell_triggers
       condition: state.has_spell_triggers == true
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     metadata:
       category: exploration
       result_card:
@@ -256323,15 +255109,6 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   install_srd_conjured_presence:
     effects:
-    - set:
-        field: _time_stop_creation_receipt
-        value: null
-    - set:
-        field: _time_stop_creation_receipt
-        value: time_stop_state.time_stop_source.cast_id
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and _caster_state_id == time_stop_state.time_stop_source.caster and time_stop_state.time_stop_source.turn_running
-        == true
     - call: validate_srd_conjured_presence_cast
       params:
         caster_state: '{_caster_state_id}'
@@ -256437,10 +255214,6 @@ tools:
           event_turn: -1
           event_target_ids: []
           created_time_stop_id: null
-    - set:
-        field: _presence.created_time_stop_id
-        value: _time_stop_creation_receipt
-      condition: _time_stop_creation_receipt != null
     - condition: spell == 'conjure_celestial'
       on_true:
       - set:
@@ -258703,11 +257476,6 @@ tools:
       export_context: '*'
     - call: initialize_srd_lite_constants_e3e6a949bf06
       export_context: '*'
-    - call: check_srd_time_stop_actor
-      params:
-        actor_state: '{_actor_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - condition: lasting_state.has_spell_environments == true or lasting_state.has_guarded_web_sections
         == true
       on_true:
@@ -259152,11 +257920,6 @@ tools:
         condition: lasting_state.has_spirit_guardians == true and combat.turn_active == true
     - call: refresh_srd_illumination_spells
     - call: resolve_srd_illumination_overlaps
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{_actor_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: refresh_srd_binding_channels
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
@@ -265962,13 +264725,6 @@ tools:
           target_state: '{_target_id}'
           hp_before: '{_hp_before}'
         condition: target.has_contingency == true
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_id}'
-        source_state: '{_bond_source_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and _bond_source_state_id !=
-        null and len(_bond_source_state_id) > 0 and _effective_damage > 0
     - call: observe_srd_phantom_steed_damage
       params:
         target_state: '{_target_id}'
@@ -267660,12 +266416,6 @@ tools:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.ongoing_duration
         value: true
       condition: spell_cast_id != ''
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     narrative:
       on_success: The failed save installs one bounded durable timed condition source.
       on_failure: The timed condition source cannot be installed.
@@ -267752,9 +266502,6 @@ tools:
     - condition: cover != 'total'
       error: A target behind Total Cover cannot be targeted by this spell.
     effects:
-    - set:
-        field: _time_stop_healing_before
-        value: target.hp
     - call: initialize_srd_lite_constants_edf6727b634f
       export_context: '*'
     - set:
@@ -267833,12 +266580,6 @@ tools:
     - list_push:
         list: _spell_detail_rows
         value: _spell_target_detail
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{target}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and target.hp > _time_stop_healing_before
     narrative:
       on_success: The package-defined spell restores the selected creature's Hit Points.
       on_failure: The spell-healing family cannot be resolved.
@@ -274910,13 +273651,6 @@ tools:
           target_state: '{target}'
           hp_before: '{_hp_before}'
         condition: target.has_contingency == true
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{target}'
-        source_state: '{source_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and source_state_id !=
-        null and len(source_state_id) > 0 and _effective_damage > 0
     narrative:
       on_success: Damage is applied in official SRD order.
       on_failure: The damage action is rejected.
@@ -274971,9 +273705,6 @@ tools:
       error: Ordinary healing cannot restore a dead creature.
     effects:
     - set:
-        field: _time_stop_healing_before
-        value: target.hp
-    - set:
         field: _beacon_healing_amount
         value: amount
     - set:
@@ -275015,12 +273746,6 @@ tools:
     - set:
         field: _death_failures_after
         value: target.death_failures
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{target}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and target.hp > _time_stop_healing_before
     narrative:
       on_success: The healing attempt is resolved; ongoing prohibitions and the maximum apply.
       on_failure: The healing action is rejected.
@@ -278745,11 +277470,6 @@ tools:
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
       condition: lasting_state.has_object_force_sources == true
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{subject}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: resolve_srd_symbol_boundary
       params:
         target_state: '{_travel_guard_target}'
@@ -279409,11 +278129,6 @@ tools:
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
       condition: lasting_state.has_object_force_sources == true
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{subject}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: resolve_srd_symbol_boundary
       params:
         target_state: '{_travel_guard_target}'
@@ -280718,13 +279433,6 @@ tools:
       params:
         target_state: '{target}'
       condition: lasting_state.has_phantom_steeds == true and _effective_damage > 0
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{target}'
-        source_state: '{source_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and source_state_id !=
-        null and len(source_state_id) > 0 and _effective_damage > 0
     metadata:
       category: internal
       visible_to_player: false
@@ -281692,13 +280400,6 @@ tools:
       params:
         target_state: '{target}'
       condition: lasting_state.has_phantom_steeds == true and _effective_damage > 0
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{target}'
-        source_state: '{source_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and source_state_id !=
-        null and len(source_state_id) > 0 and _effective_damage > 0
     metadata:
       category: internal
       visible_to_player: false
@@ -284786,13 +283487,6 @@ tools:
           target_state: '{target}'
           hp_before: '{_hp_before}'
         condition: target.has_contingency == true
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{target}'
-        source_state: '{source_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and source_state_id !=
-        null and len(source_state_id) > 0 and _effective_damage > 0
     - call: observe_srd_phantom_steed_damage
       params:
         target_state: '{target}'
@@ -287180,13 +285874,6 @@ tools:
           target_state: '{target}'
           hp_before: '{_hp_before}'
         condition: target.has_contingency == true
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{target}'
-        source_state: '{source_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and source_state_id !=
-        null and len(source_state_id) > 0 and _effective_damage > 0
     - call: observe_srd_phantom_steed_damage
       params:
         target_state: '{target}'
@@ -290113,11 +288800,6 @@ tools:
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
       condition: lasting_state.has_object_force_sources == true
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{subject}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: resolve_srd_symbol_boundary
       params:
         target_state: '{_travel_guard_target}'
@@ -290765,11 +289447,6 @@ tools:
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
       condition: lasting_state.has_object_force_sources == true
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{subject}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: resolve_srd_symbol_boundary
       params:
         target_state: '{_travel_guard_target}'
@@ -293759,14 +292436,7 @@ tools:
     - param_observe_damage_type_2bf36d01317f8603
     - param_disintegrate_spell_packet_548915a4e98fc654
   observe_srd_time_stop_retained_damage:
-    effects:
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{_source_state_id}'
-      condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.active == true
-        and effective_damage > 0 and created_time_stop_id == lasting_state.time_stop_source.cast_id and
-        _source_state_id == lasting_state.time_stop_source.caster
+    effects: []
     metadata:
       category: internal
       visible_to_player: false
@@ -293797,14 +292467,7 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
   observe_srd_time_stop_retained_change:
-    effects:
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{_source_state_id}'
-      condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.active == true
-        and changed == true and created_time_stop_id == lasting_state.time_stop_source.cast_id and _source_state_id
-        == lasting_state.time_stop_source.caster
+    effects: []
     metadata:
       category: internal
       visible_to_player: false
@@ -297724,13 +296387,6 @@ tools:
       params:
         target_state: '{_target_id}'
       condition: lasting_state.has_phantom_steeds == true and _effective_damage > 0
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_id}'
-        source_state: '{_source_state_id_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and _source_state_id_id !=
-        null and len(_source_state_id_id) > 0 and _effective_damage > 0
     - set:
         field: lasting_state.pending_srd_actions.{_hit_rider_event_id}.rider_packet_settled
         value: true
@@ -298607,13 +297263,6 @@ tools:
       params:
         target_state: '{_target_id}'
       condition: lasting_state.has_phantom_steeds == true and _effective_damage > 0
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_id}'
-        source_state: '{_source_state_id_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true and _source_state_id_id !=
-        null and len(_source_state_id_id) > 0 and _effective_damage > 0
     - set:
         field: lasting_state.pending_srd_actions.{_hit_rider_event_id}.rider_packet_settled
         value: true
@@ -299575,13 +298224,6 @@ tools:
         _holy_aura_save: _holy_aura_save
         _holy_aura_blinded: _holy_aura_blinded
       condition: len(_hit_holy_source_ids) > 0
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - require:
         condition: (lasting_state.pending_srd_actions[pending_action_id].smite_component == null and len(lasting_state.pending_srd_actions[pending_action_id].rider_mark_components)
           == 0) or lasting_state.pending_srd_actions[pending_action_id].rider_packet_settled == true
@@ -301585,13 +300227,6 @@ tools:
         _holy_aura_save: _holy_aura_save
         _holy_aura_blinded: _holy_aura_blinded
       condition: len(_hit_holy_source_ids) > 0
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - require:
         condition: (lasting_state.pending_srd_actions[pending_action_id].smite_component == null and len(lasting_state.pending_srd_actions[pending_action_id].rider_mark_components)
           == 0) or lasting_state.pending_srd_actions[pending_action_id].rider_packet_settled == true
@@ -308136,9 +306771,6 @@ tools:
           error: Ranged weapon attacks are impossible through this current Storm area.
     - call: initialize_srd_lite_constants_786cd95c50df
       export_context: '*'
-    - call: begin_srd_time_stop_action_effect
-      params:
-        actor_state: '{_actor_state_id}'
     - set:
         field: _hit_holy_source_ids
         value: []
@@ -309182,13 +307814,6 @@ tools:
         _holy_aura_save: _holy_aura_save
         _holy_aura_blinded: _holy_aura_blinded
       condition: len(_hit_holy_source_ids) > 0
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: open_srd_received_damage_reaction_window
       export_context:
         _opened_received_damage_id: _opened_received_damage_id
@@ -311786,9 +310411,6 @@ tools:
         condition: _object_profile.hp > 0
         error: This object section is already destroyed.
     - set:
-        field: _caster_state_id
-        value: _quake_source.caster
-    - set:
         field: _object_hp_before
         value: _object_profile.hp
     - set:
@@ -311859,12 +310481,6 @@ tools:
             patch:
               metadata: '{_object_metadata}'
           store_as: _object_updated
-        - call: observe_srd_time_stop_object_effect
-          params:
-            subject_id: '{object_id}'
-            source_state: '{_caster_state_id}'
-          condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-            == true and _object_damage_applied > 0
         - call: refresh_srd_spell_triggers
           condition: lasting_state.has_spell_triggers == true
         - call: settle_srd_stone_wall_panel
@@ -312397,11 +311013,6 @@ tools:
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
       condition: lasting_state.has_object_force_sources == true
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{subject}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: resolve_srd_symbol_boundary
       params:
         target_state: '{_travel_guard_target}'
@@ -312755,11 +311366,6 @@ tools:
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
       condition: lasting_state.has_object_force_sources == true
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{subject}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: resolve_srd_symbol_boundary
       params:
         target_state: '{_travel_guard_target}'
@@ -313545,10 +312151,6 @@ tools:
         condition: combat.encounter_active == true or lasting_state.has_active_symbol_auras != true or
           elapsed_ticks <= 2
         error: Advance one round at a time while an active Symbol aura affects exploration.
-    - require:
-        condition: not (time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-          == true)
-        error: Other creatures' time cannot advance during Time Stop.
     - set:
         field: lasting_state.lasting_tick
         value: 0
@@ -315036,11 +313638,6 @@ tools:
         value: movement_start
     - call: refresh_srd_illumination_spells
     - call: resolve_srd_illumination_overlaps
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{_actor_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: refresh_srd_binding_channels
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
@@ -315060,11 +313657,6 @@ tools:
         source_id: '{actor_state.conjured_presence_source_id}'
       condition: lasting_state.has_conjured_presences == true and _scene_movement_distance > 0 and actor_state.conjured_presence_source_id
         != null and actor_state.concentration_spell_id == 'conjure_celestial'
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{_actor_state_id}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: refresh_srd_floating_disks
       condition: lasting_state.has_floating_disk_sources == true and lasting_state.disk_relocating !=
         true
@@ -315205,11 +313797,6 @@ tools:
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
       condition: lasting_state.has_object_force_sources == true
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{subject}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: resolve_srd_symbol_boundary
       params:
         target_state: '{_travel_guard_target}'
@@ -316147,11 +314734,6 @@ tools:
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
       condition: lasting_state.has_object_force_sources == true
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{subject}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: resolve_srd_symbol_boundary
       params:
         target_state: '{_travel_guard_target}'
@@ -317789,13 +316371,6 @@ tools:
           _spell_summary_rows: _spell_summary_rows
           _spell_detail_rows: _spell_detail_rows
         condition: _spell_definition.family == 'reaction_spell' and _spell_cast_failed != true
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: settle_srd_phantom_steed_fades
     - condition: _spell_hit_window_deferred == true
       on_true:
@@ -328377,16 +326952,6 @@ tools:
         params:
           caster_state: '{_actor_state_id}'
           lasting_state: '{_lasting_state_id}'
-    - condition: lasting_state.time_stop_source != null
-      on_true:
-      - set:
-          field: lasting_state.time_stop_source.spell_action_active
-          value: false
-    - condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.ending == true
-      on_true:
-      - call: retained_spell_query_finalize_srd_time_stop
-        params:
-          lasting_state: '{_lasting_state_id}'
     metadata:
       category: internal
       result_card:
@@ -330010,18 +328575,6 @@ tools:
     - param_caster_state_5310b8b23a525eea
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_source_id_da8b650d256d2fc5
-  retained_spell_query_finalize_srd_time_stop:
-    effects:
-    - call: retained_spell_query_restore_srd_time_stop_budget
-      params:
-        caster_state: '{lasting_state.time_stop_source.caster}'
-        lasting_state: '{_lasting_state_id}'
-      condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.ending == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_finish_srd_illumination_concentration:
     effects:
     - condition: caster_state.concentration_effect_family == 'illumination_spell' and caster_state.illumination_concentration_instance
@@ -330399,13 +328952,6 @@ tools:
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.spell_level
         value: actual_spell_level
-    - call: retained_spell_query_observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{lasting_state.time_stop_source.caster}'
-        lasting_state: '{_lasting_state_id}'
-      condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.active == true
-        and lasting_state.time_stop_source.spell_action_active == true
     narrative:
       on_success: The failed save installs one bounded durable timed condition source.
       on_failure: The timed condition source cannot be installed.
@@ -330522,33 +329068,6 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_caster_state_5310b8b23a525eea
     - param_sequence_6af209f5ed7fe1bb
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_observe_srd_time_stop_creature_effect:
-    effects:
-    - set:
-        field: _time_stop_effect_ended
-        value: false
-    - condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.active == true
-        and _source_state_id == lasting_state.time_stop_source.caster and _target_state_id != lasting_state.time_stop_source.caster
-      on_true:
-      - set:
-          field: lasting_state.time_stop_source.active
-          value: false
-      - set:
-          field: lasting_state.time_stop_source.ending
-          value: true
-      - set:
-          field: lasting_state.time_stop_source.end_reason
-          value: '''other_creature'''
-      - set:
-          field: _time_stop_effect_ended
-          value: true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_source_state_cbad7fcd1a5c7410
     - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_prepare_srd_progressive_lifetimes:
     effects:
@@ -342426,70 +340945,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_fallback_c480ad848bc34d10
     - param_lasting_state_f791c68f01bb49c8
-  retained_spell_query_restore_srd_time_stop_budget:
-    effects:
-    - condition: lasting_state.time_stop_source != null and lasting_state.time_stop_source.ending == true
-      on_true:
-      - set:
-          field: _srd_factored_context
-          value: []
-      - call: restore_srd_lite_shared_suspended_budget
-        params:
-          caster_state: '{_caster_state_id}'
-          lasting_state: '{_lasting_state_id}'
-          _srd_factored_context: '{_srd_factored_context}'
-        export_context: '*'
-      - condition: lasting_state.time_stop_source.suspended_combat.turn_active == true
-        on_true:
-        - set:
-            field: combat.active_actor_at_zero_hp
-            value: caster_state.hp == 0
-        - set:
-            field: combat.active_actor_stable
-            value: caster_state.stable == true
-        - set:
-            field: combat.active_actor_spell_slow
-            value: caster_state.spell_slow == true
-        - set:
-            field: combat.active_actor_form_wind_only_actions
-            value: caster_state.form_wind_only_actions == true
-        - set:
-            field: combat.active_actor_form_restricted
-            value: caster_state.form_statistics_replaced == true and caster_state.form_can_cast != true
-        - condition: caster_state.spell_haste != true
-          on_true:
-          - set:
-              field: combat.haste_action_available
-              value: false
-          - set:
-              field: combat.haste_action_selected
-              value: false
-          - set:
-              field: combat.haste_action_granted
-              value: false
-        - set:
-            field: combat.active_actor_can_act
-            value: caster_state.is_alive == true and caster_state.hp > 0 and not ('incapacitated' in caster_state.conditions
-              or 'paralyzed' in caster_state.conditions or 'petrified' in caster_state.conditions or 'stunned'
-              in caster_state.conditions or 'unconscious' in caster_state.conditions)
-        - call: retained_spell_query_refresh_srd_movement_budget
-          params:
-            actor_state: '{_caster_state_id}'
-            lasting_state: '{_lasting_state_id}'
-        - call: refresh_srd_attack_availability
-          params: {}
-      - set:
-          field: lasting_state.time_stop_source.ending
-          value: false
-      - set:
-          field: lasting_state.time_stop_source.turn_running
-          value: false
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_restore_srd_true_polymorph_scene_body:
     effects:
     - set:
@@ -345748,12 +344203,6 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
-    - call: observe_srd_time_stop_creature_effect
-      params:
-        target_state: '{_target_state_id}'
-        source_state: '{time_stop_state.time_stop_source.caster}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.spell_action_active == true
     metadata:
       category: internal
       visible_to_player: false
@@ -346123,13 +344572,6 @@ tools:
           _holy_aura_blinded: _holy_aura_blinded
     - condition: pending_action_id != ''
       on_true:
-      - set:
-          field: time_stop_state.time_stop_source.spell_action_active
-          value: false
-        condition: time_stop_state.time_stop_source != null
-      - call: finalize_srd_time_stop
-        condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-          == true
       - call: finish_srd_shared_action_settlements
         params:
           lasting_state: '{_lasting_state_id}'
@@ -347497,10 +345939,6 @@ tools:
         condition: rider_state.turns_started != null and combat.round != null
         error: Use the actual initialized rider turn and encounter round.
     - require:
-        condition: lasting_state.time_stop_source == null or lasting_state.time_stop_source.active !=
-          true
-        error: A separate Steed cannot act while Time Stop freezes other creatures.
-    - require:
         condition: steed_state.otherworldly_rider_turn != rider_state.turns_started or steed_state.otherworldly_rider_round
           != combat.round or steed_state.otherworldly_turn_ended != true
         error: This Steed already ended its actual turn.
@@ -347815,13 +346253,6 @@ tools:
         value: combat.movement_remaining
     - log:
         message: The active combatant gains extra movement equal to Speed.
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     narrative:
       on_success: The combatant Dashes and can continue moving this turn.
       on_failure: The Dash action is rejected.
@@ -347856,13 +346287,6 @@ tools:
         value: disengage
     - log:
         message: The active creature's movement does not provoke Opportunity Attacks this turn.
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -347907,13 +346331,6 @@ tools:
         value: dodge
     - log:
         message: The active creature takes the Dodge action.
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -348034,9 +346451,6 @@ tools:
       error: Only the current Initiative creature can begin this combat turn.
     - condition: actor.speed >= 0
       error: Combat Speed cannot be negative.
-    - condition: not (time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true) or (time_stop_state.time_stop_source.turn_running == true and _actor_id == time_stop_state.time_stop_source.caster)
-      error: Only the bound Time Stop caster can begin an extra turn.
     - condition: actor.created_spell_id != 'simulacrum'
       error: Use the creator's source-owned Simulacrum subphase.
     effects:
@@ -348432,16 +346846,6 @@ tools:
       params:
         caster_state: '{_actor_id}'
         boundary: start
-    - condition: time_stop_state.time_stop_source != null
-      on_true:
-      - set:
-          field: time_stop_state.time_stop_source.spell_action_active
-          value: false
-    - condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
-      on_true:
-      - call: finalize_srd_time_stop
-        params: {}
     - condition: lasting_state.has_hound_sources == true or len(hound_bite_choices) > 0
       on_true:
       - call: start_srd_hound_turn
@@ -348935,37 +347339,6 @@ tools:
           target_state: '{_actor_id}'
           lasting_state: state
     - call: prepare_srd_telekinesis_releases
-    - condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true and time_stop_state.time_stop_source.turn_running == true and _actor_id == time_stop_state.time_stop_source.caster
-      on_true:
-      - set:
-          field: time_stop_state.time_stop_source.turn_running
-          value: false
-      - set:
-          field: time_stop_state.time_stop_source.remaining
-          value: time_stop_state.time_stop_source.remaining - 1
-      - condition: time_stop_state.time_stop_source.remaining == 0
-        on_true:
-        - set:
-            field: time_stop_state.time_stop_source.active
-            value: false
-        - set:
-            field: time_stop_state.time_stop_source.ending
-            value: true
-        - set:
-            field: time_stop_state.time_stop_source.end_reason
-            value: '''extra_turns_complete'''
-      - set:
-          field: combat.phase
-          value: '''time_stop_awaiting_turn'''
-        condition: time_stop_state.time_stop_source.active == true
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: expire_srd_created_ghoul_claw_sources
       params:
         target_state: '{_actor_id}'
@@ -349900,11 +348273,6 @@ tools:
       condition: lasting_state.has_binding_channels == true
     - call: refresh_srd_object_forces
       condition: lasting_state.has_object_force_sources == true
-    - call: observe_srd_time_stop_movement
-      params:
-        subject_id: '{subject}'
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-        == true
     - call: resolve_srd_symbol_boundary
       params:
         target_state: '{_travel_guard_target}'
@@ -353246,12 +351614,6 @@ tools:
           - set:
               field: _object_scene
               value: _lite_object_patched_body
-        - call: observe_srd_time_stop_object_effect
-          params:
-            subject_id: '{object_id}'
-            source_state: '{_caster_state_id}'
-          condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
-            == true and _object_damage_applied > 0
         - condition: combat.encounter_active == true
           on_true:
           - call: refresh_srd_spell_triggers
@@ -363744,134 +362106,6 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_f791c68f01bb49c8
     - param_srd_factored_context_9561bc5f097a6ff3
-  restore_srd_lite_shared_suspended_budget:
-    effects:
-    - for_each:
-        collection: _srd_factored_context
-        as: _srd_factored_row
-        do:
-        - condition: _srd_factored_row.missing == true
-          on_true:
-          - set:
-              field: '{_srd_factored_row.key}'
-              value: null
-          on_false:
-          - set:
-              field: '{_srd_factored_row.key}'
-              value: _srd_factored_row.value
-    - set:
-        field: _srd_budget_fields
-        value:
-        - '''action_available'''
-        - '''action_surge_available'''
-        - '''action_surge_used'''
-        - '''action_taken'''
-        - '''action_used_this_turn'''
-        - '''active_actor'''
-        - '''active_actor_at_zero_hp'''
-        - '''active_actor_available_bonus_actions'''
-        - '''active_actor_can_act'''
-        - '''active_actor_form_restricted'''
-        - '''active_actor_form_wind_only_actions'''
-        - '''active_actor_kind'''
-        - '''active_actor_prepared_spells'''
-        - '''active_actor_spell_slow'''
-        - '''active_actor_stable'''
-        - '''attack_available'''
-        - '''attacks_remaining'''
-        - '''bonus_action_used_this_turn'''
-        - '''current_actor'''
-        - '''dashes_taken'''
-        - '''disengaged_actor'''
-        - '''encounter_active'''
-        - '''first_surprised'''
-        - '''group_order'''
-        - '''haste_action_available'''
-        - '''haste_action_granted'''
-        - '''haste_action_selected'''
-        - '''initiative_first_actor'''
-        - '''initiative_first_total'''
-        - '''initiative_second_actor'''
-        - '''initiative_second_total'''
-        - '''insect_multiattack_active'''
-        - '''last_action_source'''
-        - '''last_end_reason'''
-        - '''lasting_epoch_round'''
-        - '''lasting_epoch_tick'''
-        - '''light_attack_followup_available'''
-        - '''monk_bonus_strike_available'''
-        - '''monk_focus_action_available'''
-        - '''movement_mode'''
-        - '''movement_remaining'''
-        - '''movement_spent'''
-        - '''multiattack_remaining'''
-        - '''normal_action_spent'''
-        - '''opportunity_attack_pending'''
-        - '''order'''
-        - '''order_first'''
-        - '''order_second'''
-        - '''pending_reaction'''
-        - '''phase'''
-        - '''round'''
-        - '''second_surprised'''
-        - '''step_wind_companion'''
-        - '''transformation_magic_allowed'''
-        - '''turn_active'''
-        - '''turn_index'''
-    - for_each:
-        collection: _srd_budget_fields
-        as: _srd_budget_field
-        do:
-        - condition: lasting_state.time_stop_source.suspended_combat != null and _srd_budget_field in
-            lasting_state.time_stop_source.suspended_combat and lasting_state.time_stop_source.suspended_combat[_srd_budget_field]
-            != null
-          on_true:
-          - set:
-              field: combat.{_srd_budget_field}
-              value: lasting_state.time_stop_source.suspended_combat[_srd_budget_field]
-          on_false:
-          - set:
-              field: combat.{_srd_budget_field}
-              value: null
-    - set:
-        field: _srd_budget_fields
-        value:
-        - '''bonus_action_available'''
-        - '''spell_slot_cast_this_turn'''
-        - '''light_extra_attack_used'''
-        - '''light_attack_source_weapon'''
-        - '''light_attack_source_weapons'''
-        - '''light_unrestricted_source_weapons'''
-        - '''flurry_attacks_remaining'''
-    - for_each:
-        collection: _srd_budget_fields
-        as: _srd_budget_field
-        do:
-        - condition: lasting_state.time_stop_source.suspended_actor_budget != null and _srd_budget_field
-            in lasting_state.time_stop_source.suspended_actor_budget and lasting_state.time_stop_source.suspended_actor_budget[_srd_budget_field]
-            != null
-          on_true:
-          - set:
-              field: caster_state.{_srd_budget_field}
-              value: lasting_state.time_stop_source.suspended_actor_budget[_srd_budget_field]
-          on_false:
-          - set:
-              field: caster_state.{_srd_budget_field}
-              value: null
-    metadata:
-      category: internal
-      visible_to_player: false
-      srd_lite_exact_body_factoring_v1: true
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - name: _srd_factored_context
-      type: array
-      model_hidden: true
-      items:
-        type: object
-      min_items: 0
-      max_items: 0
   resolve_srd_lite_shared_cylinder_body_segment:
     effects:
     - for_each:
@@ -365059,13 +363293,6 @@ tools:
   settle_srd_concentration_endings:
     effects:
     - call: prepare_srd_telekinesis_releases
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: settle_srd_travel_exile_returns
       condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
@@ -370322,13 +368549,6 @@ tools:
             field: _guardian_movement_damage
             value: _guardian_movement_damage + _guardian_child_damage
     - call: observe_srd_prayer_movement
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: observe_srd_simulacrum_channels
       condition: lasting_state.has_simulacrum_channels == true
     - call: observe_srd_simulacrum_repairs
@@ -371202,13 +369422,6 @@ tools:
       export_context:
         _carried_companion_name: _carried_companion_name
       condition: combat.step_wind_companion != null
-    - set:
-        field: time_stop_state.time_stop_source.spell_action_active
-        value: false
-      condition: time_stop_state.time_stop_source != null
-    - call: finalize_srd_time_stop
-      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
-        == true
     - call: invalidate_srd_find_path_routes
       params:
         subject: '{_actor_state_id}'
@@ -381384,11 +379597,6 @@ parameter_declarations:
     name: volume
     type: object
     from_state: state.spatial_scene
-  param_caster_state_216f83d663cf6168:
-    name: caster_state
-    kind: creature
-    resolve: entity
-    from_state: state.time_stop_source.caster
   param_true_strike_context_dbf6054789e4dbfc:
     name: _true_strike_context
     type: object
