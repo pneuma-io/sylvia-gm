@@ -44275,6 +44275,11 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "ate_and_drank": {
+            "description": "True when each resting creature has had its full day's food and drink. Until then a Long Rest removes no Exhaustion from a creature that gained it for lack of food or drink; nobody else needs this.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
           "known_spell_effect": {
             "type": "boolean",
             "x-sylvia-gm-role": "ruling"
@@ -47813,6 +47818,17 @@
             "items": {
               "type": "string"
             },
+            "type": "array",
+            "uniqueItems": true,
+            "x-sylvia-gm-role": "choice"
+          },
+          "languages": {
+            "description": "Languages its stat block lists, in lower case, such as common, goblin or draconic; an empty list if it has none. A Humanoid whose languages are left out knows Common.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 12,
             "type": "array",
             "uniqueItems": true,
             "x-sylvia-gm-role": "choice"
@@ -58159,6 +58175,11 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "ate_and_drank": {
+            "description": "True when each resting creature has had its full day's food and drink. Until then a Long Rest removes no Exhaustion from a creature that gained it for lack of food or drink; nobody else needs this.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
           "kind": {
             "enum": [
               "short",
