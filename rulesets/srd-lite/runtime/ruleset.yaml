@@ -54111,6 +54111,7 @@ tools:
         charisma_score: '{charisma_score}'
         flying_speed: '{flying_speed}'
         bonus_actions: '{bonus_actions}'
+        languages: '{languages}'
         skill_proficiencies: '{skill_proficiencies}'
         saving_throw_proficiencies: '{saving_throw_proficiencies}'
         native_hit_dice_count: '{native_hit_dice_count}'
@@ -54162,6 +54163,7 @@ tools:
             charisma_score: '{charisma_score}'
             flying_speed: '{flying_speed}'
             bonus_actions: '{bonus_actions}'
+            languages: '{languages}'
             skill_proficiencies: '{skill_proficiencies}'
             saving_throw_proficiencies: '{saving_throw_proficiencies}'
             native_hit_dice_count: '{native_hit_dice_count}'
@@ -54215,6 +54217,7 @@ tools:
     - param_srd_creature_charisma_score
     - param_srd_creature_flying_speed
     - param_srd_creature_bonus_actions
+    - param_srd_creature_languages
     - param_srd_creature_skill_proficiencies
     - param_srd_creature_saving_throw_proficiencies
     - param_srd_creature_native_hit_dice_count
@@ -54338,6 +54341,10 @@ tools:
         field: creature_id.available_bonus_actions
         value: bonus_actions
       condition: bonus_actions != null
+    - set:
+        field: creature_id.languages
+        value: languages
+      condition: languages != null
     - call: record_srd_creature_skill_checks
       params:
         target_state: '{creature_id}'
@@ -54548,6 +54555,7 @@ tools:
     - param_srd_creature_charisma_score
     - param_srd_creature_flying_speed
     - param_srd_creature_bonus_actions
+    - param_srd_creature_languages
     - param_srd_creature_skill_proficiencies
     - param_srd_creature_saving_throw_proficiencies
     - param_srd_creature_native_hit_dice_count
@@ -126681,10 +126689,18 @@ tools:
     - set:
         field: _utterance_language
         value: language
+    - for_each:
+        collection: _language_speaker_native
+        as: _spoken_language
+        do:
+        - set:
+            field: _utterance_language
+            value: _spoken_language
+          condition: _utterance_language == '' and _spoken_language in _language_listener_native
     - set:
         field: _utterance_language
         value: _language_speaker_native[0]
-      condition: language == '' and len(_language_speaker_native) == 1
+      condition: _utterance_language == '' and len(_language_speaker_native) > 0
     - for_each:
         collection: _language_listener_native
         as: _native_language
@@ -128910,6 +128926,12 @@ tools:
         target_state: '{_target_state_id}'
         actor: '{_target_state_id}'
       condition: target_state.creature_kind == 'character'
+    - set:
+        field: target_state.languages
+        value:
+        - '''common'''
+      condition: target_state.languages == null and target_state.creature_type == 'humanoid' and target_state.form_statistics_replaced
+        != true
     metadata:
       category: internal
       visible_to_player: false
@@ -379905,6 +379927,17 @@ parameter_declarations:
     minimum: 0
     maximum: 1000
     description: Copy actual native Flying Speed from the source; zero if none.
+  param_srd_creature_languages:
+    name: languages
+    type: array
+    required: false
+    items:
+      type: string
+      minLength: 1
+    unique_items: true
+    max_items: 12
+    description: Languages its stat block lists, in lower case, such as common, goblin or draconic; an empty list
+      if it has none. A Humanoid whose languages are left out knows Common.
   param_srd_creature_bonus_actions:
     name: bonus_actions
     type: array

@@ -8680,3 +8680,199 @@ fn thunderwave_stops_at_a_wall() {
     let wall = yard_wall("east", [18.0, -20.0, 0.0], [19.0, 20.0, 10.0]);
     thunderwave_against_the_wolf("thunderwave-wall", vec![wall], 2, 15.0, Some("Pushed 5 feet away"));
 }
+
+/// A sheet may write the species by its id; the traits are the same.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_species_written_as_its_id_has_its_traits() {
+    species_rolls("elf", saves("wisdom", "charmed"), &[3, 17], json!([3, 17]));
+}
+
+/// A species the rules have no traits for gives none, and nothing fails.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_species_the_rules_do_not_know_gives_no_traits() {
+    species_rolls("Clockwork Heron", saves("wisdom", "charmed"), &[3], json!([3]));
+    species_rolls("Clockwork Heron", skill_check("bram", "strength", "athletics"), &[1], json!([1]));
+}
+
+/// A creature with no species gets no trait, and nothing fails.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_without_a_species_has_no_traits() {
+    let mut save = saves("wisdom", "charmed");
+    save["arguments"]["actor"] = json!("wolf-1");
+    save["arguments"]["actor_state"] = json!("wolf-1");
+    let (character, state) = starter("fighter", "bram");
+    let result = play(json!({
+        "id": "no-species", "description": "A wolf saves against being charmed.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": rolled(20, &[3]),
+        "steps": [step("I hum at the wolf.", vec![wolf(), save], json!([
+            committed(1),
+            {"subject": "tool_results", "path": [1, "result", "result", "result_card", "details", 0],
+             "equals": {"label": "D20 results", "value": [3], "emphasis": false}}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The traits belong to whoever has the species: an elf the GM plays has them too.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_elf_the_gm_plays_has_the_traits() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (mut fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    fighter["data"]["species"] = json!("Elf");
+    let result = play(json!({
+        "id": "gm-elf", "description": "An elf the GM plays saves against being charmed.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+        "participants": [bard, fighter], "rolls": rolled(20, &[3, 17]),
+        "steps": [step("Bram, don't look at the singer!", vec![saves("wisdom", "charmed")], json!([
+            committed(0),
+            {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details", 0],
+             "equals": {"label": "D20 results", "value": [3, 17], "emphasis": false}}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Luck on an attack roll: the halfling's 1 is rolled again, and the 15 hits.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_halfling_rolls_an_attacks_1_again() {
+    let (mut bard, bard_state) = rift_member(0, "neri", None);
+    bard["data"]["species"] = json!("Halfling");
+    let mut rolls = rolled(20, &[15, 5, 1, 15]);
+    rolls.extend(rolled(4, &[3]));
+    let result = play(json!({
+        "id": "halfling-attack", "description": "A halfling's attack roll shows a 1.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": rolls,
+        "steps": [step("I go for the wolf with my dagger.", vec![
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            tool("resolve_combat_attack", json!({
+                "actor": "neri", "target": "wolf-1", "attack_sequence": "primary", "use_graze_on_miss": false,
+                "attack_mode": "melee", "attack_ability": "dexterity", "mounted": false,
+                "circumstantial_modifier": 0, "advantage": false, "disadvantage": false,
+                "target_is_charmer": false, "fear_source_in_sight": false})),
+            ends_the_fight(),
+        ], json!([{"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 0],
+                   "equals": {"label": "Outcome", "value": "Hit", "emphasis": true}}]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A character holding Heroic Inspiration is asked after a failed roll; `option` is the answer, and
+/// `faces` are the d20s rolled. The holder still has it afterwards when `kept`.
+fn heroic_inspiration_answered(option: &str, faces: &[i64], kept: bool) {
+    let (character, mut state) = starter("fighter", "bram");
+    state["heroic_inspiration"] = json!(true);
+    let result = play(json!({
+        "id": format!("heroic-inspiration-{option}"), "description": "A failed check with Heroic Inspiration.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": rolled(20, faces),
+        "steps": [
+            {"kind": "gm_turn", "message": "I force the gate.",
+             "replies": [skill_check("bram", "strength", "athletics")],
+             "expect": [{"subject": "receipt", "path": ["choice", "choice_id"],
+                         "equals": "srd-heroic-inspiration"}]},
+            {"kind": "resolve_choice", "option": option, "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "receipt", "path": ["result_card", "details", 0],
+                 "equals": {"label": "D20 results", "value": [faces[faces.len() - 1]], "emphasis": false}},
+                {"subject": "state", "path": [ENTITIES, "bram", "heroic_inspiration"], "equals": kept}
+            ]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Heroic Inspiration rolls the d20 again and is spent.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn heroic_inspiration_rolls_a_failed_d20_again() {
+    heroic_inspiration_answered("use", &[2, 17], false);
+}
+
+/// A character may keep the failed roll, and keeps Heroic Inspiration too.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn heroic_inspiration_can_be_kept() {
+    heroic_inspiration_answered("keep", &[2], true);
+}
+
+/// The bard asks `listener` to go home with Suggestion, which only works on someone who understands
+/// her. Its save, when it makes one, shows a 3; `conditions` are the ones it ends with.
+fn suggests_to(id: &str, listener: Option<J>, rolls: &[i64], conditions: J) {
+    let (mut bard, mut bard_state) = rift_member(0, "neri", None);
+    bard["data"]["level"] = json!(3);
+    bard["data"]["classes"][0]["level"] = json!(3);
+    for spells in [&mut bard["data"]["spellcasting_grants"][0]["spells"], &mut bard_state["prepared_spells"]]
+    {
+        spells.as_array_mut().unwrap().push(json!("suggestion"));
+    }
+    bard_state["resources"]["spell_slot_2"] = json!(2);
+    bard_state["resource_maxima"]["spell_slot_2"] = json!(2);
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    let target = if listener.is_some() { "guard-1" } else { "bram" };
+    let mut replies = Vec::new();
+    if let Some(languages) = listener {
+        let mut guard = wolf();
+        for (field, value) in
+            [("creature_id", json!(target)), ("name", json!("Guard")), ("creature_type", json!("humanoid"))]
+        {
+            guard["arguments"][field] = value;
+        }
+        if !languages.is_null() {
+            guard["arguments"]["languages"] = languages;
+        }
+        replies.push(guard);
+    }
+    let cast = replies.len();
+    replies.push(tool(
+        "cast_spell_outside_combat",
+        json!({"spell": "suggestion", "caster": "neri", "caster_state": "neri", "target": target,
+               "targets": [target], "slot_resource": "spell_slot_2", "verbal_component_available": true,
+               "material_component_available": true, "material_item_ids": ["lute"],
+               "targets_max_distance": 10, "caster_can_see_all_targets": true,
+               "all_targets_have_clear_path": true, "activity_words": ["go", "home", "and", "rest"],
+               "activity_achievable": true, "activity_harmful": false}),
+    ));
+    let result = play(json!({
+        "id": id, "description": "The bard's Suggestion.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+        "participants": [bard, fighter], "rolls": rolled(20, rolls),
+        "steps": [step("\"Go home and rest.\"", replies, json!([
+            committed(cast),
+            {"subject": "state", "path": [ENTITIES, target, "conditions"], "equals": conditions}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Humanoid whose languages the GM left out knows Common, so a Suggestion reaches it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_suggestion_reaches_a_humanoid() {
+    suggests_to("suggestion-humanoid", Some(J::Null), &[3], json!(["charmed"]));
+}
+
+/// Characters know Common too.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_suggestion_reaches_a_character() {
+    suggests_to("suggestion-character", None, &[3], json!(["charmed"]));
+}
+
+/// A creature that shares no language with the caster doesn't understand her, and isn't affected.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_suggestion_needs_a_shared_language() {
+    suggests_to("suggestion-goblin", Some(json!(["goblin"])), &[], json!([]));
+}
