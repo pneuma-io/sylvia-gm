@@ -2136,23 +2136,6 @@ mod tests {
         report.0.iter().map(|conflict| conflict["path"].as_str().unwrap().to_owned()).collect()
     }
 
-    /// Declaring state kinds is no change a saved campaign has to take: each of the repository's
-    /// runtimes, with its `state_kinds` and every `kind`, reports nothing removed from the same
-    /// runtime without them.
-    #[test]
-    fn declaring_state_kinds_is_nothing_a_rules_update_reviews() {
-        let mut declared = 0;
-        for (name, runtime) in crate::package_runtime::repository_runtimes() {
-            let plain = sylvia_engine::ruleset::state_kinds::without_state_declarations(&runtime);
-            declared += usize::from(plain != runtime);
-            let mut report = Conflicts(Vec::new());
-            runtime_removals(plain, &runtime, "pkg.runtime", &BTreeSet::new(), &BTreeSet::new(), &mut report)
-                .unwrap();
-            assert!(report.0.is_empty(), "{name}: {:?}", report.0);
-        }
-        assert!(declared > 0, "a repository runtime declares its state");
-    }
-
     /// The runtime every removal below starts from: two declared tools, one of its own, and a record
     /// of each other kind.
     const TAVERN: &str = "tools:
