@@ -889,8 +889,7 @@ fn tool_input_change(
 /// input becomes required, and a new one is optional. `None` when that fails. Otherwise what
 /// changed is taken out of both schemas and named in `classes`, so the rest can be compared whole,
 /// and the names still required are returned. `closed` says an undeclared input was refused
-/// before: where one was let through, an earlier call may hold anything under a new input's name
-/// (`tests/nested_call_inputs.rs`).
+/// before: where one was let through, an earlier call may hold anything under a new input's name.
 fn ease_inputs(
     before: &mut JsonMap,
     after: &mut JsonMap,
@@ -918,8 +917,9 @@ fn ease_inputs(
     }
     let old = before.get("properties")?.as_object()?;
     let new = after.get_mut("properties")?.as_object_mut()?;
-    // A field dropped inside an input stops the update: an object may refuse a field it doesn't
-    // declare, where a tool ignores such an input (`tests/nested_call_inputs.rs`).
+    // A field dropped inside an input stops the update: the rules pass a saved object on whole, so
+    // the field still reaches the tool, where a dropped input stays behind
+    // (`tests/nested_call_inputs.rs`).
     if !old.keys().all(|name| new.contains_key(name)) {
         return None;
     }
@@ -951,7 +951,8 @@ fn ease_first_type(before: &JsonMap, after: &mut JsonMap, classes: &mut Vec<&'st
 /// The same question for the text an input or a field takes: it may gain choices, take any text
 /// where it took a list, or get its first list (`ease_first_type`). A dropped input is ignored by
 /// the engine; a removed choice is refused by it, so losing one stops the update: the rules may
-/// still pass on a choice a save holds.
+/// still pass on a choice a save holds. Inside an input the engine doesn't check a choice, and the
+/// tool would run with one it no longer knows.
 fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
     let choices = |schema: &JsonMap| match schema.get("enum") {
         None | Some(Json::Null) => Some(None),
@@ -2122,6 +2123,16 @@ mod tests {
             json!({"hold": {"type": "string"}, "deck": {"type": "string"}}),
         );
         let named = json!({"additionalProperties": false, "patternProperties": {"^d": {"type": "integer"}}});
+        let labelled = json!({"cargo": {"hold": "aft", "deck": 3}});
+        let valid = |tool: &ToolDeclaration| {
+            sylvia_domain::schema_admission::validate_parameters(
+                labelled.as_object().unwrap(),
+                &tool.input_schema,
+            )
+            .is_ok()
+        };
+        assert!(valid(&cargo(one.clone(), json!({}))), "an open object takes any field");
+        assert!(!valid(&cargo(two.clone(), json!({}))), "and refuses it once it means something else");
         for open in [json!({}), json!({"additionalProperties": true}), named] {
             assert!(tool_input_change(&cargo(one.clone(), open.clone()), &cargo(two.clone(), open), None)
                 .is_none());

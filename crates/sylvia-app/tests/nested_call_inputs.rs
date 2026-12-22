@@ -1,8 +1,8 @@
 //! What a saved call keeps after an update drops one of its tool's optional inputs. A Ruleset
 //! finishes a saved call by naming a tool and each input it passes, so a leftover saved input goes
 //! nowhere; and an input a call passes that its tool doesn't declare is ignored, not refused. A
-//! field inside an object is different: a saved object may be passed on whole, and is refused for
-//! a field its input no longer takes. The rules update (`campaign_rules_update`) relies on all three.
+//! field inside an object is different: a saved object is passed on whole, with a field its input
+//! no longer takes. The rules update (`campaign_rules_update`) relies on all three.
 
 use serde_json::{json, Value as Json};
 use sylvia_app::package_mechanic::materialize_package_mechanic;
@@ -13,8 +13,7 @@ use sylvia_domain::package_library::ToolDeclaration;
 const NAMESPACE: &str = "test.tidewatch";
 
 /// `finish` completes the saved throw through `call`. The saved throw still holds `keep_line`,
-/// which `throw_rope` doesn't declare, and a sealed cargo whose `seal` is no text and which only
-/// `stow_loose` takes.
+/// which `throw_rope` doesn't declare, and a cargo with a `seal` that `stow` doesn't take.
 fn runtime(call: &str) -> String {
     format!(
         r"
@@ -34,24 +33,16 @@ tools:
       - set: {{field: state.thrown, value: distance}}
   stow:
     parameters:
-      - {{name: cargo, type: object, properties: {{hold: {{type: string}}}}, additionalProperties: false}}
+      - name: cargo
+        type: array
+        items: {{type: object, properties: {{hold: {{type: string}}}}, additionalProperties: false}}
     effects:
-      - set: {{field: state.thrown, value: cargo.hold}}
+      - set: {{field: state.thrown, value: 'cargo[0]'}}
   signal:
     parameters:
-      - {{name: flag, type: string, enum: [red, green]}}
+      - {{name: flag, type: enum, enum_values: [red, green]}}
     effects:
       - set: {{field: state.thrown, value: flag}}
-  stow_loose:
-    parameters:
-      - {{name: cargo, type: object, properties: {{hold: {{type: string}}}}}}
-    effects:
-      - set: {{field: state.thrown, value: cargo.hold}}
-  stow_labelled:
-    parameters:
-      - {{name: cargo, type: object, properties: {{hold: {{type: string}}, seal: {{type: string}}}}}}
-    effects:
-      - set: {{field: state.thrown, value: cargo.hold}}
 "
     )
 }
@@ -82,7 +73,7 @@ fn thrown(call: &str) -> Option<Json> {
     roots.insert(
         format!("{NAMESPACE}.state"),
         json!({"saved_throw": {"tool": "throw_rope", "inputs": {"distance": 7, "keep_line": true},
-                               "cargo": {"hold": "aft"}, "sealed": {"hold": "aft", "seal": true},
+                               "cargo": [{"hold": "aft", "seal": true}],
                                "listed": "green", "unlisted": "blue"}}),
     );
     roots.insert(format!("{NAMESPACE}.entities"), json!({}));
@@ -130,26 +121,14 @@ fn a_saved_call_is_never_passed_on_whole() {
     assert_eq!(thrown(picked), None);
 }
 
-/// A saved object goes on whole, so a field its input dropped is refused where the object takes
-/// only the fields it declares.
+/// A saved object goes on whole, and the engine doesn't look inside it: a field its input dropped
+/// reaches the tool, which may write it anywhere. So a field dropped inside an input isn't left
+/// behind, as a dropped input is, and stops the update.
 #[test]
-fn a_field_dropped_inside_an_input_is_refused() {
-    let stow =
-        |saved: &str| thrown(&format!("      - call: stow\n        params: {{cargo: '{{_saved.{saved}}}'}}"));
-    assert_eq!(stow("cargo"), Some(json!("aft")));
-    assert_eq!(stow("sealed"), None);
-}
-
-/// An object that takes fields it doesn't declare may already hold one under any name, so a saved
-/// one is refused once that name is declared as something else.
-#[test]
-fn an_open_object_may_hold_a_new_fields_name_already() {
-    let call = |tool: &str, saved: &str| {
-        thrown(&format!("      - call: {tool}\n        params: {{cargo: '{{_saved.{saved}}}'}}"))
-    };
-    assert_eq!(call("stow_loose", "sealed"), Some(json!("aft")));
-    assert_eq!(call("stow_labelled", "cargo"), Some(json!("aft")));
-    assert_eq!(call("stow_labelled", "sealed"), None);
+fn a_field_dropped_inside_an_input_still_reaches_the_tool() {
+    let stow = "      - call: stow
+        params: {cargo: '{_saved.cargo}'}";
+    assert_eq!(thrown(stow), Some(json!({"hold": "aft", "seal": true})));
 }
 
 /// What a rules update accepts when it gives any text its first list of choices: a saved text in
