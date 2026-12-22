@@ -125,11 +125,12 @@ impl From<KeptThreadMismatch> for Failure {
 
 impl Failure {
     /// Whether a fresh runtime that failed this way, before the caller saw anything, is started
-    /// again under the retry policy: a lost connection or a timeout. Not a runtime that could not
-    /// be found or started, a JSON-RPC protocol refusal (this runtime cannot serve the call), a
-    /// sign-in, model or rules refusal, or the subscription's usage limit, which lasts hours.
+    /// again under the retry policy: a lost connection, a timeout or a busy service. Not a runtime
+    /// that could not be found or started, a JSON-RPC protocol refusal (this runtime cannot serve
+    /// the call), a sign-in, model or rules refusal, or the subscription's usage limit, which
+    /// lasts hours.
     fn retryable(&self) -> bool {
-        (self.error.is(ErrorKind::Connection) || self.error.is(ErrorKind::Timeout))
+        (self.error.busy || self.error.is(ErrorKind::Connection) || self.error.is(ErrorKind::Timeout))
             && !self.error.local_runtime
             && !self.fault.as_deref().is_some_and(RuntimeFault::is_protocol_refusal)
     }
@@ -947,10 +948,25 @@ impl ChatGPTProvider {
                     retried += 1;
                 }
                 Err(failure) => {
-                    // Retry once, on a fresh thread, only before the caller saw anything.
-                    if yielded || !continuation_failed(&failure.error) {
+                    // Retry once, on a fresh thread, only before the caller saw anything. A busy
+                    // service is waited for first, under the retry policy.
+                    let delay = match &failure.error {
+                        _ if yielded => None,
+                        error if error.busy => retries.wait_after(error),
+                        error => continuation_failed(error).then_some(0.0),
+                    };
+                    let Some(delay) = delay else {
                         outcome = Err(failure.error);
                         break;
+                    };
+                    if failure.error.busy {
+                        if !self.wait_to_retry(delay, closes).await {
+                            retries.recovered();
+                            request.status = Some("cancelled");
+                            outcome = Err(cancelled());
+                            break;
+                        }
+                        retried += 1;
                     }
                     kept = None;
                     reuse.insert("continued".into(), Json::Bool(false));
@@ -1388,7 +1404,8 @@ impl ChatGPTProvider {
                             Some("serverOverloaded") => ProviderError::new(
                                 ErrorKind::ModelCapacity,
                                 "The selected model is at capacity. Saved work is kept. Try again later or choose another model for this chat.",
-                            ),
+                            )
+                            .at_busy_service(None),
                             Some("usageLimitExceeded") => ProviderError::rate_limit(
                                 "ChatGPT subscription allowance is unavailable. Try after it resets.",
                                 None,

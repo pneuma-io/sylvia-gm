@@ -44275,11 +44275,6 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
-          "ate_and_drank": {
-            "description": "True when each resting creature has had its full day's food and drink. Until then a Long Rest removes no Exhaustion from a creature that gained it for lack of food or drink; nobody else needs this.",
-            "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
-          },
           "known_spell_effect": {
             "type": "boolean",
             "x-sylvia-gm-role": "ruling"
@@ -58183,11 +58178,6 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
-          "ate_and_drank": {
-            "description": "True when each resting creature has had its full day's food and drink. Until then a Long Rest removes no Exhaustion from a creature that gained it for lack of food or drink; nobody else needs this.",
-            "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
-          },
           "kind": {
             "enum": [
               "short",
