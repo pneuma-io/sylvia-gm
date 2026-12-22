@@ -43471,7 +43471,6 @@ state_kinds:
       form_equipment_mode: {}
       form_has_recharge: {type: boolean}
       form_hover: {type: boolean}
-      form_id: {}
       form_melded_worn_armor: {}
       form_melded_worn_shield: {}
       form_natural_armor_class: {}
@@ -179195,10 +179194,6 @@ tools:
           == _info_scene_entity.metadata.basic_limb_arrangement
         error: A disguise requires the saved body's same basic arrangement of limbs.
     - require:
-        condition: _info_scene_entity.metadata.anatomy_form_id == subject_state.form_id
-        error: Qualify anatomy against this actual transformed form.
-      condition: subject_state.form_id != null and subject_state.form_id != ''
-    - require:
         condition: spec.height_offset_inches >= -12 and spec.height_offset_inches <= 12
         error: A disguise can change apparent height by at most one foot.
     - require:
@@ -277490,11 +277485,6 @@ tools:
               value: _contingent_spec.subject == _target_state_id and _contingent_spec.willing == true
                 and _contingent_spec.description != '' and _contingent_self_scene.metadata.basic_limb_arrangement
                 != null and _contingent_spec.limb_arrangement == _contingent_self_scene.metadata.basic_limb_arrangement
-          - set:
-              field: _contingent_appearance_valid
-              value: false
-            condition: target_state.form_id != null and target_state.form_id != '' and _contingent_self_scene.metadata.anatomy_form_id
-              != target_state.form_id
           - set:
               field: _contingent_appearance_valid
               value: false
