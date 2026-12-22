@@ -278861,6 +278861,8 @@ tools:
         hand_capacity: '{hand_capacity}'
         holdings: '{holdings}'
       export_context:
+        _scene_hand_capacity: _scene_hand_capacity
+        _scene_hands_used: _scene_hands_used
         _scene_free_hand_count: _scene_free_hand_count
         _scene_hand_record: _scene_hand_record
     metadata:
