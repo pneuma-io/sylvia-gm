@@ -568,35 +568,50 @@ fn a_package_without_the_section_is_a_named_skip_and_a_broken_one_is_refused() {
     assert!(matches!(Rules::load(NAMESPACE, branching.as_bytes(), None), Err(Unavailable::Invalid(_))));
 }
 
-/// The practice Ruleset with a declared, closed character state: `rank`, `marks`, `talents`,
-/// `burdens`, `oaths`, `luck`, `boon` and the derived `max_vigor`.
-fn declared_rules(runtime: &str) -> Rules {
-    let state = json!({
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["rank", "marks"],
-        "properties": {
-            "rank": {"type": "integer", "minimum": 1},
-            "marks": {"type": "integer", "minimum": 0},
-            "talents": {"type": "object"},
-            "burdens": {"type": "array", "items": {"type": "string"}},
-            "oaths": {"type": "array", "items": {"type": "string"}},
-            "luck": {"type": "integer"},
-            "boon": {"type": "string"},
-            "max_vigor": {"type": "integer"},
-        },
-    });
+/// The practice Ruleset's wanderer, its state declared as the kind `traveller`.
+const KINDS: &str = "state_kinds:
+  traveller:
+    type: object
+    required: [rank, marks]
+    properties:
+      rank: {type: integer}
+      marks: {type: integer}
+      talents: {type: object, additionalProperties: {type: integer}}
+      burdens: {type: array, items: {type: string}}
+      oaths: {type: array, items: {type: string}}
+      luck: {type: integer}
+      boon: {type: string}
+      max_vigor: {type: integer}
+";
+
+/// `runtime` as a package whose participant names `kind` for its entity.
+fn rules_naming(runtime: &str, kind: Option<&str>) -> Rules {
     let declaration = ParticipantArtifactDeclaration {
         kind: "wanderer".into(),
         schema_id: "practice.wanderer".into(),
         schema_sha256: String::new(),
         schema: json!({"type": "object"}).as_object().cloned().unwrap(),
-        entity_state_schema: state.as_object().cloned(),
+        // What creation and the player see. Nothing a level writes is held against it.
+        entity_state_schema: json!({"type": "object", "properties": {}, "additionalProperties": false})
+            .as_object()
+            .cloned(),
         initial_state_calculations: Vec::new(),
         initial_state_validation: None,
-        entity_kind: None,
+        entity_kind: kind.map(str::to_owned),
     };
     Rules::load(NAMESPACE, runtime.as_bytes(), Some(&declaration)).unwrap()
+}
+
+fn declared_rules(runtime: &str) -> Rules {
+    rules_naming(&format!("{runtime}{KINDS}"), Some("traveller"))
+}
+
+/// The practice Ruleset whose level does one `step` more.
+fn with_step(step: &str) -> String {
+    RUNTIME.replace(
+        "    - publish: {fields: {rank: _next}}",
+        &format!("    - {step}\n    - publish: {{fields: {{rank: _next}}}}"),
+    )
 }
 
 #[test]
@@ -606,8 +621,8 @@ fn a_character_who_has_played_levels_up_whatever_other_tools_wrote() {
         .apply(Stage::Creation, &rules.blank_character(), &creation_picks(), &campaign(), "seed")
         .unwrap()
         .character;
-    // Play wrote a field the state schema doesn't declare, and a declared one the way the schema
-    // doesn't allow. Neither is this level's to answer for.
+    // Play wrote a field the kind doesn't declare, and a declared one the way the kind doesn't
+    // allow. Neither is this level's to answer for.
     character.state["position"] = json!({"x": 3, "y": 4});
     character.state["talents"] = json!("spent");
     let applied =
@@ -618,30 +633,56 @@ fn a_character_who_has_played_levels_up_whatever_other_tools_wrote() {
 }
 
 #[test]
-fn what_a_level_writes_is_held_to_the_state_schema() {
-    let character = created();
-    // An apply tool that writes a field the schema doesn't declare.
-    let undeclared = RUNTIME.replace(
-        "    - publish: {fields: {rank: _next}}",
-        "    - set: {field: character_state.scratch, value: '1'}\n    - publish: {fields: {rank: _next}}",
+fn what_a_level_writes_is_held_to_the_kind_the_participant_names() {
+    let refused = |step: &str| {
+        let refusal = declared_rules(&with_step(step))
+            .apply(Stage::Advancement, &created(), &json!({"oath": "ward"}), &campaign(), "seed")
+            .unwrap_err();
+        assert_eq!(codes(&refusal.findings), ["ruleset_result_schema"]);
+        refusal.findings[0].reason.clone()
+    };
+    let undeclared = refused("set: {field: character_state.scratch, value: '1'}");
+    assert!(undeclared.contains("doesn't declare 'scratch'"), "{undeclared}");
+    let mistyped = refused("set: {field: character_state.luck, value: '''lucky'''}");
+    assert!(mistyped.contains("'luck' is string, declared as integer"), "{mistyped}");
+    // Inside a field as well as at its top.
+    let inside = refused("set: {field: character_state.talents.lore, value: '''much'''}");
+    assert!(inside.contains("'talents.lore' is string"), "{inside}");
+    // Values are held as they are: a field that may be empty needs `null` among its types.
+    let empty = refused("set: {field: character_state.boon, value: 'null'}");
+    assert!(empty.contains("'boon' is null, declared as string"), "{empty}");
+}
+
+/// Without a declared kind for the participant there is nothing to hold a write against, and no
+/// other schema stands in.
+#[test]
+fn a_ruleset_that_declares_no_kind_for_its_participant_levels_unchecked() {
+    let runtime = with_step("set: {field: character_state.scratch, value: '1'}");
+    let with_kinds = format!("{runtime}{KINDS}");
+    for rules in [
+        rules_naming(&runtime, None),
+        rules_naming(&runtime, Some("traveller")),
+        rules_naming(&with_kinds, None),
+        rules_naming(&with_kinds, Some("stranger")),
+    ] {
+        let applied = rules
+            .apply(Stage::Advancement, &created(), &json!({"oath": "ward"}), &campaign(), "seed")
+            .unwrap();
+        assert_eq!(applied.character.state["scratch"], json!(1));
+    }
+}
+
+#[test]
+fn a_level_writes_the_fields_that_differ_and_may_not_remove_a_required_one() {
+    let before = json!({"rank": 1, "marks": 3, "boon": "salve", "luck": 2});
+    let after = json!({"rank": 2, "luck": 2, "oaths": []});
+    assert_eq!(
+        written_fields(&before, &after).into_iter().collect::<Vec<_>>(),
+        ["boon", "marks", "oaths", "rank"]
     );
-    let rules = declared_rules(&undeclared);
-    let refusal = rules
-        .apply(Stage::Advancement, &character, &json!({"oath": "ward"}), &campaign(), "seed")
-        .unwrap_err();
-    assert_eq!(codes(&refusal.findings), ["ruleset_result_schema"]);
-    assert!(refusal.findings[0].reason.contains("'scratch'"), "{:?}", refusal.findings);
-    // One that writes a declared field the wrong way.
-    let mistyped = RUNTIME.replace(
-        "    - set: {field: character_state.luck, value: _luck.total}",
-        "    - set: {field: character_state.luck, value: '''lucky'''}",
-    );
-    let rules = declared_rules(&mistyped);
-    let refusal = rules
-        .apply(Stage::Advancement, &character, &json!({"oath": "ward"}), &campaign(), "seed")
-        .unwrap_err();
-    assert_eq!(codes(&refusal.findings), ["ruleset_result_schema"]);
-    assert!(refusal.findings[0].reason.contains("luck"), "{:?}", refusal.findings);
+    let character = |state: &Json| Character { state: state.clone(), ..Character::blank("wanderer", "") };
+    let refusal = declared_rules(RUNTIME).check_result(&character(&before), &character(&after)).unwrap_err();
+    assert!(refusal.findings[0].reason.ends_with(": 'marks' is required and was removed"), "{refusal:?}");
 }
 
 /// The practice Ruleset where rank 2 also asks for gifts: one choice per row of the rank's
