@@ -8,6 +8,8 @@ The state declarations (`state_kinds` in `rulesets/srd-lite/runtime/ruleset.yaml
 
 The groups are the "Read, never written" lists of `cargo xtask ruleset draft-state`. A field written whole, from a variable or as an object, counts as writing every field inside it, even where another tool sets it to null. A write to an element the tool picks as it runs counts for any named one. So a field inside a group some tool writes whole is not listed, though the draft doesn't see which fields that write holds.
 
+Three steps work out a field's name as they run: True Polymorph's restore (`target_state.{_tp_restore_field}`), Time Stop's budget (`{_srd_budget_field}`, of the fight record and of the caster) and `remove_srd_condition` (`timed_condition_unowned_{condition}`). None is a field of its own, so the declarations name none, and none counts here as writing any one field.
+
 "Findings" is how many `state_field_never_written` findings the ruleset check gives the group. The check goes by the declarations, so it says nothing about the fields inside a group declared open (`{}`). Where the only writes to such a group set it to null, or write one field inside it, the group itself counts as written and gives none.
 
 | Kind | Group | Fields | Spell | In catalogue | Verdict | Findings | Notes |

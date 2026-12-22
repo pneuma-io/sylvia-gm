@@ -39347,50 +39347,49 @@ state_kinds:
   combat:
     type: object
     properties:
-      '*': {}
-      action_available: {type: [boolean, null]}
-      action_surge_available: {type: [boolean, null]}
-      action_surge_used: {type: [boolean, null]}
-      action_taken: {type: [boolean, string, null]}
-      action_used_this_turn: {type: [boolean, null]}
+      action_available: {type: [boolean, 'null']}
+      action_surge_available: {type: [boolean, 'null']}
+      action_surge_used: {type: [boolean, 'null']}
+      action_taken: {type: [boolean, string, 'null']}
+      action_used_this_turn: {type: [boolean, 'null']}
       active_actor: {}
-      active_actor_at_zero_hp: {type: [boolean, null]}
-      active_actor_available_bonus_actions: {type: [array, null]}
-      active_actor_can_act: {type: [boolean, null]}
-      active_actor_form_restricted: {type: [boolean, null]}
-      active_actor_form_wind_only_actions: {type: [boolean, null]}
+      active_actor_at_zero_hp: {type: [boolean, 'null']}
+      active_actor_available_bonus_actions: {type: [array, 'null']}
+      active_actor_can_act: {type: [boolean, 'null']}
+      active_actor_form_restricted: {type: [boolean, 'null']}
+      active_actor_form_wind_only_actions: {type: [boolean, 'null']}
       active_actor_kind: {}
-      active_actor_prepared_spells: {type: [array, null]}
-      active_actor_spell_slow: {type: [boolean, null]}
-      active_actor_stable: {type: [boolean, null]}
-      attack_available: {type: [boolean, null]}
-      attacks_remaining: {type: [integer, null]}
-      bonus_action_used_this_turn: {type: [boolean, null]}
-      dashes_taken: {type: [integer, null]}
+      active_actor_prepared_spells: {type: [array, 'null']}
+      active_actor_spell_slow: {type: [boolean, 'null']}
+      active_actor_stable: {type: [boolean, 'null']}
+      attack_available: {type: [boolean, 'null']}
+      attacks_remaining: {type: [integer, 'null']}
+      bonus_action_used_this_turn: {type: [boolean, 'null']}
+      dashes_taken: {type: [integer, 'null']}
       disengaged_actor: {}
       encounter_active: {type: boolean}
       first_surprised: {}
       group_order: {type: boolean}
-      haste_action_available: {type: [boolean, null]}
-      haste_action_granted: {type: [boolean, null]}
-      haste_action_selected: {type: [boolean, null]}
+      haste_action_available: {type: [boolean, 'null']}
+      haste_action_granted: {type: [boolean, 'null']}
+      haste_action_selected: {type: [boolean, 'null']}
       initiative_first_actor: {}
       initiative_first_total: {}
       initiative_second_actor: {}
       initiative_second_total: {}
       insect_multiattack_active: {}
-      last_action_source: {type: [string, null]}
+      last_action_source: {type: [string, 'null']}
       last_end_reason: {}
       lasting_epoch_round: {}
       lasting_epoch_tick: {}
-      light_attack_followup_available: {type: [boolean, null]}
-      monk_bonus_strike_available: {type: [boolean, null]}
-      monk_focus_action_available: {type: [boolean, null]}
-      movement_mode: {type: [string, null]}
-      movement_remaining: {type: [integer, null]}
-      movement_spent: {type: [integer, null]}
+      light_attack_followup_available: {type: [boolean, 'null']}
+      monk_bonus_strike_available: {type: [boolean, 'null']}
+      monk_focus_action_available: {type: [boolean, 'null']}
+      movement_mode: {type: [string, 'null']}
+      movement_remaining: {type: [integer, 'null']}
+      movement_spent: {type: [integer, 'null']}
       multiattack_remaining:
-        type: [array, null]
+        type: [array, 'null']
         items:
           type: object
           properties:
@@ -39398,7 +39397,7 @@ state_kinds:
             count: {}
       native_mummy_multiattack_active: {}
       native_mummy_multiattack_actor: {}
-      normal_action_spent: {type: [boolean, null]}
+      normal_action_spent: {type: [boolean, 'null']}
       opportunity_attack_pending: {type: boolean}
       order_first: {}
       order_second: {}
@@ -39406,7 +39405,7 @@ state_kinds:
       otherworldly_steed_phase_steed: {}
       pending_action: {}
       pending_reaction:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           actor_can_see_target: {}
           attack_distance: {}
@@ -39426,12 +39425,12 @@ state_kinds:
           target_is_leaving_reach: {type: boolean}
           unarmed: {type: boolean}
           weapon: {}
-      phase: {type: [string, null]}
+      phase: {type: [string, 'null']}
       second_surprised: {}
       simulacrum_turn_source_id: {}
       step_wind_companion: {}
       transformation_magic_allowed: {type: boolean}
-      turn_active: {type: [boolean, null]}
+      turn_active: {type: [boolean, 'null']}
       turn_sequence: {type: integer}
       wight_life_drain_used: {type: boolean}
       wight_multiattack_active: {}
@@ -39448,7 +39447,7 @@ state_kinds:
       affinity_casts:
         type: object
         additionalProperties:
-          type: [object, null]
+          type: [object, 'null']
           properties:
             anchor_id: {}
             creator_id: {}
@@ -39568,7 +39567,7 @@ state_kinds:
         items: {}
       contingency_sources: {}
       control_water_pending_motion:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           caster: {}
           consumed: {type: boolean}
@@ -39604,7 +39603,7 @@ state_kinds:
             source_page: {type: integer}
             source_rise_id: {}
             source_sha256: {}
-            spell: {type: [string, null]}
+            spell: {type: [string, 'null']}
             spell_level: {type: integer}
       created_ghast_ids:
         type: array
@@ -39658,7 +39657,7 @@ state_kinds:
       exploration_steed_healing_proximity:
         type: object
         additionalProperties:
-          type: [object, null]
+          type: [object, 'null']
           properties:
             caster: {}
             distance: {}
@@ -39677,7 +39676,7 @@ state_kinds:
             disappearance: {}
             fall_relations: {}
             loss_facts:
-              type: [object, null]
+              type: [object, 'null']
               properties:
                 cargo_placement: {}
                 feather_relations: {}
@@ -39806,7 +39805,7 @@ state_kinds:
             plane: {}
             source_id: {}
       gust_pending_push:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           body_id: {}
           caster: {}
@@ -40067,7 +40066,7 @@ state_kinds:
       magic_jar_container_ids: {}
       magic_jar_subject_refs: {}
       mansion_return_receipt:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           body_id: {}
           consumed: {type: boolean}
@@ -40179,7 +40178,7 @@ state_kinds:
             steed: {}
             trigger_actor: {}
       otherworldly_steed_movement_receipt:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           body_id: {}
           carrier_id: {}
@@ -41321,7 +41320,7 @@ state_kinds:
             turn_actor: {}
             unarmed_suffix_rows: {}
       pending_srd_movement:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           actor: {}
           candidates: {}
@@ -41651,7 +41650,7 @@ state_kinds:
             whirlpool_pull_batch_active: {type: boolean}
             whirlpool_pull_settled_sequence: {}
       phantom_steed_movement_receipt:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           body_id: {}
           consumed: {type: boolean}
@@ -41733,7 +41732,7 @@ state_kinds:
         type: array
         items: {}
       reaction_retreat:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           caster: {}
           owner: {}
@@ -41825,7 +41824,7 @@ state_kinds:
             source_id: {}
             subject: {}
       rope_trick_return_receipt:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           body_id: {}
           cast_id: {}
@@ -42273,7 +42272,7 @@ state_kinds:
           deals_damage: {type: boolean}
           description: {}
           geometry:
-            type: [object, null]
+            type: [object, 'null']
             properties:
               kind: {type: string}
               origin: {}
@@ -42466,7 +42465,7 @@ state_kinds:
             ongoing_duration: {type: boolean}
             order_complete: {type: boolean}
             order_direction: {}
-            order_kind: {type: [string, null]}
+            order_kind: {type: [string, 'null']}
             order_next_turn: {}
             order_pending: {type: boolean}
             order_target_state_id: {}
@@ -42629,7 +42628,7 @@ state_kinds:
             target: {}
       tsunami_exits: {}
       tsunami_pending_motion:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           body_id: {}
           caster: {}
@@ -42828,7 +42827,7 @@ state_kinds:
             weapon_bonus: {}
             weapon_copy_serial: {}
       wall_ice_pending_push:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           caster: {}
           consumed: {type: boolean}
@@ -42845,7 +42844,7 @@ state_kinds:
           spell: {type: string}
           target_state_id: {}
       whirlpool_pending_motion:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           batch: {}
           body_id: {}
@@ -42868,7 +42867,6 @@ state_kinds:
   creature:
     type: object
     properties:
-      '*': {type: [boolean, null]}
       abilities:
         type: object
         properties:
@@ -42879,7 +42877,7 @@ state_kinds:
           strength: {}
           wisdom: {}
       ability_scores:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           charisma: {}
           constitution: {}
@@ -42914,7 +42912,7 @@ state_kinds:
           caster: {}
           chronology_end: {}
           chronology_motion:
-            type: [object, null]
+            type: [object, 'null']
             properties:
               destination: {}
               instance: {}
@@ -42953,10 +42951,10 @@ state_kinds:
       arcane_hand_prior_grappler: {}
       arcane_hand_unowned_grappled: {type: boolean}
       armor_class: {}
-      armor_speed_penalty: {type: [integer, null]}
-      armor_stealth_disadvantage: {type: [boolean, null]}
-      armor_untrained: {type: [boolean, null]}
-      astral_projection_role: {type: [string, null]}
+      armor_speed_penalty: {type: [integer, 'null']}
+      armor_stealth_disadvantage: {type: [boolean, 'null']}
+      armor_untrained: {type: [boolean, 'null']}
+      astral_projection_role: {type: [string, 'null']}
       astral_projection_source_id: {}
       attack_rider_owned_ids:
         type: array
@@ -42989,28 +42987,28 @@ state_kinds:
           started_tick: {}
       bard_level: {}
       bardic_inspiration_die:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           expires_tick: {}
           sides: {}
           source: {}
       barrier_source_id: {}
-      base_passive_perception: {type: [integer, null]}
-      base_speed: {type: [integer, null]}
+      base_passive_perception: {type: [integer, 'null']}
+      base_speed: {type: [integer, 'null']}
       befuddled: {type: boolean}
       befuddlement_source_ids: {}
       binding_completed_target: {}
       binding_completed_tick: {}
       binding_managed: {type: boolean}
       binding_waiting_at_origin: {type: boolean}
-      blindsight_feet: {type: [integer, null]}
+      blindsight_feet: {type: [integer, 'null']}
       bloodied: {type: boolean}
       body_age_choice: {}
       body_animated_actor_id: {}
       body_available: {type: boolean}
       body_disintegrated: {type: boolean}
       body_frozen_statue:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           body_source_id: {}
           death_tick: {}
@@ -43032,14 +43030,14 @@ state_kinds:
       bonus_action_available: {type: boolean}
       breathes_air: {type: boolean}
       breathes_water: {type: boolean}
-      can_hover: {type: [boolean, null]}
+      can_hover: {type: [boolean, 'null']}
       carried_by: {}
       challenge_rating_eighths: {}
       circle_study:
         type: object
         properties:
           interrupted: {type: boolean}
-      climb_speed: {type: [integer, null]}
+      climb_speed: {type: [integer, 'null']}
       clone_body_vessels: {type: array}
       clone_serial: {}
       clone_transfer_pending: {type: boolean}
@@ -43049,7 +43047,7 @@ state_kinds:
       concentration_charisma_target_state_ids: {}
       concentration_d20_modifier_source_ids: {}
       concentration_dexterity_target_state_ids: {}
-      concentration_effect_family: {type: [string, null]}
+      concentration_effect_family: {type: [string, 'null']}
       concentration_expires_tick: {}
       concentration_head_by_spell:
         type: object
@@ -43065,19 +43063,19 @@ state_kinds:
       concentration_selected_skill: {}
       concentration_sequence: {}
       concentration_spell_force_id: {}
-      concentration_spell_id: {type: [string, null]}
+      concentration_spell_id: {type: [string, 'null']}
       concentration_spell_level: {}
       concentration_started_round: {}
       concentration_started_tick: {}
       concentration_strength_target_state_ids: {}
       concentration_target_state_id: {}
       concentration_target_state_ids:
-        type: [array, null]
+        type: [array, 'null']
         items: {}
       concentration_wisdom_target_state_ids: {}
-      condition_immunities: {type: [array, null]}
+      condition_immunities: {type: [array, 'null']}
       conjured_presence_source_id: {}
-      constitution_modifier: {type: [integer, null]}
+      constitution_modifier: {type: [integer, 'null']}
       constitution_score: {}
       contagion_disadvantage_abilities: {}
       contingency_prepared: {}
@@ -43282,15 +43280,15 @@ state_kinds:
               normal_range: {type: integer}
       created_source_block_sha256: {type: string}
       created_source_page: {}
-      created_spell_id: {type: [string, null]}
+      created_spell_id: {type: [string, 'null']}
       created_spell_level: {}
       created_steed_bonus_available: {type: boolean}
       created_steed_id: {}
       created_steed_rider_id: {}
       created_understood_languages: {type: array}
-      creature_kind: {type: [string, null]}
+      creature_kind: {type: [string, 'null']}
       creature_kind_tags: {}
-      creature_type: {type: [string, null]}
+      creature_type: {type: [string, 'null']}
       current_body_physical_profile: {}
       current_body_source_id: {}
       cursed_items:
@@ -43300,13 +43298,13 @@ state_kinds:
           properties:
             intrinsic_curse: {}
             item: {}
-      damage_immunities: {type: [array, null]}
+      damage_immunities: {type: [array, 'null']}
       damage_reduction_used_tick: {}
       damage_resistances:
-        type: [array, null]
+        type: [array, 'null']
         items: {}
-      damage_vulnerabilities: {type: [array, null]}
-      darkvision_feet: {type: [integer, null]}
+      damage_vulnerabilities: {type: [array, 'null']}
+      darkvision_feet: {type: [integer, 'null']}
       data:
         type: object
         properties:
@@ -43387,7 +43385,7 @@ state_kinds:
       experience_points: {}
       expertise_skills: {type: array}
       extended_casting:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           astral_companions: {}
           astral_companions_willing: {}
@@ -43472,9 +43470,9 @@ state_kinds:
       flurry_attacks_remaining: {type: integer}
       fly_speed: {}
       flying_aloft: {type: boolean}
-      flying_speed: {type: [integer, null]}
+      flying_speed: {type: [integer, 'null']}
       form_ability_scores:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           charisma: {}
           constitution: {}
@@ -43483,18 +43481,18 @@ state_kinds:
           strength: {}
           wisdom: {}
         additionalProperties: {}
-      form_appearance: {type: [string, null]}
+      form_appearance: {type: [string, 'null']}
       form_attack_has_extra_damage: {type: boolean}
       form_attack_in_progress: {type: boolean}
       form_base_abilities: {}
       form_base_npc_proficiencies:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           proficiency_bonus: {}
           saves: {}
           skills: {}
       form_base_pc_proficiencies:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           proficiency_bonus: {type: integer}
           saves: {}
@@ -43534,7 +43532,7 @@ state_kinds:
       form_prone_immune: {type: boolean}
       form_respiration_capacity_ticks: {}
       form_respiration_native_air: {}
-      form_respiration_native_water: {type: [boolean, null]}
+      form_respiration_native_water: {type: [boolean, 'null']}
       form_retain_proficiencies: {type: boolean}
       form_statistics_replaced: {type: boolean}
       form_water_until: {type: integer}
@@ -43584,7 +43582,7 @@ state_kinds:
       haste_lethargy: {type: boolean}
       haste_lethargy_until_tick: {}
       haste_lethargy_until_turn: {}
-      healers_kit_uses: {type: [integer, null]}
+      healers_kit_uses: {type: [integer, 'null']}
       heat_metal_source_id: {}
       held_attack_names: {type: array}
       held_items:
@@ -43593,7 +43591,7 @@ state_kinds:
       help_ability_skill: {}
       help_ability_tool: {}
       help_attack_target: {}
-      help_mode: {type: [string, null]}
+      help_mode: {type: [string, 'null']}
       help_source: {}
       helped_ally_state_id: {}
       heroes_feast_until: {}
@@ -43619,7 +43617,7 @@ state_kinds:
             maximum: {type: integer}
           required: [class_id, size, remaining, maximum]
       hit_die: {type: string}
-      hit_die_size: {type: [integer, null]}
+      hit_die_size: {type: [integer, 'null']}
       hit_point_recovery_blocked: {type: boolean}
       hold_breath_ticks: {type: integer}
       identify_ready_subject: {}
@@ -43637,7 +43635,7 @@ state_kinds:
       imprisonment_sealed: {type: boolean}
       imprisonment_statuettes: {}
       information_world_facts:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           candidates: {}
           coverage_feet: {}
@@ -43650,7 +43648,7 @@ state_kinds:
       information_world_plane: {}
       initial_advancement_queue: {}
       initial_advancement_target: {}
-      initiative_modifier: {type: [integer, null]}
+      initiative_modifier: {type: [integer, 'null']}
       intrinsic_magic_weapon_ids: {}
       inventory:
         type: array
@@ -43669,7 +43667,7 @@ state_kinds:
       known_travel_plants: {}
       language_reader: {}
       languages:
-        type: [array, null]
+        type: [array, 'null']
         items: {}
       last_affinity_release_opportunity: {}
       last_affinity_release_source_id: {}
@@ -44105,7 +44103,7 @@ state_kinds:
       magic_jar_host_death_pending: {type: boolean}
       magic_jar_host_passive: {}
       magic_jar_physical_scores: {}
-      magic_jar_role: {type: [string, null]}
+      magic_jar_role: {type: [string, 'null']}
       magic_jar_source_id: {}
       magic_zone_source_id: {}
       magical: {type: boolean}
@@ -44117,7 +44115,7 @@ state_kinds:
       memory_unaware: {}
       metadata: {}
       moonbeam_pending_form_reversion:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           area_id: {}
           form_ids: {}
@@ -44125,7 +44123,7 @@ state_kinds:
       moonbeam_shapechange_sources: {}
       movement_remaining: {}
       multiattack:
-        type: [array, null]
+        type: [array, 'null']
         items:
           type: object
           properties:
@@ -44140,7 +44138,7 @@ state_kinds:
       native_blindsight_feet: {type: integer}
       native_darkvision_feet: {type: integer}
       native_hit_dice:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           count: {}
           size: {}
@@ -44198,7 +44196,7 @@ state_kinds:
           step_wind_companion: {}
           turn_active: {}
       otherworldly_turn_ended: {type: boolean}
-      passive_perception: {type: [integer, null]}
+      passive_perception: {type: [integer, 'null']}
       pending_secure_area_speech: {}
       pending_srd_completion_id: {}
       pending_srd_sanctuary_ray_index: {}
@@ -44243,10 +44241,10 @@ state_kinds:
       rage_added_resistances: {}
       rage_damage_bonus: {}
       rage_renewed_turn: {}
-      rage_started_turn: {type: [integer, null]}
+      rage_started_turn: {type: [integer, 'null']}
       reaction_available: {type: boolean}
       reaction_shield:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           expires_tick: {}
           expires_turn: {}
@@ -44287,24 +44285,24 @@ state_kinds:
           complete: {type: boolean}
           created_tick: {}
           roll: {}
-          species: {type: [string, null]}
+          species: {type: [string, 'null']}
       resource_maxima:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           focus_point: {}
-          hit_die: {type: [integer, null]}
+          hit_die: {type: [integer, 'null']}
           lay_on_hands: {}
           second_wind: {}
           wholeness_of_body: {}
         additionalProperties: {}
       resources:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           action_surge: {type: integer}
           bardic_inspiration: {type: integer}
           darts: {type: integer}
           focus_point: {type: integer}
-          hit_die: {type: [integer, null]}
+          hit_die: {type: [integer, 'null']}
           lay_on_hands: {}
           rage: {type: integer}
           second_wind: {type: integer}
@@ -44343,7 +44341,7 @@ state_kinds:
       retained_attack_source_id: {}
       revival_penalty: {type: integer}
       saving_throw_modifiers:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           charisma: {type: integer}
           constitution: {type: integer}
@@ -44396,7 +44394,7 @@ state_kinds:
       size_category_adjustment: {type: integer}
       size_rank: {}
       skill_check_modifiers:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           acrobatics: {}
           animal_handling: {}
@@ -44426,7 +44424,7 @@ state_kinds:
       source_stat_block_sha256: {type: string}
       species: {}
       species_lineage: {}
-      speed: {type: [integer, null]}
+      speed: {type: [integer, 'null']}
       spell_armor_class_floor: {}
       spell_beacon_of_hope: {}
       spell_bonus_dash: {}
@@ -44691,11 +44689,11 @@ state_kinds:
       sunbeam_used_tick: {}
       superior_defense_expires_tick: {}
       suspended_animation: {type: boolean}
-      swim_speed: {type: [integer, null]}
+      swim_speed: {type: [integer, 'null']}
       swimming_speed: {}
       symbol_affliction_managed: {type: boolean}
       symbol_fear_walk_pending:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           destination: {}
           origin: {}
@@ -44708,7 +44706,7 @@ state_kinds:
       telepathy_feet: {type: integer}
       teleport_destinations: {}
       teleport_preflight:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           anchor: {}
           destination: {}
@@ -44735,7 +44733,7 @@ state_kinds:
           paid: {type: boolean}
           party: {}
           pending_mishap:
-            type: [object, null]
+            type: [object, 'null']
             properties:
               modified_amount: {}
               roll: {}
@@ -44748,7 +44746,7 @@ state_kinds:
           spell: {type: string}
           stage: {type: string}
           status: {type: string}
-          waiting_reason: {type: [string, null]}
+          waiting_reason: {type: [string, 'null']}
       temp_hp: {type: integer}
       temp_hp_transformation_source_id: {}
       timed_charm_by_spell:
@@ -44796,7 +44794,7 @@ state_kinds:
         items: {}
       transformation_stunned: {}
       travel_blink:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           cast_id: {}
           caster: {}
@@ -44814,7 +44812,7 @@ state_kinds:
           source_caster_id: {}
           spell: {type: string}
       travel_ethereal:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           cast_id: {}
           caster: {}
@@ -44827,7 +44825,7 @@ state_kinds:
           source_caster_id: {}
           spell: {type: string}
       travel_exile:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           association: {}
           cast_id: {}
@@ -44854,12 +44852,12 @@ state_kinds:
           plane: {}
           via_spell: {type: string}
       tree_stride:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           expires_tick: {}
           last_turn: {type: integer}
           started_tick: {}
-      tremorsense_feet: {type: [integer, null]}
+      tremorsense_feet: {type: [integer, 'null']}
       true_polymorph_command: {type: string}
       true_polymorph_controlled: {type: boolean}
       true_polymorph_friendly_after_hour: {}
@@ -44873,7 +44871,7 @@ state_kinds:
           started_tick: {}
       true_polymorph_object_source_id: {}
       true_polymorph_unaware: {type: boolean}
-      truesight_feet: {type: [integer, null]}
+      truesight_feet: {type: [integer, 'null']}
       truth_zone_aware: {type: boolean}
       tsunami_swim_receipt:
         type: object
@@ -44938,7 +44936,7 @@ state_kinds:
           started_tick: {}
           status: {type: string}
       worn_armor:
-        type: [object, null]
+        type: [object, 'null']
         properties:
           armor_type: {type: string}
           inventory_item: {type: string}
