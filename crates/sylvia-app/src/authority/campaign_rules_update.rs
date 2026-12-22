@@ -724,7 +724,10 @@ fn tool_input_change(
     const DERIVED: &str = "x-sylvia-gm-derived";
     let derived = |child: &Json| child.get(DERIVED).is_some_and(|value| !value.is_null());
     // An input the host derived may be dropped, since the model never supplied it, and so may an
-    // optional one: no saved data holds a call that gave it.
+    // optional one: a call the rules finish from saved state names each input it passes, and one
+    // its tool doesn't declare is ignored (`tests/nested_call_inputs.rs`). A dropped required input
+    // still stops the update: the tool did its work from that input, so without it the same name
+    // does something else.
     let (Some(old), Some(new)) = (
         before.get("properties").and_then(Json::as_object),
         after.get("properties").and_then(Json::as_object),
