@@ -198,7 +198,7 @@ test('Party and legacy Inventory humanize identifiers while preserving authored 
   const surface = partySurface();
   surface.data.participants[0] = { id: 'alpha', kind: 'player_character', data: { name: 'Asha_of_Oak' } };
   surface.data.entities.alpha = { resources: { hit_die: 1, second_wind: 2, Arrows: 20 },
-    inventory: ['chain_mail', 'dungeoneers_pack', 'gaming_set_dice', '53_gp', 'Asha_of_Oak’s Charm'] };
+    inventory: ['chain_mail', 'dungeoneers_pack', 'gaming_set_dice', 'Asha_of_Oak’s Charm'] };
   const before = JSON.stringify(surface.data);
   const h = harness({ available: true, actors: [{ id: 'alpha' }] }, surface);
   const party = h.markup();
@@ -210,7 +210,6 @@ test('Party and legacy Inventory humanize identifiers while preserving authored 
   assert.match(inventory, /Chain Mail/);
   assert.match(inventory, /Dungeoneers Pack/);
   assert.match(inventory, /Gaming Set Dice/);
-  assert.match(inventory, /53 Gp/);
   assert.match(inventory, /Asha_of_Oak’s Charm/);
   assert.equal(JSON.stringify(surface.data), before);
 });

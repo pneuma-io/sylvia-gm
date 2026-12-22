@@ -213,6 +213,8 @@ test('a character asleep after a rest reads as asleep; knocked out still reads a
 test('carried coins show their amount and stacks their count; single items stand alone', () => {
   const { api, inventory } = setup({ fight: false });
   const hero = inventory.data.entities.hero;
+  // The Ruleset's name for an item says where its count goes; the page knows no coin.
+  inventory.data.item_names = { gp: '{count} gp', lute: 'Lute' };
   hero.inventory = ['gp', 'dagger', 'lute'];
   hero.inventory_quantities = { gp: 27, dagger: 2, lute: 1 };
   const html = api.panelMarkup(inventory);
@@ -226,4 +228,29 @@ test('carried coins show their amount and stacks their count; single items stand
     ['Lute', false],
   ]);
   assert.doesNotMatch(html, /<button[^>]*panel-inventory-item/);
+});
+
+test("an item's button is ready for a character who carries one, with or without a recorded count", () => {
+  const { api, sheet, map, hero } = setup({ fight: false });
+  const kit = {
+    id: 'use-kit',
+    label: 'Kit',
+    available: true,
+    actor_reference: 'participant_ref',
+    bindings: { actor_state: 'actor' },
+    cost: { economy: 'none', item: 'kit', when: 'any' },
+  };
+  map.actions = [kit];
+  api.state.panelProjection.surfaces.push(map);
+  const offered = () => /data-[a-z-]+="use-kit"/.test(api.panelMarkup(sheet));
+  hero.inventory = ['kit'];
+  delete hero.inventory_quantities;
+  assert.equal(offered(), true, 'no counts at all');
+  hero.inventory_quantities = { dagger: 2 };
+  assert.equal(offered(), true, 'a count for something else');
+  hero.inventory_quantities = { kit: 0 };
+  assert.equal(offered(), false, 'none left');
+  hero.inventory = [];
+  hero.inventory_quantities = {};
+  assert.equal(offered(), false, 'not carried');
 });
