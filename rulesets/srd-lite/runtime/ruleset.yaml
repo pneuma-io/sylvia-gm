@@ -39879,7 +39879,6 @@ state_kinds:
       has_simulacrum_repairs: {}
       has_sleet_storm: {type: boolean}
       has_solid_spell_walls: {type: boolean}
-      has_spell_barriers: {}
       has_spell_environments: {type: boolean}
       has_spell_forces: {type: boolean}
       has_spell_magic_zones: {type: boolean}
@@ -41868,8 +41867,6 @@ state_kinds:
               revision: {type: integer}
           terrain: {}
           zones: {}
-      spell_barrier_source_ids: {}
-      spell_barrier_sources: {}
       spell_force_ids:
         type: array
         items: {}
@@ -42636,6 +42633,7 @@ state_kinds:
             dice_count: {}
             dim_radius: {}
             dispel_ongoing: {}
+            expires_seconds: {}
             expires_tick: {}
             floor_id: {}
             force_id: {}
@@ -42658,6 +42656,7 @@ state_kinds:
                 form_source_id: {}
                 height: {}
             hand_index: {}
+            id: {}
             installed: {}
             instance: {}
             instance_id: {}
@@ -42899,7 +42898,6 @@ state_kinds:
           expires_tick: {}
           sides: {}
           source: {}
-      barrier_source_id: {}
       base_passive_perception: {type: [integer, 'null']}
       base_speed: {type: [integer, 'null']}
       befuddled: {type: boolean}
@@ -75060,12 +75058,6 @@ tools:
         source_id: '{source_state.ward_source_id}'
         reason: concentration
       condition: source_state.concentration_effect_family == 'actor_spell_ward' and source_state.ward_source_id
-        != null
-    - call: retire_srd_spell_barrier_record
-      params:
-        source_id: '{source_state.barrier_source_id}'
-        reason: concentration
-      condition: source_state.concentration_effect_family == 'spell_barrier' and source_state.barrier_source_id
         != null
     - call: retire_srd_illusion_source
       params:
@@ -124335,18 +124327,6 @@ tools:
     - set:
         field: _information_light
         value: ambient
-    - condition: lasting_state.has_spell_barriers == true
-      on_true:
-      - call: resolve_srd_barrier_interior_light
-        params:
-          point: '{point}'
-          plane: '{plane}'
-        export_context:
-          _barrier_interior_light: _barrier_interior_light
-      - set:
-          field: _information_light
-          value: _barrier_interior_light
-        condition: _barrier_interior_light != null
     - set:
         field: _lighting_records
         value: []
@@ -142965,47 +142945,6 @@ tools:
                 casting_modifier: '{casting_modifier}'
                 casting_ability: '{casting_ability}'
                 source_id: '{_adoption_appearance_id}'
-              export_context:
-                _adoption_dispel_check: _adoption_dispel_check
-            - list_push:
-                list: _dispel_checks
-                value: _adoption_dispel_check
-    - condition: lasting_state.has_spell_barriers == true
-      on_true:
-      - set:
-          field: _adoption_barrier_ids
-          value: lasting_state.spell_barrier_source_ids
-      - for_each:
-          collection: _adoption_barrier_ids
-          as: _adoption_barrier_id
-          do:
-          - set:
-              field: _adoption_barrier_source
-              value: lasting_state.spell_barrier_sources[_adoption_barrier_id]
-          - condition: _adoption_barrier_source.installed == true and ((_adoption_barrier_source.mode
-              == 'resilient' and _adoption_barrier_source.target_state_id == _target_state_id) or (_adoption_barrier_source.mode
-              == 'antilife' and _adoption_barrier_source.caster_state_id == _target_state_id))
-            on_true:
-            - call: read_srd_barrier_body
-              params:
-                source_id: '{_adoption_barrier_id}'
-              export_context:
-                _barrier_body: _barrier_body
-            - set:
-                field: _adoption_barrier_point
-                value:
-                - _barrier_body.position[0]
-                - _barrier_body.position[1]
-                - _barrier_body.position[2] + _barrier_body.height * 0.5
-            - call: dispel_srd_barrier_owned_source
-              params:
-                caster_state: '{_caster_state_id}'
-                caster: '{_caster_id}'
-                slot_level: '{slot_level}'
-                casting_modifier: '{casting_modifier}'
-                casting_ability: '{casting_ability}'
-                source_id: '{_adoption_barrier_id}'
-                point: '{_adoption_barrier_point}'
               export_context:
                 _adoption_dispel_check: _adoption_dispel_check
             - list_push:
@@ -166952,37 +166891,6 @@ tools:
             - set:
                 field: _dismiss_count
                 value: _dismiss_count + 1
-    - condition: lasting_state.spell_barrier_source_ids != null
-      on_true:
-      - set:
-          field: _dismiss_barrier_ids
-          value: lasting_state.spell_barrier_source_ids
-      - for_each:
-          collection: _dismiss_barrier_ids
-          as: _dismiss_barrier_id
-          do:
-          - set:
-              field: _dismiss_barrier
-              value: lasting_state.spell_barrier_sources[_dismiss_barrier_id]
-          - call: check_srd_spell_barrier_source
-            params:
-              caster_state: '{_dismiss_barrier.caster_state_id}'
-              source_id: '{_dismiss_barrier_id}'
-            export_context:
-              _barrier_source_active: _barrier_source_active
-          - condition: _barrier_source_active == true and _dismiss_barrier.installed == true and _dismiss_barrier.cast_id
-              == cast_id and _dismiss_barrier.source_caster_id == _caster_state_id and _dismiss_barrier.ongoing_duration
-              == true and _dismiss_barrier.expires_tick != null and lasting_state.lasting_tick < _dismiss_barrier.expires_tick
-            on_true:
-            - list_push:
-                list: _dismiss_adoption_sources
-                value:
-                  kind: '''barrier'''
-                  id: _dismiss_barrier_id
-                  subject: ''''''
-            - set:
-                field: _dismiss_count
-                value: _dismiss_count + 1
     - condition: lasting_state.spatial_scene != null
       on_true:
       - set:
@@ -167186,11 +167094,6 @@ tools:
             appearance_id: '{_dismiss_adoption.id}'
             reason: dismissed
           condition: _dismiss_adoption.kind == 'appearance'
-        - call: end_srd_spell_barrier_source
-          params:
-            source_id: '{_dismiss_adoption.id}'
-            reason: dismissed
-          condition: _dismiss_adoption.kind == 'barrier'
         - call: retire_srd_supply_source
           params:
             object_id: '{_dismiss_adoption.subject}'
@@ -179012,873 +178915,6 @@ tools:
       default: 0
       model_hidden: true
     - param_known_spell_effect_c456f907323fe8b9
-  read_srd_barrier_body:
-    effects:
-    - set:
-        field: _boundary_source
-        value: lasting_state.spell_barrier_sources[source_id]
-    - require:
-        condition: _boundary_source.installed == true
-        error: Select an installed barrier source.
-    - set:
-        field: _barrier_body
-        value: _boundary_source.body
-    - set:
-        field: _barrier_plane
-        value: _boundary_source.plane
-    - set:
-        field: _barrier_radius
-        value: _boundary_source.radius
-    - condition: _boundary_source.mode == 'antilife'
-      on_true:
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_boundary_source.caster_state_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - set:
-          field: _barrier_body
-          value: _info_scene_entity
-      - set:
-          field: _barrier_plane
-          value: _barrier_body.metadata.plane
-    - condition: _boundary_source.mode == 'resilient'
-      on_true:
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_boundary_source.subject_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - set:
-          field: _sphere_anchor
-          value: _info_scene_entity
-      - set:
-          field: _barrier_plane
-          value: _sphere_anchor.metadata.plane
-      - set:
-          field: _barrier_body
-          value:
-            position:
-            - _sphere_anchor.position[0]
-            - _sphere_anchor.position[1]
-            - _sphere_anchor.position[2] + _boundary_source.center_offset
-            footprint:
-              kind: '''box'''
-              half_extents:
-              - 0
-              - 0
-            height: 0
-            metadata:
-              plane: _barrier_plane
-    - require:
-        condition: _barrier_body.footprint.kind == 'box'
-        error: Barrier boundaries currently require admitted box creature spaces.
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_source_id_da8b650d256d2fc5
-    - param_lasting_state_f791c68f01bb49c8
-  resolve_srd_barrier_membership:
-    effects:
-    - call: srd_information_scene_entity
-      params:
-        subject: '{subject}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _membership_subject
-        value: _info_scene_entity
-    - require:
-        condition: _membership_subject.footprint.kind == 'box'
-        error: Barrier membership currently requires an admitted box subject.
-    - set:
-        field: _membership_point
-        value: _membership_subject.position
-    - set:
-        field: _membership_point
-        value: position
-      condition: position != null
-    - call: read_srd_barrier_body
-      params:
-        source_id: '{source_id}'
-      export_context:
-        _barrier_body: _barrier_body
-        _barrier_plane: _barrier_plane
-        _barrier_radius: _barrier_radius
-    - set:
-        field: _barrier_inside
-        value: false
-    - set:
-        field: _barrier_overlap
-        value: false
-    - condition: _membership_subject.metadata.plane == _barrier_plane
-      on_true:
-      - set:
-          field: _membership_axis_0
-          value: abs(_membership_point[0] - _barrier_body.position[0])
-      - set:
-          field: _membership_axis_1
-          value: abs(_membership_point[1] - _barrier_body.position[1])
-      - set:
-          field: _membership_axis_2
-          value: abs(_membership_point[2] + _membership_subject.height * 0.5 - _barrier_body.position[2]
-            - _barrier_body.height * 0.5)
-      - set:
-          field: _membership_far_0
-          value: max(0, _membership_axis_0 + _membership_subject.footprint.half_extents[0] - _barrier_body.footprint.half_extents[0])
-      - set:
-          field: _membership_far_1
-          value: max(0, _membership_axis_1 + _membership_subject.footprint.half_extents[1] - _barrier_body.footprint.half_extents[1])
-      - set:
-          field: _membership_far_2
-          value: max(0, _membership_axis_2 + _membership_subject.height * 0.5 - _barrier_body.height *
-            0.5)
-      - set:
-          field: _membership_near_0
-          value: max(0, _membership_axis_0 - _membership_subject.footprint.half_extents[0] - _barrier_body.footprint.half_extents[0])
-      - set:
-          field: _membership_near_1
-          value: max(0, _membership_axis_1 - _membership_subject.footprint.half_extents[1] - _barrier_body.footprint.half_extents[1])
-      - set:
-          field: _membership_near_2
-          value: max(0, _membership_axis_2 - _membership_subject.height * 0.5 - _barrier_body.height *
-            0.5)
-      - set:
-          field: _barrier_inside
-          value: _membership_far_0 ** 2 + _membership_far_1 ** 2 + _membership_far_2 ** 2 <= _barrier_radius
-            ** 2
-      - set:
-          field: _barrier_overlap
-          value: _membership_near_0 ** 2 + _membership_near_1 ** 2 + _membership_near_2 ** 2 <= _barrier_radius
-            ** 2
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_subject_3f9e3ffc3bfe8ffd
-    - param_source_id_da8b650d256d2fc5
-    - param_position_d950bc1d28e00ae0
-  resolve_srd_barrier_body_segment:
-    effects:
-    - call: srd_information_scene_entity
-      params:
-        subject: '{moving_subject}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _body_moving
-        value: _info_scene_entity
-    - require:
-        condition: abs(start[0] - _body_moving.position[0]) < 0.000000001 and abs(start[1] - _body_moving.position[1])
-          < 0.000000001 and abs(start[2] - _body_moving.position[2]) < 0.000000001
-        error: The segment must start at the actual moving creature.
-    - call: read_srd_barrier_body
-      params:
-        source_id: '{source_id}'
-      export_context:
-        _barrier_body: _barrier_body
-        _barrier_plane: _barrier_plane
-        _barrier_radius: _barrier_radius
-    - set:
-        field: _body_fixed
-        value: _barrier_body
-    - require:
-        condition: _body_moving.footprint.kind == 'box' and _body_fixed.footprint.kind == 'box'
-        error: Creature-space Emanation entry currently requires admitted box footprints.
-    - call: initialize_srd_lite_constants_71f91375a148
-      export_context: '*'
-    - condition: _body_moving.metadata.plane == _body_fixed.metadata.plane
-      on_true:
-      - set:
-          field: _body_bounds
-          value:
-            min:
-            - _body_fixed.position[0] - _body_fixed.footprint.half_extents[0] - _body_moving.footprint.half_extents[0]
-            - _body_fixed.position[1] - _body_fixed.footprint.half_extents[1] - _body_moving.footprint.half_extents[1]
-            - _body_fixed.position[2] - _body_moving.height
-            max:
-            - _body_fixed.position[0] + _body_fixed.footprint.half_extents[0] + _body_moving.footprint.half_extents[0]
-            - _body_fixed.position[1] + _body_fixed.footprint.half_extents[1] + _body_moving.footprint.half_extents[1]
-            - _body_fixed.position[2] + _body_fixed.height
-      - set:
-          field: _body_bounds
-          value:
-            min:
-            - _body_fixed.position[0] - _body_fixed.footprint.half_extents[0]
-            - _body_fixed.position[1] - _body_fixed.footprint.half_extents[1]
-            - _body_fixed.position[2]
-            max:
-            - _body_fixed.position[0] + _body_fixed.footprint.half_extents[0]
-            - _body_fixed.position[1] + _body_fixed.footprint.half_extents[1]
-            - _body_fixed.position[2] + _body_fixed.height
-        condition: point_space == true
-      - call: initialize_srd_lite_constants_51c72f8b425d
-        export_context: '*'
-      - condition: abs(end[0] - start[0]) > 0.000000000001
-        on_true:
-        - set:
-            field: _body_cut
-            value: (_body_bounds.min[0] - start[0]) * (end[0] - start[0]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-        - set:
-            field: _body_cut
-            value: (_body_bounds.max[0] - start[0]) * (end[0] - start[0]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-      - condition: abs(end[1] - start[1]) > 0.000000000001
-        on_true:
-        - set:
-            field: _body_cut
-            value: (_body_bounds.min[1] - start[1]) * (end[1] - start[1]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-        - set:
-            field: _body_cut
-            value: (_body_bounds.max[1] - start[1]) * (end[1] - start[1]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-      - condition: abs(end[2] - start[2]) > 0.000000000001
-        on_true:
-        - set:
-            field: _body_cut
-            value: (_body_bounds.min[2] - start[2]) * (end[2] - start[2]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-        - set:
-            field: _body_cut
-            value: (_body_bounds.max[2] - start[2]) * (end[2] - start[2]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-      - sort:
-          collection: _body_cuts
-          by: t
-          direction: asc
-      - set:
-          field: _body_last_t
-          value: 0
-      - for_each:
-          collection: _body_cuts
-          as: _body_next
-          do:
-          - condition: _body_next.t > _body_last_t
-            on_true:
-            - call: initialize_srd_lite_constants_7951b282d83d
-              export_context: '*'
-            - set:
-                field: _body_mid_coordinate
-                value: start[0] + (end[0] - start[0]) * (_body_last_t + _body_next.t) * 0.5
-            - condition: _body_mid_coordinate < _body_bounds.min[0]
-              on_true:
-              - set:
-                  field: _body_a_0
-                  value: start[0] + (end[0] - start[0]) * _body_last_t - _body_bounds.min[0]
-              - set:
-                  field: _body_b_0
-                  value: start[0] + (end[0] - start[0]) * _body_next.t - _body_bounds.min[0]
-            - condition: _body_mid_coordinate > _body_bounds.max[0]
-              on_true:
-              - set:
-                  field: _body_a_0
-                  value: start[0] + (end[0] - start[0]) * _body_last_t - _body_bounds.max[0]
-              - set:
-                  field: _body_b_0
-                  value: start[0] + (end[0] - start[0]) * _body_next.t - _body_bounds.max[0]
-            - call: initialize_srd_lite_constants_99f1fcc98a67
-              export_context: '*'
-            - set:
-                field: _body_mid_coordinate
-                value: start[1] + (end[1] - start[1]) * (_body_last_t + _body_next.t) * 0.5
-            - condition: _body_mid_coordinate < _body_bounds.min[1]
-              on_true:
-              - set:
-                  field: _body_a_1
-                  value: start[1] + (end[1] - start[1]) * _body_last_t - _body_bounds.min[1]
-              - set:
-                  field: _body_b_1
-                  value: start[1] + (end[1] - start[1]) * _body_next.t - _body_bounds.min[1]
-            - condition: _body_mid_coordinate > _body_bounds.max[1]
-              on_true:
-              - set:
-                  field: _body_a_1
-                  value: start[1] + (end[1] - start[1]) * _body_last_t - _body_bounds.max[1]
-              - set:
-                  field: _body_b_1
-                  value: start[1] + (end[1] - start[1]) * _body_next.t - _body_bounds.max[1]
-            - call: initialize_srd_lite_constants_2376a331bfb2
-              export_context: '*'
-            - set:
-                field: _body_mid_coordinate
-                value: start[2] + (end[2] - start[2]) * (_body_last_t + _body_next.t) * 0.5
-            - condition: _body_mid_coordinate < _body_bounds.min[2]
-              on_true:
-              - set:
-                  field: _body_a_2
-                  value: start[2] + (end[2] - start[2]) * _body_last_t - _body_bounds.min[2]
-              - set:
-                  field: _body_b_2
-                  value: start[2] + (end[2] - start[2]) * _body_next.t - _body_bounds.min[2]
-            - condition: _body_mid_coordinate > _body_bounds.max[2]
-              on_true:
-              - set:
-                  field: _body_a_2
-                  value: start[2] + (end[2] - start[2]) * _body_last_t - _body_bounds.max[2]
-              - set:
-                  field: _body_b_2
-                  value: start[2] + (end[2] - start[2]) * _body_next.t - _body_bounds.max[2]
-            - set:
-                field: _body_affine_start
-                value:
-                - _body_a_0
-                - _body_a_1
-                - _body_a_2
-            - set:
-                field: _body_affine_end
-                value:
-                - _body_b_0
-                - _body_b_1
-                - _body_b_2
-            - call: initialize_srd_lite_constants_492a45893e85
-              export_context: '*'
-            - call: resolve_srd_persistent_area_segment
-              params:
-                start: '{_body_affine_start}'
-                end: '{_body_affine_end}'
-                origin: '{_body_zero}'
-                radius: '{_barrier_radius}'
-              export_context:
-                _sphere_hit: _sphere_hit
-                _sphere_entry: _sphere_entry
-                _sphere_exit: _sphere_exit
-            - condition: _sphere_hit != true and abs(end[0] - start[0]) < 0.000000000001 and abs(end[1]
-                - start[1]) < 0.000000000001 and abs(end[2] - start[2]) < 0.000000000001 and _body_a_0
-                ** 2 + _body_a_1 ** 2 + _body_a_2 ** 2 <= _barrier_radius ** 2 + 0.000000001
-              on_true:
-              - call: initialize_srd_lite_constants_5943b0ec865e
-                export_context: '*'
-            - condition: _sphere_hit == true
-              on_true:
-              - set:
-                  field: _body_hit
-                  value: true
-              - set:
-                  field: _body_entry
-                  value: min(_body_entry, _body_last_t + (_body_next.t - _body_last_t) * _sphere_entry)
-              - set:
-                  field: _body_exit
-                  value: max(_body_exit, _body_last_t + (_body_next.t - _body_last_t) * _sphere_exit)
-          - set:
-              field: _body_last_t
-              value: _body_next.t
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_moving_subject_0f0ceb83dc16cfe3
-    - param_start_d98e3be2ca5dca70
-    - param_end_2ff639971e9448b4
-    - param_point_space_15afaf8230a64c2a
-    - param_source_id_da8b650d256d2fc5
-  retire_srd_spell_barrier_record:
-    effects:
-    - set:
-        field: _retired_barrier
-        value: lasting_state.spell_barrier_sources[source_id]
-    - require:
-        condition: _retired_barrier != null
-        error: Select an actual saved barrier source.
-    - condition: _retired_barrier.installed == true
-      on_true:
-      - set:
-          field: lasting_state.spell_barrier_sources.{source_id}.installed
-          value: false
-      - set:
-          field: lasting_state.spell_barrier_sources.{source_id}.ended_reason
-          value: reason
-      - set:
-          field: lasting_state.spell_barrier_sources.{source_id}.ended_tick
-          value: lasting_state.lasting_tick
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_source_id_da8b650d256d2fc5
-    - param_reason_851fbd1e6af5226e
-    - param_lasting_state_f791c68f01bb49c8
-  finish_srd_spell_barrier_concentration:
-    effects:
-    - call: end_srd_concentration_node
-      params:
-        source_state: '{_caster_state_id}'
-        target_state: '{caster_state.concentration_target_state_id}'
-      condition: caster_state.concentration_effect_family == 'spell_barrier' and caster_state.barrier_source_id
-        == source_id
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_source_id_da8b650d256d2fc5
-  end_srd_spell_barrier_source:
-    effects:
-    - set:
-        field: _ending_barrier
-        value: lasting_state.spell_barrier_sources[source_id]
-    - require:
-        condition: _ending_barrier != null
-        error: Select an actual saved barrier source.
-    - condition: _ending_barrier.installed == true
-      on_true:
-      - call: retire_srd_spell_barrier_record
-        params:
-          source_id: '{source_id}'
-          reason: '{reason}'
-      - call: finish_srd_spell_barrier_concentration
-        params:
-          caster_state: '{_ending_barrier.caster_state_id}'
-          source_id: '{source_id}'
-        condition: _ending_barrier.concentration == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_source_id_da8b650d256d2fc5
-    - param_reason_851fbd1e6af5226e
-    - param_lasting_state_f791c68f01bb49c8
-  check_srd_spell_barrier_source:
-    effects:
-    - set:
-        field: _checked_barrier
-        value: lasting_state.spell_barrier_sources[source_id]
-    - set:
-        field: _barrier_source_active
-        value: _checked_barrier.installed == true and lasting_state.lasting_tick < _checked_barrier.expires_tick
-    - set:
-        field: _barrier_source_active
-        value: _barrier_source_active == true and caster_state.is_alive == true and caster_state.concentration_spell_id
-          == _checked_barrier.spell_id and caster_state.concentration_effect_family == 'spell_barrier'
-          and caster_state.barrier_source_id == source_id
-      condition: _checked_barrier.concentration == true
-    - condition: _barrier_source_active == true and _checked_barrier.mode == 'hut'
-      on_true:
-      - call: resolve_srd_barrier_membership
-        params:
-          subject: '{_checked_barrier.caster_state_id}'
-          source_id: '{source_id}'
-        export_context:
-          _barrier_inside: _barrier_inside
-          _barrier_overlap: _barrier_overlap
-      - set:
-          field: _barrier_source_active
-          value: _barrier_inside == true
-    - call: end_srd_spell_barrier_source
-      params:
-        source_id: '{source_id}'
-        reason: lifetime
-      condition: _barrier_source_active != true and _checked_barrier.installed == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_source_id_da8b650d256d2fc5
-    - param_lasting_state_f791c68f01bb49c8
-  refresh_srd_spell_barriers:
-    effects:
-    - set:
-        field: _barriers_live
-        value: false
-    - condition: lasting_state.has_spell_barriers == true
-      on_true:
-      - set:
-          field: _barrier_ids
-          value: lasting_state.spell_barrier_source_ids
-      - for_each:
-          collection: _barrier_ids
-          as: _barrier_id
-          do:
-          - set:
-              field: _barrier_record
-              value: lasting_state.spell_barrier_sources[_barrier_id]
-          - condition: _barrier_record.installed == true
-            on_true:
-            - call: check_srd_spell_barrier_source
-              params:
-                caster_state: '{_barrier_record.caster_state_id}'
-                source_id: '{_barrier_id}'
-              export_context:
-                _barrier_source_active: _barrier_source_active
-            - set:
-                field: _barriers_live
-                value: true
-              condition: _barrier_source_active == true
-    - set:
-        field: lasting_state.has_spell_barriers
-        value: _barriers_live
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_f791c68f01bb49c8
-  resolve_srd_barrier_point:
-    effects:
-    - call: read_srd_barrier_body
-      params:
-        source_id: '{source_id}'
-      export_context:
-        _barrier_body: _barrier_body
-        _barrier_plane: _barrier_plane
-        _barrier_radius: _barrier_radius
-    - set:
-        field: _barrier_point_inside
-        value: false
-    - condition: plane == _barrier_plane
-      on_true:
-      - set:
-          field: _barrier_nearest_point
-          value:
-          - min(max(point[0], _barrier_body.position[0] - _barrier_body.footprint.half_extents[0]), _barrier_body.position[0]
-            + _barrier_body.footprint.half_extents[0])
-          - min(max(point[1], _barrier_body.position[1] - _barrier_body.footprint.half_extents[1]), _barrier_body.position[1]
-            + _barrier_body.footprint.half_extents[1])
-          - min(max(point[2], _barrier_body.position[2]), _barrier_body.position[2] + _barrier_body.height)
-      - call: measure_srd_information_distance
-        params:
-          start: '{point}'
-          end: '{_barrier_nearest_point}'
-        export_context:
-          _scene_distance: _scene_distance
-      - set:
-          field: _barrier_point_inside
-          value: _scene_distance <= _barrier_radius
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_point_5302e4c3a7d97ba4
-    - param_plane_1f147b6f378b0935
-    - param_source_id_da8b650d256d2fc5
-  resolve_srd_barrier_interior_light:
-    effects:
-    - set:
-        field: _barrier_interior_light
-        value: null
-    - set:
-        field: _barrier_comfortable_dry
-        value: false
-    - set:
-        field: _barrier_light_serial
-        value: -1
-    - condition: lasting_state.has_spell_barriers == true
-      on_true:
-      - call: refresh_srd_spell_barriers
-      - condition: lasting_state.has_spell_barriers == true
-        on_true:
-        - set:
-            field: _barrier_ids
-            value: lasting_state.spell_barrier_source_ids
-        - for_each:
-            collection: _barrier_ids
-            as: _barrier_id
-            do:
-            - set:
-                field: _barrier_record
-                value: lasting_state.spell_barrier_sources[_barrier_id]
-            - condition: _barrier_record.installed == true
-              on_true:
-              - condition: _barrier_record.mode == 'hut' and _barrier_record.plane == plane
-                on_true:
-                - call: resolve_srd_barrier_point
-                  params:
-                    point: '{point}'
-                    plane: '{plane}'
-                    source_id: '{_barrier_id}'
-                  export_context:
-                    _barrier_point_inside: _barrier_point_inside
-                - condition: _barrier_point_inside == true and _barrier_record.serial > _barrier_light_serial
-                  on_true:
-                  - set:
-                      field: _barrier_interior_light
-                      value: _barrier_record.interior_light
-                  - set:
-                      field: _barrier_comfortable_dry
-                      value: true
-                  - set:
-                      field: _barrier_light_serial
-                      value: _barrier_record.serial
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_point_5302e4c3a7d97ba4
-    - param_plane_1f147b6f378b0935
-    - param_lasting_state_f791c68f01bb49c8
-  check_srd_antilife_creature_movement:
-    effects:
-    - set:
-        field: _antilife_movement_allowed
-        value: true
-    - require:
-        condition: actor_state.creature_type != null
-        error: Antilife Shell requires the creature's actual saved type.
-    - condition: actor_state.creature_type != 'construct' and actor_state.creature_type != 'undead' and
-        teleport != true
-      on_true:
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_actor_state_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - set:
-          field: _antilife_actor
-          value: _info_scene_entity
-      - call: resolve_srd_barrier_membership
-        params:
-          subject: '{_actor_state_id}'
-          source_id: '{source_id}'
-        export_context:
-          _barrier_inside: _barrier_inside
-          _barrier_overlap: _barrier_overlap
-      - set:
-          field: _antilife_start_inside
-          value: _barrier_inside
-      - call: resolve_srd_barrier_body_segment
-        params:
-          moving_subject: '{_actor_state_id}'
-          source_id: '{source_id}'
-          start: '{_antilife_actor.position}'
-          end: '{destination}'
-        export_context:
-          _body_hit: _body_hit
-          _body_entry: _body_entry
-          _body_exit: _body_exit
-      - call: resolve_srd_barrier_membership
-        params:
-          subject: '{_actor_state_id}'
-          source_id: '{source_id}'
-          position: '{destination}'
-        export_context:
-          _barrier_inside: _barrier_inside
-          _barrier_overlap: _barrier_overlap
-      - set:
-          field: _antilife_movement_allowed
-          value: false
-        condition: _antilife_actor.metadata.plane == plane and ((_antilife_start_inside == true and _barrier_inside
-          != true) or (_antilife_start_inside != true and _body_hit == true))
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_source_id_da8b650d256d2fc5
-    - param_destination_897e99fd4c074a9d
-    - param_plane_1f147b6f378b0935
-    - param_teleport_ad260406cc99c9e5
-  check_srd_antilife_caster_movement:
-    effects:
-    - set:
-        field: _antilife_cast_source
-        value: lasting_state.spell_barrier_sources[source_id]
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_antilife_cast_source.caster_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _antilife_caster
-        value: _info_scene_entity
-    - condition: teleport != true and plane == _antilife_caster.metadata.plane
-      on_true:
-      - set:
-          field: _antilife_scene_entities
-          value: lasting_state.spatial_scene.entities
-      - for_each:
-          collection: _antilife_scene_entities
-          as: _antilife_other
-          do:
-          - condition: lasting_state.spell_barrier_sources[source_id].installed == true and _antilife_other.active
-              == true and _antilife_other.metadata.participant_ref != null and _antilife_other.metadata.participant_ref
-              != _antilife_cast_source.caster_state_id and _antilife_other.metadata.plane == plane
-            on_true:
-            - set:
-                field: _antilife_relative_destination
-                value:
-                - _antilife_other.position[0] - destination[0] + _antilife_caster.position[0]
-                - _antilife_other.position[1] - destination[1] + _antilife_caster.position[1]
-                - _antilife_other.position[2] - destination[2] + _antilife_caster.position[2]
-            - call: check_srd_antilife_creature_movement
-              params:
-                actor_state: '{_antilife_other.metadata.participant_ref}'
-                source_id: '{source_id}'
-                plane: '{plane}'
-                destination: '{_antilife_relative_destination}'
-              export_context:
-                _antilife_movement_allowed: _antilife_movement_allowed
-            - call: end_srd_spell_barrier_source
-              params:
-                source_id: '{source_id}'
-                reason: forced_crossing
-              condition: _antilife_movement_allowed != true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_source_id_da8b650d256d2fc5
-    - param_destination_897e99fd4c074a9d
-    - param_plane_1f147b6f378b0935
-    - param_teleport_ad260406cc99c9e5
-    - param_lasting_state_f791c68f01bb49c8
-  check_srd_barrier_movement:
-    effects:
-    - set:
-        field: _barrier_movement_allowed
-        value: true
-    - condition: lasting_state.has_spell_barriers == true
-      on_true:
-      - call: refresh_srd_spell_barriers
-      - call: srd_information_scene_entity
-        params:
-          subject: '{subject}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - set:
-          field: _barrier_mover
-          value: _info_scene_entity
-      - condition: lasting_state.has_spell_barriers == true
-        on_true:
-        - set:
-            field: _barrier_ids
-            value: lasting_state.spell_barrier_source_ids
-        - for_each:
-            collection: _barrier_ids
-            as: _barrier_id
-            do:
-            - set:
-                field: _barrier_record
-                value: lasting_state.spell_barrier_sources[_barrier_id]
-            - condition: _barrier_record.installed == true
-              on_true:
-              - condition: _barrier_record.mode == 'hut' and _barrier_mover.id not in _barrier_record.allowed_subject_ids
-                on_true:
-                - call: resolve_srd_barrier_body_segment
-                  params:
-                    moving_subject: '{subject}'
-                    source_id: '{_barrier_id}'
-                    start: '{_barrier_mover.position}'
-                    end: '{destination}'
-                  export_context:
-                    _body_hit: _body_hit
-                    _body_entry: _body_entry
-                    _body_exit: _body_exit
-                - set:
-                    field: _barrier_movement_allowed
-                    value: false
-                  condition: _body_hit == true and _barrier_record.plane == plane
-              - condition: _barrier_record.mode == 'resilient'
-                on_true:
-                - condition: (_barrier_mover.id == _barrier_record.subject_id or _barrier_mover.metadata.participant_ref
-                    == _barrier_record.target_state_id)
-                  on_true:
-                  - set:
-                      field: _barrier_movement_allowed
-                      value: false
-                    condition: sphere_source_id != _barrier_id
-                - condition: _barrier_mover.id != _barrier_record.subject_id and _barrier_mover.metadata.participant_ref
-                    != _barrier_record.target_state_id
-                  on_true:
-                  - call: resolve_srd_barrier_body_segment
-                    params:
-                      moving_subject: '{subject}'
-                      source_id: '{_barrier_id}'
-                      start: '{_barrier_mover.position}'
-                      end: '{destination}'
-                    export_context:
-                      _body_hit: _body_hit
-                      _body_entry: _body_entry
-                      _body_exit: _body_exit
-                  - set:
-                      field: _barrier_movement_allowed
-                      value: false
-                    condition: _body_hit == true and _barrier_record.plane == plane
-              - condition: _barrier_record.mode == 'antilife' and _barrier_mover.metadata.participant_ref
-                  != null and _barrier_mover.metadata.participant_ref != _barrier_record.caster_state_id
-                on_true:
-                - call: check_srd_antilife_creature_movement
-                  params:
-                    actor_state: '{_barrier_mover.metadata.participant_ref}'
-                    source_id: '{_barrier_id}'
-                    destination: '{destination}'
-                    plane: '{plane}'
-                    teleport: '{teleport}'
-                  export_context:
-                    _antilife_movement_allowed: _antilife_movement_allowed
-                - set:
-                    field: _barrier_movement_allowed
-                    value: false
-                  condition: _antilife_movement_allowed != true
-              - call: check_srd_antilife_caster_movement
-                params:
-                  source_id: '{_barrier_id}'
-                  destination: '{destination}'
-                  plane: '{plane}'
-                  teleport: '{teleport}'
-                condition: _barrier_record.mode == 'antilife' and _barrier_mover.metadata.participant_ref
-                  == _barrier_record.caster_state_id
-              - condition: _barrier_record.mode == 'hut' and _barrier_mover.metadata.participant_ref ==
-                  _barrier_record.caster_state_id
-                on_true:
-                - call: resolve_srd_barrier_membership
-                  params:
-                    subject: '{subject}'
-                    source_id: '{_barrier_id}'
-                    position: '{destination}'
-                  export_context:
-                    _barrier_inside: _barrier_inside
-                    _barrier_overlap: _barrier_overlap
-                - call: end_srd_spell_barrier_source
-                  params:
-                    source_id: '{_barrier_id}'
-                    reason: caster_left
-                  condition: _barrier_inside != true or _barrier_record.plane != plane
-      - require:
-          condition: _barrier_movement_allowed == true
-          error: An active spell barrier prevents this movement segment.
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_subject_3f9e3ffc3bfe8ffd
-    - param_destination_897e99fd4c074a9d
-    - param_plane_1f147b6f378b0935
-    - param_teleport_ad260406cc99c9e5
-    - param_sphere_source_id_0676f5654690f9e0
-    - param_lasting_state_f791c68f01bb49c8
   qualify_srd_created_actor_unoccupied:
     effects:
     - require:
@@ -262225,142 +261261,6 @@ tools:
     - param_slot_level_27369e66d1ea5889
     - param_casting_modifier_9a9a4e2b442ebd3e
     - param_casting_ability_4f7c91e80cfaaddf
-  dispel_srd_barrier_owned_source:
-    effects:
-    - require:
-        condition: lasting_state.spell_barrier_sources != null and source_id in lasting_state.spell_barrier_sources
-        error: Select an actual barrier source.
-    - set:
-        field: _adoption_barrier
-        value: lasting_state.spell_barrier_sources[source_id]
-    - call: check_srd_spell_barrier_source
-      params:
-        caster_state: '{_adoption_barrier.caster_state_id}'
-        source_id: '{source_id}'
-      export_context:
-        _barrier_source_active: _barrier_source_active
-    - require:
-        condition: _barrier_source_active == true and _adoption_barrier.dispel_ongoing == true
-        error: Select an actual active ongoing barrier.
-    - call: read_srd_barrier_body
-      params:
-        source_id: '{source_id}'
-      export_context:
-        _barrier_body: _barrier_body
-        _barrier_plane: _barrier_plane
-        _barrier_radius: _barrier_radius
-    - set:
-        field: _adoption_barrier_center
-        value:
-        - _barrier_body.position[0]
-        - _barrier_body.position[1]
-        - _barrier_body.position[2] + _barrier_body.height * 0.5
-    - call: measure_srd_information_distance
-      params:
-        start: '{point}'
-        end: '{_adoption_barrier_center}'
-      export_context:
-        _scene_distance: _scene_distance
-    - require:
-        condition: _scene_distance <= _barrier_radius and (_adoption_barrier.mode != 'hut' or point[2]
-          >= _barrier_body.position[2])
-        error: The chosen point must lie inside the actual saved barrier.
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_caster_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _adoption_caster_position
-        value: _info_position
-    - set:
-        field: _adoption_caster_position_body
-        value: _info_scene_entity
-    - require:
-        condition: _info_scene_entity.metadata.plane == _barrier_plane
-        error: The selected spell effect is on another plane.
-    - call: measure_srd_information_distance
-      params:
-        start: '{_adoption_caster_position}'
-        end: '{point}'
-      export_context:
-        _scene_distance: _scene_distance
-    - set:
-        field: _grid_bodies
-        value:
-        - _adoption_caster_position_body
-    - call: measure_srd_point_grid_distance
-      params:
-        bodies: '{_grid_bodies}'
-        point: '{point}'
-      export_context:
-        _scene_distance: _grid_distance
-    - require:
-        condition: _scene_distance <= 120
-        error: The selected spell effect is beyond Dispel range.
-    - call: srd_information_barriers
-      params:
-        start: '{_adoption_caster_position}'
-        end: '{point}'
-        plane: '{_barrier_plane}'
-        rule: solid
-      export_context:
-        _information_blocked: _information_blocked
-    - require:
-        condition: _information_blocked != true
-        error: A solid barrier blocks the actual Dispel path.
-    - call: resolve_srd_dispel_source_check
-      params:
-        caster_state: '{_caster_state_id}'
-        caster: '{_caster_id}'
-        slot_level: '{slot_level}'
-        source_level: '{_adoption_barrier.spell_level}'
-        casting_modifier: '{casting_modifier}'
-        casting_ability: '{casting_ability}'
-      export_context:
-        _dispel_succeeded: _dispel_succeeded
-        _dispel_roll: _dispel_roll
-        _visual_dispel_description: _visual_dispel_description
-        _visual_dispel_equation: _visual_dispel_equation
-    - set:
-        field: _adoption_dispel_check
-        value:
-          spell: _adoption_barrier.spell_id
-          source_id: source_id
-          ended: _dispel_succeeded
-          roll: null
-          dc: 10 + _adoption_barrier.spell_level
-          feedback: _visual_dispel_description
-          equation: null
-    - condition: _dispel_roll != null
-      on_true:
-      - set:
-          field: _adoption_roll_patch
-          value:
-            roll: _dispel_roll
-      - set:
-          field: _adoption_dispel_check
-          value: merge(_adoption_dispel_check, _adoption_roll_patch)
-    - condition: _dispel_succeeded == true
-      on_true:
-      - call: end_srd_spell_barrier_source
-        params:
-          source_id: '{source_id}'
-          reason: dispel
-      - call: refresh_srd_spell_barriers
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - param_source_id_da8b650d256d2fc5
-    - param_point_5302e4c3a7d97ba4
-    - param_caster_1fd4cc6e58f0f964
-    - param_slot_level_27369e66d1ea5889
-    - param_casting_modifier_9a9a4e2b442ebd3e
-    - param_casting_ability_4f7c91e80cfaaddf
   read_srd_lifetime_guards_wards_source:
     effects:
     - set:
@@ -277285,9 +276185,6 @@ tools:
     - set:
         field: _move_telekinesis_source_id
         value: ''''''
-    - set:
-        field: _move_sphere_source_id
-        value: ''''''
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _move_teleport != true
@@ -277318,14 +276215,6 @@ tools:
         - require:
             condition: _magic_zone_movement_allowed == true
             error: The actual source Forcecage blocks ordinary passage.
-    - call: check_srd_barrier_movement
-      params:
-        subject: '{subject}'
-        destination: '{destination}'
-        plane: '{plane}'
-        teleport: '{_move_teleport}'
-        sphere_source_id: '{_move_sphere_source_id}'
-      condition: lasting_state.has_spell_barriers == true
     - call: check_srd_mansion_servant_movement
       params:
         subject: '{subject}'
@@ -277932,9 +276821,6 @@ tools:
     - set:
         field: _move_telekinesis_source_id
         value: ''''''
-    - set:
-        field: _move_sphere_source_id
-        value: ''''''
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _move_teleport != true
@@ -277965,14 +276851,6 @@ tools:
         - require:
             condition: _magic_zone_movement_allowed == true
             error: The actual source Forcecage blocks ordinary passage.
-    - call: check_srd_barrier_movement
-      params:
-        subject: '{subject}'
-        destination: '{destination}'
-        plane: '{plane}'
-        teleport: '{_move_teleport}'
-        sphere_source_id: '{_move_sphere_source_id}'
-      condition: lasting_state.has_spell_barriers == true
     - call: check_srd_mansion_servant_movement
       params:
         subject: '{subject}'
@@ -288639,14 +287517,6 @@ tools:
         - require:
             condition: _magic_zone_movement_allowed == true
             error: The actual source Forcecage blocks ordinary passage.
-    - call: check_srd_barrier_movement
-      params:
-        subject: '{subject}'
-        destination: '{destination}'
-        plane: '{plane}'
-        teleport: '{_gravity_receiver_teleport}'
-        sphere_source_id: '{_gravity_receiver_sphere_source_id}'
-      condition: lasting_state.has_spell_barriers == true
     - call: check_srd_mansion_servant_movement
       params:
         subject: '{subject}'
@@ -289324,14 +288194,6 @@ tools:
         - require:
             condition: _magic_zone_movement_allowed == true
             error: The actual source Forcecage blocks ordinary passage.
-    - call: check_srd_barrier_movement
-      params:
-        subject: '{subject}'
-        destination: '{destination}'
-        plane: '{plane}'
-        teleport: '{_tsunami_receiver_teleport}'
-        sphere_source_id: '{_tsunami_receiver_sphere_source_id}'
-      condition: lasting_state.has_spell_barriers == true
     - call: check_srd_mansion_servant_movement
       params:
         subject: '{subject}'
@@ -291889,55 +290751,32 @@ tools:
     - set:
         field: _disintegrate_source
         value: null
-    - condition: kind == 'wall_of_force'
-      on_true:
-      - require:
-          condition: lasting_state.solid_spell_wall_sources != null and source_id in lasting_state.solid_spell_wall_sources
-          error: Select an existing Wall of Force source.
-      - set:
-          field: _disintegrate_source
-          value: lasting_state.solid_spell_wall_sources[source_id]
-      - require:
-          condition: _disintegrate_source.spell_id == 'wall_of_force' and _disintegrate_source.installed
-            == true
-          error: The Force Wall is no longer live.
-      - call: qualify_srd_solid_spell_wall_source
-        params:
-          caster_state: '{_disintegrate_source.caster_state_id}'
-          source_id: '{source_id}'
-        export_context:
-          _solid_wall_current: _solid_wall_current
-      - require:
-          condition: _solid_wall_current == true
-          error: The selected Force Wall has expired.
-      - call: end_srd_solid_spell_wall_source
-        params:
-          source_id: '{source_id}'
-          reason: disintegrate
-      on_false:
-      - require:
-          condition: lasting_state.spell_barrier_sources != null and source_id in lasting_state.spell_barrier_sources
-          error: Select an existing Resilient Sphere source.
-      - set:
-          field: _disintegrate_source
-          value: lasting_state.spell_barrier_sources[source_id]
-      - require:
-          condition: _disintegrate_source.spell_id == 'resilient_sphere' and _disintegrate_source.installed
-            == true
-          error: The selected source is not a live Resilient Sphere.
-      - call: check_srd_spell_barrier_source
-        params:
-          caster_state: '{_disintegrate_source.caster_state_id}'
-          source_id: '{source_id}'
-        export_context:
-          _barrier_source_active: _barrier_source_active
-      - require:
-          condition: _barrier_source_active == true
-          error: The selected Sphere has expired.
-      - call: end_srd_spell_barrier_source
-        params:
-          source_id: '{source_id}'
-          reason: disintegrate
+    - require:
+        condition: kind == 'wall_of_force'
+        error: Select an existing Resilient Sphere source.
+    - require:
+        condition: lasting_state.solid_spell_wall_sources != null and source_id in lasting_state.solid_spell_wall_sources
+        error: Select an existing Wall of Force source.
+    - set:
+        field: _disintegrate_source
+        value: lasting_state.solid_spell_wall_sources[source_id]
+    - require:
+        condition: _disintegrate_source.spell_id == 'wall_of_force' and _disintegrate_source.installed
+          == true
+        error: The Force Wall is no longer live.
+    - call: qualify_srd_solid_spell_wall_source
+      params:
+        caster_state: '{_disintegrate_source.caster_state_id}'
+        source_id: '{source_id}'
+      export_context:
+        _solid_wall_current: _solid_wall_current
+    - require:
+        condition: _solid_wall_current == true
+        error: The selected Force Wall has expired.
+    - call: end_srd_solid_spell_wall_source
+      params:
+        source_id: '{source_id}'
+        reason: disintegrate
     - set:
         field: _spell_summary_rows
         value:
@@ -310415,14 +309254,6 @@ tools:
         - require:
             condition: _magic_zone_movement_allowed == true
             error: The actual source Forcecage blocks ordinary passage.
-    - call: check_srd_barrier_movement
-      params:
-        subject: '{subject}'
-        destination: '{destination}'
-        plane: '{plane}'
-        teleport: '{_ice_fixed_teleport}'
-        sphere_source_id: '{_ice_fixed_sphere_source_id}'
-      condition: lasting_state.has_spell_barriers == true
     - call: check_srd_mansion_servant_movement
       params:
         subject: '{subject}'
@@ -313664,14 +312495,6 @@ tools:
         - require:
             condition: _magic_zone_movement_allowed == true
             error: The actual source Forcecage blocks ordinary passage.
-    - call: check_srd_barrier_movement
-      params:
-        subject: '{subject}'
-        destination: '{destination}'
-        plane: '{plane}'
-        teleport: '{_whirl_receiver_teleport}'
-        sphere_source_id: '{_whirl_receiver_sphere_source_id}'
-      condition: lasting_state.has_spell_barriers == true
     - call: check_srd_mansion_servant_movement
       params:
         subject: '{subject}'
@@ -314601,14 +313424,6 @@ tools:
         - require:
             condition: _magic_zone_movement_allowed == true
             error: The actual source Forcecage blocks ordinary passage.
-    - call: check_srd_barrier_movement
-      params:
-        subject: '{subject}'
-        destination: '{destination}'
-        plane: '{plane}'
-        teleport: '{_gravity_receiver_teleport}'
-        sphere_source_id: '{_gravity_receiver_sphere_source_id}'
-      condition: lasting_state.has_spell_barriers == true
     - call: check_srd_mansion_servant_movement
       params:
         subject: '{subject}'
@@ -324850,46 +323665,6 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_check_srd_spell_barrier_source:
-    effects:
-    - set:
-        field: _checked_barrier
-        value: lasting_state.spell_barrier_sources[source_id]
-    - set:
-        field: _barrier_source_active
-        value: _checked_barrier.installed == true and lasting_state.lasting_tick < _checked_barrier.expires_tick
-    - set:
-        field: _barrier_source_active
-        value: _barrier_source_active == true and caster_state.is_alive == true and caster_state.concentration_spell_id
-          == _checked_barrier.spell_id and caster_state.concentration_effect_family == 'spell_barrier'
-          and caster_state.barrier_source_id == source_id
-      condition: _checked_barrier.concentration == true
-    - condition: _barrier_source_active == true and _checked_barrier.mode == 'hut'
-      on_true:
-      - call: retained_spell_query_resolve_srd_barrier_membership
-        params:
-          subject: '{_checked_barrier.caster_state_id}'
-          source_id: '{source_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _barrier_inside: _barrier_inside
-          _barrier_overlap: _barrier_overlap
-      - set:
-          field: _barrier_source_active
-          value: _barrier_inside == true
-    - call: retained_spell_query_end_srd_spell_barrier_source
-      params:
-        source_id: '{source_id}'
-        reason: lifetime
-        lasting_state: '{_lasting_state_id}'
-      condition: _barrier_source_active != true and _checked_barrier.installed == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_source_id_da8b650d256d2fc5
-    - param_lasting_state_f791c68f01bb49c8
   retained_spell_query_check_srd_spell_trigger_record:
     effects:
     - set:
@@ -327471,13 +326246,6 @@ tools:
         lasting_state: '{_lasting_state_id}'
       condition: source_state.concentration_effect_family == 'actor_spell_ward' and source_state.ward_source_id
         != null
-    - call: retained_spell_query_retire_srd_spell_barrier_record
-      params:
-        source_id: '{source_state.barrier_source_id}'
-        reason: concentration
-        lasting_state: '{_lasting_state_id}'
-      condition: source_state.concentration_effect_family == 'spell_barrier' and source_state.barrier_source_id
-        != null
     - call: retained_spell_query_retire_srd_illusion_source
       params:
         illusion_id: '{source_state.illusion_concentration_id}'
@@ -328071,34 +326839,6 @@ tools:
     - param_source_id_da8b650d256d2fc5
     - param_reason_851fbd1e6af5226e
     - param_lasting_state_f791c68f01bb49c8
-  retained_spell_query_end_srd_spell_barrier_source:
-    effects:
-    - set:
-        field: _ending_barrier
-        value: lasting_state.spell_barrier_sources[source_id]
-    - require:
-        condition: _ending_barrier != null
-        error: Select an actual saved barrier source.
-    - condition: _ending_barrier.installed == true
-      on_true:
-      - call: retained_spell_query_retire_srd_spell_barrier_record
-        params:
-          source_id: '{source_id}'
-          reason: '{reason}'
-          lasting_state: '{_lasting_state_id}'
-      - call: retained_spell_query_finish_srd_spell_barrier_concentration
-        params:
-          caster_state: '{_ending_barrier.caster_state_id}'
-          source_id: '{source_id}'
-          lasting_state: '{_lasting_state_id}'
-        condition: _ending_barrier.concentration == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_source_id_da8b650d256d2fc5
-    - param_reason_851fbd1e6af5226e
-    - param_lasting_state_f791c68f01bb49c8
   retained_spell_query_end_srd_spell_ward_source:
     effects:
     - set:
@@ -328384,22 +327124,6 @@ tools:
     parameters:
     - param_caster_state_5310b8b23a525eea
     - param_instance_d30527f3fa86248b
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_finish_srd_spell_barrier_concentration:
-    effects:
-    - call: retained_spell_query_end_srd_concentration_node
-      params:
-        source_state: '{_caster_state_id}'
-        target_state: '{caster_state.concentration_target_state_id}'
-        lasting_state: '{_lasting_state_id}'
-      condition: caster_state.concentration_effect_family == 'spell_barrier' and caster_state.barrier_source_id
-        == source_id
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_source_id_da8b650d256d2fc5
     - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_finish_srd_spell_ward_concentration:
     effects:
@@ -331661,77 +330385,6 @@ tools:
     - param_source_id_da8b650d256d2fc5
     - param_subject_3f9e3ffc3bfe8ffd
     - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_read_srd_barrier_body:
-    effects:
-    - set:
-        field: _boundary_source
-        value: lasting_state.spell_barrier_sources[source_id]
-    - require:
-        condition: _boundary_source.installed == true
-        error: Select an installed barrier source.
-    - set:
-        field: _barrier_body
-        value: _boundary_source.body
-    - set:
-        field: _barrier_plane
-        value: _boundary_source.plane
-    - set:
-        field: _barrier_radius
-        value: _boundary_source.radius
-    - condition: _boundary_source.mode == 'antilife'
-      on_true:
-      - call: retained_spell_query_srd_information_scene_entity
-        params:
-          subject: '{_boundary_source.caster_state_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - set:
-          field: _barrier_body
-          value: _info_scene_entity
-      - set:
-          field: _barrier_plane
-          value: _barrier_body.metadata.plane
-    - condition: _boundary_source.mode == 'resilient'
-      on_true:
-      - call: retained_spell_query_srd_information_scene_entity
-        params:
-          subject: '{_boundary_source.subject_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - set:
-          field: _sphere_anchor
-          value: _info_scene_entity
-      - set:
-          field: _barrier_plane
-          value: _sphere_anchor.metadata.plane
-      - set:
-          field: _barrier_body
-          value:
-            position:
-            - _sphere_anchor.position[0]
-            - _sphere_anchor.position[1]
-            - _sphere_anchor.position[2] + _boundary_source.center_offset
-            footprint:
-              kind: '''box'''
-              half_extents:
-              - 0
-              - 0
-            height: 0
-            metadata:
-              plane: _barrier_plane
-    - require:
-        condition: _barrier_body.footprint.kind == 'box'
-        error: Barrier boundaries currently require admitted box creature spaces.
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_source_id_da8b650d256d2fc5
-    - param_lasting_state_f791c68f01bb49c8
   retained_spell_query_read_srd_magic_zone_body:
     effects:
     - set:
@@ -332704,44 +331357,6 @@ tools:
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
-    - param_lasting_state_f791c68f01bb49c8
-  retained_spell_query_refresh_srd_spell_barriers:
-    effects:
-    - set:
-        field: _barriers_live
-        value: false
-    - condition: lasting_state.has_spell_barriers == true
-      on_true:
-      - set:
-          field: _barrier_ids
-          value: lasting_state.spell_barrier_source_ids
-      - for_each:
-          collection: _barrier_ids
-          as: _barrier_id
-          do:
-          - set:
-              field: _barrier_record
-              value: lasting_state.spell_barrier_sources[_barrier_id]
-          - condition: _barrier_record.installed == true
-            on_true:
-            - call: retained_spell_query_check_srd_spell_barrier_source
-              params:
-                caster_state: '{_barrier_record.caster_state_id}'
-                source_id: '{_barrier_id}'
-                lasting_state: '{_lasting_state_id}'
-              export_context:
-                _barrier_source_active: _barrier_source_active
-            - set:
-                field: _barriers_live
-                value: true
-              condition: _barrier_source_active == true
-    - set:
-        field: lasting_state.has_spell_barriers
-        value: _barriers_live
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
     - param_lasting_state_f791c68f01bb49c8
   retained_spell_query_refresh_srd_spell_triggers:
     effects:
@@ -334500,188 +333115,6 @@ tools:
     - param_kind_1dce8be147bf0907
     - param_ability_0dcc4f7073851c4e
     - param_attack_target_id_0ba8f8bf75f38a17
-  retained_spell_query_resolve_srd_barrier_interior_light:
-    effects:
-    - set:
-        field: _barrier_interior_light
-        value: null
-    - set:
-        field: _barrier_comfortable_dry
-        value: false
-    - set:
-        field: _barrier_light_serial
-        value: -1
-    - condition: lasting_state.has_spell_barriers == true
-      on_true:
-      - call: retained_spell_query_refresh_srd_spell_barriers
-        params:
-          lasting_state: '{_lasting_state_id}'
-      - condition: lasting_state.has_spell_barriers == true
-        on_true:
-        - set:
-            field: _barrier_ids
-            value: lasting_state.spell_barrier_source_ids
-        - for_each:
-            collection: _barrier_ids
-            as: _barrier_id
-            do:
-            - set:
-                field: _barrier_record
-                value: lasting_state.spell_barrier_sources[_barrier_id]
-            - condition: _barrier_record.installed == true
-              on_true:
-              - condition: _barrier_record.mode == 'hut' and _barrier_record.plane == plane
-                on_true:
-                - call: retained_spell_query_resolve_srd_barrier_point
-                  params:
-                    point: '{point}'
-                    plane: '{plane}'
-                    source_id: '{_barrier_id}'
-                    lasting_state: '{_lasting_state_id}'
-                  export_context:
-                    _barrier_point_inside: _barrier_point_inside
-                - condition: _barrier_point_inside == true and _barrier_record.serial > _barrier_light_serial
-                  on_true:
-                  - set:
-                      field: _barrier_interior_light
-                      value: _barrier_record.interior_light
-                  - set:
-                      field: _barrier_comfortable_dry
-                      value: true
-                  - set:
-                      field: _barrier_light_serial
-                      value: _barrier_record.serial
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_point_5302e4c3a7d97ba4
-    - param_plane_1f147b6f378b0935
-    - param_lasting_state_f791c68f01bb49c8
-  retained_spell_query_resolve_srd_barrier_membership:
-    effects:
-    - call: retained_spell_query_srd_information_scene_entity
-      params:
-        subject: '{subject}'
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _membership_subject
-        value: _info_scene_entity
-    - require:
-        condition: _membership_subject.footprint.kind == 'box'
-        error: Barrier membership currently requires an admitted box subject.
-    - set:
-        field: _membership_point
-        value: _membership_subject.position
-    - set:
-        field: _membership_point
-        value: position
-      condition: position != null
-    - call: retained_spell_query_read_srd_barrier_body
-      params:
-        source_id: '{source_id}'
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _barrier_body: _barrier_body
-        _barrier_plane: _barrier_plane
-        _barrier_radius: _barrier_radius
-    - set:
-        field: _barrier_inside
-        value: false
-    - set:
-        field: _barrier_overlap
-        value: false
-    - condition: _membership_subject.metadata.plane == _barrier_plane
-      on_true:
-      - set:
-          field: _membership_axis_0
-          value: abs(_membership_point[0] - _barrier_body.position[0])
-      - set:
-          field: _membership_axis_1
-          value: abs(_membership_point[1] - _barrier_body.position[1])
-      - set:
-          field: _membership_axis_2
-          value: abs(_membership_point[2] + _membership_subject.height * 0.5 - _barrier_body.position[2]
-            - _barrier_body.height * 0.5)
-      - set:
-          field: _membership_far_0
-          value: max(0, _membership_axis_0 + _membership_subject.footprint.half_extents[0] - _barrier_body.footprint.half_extents[0])
-      - set:
-          field: _membership_far_1
-          value: max(0, _membership_axis_1 + _membership_subject.footprint.half_extents[1] - _barrier_body.footprint.half_extents[1])
-      - set:
-          field: _membership_far_2
-          value: max(0, _membership_axis_2 + _membership_subject.height * 0.5 - _barrier_body.height *
-            0.5)
-      - set:
-          field: _membership_near_0
-          value: max(0, _membership_axis_0 - _membership_subject.footprint.half_extents[0] - _barrier_body.footprint.half_extents[0])
-      - set:
-          field: _membership_near_1
-          value: max(0, _membership_axis_1 - _membership_subject.footprint.half_extents[1] - _barrier_body.footprint.half_extents[1])
-      - set:
-          field: _membership_near_2
-          value: max(0, _membership_axis_2 - _membership_subject.height * 0.5 - _barrier_body.height *
-            0.5)
-      - set:
-          field: _barrier_inside
-          value: _membership_far_0 ** 2 + _membership_far_1 ** 2 + _membership_far_2 ** 2 <= _barrier_radius
-            ** 2
-      - set:
-          field: _barrier_overlap
-          value: _membership_near_0 ** 2 + _membership_near_1 ** 2 + _membership_near_2 ** 2 <= _barrier_radius
-            ** 2
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_subject_3f9e3ffc3bfe8ffd
-    - param_source_id_da8b650d256d2fc5
-    - param_position_d950bc1d28e00ae0
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_resolve_srd_barrier_point:
-    effects:
-    - call: retained_spell_query_read_srd_barrier_body
-      params:
-        source_id: '{source_id}'
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _barrier_body: _barrier_body
-        _barrier_plane: _barrier_plane
-        _barrier_radius: _barrier_radius
-    - set:
-        field: _barrier_point_inside
-        value: false
-    - condition: plane == _barrier_plane
-      on_true:
-      - set:
-          field: _barrier_nearest_point
-          value:
-          - min(max(point[0], _barrier_body.position[0] - _barrier_body.footprint.half_extents[0]), _barrier_body.position[0]
-            + _barrier_body.footprint.half_extents[0])
-          - min(max(point[1], _barrier_body.position[1] - _barrier_body.footprint.half_extents[1]), _barrier_body.position[1]
-            + _barrier_body.footprint.half_extents[1])
-          - min(max(point[2], _barrier_body.position[2]), _barrier_body.position[2] + _barrier_body.height)
-      - call: measure_srd_information_distance
-        params:
-          start: '{point}'
-          end: '{_barrier_nearest_point}'
-        export_context:
-          _scene_distance: _scene_distance
-      - set:
-          field: _barrier_point_inside
-          value: _scene_distance <= _barrier_radius
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_point_5302e4c3a7d97ba4
-    - param_plane_1f147b6f378b0935
-    - param_source_id_da8b650d256d2fc5
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_resolve_srd_befuddlement_projection:
     effects:
     - set:
@@ -337212,19 +335645,6 @@ tools:
     - set:
         field: _information_light
         value: ambient
-    - condition: lasting_state.has_spell_barriers == true
-      on_true:
-      - call: retained_spell_query_resolve_srd_barrier_interior_light
-        params:
-          point: '{point}'
-          plane: '{plane}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _barrier_interior_light: _barrier_interior_light
-      - set:
-          field: _information_light
-          value: _barrier_interior_light
-        condition: _barrier_interior_light != null
     - set:
         field: _lighting_records
         value: []
@@ -341993,32 +340413,6 @@ tools:
     parameters:
     - param_source_id_da8b650d256d2fc5
     - param_reason_e29b08d4922a664b
-    - param_lasting_state_f791c68f01bb49c8
-  retained_spell_query_retire_srd_spell_barrier_record:
-    effects:
-    - set:
-        field: _retired_barrier
-        value: lasting_state.spell_barrier_sources[source_id]
-    - require:
-        condition: _retired_barrier != null
-        error: Select an actual saved barrier source.
-    - condition: _retired_barrier.installed == true
-      on_true:
-      - set:
-          field: lasting_state.spell_barrier_sources.{source_id}.installed
-          value: false
-      - set:
-          field: lasting_state.spell_barrier_sources.{source_id}.ended_reason
-          value: reason
-      - set:
-          field: lasting_state.spell_barrier_sources.{source_id}.ended_tick
-          value: lasting_state.lasting_tick
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_source_id_da8b650d256d2fc5
-    - param_reason_851fbd1e6af5226e
     - param_lasting_state_f791c68f01bb49c8
   retained_spell_query_retire_srd_spell_magic_zone_record:
     effects:
@@ -355525,17 +353919,6 @@ tools:
     - set:
         field: _step_environment_found
         value: false
-    - condition: lasting_state.spell_barrier_sources != null and source_id in lasting_state.spell_barrier_sources
-      on_true:
-      - set:
-          field: _step_environment_record
-          value: lasting_state.spell_barrier_sources[source_id]
-      - condition: _step_environment_record.installed == true and (_step_environment_record.expires_tick
-          == null or lasting_state.lasting_tick < _step_environment_record.expires_tick)
-        on_true:
-        - set:
-            field: _step_environment_found
-            value: true
     - condition: lasting_state.spell_magic_zone_sources != null and source_id in lasting_state.spell_magic_zone_sources
       on_true:
       - set:
@@ -355590,15 +353973,15 @@ tools:
           value: lasting_state.turn_effects
     - for_each:
         collection: _step_environment_records
-        as: _step_environment_record
+        as: _step_environment_effect
         do:
-        - condition: (_step_environment_record.instance == source_id or _step_environment_record.source_id
-            == source_id or _step_environment_record.id == source_id) and _step_environment_record.active
-            != false and _step_environment_record.installed != false
+        - condition: (_step_environment_effect.instance == source_id or _step_environment_effect.source_id
+            == source_id or _step_environment_effect.id == source_id) and _step_environment_effect.active
+            != false and _step_environment_effect.installed != false
           on_true:
-          - condition: (_step_environment_record.expires_tick == null or lasting_state.lasting_tick <
-              _step_environment_record.expires_tick) and (_step_environment_record.expires_seconds ==
-              null or lasting_state.lasting_tick * 3 < _step_environment_record.expires_seconds)
+          - condition: (_step_environment_effect.expires_tick == null or lasting_state.lasting_tick <
+              _step_environment_effect.expires_tick) and (_step_environment_effect.expires_seconds ==
+              null or lasting_state.lasting_tick * 3 < _step_environment_effect.expires_seconds)
             on_true:
             - set:
                 field: _step_environment_found
@@ -360675,54 +359058,10 @@ tools:
             value: _srd_factored_choice_recovery_source_id
           - label: '''Actual Dispel check'''
             value: _adoption_dispel_detail
-    - condition: _srd_factored_choice_spell == 'dispel_magic' and _srd_factored_choice_recovery_choice
-        == 'barrier'
-      on_true:
-      - call: dispel_srd_barrier_owned_source
-        params:
-          caster_state: '{_caster_state_id}'
-          caster: '{_caster_id}'
-          source_id: '{_srd_factored_choice_recovery_source_id}'
-          slot_level: '{_srd_factored_choice_slot_level}'
-          casting_modifier: '{_srd_factored_choice_casting_modifier}'
-          casting_ability: '{_srd_factored_choice_casting_ability}'
-          point: '{_srd_factored_choice_recovery_position}'
-        export_context:
-          _adoption_dispel_check: _adoption_dispel_check
-      - set:
-          field: _dispel_checks
-          value:
-          - _adoption_dispel_check
-      - call: initialize_srd_lite_constants_5e5a903e2221
-        export_context: '*'
-      - set:
-          field: _adoption_dispel_detail
-          value: '''Dispel Magic has no effect on Guards and Wards itself.'''
-        condition: _adoption_dispel_check.no_effect == true
-      - condition: _adoption_dispel_check.roll != null
-        on_true:
-        - call: format_srd_information_projection
-          params:
-            message: 'd20 {_adoption_dispel_check.roll.results}; selected {_adoption_dispel_check.roll.total};
-              modifier {_adoption_dispel_check.roll.modifier}; DC {_adoption_dispel_check.dc}; effect
-              ended: {_adoption_dispel_check.ended}'
-          export_context:
-            _info_projection_message: _info_projection_message
-        - set:
-            field: _adoption_dispel_detail
-            value: _info_projection_message
-      - set:
-          field: _spell_summary_rows
-          value:
-          - label: '''Selected source ended'''
-            value: _adoption_dispel_check.ended
-      - set:
-          field: _spell_detail_rows
-          value:
-          - label: '''Source'''
-            value: _srd_factored_choice_recovery_source_id
-          - label: '''Actual Dispel check'''
-            value: _adoption_dispel_detail
+    - require:
+        condition: not (_srd_factored_choice_spell == 'dispel_magic' and _srd_factored_choice_recovery_choice
+          == 'barrier')
+        error: Select an actual barrier source.
     - condition: _srd_factored_choice_spell == 'dispel_magic' and _srd_factored_choice_recovery_choice
         == 'supply'
       on_true:
@@ -361383,14 +359722,6 @@ tools:
         - require:
             condition: _magic_zone_movement_allowed == true
             error: The actual source Forcecage blocks ordinary passage.
-    - call: check_srd_barrier_movement
-      params:
-        subject: '{_srd_factored_choice_subject}'
-        destination: '{_srd_factored_choice_destination}'
-        plane: '{_srd_factored_choice_plane}'
-        teleport: '{_srd_factored_choice_teleport}'
-        sphere_source_id: '{_srd_factored_choice_sphere_source_id}'
-      condition: lasting_state.has_spell_barriers == true
     - call: check_srd_mansion_servant_movement
       params:
         subject: '{_srd_factored_choice_subject}'
@@ -361664,22 +359995,6 @@ tools:
       - require:
           condition: _magic_zone_movement_allowed == true
           error: The actual source Forcecage blocks ordinary passage.
-    - condition: lasting_state.has_spell_barriers == true
-      on_true:
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_actor_state_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - set:
-          field: _moving_barrier_subject
-          value: _info_scene_entity
-      - call: check_srd_barrier_movement
-        params:
-          subject: '{_actor_state_id}'
-          destination: '{_srd_factored_choice_destination}'
-          plane: '{_moving_barrier_subject.metadata.plane}'
     - require:
         condition: lasting_state.spatial_scene != null
         error: This operation needs the admitted spatial scene.
@@ -366374,9 +364689,6 @@ tools:
     - set:
         field: _gravity_receiver_telekinesis_source_id
         value: ''''''
-    - set:
-        field: _gravity_receiver_sphere_source_id
-        value: ''''''
   initialize_srd_lite_constants_f02c2ad7b8a5:
     description: Initialize the shared immutable context values.
     metadata:
@@ -367445,9 +365757,6 @@ tools:
     - set:
         field: _tsunami_receiver_telekinesis_source_id
         value: ''''''
-    - set:
-        field: _tsunami_receiver_sphere_source_id
-        value: ''''''
   initialize_srd_lite_constants_1d0b777a9035:
     description: Initialize the shared immutable context values.
     metadata:
@@ -367463,9 +365772,6 @@ tools:
     - set:
         field: _ice_fixed_telekinesis_source_id
         value: ''''''
-    - set:
-        field: _ice_fixed_sphere_source_id
-        value: ''''''
   initialize_srd_lite_constants_7399410f8c48:
     description: Initialize the shared immutable context values.
     metadata:
@@ -367480,9 +365786,6 @@ tools:
         value: ''''''
     - set:
         field: _whirl_receiver_telekinesis_source_id
-        value: ''''''
-    - set:
-        field: _whirl_receiver_sphere_source_id
         value: ''''''
   ensure_srd_weapon_copies:
     description: Synchronize actual quantities with stable local copy serials. Lost serials are never
