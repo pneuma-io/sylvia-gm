@@ -39860,7 +39860,6 @@ state_kinds:
       has_mansion_servants: {type: boolean}
       has_meld_stone_sources: {type: boolean}
       has_memory_spells: {type: boolean}
-      has_mirage_pending_support_losses: {type: boolean}
       has_mirage_spells: {}
       has_moonbeam: {type: boolean}
       has_move_earth: {}
@@ -40077,18 +40076,6 @@ state_kinds:
             source_sha256: {}
             spell: {}
             stone: {}
-      mirage_geometry_bases: {}
-      mirage_pending_support_losses:
-        type: array
-        items:
-          type: object
-          properties:
-            body:
-              type: object
-              properties:
-                actor_id: {}
-      mirage_source_ids: {}
-      mirage_sources: {}
       move_earth_source_ids: {}
       move_earth_sources: {}
       native_mummy_dust_bodies:
@@ -40207,7 +40194,6 @@ state_kinds:
             subject: {}
             teleport: {}
             wall_source_ids: {}
-      pending_srd_action: {}
       pending_srd_action_sequence: {type: integer}
       pending_srd_action_stack:
         type: array
@@ -53610,8 +53596,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: grant_srd_resourceful_inspiration
       params:
         target_state: '{_target_state_id}'
@@ -56167,8 +56151,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
     - call: drain_srd_contingency_releases
@@ -57899,8 +57881,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
     - call: drain_srd_contingency_releases
@@ -65778,8 +65758,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
     - call: drain_srd_contingency_releases
@@ -73388,10 +73366,6 @@ tools:
       on_true:
       - call: handoff_srd_telekinesis_releases
         params: {}
-    - condition: lasting_state.has_mirage_pending_support_losses == true
-      on_true:
-      - call: handoff_srd_mirage_support_losses
-        params: {}
     - condition: lasting_state.has_delayed_blast_detonations == true
       on_true:
       - call: resolve_srd_delayed_blast_detonations
@@ -73642,10 +73616,6 @@ tools:
       on_true:
       - call: handoff_srd_telekinesis_releases
         params: {}
-    - condition: lasting_state.has_mirage_pending_support_losses == true
-      on_true:
-      - call: handoff_srd_mirage_support_losses
-        params: {}
     - condition: lasting_state.has_delayed_blast_detonations == true
       on_true:
       - call: resolve_srd_delayed_blast_detonations
@@ -73752,8 +73722,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
     narrative:
@@ -77545,10 +77513,6 @@ tools:
         condition: lasting_state.has_rope_trick_pending_drops != true
         error: Settle the actual queued Rope Trick drop before another ordinary action or time advance.
     - require:
-        condition: lasting_state.has_mirage_pending_support_losses != true and (lasting_state.mirage_pending_support_losses
-          == null or len(lasting_state.mirage_pending_support_losses) == 0)
-        error: Settle the queued Mirage support loss before another ordinary action or time advance.
-    - require:
         condition: lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
           == 0
         error: Complete the pending reaction window before advancing its turn or time. If its completion
@@ -77656,8 +77620,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: settle_srd_extradimensional_returns
       condition: lasting_state.has_extradimensional_pending_returns == true and (lasting_state.pending_srd_action_stack
         == null or len(lasting_state.pending_srd_action_stack) == 0)
@@ -83409,10 +83371,6 @@ tools:
     - require:
         condition: lasting_state.has_rope_trick_pending_drops != true
         error: Settle the actual queued Rope Trick drop before another ordinary action or time advance.
-    - require:
-        condition: lasting_state.has_mirage_pending_support_losses != true and (lasting_state.mirage_pending_support_losses
-          == null or len(lasting_state.mirage_pending_support_losses) == 0)
-        error: Settle the queued Mirage support loss before another ordinary action or time advance.
     - set:
         field: _pending_spell_operation_lost
         value: caster_state.pending_srd_completion_id != null and lasting_state.pending_srd_actions[caster_state.pending_srd_completion_id].stage
@@ -103640,8 +103598,6 @@ tools:
       condition: state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: state.has_mirage_pending_support_losses == true
     - call: settle_srd_extradimensional_returns
       condition: state.has_extradimensional_pending_returns == true and (state.pending_srd_action_stack
         == null or len(state.pending_srd_action_stack) == 0)
@@ -105185,8 +105141,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
     - call: settle_srd_tsunami_exits_node
@@ -105387,8 +105341,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
     - call: settle_srd_disappeared_steed_riders
@@ -109181,10 +109133,6 @@ tools:
     - require:
         condition: lasting_state.has_rope_trick_pending_drops != true
         error: Settle the actual queued Rope Trick drop before another ordinary action or time advance.
-    - require:
-        condition: lasting_state.has_mirage_pending_support_losses != true and (lasting_state.mirage_pending_support_losses
-          == null or len(lasting_state.mirage_pending_support_losses) == 0)
-        error: Settle the queued Mirage support loss before another ordinary action or time advance.
     - call: qualify_srd_shapechange_weapon
       params:
         actor: '{_actor_id}'
@@ -110713,10 +110661,6 @@ tools:
     - require:
         condition: lasting_state.has_rope_trick_pending_drops != true
         error: Settle the actual queued Rope Trick drop before another ordinary action or time advance.
-    - require:
-        condition: lasting_state.has_mirage_pending_support_losses != true and (lasting_state.mirage_pending_support_losses
-          == null or len(lasting_state.mirage_pending_support_losses) == 0)
-        error: Settle the queued Mirage support loss before another ordinary action or time advance.
     - condition: actor.created_spell_id == 'finger_of_death' and actor.form_attack_in_progress != true
       on_true:
       - call: qualify_srd_finger_death_zombie_body
@@ -114229,8 +114173,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: settle_srd_extradimensional_returns
       condition: lasting_state.has_extradimensional_pending_returns == true and (lasting_state.pending_srd_action_stack
         == null or len(lasting_state.pending_srd_action_stack) == 0)
@@ -115957,10 +115899,6 @@ tools:
     - require:
         condition: lasting_state.has_rope_trick_pending_drops != true
         error: Settle the actual queued Rope Trick drop before another ordinary action or time advance.
-    - require:
-        condition: lasting_state.has_mirage_pending_support_losses != true and (lasting_state.mirage_pending_support_losses
-          == null or len(lasting_state.mirage_pending_support_losses) == 0)
-        error: Settle the queued Mirage support loss before another ordinary action or time advance.
     - set:
         field: _spell_hit_window_deferred
         value: false
@@ -119751,8 +119689,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
     - call: settle_srd_disappeared_steed_riders
@@ -128012,28 +127948,6 @@ tools:
               list: _route_cuts
               value:
                 t: _thorn_route_interval.exit
-    - condition: lasting_state.has_mirage_spells == true and movement_mode == 'walk' and ignore_ground_environments
-        != true
-      on_true:
-      - call: collect_srd_mirage_route_intervals
-        params:
-          start: '{start}'
-          end: '{end}'
-          plane: '{plane}'
-        export_context:
-          _mirage_route_intervals: _mirage_route_intervals
-      - for_each:
-          collection: _mirage_route_intervals
-          as: _mirage_cost_interval
-          do:
-          - list_push:
-              list: _route_cuts
-              value:
-                t: _mirage_cost_interval.entry
-          - list_push:
-              list: _route_cuts
-              value:
-                t: _mirage_cost_interval.exit
     - set:
         field: _gust_route_sources
         value: []
@@ -128234,20 +128148,8 @@ tools:
               - start[1] + (end[1] - start[1]) * _route_mid
               - start[2] + (end[2] - start[2]) * _route_mid
           - set:
-              field: _mirage_ground_enabled
-              value: movement_mode == 'walk' and ignore_ground_environments != true
-          - call: resolve_srd_mirage_ground_point
-            params:
-              point: '{_route_point}'
-              plane: '{plane}'
-              enabled: '{_mirage_ground_enabled}'
-            export_context:
-              _mirage_ground_clear: _mirage_ground_clear
-              _mirage_ground_difficult: _mirage_ground_difficult
-          - set:
               field: _route_piece_difficult
-              value: (base_difficult == true and _mirage_ground_clear != true) or _mirage_ground_difficult
-                == true
+              value: base_difficult == true
           - call: initialize_srd_lite_constants_81fd644ea494
             export_context: '*'
           - set:
@@ -128316,10 +128218,7 @@ tools:
                       field: _route_plants
                       value: true
                     condition: _route_zone.metadata.plants == true
-                  - condition: (_route_zone.metadata.difficult == true and (_mirage_ground_clear != true
-                      or _route_zone.metadata.ground_environment == true or _route_zone.metadata.source_spell
-                      != null or _route_zone.metadata.source_environment_id != null or _route_zone.metadata.plant_growth
-                      == true)) or _route_zone.id in _ice_storm_route_zone_ids
+                  - condition: (_route_zone.metadata.difficult == true) or _route_zone.id in _ice_storm_route_zone_ids
                     on_true:
                     - set:
                         field: _route_piece_difficult
@@ -132784,10 +132683,6 @@ tools:
     - param_lasting_state_96539872bfba5bf5
   require_srd_pending_window_closed:
     effects:
-    - require:
-        condition: lasting_state.has_mirage_pending_support_losses != true and (lasting_state.mirage_pending_support_losses
-          == null or len(lasting_state.mirage_pending_support_losses) == 0)
-        error: Settle the queued Mirage support loss before another ordinary action or time advance.
     - set:
         field: _window_fall_open
         value: false
@@ -133600,10 +133495,6 @@ tools:
         condition: lasting_state.has_rope_trick_pending_drops != true
         error: Settle the actual queued Rope Trick drop before another ordinary action or time advance.
     - require:
-        condition: lasting_state.has_mirage_pending_support_losses != true and (lasting_state.mirage_pending_support_losses
-          == null or len(lasting_state.mirage_pending_support_losses) == 0)
-        error: Settle the queued Mirage support loss before another ordinary action or time advance.
-    - require:
         condition: lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
           == 0
         error: Complete the pending reaction window before this casting action.
@@ -134086,10 +133977,6 @@ tools:
     - require:
         condition: caster_state.extended_casting != null and caster_state.extended_casting.spell in definitions.srd_lite_implemented
         error: Continue only an existing selected SRD Lite cast.
-    - require:
-        condition: state.has_mirage_pending_support_losses != true and (state.mirage_pending_support_losses
-          == null or len(state.mirage_pending_support_losses) == 0)
-        error: Settle the queued Mirage support loss before another ordinary action or time advance.
     - require:
         condition: lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
           == 0
@@ -168365,32 +168252,6 @@ tools:
             - set:
                 field: _dismiss_count
                 value: _dismiss_count + 1
-    - condition: lasting_state.mirage_source_ids != null
-      on_true:
-      - set:
-          field: _lifetime_dismiss_mirage_rows
-          value: lasting_state.mirage_source_ids
-      - for_each:
-          collection: _lifetime_dismiss_mirage_rows
-          as: _lifetime_dismiss_mirage_item
-          do:
-          - set:
-              field: _lifetime_dismiss_mirage_record
-              value: lasting_state.mirage_sources[_lifetime_dismiss_mirage_item]
-          - condition: _lifetime_dismiss_mirage_record.installed == true and _lifetime_dismiss_mirage_record.permanent
-              != true and _lifetime_dismiss_mirage_record.cast_id == cast_id and _lifetime_dismiss_mirage_record.source_caster_id
-              == _caster_state_id and _lifetime_dismiss_mirage_record.ongoing_duration == true and _lifetime_dismiss_mirage_record.expires_tick
-              != null and lasting_state.lasting_tick < _lifetime_dismiss_mirage_record.expires_tick
-            on_true:
-            - list_push:
-                list: _dismiss_adoption_sources
-                value:
-                  kind: '''mirage'''
-                  id: _lifetime_dismiss_mirage_item
-                  subject: ''''''
-            - set:
-                field: _dismiss_count
-                value: _dismiss_count + 1
     - condition: lasting_state.telekinesis_sources != null
       on_true:
       - set:
@@ -168712,13 +168573,9 @@ tools:
           params:
             source_id: '{_dismiss_adoption.id}'
           condition: _dismiss_adoption.kind == 'passwall'
-        - condition: _dismiss_adoption.kind == 'mirage'
-          on_true:
-          - call: retire_srd_mirage_source
-            params:
-              mirage_id: '{_dismiss_adoption.id}'
-              reason: removed
-          - call: refresh_srd_mirage_sources
+        - require:
+            condition: _dismiss_adoption.kind != 'mirage'
+            error: Select the exact saved Mirage source before changing its support.
         - call: end_srd_owned_telekinesis_source
           params:
             source_id: '{_dismiss_adoption.id}'
@@ -168822,8 +168679,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: settle_srd_extradimensional_returns
       condition: lasting_state.has_extradimensional_pending_returns == true and (lasting_state.pending_srd_action_stack
         == null or len(lasting_state.pending_srd_action_stack) == 0)
@@ -194004,8 +193859,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
     - call: settle_srd_tsunami_exits_node
@@ -234324,421 +234177,15 @@ tools:
     - param_casting_modifier_9a9a4e2b442ebd3e
     - param_casting_ability_4f7c91e80cfaaddf
     - param_caster_1fd4cc6e58f0f964
-  check_srd_mirage_source:
-    effects:
-    - require:
-        condition: mirage_id in lasting_state.mirage_sources
-        error: Select an actual Mirage source.
-    - set:
-        field: _mirage_record
-        value: lasting_state.mirage_sources[mirage_id]
-    - set:
-        field: _mirage_active
-        value: _mirage_record.installed == true and lasting_state.lasting_tick < _mirage_record.expires_tick
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_mirage_id_6ba5dd75128fa135
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retire_srd_mirage_source:
-    effects:
-    - call: queue_srd_mirage_support_loss
-      params:
-        mirage_id: '{mirage_id}'
-    - require:
-        condition: mirage_id in lasting_state.mirage_sources
-        error: Select an actual Mirage source.
-    - set:
-        field: _mirage_record
-        value: lasting_state.mirage_sources[mirage_id]
-    - set:
-        field: lasting_state.mirage_sources.{mirage_id}.installed
-        value: false
-    - set:
-        field: lasting_state.mirage_sources.{mirage_id}.retired_reason
-        value: reason
-    - set:
-        field: _mirage_retiring_ids
-        value: _mirage_record.piece_ids
-    - set:
-        field: _mirage_existing_pieces
-        value: lasting_state.spatial_scene.geometry
-    - for_each:
-        collection: _mirage_existing_pieces
-        as: _mirage_piece
-        do:
-        - call: retire_srd_mirage_piece
-          params:
-            subject: '{_mirage_piece.id}'
-            mirage_id: '{mirage_id}'
-          condition: _mirage_piece.id in _mirage_retiring_ids and _mirage_piece.metadata.mirage_source_id
-            == mirage_id
-    - condition: _mirage_record.terrain_subject_ids != null
-      on_true:
-      - set:
-          field: _mirage_retiring_geometry_ids
-          value: _mirage_record.terrain_subject_ids
-      - for_each:
-          collection: _mirage_retiring_geometry_ids
-          as: _mirage_retiring_geometry
-          do:
-          - call: project_srd_mirage_geometry
-            params:
-              subject: '{_mirage_retiring_geometry}'
-            condition: state.mirage_geometry_bases[_mirage_retiring_geometry] != null
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_mirage_id_6ba5dd75128fa135
-    - param_reason_8784137002ddbbb5
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retire_srd_mirage_piece:
-    effects:
-    - call: queue_srd_mirage_support_loss
-      params:
-        mirage_id: '{mirage_id}'
-    - set:
-        field: _mirage_piece_rows
-        value: lasting_state.spatial_scene.geometry
-    - set:
-        field: _mirage_kept_pieces
-        value: []
-    - for_each:
-        collection: _mirage_piece_rows
-        as: _mirage_piece
-        do:
-        - condition: _mirage_piece.id == subject and _mirage_piece.metadata.mirage_source_id == mirage_id
-          on_true:
-          - require:
-              condition: _mirage_piece.metadata.participant_ref == null
-              error: An illusion piece cannot retire a creature.
-          on_false:
-          - list_push:
-              list: _mirage_kept_pieces
-              value: _mirage_piece
-    - set:
-        field: lasting_state.spatial_scene.geometry
-        value: _mirage_kept_pieces
-    - set:
-        field: lasting_state.spatial_scene.map.revision
-        value: lasting_state.spatial_scene.map.revision + 1
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_subject_3f9e3ffc3bfe8ffd
-    - param_mirage_id_6ba5dd75128fa135
-    - param_lasting_state_7bff8d20c3cf7d0f
   refresh_srd_mirage_sources:
     effects:
     - set:
-        field: _mirage_source_ids
-        value: lasting_state.mirage_source_ids
-    - set:
-        field: _mirage_any_active
-        value: false
-    - for_each:
-        collection: _mirage_source_ids
-        as: _mirage_check_id
-        do:
-        - call: check_srd_mirage_source
-          params:
-            mirage_id: '{_mirage_check_id}'
-          export_context:
-            _mirage_active: _mirage_active
-            _mirage_record: _mirage_record
-        - call: retire_srd_mirage_source
-          params:
-            mirage_id: '{_mirage_check_id}'
-            reason: expiry
-          condition: _mirage_active != true and _mirage_record.installed == true
-        - condition: _mirage_active == true
-          on_true:
-          - set:
-              field: _mirage_any_active
-              value: true
-          - set:
-              field: _mirage_actual_pieces
-              value: lasting_state.spatial_scene.geometry
-          - for_each:
-              collection: _mirage_actual_pieces
-              as: _mirage_actual_piece
-              do:
-              - call: retire_srd_mirage_piece
-                params:
-                  subject: '{_mirage_actual_piece.id}'
-                  mirage_id: '{_mirage_check_id}'
-                condition: _mirage_actual_piece.metadata.mirage_source_id == _mirage_check_id and (_mirage_actual_piece.metadata.plane
-                  != _mirage_record.plane or (_mirage_actual_piece.volume.max[0] < _mirage_record.corner[0]
-                  or _mirage_actual_piece.volume.min[0] > _mirage_record.corner[0] + _mirage_record.side
-                  or _mirage_actual_piece.volume.max[1] < _mirage_record.corner[1] or _mirage_actual_piece.volume.min[1]
-                  > _mirage_record.corner[1] + _mirage_record.side))
-    - set:
         field: lasting_state.has_mirage_spells
-        value: _mirage_any_active
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
-  collect_srd_mirage_route_intervals:
-    effects:
-    - set:
-        field: _mirage_route_intervals
-        value: []
-    - set:
-        field: _mirage_route_ids
-        value: lasting_state.mirage_source_ids
-    - for_each:
-        collection: _mirage_route_ids
-        as: _mirage_route_id
-        do:
-        - call: check_srd_mirage_source
-          params:
-            mirage_id: '{_mirage_route_id}'
-          export_context:
-            _mirage_active: _mirage_active
-            _mirage_record: _mirage_record
-        - condition: _mirage_active == true and _mirage_record.plane == plane
-          on_true:
-          - set:
-              field: _mirage_route_volume
-              value:
-                kind: '''box'''
-                min:
-                - _mirage_record.corner[0]
-                - _mirage_record.corner[1]
-                - lasting_state.spatial_scene.map.bounds.min[2]
-                max:
-                - _mirage_record.corner[0] + _mirage_record.side
-                - _mirage_record.corner[1] + _mirage_record.side
-                - lasting_state.spatial_scene.map.bounds.max[2]
-          - call: srd_information_segment_interval
-            params:
-              start: '{start}'
-              end: '{end}'
-              volume: '{_mirage_route_volume}'
-            export_context:
-              _segment_hit: _segment_hit
-              _segment_entry: _segment_entry
-              _segment_exit: _segment_exit
-          - list_push:
-              list: _mirage_route_intervals
-              value:
-                entry: _segment_entry
-                exit: _segment_exit
-                id: _mirage_route_id
-            condition: _segment_hit == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_start_d98e3be2ca5dca70
-    - param_end_2ff639971e9448b4
-    - param_plane_1f147b6f378b0935
-    - param_lasting_state_7bff8d20c3cf7d0f
-  resolve_srd_mirage_ground_point:
-    effects:
-    - set:
-        field: _mirage_ground_clear
         value: false
-    - set:
-        field: _mirage_ground_difficult
-        value: false
-    - set:
-        field: _mirage_ground_selected
-        value: null
-    - condition: enabled == true and lasting_state.has_mirage_spells == true
-      on_true:
-      - set:
-          field: _mirage_point_ids
-          value: lasting_state.mirage_source_ids
-      - for_each:
-          collection: _mirage_point_ids
-          as: _mirage_point_id
-          do:
-          - call: check_srd_mirage_source
-            params:
-              mirage_id: '{_mirage_point_id}'
-            export_context:
-              _mirage_active: _mirage_active
-              _mirage_record: _mirage_record
-          - set:
-              field: _mirage_ground_selected
-              value: _mirage_point_id
-            condition: _mirage_active == true and _mirage_record.plane == plane and point[0] >= _mirage_record.corner[0]
-              and point[0] <= _mirage_record.corner[0] + _mirage_record.side and point[1] >= _mirage_record.corner[1]
-              and point[1] <= _mirage_record.corner[1] + _mirage_record.side
-      - condition: _mirage_ground_selected != null
-        on_true:
-        - require:
-            condition: _mirage_ground_selected in lasting_state.mirage_sources
-            error: Select an actual Mirage source.
-        - set:
-            field: _mirage_record
-            value: lasting_state.mirage_sources[_mirage_ground_selected]
-        - condition: _mirage_record.ground_mode != 'unchanged'
-          on_true:
-          - call: qualify_srd_environment_ground
-            params:
-              point: '{point}'
-              plane: '{plane}'
-          - set:
-              field: _mirage_ground_clear
-              value: _mirage_record.ground_mode == 'clear'
-          - set:
-              field: _mirage_ground_difficult
-              value: _mirage_record.ground_mode == 'difficult'
     metadata:
       category: internal
       visible_to_player: false
     parameters:
-    - param_point_5302e4c3a7d97ba4
-    - param_plane_1f147b6f378b0935
-    - name: enabled
-      type: boolean
-      required: false
-      default: true
-    - param_lasting_state_7bff8d20c3cf7d0f
-  project_srd_mirage_geometry:
-    effects:
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
-    - set:
-        field: _mirage_geometry
-        value: null
-    - set:
-        field: _mirage_geometry_rows
-        value: lasting_state.spatial_scene.geometry
-    - for_each:
-        collection: _mirage_geometry_rows
-        as: _mirage_geometry_row
-        do:
-        - set:
-            field: _mirage_geometry
-            value: _mirage_geometry_row
-          condition: _mirage_geometry_row.id == subject
-    - require:
-        condition: _mirage_geometry != null
-        error: Select actual admitted terrain geometry.
-    - require:
-        condition: lasting_state.mirage_geometry_bases[subject] != null
-        error: Geometry has no authentic Mirage restoration source.
-    - set:
-        field: _mirage_base
-        value: lasting_state.mirage_geometry_bases[subject]
-    - set:
-        field: _mirage_projection
-        value: null
-    - set:
-        field: _mirage_projection_id
-        value: null
-    - set:
-        field: _mirage_projection_ids
-        value: _mirage_base.source_ids
-    - for_each:
-        collection: _mirage_projection_ids
-        as: _mirage_projection_candidate
-        do:
-        - call: check_srd_mirage_source
-          params:
-            mirage_id: '{_mirage_projection_candidate}'
-          export_context:
-            _mirage_active: _mirage_active
-            _mirage_record: _mirage_record
-        - condition: _mirage_active == true
-          on_true:
-          - set:
-              field: _mirage_projection_id
-              value: _mirage_projection_candidate
-          - set:
-              field: _mirage_projection
-              value: _mirage_record.terrain_changes[subject]
-    - set:
-        field: _mirage_geometry_volume
-        value: _mirage_base.original.volume
-    - set:
-        field: _mirage_geometry_movement
-        value: _mirage_base.original.movement
-    - set:
-        field: _mirage_geometry_visibility
-        value: _mirage_base.original.visibility
-    - set:
-        field: _mirage_geometry_ground
-        value: _mirage_base.original.metadata.ground
-    - set:
-        field: _mirage_geometry_terrain
-        value: null
-    - set:
-        field: _mirage_geometry_tactile
-        value: null
-    - condition: _mirage_projection != null
-      on_true:
-      - set:
-          field: _mirage_geometry_volume
-          value:
-            kind: '''box'''
-            min: _mirage_projection.minimum
-            max: _mirage_projection.maximum
-      - set:
-          field: _mirage_geometry_movement
-          value: _mirage_projection.movement
-      - set:
-          field: _mirage_geometry_visibility
-          value: '''clear'''
-      - set:
-          field: _mirage_geometry_ground
-          value: _mirage_projection.ground
-      - set:
-          field: _mirage_geometry_terrain
-          value: _mirage_projection.terrain_kind
-      - set:
-          field: _mirage_geometry_tactile
-          value: _mirage_projection.tactile_kind
-    - set:
-        field: _mirage_geometry_patch
-        value:
-          ground: _mirage_geometry_ground
-          mirage_projection_id: _mirage_projection_id
-          mirage_projected_terrain: _mirage_geometry_terrain
-          mirage_projected_tactile: _mirage_geometry_tactile
-    - set:
-        field: _mirage_geometry_metadata
-        value: merge(_mirage_geometry.metadata, _mirage_geometry_patch)
-    - spatial_mutation:
-        scene: state.spatial_scene
-        map_id: '{lasting_state.spatial_scene.map.id}'
-        expected_revision: '{lasting_state.spatial_scene.map.revision}'
-        target:
-          kind: geometry
-          id: '{subject}'
-        patch:
-          volume: '{_mirage_geometry_volume}'
-          movement: '{_mirage_geometry_movement}'
-          visibility: '{_mirage_geometry_visibility}'
-          metadata: '{_mirage_geometry_metadata}'
-      store_as: _mirage_geometry_mutation
-    - call: refresh_srd_spell_triggers
-      condition: state.has_spell_triggers == true
-    - set:
-        field: lasting_state.mirage_geometry_bases.{subject}
-        value: null
-      condition: _mirage_projection == null
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_subject_3f9e3ffc3bfe8ffd
     - param_lasting_state_7bff8d20c3cf7d0f
   restore_srd_time_stop_budget:
     effects:
@@ -264557,147 +264004,6 @@ tools:
       params:
         source_id: '{source_id}'
       condition: _dispel_succeeded == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_target_state_3d09f7b27722955f
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - param_source_id_da8b650d256d2fc5
-    - param_subject_57fd5acb8512f401
-    - param_point_5c99e95ff83cb1ae
-    - param_caster_1fd4cc6e58f0f964
-    - param_slot_level_27369e66d1ea5889
-    - param_casting_modifier_9a9a4e2b442ebd3e
-    - param_casting_ability_4f7c91e80cfaaddf
-  read_srd_lifetime_mirage_source:
-    effects:
-    - set:
-        field: _lifetime_record
-        value: null
-    - require:
-        condition: lasting_state.mirage_sources != null and source_id in lasting_state.mirage_sources
-        error: Select an actual retained mirage source.
-    - set:
-        field: _lifetime_record
-        value: lasting_state.mirage_sources[source_id]
-    - set:
-        field: _lifetime_active
-        value: _lifetime_record.installed == true and (_lifetime_record.permanent == true or lasting_state.lasting_tick
-          < _lifetime_record.expires_tick)
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
-    - param_source_id_da8b650d256d2fc5
-  dispel_srd_mirage_owned_source:
-    effects:
-    - call: read_srd_lifetime_mirage_source
-      params:
-        source_id: '{source_id}'
-      export_context:
-        _lifetime_record: _lifetime_record
-        _lifetime_active: _lifetime_active
-    - require:
-        condition: _lifetime_active == true and _lifetime_record.dispel_ongoing != false
-        error: Select an actual active ongoing mirage source.
-    - require:
-        condition: point[0] >= _lifetime_record.corner[0] and point[0] <= _lifetime_record.corner[0] +
-          _lifetime_record.side and point[1] >= _lifetime_record.corner[1] and point[1] <= _lifetime_record.corner[1]
-          + _lifetime_record.side and point[2] == _lifetime_record.corner[2]
-        error: Choose a point on the actual saved Mirage Square.
-    - set:
-        field: _lifetime_dispel_point
-        value: point
-    - set:
-        field: _lifetime_dispel_plane
-        value: _lifetime_record.plane
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_caster_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _adoption_caster_position
-        value: _info_position
-    - set:
-        field: _adoption_caster_position_body
-        value: _info_scene_entity
-    - require:
-        condition: _info_scene_entity.metadata.plane == _lifetime_dispel_plane
-        error: The selected spell effect is on another plane.
-    - call: measure_srd_information_distance
-      params:
-        start: '{_adoption_caster_position}'
-        end: '{_lifetime_dispel_point}'
-      export_context:
-        _scene_distance: _scene_distance
-    - set:
-        field: _grid_bodies
-        value:
-        - _adoption_caster_position_body
-    - call: measure_srd_point_grid_distance
-      params:
-        bodies: '{_grid_bodies}'
-        point: '{_lifetime_dispel_point}'
-      export_context:
-        _scene_distance: _grid_distance
-    - require:
-        condition: _scene_distance <= 120
-        error: The selected spell effect is beyond Dispel range.
-    - call: srd_information_barriers
-      params:
-        start: '{_adoption_caster_position}'
-        end: '{_lifetime_dispel_point}'
-        plane: '{_lifetime_dispel_plane}'
-        rule: solid
-      export_context:
-        _information_blocked: _information_blocked
-    - require:
-        condition: _information_blocked != true
-        error: A solid barrier blocks the actual Dispel path.
-    - call: resolve_srd_dispel_source_check
-      params:
-        caster_state: '{_caster_state_id}'
-        caster: '{_caster_id}'
-        slot_level: '{slot_level}'
-        source_level: '{_lifetime_record.spell_level}'
-        casting_modifier: '{casting_modifier}'
-        casting_ability: '{casting_ability}'
-      export_context:
-        _dispel_succeeded: _dispel_succeeded
-        _dispel_roll: _dispel_roll
-        _visual_dispel_description: _visual_dispel_description
-        _visual_dispel_equation: _visual_dispel_equation
-    - set:
-        field: _adoption_dispel_check
-        value:
-          spell: _lifetime_record.spell
-          source_id: source_id
-          ended: _dispel_succeeded
-          roll: null
-          dc: 10 + _lifetime_record.spell_level
-          feedback: _visual_dispel_description
-          equation: null
-    - condition: _dispel_roll != null
-      on_true:
-      - set:
-          field: _adoption_roll_patch
-          value:
-            roll: _dispel_roll
-      - set:
-          field: _adoption_dispel_check
-          value: merge(_adoption_dispel_check, _adoption_roll_patch)
-    - condition: _dispel_succeeded == true
-      on_true:
-      - call: retire_srd_mirage_source
-        params:
-          mirage_id: '{source_id}'
-          reason: removed
-      - call: refresh_srd_mirage_sources
     metadata:
       category: internal
       visible_to_player: false
@@ -314455,170 +313761,6 @@ tools:
     - param_close_enemy_incapacitated_9ddfc530152aea80
     - param_cover_89e921c282deadc5
     - param_known_spell_effect_c456f907323fe8b9
-  query_srd_mirage_body_support:
-    effects:
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_target_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - require:
-        condition: _info_scene_entity.metadata.plane != null
-        error: A falling body needs its actual plane.
-    - call: initialize_srd_lite_constants_046336e8a3ac
-      export_context: '*'
-    - set:
-        field: _fall_ray_origin
-        value:
-        - _info_position[0]
-        - _info_position[1]
-        - _info_position[2] + 0.000001
-    - set:
-        field: _fall_ray_end
-        value:
-        - _info_position[0]
-        - _info_position[1]
-        - lasting_state.spatial_scene.map.bounds.min[2]
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: ray
-        query:
-          map_id: '{lasting_state.spatial_scene.map.id}'
-          origin: '{_fall_ray_origin}'
-          destination: '{_fall_ray_end}'
-          include:
-          - geometry
-          max_intersections: 1000
-      store_as: _fall_ground_ray
-    - require:
-        condition: _fall_ground_ray.truncated != true
-        error: Fall ground support exceeds the admitted ray bound.
-    - set:
-        field: _fall_hits
-        value: _fall_ground_ray.intersections
-    - set:
-        field: _fall_geometry
-        value: lasting_state.spatial_scene.geometry
-    - for_each:
-        collection: _fall_hits
-        as: _fall_hit
-        do:
-        - for_each:
-            collection: _fall_geometry
-            as: _fall_support
-            do:
-            - condition: _fall_support.id == _fall_hit.id and _fall_support.active == true and _fall_support.movement
-                == 'blocking'
-              on_true:
-              - condition: _fall_ground_height == null or _fall_hit.point[2] > _fall_ground_height
-                on_true:
-                - set:
-                    field: _fall_ground_height
-                    value: _fall_hit.point[2]
-                - set:
-                    field: _fall_ground_id
-                    value: _fall_support.id
-          condition: _fall_hit.normal[2] > 0 and _fall_hit.metadata.ground == true and _fall_hit.metadata.plane
-            == _info_scene_entity.metadata.plane
-    - set:
-        field: _support_ground
-        value: null
-    - for_each:
-        collection: _fall_geometry
-        as: _support_geometry
-        do:
-        - set:
-            field: _support_ground
-            value: _support_geometry
-          condition: _support_geometry.id == _fall_ground_id
-    - set:
-        field: _support_body
-        value:
-          actor_id: _target_state_id
-          scene_id: _info_scene_entity.id
-          origin: _info_position
-          plane: _info_scene_entity.metadata.plane
-          footprint: _info_scene_entity.footprint
-          height: _info_scene_entity.height
-    - set:
-        field: _support_height
-        value: null
-    - set:
-        field: _support_height
-        value: _fall_ground_height
-      condition: _fall_ground_height != null
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_lasting_state_7bff8d20c3cf7d0f
-  capture_srd_mirage_support_target:
-    effects:
-    - require:
-        condition: lasting_state.mirage_sources != null and mirage_id in lasting_state.mirage_sources
-        error: Select the exact saved Mirage source before changing its support.
-    - set:
-        field: _support_source
-        value: lasting_state.mirage_sources[mirage_id]
-    - require:
-        condition: _support_source.id == mirage_id and _support_source.spell == 'mirage_arcane'
-        error: Support observation needs the actual Mirage source identity.
-    - set:
-        field: _mirage_support_receipt
-        value: null
-    - condition: _support_source.installed == true and target_state.is_alive == true
-      on_true:
-      - call: query_srd_mirage_body_support
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _support_ground: _support_ground
-          _support_height: _support_height
-          _support_body: _support_body
-      - set:
-          field: _support_owned
-          value: false
-      - set:
-          field: _support_owned
-          value: (_support_ground.metadata.mirage_source_id == mirage_id and _support_ground.id in _support_source.piece_ids)
-            or (_support_ground.metadata.mirage_projection_id == mirage_id and _support_source.terrain_subject_ids
-            != null and _support_ground.id in _support_source.terrain_subject_ids)
-        condition: _support_ground != null
-      - set:
-          field: _mirage_support_receipt
-          value:
-            mirage_id: mirage_id
-            caster: _support_source.caster
-            source_started_tick: _support_source.started_tick
-            source_expires_tick: _support_source.expires_tick
-            source_cast_id: _support_source.cast_id
-            map_id: lasting_state.spatial_scene.map.id
-            captured_revision: lasting_state.spatial_scene.map.revision
-            captured_tick: lasting_state.lasting_tick
-            body: _support_body
-            ground_height: _support_height
-            geometry: _support_ground
-        condition: _support_owned == true and _support_body.plane == _support_source.plane and abs(_support_body.origin[2]
-          - _support_height) <= 0.000001
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - param_mirage_id_6ba5dd75128fa135
-    - param_lasting_state_7bff8d20c3cf7d0f
   qualify_srd_mirage_support_flight:
     effects:
     - set:
@@ -314838,472 +313980,6 @@ tools:
     - param_caster_state_5310b8b23a525eea
     - param_spell_9eaf3c9176dc7d28
     - param_cast_id_349afd29ed6e27fa
-  observe_srd_mirage_support_target:
-    effects:
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
-    - require:
-        condition: receipt.body.actor_id == _target_state_id
-        error: Support receipt actor differs.
-    - require:
-        condition: lasting_state.mirage_sources != null and receipt.mirage_id in lasting_state.mirage_sources
-        error: Select the exact saved Mirage source before changing its support.
-    - set:
-        field: _support_source
-        value: lasting_state.mirage_sources[receipt.mirage_id]
-    - require:
-        condition: _support_source.id == receipt.mirage_id and _support_source.spell == 'mirage_arcane'
-        error: Support observation needs the actual Mirage source identity.
-    - require:
-        condition: receipt.geometry.active == true and receipt.geometry.movement == 'blocking' and receipt.geometry.metadata.ground
-          == true and receipt.geometry.metadata.plane == receipt.body.plane and abs(receipt.body.origin[2]
-          - receipt.ground_height) <= 0.000001
-        error: Support receipt must retain actual standing-body and supporting-geometry evidence.
-    - set:
-        field: _support_receipt_owned
-        value: (receipt.geometry.metadata.mirage_source_id == receipt.mirage_id and receipt.geometry.id
-          in _support_source.piece_ids) or (receipt.geometry.metadata.mirage_projection_id == receipt.mirage_id
-          and _support_source.terrain_subject_ids != null and receipt.geometry.id in _support_source.terrain_subject_ids)
-    - require:
-        condition: _support_receipt_owned == true
-        error: Support geometry belongs to another source.
-    - require:
-        condition: _support_source.caster == receipt.caster and _support_source.started_tick == receipt.source_started_tick
-          and _support_source.expires_tick == receipt.source_expires_tick and _support_source.cast_id
-          == receipt.source_cast_id
-        error: The exact captured support source has been replaced.
-    - require:
-        condition: receipt.map_id == lasting_state.spatial_scene.map.id and lasting_state.spatial_scene.map.revision
-          >= receipt.captured_revision and lasting_state.lasting_tick >= receipt.captured_tick
-        error: Support receipts cannot cross maps or rewind their actual scene and clock.
-    - set:
-        field: _mirage_support_status
-        value: '''not_alive'''
-    - set:
-        field: _mirage_support_falling_event
-        value: null
-    - set:
-        field: _support_after
-        value: null
-    - set:
-        field: _support_qualifiers
-        value: null
-    - set:
-        field: _support_clearance
-        value: null
-    - condition: target_state.is_alive == true
-      on_true:
-      - call: query_srd_mirage_body_support
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _support_ground: _support_ground
-          _support_height: _support_height
-          _support_body: _support_body
-      - set:
-          field: _support_after
-          value:
-            body: _support_body
-            geometry: null
-            ground_height: null
-      - condition: _support_ground != null
-        on_true:
-        - set:
-            field: _support_optional_patch
-            value:
-              geometry: _support_ground
-        - set:
-            field: _support_after
-            value: merge(_support_after, _support_optional_patch)
-      - condition: _support_height != null
-        on_true:
-        - set:
-            field: _support_optional_patch
-            value:
-              ground_height: _support_height
-        - set:
-            field: _support_after
-            value: merge(_support_after, _support_optional_patch)
-      - set:
-          field: _mirage_support_status
-          value: '''body_changed'''
-      - set:
-          field: _support_body_unchanged
-          value: _support_body.actor_id == receipt.body.actor_id and _support_body.scene_id == receipt.body.scene_id
-            and _support_body.plane == receipt.body.plane and _support_body.height == receipt.body.height
-            and _support_body.footprint.kind == receipt.body.footprint.kind and _support_body.origin[0]
-            == receipt.body.origin[0] and _support_body.origin[1] == receipt.body.origin[1] and _support_body.origin[2]
-            == receipt.body.origin[2]
-      - set:
-          field: _support_body_unchanged
-          value: _support_body_unchanged and _support_body.footprint.half_extents[0] == receipt.body.footprint.half_extents[0]
-            and _support_body.footprint.half_extents[1] == receipt.body.footprint.half_extents[1]
-        condition: _support_body.footprint.kind == 'box'
-      - set:
-          field: _support_body_unchanged
-          value: _support_body_unchanged and _support_body.footprint.radius == receipt.body.footprint.radius
-        condition: _support_body.footprint.kind == 'circle'
-      - condition: _support_body_unchanged == true
-        on_true:
-        - set:
-            field: _mirage_support_status
-            value: '''supported'''
-        - condition: _support_height == null or _support_height < _support_body.origin[2] - 0.000001
-          on_true:
-          - call: qualify_srd_mirage_support_flight
-            params:
-              target_state: '{_target_state_id}'
-            export_context:
-              _support_flight: _support_flight
-              _support_scene_descent: _support_scene_descent
-              _support_wind_descent: _support_wind_descent
-              _support_qualifiers: _support_qualifiers
-          - set:
-              field: _mirage_support_status
-              value: '''missing_landing_ground'''
-          - set:
-              field: _mirage_support_status
-              value: '''flight_supported'''
-            condition: _support_flight == true
-          - set:
-              field: _mirage_support_status
-              value: '''existing_scene_descent'''
-            condition: _support_scene_descent == true
-          - set:
-              field: _mirage_support_status
-              value: '''existing_wind_descent'''
-            condition: _support_wind_descent == true and _support_scene_descent != true
-          - condition: _support_height != null and _support_flight != true and _support_scene_descent
-              != true and _support_wind_descent != true
-            on_true:
-            - set:
-                field: _support_material_plane
-                value: _support_body.plane == 'material'
-            - set:
-                field: _support_destination
-                value:
-                - _support_body.origin[0]
-                - _support_body.origin[1]
-                - _support_height
-            - spatial_query:
-                scene: state.spatial_scene
-                operation: sweep
-                query:
-                  map_id: '{lasting_state.spatial_scene.map.id}'
-                  moving_entity_id: '{_support_body.scene_id}'
-                  destination: '{_support_destination}'
-                  include_entities: false
-                  metadata_filter:
-                    key: plane
-                    value: '{_support_body.plane}'
-                    missing_matches: '{_support_material_plane}'
-              store_as: _support_clearance
-            - set:
-                field: _mirage_support_status
-                value: '''unsupported_descent'''
-            - condition: _support_clearance.supported == true and _support_clearance.clear == true
-              on_true:
-              - call: qualify_srd_scene_fall_target
-                params:
-                  target_state: '{_target_state_id}'
-                  fall_cause: support_lost
-                export_context:
-                  _falling_event: _falling_event
-              - set:
-                  field: _mirage_support_falling_event
-                  value: _falling_event
-              - set:
-                  field: _mirage_support_status
-                  value: '''falling'''
-    - set:
-        field: _mirage_support_result
-        value:
-          receipt: receipt
-          after: null
-          status: _mirage_support_status
-          falling_event: null
-          qualifiers: null
-          clearance: null
-    - condition: _support_after != null
-      on_true:
-      - set:
-          field: _support_optional_patch
-          value:
-            after: _support_after
-      - set:
-          field: _mirage_support_result
-          value: merge(_mirage_support_result, _support_optional_patch)
-    - condition: _mirage_support_falling_event != null
-      on_true:
-      - set:
-          field: _support_optional_patch
-          value:
-            falling_event: _mirage_support_falling_event
-      - set:
-          field: _mirage_support_result
-          value: merge(_mirage_support_result, _support_optional_patch)
-    - condition: _support_qualifiers != null
-      on_true:
-      - set:
-          field: _support_optional_patch
-          value:
-            qualifiers: _support_qualifiers
-      - set:
-          field: _mirage_support_result
-          value: merge(_mirage_support_result, _support_optional_patch)
-    - condition: _support_clearance != null
-      on_true:
-      - set:
-          field: _support_optional_patch
-          value:
-            clearance: _support_clearance
-      - set:
-          field: _mirage_support_result
-          value: merge(_mirage_support_result, _support_optional_patch)
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_target_state_cb03a83d0b3e524f
-    - name: receipt
-      type: object
-      from_state: state.turn_effects
-    - param_lasting_state_7bff8d20c3cf7d0f
-  capture_srd_mirage_support:
-    effects:
-    - require:
-        condition: lasting_state.mirage_sources != null and mirage_id in lasting_state.mirage_sources
-        error: Select the exact saved Mirage source before changing its support.
-    - set:
-        field: _support_source
-        value: lasting_state.mirage_sources[mirage_id]
-    - require:
-        condition: _support_source.id == mirage_id and _support_source.spell == 'mirage_arcane'
-        error: Support observation needs the actual Mirage source identity.
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
-    - set:
-        field: _mirage_support_receipts
-        value: []
-    - condition: _support_source.installed == true
-      on_true:
-      - set:
-          field: _support_scene_actors
-          value: lasting_state.spatial_scene.entities
-      - for_each:
-          collection: _support_scene_actors
-          as: _support_actor
-          do:
-          - condition: _support_actor.active == true and _support_actor.metadata.participant_ref != null
-              and _support_actor.metadata.plane == _support_source.plane and _support_actor.position[0]
-              >= _support_source.corner[0] and _support_actor.position[0] <= _support_source.corner[0]
-              + _support_source.side and _support_actor.position[1] >= _support_source.corner[1] and _support_actor.position[1]
-              <= _support_source.corner[1] + _support_source.side
-            on_true:
-            - call: capture_srd_mirage_support_target
-              params:
-                target_state: '{_support_actor.metadata.participant_ref}'
-                mirage_id: '{mirage_id}'
-              export_context:
-                _mirage_support_receipt: _mirage_support_receipt
-            - condition: _mirage_support_receipt != null
-              on_true:
-              - require:
-                  condition: len(_mirage_support_receipts) < 64
-                  error: Simultaneous support loss exceeds the saved fall target bound.
-              - list_push:
-                  list: _mirage_support_receipts
-                  value: _mirage_support_receipt
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_mirage_id_6ba5dd75128fa135
-    - param_lasting_state_7bff8d20c3cf7d0f
-  observe_srd_mirage_support_change:
-    effects:
-    - set:
-        field: _mirage_support_results
-        value: []
-    - set:
-        field: _falling_events
-        value: []
-    - set:
-        field: _support_seen_actors
-        value: []
-    - set:
-        field: _support_receipt_rows
-        value: receipts
-    - for_each:
-        collection: _support_receipt_rows
-        as: _support_receipt
-        do:
-        - require:
-            condition: _support_receipt.body.actor_id not in _support_seen_actors
-            error: A support transition cannot select one actor twice.
-        - list_push:
-            list: _support_seen_actors
-            value: _support_receipt.body.actor_id
-        - call: observe_srd_mirage_support_target
-          params:
-            target_state: '{_support_receipt.body.actor_id}'
-            receipt: '{_support_receipt}'
-          export_context:
-            _mirage_support_result: _mirage_support_result
-            _mirage_support_falling_event: _mirage_support_falling_event
-        - list_push:
-            list: _mirage_support_results
-            value: _mirage_support_result
-        - list_push:
-            list: _falling_events
-            value: _mirage_support_falling_event
-          condition: _mirage_support_falling_event != null
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - name: receipts
-      type: array
-      items:
-        type: object
-      max_items: 64
-  queue_srd_mirage_support_loss:
-    effects:
-    - call: capture_srd_mirage_support
-      params:
-        mirage_id: '{mirage_id}'
-      export_context:
-        _mirage_support_receipts: _mirage_support_receipts
-    - condition: len(_mirage_support_receipts) > 0
-      on_true:
-      - set:
-          field: lasting_state.mirage_pending_support_losses
-          value: []
-        condition: lasting_state.mirage_pending_support_losses == null
-      - set:
-          field: _mirage_loss_queue
-          value: lasting_state.mirage_pending_support_losses
-      - set:
-          field: _mirage_loss_seen
-          value: []
-      - for_each:
-          collection: _mirage_loss_queue
-          as: _mirage_loss_old
-          do:
-          - list_push:
-              list: _mirage_loss_seen
-              value: _mirage_loss_old.body.actor_id
-      - for_each:
-          collection: _mirage_support_receipts
-          as: _mirage_loss_receipt
-          do:
-          - condition: _mirage_loss_receipt.body.actor_id not in _mirage_loss_seen
-            on_true:
-            - require:
-                condition: len(_mirage_loss_queue) < 64
-                error: Complete the existing support loss before retiring more bodies.
-            - list_push:
-                list: _mirage_loss_queue
-                value: _mirage_loss_receipt
-            - list_push:
-                list: _mirage_loss_seen
-                value: _mirage_loss_receipt.body.actor_id
-      - set:
-          field: lasting_state.mirage_pending_support_losses
-          value: _mirage_loss_queue
-      - set:
-          field: lasting_state.has_mirage_pending_support_losses
-          value: len(_mirage_loss_queue) > 0
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_mirage_id_6ba5dd75128fa135
-    - param_lasting_state_7bff8d20c3cf7d0f
-  handoff_srd_mirage_support_losses:
-    effects:
-    - set:
-        field: _mirage_loss_action_id
-        value: null
-    - condition: lasting_state.has_mirage_pending_support_losses == true and lasting_state.pending_srd_action
-        == null and (lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
-        == 0)
-      on_true:
-      - set:
-          field: _mirage_loss_receipts
-          value: lasting_state.mirage_pending_support_losses
-      - call: observe_srd_mirage_support_change
-        params:
-          receipts: '{_mirage_loss_receipts}'
-        export_context:
-          _mirage_support_results: _mirage_support_results
-          _falling_events: _falling_events
-      - for_each:
-          collection: _mirage_support_results
-          as: _mirage_loss_result
-          do:
-          - require:
-              condition: _mirage_loss_result.status == 'not_alive' or _mirage_loss_result.status == 'supported'
-                or _mirage_loss_result.status == 'flight_supported' or _mirage_loss_result.status == 'existing_scene_descent'
-                or _mirage_loss_result.status == 'existing_wind_descent' or _mirage_loss_result.status
-                == 'falling'
-              error: The actual changed body, landing ground or descent needs supported qualification
-                before this Mirage can be removed.
-      - set:
-          field: _mirage_loss_targets
-          value: []
-      - for_each:
-          collection: _falling_events
-          as: _mirage_loss_fall
-          do:
-          - list_push:
-              list: _mirage_loss_targets
-              value: _mirage_loss_fall.actor_id
-      - condition: len(_mirage_loss_targets) > 0
-        on_true:
-        - call: begin_srd_scene_fall
-          params:
-            target_states: '{_mirage_loss_targets}'
-            fall_cause: support_lost
-          export_context:
-            _pending_action_id: _pending_action_id
-        - set:
-            field: _mirage_loss_action_id
-            value: _pending_action_id
-        - require:
-            condition: lasting_state.pending_srd_actions[_pending_action_id].kind == 'scene_fall' and
-              lasting_state.pending_srd_actions[_pending_action_id].status == 'open'
-            error: Mirage support loss needs the actual saved open scene-fall event.
-        - set:
-            field: lasting_state.pending_srd_actions.{_pending_action_id}.context.mirage_support_receipts
-            value: _mirage_loss_receipts
-      - set:
-          field: lasting_state.mirage_pending_support_losses
-          value: []
-      - set:
-          field: lasting_state.has_mirage_pending_support_losses
-          value: false
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
   qualify_srd_earthquake_route_ground:
     effects:
     - require:
@@ -315524,8 +314200,8 @@ tools:
     - call: prepare_srd_telekinesis_releases
       export_context:
         _tk_release_targets: _tk_release_targets
-    - condition: len(_tk_release_targets) > 0 and lasting_state.pending_srd_action == null and (lasting_state.pending_srd_action_stack
-        == null or len(lasting_state.pending_srd_action_stack) == 0)
+    - condition: len(_tk_release_targets) > 0 and (lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
+        == 0)
       on_true:
       - for_each:
           collection: _tk_release_targets
@@ -318239,28 +316915,6 @@ tools:
               list: _route_cuts
               value:
                 t: _thorn_route_interval.exit
-    - condition: lasting_state.has_mirage_spells == true and movement_mode == 'walk' and ignore_ground_environments
-        != true
-      on_true:
-      - call: collect_srd_mirage_route_intervals
-        params:
-          start: '{start}'
-          end: '{end}'
-          plane: '{plane}'
-        export_context:
-          _mirage_route_intervals: _mirage_route_intervals
-      - for_each:
-          collection: _mirage_route_intervals
-          as: _mirage_cost_interval
-          do:
-          - list_push:
-              list: _route_cuts
-              value:
-                t: _mirage_cost_interval.entry
-          - list_push:
-              list: _route_cuts
-              value:
-                t: _mirage_cost_interval.exit
     - set:
         field: _gust_route_sources
         value: []
@@ -318434,20 +317088,8 @@ tools:
               - start[1] + (end[1] - start[1]) * _route_mid
               - start[2] + (end[2] - start[2]) * _route_mid
           - set:
-              field: _mirage_ground_enabled
-              value: movement_mode == 'walk' and ignore_ground_environments != true
-          - call: resolve_srd_mirage_ground_point
-            params:
-              point: '{_route_point}'
-              plane: '{plane}'
-              enabled: '{_mirage_ground_enabled}'
-            export_context:
-              _mirage_ground_clear: _mirage_ground_clear
-              _mirage_ground_difficult: _mirage_ground_difficult
-          - set:
               field: _route_piece_difficult
-              value: (base_difficult == true and _mirage_ground_clear != true) or _mirage_ground_difficult
-                == true
+              value: base_difficult == true
           - call: initialize_srd_lite_constants_81fd644ea494
             export_context: '*'
           - set:
@@ -318517,10 +317159,7 @@ tools:
                       field: _route_plants
                       value: true
                     condition: _route_zone.metadata.plants == true
-                  - condition: (_route_zone.metadata.difficult == true and (_mirage_ground_clear != true
-                      or _route_zone.metadata.ground_environment == true or _route_zone.metadata.source_spell
-                      != null or _route_zone.metadata.source_environment_id != null or _route_zone.metadata.plant_growth
-                      == true)) or _route_zone.id in _ice_storm_route_zone_ids
+                  - condition: (_route_zone.metadata.difficult == true) or _route_zone.id in _ice_storm_route_zone_ids
                     on_true:
                     - set:
                         field: _route_piece_difficult
@@ -321562,8 +320201,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: settle_srd_extradimensional_returns
       condition: lasting_state.has_extradimensional_pending_returns == true and (lasting_state.pending_srd_action_stack
         == null or len(lasting_state.pending_srd_action_stack) == 0)
@@ -322463,8 +321100,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
     - call: drain_srd_contingency_releases
@@ -353041,10 +351676,6 @@ tools:
       export_context: '*'
     - call: initialize_srd_lite_constants_de6de29def47
       export_context: '*'
-    - require:
-        condition: state.has_mirage_pending_support_losses != true and (state.mirage_pending_support_losses
-          == null or len(state.mirage_pending_support_losses) == 0)
-        error: Settle the queued Mirage support loss before another ordinary action or time advance.
     - call: require_srd_symbol_fear_retreat
       params:
         actor_state: '{_actor_id}'
@@ -367272,54 +365903,10 @@ tools:
             value: _srd_factored_choice_recovery_source_id
           - label: '''Actual Dispel check'''
             value: _adoption_dispel_detail
-    - condition: _srd_factored_choice_spell == 'dispel_magic' and _srd_factored_choice_recovery_choice
-        == 'mirage'
-      on_true:
-      - call: dispel_srd_mirage_owned_source
-        params:
-          caster_state: '{_caster_state_id}'
-          caster: '{_caster_id}'
-          source_id: '{_srd_factored_choice_recovery_source_id}'
-          slot_level: '{_srd_factored_choice_slot_level}'
-          casting_modifier: '{_srd_factored_choice_casting_modifier}'
-          casting_ability: '{_srd_factored_choice_casting_ability}'
-          point: '{_srd_factored_choice_recovery_position}'
-        export_context:
-          _adoption_dispel_check: _adoption_dispel_check
-      - set:
-          field: _dispel_checks
-          value:
-          - _adoption_dispel_check
-      - call: initialize_srd_lite_constants_5e5a903e2221
-        export_context: '*'
-      - set:
-          field: _adoption_dispel_detail
-          value: '''Dispel Magic has no effect on Guards and Wards itself.'''
-        condition: _adoption_dispel_check.no_effect == true
-      - condition: _adoption_dispel_check.roll != null
-        on_true:
-        - call: format_srd_information_projection
-          params:
-            message: 'd20 {_adoption_dispel_check.roll.results}; selected {_adoption_dispel_check.roll.total};
-              modifier {_adoption_dispel_check.roll.modifier}; DC {_adoption_dispel_check.dc}; effect
-              ended: {_adoption_dispel_check.ended}'
-          export_context:
-            _info_projection_message: _info_projection_message
-        - set:
-            field: _adoption_dispel_detail
-            value: _info_projection_message
-      - set:
-          field: _spell_summary_rows
-          value:
-          - label: '''Selected source ended'''
-            value: _adoption_dispel_check.ended
-      - set:
-          field: _spell_detail_rows
-          value:
-          - label: '''Source'''
-            value: _srd_factored_choice_recovery_source_id
-          - label: '''Actual Dispel check'''
-            value: _adoption_dispel_detail
+    - require:
+        condition: not (_srd_factored_choice_spell == 'dispel_magic' and _srd_factored_choice_recovery_choice
+          == 'mirage')
+        error: Select an actual retained mirage source.
     - condition: _srd_factored_choice_spell == 'dispel_magic' and _srd_factored_choice_recovery_choice
         == 'hallow'
       on_true:
@@ -369539,8 +368126,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
     - call: refresh_srd_lite_retained_area_map
@@ -374844,8 +373429,6 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: handoff_srd_mirage_support_losses
-      condition: lasting_state.has_mirage_pending_support_losses == true
     - call: settle_srd_extradimensional_returns
       condition: lasting_state.has_extradimensional_pending_returns == true and (lasting_state.pending_srd_action_stack
         == null or len(lasting_state.pending_srd_action_stack) == 0)
@@ -387816,8 +386399,6 @@ parameter_declarations:
   param_metal_1633d66a48c250e8:
     name: metal
     type: boolean
-  param_mirage_id_6ba5dd75128fa135:
-    name: mirage_id
   param_mode_4ce1938f0a9c144f:
     name: mode
   param_mount_guardian_speed_halved_e1b911f5a96c4966:
