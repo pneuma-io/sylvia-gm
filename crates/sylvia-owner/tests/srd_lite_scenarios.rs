@@ -8989,7 +8989,7 @@ fn geas_charms_and_punishes_once_a_day() {
     let breaks = || {
         tool(
             "violate_srd_geas",
-            json!({"target_state": "guard-1", "source_id": "tc1",
+            json!({"target_state": "guard-1", "source_id": "tc01",
                    "directly_counter": true, "action_evidence": "The guard opens the gate."}),
         )
     };

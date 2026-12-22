@@ -289936,6 +289936,9 @@ tools:
       - set:
           field: lasting_state.spatial_scene.entities
           value: _created_actor_prior_scene
+      - set:
+          field: lasting_state.spatial_scene.map.revision
+          value: lasting_state.spatial_scene.map.revision + 1
       - spatial_query:
           scene: state.spatial_scene
           operation: snapshot
@@ -290075,6 +290078,7 @@ tools:
         params:
           caster_state: '{_caster_state_id}'
           summon_state: '{_finger_zombie_id}'
+          lasting_state: '{_lasting_state_id}'
         condition: _finger_zombie_present == true and combat.encounter_active == true and combat.current_actor
           == _caster_state_id
       - set:
