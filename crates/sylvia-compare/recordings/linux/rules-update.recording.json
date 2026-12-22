@@ -4346,10 +4346,6 @@
        "message": "An existing content source authority or boundary reference changes."
       },
       {
-       "path": "pneuma.riichi-mahjong.runtime.tools._discard_history",
-       "message": "An existing content record or field is removed."
-      },
-      {
        "path": "pneuma.riichi-mahjong.runtime.definitions.wind_glyphs",
        "message": "An existing content record or field is removed."
       },
@@ -4616,10 +4612,6 @@
       {
        "path": "pneuma.riichi-mahjong.content/content-declarations.json",
        "message": "An existing content source authority or boundary reference changes."
-      },
-      {
-       "path": "pneuma.riichi-mahjong.runtime.tools._discard_history",
-       "message": "An existing content record or field is removed."
       },
       {
        "path": "pneuma.riichi-mahjong.runtime.definitions.wind_glyphs",
