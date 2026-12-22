@@ -44272,8 +44272,6 @@ state_kinds:
         additionalProperties: {}
       scrying_uneasy: {type: boolean}
       secret_chest_serial: {}
-      see_ethereal: {}
-      see_invisible: {}
       sending_blocks: {}
       severed_body_parts: {type: array}
       short_rest_hit_dice_available: {type: boolean}
@@ -104771,10 +104769,10 @@ tools:
       condition: target_state.truesight_feet != null
     - set:
         field: _sense_see_invisible
-        value: target_state.see_invisible == true
+        value: false
     - set:
         field: _sense_see_ethereal
-        value: target_state.see_ethereal == true
+        value: false
     - set:
         field: _sense_water_breathing
         value: target_state.water_breathing == true
@@ -342949,10 +342947,10 @@ tools:
       condition: target_state.truesight_feet != null
     - set:
         field: _sense_see_invisible
-        value: target_state.see_invisible == true
+        value: false
     - set:
         field: _sense_see_ethereal
-        value: target_state.see_ethereal == true
+        value: false
     - set:
         field: _sense_water_breathing
         value: target_state.water_breathing == true
