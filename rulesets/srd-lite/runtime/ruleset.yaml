@@ -43228,7 +43228,6 @@ state_kinds:
       enlarge_scaled_items: {type: array}
       environment_area_id: {}
       environment_silence_condition_id: {}
-      equipment: {}
       equipment_profile:
         type: object
         properties:
@@ -225140,8 +225139,7 @@ tools:
         error: The selected corpse must be actually dead, available and unconsumed.
     - require:
         condition: corpse_state.form_statistics_replaced != true and (corpse_state.inventory == null or
-          len(corpse_state.inventory) == 0) and (corpse_state.equipment == null or len(corpse_state.equipment)
-          == 0)
+          len(corpse_state.inventory) == 0)
         error: Transformed corpses and carried/worn corpse gear remain unsupported.
     - call: srd_information_scene_entity
       params:
@@ -225970,8 +225968,7 @@ tools:
         error: The selected corpse must be actually dead, available and unconsumed.
     - require:
         condition: corpse_state.form_statistics_replaced != true and (corpse_state.inventory == null or
-          len(corpse_state.inventory) == 0) and (corpse_state.equipment == null or len(corpse_state.equipment)
-          == 0)
+          len(corpse_state.inventory) == 0)
         error: Transformed corpses and carried/worn corpse gear remain unsupported.
     - call: srd_information_scene_entity
       params:
@@ -226042,8 +226039,7 @@ tools:
         error: The selected corpse must be actually dead, available and unconsumed.
     - require:
         condition: corpse_state.form_statistics_replaced != true and (corpse_state.inventory == null or
-          len(corpse_state.inventory) == 0) and (corpse_state.equipment == null or len(corpse_state.equipment)
-          == 0)
+          len(corpse_state.inventory) == 0)
         error: Transformed corpses and carried/worn corpse gear remain unsupported.
     - call: srd_information_scene_entity
       params:
@@ -284931,8 +284927,7 @@ tools:
         error: The selected corpse must be actually dead, available and unconsumed.
     - require:
         condition: corpse_state.form_statistics_replaced != true and (corpse_state.inventory == null or
-          len(corpse_state.inventory) == 0) and (corpse_state.equipment == null or len(corpse_state.equipment)
-          == 0)
+          len(corpse_state.inventory) == 0)
         error: Transformed corpses and carried/worn corpse gear remain unsupported.
     - call: srd_information_scene_entity
       params:
@@ -285847,8 +285842,7 @@ tools:
           != null and _native_rise_scene.height > 0
         error: Use this original corpse actual box body, plane and admitted appearance height.
     - require:
-        condition: (corpse_state.inventory == null or len(corpse_state.inventory) == 0) and (corpse_state.equipment
-          == null or len(corpse_state.equipment) == 0) and corpse_state.form_statistics_replaced != true
+        condition: (corpse_state.inventory == null or len(corpse_state.inventory) == 0) and corpse_state.form_statistics_replaced != true
           and corpse_state.current_body_source_id == null
         error: Changed physical bodies and carried/worn corpse gear remain unsupported.
     - set:
@@ -286221,8 +286215,7 @@ tools:
         error: The selected corpse must be actually dead, available and unconsumed.
     - require:
         condition: corpse_state.form_statistics_replaced != true and (corpse_state.inventory == null or
-          len(corpse_state.inventory) == 0) and (corpse_state.equipment == null or len(corpse_state.equipment)
-          == 0)
+          len(corpse_state.inventory) == 0)
         error: Transformed corpses and carried/worn corpse gear remain unsupported.
     - call: srd_information_scene_entity
       params:
@@ -289675,8 +289668,7 @@ tools:
           != null and _native_rise_scene.height > 0
         error: Use this original corpse actual box body, plane and admitted appearance height.
     - require:
-        condition: (corpse_state.inventory == null or len(corpse_state.inventory) == 0) and (corpse_state.equipment
-          == null or len(corpse_state.equipment) == 0) and corpse_state.form_statistics_replaced != true
+        condition: (corpse_state.inventory == null or len(corpse_state.inventory) == 0) and corpse_state.form_statistics_replaced != true
           and corpse_state.current_body_source_id == null
         error: Changed physical bodies and carried/worn corpse gear remain unsupported.
     - set:
