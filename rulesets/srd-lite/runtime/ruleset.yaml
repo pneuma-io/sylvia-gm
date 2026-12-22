@@ -42504,7 +42504,6 @@ state_kinds:
       travel_phase_targets:
         type: array
         items: {}
-      travel_plant_links: {type: array}
       travel_teleport_serial: {type: integer}
       travel_teleport_similar_areas: {}
       true_polymorph_object_source_ids:
@@ -43546,7 +43545,6 @@ state_kinds:
       is_object: {type: boolean}
       jump_distance_multiplier: {type: integer}
       known_charm_caster_ids: {}
-      known_travel_plants: {}
       language_reader: {}
       languages:
         type: [array, 'null']
@@ -146805,72 +146803,9 @@ tools:
           - set:
               field: _travel_outcome
               value: '''teleported'''
-      - condition: spell == 'transport_via_plants'
-        on_true:
-        - call: srd_information_scene_entity
-          params:
-            subject: '{travel_origin_subject}'
-          export_context:
-            _info_scene_entity: _info_scene_entity
-            _info_position: _info_position
-        - set:
-            field: _travel_origin_plant
-            value: _info_scene_entity
-        - call: srd_information_scene_entity
-          params:
-            subject: '{travel_destination_subject}'
-          export_context:
-            _info_scene_entity: _info_scene_entity
-            _info_position: _info_position
-        - set:
-            field: _travel_destination_plant
-            value: _info_scene_entity
-        - require:
-            condition: _travel_origin_plant.metadata.plane == _travel_caster.metadata.plane and _travel_destination_plant.metadata.plane
-              == _travel_caster.metadata.plane
-            error: Plants must share the caster's actual plane.
-        - require:
-            condition: _travel_origin_plant.metadata.inanimate_plant == true and _travel_origin_plant.metadata.size_rank
-              >= 3 and _travel_destination_plant.metadata.inanimate_plant == true
-            error: Transport via Plants starts at a Large or larger inanimate plant and ends at an inanimate
-              plant.
-        - call: measure_srd_information_distance
-          params:
-            start: '{_travel_caster.position}'
-            end: '{_travel_origin_plant.position}'
-          export_context:
-            _scene_distance: _scene_distance
-        - set:
-            field: _travel_origin_distance
-            value: _scene_distance
-        - require:
-            condition: _travel_origin_distance <= 10
-            error: The origin plant must actually be within ten feet.
-        - require:
-            condition: caster_state.known_travel_plants != null and _travel_destination_plant.id in caster_state.known_travel_plants
-            error: Record an actual previously seen or touched destination plant.
-        - set:
-            field: _travel_link
-            value:
-              spell: spell
-              caster: _caster_state_id
-              origin: _travel_origin_plant.id
-              destination: _travel_destination_plant.id
-              expires_tick: lasting_state.lasting_tick + 20
-              plane: _travel_caster.metadata.plane
-        - set:
-            field: lasting_state.travel_plant_links
-            value: []
-          condition: lasting_state.travel_plant_links == null
-        - set:
-            field: _travel_saved_links
-            value: lasting_state.travel_plant_links
-        - list_push:
-            list: _travel_saved_links
-            value: _travel_link
-        - set:
-            field: lasting_state.travel_plant_links
-            value: _travel_saved_links
+      - require:
+          condition: spell != 'transport_via_plants'
+          error: Record an actual previously seen or touched destination plant.
       - condition: spell == 'tree_stride'
         on_true:
         - set:
