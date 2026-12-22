@@ -61419,6 +61419,11 @@ tools:
     - condition: bonus_action in actor_state.available_bonus_actions or (actor_state.creature_kind ==
         'character' and (bonus_action == 'dash' or bonus_action == 'disengage' or bonus_action == 'hide'))
       error: The creature's canonical artifact does not grant that Bonus Action. Check input 'bonus_action'.
+    - condition: actor_state.turn_bonus_actions == null or bonus_action == 'cunning_action' or bonus_action
+        in actor_state.turn_bonus_actions or actor_state.bonus_action == 0
+      error: Only a Rogue of level 2 or higher (Cunning Action) can take Dash, Disengage or Hide as a
+        Bonus Action. Check input 'bonus_action'.
+      reason: Only a Rogue of level 2 or higher has Cunning Action.
     - condition: bonus_action != 'hide' or heavily_obscured != null
       error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'heavily_obscured'.
     - condition: bonus_action != 'hide' or cover != null
@@ -344790,6 +344795,14 @@ tools:
         params:
           actor: '{_actor_id}'
           actor_state: '{_actor_id}'
+      - call: derive_srd_cunning_action
+        params:
+          actor_state: '{_actor_id}'
+        export_context:
+          _cunning_bonus_actions: _cunning_bonus_actions
+      - set:
+          field: actor.turn_bonus_actions
+          value: _cunning_bonus_actions
     - set:
         field: combat.turn_active
         value: true

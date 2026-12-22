@@ -7892,7 +7892,8 @@ fn the_players_rogue_takes_cunning_action_from_the_character_panel() {
 /// The player's fighter (Last Cart Through's level-2 Bram) starts Second Wind and Action Surge from
 /// the Character panel in a fight:
 /// each tile gives the tool both the character and its state. Wholeness of Body reaches its own
-/// rule (an Open Hand Monk of level 6), not a refusal for a missing binding.
+/// rule (an Open Hand Monk of level 6), not a refusal for a missing binding. Cunning Dash is a
+/// Rogue's, so his is refused before it runs.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_players_fighter_uses_features_from_the_character_panel() {
@@ -7910,6 +7911,8 @@ fn the_players_fighter_uses_features_from_the_character_panel() {
     action_surge["expect"] = json!([
         {"subject": "receipt", "path": ["status"], "equals": "committed"},
         {"subject": "state", "path": [ENTITIES, "bram", "resources", "action_surge"], "equals": surge - 1}]);
+    let mut cunning = sheet_action("cunning-dash", "bram");
+    cunning["expect"] = json!([]);
     let mut wholeness = sheet_action("wholeness-of-body", "bram");
     wholeness["expect"] = json!([]);
     let scenario = json!({
@@ -7934,19 +7937,21 @@ fn the_players_fighter_uses_features_from_the_character_panel() {
             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]
         }, second_wind, action_surge]
     });
-    let mut unearned = scenario.clone();
-    unearned["id"] = json!("sheet-wholeness");
-    let start = unearned["steps"][0].clone();
-    unearned["steps"] = json!([start, wholeness]);
-    unearned["rolls"].as_array_mut().unwrap().truncate(2);
-    let result = play(scenario);
+    let result = play(scenario.clone());
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
-    let result = play(unearned);
-    if in_this_shard("sheet-wholeness") {
-        assert_eq!(
-            result["steps"][1]["failures"][0]["message"],
-            "RulesetPreconditionRejected (ruleset_precondition_failed)"
-        );
+    for (id, step, refusal) in [
+        ("sheet-wholeness", wholeness, "RulesetPreconditionRejected (ruleset_precondition_failed)"),
+        ("sheet-cunning", cunning, "CommandRejected (player_action_unavailable)"),
+    ] {
+        let mut unearned = scenario.clone();
+        unearned["id"] = json!(id);
+        let start = unearned["steps"][0].clone();
+        unearned["steps"] = json!([start, step]);
+        unearned["rolls"].as_array_mut().unwrap().truncate(2);
+        let result = play(unearned);
+        if in_this_shard(id) {
+            assert_eq!(result["steps"][1]["failures"][0]["message"], refusal, "{id}");
+        }
     }
 }
 
