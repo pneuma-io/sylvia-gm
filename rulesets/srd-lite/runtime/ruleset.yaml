@@ -60241,9 +60241,12 @@ tools:
           do:
           - condition: lasting_state.finger_death_rise_records[_finger_ended_id].active == true
             on_true:
+            - set:
+                field: _finger_ended_caster
+                value: lasting_state.finger_death_rise_records[_finger_ended_id].caster
             - call: start_srd_finger_death_rises
               params:
-                caster_state: '{lasting_state.finger_death_rise_records[_finger_ended_id].caster}'
+                caster_state: '{_finger_ended_caster}'
               export_context:
                 _finger_risen_names: _finger_risen_names
             - set:
@@ -290131,7 +290134,7 @@ tools:
         field: _finger_rise
         value: lasting_state.finger_death_rise_records[rise_id]
     - condition: corpse_state.is_alive == true or corpse_state.death_tick != _finger_rise.death_tick or
-        corpse_state.body_available != true or corpse_state.body_animated_actor_id != null or caster_state.is_alive
+        corpse_state.body_available == false or corpse_state.body_animated_actor_id != null or caster_state.is_alive
         != true
       on_true:
       - set:

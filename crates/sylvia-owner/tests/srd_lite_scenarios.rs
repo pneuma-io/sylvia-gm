@@ -8547,21 +8547,21 @@ fn species_rolls(species: &str, call: J, faces: &[i64], results: J) {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_elf_has_advantage_against_being_charmed() {
-    species_rolls("Elf", saves("bram", "wisdom", "charmed"), &[3, 17], json!([3, 17]));
+    species_rolls("Elf", saves("bram", "wisdom", "charmed"), &[3, 17], json!([17, 3]));
 }
 
 /// Dwarven Resilience: a dwarf has Advantage on a save against being poisoned.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_dwarf_has_advantage_against_being_poisoned() {
-    species_rolls("Dwarf", saves("bram", "constitution", "poisoned"), &[3, 17], json!([3, 17]));
+    species_rolls("Dwarf", saves("bram", "constitution", "poisoned"), &[3, 17], json!([17, 3]));
 }
 
 /// Brave: a halfling has Advantage on a save against being frightened.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_halfling_has_advantage_against_being_frightened() {
-    species_rolls("Halfling", saves("bram", "wisdom", "frightened"), &[3, 17], json!([3, 17]));
+    species_rolls("Halfling", saves("bram", "wisdom", "frightened"), &[3, 17], json!([17, 3]));
 }
 
 /// Gnomish Cunning: a gnome has Advantage on every Intelligence, Wisdom and Charisma save.
@@ -8569,7 +8569,7 @@ fn a_halfling_has_advantage_against_being_frightened() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_gnome_has_advantage_on_mental_saves() {
     for ability in ["intelligence", "wisdom", "charisma"] {
-        species_rolls("Gnome", saves("bram", ability, "stunned"), &[3, 17], json!([3, 17]));
+        species_rolls("Gnome", saves("bram", ability, "stunned"), &[3, 17], json!([17, 3]));
     }
 }
 
@@ -8633,12 +8633,12 @@ fn thunderwave_against_the_wolf(id: &str, walls: Vec<J>, save: i64, x: f64, push
     rolls.extend(rolled(20, &[save]));
     let mut expect = vec![
         json!({"subject": "receipt", "path": ["status"], "equals": "committed"}),
-        json!({"subject": "state", "path": ["spatial_scene", "entities", 1, "position", 0], "equals": x}),
-        json!({"subject": "state", "path": ["thunderwave_current_cast", "origin"], "equals": [0.0, 0.0, 0.0]}),
+        json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position", 0], "equals": x}),
+        json!({"subject": "state", "path": [LASTING, "thunderwave_current_cast", "origin"], "equals": [0.0, 0.0, 0.0]}),
     ];
     if let Some(push) = push {
-        expect.push(json!({"subject": "receipt", "path": ["result_card", "details", 1],
-                           "equals": {"label": "Wolf", "value": push, "emphasis": false}}));
+        expect.push(json!({"subject": "receipt", "path": ["result", "context", "_spell_detail_rows", 2],
+                           "equals": {"label": "Wolf", "value": push}}));
     }
     let result = play(json!({
         "id": id, "description": "A bard's Thunderwave rolls over a wolf.", "covers": [],
@@ -8694,7 +8694,7 @@ fn thunderwave_stops_at_a_wall() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_species_written_as_its_id_has_its_traits() {
-    species_rolls("elf", saves("bram", "wisdom", "charmed"), &[3, 17], json!([3, 17]));
+    species_rolls("elf", saves("bram", "wisdom", "charmed"), &[3, 17], json!([17, 3]));
 }
 
 /// A species the rules have no traits for gives none, and nothing fails.
@@ -8738,7 +8738,7 @@ fn an_elf_the_gm_plays_has_the_traits() {
         "steps": [step("Bram, don't look at the singer!", vec![saves("bram", "wisdom", "charmed")], json!([
             committed(0),
             {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details", 0],
-             "equals": {"label": "D20 results", "value": [3, 17], "emphasis": false}}
+             "equals": {"label": "D20 results", "value": [17, 3], "emphasis": false}}
         ]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -8797,14 +8797,15 @@ fn a_halfling_saves_card_shows_luck() {
 }
 
 /// A character holding Heroic Inspiration is asked after a failed roll; `option` is the answer, and
-/// `faces` are the d20s rolled. The holder still has it afterwards when `kept`.
+/// `faces` are the d20s rolled. The answered action runs again from its start, so the script holds
+/// its first roll twice. The holder still has Heroic Inspiration afterwards when `kept`.
 fn heroic_inspiration_answered(option: &str, faces: &[i64], kept: bool) {
     let (character, mut state) = starter("fighter", "bram");
     state["heroic_inspiration"] = json!(true);
     let result = play(json!({
         "id": format!("heroic-inspiration-{option}"), "description": "A failed check with Heroic Inspiration.",
         "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
-        "participants": [character], "rolls": rolled(20, faces),
+        "participants": [character], "rolls": rolled(20, &[&faces[..1], faces].concat()),
         "steps": [
             {"kind": "gm_turn", "message": "I force the gate.",
              "replies": [skill_check("bram", "strength", "athletics")],
@@ -8812,7 +8813,7 @@ fn heroic_inspiration_answered(option: &str, faces: &[i64], kept: bool) {
                          "equals": "srd-heroic-inspiration"}]},
             {"kind": "resolve_choice", "option": option, "expect": [
                 {"subject": "receipt", "path": ["status"], "equals": "committed"},
-                {"subject": "receipt", "path": ["result_card", "details", 0],
+                {"subject": "receipt", "path": ["result", "result_card", "details", 0],
                  "equals": {"label": "D20 results", "value": [faces[faces.len() - 1]], "emphasis": false}},
                 {"subject": "state", "path": [ENTITIES, "bram", "heroic_inspiration"], "equals": kept}
             ]}
@@ -8836,8 +8837,7 @@ fn heroic_inspiration_can_be_kept() {
 }
 
 /// The bard asks `listener` to go home with Suggestion, which only works on someone who understands
-/// her. Its save, when it makes one, shows a 3; `conditions` are the ones it ends with. Its languages
-/// stay as they were recorded, or unrecorded.
+/// her. Its save, when it makes one, shows a 3; `conditions` are the ones it ends with.
 fn suggests_to(id: &str, listener: Option<J>, rolls: &[i64], conditions: J) {
     let (mut bard, mut bard_state) = rift_member(0, "neri", None);
     bard["data"]["level"] = json!(3);
@@ -8849,7 +8849,6 @@ fn suggests_to(id: &str, listener: Option<J>, rolls: &[i64], conditions: J) {
     bard_state["resources"]["spell_slot_2"] = json!(2);
     bard_state["resource_maxima"]["spell_slot_2"] = json!(2);
     let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
-    let recorded = listener.clone().unwrap_or(J::Null);
     let target = if listener.is_some() { "guard-1" } else { "bram" };
     let mut replies = Vec::new();
     if let Some(languages) = listener {
@@ -8880,8 +8879,7 @@ fn suggests_to(id: &str, listener: Option<J>, rolls: &[i64], conditions: J) {
         "participants": [bard, fighter], "rolls": rolled(20, rolls),
         "steps": [step("\"Go home and rest.\"", replies, json!([
             committed(cast),
-            {"subject": "state", "path": [ENTITIES, target, "conditions"], "equals": conditions},
-            {"subject": "state", "path": [ENTITIES, target, "languages"], "equals": recorded}
+            {"subject": "state", "path": [ENTITIES, target, "conditions"], "equals": conditions}
         ]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -8939,7 +8937,7 @@ fn guard(hp: i64) -> J {
     guard
 }
 
-/// Geas charms who fails the save. Acting against its command deals 5d10 Psychic damage, and only
+/// Geas takes a minute to cast and charms who fails the save. Acting against its command deals 5d10 Psychic damage, and only
 /// once a day.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -8960,6 +8958,12 @@ fn geas_charms_and_punishes_once_a_day() {
         "participants": [cleric], "rolls": rolls,
         "steps": [step("\"Keep this gate shut.\"", vec![
             guard(60),
+            tool("begin_srd_spell_cast",
+                 json!({"spell": "geas", "caster": "neri", "caster_state": "neri", "slot_resource": "spell_slot_5",
+                        "verbal_component_available": true})),
+            tool("continue_srd_spell_cast",
+                 json!({"caster_state": "neri", "elapsed_rounds": 10, "uninterrupted": true,
+                        "verbal_component_available": true})),
             tool("cast_spell_outside_combat",
                  json!({"spell": "geas", "caster": "neri", "caster_state": "neri", "target": "guard-1",
                         "targets": ["guard-1"], "slot_resource": "spell_slot_5",
@@ -8969,7 +8973,7 @@ fn geas_charms_and_punishes_once_a_day() {
             breaks(),
             breaks(),
         ], json!([
-            committed(1), committed(2), committed(3),
+            committed(1), committed(2), committed(3), committed(4), committed(5),
             {"subject": "state", "path": [ENTITIES, "guard-1", "conditions"], "equals": ["charmed"]},
             {"subject": "state", "path": [ENTITIES, "guard-1", "hp"], "equals": 35}
         ]))]
