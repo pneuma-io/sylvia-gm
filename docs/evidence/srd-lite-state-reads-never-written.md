@@ -11,5 +11,3 @@ Two steps work out a field's name as they run: True Polymorph's restore (`target
 The ruleset check's `state_field_never_written` goes by the declarations, so it says nothing about the fields inside a group declared open (`{}`). Where the only writes to such a group set it to null, or write one field inside it, the group itself counts as written and gives no finding.
 
 Three more groups are read and are written only by a spell outside the catalogue, so they aren't listed: `contingency_prepared`, `prayer_cast_targets` and `travel_exile_targets`.
-
-The check also finds two reads of the participant sheet's `languages`, which the sheet's schema doesn't declare (`derive_srd_control_character_facts`): a fault of the same sort, outside these groups.
