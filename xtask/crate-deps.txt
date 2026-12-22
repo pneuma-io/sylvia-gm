@@ -14,6 +14,10 @@ sylvia-app -> sylvia-domain
 sylvia-app -> sylvia-engine
 sylvia-app -> sylvia-store
 sylvia-app -> sylvia-compare (dev)
+sylvia-commands -> sylvia-base
+sylvia-commands -> sylvia-domain
+sylvia-commands -> sylvia-store
+sylvia-commands -> sylvia-app
 sylvia-agent -> sylvia-base
 sylvia-agent -> sylvia-domain
 sylvia-agent -> sylvia-engine
@@ -27,6 +31,7 @@ sylvia-owner -> sylvia-domain
 sylvia-owner -> sylvia-store
 sylvia-owner -> sylvia-provider
 sylvia-owner -> sylvia-app
+sylvia-owner -> sylvia-commands
 sylvia-owner -> sylvia-agent
 sylvia-owner -> sylvia-update-signing (dev)
 sylvia-compare -> sylvia-base

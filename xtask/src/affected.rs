@@ -17,7 +17,7 @@ use crate::deps::{workspace, Edge, Kind, Workspace};
 use crate::util::{git, Result};
 
 /// check.sh's parts, in the order it runs them.
-const PARTS: [&str; 26] = [
+const PARTS: [&str; 27] = [
     "lint",
     "release-inputs",
     "tests-sylvia-base",
@@ -25,6 +25,7 @@ const PARTS: [&str; 26] = [
     "tests-sylvia-engine",
     "tests-sylvia-store",
     "tests-sylvia-app",
+    "tests-sylvia-commands",
     "tests-sylvia-provider",
     "tests-sylvia-agent",
     "tests-sylvia-owner",
