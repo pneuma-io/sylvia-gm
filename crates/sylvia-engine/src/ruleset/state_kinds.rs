@@ -556,8 +556,11 @@ pub fn check_with_writes(
             }
             continue;
         }
-        if let (Some(Some(written)), [Found::Declared(shape)]) = (access.write, found_at.as_slice()) {
-            if !shape.allows(written) && reported.insert((access.path.clone(), format!("{field} type"))) {
+        if let (Some(written), [Found::Declared(shape)]) = (&access.write, found_at.as_slice()) {
+            let refused = written.iter().find(|written| !shape.allows(**written));
+            if let Some(written) =
+                refused.filter(|_| reported.insert((access.path.clone(), format!("{field} type"))))
+            {
                 found.push(StateFinding {
                     code: FIELD_TYPE_UNDECLARED,
                     path: access.path.clone(),
@@ -948,7 +951,9 @@ pub fn writes_to(access: &Access, field: &[String]) -> bool {
         return written[..field.len()] == *field;
     }
     field[..written.len()] == **written
-        && matches!(access.write, Some(None | Some(FieldType::Object | FieldType::List)))
+        && access.write.as_ref().is_some_and(|kinds| {
+            kinds.is_empty() || kinds.iter().any(|kind| matches!(kind, FieldType::Object | FieldType::List))
+        })
 }
 
 #[cfg(test)]
