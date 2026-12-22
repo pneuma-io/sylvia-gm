@@ -248,6 +248,22 @@ fn selections(
         .collect())
 }
 
+/// What one read of the options cost (`TRY_EVERYTHING_TIMING=1`), with the campaign's length.
+fn print_cost(options: &JsonMap, took: std::time::Duration) {
+    if std::env::var("TRY_EVERYTHING_TIMING").is_err() {
+        return;
+    }
+    let of = |entry: &J| entry["options"].as_array().map_or(0, Vec::len);
+    let listed: usize = options["characters"].as_array().into_iter().flatten().map(of).sum();
+    let shared = options["shared"].as_array().map_or(0, Vec::len);
+    println!(
+        "  options at revision {}: {} options in {:.1} ms",
+        options["revision"],
+        listed + shared,
+        took.as_secs_f64() * 1000.0
+    );
+}
+
 /// What the player is offered now. The one place offers come from.
 pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Offered {
     let mut offered = Offered::default();
@@ -261,8 +277,12 @@ pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Of
     offered.surfaces = panels["surfaces"].as_array().cloned().unwrap_or_default();
     offered.player_decides =
         panels["player_control"].is_null() || panels["player_control"]["available"] == true;
+    let clock = std::time::Instant::now();
     let options = match player_options(store, CAMPAIGN).await {
-        Ok(options) => options,
+        Ok(options) => {
+            print_cost(&options, clock.elapsed());
+            options
+        }
         Err(error) => {
             offered.not_built.push(format!("the options couldn't be read: {error:?}"));
             return offered;

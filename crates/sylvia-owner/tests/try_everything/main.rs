@@ -17,7 +17,8 @@
 //! `TRY_EVERYTHING_SAMPLE_CHARACTERS` (2) and `TRY_EVERYTHING_SAMPLE_PAIRS` (12 per situation):
 //! the sample's size; each case costs the owner's queue about ten worker-seconds, so these hold
 //! the sample to about ten minutes on eight workers,
-//! `TRY_EVERYTHING_TIMING=1` (print where the cases' time went),
+//! `TRY_EVERYTHING_TIMING=1` (print where the cases' time went, and what each read of the
+//! player's options cost),
 //! `TRY_EVERYTHING_CHUNK` (cases per chunk, 32: a situation's cases run in chunks, each on its own
 //! copy of the saved campaign, under the worker limit),
 //! `TRY_EVERYTHING_UPDATE=1` (record a passing complete run), `TRY_EVERYTHING_REPLAY` (a kept
