@@ -2698,7 +2698,20 @@ fn updated_mid_cast(id: &str, after: J, rolls: &[J]) -> JsonMap {
 
 /// [`updated_mid_cast`] for a campaign on the SRD Lite in `tests/fixtures/<shipped>`.
 fn updated_mid_cast_from(shipped: &str, id: &str, after: J, rolls: &[J]) -> JsonMap {
-    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let cast = json!({"spell": "vicious_mockery", "caster": "neri", "caster_state": "neri",
+                      "slot_resource": "cantrip", "verbal_component_available": true, "target": "wolf-1"});
+    updated_with_open_cast(shipped, id, rift_member(0, "neri", Some("companion")), cast, after, rolls)
+}
+
+/// [`updated_mid_cast_from`] with the open cast's own caster and `cast`, the call that opens it.
+fn updated_with_open_cast(
+    shipped: &str,
+    id: &str,
+    (bard, bard_state): (J, J),
+    cast: J,
+    after: J,
+    rolls: &[J],
+) -> JsonMap {
     let pending = |path: &[&str]| {
         let mut full = vec![json!(LASTING), json!("pending_srd_actions"), json!("action-1")];
         full.extend(path.iter().map(|key| json!(key)));
@@ -2722,9 +2735,7 @@ fn updated_mid_cast_from(shipped: &str, id: &str, after: J, rolls: &[J]) -> Json
                     "second_surprised": false, "tie_winner": "first",
                     "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                                  body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
-                tool("begin_srd_spell_action", json!({
-                    "spell": "vicious_mockery", "caster": "neri", "caster_state": "neri",
-                    "slot_resource": "cantrip", "verbal_component_available": true, "target": "wolf-1"}))
+                tool("begin_srd_spell_action", cast)
             ], "stopped": true, "expect": [
                 {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
                 {"subject": "receipt", "path": ["retry_offered"], "equals": false}]},
@@ -3175,9 +3186,9 @@ impl NeriCast {
                "selection":selection,"expect":expect})
     }
 
-    /// Play `id`: the fight starts, then `cast`.
-    fn play(&self, id: &str, cast: J) -> JsonMap {
-        let (mut bard, mut bard_state) = rift_member(0, "neri", None);
+    /// Neri with the class levels, spell, slots and component pouch the cast needs.
+    fn caster(&self, role: Option<&str>) -> (J, J) {
+        let (mut bard, mut bard_state) = rift_member(0, "neri", role);
         let (class, levels, ability) = self.class;
         bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
         bard["data"]["level"] = json!(1 + levels);
@@ -3196,6 +3207,12 @@ impl NeriCast {
             bard_state["resource_maxima"][self.slot] = json!(2);
         }
         (self.edit)(&mut bard_state);
+        (bard, bard_state)
+    }
+
+    /// Play `id`: the fight starts, then `cast`.
+    fn play(&self, id: &str, cast: J) -> JsonMap {
+        let (bard, bard_state) = self.caster(None);
         let mut entities = json!({"neri": bard_state});
         let mut bodies =
             vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", self.wolf_at, "beast")];
@@ -9213,6 +9230,37 @@ fn a_042_fight_with_a_cast_open_takes_the_rules_update() {
         "update-042-mid-cast",
         the_cast_settles(),
         &the_wolf_fails_its_save(),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// 0.4.2's rules let a Freezing Sphere ask to hold the globe, which never happened, and a cast left
+/// open keeps the wish. These rules have no such input: the campaign updates, and the open cast
+/// finishes as the burst.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_open_freezing_sphere_finishes_after_the_rules_update() {
+    let neri = NeriCast::new("freezing_sphere", "cast-point", "spell_slot_6", json!({}));
+    let mut after = the_cast_settles();
+    after["expect"] = json!([
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+        {"subject": "state", "path": [LASTING, "pending_srd_actions"], "equals": {}},
+        {"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_6"], "equals": 1},
+        neri_hp_is(9),
+        wolf_hp_is(1)
+    ]);
+    let result = updated_with_open_cast(
+        "shipped-0.4.2",
+        "update-042-freezing-sphere",
+        neri.caster(Some("companion")),
+        json!({"spell": "freezing_sphere", "caster": "neri", "caster_state": "neri",
+               "slot_resource": "spell_slot_6", "verbal_component_available": true,
+               "somatic_component_available": true, "material_component_available": true,
+               "material_item_ids": ["component_pouch"], "environment_origin": [60, 20, 0],
+               "freezing_sphere_hold": true}),
+        after,
+        &[rolled(6, &[2; 10]), rolled(20, &[18])].concat(),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
