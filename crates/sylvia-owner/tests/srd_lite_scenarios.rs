@@ -8506,3 +8506,114 @@ fn leaving_a_failed_response_outside_a_fight_ends_no_turn() {
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// The starter fighter as a member of `species`, as their sheet records it.
+fn of_species(species: &str) -> (J, J) {
+    let (mut character, state) = starter("fighter", "bram");
+    character["data"]["species"] = json!(species);
+    (character, state)
+}
+
+/// Bram's `ability` save against DC 15, made to avoid `condition` (`none` for no condition).
+fn saves(ability: &str, condition: &str) -> J {
+    tool(
+        "d20_test",
+        json!({"actor": "bram", "actor_state": "bram", "kind": "saving_throw", "ability": ability,
+               "target_number": 15, "circumstantial_modifier": 0, "advantage": false,
+               "disadvantage": false, "save_avoids_condition": condition}),
+    )
+}
+
+/// One call by a fighter of `species`, whose d20s show `faces`; `results` are the ones it rolled.
+fn species_rolls(species: &str, call: J, faces: &[i64], results: J) {
+    let (character, state) = of_species(species);
+    let result = play(json!({
+        "id": "species-roll", "description": format!("One roll by a member of the species {species:?}."),
+        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": rolled(20, faces),
+        "steps": [step("Bram steadies himself.", vec![call], json!([
+            committed(0),
+            {"subject": "tool_results", "path": [0, "result", "result", "result_card", "details", 0],
+             "equals": {"label": "D20 results", "value": results, "emphasis": false}}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Fey Ancestry: an elf has Advantage on a save against being charmed.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_elf_has_advantage_against_being_charmed() {
+    species_rolls("Elf", saves("wisdom", "charmed"), &[3, 17], json!([3, 17]));
+}
+
+/// Dwarven Resilience: a dwarf has Advantage on a save against being poisoned.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_dwarf_has_advantage_against_being_poisoned() {
+    species_rolls("Dwarf", saves("constitution", "poisoned"), &[3, 17], json!([3, 17]));
+}
+
+/// Brave: a halfling has Advantage on a save against being frightened.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_halfling_has_advantage_against_being_frightened() {
+    species_rolls("Halfling", saves("wisdom", "frightened"), &[3, 17], json!([3, 17]));
+}
+
+/// Gnomish Cunning: a gnome has Advantage on every Intelligence, Wisdom and Charisma save.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_gnome_has_advantage_on_mental_saves() {
+    for ability in ["intelligence", "wisdom", "charisma"] {
+        species_rolls("Gnome", saves(ability, "none"), &[3, 17], json!([3, 17]));
+    }
+}
+
+/// Luck: a halfling who rolls a 1 rolls that d20 again and uses the new roll.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_halfling_rolls_a_1_again() {
+    species_rolls("Halfling", skill_check("bram", "strength", "athletics"), &[1, 15], json!([15]));
+}
+
+/// Resourceful: a human has Heroic Inspiration after a Long Rest.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_human_has_heroic_inspiration_after_a_long_rest() {
+    let (character, state) = of_species("Human");
+    let result = play(json!({
+        "id": "human-resourceful", "description": "A human takes a Long Rest.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": [],
+        "steps": [step("I sleep until morning.", rest("bram", "long"), json!([
+            committed(2),
+            {"subject": "state", "path": [ENTITIES, "bram", "heroic_inspiration"], "equals": true}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Trance: an elf finishes a Long Rest in four hours of meditation.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_elf_finishes_a_long_rest_in_four_hours_of_trance() {
+    let (character, mut state) = of_species("Elf");
+    state["hp"] = json!(1);
+    let full = state["max_hp"].clone();
+    let result = play(json!({
+        "id": "elf-trance", "description": "An elf meditates for four hours.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": [],
+        "steps": [step("I meditate through the night.", vec![
+            tool("begin_srd_rest", json!({"target_state": "bram", "kind": "long", "activity": "trance"})),
+            tool("advance_srd_lasting_time", json!({"elapsed_rounds": 2400})),
+            tool("complete_srd_rest", json!({"target_state": "bram", "target_character": "bram"})),
+        ], json!([
+            committed(0),
+            committed(2),
+            {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": full}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
