@@ -50,7 +50,7 @@ replay-041 = []
 sylvia-agent = { workspace = true, features = ["replay-041"] }
 # The Python test-suite audit's turn vectors are stored gzipped.
 flate2.workspace = true
-tokio = { workspace = true, features = ["rt", "macros", "time", "sync", "test-util"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "sync", "test-util"] }
 # Model-based tests of the GM turn (#789 B1): random rounds against a plain model of the
 # turn's rules. A test-only dependency; nothing ships with it.
 proptest = "1"

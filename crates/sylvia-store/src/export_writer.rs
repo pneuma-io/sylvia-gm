@@ -805,8 +805,10 @@ fn open_temporary(path: &Path) -> std::io::Result<File> {
 /// Made with mode 0600, then unlinked at once.
 #[cfg(not(windows))]
 fn open_temporary(path: &Path) -> std::io::Result<File> {
-    use std::os::unix::fs::OpenOptionsExt;
-    let file = std::fs::OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(path)?;
+    let mut options = std::fs::OpenOptions::new();
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let file = options.read(true).write(true).create_new(true).open(path)?;
     std::fs::remove_file(path)?;
     Ok(file)
 }
