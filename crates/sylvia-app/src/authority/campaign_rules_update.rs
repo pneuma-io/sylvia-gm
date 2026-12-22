@@ -694,9 +694,9 @@ fn state_predicate_change(
 /// The reviewed changes to a tool's inputs, or `None` when anything else changed. Reviewed: model
 /// guidance (descriptions and Sylvia's annotations, `x-sylvia-gm-fact` and `x-sylvia-gm-role` among
 /// them, and an optional or defaulted input hidden from the model, `x-sylvia-gm-model-hidden`),
-/// what `ease_inputs` and `ease_choices` take out at any depth, and a bare object (or a list of
-/// them) given its typed shape. Only that shape, and a text's first list of choices, may refuse an
-/// earlier call. Also reviewed, each checked against the
+/// what `ease_inside` takes out. Every call that was valid before is still valid, with two
+/// exceptions: a dropped optional input, and a value typed for the first time. Also reviewed, each
+/// checked against the
 /// prior declaration: the state predicate changes `state_predicate_change` accepts; an input the
 /// host derived (`x-sylvia-gm-derived`) that is dropped (`dropped_host_input`), since the model
 /// never supplied it; an optional input that is dropped (`dropped_optional_inputs`); and a
@@ -852,12 +852,6 @@ fn tool_input_change(
                 }
             }
         }
-        if let Some(typed) = typed_shape(&left, &right) {
-            right = typed;
-            if !classes.contains(&"typed_object_inputs") {
-                classes.push("typed_object_inputs");
-            }
-        }
         ease_inside(&mut left, &mut right, &mut classes)?;
         let write = |schema: &mut JsonMap, value: JsonMap| {
             if let Some(Json::Object(properties)) = schema.get_mut("properties") {
@@ -939,11 +933,25 @@ fn ease_inputs(
     Some(now_required)
 }
 
-/// The same question for the text an input or a field takes: it may gain choices, or take any text
-/// where it took a list. A dropped input is ignored by the engine; a removed choice is refused by
-/// it, so losing one stops the update: the rules may still pass on a choice a save holds. A list
-/// where there was none only writes down what the text always had to be, as a typed shape does for
-/// a bare object, so it is reviewed too.
+/// The second exception to "every call that was valid before is still valid": a value typed for the
+/// first time, here a bare object given its shape and in `ease_choices` any text given a list. The
+/// old rules never said what they took and the new ones write it down. The risk is a value a save
+/// still holds that the new type leaves out: a call the rules finish with it is refused
+/// (`tests/nested_call_inputs.rs`).
+fn ease_first_type(before: &JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) {
+    let object = |schema: &JsonMap| schema.get("type").and_then(Json::as_str) == Some("object");
+    if object(before) && object(after) && before.len() == 1 && after.len() > 1 {
+        *after = before.clone();
+        if !classes.contains(&"typed_object_inputs") {
+            classes.push("typed_object_inputs");
+        }
+    }
+}
+
+/// The same question for the text an input or a field takes: it may gain choices, take any text
+/// where it took a list, or get its first list (`ease_first_type`). A dropped input is ignored by
+/// the engine; a removed choice is refused by it, so losing one stops the update: the rules may
+/// still pass on a choice a save holds.
 fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
     let choices = |schema: &JsonMap| match schema.get("enum") {
         None | Some(Json::Null) => Some(None),
@@ -970,9 +978,11 @@ fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'s
     Some(())
 }
 
-/// `ease_choices` for an input, and both questions for every object inside it: through an object's
-/// `properties` and an array's `items`, and nowhere else. Whatever it leaves is compared whole.
+/// Takes out of an input what the review accepts, at every depth: its first type, its choices, and
+/// `ease_inputs` for every object inside it. It goes through an object's `properties` and an
+/// array's `items`, and nowhere else. Whatever it leaves is compared whole.
 fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
+    ease_first_type(before, after, classes);
     ease_choices(before, after, classes)?;
     let holds = |schema: &JsonMap, key: &str| schema.get(key).is_some_and(Json::is_object);
     if holds(before, "properties") && holds(after, "properties") {
@@ -995,28 +1005,6 @@ fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'st
         ease_inside(items, other, classes)?;
     }
     Some(())
-}
-
-/// When `right` gives a bare object input (or a list of bare objects) in `left` its typed shape,
-/// `right` with that shape put back to the bare one, so the rest must still match exactly.
-fn typed_shape(left: &JsonMap, right: &JsonMap) -> Option<JsonMap> {
-    let object = Json::from("object");
-    let bare = |schema: &JsonMap| schema.len() == 1 && schema.get("type") == Some(&object);
-    let typed = |schema: &JsonMap| schema.get("type") == Some(&object) && !bare(schema);
-    if bare(left) && typed(right) {
-        return Some(left.clone());
-    }
-    let (Some(Json::Object(left_items)), Some(Json::Object(right_items))) =
-        (left.get("items"), right.get("items"))
-    else {
-        return None;
-    };
-    if left.get("type") == Some(&Json::from("array")) && bare(left_items) && typed(right_items) {
-        let mut restored = right.clone();
-        restored.insert("items".into(), Json::Object(left_items.clone()));
-        return Some(restored);
-    }
-    None
 }
 
 /// An object source that keeps every earlier field and only adds fields. A fixed (`literal`) field
@@ -2058,6 +2046,26 @@ mod tests {
             }
             let first_list = tool_input_change(&open[at], &before[at], None);
             assert_eq!(first_list.unwrap(), ["changed_input_choices"], "{at}");
+        }
+    }
+
+    /// A bare object may get its shape, in an input and inside one. One that already has a shape, or
+    /// says anything else about itself, isn't typed for the first time.
+    #[test]
+    fn a_bare_object_may_be_typed_at_any_depth() {
+        let shapes = |object: serde_json::Value| {
+            let [inner, list] = inside(json!({"hold": object}), None);
+            [schema(json!({"hold": object}), &["hold"]), inner, list]
+        };
+        let bare = shapes(json!({"type": "object"}));
+        let closed = shapes(json!({"type": "object", "additionalProperties": false}));
+        let typed = shapes(json!({"type": "object", "properties": {"deck": {"type": "string"}},
+                                  "required": ["deck"], "additionalProperties": false}));
+        for at in 0..3 {
+            let change = tool_input_change(&bare[at], &typed[at], None);
+            assert_eq!(change.unwrap(), ["typed_object_inputs"], "{at}");
+            assert!(tool_input_change(&closed[at], &typed[at], None).is_none(), "{at}");
+            assert!(tool_input_change(&typed[at], &bare[at], None).is_none(), "{at}");
         }
     }
 

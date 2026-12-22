@@ -37,6 +37,11 @@ tools:
       - {{name: cargo, type: object, properties: {{hold: {{type: string}}}}, additionalProperties: false}}
     effects:
       - set: {{field: state.thrown, value: cargo.hold}}
+  signal:
+    parameters:
+      - {{name: flag, type: string, enum: [red, green]}}
+    effects:
+      - set: {{field: state.thrown, value: flag}}
   stow_loose:
     parameters:
       - {{name: cargo, type: object, properties: {{hold: {{type: string}}}}}}
@@ -77,7 +82,8 @@ fn thrown(call: &str) -> Option<Json> {
     roots.insert(
         format!("{NAMESPACE}.state"),
         json!({"saved_throw": {"tool": "throw_rope", "inputs": {"distance": 7, "keep_line": true},
-                               "cargo": {"hold": "aft"}, "sealed": {"hold": "aft", "seal": true}}}),
+                               "cargo": {"hold": "aft"}, "sealed": {"hold": "aft", "seal": true},
+                               "listed": "green", "unlisted": "blue"}}),
     );
     roots.insert(format!("{NAMESPACE}.entities"), json!({}));
     roots.insert(format!("{NAMESPACE}.combat"), json!({}));
@@ -144,4 +150,15 @@ fn an_open_object_may_hold_a_new_fields_name_already() {
     assert_eq!(call("stow_loose", "sealed"), Some(json!("aft")));
     assert_eq!(call("stow_labelled", "cargo"), Some(json!("aft")));
     assert_eq!(call("stow_labelled", "sealed"), None);
+}
+
+/// What a rules update accepts when it gives any text its first list of choices: a saved text in
+/// the list finishes, and one the list leaves out is refused.
+#[test]
+fn a_saved_text_a_first_list_leaves_out_is_refused() {
+    let signal = |saved: &str| {
+        thrown(&format!("      - call: signal\n        params: {{flag: '{{_saved.{saved}}}'}}"))
+    };
+    assert_eq!(signal("listed"), Some(json!("green")));
+    assert_eq!(signal("unlisted"), None);
 }
