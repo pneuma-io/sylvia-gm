@@ -74390,11 +74390,15 @@ tools:
     - set:
         field: _summon_known_languages
         value: []
+    - call: read_srd_languages
+      params:
+        target_state: '{_caster_state_id}'
+      export_context:
+        _known_languages: _known_languages
     - set:
         field: _summon_known_languages
-        value: caster_state.languages
-      condition: spell == 'summon_dragon' and understands_caster_languages == true and caster_state.languages
-        != null
+        value: _known_languages
+      condition: spell == 'summon_dragon' and understands_caster_languages == true
     - create_entity:
         id: summon_id
         value:
@@ -126614,12 +126618,6 @@ tools:
     - require:
         condition: speaker_state.form_can_speak != false
         error: The actual transformed speaker cannot talk.
-    - call: refresh_srd_control_actor_facts
-      params:
-        target_state: '{_listener_state_id}'
-    - call: refresh_srd_control_actor_facts
-      params:
-        target_state: '{_speaker_state_id}'
     - set:
         field: _language_understands
         value: false
@@ -126664,20 +126662,16 @@ tools:
       - set:
           field: _language_perceived
           value: _language_perceived == true and _environment_sound_blocked != true
-    - set:
-        field: _language_listener_native
-        value: []
-    - set:
-        field: _language_speaker_native
-        value: []
-    - set:
-        field: _language_listener_native
-        value: listener_state.languages
-      condition: listener_state.languages != null
-    - set:
-        field: _language_speaker_native
-        value: speaker_state.languages
-      condition: speaker_state.languages != null
+    - call: read_srd_languages
+      params:
+        target_state: '{_listener_state_id}'
+      export_context:
+        _language_listener_native: _known_languages
+    - call: read_srd_languages
+      params:
+        target_state: '{_speaker_state_id}'
+      export_context:
+        _language_speaker_native: _known_languages
     - set:
         field: _utterance_language
         value: language
@@ -128846,6 +128840,27 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_celestial_entry_choices_6d83a3fc02b48b76
     - param_known_spell_effect_c456f907323fe8b9
+  read_srd_languages:
+    description: The languages a creature knows. A character or Humanoid with none recorded knows Common.
+    effects:
+    - set:
+        field: _known_languages
+        value: []
+    - set:
+        field: _known_languages
+        value:
+        - '''common'''
+      condition: target_state.languages == null and (target_state.creature_kind == 'character' or target_state.creature_type
+        == 'humanoid')
+    - set:
+        field: _known_languages
+        value: target_state.languages
+      condition: target_state.languages != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
   derive_srd_control_character_facts:
     effects:
     - set:
@@ -128888,23 +128903,6 @@ tools:
     - set:
         field: target_state.base_passive_perception
         value: 10 + _actor_perception
-    - set:
-        field: target_state.languages
-        value:
-        - '''common'''
-      condition: target_state.languages == null and target_state.form_statistics_replaced != true
-    - condition: target_state.awakened_source != null
-      on_true:
-      - set:
-          field: _awaken_character_languages
-          value: target_state.languages
-      - list_push:
-          list: _awaken_character_languages
-          value: target_state.awakened_source.language
-        condition: target_state.awakened_source.language not in _awaken_character_languages
-      - set:
-          field: target_state.languages
-          value: _awaken_character_languages
     metadata:
       category: internal
       visible_to_player: false
@@ -128918,12 +128916,6 @@ tools:
         target_state: '{_target_state_id}'
         actor: '{_target_state_id}'
       condition: target_state.creature_kind == 'character'
-    - set:
-        field: target_state.languages
-        value:
-        - '''common'''
-      condition: target_state.languages == null and target_state.creature_type == 'humanoid' and target_state.form_statistics_replaced
-        != true
     metadata:
       category: internal
       visible_to_player: false
@@ -134636,12 +134628,14 @@ tools:
     - require:
         condition: _scene_distance <= 30 and _scene_same_plane == true and _scene_line_of_sight == true
         error: Bond members need actual same-plane range and a clear path to the target.
-    - call: refresh_srd_control_actor_facts
+    - call: read_srd_languages
       params:
         target_state: '{_target_state_id}'
+      export_context:
+        _known_languages: _known_languages
     - set:
         field: _bond_eligible
-        value: target_state.languages != null and len(target_state.languages) > 0
+        value: len(_known_languages) > 0
     - condition: _bond_eligible == true and target_state.symbol_affliction_managed == true
       on_true:
       - call: check_srd_symbol_afflictions
@@ -135068,13 +135062,15 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   check_srd_detect_thoughts_eligible:
     effects:
-    - call: refresh_srd_control_actor_facts
+    - call: read_srd_languages
       params:
         target_state: '{_target_state_id}'
+      export_context:
+        _known_languages: _known_languages
     - set:
         field: _thought_eligible
-        value: target_state.is_alive == true and ((target_state.languages != null and len(target_state.languages)
-          > 0) or (target_state.telepathy_feet != null and target_state.telepathy_feet > 0))
+        value: target_state.is_alive == true and (len(_known_languages) > 0 or (target_state.telepathy_feet != null
+          and target_state.telepathy_feet > 0))
     - call: check_srd_mind_blank_information
       params:
         target_state: '{_target_state_id}'
@@ -187639,8 +187635,13 @@ tools:
     - call: refresh_srd_control_actor_facts
       params:
         target_state: '{_caster_state_id}'
+    - call: read_srd_languages
+      params:
+        target_state: '{_caster_state_id}'
+      export_context:
+        _known_languages: _known_languages
     - require:
-        condition: caster_state.languages != null and language in caster_state.languages
+        condition: language in _known_languages
         error: Choose one language the actual caster knows.
     - set:
         field: _awaken_subject
@@ -187901,10 +187902,11 @@ tools:
     - set:
         field: _awaken_languages
         value: []
-    - set:
-        field: _awaken_languages
-        value: target_state.languages
-      condition: target_state.languages != null
+    - call: read_srd_languages
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _awaken_languages: _known_languages
     - list_push:
         list: _awaken_languages
         value: language
@@ -268196,11 +268198,13 @@ tools:
           caster_state: '{_caster_state_id}'
           subject: '{script_surface}'
           touch_confirmed: true
-      - call: refresh_srd_control_actor_facts
+      - call: read_srd_languages
         params:
           target_state: '{_caster_state_id}'
+        export_context:
+          _known_languages: _known_languages
       - require:
-          condition: script_language != '' and caster_state.languages != null and script_language in caster_state.languages
+          condition: script_language != '' and script_language in _known_languages
           error: The apparent Script language must be one the caster knows.
         condition: script_apparent != ''
       - set:
