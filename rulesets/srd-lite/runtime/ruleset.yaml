@@ -44709,7 +44709,6 @@ state_kinds:
       timed_charm_caster_ids: {type: array}
       timed_condition_blinded: {type: boolean}
       timed_condition_charmed: {}
-      timed_condition_deafened: {}
       timed_condition_frightened: {}
       timed_condition_incapacitated: {}
       timed_condition_paralyzed: {type: boolean}
@@ -44836,11 +44835,7 @@ state_kinds:
           source_id: {}
           tick: {}
       turn_effect_blinded: {type: boolean}
-      turn_effect_charmed: {}
-      turn_effect_deafened: {}
-      turn_effect_frightened: {}
       turn_effect_poisoned: {type: boolean}
-      turn_effect_prone: {}
       turn_effect_stunned: {type: boolean}
       turn_effect_unowned_blinded: {type: boolean}
       turn_effect_unowned_poisoned: {type: boolean}
@@ -108789,8 +108784,7 @@ tools:
           target: target_state
           condition: deafened
         condition: target_state.form_body_suppressed_deafened != true and target_state.form_condition_was_suppressed_deafened
-          == true and (target_state.timed_condition_unowned_deafened == true or target_state.timed_condition_deafened
-          == true or target_state.turn_effect_deafened == true)
+          == true and (target_state.timed_condition_unowned_deafened == true)
       - set:
           field: target_state.form_condition_was_suppressed_deafened
           value: target_state.form_body_suppressed_deafened == true
@@ -108803,7 +108797,7 @@ tools:
           condition: prone
         condition: target_state.form_body_suppressed_prone != true and target_state.form_condition_was_suppressed_prone
           == true and (target_state.timed_condition_unowned_prone == true or target_state.timed_condition_prone
-          == true or target_state.turn_effect_prone == true)
+          == true)
       - set:
           field: target_state.form_condition_was_suppressed_prone
           value: target_state.form_body_suppressed_prone == true
@@ -166803,16 +166797,14 @@ tools:
     - set:
         field: target_state.timed_condition_unowned_charmed
         value: true
-      condition: '''charmed'' in target_state.conditions and target_state.timed_condition_charmed != true
-        and target_state.turn_effect_charmed != true'
+      condition: '''charmed'' in target_state.conditions and target_state.timed_condition_charmed != true'
     - set:
         field: target_state.form_body_suppressed_deafened
         value: '''deafened'' in target_state.form_body_condition_immunities'
     - set:
         field: target_state.timed_condition_unowned_deafened
         value: true
-      condition: '''deafened'' in target_state.conditions and target_state.timed_condition_deafened !=
-        true and target_state.turn_effect_deafened != true'
+      condition: '''deafened'' in target_state.conditions'
     - set:
         field: target_state.form_body_suppressed_frightened
         value: '''frightened'' in target_state.form_body_condition_immunities'
@@ -166820,15 +166812,14 @@ tools:
         field: target_state.timed_condition_unowned_frightened
         value: true
       condition: '''frightened'' in target_state.conditions and target_state.timed_condition_frightened
-        != true and target_state.turn_effect_frightened != true'
+        != true'
     - set:
         field: target_state.form_body_suppressed_prone
         value: '''prone'' in target_state.form_body_condition_immunities'
     - set:
         field: target_state.timed_condition_unowned_prone
         value: true
-      condition: '''prone'' in target_state.conditions and target_state.timed_condition_prone != true
-        and target_state.turn_effect_prone != true'
+      condition: '''prone'' in target_state.conditions and target_state.timed_condition_prone != true'
     - set:
         field: _body_condition_source_ids
         value: []
@@ -349215,16 +349206,14 @@ tools:
     - set:
         field: target_state.timed_condition_unowned_charmed
         value: true
-      condition: '''charmed'' in target_state.conditions and target_state.timed_condition_charmed != true
-        and target_state.turn_effect_charmed != true'
+      condition: '''charmed'' in target_state.conditions and target_state.timed_condition_charmed != true'
     - set:
         field: target_state.form_body_suppressed_deafened
         value: '''deafened'' in target_state.form_body_condition_immunities'
     - set:
         field: target_state.timed_condition_unowned_deafened
         value: true
-      condition: '''deafened'' in target_state.conditions and target_state.timed_condition_deafened !=
-        true and target_state.turn_effect_deafened != true'
+      condition: '''deafened'' in target_state.conditions'
     - set:
         field: target_state.form_body_suppressed_frightened
         value: '''frightened'' in target_state.form_body_condition_immunities'
@@ -349232,15 +349221,14 @@ tools:
         field: target_state.timed_condition_unowned_frightened
         value: true
       condition: '''frightened'' in target_state.conditions and target_state.timed_condition_frightened
-        != true and target_state.turn_effect_frightened != true'
+        != true'
     - set:
         field: target_state.form_body_suppressed_prone
         value: '''prone'' in target_state.form_body_condition_immunities'
     - set:
         field: target_state.timed_condition_unowned_prone
         value: true
-      condition: '''prone'' in target_state.conditions and target_state.timed_condition_prone != true
-        and target_state.turn_effect_prone != true'
+      condition: '''prone'' in target_state.conditions and target_state.timed_condition_prone != true'
     - set:
         field: _body_condition_source_ids
         value: []
@@ -352426,8 +352414,7 @@ tools:
           target: target_state
           condition: deafened
         condition: target_state.form_body_suppressed_deafened != true and target_state.form_condition_was_suppressed_deafened
-          == true and (target_state.timed_condition_unowned_deafened == true or target_state.timed_condition_deafened
-          == true or target_state.turn_effect_deafened == true)
+          == true and (target_state.timed_condition_unowned_deafened == true)
       - set:
           field: target_state.form_condition_was_suppressed_deafened
           value: target_state.form_body_suppressed_deafened == true
@@ -352440,7 +352427,7 @@ tools:
           condition: prone
         condition: target_state.form_body_suppressed_prone != true and target_state.form_condition_was_suppressed_prone
           == true and (target_state.timed_condition_unowned_prone == true or target_state.timed_condition_prone
-          == true or target_state.turn_effect_prone == true)
+          == true)
       - set:
           field: target_state.form_condition_was_suppressed_prone
           value: target_state.form_body_suppressed_prone == true
