@@ -45985,6 +45985,10 @@ tools:
       default: false
     pre_conditions: []
     effects:
+    - call: refresh_srd_movement_budget
+      params:
+        actor_state: '{_actor_state_id}'
+      condition: actor_state.movement_remaining == null
     - call: plan_srd_creature_space_route
       params:
         actor_state: '{_actor_state_id}'
@@ -130370,10 +130374,6 @@ tools:
   move_srd_scene_creature:
     description: Combat only. Follow a legal creature-space route and consume its actual movement cost.
     effects:
-    - call: refresh_srd_movement_budget
-      params:
-        actor_state: '{_actor_state_id}'
-      condition: actor_state.movement_remaining == null
     - call: qualify_srd_creature_space_route
       params:
         actor_state: '{_actor_state_id}'
