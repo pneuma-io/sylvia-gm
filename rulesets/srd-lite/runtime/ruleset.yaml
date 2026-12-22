@@ -42334,23 +42334,7 @@ state_kinds:
           caster: {}
           origin: {}
           plane: {}
-          sequence: {}
           spell: {}
-      thunderwave_pending_motion:
-        type: object
-        properties:
-          cast_sequence: {}
-          caster: {}
-          consumed: {type: boolean}
-          destination: {}
-          from_position: {}
-          kind: {}
-          origin: {}
-          plane: {}
-          receipt_id: {}
-          source_sha256: {}
-          started_tick: {}
-          subject: {}
       timed_condition_active_target_ids:
         type: array
         items: {}
@@ -97786,9 +97770,10 @@ tools:
         condition: (spell == 'burning_hands' or spell == 'fireball' or spell == 'fire_storm') or len(area_object_targets)
           == 0
         error: This object-recipient intent belongs to a printed ignition spell.
-    - set:
-        field: _tw_cast_sequence
-        value: 0
+    - call: record_srd_thunderwave_boom
+      params:
+        caster: '{_caster_state_id}'
+      condition: spell == 'thunderwave'
     - require:
         condition: spell == 'thunderwave' or len(thunderwave_unsecured_objects) == 0
         error: This unsecured-object intent belongs to Thunderwave.
@@ -98008,6 +97993,18 @@ tools:
               - list_push:
                   list: _spell_detail_rows
                   value: _nested_spell_row
+          - condition: spell == 'thunderwave' and _spell_area_last_save_outcome == 'failure'
+            on_true:
+            - call: push_srd_creature_away
+              params:
+                target_state: '{_area_target}'
+                source: '{_caster_state_id}'
+                feet: 10
+              export_context:
+                _push_row: _push_row
+            - list_push:
+                list: _spell_detail_rows
+                value: _push_row
       on_false:
       - for_each:
           collection: targets
@@ -98065,6 +98062,23 @@ tools:
               value: '''Starts burning.'''
           condition: _area_object_ignited == true
       condition: spell == 'burning_hands' or spell == 'fireball' or spell == 'fire_storm'
+    - for_each:
+        collection: thunderwave_unsecured_objects
+        as: _area_object_id
+        do:
+        - call: push_srd_subject_away
+          params:
+            subject: '{_area_object_id}'
+            source: '{_caster_state_id}'
+            feet: 10
+          export_context:
+            _push_text: _push_text
+        - list_push:
+            list: _spell_detail_rows
+            value:
+              label: _area_object_id
+              value: _push_text
+      condition: spell == 'thunderwave'
     narrative:
       on_success: One shared damage roll is resolved across the authoritative affected-target list.
       on_failure: The instantaneous area saving-throw damage family cannot be resolved.
@@ -146219,22 +146233,6 @@ tools:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
     - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
-    - set:
         field: _tsunami_travel_entries
         value: []
     - call: capture_srd_tsunami_travel
@@ -146255,7 +146253,6 @@ tools:
         telekinesis_source_id: '{telekinesis_source_id}'
         time_stop_state: '{_time_stop_state_id}'
         sphere_source_id: '{sphere_source_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -146355,7 +146352,6 @@ tools:
     - param_telekinesis_source_id_7b37e338fc5d156d
     - param_time_stop_state_ffde41c75687f2dd
     - param_sphere_source_id_0676f5654690f9e0
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   spend_srd_travel_movement:
     effects:
     - require:
@@ -198804,22 +198800,6 @@ tools:
       - set:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _move_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: return_srd_rope_trick_subject_node
       params:
         subject: '{subject}'
@@ -198827,7 +198807,6 @@ tools:
         plane: '{plane}'
         lasting_state: '{_lasting_state_id}'
         time_stop_state: '{_time_stop_state_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -198922,7 +198901,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   restore_srd_rope_trick_rope:
     effects:
     - call: initialize_srd_lite_constants_330cedf85ab0
@@ -264350,9 +264328,6 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: teleport == null
           value: teleport
-        - key: '''_srd_factored_choice_thunderwave_receipt_id'''
-          missing: thunderwave_receipt_id == null
-          value: thunderwave_receipt_id
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -264387,7 +264362,6 @@ tools:
     - param_telekinesis_source_id_7b37e338fc5d156d
     - param_time_stop_state_ffde41c75687f2dd
     - param_sphere_source_id_0676f5654690f9e0
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   check_srd_guards_wards_door_lock:
     effects:
     - set:
@@ -287973,22 +287947,6 @@ tools:
       - set:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _tsunami_receiver_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: move_srd_tsunami_subject_node
       params:
         subject: '{subject}'
@@ -287996,7 +287954,6 @@ tools:
         plane: '{plane}'
         lasting_state: '{_lasting_state_id}'
         time_stop_state: '{_time_stop_state_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -288081,7 +288038,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   move_srd_tsunami_subject_node:
     effects:
     - require:
@@ -288106,22 +288062,6 @@ tools:
         error: Use the actual gravity receipt.
     - call: initialize_srd_lite_constants_3c992111df8b
       export_context: '*'
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _tsunami_receiver_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _tsunami_receiver_teleport != true
@@ -288257,40 +288197,6 @@ tools:
         plane: '{plane}'
         teleport: '{_tsunami_receiver_teleport}'
       condition: lasting_state.has_solid_spell_walls == true
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - condition: thunderwave_receipt_id > 0
-        on_true:
-        - require:
-            condition: _tsunami_receiver_teleport == false
-            error: Thunderwave is a source-forced push, not teleportation.
-        - call: qualify_srd_thunderwave_motion
-          params:
-            subject: '{subject}'
-            destination: '{destination}'
-            plane: '{plane}'
-            thunderwave_receipt_id: '{thunderwave_receipt_id}'
-          export_context:
-            _thunderwave_forced: _thunderwave_forced
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: sweep
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            moving_entity_id: '{_travel_mover.id}'
-            destination: '{destination}'
-            include_entities: true
-            metadata_filter:
-              key: plane
-              value: '{plane}'
-              missing_matches: false
-        store_as: _tw_push_sweep
-      - require:
-          condition: _tw_push_sweep.supported == true and _tw_push_sweep.clear == true
-          error: The fixed push needs a clear route; collision remains GM work.
-      - set:
-          field: lasting_state.thunderwave_pending_motion.consumed
-          value: true
     - require:
         condition: not (_travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral')
         error: This logical actor has no active Astral projection.
@@ -288381,67 +288287,203 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
-  qualify_srd_thunderwave_motion:
+  find_srd_scene_body:
     effects:
     - set:
-        field: _tw_motion
-        value: lasting_state.thunderwave_pending_motion
-    - set:
-        field: _tw_cast
-        value: lasting_state.thunderwave_current_cast
-    - require:
-        condition: _tw_motion != null and _tw_cast != null and thunderwave_receipt_id > 0 and _tw_motion.receipt_id
-          == thunderwave_receipt_id and _tw_motion.consumed == false
-        error: Use the exact unconsumed paid Thunderwave motion receipt.
-    - require:
-        condition: _tw_motion.kind == 'thunderwave_motion' and _tw_motion.source_sha256 == '49b2000fd8566ea098e4052af87257f659dc929358cae97ddd4eb3740ca77e84'
-          and _tw_motion.started_tick == lasting_state.lasting_tick and _tw_motion.cast_sequence == _tw_cast.sequence
-          and _tw_motion.caster == _tw_cast.caster
-        error: The motion must belong to this actual instantaneous Thunderwave.
-    - call: srd_information_scene_entity
-      params:
-        subject: '{subject}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _tw_receiver
-        value: _info_scene_entity
-    - set:
-        field: _tw_receiver_plane
-        value: _tw_receiver.metadata.plane
-    - set:
-        field: _tw_receiver_plane
-        value: '''material'''
-      condition: _tw_receiver_plane == null
-    - require:
-        condition: _tw_receiver.id == _tw_motion.subject and plane == _tw_motion.plane and plane == _tw_receiver_plane
-        error: The receiver, endpoint and plane must match the source-derived ten-foot push.
-    - require:
-        condition: _tw_receiver.position[0] == _tw_motion.from_position[0] and _tw_receiver.position[1]
-          == _tw_motion.from_position[1] and _tw_receiver.position[2] == _tw_motion.from_position[2]
-        error: Use the exact actual source origin, recipient position and derived endpoint.
-    - require:
-        condition: destination[0] == _tw_motion.destination[0] and destination[1] == _tw_motion.destination[1]
-          and destination[2] == _tw_motion.destination[2]
-        error: Use the exact actual source origin, recipient position and derived endpoint.
-    - require:
-        condition: _tw_motion.origin[0] == _tw_cast.origin[0] and _tw_motion.origin[1] == _tw_cast.origin[1]
-          and _tw_motion.origin[2] == _tw_cast.origin[2]
-        error: Use the exact actual source origin, recipient position and derived endpoint.
-    - set:
-        field: _thunderwave_forced
-        value: true
+        field: _scene_body
+        value: null
+    - condition: combat.encounter_active == true and lasting_state.spatial_scene != null and lasting_state.spatial_scene.map.grid.unit
+        == 'ft'
+      on_true:
+      - set:
+          field: _scene_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _scene_bodies
+          as: _scene_row
+          do:
+          - set:
+              field: _scene_body
+              value: _scene_row
+            condition: _scene_row.active == true and (_scene_row.id == subject or _scene_row.metadata.participant_ref
+              == subject)
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_subject_3f9e3ffc3bfe8ffd
-    - param_destination_897e99fd4c074a9d
-    - param_plane_1f147b6f378b0935
-    - param_thunderwave_receipt_id_7e168260cd1adb99
     - param_lasting_state_7bff8d20c3cf7d0f
+  record_srd_thunderwave_boom:
+    effects:
+    - set:
+        field: lasting_state.thunderwave_current_cast
+        value: null
+    - call: find_srd_scene_body
+      params:
+        subject: '{caster}'
+      export_context:
+        _scene_body: _scene_body
+    - condition: _scene_body != null
+      on_true:
+      - set:
+          field: _boom_plane
+          value: '''material'''
+      - set:
+          field: _boom_plane
+          value: _scene_body.metadata.plane
+        condition: _scene_body.metadata.plane != null
+      - set:
+          field: lasting_state.thunderwave_current_cast
+          value:
+            spell: '''thunderwave'''
+            caster: caster
+            origin: _scene_body.position
+            plane: _boom_plane
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: caster
+      type: string
+    - param_lasting_state_7bff8d20c3cf7d0f
+  push_srd_subject_away:
+    description: 'Push one body straight away from another on the Combat map: the full distance, or one square less
+      when something is in the way. Off the map, or where magic holds the area, the text leaves the move to the
+      GM.'
+    effects:
+    - call: format_srd_information_projection
+      params:
+        message: Pushed {feet} feet away
+      export_context:
+        _push_text: _info_projection_message
+    - call: find_srd_scene_body
+      params:
+        subject: '{subject}'
+      export_context:
+        _push_body: _scene_body
+    - call: find_srd_scene_body
+      params:
+        subject: '{source}'
+      export_context:
+        _push_source: _scene_body
+    - condition: _push_body != null and _push_source != null and lasting_state.has_spell_magic_zones != true and
+        lasting_state.has_solid_spell_walls != true and lasting_state.has_spell_secure_areas != true and lasting_state.has_hallow_sources
+        != true and lasting_state.has_mansion_servants != true and lasting_state.has_meld_stone_sources != true
+        and lasting_state.has_levitate_sources != true and lasting_state.has_levitate_pending_returns != true and
+        lasting_state.has_telekinesis_sources != true
+      on_true:
+      - set:
+          field: _push_plane
+          value: _push_body.metadata.plane
+      - set:
+          field: _push_plane
+          value: '''material'''
+        condition: _push_plane == null
+      - set:
+          field: _push_from
+          value: _push_body.position
+      - set:
+          field: _push_x
+          value: _push_from[0] - _push_source.position[0]
+      - set:
+          field: _push_y
+          value: _push_from[1] - _push_source.position[1]
+      - set:
+          field: _push_span
+          value: max(abs(_push_x), abs(_push_y))
+      - condition: _push_span == 0
+        on_true:
+        - set:
+            field: _push_x
+            value: 1
+        - set:
+            field: _push_span
+            value: 1
+      - set:
+          field: _push_cell
+          value: lasting_state.spatial_scene.map.grid.cell_size
+      - set:
+          field: _push_moved
+          value: 0
+      - set:
+          field: _push_tries
+          value:
+          - feet
+          - feet - _push_cell
+      - for_each:
+          collection: _push_tries
+          as: _push_try
+          do:
+          - condition: _push_moved == 0 and _push_try > 0
+            on_true:
+            - set:
+                field: _push_to
+                value:
+                - _push_from[0] + floor(_push_x / _push_span * _push_try / _push_cell + 0.5) * _push_cell
+                - _push_from[1] + floor(_push_y / _push_span * _push_try / _push_cell + 0.5) * _push_cell
+                - _push_from[2]
+            - spatial_query:
+                scene: state.spatial_scene
+                operation: sweep
+                query:
+                  map_id: '{lasting_state.spatial_scene.map.id}'
+                  moving_entity_id: '{_push_body.id}'
+                  destination: '{_push_to}'
+                  include_entities: true
+              store_as: _push_sweep
+            - condition: _push_sweep.supported == true and _push_sweep.clear == true
+              on_true:
+              - call: move_srd_travel_subject
+                params:
+                  subject: '{_push_body.id}'
+                  destination: '{_push_to}'
+                  plane: '{_push_plane}'
+                  teleport: false
+              - set:
+                  field: _push_moved
+                  value: _push_try
+      - call: format_srd_information_projection
+        params:
+          message: Pushed {_push_moved} feet away
+        export_context:
+          _push_text: _info_projection_message
+      - set:
+          field: _push_text
+          value: '''Held in place: something blocks the way'''
+        condition: _push_moved == 0
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_subject_3f9e3ffc3bfe8ffd
+    - name: source
+      type: string
+    - name: feet
+      type: integer
+    - param_lasting_state_7bff8d20c3cf7d0f
+  push_srd_creature_away:
+    effects:
+    - call: push_srd_subject_away
+      params:
+        subject: '{_target_state_id}'
+        source: '{source}'
+        feet: '{feet}'
+      export_context:
+        _push_text: _push_text
+    - set:
+        field: _push_row
+        value:
+          label: target_state.name
+          value: _push_text
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: source
+      type: string
+    - name: feet
+      type: integer
   query_srd_thunderwave_sound:
     description: Query the recorded Thunderwave boom's fixed range and current Silence.
     effects:
@@ -308922,22 +308964,6 @@ tools:
         error: Only the exact unused paid Wall of Ice formation receipt may push this body.
     - call: initialize_srd_lite_constants_1d0b777a9035
       export_context: '*'
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _ice_fixed_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _ice_fixed_teleport != true
@@ -309073,40 +309099,6 @@ tools:
         plane: '{plane}'
         teleport: '{_ice_fixed_teleport}'
       condition: lasting_state.has_solid_spell_walls == true
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - condition: thunderwave_receipt_id > 0
-        on_true:
-        - require:
-            condition: _ice_fixed_teleport == false
-            error: Thunderwave is a source-forced push, not teleportation.
-        - call: qualify_srd_thunderwave_motion
-          params:
-            subject: '{subject}'
-            destination: '{destination}'
-            plane: '{plane}'
-            thunderwave_receipt_id: '{thunderwave_receipt_id}'
-          export_context:
-            _thunderwave_forced: _thunderwave_forced
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: sweep
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            moving_entity_id: '{_travel_mover.id}'
-            destination: '{destination}'
-            include_entities: true
-            metadata_filter:
-              key: plane
-              value: '{plane}'
-              missing_matches: false
-        store_as: _tw_push_sweep
-      - require:
-          condition: _tw_push_sweep.supported == true and _tw_push_sweep.clear == true
-          error: The fixed push needs a clear route; collision remains GM work.
-      - set:
-          field: lasting_state.thunderwave_pending_motion.consumed
-          value: true
     - require:
         condition: not (_travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral')
         error: This logical actor has no active Astral projection.
@@ -309209,7 +309201,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   push_srd_wall_ice_subject:
     effects:
     - call: qualify_srd_wall_ice_push
@@ -309246,22 +309237,6 @@ tools:
       - set:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _ice_fixed_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: push_srd_wall_ice_subject_node
       params:
         subject: '{subject}'
@@ -309269,7 +309244,6 @@ tools:
         plane: '{plane}'
         lasting_state: '{_lasting_state_id}'
         time_stop_state: '{_time_stop_state_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -309364,7 +309338,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   qualify_srd_mansion_return:
     effects:
     - set:
@@ -309495,9 +309468,6 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: _move_teleport == null
           value: _move_teleport
-        - key: '''_srd_factored_choice_thunderwave_receipt_id'''
-          missing: thunderwave_receipt_id == null
-          value: thunderwave_receipt_id
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -309569,7 +309539,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   return_srd_mansion_subject:
     effects:
     - call: qualify_srd_mansion_return
@@ -309600,22 +309569,6 @@ tools:
       - set:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _move_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: return_srd_mansion_subject_node
       params:
         subject: '{subject}'
@@ -309623,7 +309576,6 @@ tools:
         plane: '{plane}'
         lasting_state: '{_lasting_state_id}'
         time_stop_state: '{_time_stop_state_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -309717,7 +309669,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   match_srd_species_traits:
     effects:
     - set:
@@ -310333,9 +310284,6 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: _move_teleport == null
           value: _move_teleport
-        - key: '''_srd_factored_choice_thunderwave_receipt_id'''
-          missing: thunderwave_receipt_id == null
-          value: thunderwave_receipt_id
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -310407,7 +310355,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   advance_srd_courier_clock_boundary:
     effects:
     - require:
@@ -311986,22 +311933,6 @@ tools:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
     - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _whirl_receiver_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
-    - set:
         field: _tsunami_travel_entries
         value: []
     - call: capture_srd_tsunami_travel
@@ -312018,7 +311949,6 @@ tools:
         plane: '{plane}'
         lasting_state: '{_lasting_state_id}'
         time_stop_state: '{_time_stop_state_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -312109,7 +312039,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   move_srd_whirlpool_subject_node:
     effects:
     - call: qualify_srd_whirlpool_motion
@@ -312124,22 +312053,6 @@ tools:
         error: Use the actual gravity receipt.
     - call: initialize_srd_lite_constants_7399410f8c48
       export_context: '*'
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _whirl_receiver_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _whirl_receiver_teleport != true
@@ -312275,40 +312188,6 @@ tools:
         plane: '{plane}'
         teleport: '{_whirl_receiver_teleport}'
       condition: lasting_state.has_solid_spell_walls == true
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - condition: thunderwave_receipt_id > 0
-        on_true:
-        - require:
-            condition: _whirl_receiver_teleport == false
-            error: Thunderwave is a source-forced push, not teleportation.
-        - call: qualify_srd_thunderwave_motion
-          params:
-            subject: '{subject}'
-            destination: '{destination}'
-            plane: '{plane}'
-            thunderwave_receipt_id: '{thunderwave_receipt_id}'
-          export_context:
-            _thunderwave_forced: _thunderwave_forced
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: sweep
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            moving_entity_id: '{_travel_mover.id}'
-            destination: '{destination}'
-            include_entities: true
-            metadata_filter:
-              key: plane
-              value: '{plane}'
-              missing_matches: false
-        store_as: _tw_push_sweep
-      - require:
-          condition: _tw_push_sweep.supported == true and _tw_push_sweep.clear == true
-          error: The fixed push needs a clear route; collision remains GM work.
-      - set:
-          field: lasting_state.thunderwave_pending_motion.consumed
-          value: true
     - require:
         condition: not (_travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral')
         error: This logical actor has no active Astral projection.
@@ -312399,7 +312278,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   check_srd_tsunami_travel_source:
     effects:
     - call: initialize_srd_lite_constants_5766c11a9ecf
@@ -312915,22 +312793,6 @@ tools:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
     - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _gravity_receiver_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
-    - set:
         field: _tsunami_travel_entries
         value: []
     - call: capture_srd_tsunami_travel
@@ -312947,7 +312809,6 @@ tools:
         plane: '{plane}'
         lasting_state: '{_lasting_state_id}'
         time_stop_state: '{_time_stop_state_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -313038,7 +312899,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   move_srd_control_water_vehicle_node:
     effects:
     - call: qualify_srd_control_water_wave_motion
@@ -313053,22 +312913,6 @@ tools:
         error: Use the actual gravity receipt.
     - call: initialize_srd_lite_constants_39a14810a11d
       export_context: '*'
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _gravity_receiver_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _gravity_receiver_teleport != true
@@ -313204,40 +313048,6 @@ tools:
         plane: '{plane}'
         teleport: '{_gravity_receiver_teleport}'
       condition: lasting_state.has_solid_spell_walls == true
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - condition: thunderwave_receipt_id > 0
-        on_true:
-        - require:
-            condition: _gravity_receiver_teleport == false
-            error: Thunderwave is a source-forced push, not teleportation.
-        - call: qualify_srd_thunderwave_motion
-          params:
-            subject: '{subject}'
-            destination: '{destination}'
-            plane: '{plane}'
-            thunderwave_receipt_id: '{thunderwave_receipt_id}'
-          export_context:
-            _thunderwave_forced: _thunderwave_forced
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: sweep
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            moving_entity_id: '{_travel_mover.id}'
-            destination: '{destination}'
-            include_entities: true
-            metadata_filter:
-              key: plane
-              value: '{plane}'
-              missing_matches: false
-        store_as: _tw_push_sweep
-      - require:
-          condition: _tw_push_sweep.supported == true and _tw_push_sweep.clear == true
-          error: The fixed push needs a clear route; collision remains GM work.
-      - set:
-          field: lasting_state.thunderwave_pending_motion.consumed
-          value: true
     - require:
         condition: not (_travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral')
         error: This logical actor has no active Astral projection.
@@ -313328,7 +313138,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   finish_srd_retained_cast_tail:
     effects:
     - for_each:
@@ -318508,9 +318317,6 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: teleport == null
           value: teleport
-        - key: '''_srd_factored_choice_thunderwave_receipt_id'''
-          missing: thunderwave_receipt_id == null
-          value: thunderwave_receipt_id
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -318529,7 +318335,6 @@ tools:
     - param_telekinesis_source_id_7b37e338fc5d156d
     - param_time_stop_state_ffde41c75687f2dd
     - param_sphere_source_id_0676f5654690f9e0
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   mount_srd_otherworldly_steed:
     description: Mount the actual willing Otherworldly Steed, spending half the rider's current Speed.
       Outside combat, supply the actual current mount_placement, mount_current_plane, mount_same_plane=true,
@@ -345979,22 +345784,6 @@ tools:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
     - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
-    - set:
         field: _tsunami_travel_entries
         value: []
     - call: capture_srd_tsunami_travel
@@ -346015,7 +345804,6 @@ tools:
         telekinesis_source_id: '{telekinesis_source_id}'
         time_stop_state: '{_time_stop_state_id}'
         sphere_source_id: '{sphere_source_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -346110,7 +345898,6 @@ tools:
     - param_telekinesis_source_id_7b37e338fc5d156d
     - param_time_stop_state_ffde41c75687f2dd
     - param_sphere_source_id_0676f5654690f9e0
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   detach_srd_teleported_otherworldly_actor:
     effects:
     - condition: moving_state.created_spell_id == 'find_steed' and moving_state.created_active == true
@@ -359289,22 +359076,6 @@ tools:
           - set:
               field: '{_srd_factored_row.key}'
               value: _srd_factored_row.value
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: _srd_factored_choice_thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _srd_factored_choice_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{_srd_factored_choice_subject}'
-          destination: '{_srd_factored_choice_destination}'
-          plane: '{_srd_factored_choice_plane}'
-          thunderwave_receipt_id: '{_srd_factored_choice_thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _srd_factored_choice_teleport != true
@@ -359440,40 +359211,6 @@ tools:
         plane: '{_srd_factored_choice_plane}'
         teleport: '{_srd_factored_choice_teleport}'
       condition: lasting_state.has_solid_spell_walls == true
-    - condition: _srd_factored_choice_thunderwave_receipt_id > 0
-      on_true:
-      - condition: _srd_factored_choice_thunderwave_receipt_id > 0
-        on_true:
-        - require:
-            condition: _srd_factored_choice_teleport == false
-            error: Thunderwave is a source-forced push, not teleportation.
-        - call: qualify_srd_thunderwave_motion
-          params:
-            subject: '{_srd_factored_choice_subject}'
-            destination: '{_srd_factored_choice_destination}'
-            plane: '{_srd_factored_choice_plane}'
-            thunderwave_receipt_id: '{_srd_factored_choice_thunderwave_receipt_id}'
-          export_context:
-            _thunderwave_forced: _thunderwave_forced
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: sweep
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            moving_entity_id: '{_travel_mover.id}'
-            destination: '{_srd_factored_choice_destination}'
-            include_entities: true
-            metadata_filter:
-              key: _srd_factored_choice_plane
-              value: '{_srd_factored_choice_plane}'
-              missing_matches: false
-        store_as: _tw_push_sweep
-      - require:
-          condition: _tw_push_sweep.supported == true and _tw_push_sweep.clear == true
-          error: The fixed push needs a clear route; collision remains GM work.
-      - set:
-          field: lasting_state.thunderwave_pending_motion.consumed
-          value: true
     - require:
         condition: not (_travel_mover.metadata.astral_projection_role == 'form' and _srd_factored_choice_plane
           != 'astral')
@@ -359489,8 +359226,8 @@ tools:
       model_hidden: true
       items:
         type: object
-      min_items: 8
-      max_items: 8
+      min_items: 7
+      max_items: 7
   qualify_srd_lite_shared_movement_body:
     effects:
     - for_each:
@@ -371132,13 +370869,6 @@ parameter_declarations:
     default: 0
     minimum: 0
     maximum: 2
-  param_thunderwave_receipt_id_7e168260cd1adb99:
-    name: thunderwave_receipt_id
-    type: integer
-    required: false
-    default: 0
-    minimum: 0
-    model_hidden: true
   param_component_2_amount_6e2eddf741e73dc9:
     name: component_2_amount
     type: integer

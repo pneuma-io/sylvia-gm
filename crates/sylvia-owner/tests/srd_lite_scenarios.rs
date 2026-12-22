@@ -8617,3 +8617,66 @@ fn an_elf_finishes_a_long_rest_in_four_hours_of_trance() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// Neri casts Thunderwave east at the wolf ten feet away, whose save shows `save`, with `walls` on
+/// the map. The wolf ends at `x`, and the card's push row says `push`.
+fn thunderwave_against_the_wolf(id: &str, walls: Vec<J>, save: i64, x: f64, push: Option<&str>) {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut scene =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [10.0, 0.0, 0.0], "beast")]);
+    scene["geometry"] = json!(walls);
+    let mut rolls = rolled(20, &[15, 5]);
+    rolls.extend(rolled(8, &[1, 2]));
+    rolls.extend(rolled(20, &[save]));
+    let mut expect = vec![
+        json!({"subject": "receipt", "path": ["status"], "equals": "committed"}),
+        json!({"subject": "state", "path": ["spatial_scene", "entities", 1, "position", 0], "equals": x}),
+        json!({"subject": "state", "path": ["thunderwave_current_cast", "origin"], "equals": [0.0, 0.0, 0.0]}),
+    ];
+    if let Some(push) = push {
+        expect.push(json!({"subject": "receipt", "path": ["result_card", "details", 1],
+                           "equals": {"label": "Wolf", "value": push, "emphasis": false}}));
+    }
+    let result = play(json!({
+        "id": id, "description": "A bard's Thunderwave rolls over a wolf.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": rolls,
+        "steps": [
+            {"kind": "gm_turn", "message": "I face the wolf.", "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]})),
+                {"kind": "narration", "text": "The wolf snarls."}
+            ], "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]},
+            {"kind": "player_action", "confirm": true,
+             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "cast-direction"},
+             "selection": {"map_revision": 1, "actor": "neri", "spell": "thunderwave", "slot": "spell_slot_1",
+                           "orientation": [1, 0]},
+             "expect": expect}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Thunderwave pushes a creature that fails its save ten feet away from the caster.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn thunderwave_pushes_who_fails_the_save() {
+    thunderwave_against_the_wolf("thunderwave-push", vec![], 2, 20.0, Some("Pushed 10 feet away"));
+}
+
+/// A creature that makes the save stays where it is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn thunderwave_leaves_who_makes_the_save_in_place() {
+    thunderwave_against_the_wolf("thunderwave-save", vec![], 19, 10.0, None);
+}
+
+/// A wall behind the wolf stops the push short.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn thunderwave_stops_at_a_wall() {
+    let wall = yard_wall("east", [18.0, -20.0, 0.0], [19.0, 20.0, 10.0]);
+    thunderwave_against_the_wolf("thunderwave-wall", vec![wall], 2, 15.0, Some("Pushed 5 feet away"));
+}
