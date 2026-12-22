@@ -58886,8 +58886,7 @@
         },
         {
           "bindings": {
-            "actor": "actor",
-            "actor_state": "actor"
+            "actor": "actor"
           },
           "id": "wear-shield",
           "intent": "change_srd_character_shield",
@@ -58904,8 +58903,7 @@
         },
         {
           "bindings": {
-            "actor": "actor",
-            "actor_state": "actor"
+            "actor": "actor"
           },
           "id": "remove-shield",
           "intent": "change_srd_character_shield",

@@ -386291,9 +386291,15 @@ tools:
           as: _class
           do:
           - set:
+              field: _class_rows
+              value: definitions.srd_advancement_class_levels[_class.id]
+          - set:
+              field: _class_row
+              value: _class_rows[_class.level - 1]
+          - set:
               field: _attacks_per_action
-              value: max(_attacks_per_action, definitions.srd_advancement_class_levels[_class.id][_class.level
-                - 1].attacks_per_action)
+              value: max(_attacks_per_action, _class_row.attacks_per_action)
+            condition: _class_row.attacks_per_action != null
     - set:
         field: actor_state.attacks_per_action
         value: _attacks_per_action
