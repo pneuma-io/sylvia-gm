@@ -78,7 +78,8 @@ pub const UNREACHABLE_GAP_SECONDS: f64 = 30.0;
 
 /// Run `call` under the retry policy.
 ///
-/// Authentication errors and anything not retryable propagate at once. Rate limits use their
+/// Authentication errors and anything not retryable propagate at once. Rate limits and a busy
+/// service ([`ProviderError::busy`](crate::error::ProviderError::busy)) use their
 /// `retry_after`; timeouts and connection errors use backoff (and a connection error's own
 /// `retry_after`). After `max_retries` retries, or [`MAX_TIMEOUT_RETRIES`] timeouts, the last
 /// error is returned. An unreachable network is retried for [`UNREACHABLE_WINDOW_SECONDS`]
@@ -128,7 +129,7 @@ where
 pub enum RetryReason {
     /// The network or the provider's server cannot be reached.
     Unreachable,
-    /// The provider asked Sylvia to slow down.
+    /// The provider asked Sylvia to slow down, or is too busy to answer.
     RateLimited,
     /// The request failed or timed out in a way that may pass.
     Failed,
@@ -247,7 +248,8 @@ impl<'a> Retries<'a> {
 
     /// The wait before trying again after `error`, or `None` to give up with it.
     ///
-    /// Authentication errors and anything not retryable give up at once. Rate limits use their
+    /// Authentication errors and anything not retryable give up at once. Rate limits and a busy
+    /// service ([`ProviderError::busy`](crate::error::ProviderError::busy)) use their
     /// `retry_after`; timeouts and connection errors use backoff (and a connection error's own
     /// `retry_after`). After `max_retries` retries, or [`MAX_TIMEOUT_RETRIES`] timeouts, the
     /// request gives up. An unreachable network is retried for [`UNREACHABLE_WINDOW_SECONDS`]
@@ -260,7 +262,7 @@ impl<'a> Retries<'a> {
         if error.is(ErrorKind::Authentication) || error.local_runtime {
             return None;
         }
-        let rate_limited = error.is(ErrorKind::RateLimit);
+        let rate_limited = error.busy || error.is(ErrorKind::RateLimit);
         if !rate_limited && !error.is(ErrorKind::Timeout) && !error.is(ErrorKind::Connection) {
             return None;
         }
@@ -297,9 +299,8 @@ impl<'a> Retries<'a> {
             return None;
         }
         let reason = if rate_limited {
-            crate::log::warning(&format!(
-                "Rate limit hit (attempt {attempt}/{attempts}), retrying in {delay:.1}s"
-            ));
+            let cause = if error.busy { "The service is busy" } else { "Rate limit hit" };
+            crate::log::warning(&format!("{cause} (attempt {attempt}/{attempts}), retrying in {delay:.1}s"));
             RetryReason::RateLimited
         } else {
             crate::log::warning(&format!(
