@@ -43288,7 +43288,6 @@ state_kinds:
           unarmored_ac: {}
           wisdom: {}
       exhaustion_level: {type: integer}
-      exhaustion_recovery_blocked: {type: boolean}
       experience_points: {}
       expertise_skills: {type: array}
       extended_casting:
@@ -53346,18 +53345,9 @@ tools:
           field: target_state.short_rest_hit_dice_available
           value: false
       - set:
-          field: target_state.exhaustion_recovery_blocked
-          value: false
-        condition: ate_and_drank == true and target_state.exhaustion_recovery_blocked == true
-      - set:
           field: target_state.exhaustion_level
           value: target_state.exhaustion_level - 1
-        condition: target_state.exhaustion_recovery_blocked != true and target_state.exhaustion_level
-          > 0
-      - set:
-          field: _rest_exhaustion_kept
-          value: '"Needs a full day''s food and drink first"'
-        condition: target_state.exhaustion_recovery_blocked == true and target_state.exhaustion_level > 0
+        condition: target_state.exhaustion_level > 0
     - call: wake_srd_rest_sleeper
       params:
         target_state: '{_target_state_id}'
@@ -53581,10 +53571,6 @@ tools:
           value:
             path: context._rest_exhaustion_removed
           omit_zero: true
-        - label: Exhaustion
-          value:
-            path: context._rest_exhaustion_kept
-          optional: true
         - label: Heroic Inspiration
           value:
             path: context._rest_heroic_inspiration
@@ -53598,7 +53584,6 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
     - param_target_character_115ee703de5226a5
     - param_known_spell_effect_c456f907323fe8b9
-    - param_ate_and_drank
   qualify_srd_party_rest_member:
     effects:
     - set:
@@ -53717,7 +53702,6 @@ tools:
           on_true:
           - call: complete_srd_rest
             params:
-              ate_and_drank: '{ate_and_drank}'
               target_state: '{_party_rest_member}'
               target_character: '{_party_rest_member}'
               known_spell_effect: '{known_spell_effect}'
@@ -53727,7 +53711,6 @@ tools:
           on_false:
           - call: complete_srd_rest
             params:
-              ate_and_drank: '{ate_and_drank}'
               target_state: '{_party_rest_member}'
               known_spell_effect: '{known_spell_effect}'
             export_context:
@@ -53806,7 +53789,6 @@ tools:
         details:
           path: context._party_rest_rows
     parameters:
-    - param_ate_and_drank
     - param_kind_d0dd2320d75b5500
     - name: members
       type: entity_id_list
@@ -73667,10 +73649,6 @@ tools:
       - set:
           field: target.exhaustion_level
           value: min(6, target.exhaustion_level + levels)
-      - set:
-          field: target.exhaustion_recovery_blocked
-          value: cause == 'lack_of_food_or_drink' or (_exhaustion_before > 0 and target.exhaustion_recovery_blocked
-            == true)
       - apply_condition:
           target: target
           condition: exhaustion
@@ -374454,14 +374432,6 @@ parameter_declarations:
     type: boolean
     required: false
     default: false
-  param_ate_and_drank:
-    name: ate_and_drank
-    type: boolean
-    required: false
-    default: false
-    description: True when each resting creature has had its full day's food and drink. Until then a Long
-      Rest removes no Exhaustion from a creature that gained it for lack of food or drink; nobody else needs
-      this.
   param_known_spell_effect_c456f907323fe8b9:
     name: known_spell_effect
     type: boolean

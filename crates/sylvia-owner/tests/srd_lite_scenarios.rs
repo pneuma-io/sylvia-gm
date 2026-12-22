@@ -9131,37 +9131,6 @@ fn an_interrupted_long_rest_gives_a_short_rests_resources() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Bram, exhausted from hunger, takes a Long Rest, having eaten and drunk or not (`fed`). He wakes
-/// with `level` Exhaustion.
-fn a_hungry_night(id: &str, fed: bool, level: i64) {
-    let (character, state) = starter("fighter", "bram");
-    let mut night = rest("bram", "long");
-    night[2]["arguments"]["ate_and_drank"] = json!(fed);
-    night.insert(
-        0,
-        tool("gain_srd_exhaustion", json!({"target": "bram", "levels": 1, "cause": "lack_of_food_or_drink"})),
-    );
-    let result = play(json!({
-        "id": id, "description": "A Long Rest after a day without food.", "covers": [],
-        "initial_state": [{"key": "entities", "value": {"bram": state}}],
-        "participants": [character], "rolls": [],
-        "steps": [step("I sleep until morning.", night, json!([
-            committed(0),
-            committed(3),
-            {"subject": "state", "path": [ENTITIES, "bram", "exhaustion_level"], "equals": level}
-        ]))]
-    }));
-    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
-}
-
-/// Exhaustion from hunger or thirst outlasts a Long Rest until the creature has eaten and drunk.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn exhaustion_from_hunger_stays_until_the_character_eats() {
-    a_hungry_night("hungry-night", false, 1);
-    a_hungry_night("fed-night", true, 0);
-}
-
 /// A creature with no character sheet can hold its breath under water.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
