@@ -39400,7 +39400,6 @@ state_kinds:
       order_second: {}
       otherworldly_steed_phase_rider: {}
       otherworldly_steed_phase_steed: {}
-      pending_action: {}
       pending_reaction:
         type: [object, 'null']
         properties:
@@ -159391,9 +159390,6 @@ tools:
       - require:
           condition: combat.encounter_active != true
           error: Classify objects outside combat.
-      - require:
-          condition: combat.pending_action == null
-          error: Finish the pending action first.
       - call: srd_information_scene_entity
         params:
           subject: '{object_id}'
@@ -159484,9 +159480,6 @@ tools:
       - require:
           condition: combat.encounter_active != true
           error: Classify objects outside combat.
-      - require:
-          condition: combat.pending_action == null
-          error: Finish the pending action first.
       - call: read_srd_lite_exploration_object
         params:
           object_id: '{object_id}'
@@ -163000,9 +162993,6 @@ tools:
       - require:
           condition: combat.encounter_active != true
           error: Admit object facts outside combat.
-      - require:
-          condition: combat.pending_action == null
-          error: Finish the pending action first.
       - call: srd_information_scene_entity
         params:
           subject: '{object_id}'
@@ -163077,9 +163067,6 @@ tools:
       - require:
           condition: combat.encounter_active != true
           error: Admit object facts outside combat.
-      - require:
-          condition: combat.pending_action == null
-          error: Finish the pending action first.
       - call: read_srd_lite_exploration_object
         params:
           object_id: '{object_id}'
@@ -163211,9 +163198,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -163291,9 +163275,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -163369,9 +163350,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -163477,9 +163455,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -172303,9 +172278,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -172473,7 +172445,7 @@ tools:
   record_srd_hand_sized_form_node:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Admit hand-sized fictional forms outside combat.
     - require:
         condition: caster_state.is_alive == true and form_id != '' and fiction != ''
@@ -172532,7 +172504,7 @@ tools:
   record_srd_local_weather_forecast_node:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Admit fictional weather outside combat.
     - require:
         condition: forecast != ''
@@ -176970,9 +176942,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -180846,9 +180815,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -180957,9 +180923,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -181031,9 +180994,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -188852,9 +188812,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -199152,9 +199109,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -205447,9 +205401,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -205519,9 +205470,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -205620,7 +205568,7 @@ tools:
           'stunned' not in actor_state.conditions and 'unconscious' not in actor_state.conditions
         error: An Incapacitated creature cannot push or pull itself along a surface.
     - require:
-        condition: combat.pending_action == null and (lasting_state.pending_srd_action_stack == null or
+        condition: (lasting_state.pending_srd_action_stack == null or
           len(lasting_state.pending_srd_action_stack) == 0)
         error: Finish the actual pending action before using this Levitate grip.
     - call: check_srd_condition_concentration
@@ -205769,9 +205717,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -218317,7 +218262,7 @@ tools:
     effects:
     - call: require_srd_pending_window_closed
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Admit actual water facts outside combat and pending actions.
     - call: lookup_srd_water_body
       params:
@@ -219492,7 +219437,7 @@ tools:
     description: Record actual vehicle identity and size on an existing non-creature scene object.
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Record the vehicle's fictional identity outside pending combat actions.
     - call: srd_information_scene_entity
       params:
@@ -235440,7 +235385,7 @@ tools:
           field: _hand_feedback_placement
           value: mage_hand_placement
       - require:
-          condition: combat.encounter_active != true and combat.pending_action == null
+          condition: combat.encounter_active != true
           error: Finish the current pending action.
       - require:
           condition: caster_state.is_alive == true and not ('incapacitated' in caster_state.conditions
@@ -235625,7 +235570,7 @@ tools:
             == 'mage_hand' and _force_hand_scene.metadata.participant_ref == null
           error: The source needs its actual scene-only spectral hand.
       - require:
-          condition: combat.pending_action == null and combat.encounter_active == true and combat.turn_active
+          condition: combat.encounter_active == true and combat.turn_active
             == true and combat.active_actor == _caster_state_id and caster_state.turns_started > _utility_record.started_turn
           error: Control the hand on a later actual caster turn.
       - call: measure_srd_information_distance
@@ -250400,7 +250345,7 @@ tools:
         condition: _object_profile.hp > 0
         error: This object section is already destroyed.
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Admit physical object facts outside a pending combat action.
     - set:
         field: _ao_attachment
@@ -318555,9 +318500,6 @@ tools:
             == 'friendly'
           error: This loyal steed accepts its actual caster or an actual friendly ally.
       - require:
-          condition: combat.pending_action == null
-          error: Complete the actual pending action first.
-      - require:
           condition: len(mount_placement) > 0 and len(mount_placement) <= 240 and len(mount_current_plane)
             > 0 and len(mount_current_plane) <= 100
           error: Name the established current Steed placement and plane.
@@ -318928,9 +318870,6 @@ tools:
           condition: rider_state.otherworldly_steed_mount == _steed_state_id and steed_state.created_steed_rider_id
             == _rider_state_id
           error: Only the actual reciprocal saved rider can dismount this steed.
-      - require:
-          condition: combat.pending_action == null
-          error: Complete the actual pending action first.
       - require:
           condition: len(mount_placement) > 0 and len(mount_placement) <= 240 and len(mount_current_plane)
             > 0 and len(mount_current_plane) <= 100
@@ -347514,7 +347453,7 @@ tools:
       ID and dimensions; reconciliation preserves its spell consequences.'
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Admit exploration object facts outside combat and pending actions.
     - require:
         condition: object_id != '' and fiction != ''
@@ -348446,9 +348385,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: read_srd_lite_exploration_object
       params:
         object_id: '{object_id}'
@@ -348600,9 +348536,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: read_srd_lite_exploration_object
       params:
         object_id: '{object_id}'
@@ -348731,9 +348664,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: read_srd_lite_exploration_object
       params:
         object_id: '{object_id}'
@@ -350981,7 +350911,7 @@ tools:
   qualify_srd_lite_exploration_mage_hand_cast:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Finish the current pending action.
     - require:
         condition: caster_state.is_alive == true and not ('incapacitated' in caster_state.conditions or
@@ -351148,7 +351078,7 @@ tools:
   reconcile_srd_lite_exploration_mage_hand:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Reconcile hand placements before initiative.
     - set:
         field: _hand_pending_sources
@@ -351667,9 +351597,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: read_srd_lite_exploration_object
       params:
         object_id: '{object_id}'
@@ -351787,9 +351714,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: read_srd_lite_exploration_object
       params:
         object_id: '{object_id}'
@@ -352797,9 +352721,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: read_srd_lite_exploration_object
       params:
         object_id: '{object_id}'
@@ -353493,7 +353414,7 @@ tools:
   reconcile_srd_lite_exploration_steed_step:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Admit exploration Steed placements before initiative.
     - condition: lasting_state.exploration_steed_placement_ids != null
       on_true:
@@ -353734,8 +353655,7 @@ tools:
   prepare_srd_lite_retired_steed_proxies:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.turn_active != true and combat.pending_action
-          == null
+        condition: combat.encounter_active != true and combat.turn_active != true
         error: Retire cached Steed geometry before initiative and outside pending actions.
     - condition: lasting_state.spatial_scene != null and lasting_state.created_actor_records != null
       on_true:
@@ -354889,8 +354809,7 @@ tools:
   admit_srd_lite_combat_scene:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.turn_active != true and combat.pending_action
-          == null
+        condition: combat.encounter_active != true and combat.turn_active != true
         error: Finish the active encounter and pending action before admitting a combat scene.
     - call: prepare_srd_lite_retired_steed_proxies
       params:
