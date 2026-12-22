@@ -39477,8 +39477,6 @@ state_kinds:
       appearance_subject_sources:
         type: object
         additionalProperties: {type: array}
-      astral_projection_source_ids: {}
-      astral_projection_sources: {}
       attack_rider_source_ids:
         type: array
         items: {}
@@ -39821,7 +39819,6 @@ state_kinds:
       has_animal_messengers: {type: boolean}
       has_animated_undead: {type: boolean}
       has_appearance_spells: {type: boolean}
-      has_astral_pending_returns: {type: boolean}
       has_attack_rider_spells: {type: boolean}
       has_befuddlement_sources: {type: boolean}
       has_binding_channels: {type: boolean}
@@ -42919,8 +42916,6 @@ state_kinds:
       armor_speed_penalty: {type: [integer, 'null']}
       armor_stealth_disadvantage: {type: [boolean, 'null']}
       armor_untrained: {type: [boolean, 'null']}
-      astral_projection_role: {type: [string, 'null']}
-      astral_projection_source_id: {}
       attack_rider_owned_ids:
         type: array
         items: {}
@@ -44651,7 +44646,6 @@ state_kinds:
       sunbeam_source_id: {}
       sunbeam_used_tick: {}
       superior_defense_expires_tick: {}
-      suspended_animation: {type: boolean}
       swim_speed: {type: [integer, 'null']}
       swimming_speed: {}
       symbol_affliction_managed: {type: boolean}
@@ -51746,8 +51740,6 @@ tools:
     - call: finalize_srd_time_stop
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
         == true
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - condition: slot == 'shield' and actor_state.weapon_sets != null
       on_true:
       - set:
@@ -53807,8 +53799,6 @@ tools:
         > 0
       params:
         known_spell_effect: '{known_spell_effect}'
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: settle_srd_tsunami_exits_node
       params:
         lasting_state: state
@@ -56367,8 +56357,6 @@ tools:
         > 0
       params:
         known_spell_effect: '{known_spell_effect}'
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     narrative:
       on_success: The ability check succeeds.
       on_failure: The ability check fails.
@@ -57508,10 +57496,6 @@ tools:
       - set:
           field: _death_save_outcome
           value: '''Died'''
-    - condition: lasting_state.has_astral_pending_returns == true
-      on_true:
-      - call: settle_srd_astral_returns
-        params: {}
     - call: settle_srd_disappeared_steed_riders
       params:
         lasting_state: '{_lasting_state_id}'
@@ -58105,8 +58089,6 @@ tools:
         > 0
       params:
         known_spell_effect: '{known_spell_effect}'
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: read_srd_otherworldly_pending_save_feedback
       params: {}
       export_context:
@@ -58458,8 +58440,7 @@ tools:
         - set:
             field: target.bloodied
             value: target.hp <= target.max_hp // 2
-        - condition: (target.hp == 0 and target.creature_kind == 'monster') and target.astral_projection_role
-            != 'form'
+        - condition: target.hp == 0 and target.creature_kind == 'monster'
           on_true:
           - condition: _hp_before > 0 and _effective_damage > 0 and target.is_alive == true and target.created_spell_id
               == 'animate_dead' and target.created_form_id == 'zombie' and target.form_statistics_replaced
@@ -58537,9 +58518,8 @@ tools:
               params:
                 target_state: '{target}'
                 reason: zero_hit_points
-        - condition: (target.hp == 0 and target.creature_kind == 'character' and (_remaining_damage >=
-            target.max_hp or (disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0)))
-            and target.astral_projection_role != 'form'
+        - condition: target.hp == 0 and target.creature_kind == 'character' and (_remaining_damage >=
+            target.max_hp or (disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0))
           on_true:
           - set:
               field: target.is_alive
@@ -58567,8 +58547,8 @@ tools:
             - call: settle_srd_clone_death
               params:
                 target_state: '{target}'
-        - condition: (_hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind
-            == 'character' and target.is_alive == true) and target.astral_projection_role != 'form'
+        - condition: _hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
+            'character' and target.is_alive == true
           on_true:
           - set:
               field: target.is_alive
@@ -58610,8 +58590,8 @@ tools:
               params:
                 actor_state: '{target}'
               condition: target.rage_active == true
-        - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
-            and target.is_alive == true) and target.astral_projection_role != 'form'
+        - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
+            and target.is_alive == true
           on_true:
           - set:
               field: target.stable
@@ -58847,9 +58827,6 @@ tools:
             params:
               target_state: '{target}'
               hp_before: '{_hp_before}'
-    - call: observe_srd_astral_receiving
-      params:
-        target: '{target}'
     - condition: lasting_state.has_phantom_steeds == true and _effective_damage > 0
       on_true:
       - call: observe_srd_phantom_steed_damage
@@ -60255,8 +60232,6 @@ tools:
         field: _timed_condition_card_title
         value: '''Encounter ended'''
       condition: combat.encounter_active != true
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     metadata:
       activity_label:
         path: context._routine_activity_label
@@ -60564,8 +60539,6 @@ tools:
     - set:
         field: combat.monk_focus_action_available
         value: false
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: refresh_srd_lite_pending_area_preview
       params: {}
     metadata:
@@ -61401,8 +61374,6 @@ tools:
         subject: '{_actor_state_id}'
       condition: lasting_state.information_world_observers != null and len(lasting_state.information_world_observers)
         > 0 and distance > 0
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     narrative:
       on_success: Movement is deducted from the creature's remaining Speed.
       on_failure: The movement is rejected.
@@ -78542,8 +78513,6 @@ tools:
         > 0
       params:
         known_spell_effect: '{known_spell_effect}'
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: settle_srd_tsunami_exits_node
       params:
         lasting_state: state
@@ -80750,10 +80719,6 @@ tools:
     metadata:
       category: internal
       visible_to_player: false
-    pre_conditions:
-    - condition: target_state == null or (target_state.astral_projection_role != 'form' and target_state.astral_projection_role
-        != 'body')
-      error: No receiving or further casting is supported for this bounded two-form projection.
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_a0a632fef1e150e2
@@ -82803,8 +82768,6 @@ tools:
       error: The container's soul and the abandoned body cannot cast another spell.
     - condition: caster_state.created_spell_id != 'simulacrum' or spell != 'simulacrum'
       error: A Simulacrum cannot cast Simulacrum.
-    - condition: caster_state.astral_projection_role != 'body'
-      error: No receiving or further casting is supported for this bounded two-form projection.
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
@@ -89325,8 +89288,6 @@ tools:
         > 0
       params:
         known_spell_effect: '{known_spell_effect}'
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: settle_srd_tsunami_exits_node
       params:
         lasting_state: state
@@ -90296,8 +90257,6 @@ tools:
       error: The container's soul and the abandoned body cannot cast another spell.
     - condition: caster_state.created_spell_id != 'simulacrum' or spell != 'simulacrum'
       error: A Simulacrum cannot cast Simulacrum.
-    - condition: caster_state.astral_projection_role != 'body'
-      error: No receiving or further casting is supported for this bounded two-form projection.
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
@@ -92934,9 +92893,6 @@ tools:
     - condition: target_state.is_alive == true and target_state.hp != null and target_state.max_hp !=
         null
       error: A timed Hit Point bonus needs a living creature with saved Hit Points.
-    - condition: target_state == null or (target_state.astral_projection_role != 'form' and target_state.astral_projection_role
-        != 'body')
-      error: No receiving or further casting is supported for this bounded two-form projection.
     effects:
     - set:
         field: lasting_state.lasting_tick
@@ -93280,9 +93236,6 @@ tools:
     pre_conditions:
     - condition: target_state.is_alive == true
       error: A mobility spell requires a living creature.
-    - condition: target_state == null or (target_state.astral_projection_role != 'form' and target_state.astral_projection_role
-        != 'body')
-      error: No receiving or further casting is supported for this bounded two-form projection.
     effects:
     - set:
         field: _mobility_definition
@@ -93523,9 +93476,6 @@ tools:
       error: A timed movement spell needs a living creature.
     - condition: target_state.creature_kind != 'object'
       error: A timed movement spell needs a living creature, not an object.
-    - condition: target_state == null or (target_state.astral_projection_role != 'form' and target_state.astral_projection_role
-        != 'body')
-      error: No receiving or further casting is supported for this bounded two-form projection.
     effects:
     - set:
         field: lasting_state.lasting_tick
@@ -93592,9 +93542,6 @@ tools:
     pre_conditions:
     - condition: target_state.is_alive == true
       error: A death-prevention spell needs a living creature.
-    - condition: target_state == null or (target_state.astral_projection_role != 'form' and target_state.astral_projection_role
-        != 'body')
-      error: No receiving or further casting is supported for this bounded two-form projection.
     effects:
     - set:
         field: lasting_state.lasting_tick
@@ -103800,10 +103747,6 @@ tools:
     - param_caster_1fd4cc6e58f0f964
     - param_target_character_115ee703de5226a5
   install_srd_timed_actor_defense:
-    pre_conditions:
-    - condition: target_state == null or (target_state.astral_projection_role != 'form' and target_state.astral_projection_role
-        != 'body')
-      error: No receiving or further casting is supported for this bounded two-form projection.
     effects:
     - call: validate_srd_actor_defense_target
       params:
@@ -104389,8 +104332,6 @@ tools:
       error: The container's soul and the abandoned body cannot cast another spell.
     - condition: caster_state.created_spell_id != 'simulacrum' or spell != 'simulacrum'
       error: A Simulacrum cannot cast Simulacrum.
-    - condition: caster_state.astral_projection_role != 'body'
-      error: No receiving or further casting is supported for this bounded two-form projection.
     parameters:
     - param_spell_grant_426b5e3b0c8bf436
     - param_material_component_available_e94fe26971d8f8d6
@@ -104646,8 +104587,6 @@ tools:
       condition: state.contingency_release_queue != null and len(state.contingency_release_queue) > 0
       params:
         known_spell_effect: '{known_spell_effect}'
-    - call: settle_srd_astral_returns
-      condition: state.has_astral_pending_returns == true
     - call: settle_srd_tsunami_exits_node
       params:
         lasting_state: state
@@ -105030,8 +104969,6 @@ tools:
       error: Befuddlement prevents this creature from casting spells.
     - condition: caster_state.resurrection_tax != true
       error: Resurrection's caster must finish a Long Rest before casting.
-    - condition: caster_state.astral_projection_role != 'body'
-      error: No receiving or further casting is supported for this bounded two-form projection.
     effects:
     - require:
         condition: spell != 'contact_other_plane' or slot_resource != 'feature' or spell_grant != 'contact_patron'
@@ -105915,10 +105852,6 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_f791c68f01bb49c8
   install_srd_timed_senses:
-    pre_conditions:
-    - condition: target_state == null or (target_state.astral_projection_role != 'form' and target_state.astral_projection_role
-        != 'body')
-      error: No receiving or further casting is supported for this bounded two-form projection.
     effects:
     - table_lookup:
         table: definitions.spells
@@ -106189,8 +106122,6 @@ tools:
       condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: settle_srd_tsunami_exits_node
       params:
         lasting_state: state
@@ -106393,8 +106324,6 @@ tools:
       condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: settle_srd_disappeared_steed_riders
       params:
         lasting_state: '{_lasting_state_id}'
@@ -115448,8 +115377,6 @@ tools:
         > 0
       params:
         known_spell_effect: '{known_spell_effect}'
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: settle_srd_tsunami_exits_node
       params:
         lasting_state: state
@@ -115780,8 +115707,6 @@ tools:
       error: The container's soul and the abandoned body cannot cast another spell.
     - condition: caster_state.created_spell_id != 'simulacrum' or spell != 'simulacrum'
       error: A Simulacrum cannot cast Simulacrum.
-    - condition: caster_state.astral_projection_role != 'body'
-      error: No receiving or further casting is supported for this bounded two-form projection.
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
@@ -120973,8 +120898,6 @@ tools:
       condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: settle_srd_disappeared_steed_riders
       params:
         lasting_state: '{_lasting_state_id}'
@@ -135174,8 +135097,6 @@ tools:
       error: The container's soul and the abandoned body cannot cast another spell.
     - condition: caster_state.created_spell_id != 'simulacrum' or spell != 'simulacrum'
       error: A Simulacrum cannot cast Simulacrum.
-    - condition: caster_state.astral_projection_role != 'body'
-      error: No receiving or further casting is supported for this bounded two-form projection.
     parameters:
     - param_spell_grant_426b5e3b0c8bf436
     - param_material_component_available_e94fe26971d8f8d6
@@ -170621,8 +170542,6 @@ tools:
         > 0
       params:
         known_spell_effect: '{known_spell_effect}'
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: settle_srd_tsunami_exits_node
       params:
         lasting_state: state
@@ -195837,8 +195756,6 @@ tools:
       condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: settle_srd_tsunami_exits_node
       params:
         lasting_state: state
@@ -271684,8 +271601,7 @@ tools:
       - set:
           field: target.bloodied
           value: target.hp <= target.max_hp // 2
-      - condition: (target.hp == 0 and target.creature_kind == 'monster') and target.astral_projection_role
-          != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'monster'
         on_true:
         - condition: _hp_before > 0 and _effective_damage > 0 and target.is_alive == true and target.created_spell_id
             == 'animate_dead' and target.created_form_id == 'zombie' and target.form_statistics_replaced
@@ -271729,8 +271645,7 @@ tools:
             target_state: '{_target_id}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-      - condition: (target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp)
-          and target.astral_projection_role != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp
         on_true:
         - set:
             field: target.is_alive
@@ -271751,8 +271666,8 @@ tools:
           - call: settle_srd_clone_death
             params:
               target_state: '{_target_id}'
-      - condition: (_hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
-          'character' and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
+          'character' and target.is_alive == true
         on_true:
         - set:
             field: target.is_alive
@@ -271786,8 +271701,8 @@ tools:
           params:
             actor_state: '{target}'
           condition: target.rage_active == true
-      - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
-          and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
+          target.is_alive == true
         on_true:
         - set:
             field: target.stable
@@ -271957,9 +271872,6 @@ tools:
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
         == true and time_stop_state.time_stop_source.spell_action_active == true and _bond_source_state_id !=
         null and len(_bond_source_state_id) > 0 and _effective_damage > 0
-    - call: observe_srd_astral_receiving
-      params:
-        target: '{_target_id}'
     - call: observe_srd_phantom_steed_damage
       params:
         target_state: '{_target_id}'
@@ -282584,9 +282496,9 @@ tools:
           true and actor_state.exhaustion_level == 0
         error: This bounded projection needs a living body without independent conditions.
     - require:
-        condition: actor_state.astral_projection_role == null and actor_state.magic_jar_role == null and
-          actor_state.has_transformations != true and actor_state.travel_exile == null and actor_state.concentration_spell_id
-          == null and actor_state.current_body_source_id == null
+        condition: actor_state.magic_jar_role == null and actor_state.has_transformations != true and
+          actor_state.travel_exile == null and actor_state.concentration_spell_id == null and actor_state.current_body_source_id
+          == null
         error: End actual body replacement and ongoing concentration before this projection.
     - require:
         condition: actor_state.created_spell_id == null and actor_state.summon_caster_state_id == null
@@ -282738,404 +282650,13 @@ tools:
       default: false
     - param_lasting_state_7bff8d20c3cf7d0f
   observe_srd_astral_receiving:
-    effects:
-    - condition: target.astral_projection_role == 'body' or target.astral_projection_role == 'form'
-      on_true:
-      - set:
-          field: _astral_hit_source_id
-          value: target.astral_projection_source_id
-      - set:
-          field: _astral_hit_source
-          value: lasting_state.astral_projection_sources[_astral_hit_source_id]
-      - require:
-          condition: _astral_hit_source.installed == true and (_target_id == _astral_hit_source.body_id
-            or _target_id == _astral_hit_source.caster_state_id)
-          error: Receive only through the actual source's body or form identity.
-      - condition: target.astral_projection_role == 'body' and target.hp > 0 and 'unconscious' not in
-          target.conditions
-        on_true:
-        - set:
-            field: _astral_suspended_conditions
-            value: target.conditions
-        - list_push:
-            list: _astral_suspended_conditions
-            value: '''unconscious'''
-        - set:
-            field: target.conditions
-            value: _astral_suspended_conditions
-      - condition: target.hp <= 0
-        on_true:
-        - set:
-            field: lasting_state.astral_projection_sources.{_astral_hit_source_id}.return_queued
-            value: true
-        - set:
-            field: lasting_state.has_astral_pending_returns
-            value: true
+    effects: []
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_target_36c2c24d9d69fc48
     - param_lasting_state_7bff8d20c3cf7d0f
-  prepare_srd_astral_departure:
-    effects:
-    - call: read_srd_astral_projection_source
-      params:
-        caster_state: '{_caster_state_id}'
-      export_context:
-        _astral_source_id: _astral_source_id
-        _astral_source: _astral_source
-        _astral_body_scene: _astral_body_scene
-        _astral_form_scene: _astral_form_scene
-    - require:
-        condition: plane != 'astral' and plane != ''
-        error: An actual departure needs another plane.
-    - require:
-        condition: _astral_body_scene.footprint.kind == 'box' and _astral_form_scene.footprint.kind ==
-          'box' and _astral_body_scene.height == _astral_form_scene.height and _astral_body_scene.footprint.half_extents[0]
-          == _astral_form_scene.footprint.half_extents[0] and _astral_body_scene.footprint.half_extents[1]
-          == _astral_form_scene.footprint.half_extents[1]
-        error: Changed physical/form geometry needs its own destination permission qualification.
-    - call: resolve_srd_travel_placement
-      params:
-        subject: '{_astral_source.body_scene_id}'
-        destination: '{destination}'
-        plane: '{plane}'
-        excluded: []
-      export_context:
-        _travel_placement: _travel_placement
-    - require:
-        condition: _travel_placement.supported == true and _travel_placement.found == true and _travel_placement.distance
-          == 0
-        error: The genuine original body must fit the actual qualified departure destination.
-    - call: retire_srd_astral_original_body
-      params:
-        body_state: '{_astral_source.body_id}'
-        caster_state: '{_caster_state_id}'
-        source_id: '{_astral_source_id}'
-    - require:
-        condition: caster_state.hp > 0 and caster_state.is_alive == true
-        error: A zero-HP physical body must finish its genuine return before departure.
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
-    - spatial_mutation:
-        scene: state.spatial_scene
-        map_id: '{lasting_state.spatial_scene.map.id}'
-        expected_revision: '{_info_snapshot.geometry_revision}'
-        target:
-          kind: entity
-          id: '{_astral_source.form_scene_id}'
-        patch:
-          active: false
-      store_as: _astral_scene_changed
-    - set:
-        field: _astral_departure_clear
-        value:
-          participant_ref: _caster_state_id
-          astral_projection_role: null
-          astral_projection_source_id: null
-    - set:
-        field: _astral_departure_metadata
-        value: merge(_astral_body_scene.metadata, _astral_departure_clear)
-    - set:
-        field: _astral_departure_row_patch
-        value:
-          metadata: _astral_departure_metadata
-    - set:
-        field: _astral_departure_mover
-        value: merge(_astral_body_scene, _astral_departure_row_patch)
-    - set:
-        field: caster_state.astral_projection_role
-        value: null
-    - set:
-        field: caster_state.astral_projection_source_id
-        value: null
-    - set:
-        field: lasting_state.astral_projection_sources.{_astral_source_id}.installed
-        value: false
-    - set:
-        field: lasting_state.astral_projection_sources.{_astral_source_id}.return_queued
-        value: false
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_destination_897e99fd4c074a9d
-    - param_plane_1f147b6f378b0935
-    - param_lasting_state_7bff8d20c3cf7d0f
-  settle_srd_astral_returns:
-    effects:
-    - set:
-        field: _astral_return_ids
-        value: lasting_state.astral_projection_source_ids
-    - for_each:
-        collection: _astral_return_ids
-        as: _astral_return_id
-        do:
-        - set:
-            field: _astral_return_source
-            value: lasting_state.astral_projection_sources[_astral_return_id]
-        - call: return_srd_astral_projection
-          params:
-            caster_state: '{_astral_return_source.caster_state_id}'
-          condition: _astral_return_source.installed == true and _astral_return_source.return_queued ==
-            true
-    - set:
-        field: lasting_state.has_astral_pending_returns
-        value: false
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_lasting_state_7bff8d20c3cf7d0f
-  read_srd_astral_projection_source:
-    effects:
-    - require:
-        condition: caster_state.astral_projection_role == 'form'
-        error: This logical actor has no active Astral projection.
-    - set:
-        field: _astral_source_id
-        value: caster_state.astral_projection_source_id
-    - set:
-        field: _astral_source
-        value: lasting_state.astral_projection_sources[_astral_source_id]
-    - require:
-        condition: _astral_source.installed == true and _astral_source.caster_state_id == _caster_state_id
-        error: Read only this actual caster's installed projection.
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_astral_source.body_scene_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _astral_body_scene
-        value: _info_scene_entity
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_astral_source.form_scene_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _astral_form_scene
-        value: _info_scene_entity
-    - require:
-        condition: _astral_body_scene.active != false and _astral_body_scene.metadata.participant_ref
-          == _astral_source.body_id and _astral_form_scene.active != false and _astral_form_scene.metadata.participant_ref
-          == _caster_state_id and _astral_form_scene.metadata.plane == 'astral'
-        error: The exact original body and actual Astral form must still be admitted.
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_lasting_state_7bff8d20c3cf7d0f
-  return_srd_astral_projection:
-    effects:
-    - call: read_srd_astral_projection_source
-      params:
-        caster_state: '{_caster_state_id}'
-      export_context:
-        _astral_source_id: _astral_source_id
-        _astral_source: _astral_source
-        _astral_body_scene: _astral_body_scene
-        _astral_form_scene: _astral_form_scene
-    - call: retire_srd_astral_original_body
-      params:
-        body_state: '{_astral_source.body_id}'
-        caster_state: '{_caster_state_id}'
-        source_id: '{_astral_source_id}'
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
-    - spatial_mutation:
-        scene: state.spatial_scene
-        map_id: '{lasting_state.spatial_scene.map.id}'
-        expected_revision: '{_info_snapshot.geometry_revision}'
-        target:
-          kind: entity
-          id: '{_astral_source.form_scene_id}'
-        patch:
-          active: false
-      store_as: _astral_scene_changed
-    - set:
-        field: _astral_retired_patch
-        value:
-          participant_ref: _caster_state_id
-          astral_projection_role: null
-          astral_projection_source_id: null
-    - set:
-        field: _astral_restored_meta
-        value: merge(_astral_body_scene.metadata, _astral_retired_patch)
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
-    - spatial_mutation:
-        scene: state.spatial_scene
-        map_id: '{lasting_state.spatial_scene.map.id}'
-        expected_revision: '{_info_snapshot.geometry_revision}'
-        target:
-          kind: entity
-          id: '{_astral_source.body_scene_id}'
-        patch:
-          metadata: '{_astral_restored_meta}'
-      store_as: _astral_scene_changed
-    - set:
-        field: caster_state.astral_projection_role
-        value: null
-    - set:
-        field: lasting_state.astral_projection_sources.{_astral_source_id}.installed
-        value: false
-    - set:
-        field: caster_state.astral_projection_source_id
-        value: null
-    - set:
-        field: state.astral_projection_sources.{_astral_source_id}.return_queued
-        value: false
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retire_srd_astral_original_body:
-    effects:
-    - require:
-        condition: body_state.astral_projection_role == 'body' and body_state.astral_projection_source_id
-          == source_id and body_state.logical_actor_id == _caster_state_id
-        error: Retire only this exact source's original body.
-    - set:
-        field: caster_state.hp
-        value: body_state.hp
-    - set:
-        field: caster_state.max_hp
-        value: body_state.max_hp
-    - set:
-        field: caster_state.temp_hp
-        value: body_state.temp_hp
-    - set:
-        field: caster_state.is_alive
-        value: body_state.is_alive
-    - set:
-        field: caster_state.stable
-        value: body_state.stable
-    - set:
-        field: caster_state.death_successes
-        value: body_state.death_successes
-    - set:
-        field: caster_state.death_failures
-        value: body_state.death_failures
-    - set:
-        field: caster_state.exhaustion_level
-        value: body_state.exhaustion_level
-    - set:
-        field: caster_state.inventory
-        value: body_state.inventory
-    - set:
-        field: caster_state.spell_materials
-        value: body_state.spell_materials
-    - set:
-        field: caster_state.held_items
-        value: body_state.held_items
-    - set:
-        field: caster_state.held_attack_names
-        value: body_state.held_attack_names
-    - set:
-        field: caster_state.dropped_items
-        value: body_state.dropped_items
-    - set:
-        field: caster_state.control_dropped_attack_names
-        value: body_state.control_dropped_attack_names
-    - set:
-        field: caster_state.control_held_items_dropped
-        value: body_state.control_held_items_dropped
-    - set:
-        field: caster_state.worn_armor
-        value: body_state.worn_armor
-    - set:
-        field: caster_state.worn_shield
-        value: body_state.worn_shield
-    - set:
-        field: caster_state.armor_class
-        value: body_state.armor_class
-    - set:
-        field: caster_state.armor_speed_penalty
-        value: body_state.armor_speed_penalty
-    - set:
-        field: caster_state.armor_untrained
-        value: body_state.armor_untrained
-    - set:
-        field: caster_state.armor_stealth_disadvantage
-        value: body_state.armor_stealth_disadvantage
-    - set:
-        field: caster_state.speed
-        value: body_state.speed
-    - set:
-        field: caster_state.climb_speed
-        value: body_state.climb_speed
-    - set:
-        field: caster_state.swim_speed
-        value: body_state.swim_speed
-    - set:
-        field: caster_state.equipment_profile
-        value: body_state.equipment_profile
-    - set:
-        field: _astral_body_conditions
-        value: []
-    - set:
-        field: _astral_conditions
-        value: body_state.conditions
-    - for_each:
-        collection: _astral_conditions
-        as: _astral_condition
-        do:
-        - list_push:
-            list: _astral_body_conditions
-            value: _astral_condition
-          condition: _astral_condition != 'unconscious' or body_state.hp <= 0
-    - set:
-        field: caster_state.conditions
-        value: _astral_body_conditions
-    - set:
-        field: body_state.astral_projection_role
-        value: '''retired_body'''
-    - set:
-        field: body_state.is_alive
-        value: false
-    - set:
-        field: body_state.suspended_animation
-        value: false
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_body_state_687be260c0a91be2
-    - param_caster_state_5310b8b23a525eea
-    - param_source_id_da8b650d256d2fc5
   qualify_srd_storm_cloud_point:
     effects:
     - require:
@@ -288060,8 +287581,7 @@ tools:
       - set:
           field: target.bloodied
           value: target.hp <= target.max_hp // 2
-      - condition: (target.hp == 0 and target.creature_kind == 'monster') and target.astral_projection_role
-          != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'monster'
         on_true:
         - condition: _hp_before > 0 and _effective_damage > 0 and target.is_alive == true and target.created_spell_id
             == 'animate_dead' and target.created_form_id == 'zombie' and target.form_statistics_replaced
@@ -288168,9 +287688,8 @@ tools:
             target_state: '{target}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-      - condition: (target.hp == 0 and target.creature_kind == 'character' and (_remaining_damage >= target.max_hp
-          or (disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0))) and target.astral_projection_role
-          != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'character' and (_remaining_damage >= target.max_hp
+          or (disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0))
         on_true:
         - set:
             field: target.is_alive
@@ -288196,8 +287715,8 @@ tools:
           - call: settle_srd_clone_death
             params:
               target_state: '{target}'
-      - condition: (_hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
-          'character' and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
+          'character' and target.is_alive == true
         on_true:
         - set:
             field: target.is_alive
@@ -288236,8 +287755,8 @@ tools:
           params:
             actor_state: '{target}'
           condition: target.rage_active == true
-      - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
-          and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
+          target.is_alive == true
         on_true:
         - set:
             field: target.stable
@@ -288427,9 +287946,6 @@ tools:
           target_state: '{target}'
           hp_before: '{_hp_before}'
         condition: target.has_contingency == true
-    - call: observe_srd_astral_receiving
-      params:
-        target: '{target}'
     - call: observe_srd_phantom_steed_damage
       params:
         target_state: '{target}'
@@ -289089,8 +288605,7 @@ tools:
       - set:
           field: target.bloodied
           value: target.hp <= target.max_hp // 2
-      - condition: (target.hp == 0 and target.creature_kind == 'monster') and target.astral_projection_role
-          != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'monster'
         on_true:
         - condition: _hp_before > 0 and _effective_damage > 0 and target.is_alive == true and target.created_spell_id
             == 'animate_dead' and target.created_form_id == 'zombie' and target.form_statistics_replaced
@@ -289163,8 +288678,7 @@ tools:
             target_state: '{target}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-      - condition: (target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp)
-          and target.astral_projection_role != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp
         on_true:
         - set:
             field: target.is_alive
@@ -289185,8 +288699,8 @@ tools:
           - call: settle_srd_clone_death
             params:
               target_state: '{target}'
-      - condition: (_hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
-          'character' and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
+          'character' and target.is_alive == true
         on_true:
         - set:
             field: target.is_alive
@@ -289220,8 +288734,8 @@ tools:
           params:
             actor_state: '{target}'
           condition: target.rage_active == true
-      - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
-          and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
+          target.is_alive == true
         on_true:
         - set:
             field: target.stable
@@ -289412,9 +288926,6 @@ tools:
           target_state: '{target}'
           hp_before: '{_hp_before}'
         condition: target.has_contingency == true
-    - call: observe_srd_astral_receiving
-      params:
-        target: '{target}'
     - call: observe_srd_phantom_steed_damage
       params:
         target_state: '{target}'
@@ -293374,8 +292885,7 @@ tools:
       - set:
           field: target.bloodied
           value: target.hp <= target.max_hp // 2
-      - condition: (target.hp == 0 and target.creature_kind == 'monster') and target.astral_projection_role
-          != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'monster'
         on_true:
         - condition: _hp_before > 0 and _effective_damage > 0 and target.is_alive == true and target.created_spell_id
             == 'animate_dead' and target.created_form_id == 'zombie' and target.form_statistics_replaced
@@ -293463,7 +292973,7 @@ tools:
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
       - condition: target.creature_kind == 'character' and target.hp == 0 and target.is_alive == true
-          and _hp_before > 0 and _effective_damage > 0 and target.astral_projection_role != 'form'
+          and _hp_before > 0 and _effective_damage > 0
         on_true:
         - set:
             field: _mummy_fist_dust
@@ -293514,7 +293024,7 @@ tools:
             params:
               target_state: '{target}'
       - condition: (target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp)
-          and target.astral_projection_role != 'form' and _mummy_fist_dust != true
+          and _mummy_fist_dust != true
         on_true:
         - set:
             field: target.is_alive
@@ -293535,8 +293045,8 @@ tools:
           - call: settle_srd_clone_death
             params:
               target_state: '{target}'
-      - condition: (_hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
-          'character' and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
+          'character' and target.is_alive == true
         on_true:
         - set:
             field: target.is_alive
@@ -293570,8 +293080,8 @@ tools:
           params:
             actor_state: '{target}'
           condition: target.rage_active == true
-      - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
-          and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
+          target.is_alive == true
         on_true:
         - set:
             field: target.stable
@@ -293767,9 +293277,6 @@ tools:
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
         == true and time_stop_state.time_stop_source.spell_action_active == true and source_state_id !=
         null and len(source_state_id) > 0 and _effective_damage > 0
-    - call: observe_srd_astral_receiving
-      params:
-        target: '{target}'
     - call: observe_srd_phantom_steed_damage
       params:
         target_state: '{target}'
@@ -295683,8 +295190,7 @@ tools:
       - set:
           field: target.bloodied
           value: target.hp <= target.max_hp // 2
-      - condition: (target.hp == 0 and target.creature_kind == 'monster') and target.astral_projection_role
-          != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'monster'
         on_true:
         - condition: _hp_before > 0 and _effective_damage > 0 and target.is_alive == true and target.created_spell_id
             == 'animate_dead' and target.created_form_id == 'zombie' and target.form_statistics_replaced
@@ -295762,8 +295268,7 @@ tools:
             target_state: '{target}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-      - condition: (target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp)
-          and target.astral_projection_role != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp
         on_true:
         - set:
             field: target.is_alive
@@ -295784,8 +295289,8 @@ tools:
           - call: settle_srd_clone_death
             params:
               target_state: '{target}'
-      - condition: (_hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
-          'character' and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
+          'character' and target.is_alive == true
         on_true:
         - set:
             field: target.is_alive
@@ -295819,8 +295324,8 @@ tools:
           params:
             actor_state: '{target}'
           condition: target.rage_active == true
-      - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
-          and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
+          target.is_alive == true
         on_true:
         - set:
             field: target.stable
@@ -296006,8 +295511,7 @@ tools:
             - set:
                 field: target.bloodied
                 value: target.hp <= floor(target.max_hp * 0.5)
-            - condition: target.max_hp == 0 and target.is_alive == true and target.astral_projection_role
-                != 'form'
+            - condition: target.max_hp == 0 and target.is_alive == true
               on_true:
               - set:
                   field: _wight_maximum_zero_death
@@ -296168,9 +295672,6 @@ tools:
       condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.active
         == true and time_stop_state.time_stop_source.spell_action_active == true and source_state_id !=
         null and len(source_state_id) > 0 and _effective_damage > 0
-    - call: observe_srd_astral_receiving
-      params:
-        target: '{target}'
     - call: observe_srd_phantom_steed_damage
       params:
         target_state: '{target}'
@@ -300024,54 +299525,9 @@ tools:
       - set:
           field: lasting_state.thunderwave_pending_motion.consumed
           value: true
-    - condition: _travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral'
-      on_true:
-      - call: prepare_srd_astral_departure
-        params:
-          caster_state: '{_travel_mover.metadata.participant_ref}'
-          destination: '{destination}'
-          plane: '{plane}'
-        export_context:
-          _astral_departure_mover: _astral_departure_mover
-          _astral_departure_metadata: _astral_departure_metadata
-      - set:
-          field: _travel_mover
-          value: _astral_departure_mover
-      - set:
-          field: _info_scene_entity
-          value: _travel_mover
-      - set:
-          field: _info_position
-          value: _travel_mover.position
-      - set:
-          field: _astral_departure_patch
-          value:
-            previous_position: _travel_mover.position
-      - set:
-          field: _travel_patch
-          value: merge(_travel_patch, _astral_departure_patch)
-      - set:
-          field: _travel_metadata
-          value: merge(_astral_departure_metadata, _travel_patch)
-      - set:
-          field: _travel_guard_target
-          value: _travel_mover.metadata.participant_ref
-      - set:
-          field: _barrier_raw_scene_subject
-          value: _travel_mover.id
-        condition: _barrier_raw_scene_subject != null
-      - set:
-          field: _zone_segment_actor
-          value: _travel_mover
-        condition: _zone_segment_actor != null
-      - set:
-          field: _symbol_entry_previous_position
-          value: _travel_mover.position
-        condition: _symbol_entry_previous_position != null
-      - set:
-          field: _symbol_entry_previous_plane
-          value: _travel_mover.metadata.plane
-        condition: _symbol_entry_previous_plane != null
+    - require:
+        condition: not (_travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral')
+        error: This logical actor has no active Astral projection.
     - condition: lasting_state.has_spell_secure_areas == true
       on_true:
       - call: check_srd_secure_area_movement
@@ -306497,8 +305953,7 @@ tools:
       - set:
           field: target.bloodied
           value: target.hp <= target.max_hp // 2
-      - condition: (target.hp == 0 and target.creature_kind == 'monster') and target.astral_projection_role
-          != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'monster'
         on_true:
         - condition: _hp_before > 0 and _effective_damage > 0 and target.is_alive == true and target.created_spell_id
             == 'animate_dead' and target.created_form_id == 'zombie' and target.form_statistics_replaced
@@ -306574,8 +306029,7 @@ tools:
             target_state: '{_target_id}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-      - condition: (target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp)
-          and target.astral_projection_role != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'character' and _remaining_damage >= target.max_hp
         on_true:
         - set:
             field: target.is_alive
@@ -306600,8 +306054,8 @@ tools:
           - call: settle_srd_clone_death
             params:
               target_state: '{_target_id}'
-      - condition: (_hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
-          'character' and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
+          'character' and target.is_alive == true
         on_true:
         - set:
             field: target.is_alive
@@ -306639,8 +306093,8 @@ tools:
           params:
             actor_state: '{target}'
           condition: target.rage_active == true
-      - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
-          and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
+          target.is_alive == true
         on_true:
         - set:
             field: target.stable
@@ -306833,9 +306287,6 @@ tools:
           target_state: '{_target_id}'
           hp_before: '{_hp_before}'
         condition: target.has_contingency == true
-    - call: observe_srd_astral_receiving
-      params:
-        target: '{_target_id}'
     - call: observe_srd_phantom_steed_damage
       params:
         target_state: '{_target_id}'
@@ -307340,8 +306791,7 @@ tools:
       - set:
           field: target.bloodied
           value: target.hp <= target.max_hp // 2
-      - condition: (target.hp == 0 and target.creature_kind == 'monster') and target.astral_projection_role
-          != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'monster'
         on_true:
         - condition: _hp_before > 0 and _effective_damage > 0 and target.is_alive == true and target.created_spell_id
             == 'animate_dead' and target.created_form_id == 'zombie' and target.form_statistics_replaced
@@ -307452,9 +306902,8 @@ tools:
             target_state: '{_target_id}'
             reason: zero_hit_points
           condition: target.hp == 0 and target.created_spell_id == 'simulacrum'
-      - condition: (target.hp == 0 and target.creature_kind == 'character' and (_remaining_damage >= target.max_hp
-          or (disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0))) and target.astral_projection_role
-          != 'form'
+      - condition: target.hp == 0 and target.creature_kind == 'character' and (_remaining_damage >= target.max_hp
+          or (disintegrate_spell_packet == true and _hp_before > 0 and _hp_damage > 0))
         on_true:
         - set:
             field: target.is_alive
@@ -307484,8 +306933,8 @@ tools:
           - call: settle_srd_clone_death
             params:
               target_state: '{_target_id}'
-      - condition: (_hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
-          'character' and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage >= target.max_hp and target.creature_kind ==
+          'character' and target.is_alive == true
         on_true:
         - set:
             field: target.is_alive
@@ -307528,8 +306977,8 @@ tools:
           params:
             actor_state: '{target}'
           condition: target.rage_active == true
-      - condition: (_hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character'
-          and target.is_alive == true) and target.astral_projection_role != 'form'
+      - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
+          target.is_alive == true
         on_true:
         - set:
             field: target.stable
@@ -307721,9 +307170,6 @@ tools:
           target_state: '{_target_id}'
           hp_before: '{_hp_before}'
         condition: target.has_contingency == true
-    - call: observe_srd_astral_receiving
-      params:
-        target: '{_target_id}'
     - call: observe_srd_phantom_steed_damage
       params:
         target_state: '{_target_id}'
@@ -312129,8 +311575,6 @@ tools:
       error: The container's soul and the abandoned body cannot cast another spell.
     - condition: caster_state.created_spell_id != 'simulacrum' or spell != 'simulacrum'
       error: A Simulacrum cannot cast Simulacrum.
-    - condition: caster_state.astral_projection_role != 'body'
-      error: No receiving or further casting is supported for this bounded two-form projection.
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
@@ -322790,54 +322234,9 @@ tools:
       - set:
           field: lasting_state.thunderwave_pending_motion.consumed
           value: true
-    - condition: _travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral'
-      on_true:
-      - call: prepare_srd_astral_departure
-        params:
-          caster_state: '{_travel_mover.metadata.participant_ref}'
-          destination: '{destination}'
-          plane: '{plane}'
-        export_context:
-          _astral_departure_mover: _astral_departure_mover
-          _astral_departure_metadata: _astral_departure_metadata
-      - set:
-          field: _travel_mover
-          value: _astral_departure_mover
-      - set:
-          field: _info_scene_entity
-          value: _travel_mover
-      - set:
-          field: _info_position
-          value: _travel_mover.position
-      - set:
-          field: _astral_departure_patch
-          value:
-            previous_position: _travel_mover.position
-      - set:
-          field: _travel_patch
-          value: merge(_travel_patch, _astral_departure_patch)
-      - set:
-          field: _travel_metadata
-          value: merge(_astral_departure_metadata, _travel_patch)
-      - set:
-          field: _travel_guard_target
-          value: _travel_mover.metadata.participant_ref
-      - set:
-          field: _barrier_raw_scene_subject
-          value: _travel_mover.id
-        condition: _barrier_raw_scene_subject != null
-      - set:
-          field: _zone_segment_actor
-          value: _travel_mover
-        condition: _zone_segment_actor != null
-      - set:
-          field: _symbol_entry_previous_position
-          value: _travel_mover.position
-        condition: _symbol_entry_previous_position != null
-      - set:
-          field: _symbol_entry_previous_plane
-          value: _travel_mover.metadata.plane
-        condition: _symbol_entry_previous_plane != null
+    - require:
+        condition: not (_travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral')
+        error: This logical actor has no active Astral projection.
     - condition: lasting_state.has_spell_secure_areas == true
       on_true:
       - call: check_srd_secure_area_movement
@@ -326171,54 +325570,9 @@ tools:
       - set:
           field: lasting_state.thunderwave_pending_motion.consumed
           value: true
-    - condition: _travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral'
-      on_true:
-      - call: prepare_srd_astral_departure
-        params:
-          caster_state: '{_travel_mover.metadata.participant_ref}'
-          destination: '{destination}'
-          plane: '{plane}'
-        export_context:
-          _astral_departure_mover: _astral_departure_mover
-          _astral_departure_metadata: _astral_departure_metadata
-      - set:
-          field: _travel_mover
-          value: _astral_departure_mover
-      - set:
-          field: _info_scene_entity
-          value: _travel_mover
-      - set:
-          field: _info_position
-          value: _travel_mover.position
-      - set:
-          field: _astral_departure_patch
-          value:
-            previous_position: _travel_mover.position
-      - set:
-          field: _travel_patch
-          value: merge(_travel_patch, _astral_departure_patch)
-      - set:
-          field: _travel_metadata
-          value: merge(_astral_departure_metadata, _travel_patch)
-      - set:
-          field: _travel_guard_target
-          value: _travel_mover.metadata.participant_ref
-      - set:
-          field: _barrier_raw_scene_subject
-          value: _travel_mover.id
-        condition: _barrier_raw_scene_subject != null
-      - set:
-          field: _zone_segment_actor
-          value: _travel_mover
-        condition: _zone_segment_actor != null
-      - set:
-          field: _symbol_entry_previous_position
-          value: _travel_mover.position
-        condition: _symbol_entry_previous_position != null
-      - set:
-          field: _symbol_entry_previous_plane
-          value: _travel_mover.metadata.plane
-        condition: _symbol_entry_previous_plane != null
+    - require:
+        condition: not (_travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral')
+        error: This logical actor has no active Astral projection.
     - condition: lasting_state.has_spell_secure_areas == true
       on_true:
       - call: check_srd_secure_area_movement
@@ -327158,54 +326512,9 @@ tools:
       - set:
           field: lasting_state.thunderwave_pending_motion.consumed
           value: true
-    - condition: _travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral'
-      on_true:
-      - call: prepare_srd_astral_departure
-        params:
-          caster_state: '{_travel_mover.metadata.participant_ref}'
-          destination: '{destination}'
-          plane: '{plane}'
-        export_context:
-          _astral_departure_mover: _astral_departure_mover
-          _astral_departure_metadata: _astral_departure_metadata
-      - set:
-          field: _travel_mover
-          value: _astral_departure_mover
-      - set:
-          field: _info_scene_entity
-          value: _travel_mover
-      - set:
-          field: _info_position
-          value: _travel_mover.position
-      - set:
-          field: _astral_departure_patch
-          value:
-            previous_position: _travel_mover.position
-      - set:
-          field: _travel_patch
-          value: merge(_travel_patch, _astral_departure_patch)
-      - set:
-          field: _travel_metadata
-          value: merge(_astral_departure_metadata, _travel_patch)
-      - set:
-          field: _travel_guard_target
-          value: _travel_mover.metadata.participant_ref
-      - set:
-          field: _barrier_raw_scene_subject
-          value: _travel_mover.id
-        condition: _barrier_raw_scene_subject != null
-      - set:
-          field: _zone_segment_actor
-          value: _travel_mover
-        condition: _zone_segment_actor != null
-      - set:
-          field: _symbol_entry_previous_position
-          value: _travel_mover.position
-        condition: _symbol_entry_previous_position != null
-      - set:
-          field: _symbol_entry_previous_plane
-          value: _travel_mover.metadata.plane
-        condition: _symbol_entry_previous_plane != null
+    - require:
+        condition: not (_travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral')
+        error: This logical actor has no active Astral projection.
     - condition: lasting_state.has_spell_secure_areas == true
       on_true:
       - call: check_srd_secure_area_movement
@@ -329610,8 +328919,6 @@ tools:
         > 0
       params:
         known_spell_effect: '{known_spell_effect}'
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: settle_srd_tsunami_exits_node
       params:
         lasting_state: state
@@ -360296,10 +359603,6 @@ tools:
         params: {}
         export_context:
           _opened_received_damage_id: _opened_received_damage_id
-    - condition: lasting_state.has_astral_pending_returns == true
-      on_true:
-      - call: settle_srd_astral_returns
-        params: {}
     - condition: _aura_life_healed > 0
       on_true:
       - set:
@@ -360741,8 +360044,6 @@ tools:
       condition: actor.has_native_mummy_glare_sources == true
     - call: handoff_srd_earthquake_fissure_falls
       condition: lasting_state.has_earthquake_fissure_falls == true
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - set:
         field: _spell_featured_equations
         value: []
@@ -375315,55 +374616,10 @@ tools:
       - set:
           field: lasting_state.thunderwave_pending_motion.consumed
           value: true
-    - condition: _travel_mover.metadata.astral_projection_role == 'form' and _srd_factored_choice_plane
-        != 'astral'
-      on_true:
-      - call: prepare_srd_astral_departure
-        params:
-          caster_state: '{_travel_mover.metadata.participant_ref}'
-          destination: '{_srd_factored_choice_destination}'
-          plane: '{_srd_factored_choice_plane}'
-        export_context:
-          _astral_departure_mover: _astral_departure_mover
-          _astral_departure_metadata: _astral_departure_metadata
-      - set:
-          field: _travel_mover
-          value: _astral_departure_mover
-      - set:
-          field: _info_scene_entity
-          value: _travel_mover
-      - set:
-          field: _info_position
-          value: _travel_mover.position
-      - set:
-          field: _astral_departure_patch
-          value:
-            previous_position: _travel_mover.position
-      - set:
-          field: _travel_patch
-          value: merge(_travel_patch, _astral_departure_patch)
-      - set:
-          field: _travel_metadata
-          value: merge(_astral_departure_metadata, _travel_patch)
-      - set:
-          field: _travel_guard_target
-          value: _travel_mover.metadata.participant_ref
-      - set:
-          field: _barrier_raw_scene_subject
-          value: _travel_mover.id
-        condition: _barrier_raw_scene_subject != null
-      - set:
-          field: _zone_segment_actor
-          value: _travel_mover
-        condition: _zone_segment_actor != null
-      - set:
-          field: _symbol_entry_previous_position
-          value: _travel_mover.position
-        condition: _symbol_entry_previous_position != null
-      - set:
-          field: _symbol_entry_previous_plane
-          value: _travel_mover.metadata.plane
-        condition: _symbol_entry_previous_plane != null
+    - require:
+        condition: not (_travel_mover.metadata.astral_projection_role == 'form' and _srd_factored_choice_plane
+          != 'astral')
+        error: This logical actor has no active Astral projection.
     metadata:
       category: internal
       visible_to_player: false
@@ -377029,8 +376285,6 @@ tools:
       condition: lasting_state.has_mirage_pending_support_losses == true
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - call: refresh_srd_lite_retained_area_map
       params:
         lasting_state: '{_lasting_state_id}'
@@ -382367,8 +381621,6 @@ tools:
         > 0
       params:
         known_spell_effect: '{known_spell_effect}'
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     - set:
         field: _lite_daggers_event_count
         value: len(_lite_daggers_summary_rows)
@@ -383224,8 +382476,6 @@ tools:
         subject: '{_actor_state_id}'
       condition: lasting_state.information_world_observers != null and len(lasting_state.information_world_observers)
         > 0 and distance > 0
-    - call: settle_srd_astral_returns
-      condition: lasting_state.has_astral_pending_returns == true
     metadata:
       category: internal
       visible_to_player: false
