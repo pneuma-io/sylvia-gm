@@ -7,12 +7,23 @@
 //! characters: a class, abilities, equipment) can't, so the data file's `characters` entry names
 //! ready-made level 1 characters, which the ruleset's own creation calculations complete and
 //! check, until the rules can build them.
-//! Every level above them is reported as owed, never left out of the count.
+//!
+//! Above its starting level a character comes from the package's own character rules
+//! (`character_building`, [`crate::levels`]), when it declares them: each starting character
+//! climbs to the highest level those rules allow, and every level it reaches is built and
+//! checked. Every character-level the rules allow is counted; one nobody played at is owed.
 
-use crate::common::{at, read_json, repository};
+use crate::common::{at, read_json, repository, runtime_and_participants};
+use crate::levels::Levelling;
+use crate::report::{Finding, Place};
 use crate::roles::Roles;
 use serde_json::{json, Value as J};
-use sylvia_app::initial_character_state::materialize_initial_character_state;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use sylvia_app::character_building::{Character as Sheet, Rules, Unavailable};
+use sylvia_app::initial_character_state::{
+    initialize_campaign_character_state, materialize_initial_character_state,
+};
 
 /// One character the check plays, before it has a campaign identity.
 #[derive(Debug, Clone)]
@@ -33,22 +44,139 @@ impl Character {
     pub fn participant(&self, id: &str) -> J {
         json!({"id": id, "kind": self.kind, "schema_id": self.schema_id, "data": self.data})
     }
+
+    /// The character as the character rules read it.
+    pub fn sheet(&self) -> Sheet {
+        Sheet {
+            kind: self.kind.as_str().unwrap_or_default().to_owned(),
+            schema_id: self.schema_id.as_str().unwrap_or_default().to_owned(),
+            data: self.data.clone(),
+            state: self.state.clone(),
+        }
+    }
 }
 
-/// The characters, and the character-levels the ruleset allows that the source can't make.
-#[derive(Debug, Clone, Default)]
+/// The characters, and every character-level the ruleset allows.
+#[derive(Clone, Default)]
 pub struct CharacterSource {
+    /// The starting characters.
     pub characters: Vec<Character>,
-    /// `label level N` for every level the schema allows that no character covers.
-    pub owed: Vec<String>,
-    /// Every character-level the schema allows, by the labels the source knows.
-    pub possible: usize,
+    /// The characters the rules built above their starting level, by label and level.
+    pub levels: Vec<Character>,
+    /// Every character-level the ruleset allows, by the labels the source knows: the possible
+    /// count, of which those nobody played at are owed.
+    pub allowed: Vec<(String, i64)>,
+    /// The character-levels the rules built and checked.
+    pub built: BTreeSet<(String, i64)>,
+    /// What building the levels found, under the check's failure names.
+    pub findings: Vec<(Place, Finding)>,
+    /// The package's character rules, for a level-up from a played state.
+    pub levelling: Option<Arc<Levelling>>,
     /// Why there are no characters, or what limits them.
     pub notes: Vec<String>,
 }
 
-/// The package's characters. The one place a character comes from.
-pub fn character_source(roles: &Roles) -> CharacterSource {
+/// The package's characters: the starting ones, then every level above them its character
+/// rules build. The one place a character comes from.
+pub fn character_source(roles: &Roles, archive: &[u8], seed: u64) -> CharacterSource {
+    let mut source = starting_characters(roles);
+    climb(roles, archive, seed, &mut source);
+    source
+}
+
+/// Every starting character up the levels its package's character rules allow, each level drawn
+/// from what the rules offer (see [`crate::levels`]).
+fn climb(roles: &Roles, archive: &[u8], seed: u64, source: &mut CharacterSource) {
+    // Said only where the ruleset allows a level above a starting one.
+    let note = |source: &mut CharacterSource, why: String| {
+        if source.allowed.len() > source.characters.len() {
+            source.notes.push(format!("levels above the starting characters are not built: {why}"));
+        }
+    };
+    let (runtime, declarations) = match runtime_and_participants(archive, &roles.package) {
+        Ok(Some(found)) => found,
+        Ok(None) => return note(source, "the package's runtime isn't in its archive".into()),
+        Err(error) => return note(source, format!("the archive doesn't read: {error}")),
+    };
+    let kind = match Rules::load(&roles.package, runtime.as_slice(), None) {
+        Ok(rules) => rules.declaration().participant_kind.clone(),
+        Err(Unavailable::NoCharacterBuilding) => {
+            return note(source, "the package declares no character rules (character_building)".into())
+        }
+        Err(Unavailable::Invalid(errors)) => {
+            return note(source, format!("its character rules don't load: {}", errors.join("; ")))
+        }
+    };
+    let declaration = declarations.iter().find(|declaration| declaration.kind == kind);
+    let rules = match Rules::load(&roles.package, runtime.as_slice(), declaration) {
+        Ok(rules) => rules,
+        Err(unavailable) => return note(source, format!("its character rules don't load: {unavailable:?}")),
+    };
+    let entry = roles.get("characters");
+    let levelling = Levelling {
+        package: roles.package.clone(),
+        rules,
+        campaign: entry.map_or(json!({}), |entry| entry["campaign"].clone()),
+        level_due: entry.map_or(json!({}), |entry| entry["level_due"].clone()),
+    };
+    let mut defects: BTreeMap<String, usize> = BTreeMap::new();
+    for start in source.characters.clone() {
+        let mut sheet = start.sheet();
+        // The starting character as a campaign holds it, which is where levels are taken.
+        if let (Some(declaration), Some(state)) = (declaration, start.state.as_object()) {
+            match initialize_campaign_character_state(
+                &start.data,
+                state,
+                declaration,
+                &levelling.campaign,
+                None,
+            ) {
+                Ok(state) => sheet.state = J::Object(state),
+                Err(error) => {
+                    source.notes.push(format!(
+                        "{}: no levels built: the campaign refused the starting character: {error:?}",
+                        start.label
+                    ));
+                    continue;
+                }
+            }
+        }
+        let climbed = levelling.climb(&start.label, &sheet, start.level, seed);
+        if let Some(maximum) = climbed.maximum {
+            source.allowed.retain(|(label, _)| *label != start.label);
+            source.allowed.extend((1..=maximum).map(|level| (start.label.clone(), level)));
+        }
+        for (level, built, _) in climbed.levels {
+            source.built.insert((start.label.clone(), level));
+            source.levels.push(Character {
+                label: start.label.clone(),
+                level,
+                kind: start.kind.clone(),
+                schema_id: start.schema_id.clone(),
+                data: built.data,
+                state: built.state,
+            });
+        }
+        // The run's seed goes with each finding, so its vector climbs the same way again.
+        source.findings.extend(climbed.findings.into_iter().map(|(place, mut finding)| {
+            finding.vector["run_seed"] = json!(seed);
+            (place, finding)
+        }));
+        if let Some(stopped) = climbed.stopped {
+            source.notes.push(format!("{}: the climb stopped at {stopped}", start.label));
+        }
+        for (defect, count) in climbed.defects {
+            *defects.entry(defect).or_default() += count;
+        }
+    }
+    for (defect, count) in defects {
+        source.notes.push(format!("a level-up defect that doesn't refuse: {defect} × {count}"));
+    }
+    source.levelling = Some(Arc::new(levelling));
+}
+
+/// The starting characters.
+fn starting_characters(roles: &Roles) -> CharacterSource {
     let mut source = CharacterSource::default();
     let Ok(entry) = roles.need("characters", "characters") else {
         return declared_participants(roles);
@@ -101,18 +229,7 @@ pub fn character_source(roles: &Roles) -> CharacterSource {
             }),
             Err(error) => source.notes.push(format!("{label}: the ruleset refused the character: {error:?}")),
         }
-        source.possible += usize::try_from(maximum).unwrap_or(1);
-        for owed in 1..=maximum {
-            if owed != level {
-                source.owed.push(format!("{label} level {owed}"));
-            }
-        }
-    }
-    if !source.owed.is_empty() {
-        source.notes.push(
-            "levels above the ready-made characters are not checked: the format can't build them from the rules (#1158)"
-                .into(),
-        );
+        source.allowed.extend((1..=maximum.max(level)).map(|allowed| (label.clone(), allowed)));
     }
     source
 }
@@ -208,12 +325,11 @@ fn declared_participants(roles: &Roles) -> CharacterSource {
                 }
             }
         }
-        source.possible += 1;
+        source.allowed.push((kind.clone(), 1));
         if let Some(reason) = refused {
             source.notes.push(format!(
                 "{kind}: no character: the declared participant needs what only a model composes today ({reason}), and the data file names none"
             ));
-            source.owed.push(format!("{kind} level 1"));
             continue;
         }
         let data = J::Object(data);
@@ -240,11 +356,10 @@ fn declared_participants(roles: &Roles) -> CharacterSource {
                 source.notes.push(format!(
                     "{kind}: the ruleset refused the participant made from its schema: {error:?}"
                 ));
-                source.owed.push(format!("{kind} level 1"));
             }
         }
     }
-    if source.possible == 0 {
+    if source.allowed.is_empty() {
         source.notes.push(format!(
             "no characters: the package declares no participant the player controls ({})",
             roles.package
