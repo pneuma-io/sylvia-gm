@@ -48,10 +48,13 @@ test('card preview is escaped, explicit, guarded against duplicate clicks and re
   assert.match(await page.locator('#character-card-preview-detail-text').innerText(),/preserved only: system_prompt/);
  }
  const output=process.env.SYLVIA_QA_SCREENSHOTS;if(output){fs.mkdirSync(output,{recursive:true});await page.locator('#character-card-preview').screenshot({path:path.join(output,'card-import-preview.png')});}
- await page.locator('#confirm-character-card-btn').evaluate(el=>el.click());
+ await page.setViewportSize({width:390,height:400});
+ await page.locator('#confirm-character-card-btn').evaluate(el=>{el.scrollIntoView();el.click();});
  await page.waitForFunction(()=>window.cardCalls.length===2&&!window.cardTest.state.pendingCharacterCard);
  assert.equal(await page.evaluate(()=>window.cardCalls[1]),'a'.repeat(64));
- assert.match(await page.locator('#package-install-status').innerText(),/Saved Vela as a Universal character card/);
+ assert.match(await page.locator('#package-install-status').innerText(),/Saved Vela as a Universal character card/);
+ // The outcome is in view, however far down the preview's buttons were.
+ assert(await page.locator('#package-install-status').evaluate(el=>{const box=el.getBoundingClientRect();return el.contains(document.elementFromPoint(box.x+5,box.y+5));}));
  assert.deepEqual(await page.evaluate(()=>window.cardTest.state.campaignCreationCatalog),[{kind:'character_profile',id:'source',name:'Vela',summary:'A saved universal source.'}]);
  // The import happened while the interview picker already existed. Its real options
  // must refresh, rather than merely enabling a stale placeholder-only select.

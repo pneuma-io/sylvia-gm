@@ -478,7 +478,10 @@ fn a_key_in_a_file_is_never_kept() {
         let path = folders.file(name, &source);
         let staged = stage_card_preview(&folders.storage(), &path).unwrap();
         let warned = staged["conversion_preview"]["warnings"].to_string();
-        assert!(warned.contains("looks like a key") && warned.contains("before you share"), "{name}: {warned}");
+        assert!(
+            warned.contains("looks like a key") && warned.contains("before you share"),
+            "{name}: {warned}"
+        );
         assert_eq!(staged["name"], "Tamsin Rook", "{name}: the character still comes");
         let mut kept = everything(&folders.storage());
         kept.extend(Json::Object(staged.clone()).to_string().bytes());

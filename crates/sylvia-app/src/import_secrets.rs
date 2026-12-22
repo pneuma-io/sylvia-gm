@@ -206,10 +206,7 @@ mod tests {
             }
         });
         assert!(clean_json(&mut value));
-        assert_eq!(
-            value,
-            json!({"extensions": {"blob": "", "clean": {"retries": 3}, "talkativeness": 0.5}})
-        );
+        assert_eq!(value, json!({"extensions": {"blob": "", "clean": {"retries": 3}, "talkativeness": 0.5}}));
         assert!(!clean_json(&mut value));
     }
 
@@ -222,10 +219,7 @@ mod tests {
             "SECRETS": {"unknown_service": ["short", {"value": "two words"}], "active": true},
         });
         assert!(clean_json(&mut value));
-        assert_eq!(
-            value,
-            json!({"password": "", "secret": null, "session_token": null})
-        );
+        assert_eq!(value, json!({"password": "", "secret": null, "session_token": null}));
         assert!(!clean_json(&mut value));
     }
 

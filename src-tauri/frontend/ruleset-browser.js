@@ -75,6 +75,8 @@
   /** @param {string} message */
   function setPackageInstallStatus(message) {
     $('package-install-status').textContent = message;
+    // The buttons that set it can be scrolled past it.
+    if (message) $('package-install-status').scrollIntoView({ block: 'nearest' });
   }
   /** @param {boolean} busy */
   function setCharacterCardBusy(busy) {
