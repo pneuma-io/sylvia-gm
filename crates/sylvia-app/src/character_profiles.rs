@@ -33,11 +33,16 @@ fn lower_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Whether `text` is `character-profile-`, 24 lowercase hex digits, `-` and 16 more.
-pub fn is_profile_id(text: &str) -> bool {
-    text.strip_prefix("character-profile-")
+/// Whether `text` is `prefix`, 24 lowercase hex digits, `-` and 16 more.
+pub(crate) fn is_library_id(prefix: &str, text: &str) -> bool {
+    text.strip_prefix(prefix)
         .and_then(|rest| rest.split_once('-'))
         .is_some_and(|(operation, digest)| lower_hex(operation, 24) && lower_hex(digest, 16))
+}
+
+/// Whether `text` is a saved character's id.
+pub fn is_profile_id(text: &str) -> bool {
+    is_library_id("character-profile-", text)
 }
 
 fn is_sha256(text: &str) -> bool {

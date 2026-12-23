@@ -16,14 +16,14 @@
    * @typedef {{ lorebook_id?: string, character_id?: string, content_sha256: string }} ChosenLorebook */
   /** @typedef {{ key: string, name: string, detail: string, chosen: ChosenLorebook }} OfferedLorebook */
 
-  /** @param {number} count @param {string} one @param {string} many */
-  function counted(count, one, many) {
-    return `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
+  /** @param {number} count */
+  function entryCount(count) {
+    return `${count.toLocaleString('en-US')} ${count === 1 ? 'entry' : 'entries'}`;
   }
   /** "12 entries · 3 always on · 1 off". @param {number} entries @param {number} alwaysOn @param {number} off */
   function entryCounts(entries, alwaysOn, off) {
     return [
-      counted(entries, 'entry', 'entries'),
+      entryCount(entries),
       alwaysOn ? `${alwaysOn.toLocaleString('en-US')} always on` : '',
       off ? `${off.toLocaleString('en-US')} off` : '',
     ]
@@ -51,7 +51,7 @@
     $('lorebook-preview-summary').hidden = !preview.summary;
     const room = preview.always_on_with_room;
     $('lorebook-preview-room').textContent =
-      `${room.toLocaleString('en-US')} of the ${counted(preview.always_on_count, 'entry', 'entries')} always on ` +
+      `${room.toLocaleString('en-US')} of the ${entryCount(preview.always_on_count)} always on ` +
       'fit into every turn. The Game Master finds the others when they fit the moment.';
     $('lorebook-preview-room').hidden = room >= preview.always_on_count;
     const patterns = preview.patterns || [];
@@ -221,7 +221,7 @@
         .map((card) => ({
           key: `own:${card.id}`,
           name: `${card.name}’s lorebook`,
-          detail: `${counted(card.lorebook_entry_count, 'entry', 'entries')} · Came with this character card`,
+          detail: `${entryCount(card.lorebook_entry_count)} · Came with this character card`,
           chosen: { character_id: card.id, content_sha256: card.content_sha256 },
         })),
       ...[...books.filter((book) => usedBy(book).length), ...books.filter((book) => !usedBy(book).length)].map(

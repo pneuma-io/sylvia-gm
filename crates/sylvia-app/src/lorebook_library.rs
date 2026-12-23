@@ -8,9 +8,9 @@ use crate::card_file::read_card_file;
 use crate::card_shape::read_cards;
 use crate::character_card_import::{lexists, load_import_original, KEY_LEFT_OUT};
 use crate::character_profiles::{
-    load_character_profile, parse_json_within, publish, reported_in_catalog, CharacterProfile,
+    is_library_id, load_character_profile, parse_json_within, publish, reported_in_catalog, CharacterProfile,
 };
-use crate::lorebook::{is_lorebook, read_lorebook, Lorebook, Names, ReadLorebook};
+use crate::lorebook::{is_lorebook, read_lorebook, LoreRecord, Lorebook, Names, ReadLorebook};
 use crate::no_ruleset_party::PARTY_INPUT_KEY;
 use crate::reusable_library_deletion::{
     delete_exact_library_entry, is_link_or_reparse, validate_owned_files, validated_library_entry,
@@ -42,7 +42,6 @@ pub struct SavedLorebook {
 impl SavedLorebook {
     /// What the player's library lists. The entries are read one lorebook at a time.
     pub fn catalog_payload(&self) -> Json {
-        let entries = &self.lorebook.entries;
         serde_json::json!({
             "kind": "lorebook",
             "id": self.artifact_id,
@@ -50,21 +49,16 @@ impl SavedLorebook {
             "title": self.lorebook.name,
             "summary": self.lorebook.description,
             "content_sha256": self.content_sha256,
-            "entry_count": entries.len(),
-            "always_on_count": entries.iter().filter(|entry| entry.on && entry.always_on).count(),
-            "off_count": entries.iter().filter(|entry| !entry.on).count(),
+            "entry_count": self.lorebook.entries.len(),
+            "always_on_count": self.lorebook.always_on_count(),
+            "off_count": self.lorebook.off_count(),
             "reusable": true,
         })
     }
 }
 
 fn is_lorebook_id(text: &str) -> bool {
-    let hex = |part: &str, length| {
-        part.len() == length && part.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
-    };
-    text.strip_prefix("lorebook-")
-        .and_then(|rest| rest.split_once('-'))
-        .is_some_and(|(source, content)| hex(source, 24) && hex(content, 16))
+    is_library_id("lorebook-", text)
 }
 
 fn library_root(storage_root: &Path) -> DomainResult<PathBuf> {
@@ -87,8 +81,8 @@ pub struct LorebookPreview {
 impl LorebookPreview {
     /// What the page shows: the lorebook, its entries' titles, and what isn't used.
     pub fn reply(&self) -> JsonMap {
-        let entries = &self.read.lorebook.entries;
-        let always_on = entries.iter().filter(|entry| entry.on && entry.always_on).count();
+        let lorebook = &self.read.lorebook;
+        let entries = &lorebook.entries;
         let titles: Vec<Json> = entries
             .iter()
             .map(|entry| serde_json::json!({"title": entry.title, "on": entry.on, "always_on": entry.always_on}))
@@ -99,12 +93,12 @@ impl LorebookPreview {
             "status": "preview",
             "kind": "lorebook",
             "source_sha256": self.source_sha256,
-            "name": self.read.lorebook.name,
-            "summary": self.read.lorebook.description.chars().take(320).collect::<String>(),
+            "name": lorebook.name,
+            "summary": lorebook.description.chars().take(320).collect::<String>(),
             "entries": titles,
-            "always_on_count": always_on,
-            "always_on_with_room": self.read.lorebook.always_on_with_room(),
-            "off_count": entries.iter().filter(|entry| !entry.on).count(),
+            "always_on_count": lorebook.always_on_count(),
+            "always_on_with_room": lorebook.always_on_with_room(),
+            "off_count": lorebook.off_count(),
             "patterns": patterns,
             "left_out": self.read.left_out,
             "warnings": if self.key_removed { vec![KEY_LEFT_OUT] } else { Vec::new() },
@@ -327,9 +321,6 @@ impl ChosenLorebook {
         }
     }
 }
-
-/// One Campaign State record: its id, its kind and its content.
-pub type LoreRecord = (String, &'static str, JsonMap);
 
 /// The lore records of the campaign whose start `input` describes, in either kind of campaign.
 pub fn started_with_lore(storage_root: &Path, input: &JsonMap) -> DomainResult<Vec<LoreRecord>> {

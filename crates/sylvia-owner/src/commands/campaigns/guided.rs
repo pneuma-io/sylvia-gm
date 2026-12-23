@@ -8,9 +8,8 @@ use crate::commands::params::{
     field, params, protocol, refused, rejected, store_error, DefaultTrue, Later, Param,
 };
 use crate::dispatch_types::DispatchContext;
-use sylvia_app::lorebook_library::{
-    campaign_lore, started_with_lore, ChosenLorebook, LoreRecord, LOREBOOKS_INPUT_KEY,
-};
+use sylvia_app::lorebook::LoreRecord;
+use sylvia_app::lorebook_library::{campaign_lore, started_with_lore, ChosenLorebook, LOREBOOKS_INPUT_KEY};
 use sylvia_base::{CodedResult, Json, JsonMap};
 
 params! {

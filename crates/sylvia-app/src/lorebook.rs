@@ -263,7 +263,18 @@ impl Names<'_> {
     }
 }
 
+/// One Campaign State record: its id, its kind and its content.
+pub type LoreRecord = (String, &'static str, JsonMap);
+
 impl Lorebook {
+    pub fn always_on_count(&self) -> usize {
+        self.entries.iter().filter(|entry| entry.on && entry.always_on).count()
+    }
+
+    pub fn off_count(&self) -> usize {
+        self.entries.iter().filter(|entry| !entry.on).count()
+    }
+
     /// How many of the always-on entries a turn has room for; the rest are given when they match.
     pub fn always_on_with_room(&self) -> usize {
         let mut bytes = 0;
@@ -282,9 +293,8 @@ impl Lorebook {
             .count()
     }
 
-    /// The records of the entries that are on, `(record_id, kind, payload)`: known only to the Game
-    /// Master. `book_id` keeps two lorebooks' records apart.
-    pub fn records(&self, book_id: &str, names: Names<'_>) -> Vec<(String, &'static str, JsonMap)> {
+    /// The records of the entries that are on: known only to the Game Master. `book_id` keeps two lorebooks' records apart.
+    pub fn records(&self, book_id: &str, names: Names<'_>) -> Vec<LoreRecord> {
         let mut records = Vec::new();
         for (index, entry) in self.entries.iter().enumerate().filter(|(_, entry)| entry.on) {
             let text = names.fill(&entry.text);
