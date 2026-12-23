@@ -106,6 +106,32 @@ pub fn round_needs_player_intent_resolution(state: &ProviderTurnState) -> bool {
     state.obligations.player_intent_resolution_required
 }
 
+/// Characters of shown words that may wait for a Campaign File disposition before a response at
+/// the player's decision is asked for one again (`docs/architecture/harness-limits.md`).
+pub const UNSETTLED_WORDS_LIMIT: usize = 8_000;
+
+/// The response has reached the player's decision with nothing else owed, so its Campaign File
+/// disposition can wait: the closing scene ends the response, and the next response's disposition
+/// records what was shown here (`beats::begin` hands it the words). It waits only while the words
+/// waiting are under [`UNSETTLED_WORDS_LIMIT`], never at the campaign's opening, and never when the
+/// player wrote out of character, since a note may need recording now.
+pub fn campaign_file_can_wait(state: &ProviderTurnState) -> bool {
+    state.decisions.player_boundary_narration
+        && committed_work_needs_campaign_file_disposition(state)
+        && !state.decisions.gm_boundary_decision
+        && !state.obligations.player_intent_resolution_required
+        && !state.obligations.engine_transition_review_pending
+        && !state.obligations.pending_failed_tool_call
+        && !state.obligations.force_campaign_file_update
+        && !state.obligations.buffered_narration_needs_disposition
+        && state.locals.buffered_narration.is_none()
+        && state.locals.buffered_raw_response_blocks.is_none()
+        && !state.locals.ooc_ack_required
+        && !state.locals.opening_request
+        && state.locals.presented.is_some()
+        && state.locals.unsettled_characters < UNSETTLED_WORDS_LIMIT
+}
+
 pub fn opening_needs_campaign_file_update(state: &ProviderTurnState) -> bool {
     state.locals.opening_request && !state.progress.campaign_file_commit_in_exchange
 }
