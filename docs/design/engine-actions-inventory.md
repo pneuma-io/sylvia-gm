@@ -29,7 +29,7 @@ Inputs the host fills are counted, not listed.
 |---|---|
 | theatre of the mind only | 293 |
 | derived when saved | 16 |
-| always (caller) | 2442 |
+| always (caller) | 2439 |
 | always (GM rules) | 945 |
 
 ## Tools
@@ -388,10 +388,6 @@ Inputs the host fills are counted, not listed.
 | `force_position` | optional | always (caller) | C1 |
 | `force_target` | optional | always (caller) | C2 |
 | `forego_save_targets` | optional | always (caller) | C1 |
-| `freezing_globe_point` | optional | always (caller) | C1 |
-| `freezing_sphere_hold` | optional | always (caller) | C1 |
-| `freezing_surface_swimmers` | optional | always (caller) | C1 |
-| `freezing_water` | optional | always (caller) | C1 |
 | `gate_depiction_depth` | optional | always (caller) | C1 |
 | `gate_destination_subject` | optional | always (caller) | C1 |
 | `gate_diameter` | optional | always (caller) | C1 |
@@ -1771,6 +1767,7 @@ Inputs the host fills are counted, not listed.
 | `intelligence_save` | optional | always (caller) | C1 |
 | `intelligence_score` | required | always (caller) | C1 |
 | `inventory` | optional | always (caller) | C1 |
+| `languages` | optional | always (caller) | C1 |
 | `melee_reach` | optional | always (caller) | C1 |
 | `more_individuals` | optional | always (caller) | C1 |
 | `multiattack` | optional | always (caller) | C1 |
