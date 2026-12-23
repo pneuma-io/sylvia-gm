@@ -13,7 +13,7 @@ use super::tool_checks::{
     record_fixed_tool_refusal, record_missing_tool_fields, record_unchanged_campaign_file,
     record_updated_campaign_file, reject_invalid_revision, reject_invalid_tool_json,
     reject_ruleless_mechanics, reject_unavailable_tool, restore_unchanged_narration,
-    settle_campaign_file_narration, unwrap_selected_arguments, validate_revision_speakers,
+    settle_campaign_file_narration, unwrap_selected_arguments, validate_revision_speakers, RULESET_REFUSAL,
 };
 use super::{TurnEvents, TurnResult};
 use crate::argument_contracts::ARGUMENTS_TOOL_NAME;
@@ -69,7 +69,7 @@ fn batch_instruction(key: &str) -> &'static str {
 /// names no field to correct, such as a target out of range. `code` and `validation` are the
 /// call result's.
 fn refused_by_the_rules(code: Option<&Json>, validation: Option<&Json>) -> bool {
-    code.and_then(Json::as_str) == Some("ruleset_precondition_failed")
+    code.and_then(Json::as_str) == Some(RULESET_REFUSAL)
         && validation
             .and_then(|validation| validation.get("field_paths"))
             .and_then(Json::as_array)

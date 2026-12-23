@@ -1278,9 +1278,7 @@ impl PlayerActionPreviewer {
     /// selection cannot be previewed.
     pub fn preview(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Option<JsonMap> {
         let policy = &self.0.policy;
-        if !policy.available
-            || (policy.map_preview.is_none() && policy.preview.is_none() && policy.preflight_path.is_none())
-        {
+        if !policy.available || !policy.has_own_preview() {
             return None;
         }
         // Selection changes and unsupported declarations cannot expose a private exception.
