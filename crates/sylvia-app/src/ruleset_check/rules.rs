@@ -1,5 +1,6 @@
 //! The rules of [`super::check_package`], one function each.
 
+use super::finding::finding;
 use super::PACKAGE_RECORD_PATH;
 use crate::action_guarantees::package_problems_at;
 use crate::package_library::validate_admitted_package_runtimes;
@@ -22,27 +23,6 @@ use sylvia_engine::ruleset::{resolve_parameter_declarations, validate_ruleset_pr
 
 /// The schema key of a tool's argument contract.
 const CONTRACT_KEY: &str = "x-sylvia-gm-argument-contracts";
-
-/// A finding about `file`.
-pub(super) fn finding(
-    code: &str,
-    package_id: &str,
-    file: &str,
-    path: Option<String>,
-    message: String,
-    guidance: &str,
-) -> RulesetDiagnostic {
-    RulesetDiagnostic {
-        code: code.into(),
-        phase: if file == PACKAGE_RECORD_PATH { "package_record" } else { "runtime" }.into(),
-        message,
-        file: Some(file.into()),
-        path,
-        package_id: Some(package_id.into()),
-        guidance: Some(guidance.into()),
-        ..Default::default()
-    }
-}
 
 /// What package admission refuses: its own diagnostics when it gives some, else its message.
 /// A diagnostic that names no package is given the archive's one ruleset package, when there is
@@ -143,6 +123,7 @@ impl Package<'_> {
             declarations.as_ref(),
             &runtime_tools,
         ));
+        found.extend(super::rules_item_names::placeholders(id, self.manifest));
         found.extend(super::rules_resources::resources(
             id,
             self.manifest,
