@@ -36,6 +36,9 @@ use sylvia_domain::package_library::{
     ContentSourceAuthority, CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
     CONTENT_DECLARATION_BYTE_LIMIT, GAMEPLAY_SUPPORT_PATH,
 };
+use sylvia_domain::player_changes::{
+    changes_since, parse_player_changes, VersionChanges, PLAYER_CHANGES_BYTE_LIMIT, PLAYER_CHANGES_PATH,
+};
 use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::DomainError;
@@ -1334,7 +1337,9 @@ fn compare(
     ) {
         report.report(&format!("{path}.prompt_fragments"), "Existing content is removed.");
     }
-    if !subset(old.files.iter().map(|x| x.path()).collect(), new.files.iter().map(|x| x.path()).collect()) {
+    // The lines about what changed are for reading before an update; no campaign holds or names them.
+    let kept = old.files.iter().map(|x| x.path()).filter(|path| *path != PLAYER_CHANGES_PATH).collect();
+    if !subset(kept, new.files.iter().map(|x| x.path()).collect()) {
         report.report(&format!("{path}.files"), "Existing content is removed.");
     }
     for surface in &old.ui_surfaces {
@@ -1402,6 +1407,23 @@ fn compare(
     reviewed
 }
 
+/// What `incoming` changes for the player since `prior`, in its author's words. A file that is
+/// missing, unreadable or over its limits says nothing: the lines never stop an update.
+fn player_changes(
+    store: &AuthorityStore,
+    prior: &PackageManifest,
+    incoming: &PackageManifest,
+) -> Vec<VersionChanges> {
+    let lines = |manifest: &PackageManifest| -> Vec<VersionChanges> {
+        let (id, version, sha256) = manifest.identity();
+        let limit = PLAYER_CHANGES_BYTE_LIMIT as i64;
+        let bytes = store.package_file_bytes(id, version, sha256, PLAYER_CHANGES_PATH, limit);
+        let bytes = bytes.ok().flatten().unwrap_or_default();
+        parse_player_changes(&bytes, version).unwrap_or_default()
+    };
+    changes_since(&lines(incoming), &prior.version, &lines(prior)).to_vec()
+}
+
 /// The preview, under the caller's lane.
 fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> Outcome<JsonMap> {
     let snapshot = store.snapshot(campaign_id)?;
@@ -1453,6 +1475,8 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     let mut tool_changes = Vec::new();
     let mut added_panels: Vec<Json> = Vec::new();
     let mut added_fields: Vec<String> = Vec::new();
+    let ruleset = ownership(&current.package_lock).0;
+    let mut told: Vec<VersionChanges> = Vec::new();
     let runtime_of = |manifest: &PackageManifest| -> Outcome<Option<Vec<u8>>> {
         let (a, b, c) = manifest.identity();
         Ok(store.package_file_bytes(a, b, c, PACKAGE_RUNTIME_PATH, PACKAGE_RUNTIME_BYTE_LIMIT as i64)?)
@@ -1538,6 +1562,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
             change.insert("to_version".into(), incoming.version.as_str().into());
             change.insert("changed_files".into(), Json::Array(changed));
             changes.push(Json::Object(change));
+        }
+        if ruleset.as_ref() == Some(package_id) {
+            told = player_changes(store, prior, incoming);
         }
         for surface in &incoming.ui_surfaces {
             if surface.renderer.is_some() && !prior.ui_surfaces.iter().any(|x| x.identity == surface.identity)
@@ -1746,6 +1773,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     result.insert("selected_label".into(), label(&new).into());
     result.insert("closure_sha256".into(), candidate.closure_sha256().into());
     result.insert("changes".into(), Json::Array(changes));
+    if !told.is_empty() {
+        result.insert("player_changes".into(), serde_json::json!(told));
+    }
     result.insert("tool_changes".into(), Json::Array(tool_changes.into_iter().map(Json::Object).collect()));
     result.insert("added_panels".into(), Json::Array(added_panels));
     result.insert("conflicts".into(), Json::Array(report.0.into_iter().map(Json::Object).collect()));

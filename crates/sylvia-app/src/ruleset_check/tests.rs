@@ -514,3 +514,29 @@ fn a_finding_admission_names_no_package_for_is_listed_once_under_its_package() {
     assert_eq!(kept[0].package_id.as_deref(), Some("example.second"));
     assert_eq!(kept[0].line, Some(7));
 }
+
+/// The coin ruleset with `file` as its lines for the player.
+fn with_player_changes(file: &[u8]) -> Vec<RulesetDiagnostic> {
+    let mut draft = compile_ruleset_source(SOURCE.as_bytes()).expect("the coin ruleset compiles").draft;
+    draft.payloads.push((PLAYER_CHANGES_PATH.into(), file.to_vec()));
+    let archive = materialize_package_archive(&[draft]).expect("the edited ruleset archives");
+    check_package(&admit_package_archive(&archive.archive).expect("the archive admits"))
+}
+
+#[test]
+fn lines_for_the_player_past_their_limits_are_found() {
+    let none = |file: &[u8]| {
+        let found = with_player_changes(file);
+        assert!(!found.iter().any(|finding| finding.code == "player_changes_invalid"), "{found:#?}");
+    };
+    none(br#"[{"version": "1.0.0", "lines": ["Heads wins."]}]"#);
+    none(b"[]");
+    let long = format!(r#"[{{"version": "1.0.0", "lines": ["{}"]}}]"#, "x".repeat(201));
+    let finding = only(&with_player_changes(long.as_bytes()), "player_changes_invalid");
+    assert_eq!(finding.file.as_deref(), Some(PLAYER_CHANGES_PATH));
+    assert_eq!(finding.path.as_deref(), Some("$[0].lines[0]"));
+    let late = br#"[{"version": "0.9.0", "lines": ["Tails."]}, {"version": "1.0.0", "lines": ["Heads."]}]"#;
+    let finding = only(&with_player_changes(late), "player_changes_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$[1].version"));
+    only(&with_player_changes(b"Heads wins."), "player_changes_invalid");
+}
