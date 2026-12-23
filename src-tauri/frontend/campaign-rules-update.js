@@ -48,10 +48,16 @@
    * @property {() => any} bridge
    * @property {() => string | null} campaign  the campaign a review may act on, or null
    * @property {(campaignId: string) => Promise<void>} adopted
+   * @property {HTMLElement} [line]  one line on the campaign that leads to this card
+   * @property {Storage} [storage]  remembers the versions the player put the line away for
+   * @property {() => void} [show]  opens the page this card is on
    */
 
+  /** The newest version the player put the line away for, by campaign. */
+  const DISMISSED_KEY = 'sylvia-rules-update-dismissed';
+
   /** @param {RulesUpdateMount} options */
-  function mount({ root, bridge, campaign, adopted }) {
+  function mount({ root, bridge, campaign, adopted, line, storage, show }) {
     /** @type {RulesPreview | null} */
     let reviewed = null;
     /** @type {string | null} */
@@ -240,8 +246,54 @@
         });
       }
     });
+    /** @type {Record<string, string>} */
+    let dismissed = {};
+    try {
+      dismissed = JSON.parse(storage?.getItem(DISMISSED_KEY) || '{}') || {};
+    } catch {
+      // Nothing was put away.
+    }
+    /**
+     * Say that the campaign could take newer rules, unless the player put that away.
+     * @param {string} id @param {string | null | undefined} version
+     */
+    function offer(id, version) {
+      if (!line) return;
+      line.hidden = !version || campaign() !== id || dismissed[id] === version;
+      if (line.hidden) {
+        line.replaceChildren();
+        return;
+      }
+      if (line.dataset.version === version && line.childElementCount) return;
+      line.dataset.version = version || '';
+      line.replaceChildren();
+      text(line, 'span', 'Newer rules are available for this campaign.');
+      const open = text(line, 'button', 'See what changes');
+      open.className = 'btn btn-secondary btn-sm';
+      open.dataset.rulesLine = 'open';
+      open.addEventListener('click', () => {
+        show?.();
+        root.scrollIntoView({ block: 'start' });
+        el('load').focus({ preventScroll: true });
+        el('load').click();
+      });
+      const dismiss = text(line, 'button', 'Dismiss');
+      dismiss.className = 'btn btn-secondary btn-sm';
+      dismiss.dataset.rulesLine = 'dismiss';
+      dismiss.addEventListener('click', () => {
+        line.hidden = true;
+        dismissed = { ...dismissed, [id]: version || '' };
+        try {
+          storage?.setItem(DISMISSED_KEY, JSON.stringify(dismissed));
+        } catch {
+          // Put away until the app restarts.
+        }
+      });
+    }
     return {
+      offer,
       reset() {
+        offer('', null);
         ++generation;
         clear();
         el('selection').hidden = true;

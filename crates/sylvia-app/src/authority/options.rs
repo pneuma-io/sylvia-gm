@@ -58,6 +58,8 @@ pub struct PlayerOptions {
     pub revision: i64,
     /// Why no control can be used now, whichever it is.
     pub closed: Option<&'static str>,
+    /// A later version of the campaign's Ruleset it could update to.
+    pub newer_rules: Option<String>,
     pub characters: Vec<CharacterOptions>,
     /// The controls that bind no character, once each.
     pub shared: Vec<PlayerOption>,
@@ -298,6 +300,7 @@ fn options_on(
         campaign_id: campaign_id.to_owned(),
         revision: campaign.revision,
         closed: reads.moment.closed(),
+        newer_rules: control_grants::newer_version(store, bundled, campaign)?,
         characters: listed,
         shared,
     })

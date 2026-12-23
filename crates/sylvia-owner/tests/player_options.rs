@@ -573,6 +573,11 @@ fn an_option_counts_what_the_steps_already_queued_will_spend() {
     });
 }
 
+/// The later version of its rules the campaign is told about.
+async fn newer_rules(store: &StoreHandle, bundled: &Arc<BundledPackages>) -> J {
+    json!(player_options(store, bundled, CAMPAIGN, &json!([])).await.unwrap())["newer_rules"].clone()
+}
+
 /// An app that ships no Ruleset it can read.
 fn nothing_bundled() -> Arc<BundledPackages> {
     bundling(Path::new("no-such-archive"))
@@ -624,8 +629,10 @@ fn older_rules_learn_who_has_a_control_from_a_newer_version_and_never_guess() {
             option(character(&options, rower), action).map(|option| option["granted"].clone())
         };
         let (yes, not_known) = (Some(json!(true)), Some(J::Null));
+        let newer = async || newer_rules(&store, &nothing_bundled()).await;
         // Nothing newer is installed, and an older version is never asked.
         install(&store, "1.1.0", &[("call-the-stroke", Some("'false'"))]).await;
+        assert_eq!(newer().await, J::Null);
         for rower in ["ann", "bo"] {
             assert_eq!(granted(rower, "call-the-stroke").await, not_known);
             assert_eq!(granted(rower, "ask-for-rest").await, not_known);
@@ -639,6 +646,7 @@ fn older_rules_learn_who_has_a_control_from_a_newer_version_and_never_guess() {
         ];
         install(&store, "1.10.0", &unrecorded).await;
         install(&store, "1.9.0", &nobody).await;
+        assert_eq!(newer().await, "1.10.0");
         assert_eq!(granted("ann", "call-the-stroke").await, yes);
         assert_eq!(granted("bo", "call-the-stroke").await, None);
         assert_eq!(granted("ann", "ask-for-rest").await, None);
@@ -678,6 +686,7 @@ fn a_newer_version_that_is_only_bundled_answers_without_being_installed() {
         assert_eq!(granted(&newer, "bo", "call-the-stroke").await, None);
         assert_eq!(granted(&newer, "bo", "ask-for-rest").await, yes);
         assert_eq!(granted(&newer, "ann", "raise-signal").await, not_known);
+        assert_eq!(newer_rules(&store, &newer).await, "1.10.0");
         // Reading it left the player's data as it was.
         let operation = store.operation().unwrap();
         let versions = store.call(move |store| store.published_versions(shipped)).await.unwrap();
@@ -687,6 +696,7 @@ fn a_newer_version_that_is_only_bundled_answers_without_being_installed() {
         // nothing to add.
         for bundled in [write("1.2.0", &nobody), write("1.1.0", &nobody), nothing_bundled()] {
             assert_eq!(granted(&bundled, "bo", "call-the-stroke").await, not_known);
+            assert_eq!(newer_rules(&store, &bundled).await, J::Null);
         }
         // An installed version later than the bundled one answers.
         install_source(&store, "1.11.0", &named(rules("1.11.0", &nobody))).await;

@@ -43,22 +43,22 @@ pub(super) struct NewerRules<'a> {
     read: BTreeMap<String, Option<Newer>>,
 }
 
-/// The newest version later than `tool`'s: an installed one, or the bundled one when that is later
-/// still.
+/// The newest version of a Ruleset later than `version`: an installed one, or the bundled one when
+/// that is later still.
 fn newest_manifest(
     store: &AuthorityStore,
     bundled: &BundledPackages,
-    tool: &CatalogTool,
+    (package_id, version): (&str, &str),
 ) -> Result<Option<Arc<PackageManifest>>, Failure> {
-    let Some(own) = version_order(&tool.package_version) else { return Ok(None) };
+    let Some(own) = version_order(version) else { return Ok(None) };
     let installed = store
-        .published_versions(&tool.package_id)?
+        .published_versions(package_id)?
         .into_iter()
         .filter_map(|(version, sha256)| Some((version_order(&version)?, version, sha256)))
         .filter(|(order, _, _)| *order > own)
         .max_by(|(left, _, _), (right, _, _)| left.cmp(right));
-    let newest = installed.as_ref().map_or(&tool.package_version, |(_, version, _)| version);
-    if let Some(rules) = bundled.newer_rules(&tool.package_id, newest) {
+    let newest = installed.as_ref().map_or(version, |(_, version, _)| version);
+    if let Some(rules) = bundled.newer_rules(package_id, newest) {
         // The tools below find the runtime among the kept ones, as if it had been read before.
         let (id, version, sha256) = rules.manifest.identity();
         let identity = (id.to_owned(), version.to_owned(), sha256.to_owned());
@@ -70,7 +70,25 @@ fn newest_manifest(
         return Ok(Some(Arc::clone(&rules.manifest)));
     }
     let Some((_, version, sha256)) = installed else { return Ok(None) };
-    Ok(Some(store.exact_package_manifest_shared(&tool.package_id, &version, &sha256)?))
+    Ok(Some(store.exact_package_manifest_shared(package_id, &version, &sha256)?))
+}
+
+/// The newest version of the campaign's Ruleset later than its own that the campaign could update
+/// to; the update card decides the update itself.
+pub(super) fn newer_version(
+    store: &AuthorityStore,
+    bundled: &BundledPackages,
+    campaign: &CampaignState,
+) -> Result<Option<String>, Failure> {
+    let entries = campaign.package_lock.entries();
+    let Some(own) = entries.iter().find(|entry| entry.role() == PackageRole::Primary) else {
+        return Ok(None);
+    };
+    let Some(newest) = newest_manifest(store, bundled, (own.package_id(), own.version()))? else {
+        return Ok(None);
+    };
+    let own = store.exact_package_manifest_shared(own.package_id(), own.version(), own.sha256())?;
+    Ok((newest.format_version == own.format_version).then(|| newest.version.clone()))
 }
 
 fn newer_than(
@@ -78,7 +96,9 @@ fn newer_than(
     bundled: &BundledPackages,
     tool: &CatalogTool,
 ) -> Result<Option<Newer>, Failure> {
-    let Some(manifest) = newest_manifest(store, bundled, tool)? else { return Ok(None) };
+    let Some(manifest) = newest_manifest(store, bundled, (&tool.package_id, &tool.package_version))? else {
+        return Ok(None);
+    };
     let (id, version, sha256) = manifest.identity();
     let entry = PackageLockEntry::new(id, version, sha256, PackageRole::Primary, 0, Vec::new(), Vec::new())?;
     for declaration in &manifest.tools {

@@ -1804,6 +1804,28 @@ html[data-host-platform='linux']
   gap: 12px;
 }
 
+/* One line above the panels and the story while the campaign could take newer rules. */
+.rules-update-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-dim);
+  font-size: 0.82rem;
+}
+.rules-update-line[hidden] {
+  display: none;
+}
+.rules-update-line .btn {
+  min-height: 28px;
+  padding: 3px 10px;
+}
+.rules-update-line [data-rules-line='dismiss'] {
+  margin-left: auto;
+}
+
 /* "Jump to latest" floats over the bottom of Story while the player reads back. */
 .story-jump-wrap {
   position: relative;

@@ -849,6 +849,9 @@ const SylviaGMFrontend = (() => {
     });
     state.rulesUpdateController = window.SylviaCampaignRulesUpdate?.mount({
       root: $('campaign-rules-update'),
+      line: $('rules-update-line'),
+      storage: window.localStorage,
+      show: () => openSettings('campaign-data'),
       bridge: () => state.bridge,
       campaign: () => (state.activeSessionRole === 'dm' ? state.activeCampaignId : null),
       adopted: async (/** @type {string} */ campaignId) => {

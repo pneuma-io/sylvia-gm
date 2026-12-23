@@ -3559,6 +3559,7 @@
         options,
         noGameMasterReason(),
       ]);
+      if (options) state.rulesUpdateController?.offer(campaignId, options.newer_rules);
       if (!force && state.panelProjectionKey === key) return;
       state.panelProjectionKey = key;
       state.panelOptions = options;
