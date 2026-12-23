@@ -3884,6 +3884,7 @@ fn a_ray_meets_shield_behind(id: &str, walls: &[J], face: i64) {
                 "reaction_trigger_id": "action-1", "verbal_component_available": true,
                 "somatic_component_available": true})),
             completes(),
+            ends_the_fight(),
         ], json!([
             committed(2), committed(3), committed(4), committed(5),
             {"subject": "state", "path": [LASTING, "pending_srd_actions"], "equals": {}},
