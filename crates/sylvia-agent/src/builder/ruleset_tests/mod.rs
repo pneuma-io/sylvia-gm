@@ -16,6 +16,6 @@ pub mod runner;
 pub use coverage::{checked_outcomes, summarize_coverage};
 pub use provider::{RulesetTestProvider, CALLABLE_LABEL};
 pub use runner::{
-    assertions, failure_message, prepare_campaign, run_scenario, run_scenario_with, ScenarioDice,
-    ScenarioError,
+    assertions, failure_message, prepare_campaign, run_scenario, run_scenario_through_updates,
+    run_scenario_with, ScenarioDice, ScenarioError,
 };
