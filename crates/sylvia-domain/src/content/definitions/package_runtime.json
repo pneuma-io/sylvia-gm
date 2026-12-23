@@ -753,9 +753,8 @@
    },
    "RulesetSpends": {
     "type": "array",
-    "minItems": 1,
     "maxItems": 8,
-    "description": "What the tool costs. The engine checks it after the preconditions, spends it before the effects and undoes it if the tool is refused.",
+    "description": "What the tool costs. The engine checks it after the preconditions, spends it before the effects and undoes it if the tool is refused. An empty list says the tool costs nothing, though it may run one that has a cost.",
     "items": {
      "anyOf": [
       {

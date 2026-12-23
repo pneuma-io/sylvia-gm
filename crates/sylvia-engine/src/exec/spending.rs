@@ -412,12 +412,21 @@ fn price_text(price: &Price) -> String {
 /// The cost in the player's words: "1 Nerve or 2 Stamina, 1 Charm use (storm)".
 pub fn cost_text(cost: &[Cost]) -> String {
     cost.iter()
-        .map(|entry| entry.alternatives.iter().map(price_text).collect::<Vec<_>>().join(" or "))
+        .map(|entry| {
+            let mut prices: Vec<String> = Vec::new();
+            for price in entry.alternatives.iter().map(price_text) {
+                if !prices.contains(&price) {
+                    prices.push(price);
+                }
+            }
+            prices.join(" or ")
+        })
         .collect::<Vec<_>>()
         .join(", ")
 }
 
-/// A cost that can't be paid, in the player's words: "Not enough Nerve or Stamina left".
+/// A cost that can't be paid, in the player's words: "Not enough Nerve or Stamina left", or "No
+/// Nerve left" when one is all it takes.
 pub fn unpaid_text(short: &[Cost]) -> String {
     let mut labels: Vec<&str> = Vec::new();
     for price in short.iter().flat_map(|entry| &entry.alternatives) {
@@ -425,7 +434,8 @@ pub fn unpaid_text(short: &[Cost]) -> String {
             labels.push(&price.label);
         }
     }
-    format!("Not enough {} left", labels.join(" or "))
+    let one = short.iter().flat_map(|entry| &entry.alternatives).all(|price| price.amount == 1);
+    format!("{} {} left", if one { "No" } else { "Not enough" }, labels.join(" or "))
 }
 
 #[cfg(test)]
@@ -504,6 +514,10 @@ mod tests {
             [Charge { entity: "ann".into(), field: "stamina".into(), have: 2, amount: 2, refill: None }]
         );
         assert_eq!(cost_text(&cost), "1 Nerve or 2 Stamina");
+        // Two counts under one label are one price to the player.
+        let twice =
+            Cost { alternatives: vec![cost[0].alternatives[0].clone(), cost[0].alternatives[0].clone()] };
+        assert_eq!(cost_text(&[twice]), "1 Nerve");
         let Ok(Plan::Pay { charges, .. }) =
             plan(&brace(), &resources(), &params(), &counts(&[("nerve", 1), ("stamina", 2)]), true)
         else {
@@ -604,7 +618,7 @@ mod tests {
         else {
             panic!("the nerve applies and there is none")
         };
-        assert_eq!(unpaid_text(&short), "Not enough Nerve left");
+        assert_eq!(unpaid_text(&short), "No Nerve left");
     }
 
     #[test]

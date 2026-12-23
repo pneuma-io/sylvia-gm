@@ -152,7 +152,7 @@ converted. Declare or repair missing categories explicitly through the existing 
 | `spatial_scene` | Structured scene; spatial admission and later party-placement checks. |
 | `tactical_grid_source` | Map source declaration; package and Plan spatial admission. |
 | `interview_contribution` | Authored questions; owner-kind, question identity and reference checks. |
-| `portable_campaign_export` | Existing campaign archive manifest; export/recovery codec, exact closure, excluded private content and integrity checks. |
+| `portable_campaign_export` | Existing campaign archive manifest; export/recovery codec, exact closure, excluded private content and integrity checks. A campaign started before 0.5 keeps the copy of each party card it saved, with any settings of another app the card held, and exporting it includes that copy. |
 | `portable_campaign_export_v2` | Existing format-2 campaign archive manifest when saved thinking is explicitly included; requires `provider-private.jsonl` and the existing private-record codec. |
 
 `character_creation` is contextual. In a character or Plan chat, retrieve it from
@@ -323,11 +323,12 @@ as before; a package never does both.
 The engine checks and takes a tool's cost only on a run someone decided: a player's action,
 a Game Master's call, a queued step or the automatic turn end. Its preconditions pass first;
 then a cost the holder can't pay refuses the action in the player's words ("Not enough Nerve
-or Stamina left"), and one it can pay is taken before the tool's effects run, so the effects
-see the counts already paid. A tool refused after paying, by its own effects, spends nothing:
+or Stamina left", or "No Nerve left" when one is all it takes), and one it can pay is taken
+before the tool's effects run, so the effects see the counts already paid. A tool refused after paying, by its own effects, spends nothing:
 nothing it did is kept. A tool run from another tool's effects, a procedure, a trigger or a
 deferred call never pays, so a tool with `spends` that another tool or a procedure calls is
-a finding: put the cost on the tool the player or Game Master runs.
+a finding: put the cost on the tool the player or Game Master runs. A tool that states its own
+`spends` answers for the tools it calls, and `spends: []` says that running it costs nothing.
 
 ### Turn starts
 
@@ -376,7 +377,7 @@ Its optional areas are:
 | `lore` | Addressable entries, original IDs, keys, ordering, enablement and metadata. |
 | `metadata` | Creator/source notes, tags, revision, languages, dates and multilingual notes. |
 | `assets` | Named inert references; HTTP(S) with a hostname and no credentials, bounded relative `card://` identities, or `asset:sha256:` followed by exactly 64 lowercase hexadecimal digits. |
-| `foreign_configuration` | Bounded typed JSON labelled `preserved_only`. |
+| `foreign_configuration` | Bounded typed JSON labelled `preserved_only`. Stored for the player and never sent anywhere: no model or new campaign is given it. |
 | `import_source` | Optional exact source provenance, when present; external conversion is a separate workflow. |
 
 Keep supplied text, order and identifiers. Omitted, empty and disabled values have
