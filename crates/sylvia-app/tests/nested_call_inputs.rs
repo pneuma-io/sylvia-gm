@@ -1,7 +1,8 @@
 //! What a saved call keeps after an update drops one of its tool's optional inputs. A Ruleset
 //! finishes a saved call by naming a tool and each input it passes, so a leftover saved input goes
-//! nowhere; and an input a call passes that its tool doesn't declare is ignored, not refused. The
-//! rules update (`campaign_rules_update`) relies on both.
+//! nowhere; and an input a call passes that its tool doesn't declare is ignored, not refused. A
+//! field inside an object is different: a saved object is passed on whole, with a field its input
+//! doesn't take. The rules update (`campaign_rules_update`) relies on all three.
 
 use serde_json::{json, Value as Json};
 use sylvia_app::package_mechanic::materialize_package_mechanic;
@@ -12,7 +13,7 @@ use sylvia_domain::package_library::ToolDeclaration;
 const NAMESPACE: &str = "test.tidewatch";
 
 /// `finish` completes the saved throw through `call`. The saved throw still holds `keep_line`,
-/// which `throw_rope` doesn't declare.
+/// which `throw_rope` doesn't declare, and a cargo with a `seal` that `stow` doesn't take.
 fn runtime(call: &str) -> String {
     format!(
         r"
@@ -30,11 +31,23 @@ tools:
       - {{name: distance, type: integer}}
     effects:
       - set: {{field: state.thrown, value: distance}}
+  stow:
+    parameters:
+      - name: cargo
+        type: array
+        items: {{type: object, properties: {{hold: {{type: string}}}}, additionalProperties: false}}
+    effects:
+      - set: {{field: state.thrown, value: 'cargo[0]'}}
+  signal:
+    parameters:
+      - {{name: flag, type: enum, enum_values: [red, green]}}
+    effects:
+      - set: {{field: state.thrown, value: flag}}
 "
     )
 }
 
-/// How far the rope went, or `None` when the rules can't run the call.
+/// What the call left in the state, or `None` when the rules can't run the call.
 fn thrown(call: &str) -> Option<Json> {
     let declaration = ToolDeclaration {
         name: "finish".into(),
@@ -59,7 +72,9 @@ fn thrown(call: &str) -> Option<Json> {
     let mut roots = JsonMap::new();
     roots.insert(
         format!("{NAMESPACE}.state"),
-        json!({"saved_throw": {"tool": "throw_rope", "inputs": {"distance": 7, "keep_line": true}}}),
+        json!({"saved_throw": {"tool": "throw_rope", "inputs": {"distance": 7, "keep_line": true},
+                               "cargo": [{"hold": "aft", "seal": true}],
+                               "listed": "green", "unlisted": "blue"}}),
     );
     roots.insert(format!("{NAMESPACE}.entities"), json!({}));
     roots.insert(format!("{NAMESPACE}.combat"), json!({}));
@@ -104,4 +119,25 @@ fn a_saved_call_is_never_passed_on_whole() {
     let picked = "      - call: '{_saved.tool}'
         params: {distance: '{_saved.inputs.distance}'}";
     assert_eq!(thrown(picked), None);
+}
+
+/// A saved object goes on whole, and the engine doesn't look inside it: a field its input dropped
+/// reaches the tool, which may write it anywhere. So a field dropped inside an input isn't left
+/// behind, as a dropped input is, and stops the update.
+#[test]
+fn a_field_dropped_inside_an_input_still_reaches_the_tool() {
+    let stow = "      - call: stow
+        params: {cargo: '{_saved.cargo}'}";
+    assert_eq!(thrown(stow), Some(json!({"hold": "aft", "seal": true})));
+}
+
+/// What a rules update accepts when it gives any text its first list of choices: a saved text in
+/// the list finishes, and one the list leaves out is refused.
+#[test]
+fn a_saved_text_a_first_list_leaves_out_is_refused() {
+    let signal = |saved: &str| {
+        thrown(&format!("      - call: signal\n        params: {{flag: '{{_saved.{saved}}}'}}"))
+    };
+    assert_eq!(signal("listed"), Some(json!("green")));
+    assert_eq!(signal("unlisted"), None);
 }
