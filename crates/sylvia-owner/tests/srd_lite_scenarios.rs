@@ -9206,6 +9206,7 @@ fn rage_adds_its_damage_to_an_opportunity_attack() {
         vec![step(
             "I rage and dare the wolf to run.",
             vec![
+                hostile("mara", "wolf-1"),
                 rage(),
                 ends_the_turn(),
                 tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [20, 0, 0]})),
@@ -9220,7 +9221,7 @@ fn rage_adds_its_damage_to_an_opportunity_attack() {
                            "disadvantage": false}),
                 ),
             ],
-            json!([committed(6), wolf_hp(29)]),
+            json!([committed(7), wolf_hp(29)]),
         )],
         vec![d20(14), json!({"sides": 12, "value": 6})],
     );
@@ -9241,20 +9242,22 @@ fn a_042_fight_with_a_cast_open_takes_the_rules_update() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The sixth level of Exhaustion kills.
+/// A creature held under water runs out of breath, and the sixth level of Exhaustion kills it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn six_levels_of_exhaustion_kill() {
     let (character, state) = starter("fighter", "bram");
     let result = play(json!({
-        "id": "exhaustion-kills", "description": "The wolf is driven to exhaustion.", "covers": [],
+        "id": "exhaustion-kills", "description": "The wolf drowns.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"bram": state}}],
         "participants": [character], "rolls": [],
-        "steps": [step("I chase it until it drops.", vec![
+        "steps": [step("I hold the wolf under for an hour.", vec![
             wolf(),
-            tool("gain_srd_exhaustion", json!({"target": "wolf-1", "levels": 6})),
+            tool("set_srd_respiration", json!({"target_state": "wolf-1", "medium": "water"})),
+            tool("advance_srd_lasting_time", json!({"elapsed_rounds": 600})),
         ], json!([
-            committed(1),
+            committed(2),
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "exhaustion_level"], "equals": 6},
             {"subject": "state", "path": [ENTITIES, "wolf-1", "is_alive"], "equals": false}
         ]))]
     }));
