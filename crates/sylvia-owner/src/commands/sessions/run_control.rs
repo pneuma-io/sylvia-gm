@@ -613,7 +613,7 @@ fn session_run_reply(
     use sylvia_agent::provider_turn::TurnFailure;
     use sylvia_agent::session_loop::SessionFailure;
     match result {
-        Ok(result) => Ok(crate::owner_json::session_run_value(&result)?),
+        Ok(result) => Ok(session_run_value(&result)?),
         Err(SessionFailure::Turn(TurnFailure::Coded(error))) => Err(Failure::from(error)),
         Err(SessionFailure::Turn(TurnFailure::Provider(error))) => Err(Failure::Provider(error)),
         Err(SessionFailure::AgentLoop { .. }) => Err(Failure::Internal { error_type: "AgentLoopError" }),
@@ -974,6 +974,22 @@ fn redirect_requested(value: Option<&Json>) -> bool {
         Some(Json::String(id)) => !id.is_empty(),
         Some(_) => true,
     }
+}
+
+/// A session run's result: `{canonical, receipts, interruption}`.
+fn session_run_value(result: &sylvia_agent::session_loop::SessionRunResult) -> CodedResult<Json> {
+    use crate::owner_json::{canonical_event_value, interruption_value, receipt_value};
+    let mut value = JsonMap::new();
+    value.insert(
+        "canonical".into(),
+        Json::Array(result.canonical.iter().map(canonical_event_value).collect::<CodedResult<_>>()?),
+    );
+    value.insert(
+        "receipts".into(),
+        Json::Array(result.receipts.iter().map(receipt_value).collect::<CodedResult<_>>()?),
+    );
+    value.insert("interruption".into(), result.interruption.as_ref().map_or(Json::Null, interruption_value));
+    Ok(Json::Object(value))
 }
 
 #[cfg(test)]
