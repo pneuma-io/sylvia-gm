@@ -7,13 +7,13 @@
 use super::loader::{
     loader_mechanic_names, read_loader_mechanic, refuse_unread_mechanic, unwrap_loader_call,
 };
-use super::state::{chosen, ProviderTurnState, ToolCallAssembly};
+use super::state::{chosen, ProviderTurnState, ShownRefusal, ToolCallAssembly};
 use super::tool_checks::{
     load_arguments, prepare_campaign_file_revision, read_selected_arguments, record_campaign_file_rejection,
     record_fixed_tool_refusal, record_missing_tool_fields, record_unchanged_campaign_file,
     record_updated_campaign_file, reject_invalid_revision, reject_invalid_tool_json,
     reject_ruleless_mechanics, reject_unavailable_tool, restore_unchanged_narration,
-    settle_campaign_file_narration, unwrap_selected_arguments, validate_revision_speakers,
+    settle_campaign_file_narration, unwrap_selected_arguments, validate_revision_speakers, RULESET_REFUSAL,
 };
 use super::{TurnEvents, TurnResult};
 use crate::argument_contracts::ARGUMENTS_TOOL_NAME;
@@ -69,7 +69,7 @@ fn batch_instruction(key: &str) -> &'static str {
 /// names no field to correct, such as a target out of range. `code` and `validation` are the
 /// call result's.
 fn refused_by_the_rules(code: Option<&Json>, validation: Option<&Json>) -> bool {
-    code.and_then(Json::as_str) == Some("ruleset_precondition_failed")
+    code.and_then(Json::as_str) == Some(RULESET_REFUSAL)
         && validation
             .and_then(|validation| validation.get("field_paths"))
             .and_then(Json::as_array)
@@ -381,9 +381,13 @@ async fn run_campaign_file_tool(
     // Words written beside the call are the GM's own notes, never the response: the
     // response is the call's blocks, or narration held from a reply without calls.
     prepare_campaign_file_revision(adapter, state).await?;
-    if state.locals.closing_words_shown && state.locals.revised_narration_supplied {
+    let shown_refusal = state.locals.shown_refusal;
+    if state.locals.closing_words_shown
+        && state.locals.revised_narration_supplied
+        && shown_refusal != ShownRefusal::Untold
+    {
         // The closing scene is already the player's story: the disposition records it and can't
-        // replace it.
+        // replace it. Only a change in it that the rules refused leaves something to add.
         return refuse(
             state,
             "campaign_file_scene_already_shown",
@@ -420,8 +424,23 @@ async fn run_campaign_file_tool(
     }
     let establishes = state.locals.parameters_establish_changes;
     let attempted = state.locals.campaign_file_mutation_attempted;
-    if !establishes && attempted {
-        return refuse(state, "campaign_file_unchanged_after_rejected_update", Vec::new());
+    // What the rules refused didn't happen, so the turn may end with nothing changed once the player
+    // is told so: in a new scene, since the held one says it did, or in a passage after a shown one.
+    let refused_by_rules = state.locals.campaign_file_change_refused_by_rules;
+    let told = state.locals.revised_narration_supplied || shown_refusal == ShownRefusal::Told;
+    if !establishes && attempted && !(refused_by_rules && told) {
+        let mut result = object(vec![
+            ("status", json!("rejected")),
+            ("code", json!("campaign_file_unchanged_after_rejected_update")),
+            ("state_changed", json!(false)),
+        ]);
+        let key = match shown_refusal {
+            _ if !refused_by_rules => "campaign_file_unchanged_after_rejected_update",
+            ShownRefusal::None => "campaign_file_unchanged_needs_new_scene",
+            _ => "campaign_file_unchanged_needs_passage",
+        };
+        result.insert("instruction".into(), json!(batch_instruction(key)));
+        return leave(state, result, true);
     }
     state.locals.mutation_attempted_before_call = attempted;
     if establishes {
@@ -1119,7 +1138,7 @@ pub async fn reconcile_tool_batch(
         // In a response shown in beats, the lines the Ruleset chose for the player are shown with
         // this result; the model is told they were shown in place of receiving them as guidance.
         let outcome_lines = if committed && state.locals.presented.is_some() {
-            super::beats::take_player_facing_lines(&mut model_result)
+            sylvia_app::package_mechanic::take_player_facing_lines(&mut model_result)
         } else {
             Vec::new()
         };

@@ -3,9 +3,10 @@
 
 use super::common::{config_json, once_pair, pending_once_model};
 use super::run_control::SessionId;
-use crate::commands::params::{params, store_error, Param};
+use crate::commands::params::{params, store_error};
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::{CodedResult, Json, JsonMap};
+use sylvia_commands::session_reads::{history_page, shown_messages, SessionHistoryPage};
 use sylvia_provider::config::Data;
 
 /// One explicitly selected stopped writer session made active again.
@@ -14,7 +15,7 @@ pub(crate) async fn handle_resume_agent_session(ctx: &DispatchContext, p: Sessio
     let _operation = crate::commands::operation(ctx)?;
     let record =
         ctx.store.call(move |store| store.resume_agent_session(&session_id)).await.map_err(store_error)?;
-    Ok(crate::commands::builder::session_record_value(&record))
+    Ok(crate::owner_json::session_record_value(&record))
 }
 
 params! { pub(crate) struct DisplayChanges { campaign_id: String, session_id: String } }
@@ -43,59 +44,10 @@ pub(crate) async fn handle_display_changes(ctx: &DispatchContext, p: DisplayChan
     }))
 }
 
-/// A history page's `before_sequence` or `limit`, as the store reads it: an integer (not a
-/// bool) passes as itself; anything else is given a value the store refuses. An integer beyond
-/// 64 bits keeps its sign: a positive cursor past every sequence reads from the end, a limit past
-/// 200 is refused.
-fn page_integer(value: &Json, refused: i64) -> i64 {
-    match value {
-        Json::Number(number) if number.is_i64() => number.as_i64().unwrap_or(refused),
-        Json::Number(number) if number.is_u64() => i64::MAX,
-        _ => refused,
-    }
-}
-
-/// A history page's `before_sequence`: none when absent or null.
-pub(crate) struct PageCursor(Option<i64>);
-
-impl Param for PageCursor {
-    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
-        Ok(Self(value.filter(|value| !value.is_null()).map(|value| page_integer(value, 0))))
-    }
-}
-
-/// A history page's `limit`: 50 when absent.
-pub(crate) struct PageLimit(i64);
-
-impl Param for PageLimit {
-    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
-        Ok(Self(value.map_or(50, |value| page_integer(value, 0))))
-    }
-}
-
-params! {
-    pub(crate) struct SessionHistoryPage { session_id: String, before_sequence: PageCursor, limit: PageLimit }
-}
-
 /// Which session read: the whole context, or a page of its history.
 pub(crate) enum SessionRead {
     Context(SessionId),
     HistoryPage(SessionHistoryPage),
-}
-
-/// The history's saved TALK lines without their speakers' identities. The history keeps a line as
-/// it was saved; the page takes a speaker's identity only from the player projection, which labels
-/// each line as its speaker is shown now and never carries a hidden speaker's identity.
-fn without_saved_speaker_identities(messages: &mut Json) {
-    let Json::Array(messages) = messages else { return };
-    for message in messages.iter_mut() {
-        if message["kind"] != "canonical_reference" || message["content"]["event_type"] != "talk" {
-            continue;
-        }
-        if let Some(payload) = message.pointer_mut("/content/safe_payload") {
-            sylvia_domain::authority::without_speaker_identities(payload);
-        }
-    }
 }
 
 /// The chat's display history (a page of it for a history page, read after the activity basis
@@ -111,55 +63,17 @@ pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionR
     let activity = session_loop.builder_activity(&session_id, None).await?;
     let mut page_fields = JsonMap::new();
     let (display_session, display_messages) = if let Some((before, limit)) = page {
-        let id = session_id.clone();
-        let _operation = crate::commands::operation(ctx)?;
-        let page = ctx
-            .store
-            .call(move |store| store.session_history_page(&id, before, limit))
-            .await
-            .map_err(store_error)?;
-        let number = |value: Option<i64>| value.map_or(Json::Null, Json::from);
-        let records = |records: &[JsonMap]| -> CodedResult<Json> {
-            Ok(Json::Array(
-                records
-                    .iter()
-                    .map(|record| json_value(&Json::Object(record.clone())))
-                    .collect::<CodedResult<_>>()?,
-            ))
-        };
-        page_fields.insert("next_before_sequence".into(), number(page.next_before_sequence));
-        page_fields.insert("latest_sequence".into(), number(page.latest_sequence));
-        page_fields.insert("latest_user_sequence".into(), number(page.latest_user_sequence));
-        page_fields.insert("launch_messages".into(), session_messages_value(&page.launch_messages)?);
-        page_fields.insert("latest_canonical_sequence".into(), number(page.latest_canonical_sequence));
-        page_fields.insert("act_markers".into(), records(&page.act_markers)?);
-        page_fields.insert(
-            "campaign_ending".into(),
-            match &page.campaign_ending {
-                Some(ending) => json_value(&Json::Object(ending.clone()))?,
-                None => Json::Null,
-            },
-        );
-        page_fields.insert("campaign_endings".into(), records(&page.campaign_endings)?);
+        let page = history_page(&ctx.host, &ctx.reads, &session_id, before, limit).await?;
+        let mut fields = page.fields;
         let questions: Vec<_> = page
             .builder_question_messages
-            .iter()
+            .into_iter()
             .filter(|message| {
                 sylvia_agent::builder::question_answers::builder_question_details(message.content()).is_some()
             })
-            .cloned()
             .collect();
-        page_fields.insert("builder_question_messages".into(), session_messages_value(&questions)?);
-        // Each player character's earned level, for the story's level-up card.
-        let offers = match page.session.campaign_id() {
-            Some(campaign_id) => ctx
-                .reads
-                .level_up_offers(campaign_id)
-                .await
-                .map_err(sylvia_app::authority::actions::ActionError::into_coded)?,
-            None => Vec::new(),
-        };
-        page_fields.insert("level_up_offers".into(), records(&offers)?);
+        fields.insert("builder_question_messages".into(), session_messages_value(&questions)?);
+        page_fields = fields;
         (page.session, page.messages)
     } else {
         let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
@@ -181,10 +95,8 @@ pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionR
         .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
     let fields = display_session.fields().clone();
     let mut reply = JsonMap::new();
-    reply.insert("session".into(), crate::commands::builder::session_record_value(&display_session));
-    let mut messages = session_messages_value(&display_messages)?;
-    without_saved_speaker_identities(&mut messages);
-    reply.insert("messages".into(), messages);
+    reply.insert("session".into(), crate::owner_json::session_record_value(&display_session));
+    reply.insert("messages".into(), shown_messages(&display_messages)?);
     reply.insert(
         "thinking".into(),
         Json::Array(
@@ -268,34 +180,4 @@ pub(crate) async fn handle_narration_attempt_status(
     let mut reply = JsonMap::new();
     reply.insert("status".into(), status.into());
     Ok(Json::Object(reply))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::without_saved_speaker_identities;
-    use serde_json::json;
-
-    /// The history gives the page no speaker's identity: only the player projection does, labelled
-    /// as each speaker is shown now.
-    #[test]
-    fn the_history_gives_no_speaker_identity() {
-        let line = |speaker_id: &str, label: &str| json!({"kind": "npc_dialogue", "speaker_id": speaker_id, "speaker_label": label, "text": "Psst."});
-        let mut messages = json!([
-            {"kind": "canonical_reference", "canonical_sequence": 4, "content": {
-                "event_type": "talk", "visibility": "player_safe",
-                "safe_payload": {"text": "Unknown speaker: Psst.\n\nMara: Psst.", "response_blocks": [
-                    line("smuggler", "Unknown speaker"), line("mara", "Mara")]}}},
-            {"kind": "user", "canonical_sequence": null, "content": {"text": "speaker_id stays in what I wrote"}},
-        ]);
-        let before = messages.clone();
-        without_saved_speaker_identities(&mut messages);
-        let blocks = &messages[0]["content"]["safe_payload"]["response_blocks"];
-        assert_eq!(
-            blocks[0],
-            json!({"kind": "npc_dialogue", "speaker_label": "Unknown speaker", "text": "Psst."})
-        );
-        assert_eq!(blocks[1], json!({"kind": "npc_dialogue", "speaker_label": "Mara", "text": "Psst."}));
-        assert!(!messages.to_string().contains("smuggler"));
-        assert_eq!(messages[1], before[1], "other messages are left as they are");
-    }
 }

@@ -17,7 +17,7 @@
 //!   Harmony's `commentary` and `final` channels, Claude Code's `SendUserMessage`), never by
 //!   reading the words.
 //! - **Lines the Ruleset chose.** A carried-out call whose result has narrative directives of
-//!   style [`PLAYER_FACING_STYLE`] shows their text after the beat's words and before its results:
+//!   style [`PLAYER_FACING_STYLE`](sylvia_app::package_mechanic::PLAYER_FACING_STYLE) shows their text after the beat's words and before its results:
 //!   the Ruleset picked the line that matches what happened (a hit, a miss), so it is shown even
 //!   when another call of the reply was refused. Every other directive stays guidance for the GM,
 //!   and a result without such a directive changes nothing.
@@ -32,7 +32,7 @@
 //! whole, after `ruleless_play`'s check of the complete response.
 
 use super::round::current_combat_state;
-use super::state::{PresentedPoint, ProviderTurnState};
+use super::state::{PresentedPoint, ProviderTurnState, ShownRefusal};
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::provider_session::campaign_file::domain_error;
@@ -46,31 +46,6 @@ use sylvia_domain::authority::{
     response_blocks_text, CampaignSnapshot, CampaignState, CanonicalEvent, CanonicalEventType,
 };
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
-
-/// The narrative directive style a Ruleset gives a line written for the player, to be shown as
-/// written: `narrate: {text: ..., style: player_facing}`.
-pub const PLAYER_FACING_STYLE: &str = "player_facing";
-
-/// Take a committed result's lines for the player out of its `narrative_directives`, in order,
-/// leaving its other directives. A result without them is left as it was.
-pub fn take_player_facing_lines(result: &mut Json) -> Vec<String> {
-    let Some(Json::Array(directives)) = result.get_mut("narrative_directives") else { return Vec::new() };
-    let player_facing =
-        |directive: &Json| directive.get("style").and_then(Json::as_str) == Some(PLAYER_FACING_STYLE);
-    if !directives.iter().any(player_facing) {
-        return Vec::new();
-    }
-    let (lines, kept): (Vec<Json>, Vec<Json>) =
-        std::mem::take(directives).into_iter().partition(player_facing);
-    *directives = kept;
-    lines
-        .iter()
-        .filter_map(|directive| directive.get("text").and_then(Json::as_str))
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
-        .map(str::to_owned)
-        .collect()
-}
 
 /// The lines the Ruleset chose for the player that are still to be shown, as paragraphs of one
 /// text: shown in the same words as the beat they follow, since words shown one after another
@@ -242,6 +217,9 @@ pub async fn after_carried_out_batch(
         // other calls describe those calls.
         state.locals.closing_words_shown =
             !state.locals.round_has_non_narrative_call && super::decisions::round_closes_the_response(state);
+        if state.locals.closing_words_shown && state.locals.shown_refusal == ShownRefusal::Untold {
+            state.locals.shown_refusal = ShownRefusal::Told;
+        }
         return present(adapter, state, events, true).await;
     }
     if state.locals.round_has_non_narrative_call {

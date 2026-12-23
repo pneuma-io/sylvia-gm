@@ -670,7 +670,8 @@ fn guided_start_selection_input(payload: &JsonMap) -> Json {
             .collect();
         selection.insert("selected_party".into(), Json::Array(party));
     }
-    Json::Object(selection)
+    // A start interrupted in 0.4.2 saved the cards' kept settings too.
+    sylvia_app::character_profiles::without_kept_settings(&Json::Object(selection))
 }
 
 /// Create `campaign-plan.md` once, never

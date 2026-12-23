@@ -33,8 +33,8 @@ use sylvia_domain::package_library::{
 };
 use sylvia_domain::package_library::{
     parse_campaign_setting_knowledge_bytes, parse_content_declarations_bytes, parse_gameplay_support_bytes,
-    CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH, CONTENT_DECLARATION_BYTE_LIMIT,
-    GAMEPLAY_SUPPORT_PATH,
+    ContentSourceAuthority, CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
+    CONTENT_DECLARATION_BYTE_LIMIT, GAMEPLAY_SUPPORT_PATH,
 };
 use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::SessionMessageKind;
@@ -604,7 +604,7 @@ fn compare_structured(
                     fn subset<T: PartialEq>(a: &[T], b: &[T]) -> bool {
                         a.iter().all(|item| b.contains(item))
                     }
-                    if !subset(&prior.source_authorities, &incoming.source_authorities)
+                    if !keeps_source_documents(&prior.source_authorities, &incoming.source_authorities)
                         || !subset(&prior.source_boundary_refs, &incoming.source_boundary_refs)
                     {
                         report.report(
@@ -661,10 +661,10 @@ type ToolBehaviors = Option<[ModelToolBehavior; 2]>;
 /// declaration's: `Some(None)` when they are the same, `None` when the change is not reviewed. A
 /// tool the model may call, before and after, may only lose some (`relaxed_state_predicates`):
 /// it is offered in more states, and each call is still checked by the tool's own preconditions.
-/// A required engine transition, before and after, with no required inputs may only gain some
-/// (`engine_transition_predicates`): the engine runs it in fewer states and the model never
-/// supplies its inputs. Any other change, or a tool whose runtimes do not both say how it runs,
-/// is not reviewed.
+/// A required engine transition, before and after, with no required inputs may change them
+/// (`engine_transition_predicates`): the engine runs it in other states, the model never supplies
+/// its inputs, and each run is still checked by the tool's own preconditions. Any other change, or
+/// a tool whose runtimes do not both say how it runs, is not reviewed.
 fn state_predicate_change(
     prior: &ToolDeclaration,
     incoming: &ToolDeclaration,
@@ -684,8 +684,7 @@ fn state_predicate_change(
             (within(new, old) && !within(old, new)).then_some(Some("relaxed_state_predicates"))
         }
         [before, after] if before == transition && after == transition => {
-            (no_required(prior) && no_required(incoming) && within(old, new) && !within(new, old))
-                .then_some(Some("engine_transition_predicates"))
+            (no_required(prior) && no_required(incoming)).then_some(Some("engine_transition_predicates"))
         }
         _ => None,
     }
@@ -812,11 +811,6 @@ fn tool_input_change(
                 child.shift_remove("x-sylvia-gm-model-hidden").filter(|value| !value.is_null())
             {
                 if !flag.is_boolean() {
-                    return None;
-                }
-            }
-            if let Some(description) = child.shift_remove("description") {
-                if !description.is_string() {
                     return None;
                 }
             }
@@ -979,10 +973,27 @@ fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'s
     Some(())
 }
 
-/// Takes out of an input what the review accepts, at every depth: its first type, its choices, and
+/// Whether every source document stays: its id, its document, its media type and its licence. Its
+/// version and hash say which text of the document a version was made from, and a Ruleset compiled
+/// from `ruleset-source.yaml` names that file here and a Setting names its own files, so both change
+/// with every revision. No campaign saves them.
+fn keeps_source_documents(before: &[ContentSourceAuthority], after: &[ContentSourceAuthority]) -> bool {
+    fn document(source: &ContentSourceAuthority) -> [&str; 4] {
+        [&source.identity, &source.document_id, &source.media_type, &source.license_id]
+    }
+    before.iter().all(|source| after.iter().any(|other| document(other) == document(source)))
+}
+
+/// Takes out of an input what the review accepts, at every depth: its description, which tells the
+/// model what to pass and never decides whether a call is valid, its first type, its choices, and
 /// `ease_inputs` for every object inside it. It goes through an object's `properties` and an
 /// array's `items`, and nowhere else. Whatever it leaves is compared whole.
 fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
+    for schema in [&mut *before, &mut *after] {
+        if schema.get("description").is_some_and(Json::is_string) {
+            schema.shift_remove("description");
+        }
+    }
     ease_first_type(before, after, classes);
     ease_choices(before, after, classes)?;
     if [&*before, &*after].iter().all(|schema| schema.get("properties").and_then(Json::as_object).is_some()) {
@@ -1759,7 +1770,7 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
         notice.push_str("Some actions can be taken by any creature, not only a character. ");
     }
     if flag("engine_transition_predicates") {
-        notice.push_str("Some automatic steps happen in fewer situations. ");
+        notice.push_str("Some automatic steps happen in different situations. ");
     }
     if flag("dropped_host_input") {
         notice.push_str("Some actions stop taking a value Sylvia worked out for them. ");
@@ -1878,9 +1889,9 @@ pub async fn adopt_campaign_rules_update(
 #[cfg(test)]
 mod tests {
     use super::{
-        actions_kept, added_fields_notice, added_state_fields, casts_become_template,
+        actions_kept, added_fields_notice, added_state_fields, casts_become_template, keeps_source_documents,
         panel_source_adds_fields, plain_list, runtime_removals, state_field_label,
-        surface_presentation_equal, tool_input_change, Conflicts, ModelToolBehavior,
+        surface_presentation_equal, tool_input_change, Conflicts, ContentSourceAuthority, ModelToolBehavior,
         ParticipantArtifactDeclaration, StatePredicate, SurfaceDeclaration, ToolBehaviors, ToolDeclaration,
     };
     use serde_json::json;
@@ -2068,6 +2079,34 @@ mod tests {
         }
     }
 
+    /// A description may change, come or go, in an input and inside one, and one on a bare object
+    /// doesn't keep it from getting its shape. A Sylvia annotation inside an input may not change.
+    #[test]
+    fn a_description_may_change_at_any_depth() {
+        let shapes = |hold: serde_json::Value| {
+            let [object, list] = inside(json!({"hold": hold}), None);
+            [schema(json!({"hold": hold}), &["hold"]), object, list]
+        };
+        let plain = shapes(json!({"type": "string"}));
+        let short = shapes(json!({"type": "string", "description": "Where it goes."}));
+        let long = shapes(json!({"type": "string", "description": "Where the cargo goes: fore or aft."}));
+        let bare = shapes(json!({"type": "object", "description": "The hold."}));
+        let typed = shapes(json!({"type": "object", "description": "The hold and its deck.",
+                                  "properties": {"deck": {"type": "string"}}}));
+        for at in 0..3 {
+            for (before, after) in [(&short, &long), (&plain, &short), (&short, &plain)] {
+                let change = tool_input_change(&before[at], &after[at], None);
+                assert_eq!(change.unwrap(), ["changed_model_guidance"], "{at}");
+            }
+            let shape = tool_input_change(&bare[at], &typed[at], None);
+            assert_eq!(shape.unwrap(), ["typed_object_inputs"], "{at}");
+        }
+        let marked = shapes(json!({"type": "string", "x-sylvia-gm-role": "actor"}));
+        for at in 1..3 {
+            assert!(tool_input_change(&plain[at], &marked[at], None).is_none(), "{at}");
+        }
+    }
+
     /// Anything else inside an input stops the update, in an object and in the items of a list.
     #[test]
     fn other_changes_inside_an_input_are_not() {
@@ -2139,6 +2178,26 @@ mod tests {
             (cargo(one.clone(), json!({})), cargo(one, json!({"additionalProperties": false})));
         assert!(tool_input_change(&open, &closed, None).is_none());
         assert!(tool_input_change(&closed, &open, None).is_none());
+    }
+
+    /// A source document may have a new text; it may not become another document, change its licence
+    /// or go.
+    #[test]
+    fn a_source_document_may_be_revised_but_not_replaced() {
+        let source = |document: &str, version: &str, license: &str| ContentSourceAuthority {
+            identity: "bell.source".into(),
+            document_id: document.into(),
+            version: version.into(),
+            media_type: "application-yaml".into(),
+            content_sha256: format!("hash of {version}"),
+            license_id: license.into(),
+        };
+        let first = [source("bell", "1.0.0", "NOASSERTION")];
+        assert!(keeps_source_documents(&first, &[source("bell", "1.0.1", "NOASSERTION")]));
+        assert!(keeps_source_documents(&[], &first));
+        assert!(!keeps_source_documents(&first, &[source("whistle", "1.0.1", "NOASSERTION")]));
+        assert!(!keeps_source_documents(&first, &[source("bell", "1.0.1", "CC-BY-4.0")]));
+        assert!(!keeps_source_documents(&first, &[]));
     }
 
     /// An optional input may be dropped: the update waits for the turn to finish, so no call that
@@ -2218,16 +2277,19 @@ mod tests {
         assert!(tool_input_change(&before, &after, TRANSITION).is_none());
     }
 
-    /// A required engine transition, before and after, with no required inputs may gain whole state
-    /// predicates. The same predicates added to a tool the model may call, to a transition with a
+    /// A required engine transition, before and after, with no required inputs may gain or replace
+    /// whole state predicates. The same predicates added to a tool the model may call, to a transition with a
     /// required input or to a tool that becomes a transition are not reviewed.
     #[test]
-    fn a_required_engine_transition_may_gain_state_predicates() {
+    fn a_required_engine_transition_may_change_state_predicates() {
         let tool = schema(json!({"witness_state_ids": {"type": "array", "items": {"type": "string"}}}), &[]);
         let phase = predicate("combat.phase", json!("turn_active"));
         let still = predicate("combat.movement_remaining", json!(0));
         let (before, after) = (guarded(&tool, &[&phase]), guarded(&tool, &[&phase, &still]));
         assert_eq!(tool_input_change(&before, &after, TRANSITION).unwrap(), ["engine_transition_predicates"]);
+        let own = guarded(&tool, &[&phase, &predicate("combat.active_actor.movement_remaining", json!(0))]);
+        assert_eq!(tool_input_change(&after, &own, TRANSITION).unwrap(), ["engine_transition_predicates"]);
+        assert!(tool_input_change(&after, &own, MODEL).is_none());
         assert!(tool_input_change(&before, &after, MODEL).is_none());
         assert!(tool_input_change(&before, &after, BECOMES_TRANSITION).is_none());
         assert!(tool_input_change(&before, &after, None).is_none());

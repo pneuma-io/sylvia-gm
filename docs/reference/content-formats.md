@@ -93,7 +93,9 @@ untruncated paths of 2 to 1,024 finite three-dimensional points within map bound
 The player-spatial bridge computes this drawing; full-scene preflight context is never exported.
 Only map identity/revision, points, cost and found/truncated flags reach the renderer. Snapshot
 hashes, evidence, query inputs, metadata and hidden geometry remain private. This declaration
-is separate from query-based `map_preview` and cannot be combined with it.
+is separate from query-based `map_preview` and cannot be combined with it. An action that
+declares a preflight and none of `preview`, `map_preview` and `preflight_path` has nothing of its
+own to draw, so a panel action's `spatial_preview` line stays.
 Nested state and participant scene reads use the same visible membership as spatial
 queries, including deterministic preflights. Mechanical metadata on visible rows stays
 inside Ruleset evaluation so actor references and visible terrain costs remain usable;
@@ -150,7 +152,7 @@ converted. Declare or repair missing categories explicitly through the existing 
 | `spatial_scene` | Structured scene; spatial admission and later party-placement checks. |
 | `tactical_grid_source` | Map source declaration; package and Plan spatial admission. |
 | `interview_contribution` | Authored questions; owner-kind, question identity and reference checks. |
-| `portable_campaign_export` | Existing campaign archive manifest; export/recovery codec, exact closure, excluded private content and integrity checks. |
+| `portable_campaign_export` | Existing campaign archive manifest; export/recovery codec, exact closure, excluded private content and integrity checks. A campaign started before 0.5 keeps the copy of each party card it saved, with any settings of another app the card held, and exporting it includes that copy. |
 | `portable_campaign_export_v2` | Existing format-2 campaign archive manifest when saved thinking is explicitly included; requires `provider-private.jsonl` and the existing private-record codec. |
 
 `character_creation` is contextual. In a character or Plan chat, retrieve it from
@@ -201,7 +203,15 @@ object inside it and the items of a list: is every call that was valid before st
 | Typed for the first time: any text gets a list, or a bare `type: object` gets its shape | Accepted | Accepted |
 | Type changed, or a limit raised or lowered | Stops | Stops |
 | `oneOf`, `anyOf`, `allOf` or `additionalProperties` changed | Stops | Stops |
-| Description or a Sylvia annotation changed | Accepted | Stops |
+| Description changed | Accepted | Accepted |
+| A Sylvia annotation (`x-sylvia-gm-...`) changed | Accepted | Stops |
+
+How an action works is not compared: its effects, costs, `pre_conditions` and narrative may change, and
+so may the values in `definitions`. Actions, definitions and panels may be added. What a saved
+campaign can name stays: public actions, definitions and their fields, procedures, resources and
+panels. A source document the package cites may be added, and may have a new version and hash, as a
+Ruleset's own `ruleset-source.yaml` and a Setting's own files have in every revision; one that goes,
+or whose id, document id, media type or licence changes, stops the update.
 
 Two rows are exceptions to the question. A dropped optional input is ignored if a saved call still
 passes it; a dropped field isn't, because a saved object is passed on whole. A value typed for the first time can be refused later, if a campaign saved one that the
@@ -258,6 +268,28 @@ The ruleset check reports a missing or malformed `granted_when`, a required inpu
 params, binding or choice fills, a malformed choice, a missing `reason`, and a character
 input of the wrong kind, each with its file, line and what to change. A package without
 these declarations still installs and plays as before, with the findings listed.
+
+## What a carried item is called
+
+A panel with `renderer: inventory` names the items a character carries from the `item_names`
+field of its data: each item's id and the name a player reads. An item without a name there is
+shown by its id, written as words. The panel shows how many are carried after the name, when
+that is more than one ("Javelin × 8").
+
+A name may say where the number goes with `{count}`. Then the panel puts the number there, also
+when it is one, shows none after the name, and marks the item as an amount: coins and other
+things a player reads as a sum. An item the character's record gives no number for counts as one.
+
+```json
+{"kind": "object", "fields": {
+  "characters": {"kind": "participants", "kinds": ["sailor"]},
+  "item_names": {"kind": "literal", "value": {
+    "rope": "Hemp Rope", "bead": "{count} glass beads"}}}}
+```
+
+`{count}` is the only placeholder a name has, and it is written once. The ruleset check reports
+a name with any other, or with `{count}` twice, with its line: the panel would show it to the
+player as written.
 
 ## What a tool costs: resources and spends
 
@@ -321,11 +353,12 @@ as before; a package never does both.
 The engine checks and takes a tool's cost only on a run someone decided: a player's action,
 a Game Master's call, a queued step or the automatic turn end. Its preconditions pass first;
 then a cost the holder can't pay refuses the action in the player's words ("Not enough Nerve
-or Stamina left"), and one it can pay is taken before the tool's effects run, so the effects
-see the counts already paid. A tool refused after paying, by its own effects, spends nothing:
+or Stamina left", or "No Nerve left" when one is all it takes), and one it can pay is taken
+before the tool's effects run, so the effects see the counts already paid. A tool refused after paying, by its own effects, spends nothing:
 nothing it did is kept. A tool run from another tool's effects, a procedure, a trigger or a
 deferred call never pays, so a tool with `spends` that another tool or a procedure calls is
-a finding: put the cost on the tool the player or Game Master runs.
+a finding: put the cost on the tool the player or Game Master runs. A tool that states its own
+`spends` answers for the tools it calls, and `spends: []` says that running it costs nothing.
 
 ### Turn starts
 
@@ -374,7 +407,7 @@ Its optional areas are:
 | `lore` | Addressable entries, original IDs, keys, ordering, enablement and metadata. |
 | `metadata` | Creator/source notes, tags, revision, languages, dates and multilingual notes. |
 | `assets` | Named inert references; HTTP(S) with a hostname and no credentials, bounded relative `card://` identities, or `asset:sha256:` followed by exactly 64 lowercase hexadecimal digits. |
-| `foreign_configuration` | Bounded typed JSON labelled `preserved_only`. |
+| `foreign_configuration` | Bounded typed JSON labelled `preserved_only`. Stored for the player and never sent anywhere: no model or new campaign is given it. |
 | `import_source` | Optional exact source provenance, when present; external conversion is a separate workflow. |
 
 Keep supplied text, order and identifiers. Omitted, empty and disabled values have
@@ -538,6 +571,17 @@ they have hands:
 
 ```yaml
 refill: {from: stamina, spend: 1, gives: "if(actor_state.winded == true, 1, actor_state.hands)"}
+```
+
+An expression may read one record of a list: `lookup(list, key, value, field, default)` gives
+`field` of the first record whose `key` equals `value`. It gives `default` when the list is null,
+when no record matches and when the matching record has no such field; a field that holds null is
+given as null. `key` and `field` are text, and all five arguments are given. Anything but a list
+of at most 1024 items is refused. For example, a control for sailors who have trained as a pilot
+to the second rank, where a sailor's training is a list of `{id, rank}`:
+
+```yaml
+granted_when: lookup(actor_state.training, 'id', 'pilot', 'rank', 0) >= 2
 ```
 
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,

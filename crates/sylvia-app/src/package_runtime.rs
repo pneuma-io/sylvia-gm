@@ -1079,6 +1079,25 @@ pub fn warm_execution_parse(
     });
 }
 
+/// The resolved Ruleset data of a runtime's execution parse, to be written out at build time and
+/// given back to [`keep_prepared_rules`] where reading the YAML again would keep a player waiting.
+pub fn prepared_rules(package_id: &str, runtime_bytes: &[u8]) -> Outcome<Vec<(Data, Data)>> {
+    Ok(parse_runtime(package_id, runtime_bytes)?.ruleset.clone())
+}
+
+/// Keep `ruleset`, which [`prepared_rules`] gave for exactly these bytes, as their execution
+/// parse. The caller answers for the pairing; any other bytes are still read and checked in full.
+pub fn keep_prepared_rules(
+    package_id: &str,
+    runtime_bytes: &std::sync::Arc<Vec<u8>>,
+    ruleset: Vec<(Data, Data)>,
+) -> Outcome<()> {
+    cached_parse_with(package_id, runtime_bytes, false, None, || {
+        sylvia_engine::ruleset::runtime_tables::tables_of_resolved(ruleset).map_err(Into::into)
+    })?;
+    Ok(())
+}
+
 /// One kept parse and its key: the package id, the exact bytes (kept alive here) and whether it
 /// was the authoring parse.
 struct ParsedRuntime {

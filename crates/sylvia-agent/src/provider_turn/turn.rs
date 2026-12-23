@@ -27,9 +27,9 @@ use super::decisions::{
 use super::mistakes::{ask_player, AfterMistake, Mistake, CORRECTIONS};
 use super::narration;
 use super::round::{prepare_provider_round, prepare_round_catalog, stream_provider_round};
-use super::state::ProviderTurnState;
+use super::state::{ProviderTurnState, ShownRefusal};
 use super::tool_batch::{execute_tool_batch, prepare_tool_batch, reconcile_tool_batch};
-use super::tool_checks::retry_rejected_tool_call;
+use super::tool_checks::{retry_rejected_tool_call, REFUSED_AFTER_SHOWN, RULESET_REFUSAL};
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::provider_session::campaign_file::{
@@ -322,11 +322,15 @@ pub async fn prepare_turn_recovery(
     Ok(())
 }
 
-/// Whether same-turn evidence holds a Campaign File call that records a change.
-fn persisted_campaign_file_mutation_attempted(messages: &[Tagged]) -> bool {
-    messages.iter().any(|message| {
-        let Some(Json::Array(calls)) = message.message.get("tool_calls") else { return false };
-        calls.iter().filter_map(Json::as_object).any(|call| {
+/// The Campaign File change same-turn evidence last attempted, if any: whether the Ruleset's own
+/// conditions refused it.
+fn persisted_campaign_file_change(messages: &[Tagged]) -> Option<bool> {
+    let call_id = messages
+        .iter()
+        .filter_map(|message| message.message.get("tool_calls").and_then(Json::as_array))
+        .flatten()
+        .filter_map(Json::as_object)
+        .filter(|call| {
             let Some(Json::Object(function)) = call.get("function") else { return false };
             if !function.get("name").and_then(Json::as_str).is_some_and(is_campaign_file_tool) {
                 return false;
@@ -334,6 +338,27 @@ fn persisted_campaign_file_mutation_attempted(messages: &[Tagged]) -> bool {
             let raw = function.get("arguments").map_or_else(|| "{}".to_owned(), python_text);
             matches!(sylvia_base::json::loads(&raw), Ok(Json::Object(arguments)) if campaign_file_arguments_establish_changes(&arguments))
         })
+        .map(|call| call.get("id"))
+        .next_back()?;
+    let refused = call_id.is_some()
+        && messages.iter().any(|message| {
+            message.message.get("tool_call_id") == call_id
+                && message.message.get("content").and_then(Json::as_str).is_some_and(|content| {
+                    sylvia_base::json::loads(content)
+                        .is_ok_and(|result| result.get("code") == Some(&json!(RULESET_REFUSAL)))
+                })
+        });
+    Some(refused)
+}
+
+/// Whether same-turn evidence holds a change the Ruleset refused after its scene was shown.
+fn refused_after_shown_scene(messages: &[Tagged]) -> bool {
+    messages.iter().any(|message| {
+        message.message.contains_key("tool_call_id")
+            && message.message.get("content").and_then(Json::as_str).is_some_and(|content| {
+                sylvia_base::json::loads(content)
+                    .is_ok_and(|result| result.get(REFUSED_AFTER_SHOWN) == Some(&json!(true)))
+            })
     })
 }
 
@@ -457,7 +482,12 @@ pub fn restore_saved_turn_progress(
     }
     let suffix: Vec<Tagged> = messages[task_index + 1..].to_vec();
     let prefix: Vec<Tagged> = messages[..task_index].to_vec();
-    state.locals.campaign_file_mutation_attempted = persisted_campaign_file_mutation_attempted(&suffix);
+    let attempted = persisted_campaign_file_change(&suffix);
+    state.locals.campaign_file_mutation_attempted = attempted.is_some();
+    state.locals.campaign_file_change_refused_by_rules = attempted == Some(true);
+    if refused_after_shown_scene(&suffix) {
+        state.locals.shown_refusal = ShownRefusal::Untold;
+    }
     let player_actions: Vec<String> = input
         .history
         .messages
@@ -860,5 +890,52 @@ async fn provider_events(
             // recorded the file's changes.
             return Ok(());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{object, persisted_campaign_file_change, refused_after_shown_scene, Json, Tagged};
+    use serde_json::json;
+
+    fn change(call_id: &str, code: &str) -> [Tagged; 2] {
+        let arguments = json!({"state_change": "changed", "memories": [{"text": "A debt."}]}).to_string();
+        let call = json!({"id": call_id, "type": "function",
+                          "function": {"name": "update_campaign_file", "arguments": arguments}});
+        let result = json!({"status": "rejected", "code": code}).to_string();
+        [
+            Tagged::plain(object(vec![
+                ("role", json!("assistant")),
+                ("tool_calls", Json::Array(vec![call])),
+            ])),
+            Tagged::plain(object(vec![
+                ("role", json!("tool")),
+                ("tool_call_id", json!(call_id)),
+                ("content", json!(result)),
+            ])),
+        ]
+    }
+
+    /// A turn picked up again knows what its last attempted change was refused for.
+    #[test]
+    fn a_resumed_turn_reads_its_last_attempted_change() {
+        let rules = change("call-1", "ruleset_precondition_failed");
+        let shape = change("call-2", "campaign_file_update_invalid");
+        assert_eq!(persisted_campaign_file_change(&[]), None);
+        assert_eq!(persisted_campaign_file_change(&rules), Some(true));
+        let corrected: Vec<Tagged> = rules.iter().chain(&shape).cloned().collect();
+        assert_eq!(persisted_campaign_file_change(&corrected), Some(false));
+    }
+
+    /// It also knows whether the player had read the scene that told the refused change.
+    #[test]
+    fn a_resumed_turn_reads_that_the_refused_scene_was_shown() {
+        let unshown = change("call-1", "ruleset_precondition_failed");
+        assert!(!refused_after_shown_scene(&unshown));
+        let mut shown = unshown;
+        let result = json!({"status": "rejected", "code": "ruleset_precondition_failed",
+                            "closing_scene_already_shown": true});
+        shown[1].message.insert("content".into(), json!(result.to_string()));
+        assert!(refused_after_shown_scene(&shown));
     }
 }

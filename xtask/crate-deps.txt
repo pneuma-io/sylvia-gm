@@ -34,11 +34,21 @@ sylvia-owner -> sylvia-app
 sylvia-owner -> sylvia-commands
 sylvia-owner -> sylvia-agent
 sylvia-owner -> sylvia-update-signing (dev)
+sylvia-lab -> sylvia-base
+sylvia-lab -> sylvia-domain
+sylvia-lab -> sylvia-engine
+sylvia-lab -> sylvia-store
+sylvia-lab -> sylvia-app
+sylvia-lab -> sylvia-commands
+sylvia-lab -> sylvia-agent
+sylvia-lab -> sylvia-owner (dev)
+sylvia-lab -> sylvia-provider (dev)
 sylvia-compare -> sylvia-base
 sylvia-update-signing -> sylvia-base
 xtask -> sylvia-base
 xtask -> sylvia-domain
 xtask -> sylvia-store
 xtask -> sylvia-app
+xtask -> sylvia-lab
 xtask -> sylvia-owner
 xtask -> sylvia-update-signing
