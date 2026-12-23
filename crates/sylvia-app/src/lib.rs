@@ -34,6 +34,7 @@ pub mod character_profiles;
 pub mod character_rules;
 mod common;
 pub mod compatible_character_copy;
+pub mod context_markers;
 pub mod decision_scope;
 pub mod import_repair;
 pub mod import_repair_sessions;
