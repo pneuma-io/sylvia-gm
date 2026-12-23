@@ -5565,9 +5565,9 @@ fn a_refused_speaker_holds_back_only_the_words() {
 /// The closing scene the GM shows first, on its own, once its decisions are done.
 const CLOSING: &str = "The wolf sits at the hunter's heel, and the trees go quiet.";
 
-/// A `narrate` call on its own showing [`CLOSING`].
-fn closing_scene() -> J {
-    tool("narrate", json!({"blocks": [{"kind": "narration", "text": CLOSING}]}))
+/// A `narrate` call on its own showing `scene`.
+fn closing_scene(scene: &str) -> J {
+    tool("narrate", json!({"blocks": [{"kind": "narration", "text": scene}]}))
 }
 
 /// The Campaign File disposition after the closing scene: no words of its own.
@@ -5596,15 +5596,23 @@ const FIGHT_CARDS: [&str; 11] = [
 
 /// [`FIGHT_CARDS`], then the closing scene.
 fn fight_then_closing() -> J {
-    let mut shown: Vec<J> = FIGHT_CARDS.iter().map(|card| json!(card)).collect();
-    shown.push(json!(CLOSING));
-    J::Array(shown)
+    fight_then(&[CLOSING])
+}
+
+/// [`FIGHT_CARDS`], then `words`.
+fn fight_then(words: &[&str]) -> J {
+    J::from(FIGHT_CARDS.iter().chain(words).copied().collect::<Vec<_>>())
+}
+
+/// [`fight_closed_with`] the scene [`CLOSING`].
+fn closing_shown_first(id: &str, after: Vec<J>, expect: J, stopped: bool, steps: Vec<J>) -> J {
+    fight_closed_with(CLOSING, id, after, expect, stopped, steps)
 }
 
 /// A fight round: the wolf is prepared, the fight starts, the bard dodges (the player's action)
-/// and the wolf takes its turn, so the decision is back with the player; the GM shows [`CLOSING`]
+/// and the wolf takes its turn, so the decision is back with the player; the GM shows `scene`
 /// on its own, then `after` in the same response. `steps` follow it.
-fn closing_shown_first(id: &str, after: Vec<J>, expect: J, stopped: bool, steps: Vec<J>) -> J {
+fn fight_closed_with(scene: &str, id: &str, after: Vec<J>, expect: J, stopped: bool, steps: Vec<J>) -> J {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let mut replies = vec![
         wolf(),
@@ -5613,7 +5621,7 @@ fn closing_shown_first(id: &str, after: Vec<J>, expect: J, stopped: bool, steps:
         tool("end_combat_turn", json!({})),
         wolf_moves_to(30.0),
         tool("end_combat_turn", json!({})),
-        when_shown(closing_scene(), json!(FIGHT_CARDS)),
+        when_shown(closing_scene(scene), json!(FIGHT_CARDS)),
     ];
     replies.extend(after);
     let mut first = json!({"kind": "gm_turn", "message": "I dodge and wait for the wolf.", "replies": replies,
@@ -5703,6 +5711,124 @@ fn a_stop_during_the_disposition_leaves_the_closing_scene() {
                        "expect_request": {"new_omits": [UNSETTLED]}})]}),
         ],
     ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A closing scene that gives away the armor the bard is wearing, which the rules refuse.
+const GIVEN: &str = "You shrug off your leathers and throw them over the wolf, and it goes still.";
+
+/// The passage after it: the armor was never off.
+const NOT_GIVEN: &str =
+    "Or so you meant. The buckle holds, the leathers stay on you, and the wolf only blinks.";
+
+/// The Campaign File update that records [`GIVEN`]: the bard's pack without her leathers.
+fn leathers_given() -> J {
+    let (_, bard) = rift_member(0, "neri", None);
+    let mut kept = bard["inventory"].as_array().unwrap().clone();
+    kept.retain(|name| name != "leather");
+    tool(
+        "update_campaign_file",
+        json!({"state_change": "changed", "state_change_summary": "Neri gave her leathers away.",
+               "character_updates": [{"participant_id": "neri", "expected_revision": FIGHT_CARDS.len(),
+                                      "fields": {"inventory": kept}}]}),
+    )
+}
+
+/// The disposition that nothing changed, with [`NOT_GIVEN`] as its passage.
+fn nothing_given() -> J {
+    let mut call = wordless_disposition();
+    call["arguments"]["revised_player_facing_response"] = json!([{"kind": "narration", "text": NOT_GIVEN}]);
+    call
+}
+
+/// The bard still wears and carries her leathers, and her pack is as it was.
+fn still_has_her_leathers() -> [J; 3] {
+    let (_, bard) = rift_member(0, "neri", None);
+    ["inventory", "inventory_quantities", "worn_armor"]
+        .map(|field| json!({"subject": "state", "path": [ENTITIES, "neri", field], "equals": bard[field]}))
+}
+
+/// The next turn: the story shows the scene, then the passage after it, once each.
+fn the_passage_follows_the_scene() -> J {
+    json!({"kind": "gm_turn", "message": "I wait.", "expect": still_has_her_leathers(), "replies": [
+        when_shown(json!({"kind": "narration", "text": "The hunter nods to you."}),
+                   fight_then(&[GIVEN, NOT_GIVEN]))]})
+}
+
+/// The player has read a closing scene, and the rules refuse the change it tells. The scene stays
+/// as they read it, a passage after it says the change didn't happen, and the turn is saved.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_passage_after_the_shown_scene_says_a_refused_change_did_not_happen() {
+    let mut expect = still_has_her_leathers().to_vec();
+    expect.extend([
+        json!({"subject": "tool_results", "path": [7, "result", "code"], "equals": "ruleset_precondition_failed"}),
+        json!({"subject": "tool_results", "path": [8, "result", "status"], "equals": "campaign_file_unchanged"}),
+    ]);
+    let result = play(fight_closed_with(
+        GIVEN,
+        "closing-first-refused-by-rules",
+        vec![
+            when_shown(leathers_given(), fight_then(&[GIVEN])),
+            when_shown(nothing_given(), fight_then(&[GIVEN])),
+        ],
+        J::Array(expect),
+        false,
+        vec![the_passage_follows_the_scene()],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A passage the GM shows at once with `narrate` after the refusal is enough: "nothing changed"
+/// needs no more words, and the player reads the passage once.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_passage_shown_at_once_after_the_refusal_is_not_asked_for_again() {
+    let mut expect = still_has_her_leathers().to_vec();
+    expect.push(
+        json!({"subject": "tool_results", "path": [9, "result", "status"], "equals": "campaign_file_unchanged"}),
+    );
+    let result = play(fight_closed_with(
+        GIVEN,
+        "closing-first-refused-then-narrated",
+        vec![
+            when_shown(leathers_given(), fight_then(&[GIVEN])),
+            when_shown(closing_scene(NOT_GIVEN), fight_then(&[GIVEN])),
+            when_shown(wordless_disposition(), fight_then(&[GIVEN, NOT_GIVEN])),
+        ],
+        J::Array(expect),
+        false,
+        vec![the_passage_follows_the_scene()],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The same when the model service fails after the refusal and the player retries: the turn picked
+/// up again is told that they have read the scene, and ends with the passage after it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_retry_after_the_refusal_still_adds_the_passage_to_the_shown_scene() {
+    let mut told = when_shown(nothing_given(), fight_then(&[GIVEN]));
+    told["expect_request"]["new_contains"] = json!([UNSETTLED]);
+    told["expect_request"]["contains"] = json!([GIVEN, "it stays as shown"]);
+    let mut expect = still_has_her_leathers().to_vec();
+    expect.push(json!({"subject": "receipt", "path": ["retried"], "equals": true}));
+    let mut case = fight_closed_with(
+        GIVEN,
+        "closing-first-refused-then-retried",
+        vec![when_shown(leathers_given(), fight_then(&[GIVEN])), json!({"kind": "fail"})],
+        json!([
+            {"subject": "tool_results", "path": [7, "result", "code"], "equals": "ruleset_precondition_failed"},
+            {"subject": "receipt", "path": ["retry_offered"], "equals": true}
+        ]),
+        false,
+        vec![
+            json!({"kind": "gm_turn", "retry": true, "replies": [told], "expect": expect}),
+            the_passage_follows_the_scene(),
+        ],
+    );
+    case["steps"][0]["fails"] = json!(true);
+    let result = play(case);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
