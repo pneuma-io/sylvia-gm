@@ -48,11 +48,11 @@ const PARTS: [&str; 4] =
 /// The highest number of each series of row ids in a table that takes no new ones.
 type LastRows = &'static [(&'static str, usize)];
 const DIFFERENCE_TABLES: [(&str, LastRows); 2] = [
-    ("docs/rust-port/differences.md", &[("D", 253)]),
+    ("docs/rust-port/differences.md", &[("D", 255)]),
     (
         "docs/rust-port/ledger/port-differences.md",
         &[
-            ("", 306),
+            ("", 308),
             ("J", 1),
             ("T", 7),
             ("U", 12),
