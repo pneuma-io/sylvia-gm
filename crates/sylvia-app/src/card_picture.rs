@@ -79,10 +79,11 @@ pub(crate) fn clean_pictures(value: &mut Json) -> bool {
             }
             None => false,
         },
-        Json::Array(items) => items.iter_mut().fold(false, |found, item| clean_pictures(item) || found),
+        // Counted, so a first picture with a key does not end the search for a second.
+        Json::Array(items) => items.iter_mut().map(clean_pictures).filter(|found| *found).count() > 0,
         _ => value
             .as_object_mut()
-            .is_some_and(|map| map.values_mut().fold(false, |found, item| clean_pictures(item) || found)),
+            .is_some_and(|map| map.values_mut().map(clean_pictures).filter(|found| *found).count() > 0),
     }
 }
 
@@ -96,7 +97,7 @@ fn without_key(address: &str) -> Option<String> {
 /// An image file's media type, width and height, from its own header.
 fn kind_and_size(source: &[u8]) -> Option<(&'static str, u64, u64)> {
     if source.starts_with(PNG_SIGNATURE) {
-        let side = |at: usize| source.get(at..at + 4).map(|bytes| big_endian(bytes));
+        let side = |at: usize| source.get(at..at + 4).map(big_endian);
         return Some(("image/png", side(16)?, side(20)?));
     }
     if source.starts_with(b"\xff\xd8\xff") {

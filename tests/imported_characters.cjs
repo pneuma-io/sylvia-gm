@@ -239,7 +239,11 @@ test('characters and a persona from other apps are brought in and played with th
       state_change_summary: 'Tamsin greets Wren.',
       revised_player_facing_response: [
         { kind: 'narration', text: 'The ferry noses against the landing. Tamsin loops the rope without looking up.' },
-        { kind: 'npc_utterance', speaker_id: 'companion-tamsin-rook', spoken_words: 'You are the last one tonight, Wren.' },
+        {
+          kind: 'npc_utterance',
+          speaker_id: 'companion-tamsin-rook',
+          spoken_words: 'You are the last one tonight, Wren.',
+        },
       ],
     };
     await input.fill(`I step aboard. [call:update_campaign_file ${JSON.stringify(line)}]`);

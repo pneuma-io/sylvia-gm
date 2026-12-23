@@ -203,19 +203,26 @@ fn a_key_hidden_in_a_picture_is_not_kept() {
     let mut old_card = tavern_card();
     old_card["data"]["extensions"] = json!({"helper": {"api_key": key}});
     for (name, hidden) in [("card", embedded(&old_card)), ("text", format!("note\0{key}"))] {
-        let source = marinara_character(Some(address("png", &png(400, &[&hidden])))).to_string();
-        let staged = folders.stage(&format!("{name}.json"), source.as_bytes());
+        let picture = address("png", &png(400, &[&hidden]));
+        let mut file = marinara_character(Some(picture.clone()));
+        // Two more after it, in a list and beside it: finding one does not end the search.
+        file["data"]["gallery"] = json!([picture, picture]);
+        file["data"]["zoomed"] = picture.into();
+        let staged = folders.stage(&format!("{name}.json"), file.to_string().as_bytes());
         assert!(staged["conversion_preview"]["warnings"].to_string().contains("key or password"), "{name}");
         let digest = staged["source_sha256"].as_str().unwrap();
         confirm_card_preview(&folders.storage(), digest, None).unwrap();
         let kept: Json =
             serde_json::from_slice(&load_import_original(&folders.storage(), digest).unwrap()).unwrap();
-        let picture = kept["data"]["avatar"].as_str().unwrap().split_once(";base64,").unwrap().1.to_owned();
-        assert_eq!(
-            b64::b64decode_validate(&picture).unwrap(),
-            png(400, &[]),
-            "{name}: only the picture is kept"
-        );
+        let data = &kept["data"];
+        for (at, picture) in [&data["avatar"], &data["gallery"][0], &data["gallery"][1], &data["zoomed"]]
+            .into_iter()
+            .enumerate()
+        {
+            let picture = picture.as_str().unwrap().split_once(";base64,").unwrap().1;
+            let bytes = b64::b64decode_validate(picture).unwrap();
+            assert_eq!(bytes, png(400, &[]), "{name} {at}: only the picture is kept");
+        }
         assert_eq!(folders.picture(staged.get("portrait")).unwrap().1, png(400, &[]), "{name}");
     }
 }
