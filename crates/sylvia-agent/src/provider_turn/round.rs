@@ -2,12 +2,14 @@
 //! controls and messages of its request (`prepare_provider_round`).
 
 use super::decisions as d;
-use super::state::{ProviderTurnState, ToolCallAssembly};
+use super::state::{ProviderTurnState, ShownRefusal, ToolCallAssembly};
 use crate::json_map::truthy;
 use crate::provider_session::context::{ProviderSessionAdapter, SessionProviderInput};
 use crate::provider_session::control_texts::engine_turn_control_message;
 use crate::provider_session::tagged::Tagged;
-use crate::provider_session::tools::{provider_tools, ToolAliases, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT};
+use crate::provider_session::tools::{
+    guidance_value, provider_tools, ToolAliases, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT,
+};
 use crate::refusals::rejected_with;
 use crate::stateless_mcp::{action_sequence_model_tools, ModelMechanicsTool};
 use indexmap::{IndexMap, IndexSet};
@@ -27,14 +29,42 @@ pub(crate) fn current_combat_state(state: &JsonMap) -> JsonMap {
         .unwrap_or_default()
 }
 
-/// The GM's one settled response becomes part of its final Campaign File decision. Once the
-/// closing scene is shown (`closing_words_shown`), the update is offered without the narration
-/// argument: it records the file's changes and can't revise what the player has read.
+/// How the final Campaign File update is offered the argument that carries the GM's words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResponseArgument {
+    /// The update carries the whole response.
+    Required,
+    /// Sylvia holds a response; the update may replace it.
+    Optional,
+    /// The closing scene is shown and the rules refused a change it tells: the update may add a
+    /// passage after it.
+    FollowOn,
+    /// The closing scene is shown: the update can't revise what the player has read.
+    Withheld,
+}
+
+impl ResponseArgument {
+    pub fn of(state: &ProviderTurnState) -> Self {
+        let locals = &state.locals;
+        if locals.closing_words_shown {
+            return match locals.shown_refusal {
+                ShownRefusal::Untold => Self::FollowOn,
+                _ => Self::Withheld,
+            };
+        }
+        if locals.buffered_narration.is_some() || locals.buffered_raw_response_blocks.is_some() {
+            return Self::Optional;
+        }
+        Self::Required
+    }
+}
+
+/// The GM's one settled response becomes part of its final Campaign File decision, as `response`
+/// says.
 pub fn require_checked_campaign_file_narration(
     tools: &mut [Json],
     aliases: &ToolAliases,
-    narration_held: bool,
-    closing_words_shown: bool,
+    response: ResponseArgument,
 ) {
     for provider_tool in tools.iter_mut() {
         let Some(Json::Object(function)) = provider_tool.get_mut("function") else { continue };
@@ -46,15 +76,23 @@ pub fn require_checked_campaign_file_narration(
             continue;
         }
         let Some(Json::Object(parameters)) = function.get_mut("parameters") else { continue };
-        if closing_words_shown {
-            if let Some(Json::Object(properties)) = parameters.get_mut("properties") {
-                properties.shift_remove(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT);
+        if let Some(Json::Object(properties)) = parameters.get_mut("properties") {
+            match response {
+                ResponseArgument::Withheld => {
+                    properties.shift_remove(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT);
+                }
+                ResponseArgument::FollowOn => {
+                    if let Some(argument) = properties.get_mut(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT) {
+                        argument["description"] = guidance_value("campaign_file_follow_on_description");
+                    }
+                }
+                ResponseArgument::Required | ResponseArgument::Optional => {}
             }
         }
         let required = parameters.entry("required").or_insert_with(|| Json::Array(Vec::new()));
         if let Json::Array(required) = required {
             required.retain(|name| name.as_str() != Some(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT));
-            if !narration_held && !closing_words_shown {
+            if response == ResponseArgument::Required {
                 required.push(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT.into());
             }
         }
@@ -313,14 +351,12 @@ pub async fn prepare_provider_round(
             assign_tools(state, &selected)?;
         }
     }
-    let narration_held =
-        state.locals.buffered_narration.is_some() || state.locals.buffered_raw_response_blocks.is_some();
     {
         let aliases = state.locals.aliases.clone();
+        let response = ResponseArgument::of(state);
         let tools = &mut state.locals.tools;
         let mut as_json: Vec<Json> = tools.drain(..).map(Json::Object).collect();
-        let closing_words_shown = state.locals.closing_words_shown;
-        require_checked_campaign_file_narration(&mut as_json, &aliases, narration_held, closing_words_shown);
+        require_checked_campaign_file_narration(&mut as_json, &aliases, response);
         tools.extend(as_json.into_iter().filter_map(|tool| match tool {
             Json::Object(map) => Some(map),
             _ => None,
