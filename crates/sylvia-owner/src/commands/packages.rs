@@ -394,12 +394,12 @@ pub(crate) async fn handle_character_card_import(
         .map_err(|_| invalid("Select the exact pending card preview".into()))?;
     let storage_root = ctx.storage_root.clone();
     let outcome = tokio::task::spawn_blocking(move || {
-        use sylvia_app::character_card_import::{confirm_card_item, stage_card_preview};
+        use sylvia_app::character_card_import::{confirm_card_preview, stage_card_preview};
         if previewing {
             // The path as given.
             stage_card_preview(&storage_root, std::path::Path::new(&argument))
         } else {
-            confirm_card_item(&storage_root, &argument, item)
+            confirm_card_preview(&storage_root, &argument, item)
         }
     })
     .await

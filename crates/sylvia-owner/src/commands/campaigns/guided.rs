@@ -1535,8 +1535,7 @@ pub(crate) async fn handle_campaign_creation_catalog(
 ) -> CodedResult<Json> {
     let include_participants = p.include_participants.0;
     let (storage_root, bundled) = (ctx.storage_root.clone(), std::sync::Arc::clone(&ctx.bundled));
-    let catalog = ctx
-        .store
+    ctx.store
         .call(move |store| {
             crate::creation_catalog::player_creation_catalog(
                 &storage_root,
@@ -1546,8 +1545,7 @@ pub(crate) async fn handle_campaign_creation_catalog(
             )
         })
         .await
-        .map_err(store_error)?;
-    Ok(Json::Array(catalog.into_iter().map(Json::Object).collect()))
+        .map_err(store_error)
 }
 
 #[cfg(test)]

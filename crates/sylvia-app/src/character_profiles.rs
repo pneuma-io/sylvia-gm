@@ -343,7 +343,7 @@ impl CharacterProfile {
     }
 
     pub fn looks(&self) -> PlayerLooks {
-        self.profile.as_object().map(PlayerLooks::of).unwrap_or_default()
+        PlayerLooks::of(|key| self.profile.get(key))
     }
 
     pub fn catalog_payload(&self) -> Json {
@@ -376,11 +376,10 @@ pub struct PlayerLooks {
 }
 
 impl PlayerLooks {
-    /// A profile's looks, from what it says about the file it came from.
-    pub fn of(profile: &JsonMap) -> Self {
-        let Some(source) = profile.get("import_source") else { return Self::default() };
-        let pictured = profile
-            .get("assets")
+    /// The looks of the profile whose fields `field` gives, from what it says about its file.
+    pub fn of<'a>(field: impl Fn(&str) -> Option<&'a Json>) -> Self {
+        let Some(source) = field("import_source") else { return Self::default() };
+        let pictured = field("assets")
             .and_then(Json::as_array)
             .is_some_and(|assets| assets.iter().any(|asset| asset["uri"] == PORTRAIT_URI));
         Self {
@@ -393,12 +392,12 @@ impl PlayerLooks {
     }
 
     /// `portrait` and `persona`, each only when there is something to say.
-    pub fn add_to(self, item: &mut JsonMap) {
+    pub fn add_to(self, item: &mut Json) {
         if let Some(portrait) = self.portrait {
-            item.insert("portrait".into(), portrait.into());
+            item["portrait"] = portrait.into();
         }
         if self.persona {
-            item.insert("persona".into(), true.into());
+            item["persona"] = true.into();
         }
     }
 }

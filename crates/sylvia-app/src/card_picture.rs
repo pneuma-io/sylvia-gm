@@ -80,8 +80,9 @@ pub(crate) fn clean_pictures(value: &mut Json) -> bool {
             None => false,
         },
         Json::Array(items) => items.iter_mut().fold(false, |found, item| clean_pictures(item) || found),
-        Json::Object(map) => map.values_mut().fold(false, |found, item| clean_pictures(item) || found),
-        _ => false,
+        _ => value
+            .as_object_mut()
+            .is_some_and(|map| map.values_mut().fold(false, |found, item| clean_pictures(item) || found)),
     }
 }
 

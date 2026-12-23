@@ -162,13 +162,16 @@ pub fn preview_characters(source: &[u8]) -> DomainResult<Vec<CardPreview>> {
         .collect()
 }
 
+/// A saved character's fields and the report of what went where.
+type Converted = (JsonMap, Report);
+
 /// The card converted with as much as a saved character has room for.
 fn fitted(
     card: &Card,
     import_source: &Json,
     dual: bool,
     picture: Option<&Pictured>,
-) -> DomainResult<(JsonMap, Report)> {
+) -> DomainResult<Converted> {
     // Everything, then without the other app's settings, then with them but not the lorebook, then
     // without both: the first that a saved character has room for.
     for (settings, lore) in [(true, true), (false, true), (true, false), (false, false)] {
@@ -207,7 +210,7 @@ fn convert(
     import_source: &Json,
     dual: bool,
     picture: Option<&Pictured>,
-) -> (JsonMap, Report) {
+) -> Converted {
     let Card { version, data, .. } = card;
     let label = &card.format;
     let mut report =
@@ -587,16 +590,8 @@ fn imported_payload(
     payload
 }
 
-/// The original kept once, then the file's one character saved.
+/// The original kept once, then its character saved: the one at `item`, or the file's only one.
 pub fn save_character_card_import(
-    storage_root: &Path,
-    operation_id: &str,
-    source: &[u8],
-) -> DomainResult<JsonMap> {
-    save_item(storage_root, operation_id, source, None)
-}
-
-fn save_item(
     storage_root: &Path,
     operation_id: &str,
     source: &[u8],
@@ -779,40 +774,32 @@ pub fn stage_card_preview(storage_root: &Path, source_path: &Path) -> DomainResu
     }
     let mut reply = preview_reply(preview);
     if previews.len() > 1 {
-        reply.insert("items".into(), previews.iter().map(|item| Json::Object(preview_reply(item))).collect());
+        reply["items"] = previews.iter().map(preview_reply).collect();
     }
-    Ok(reply)
+    Ok(reply.as_object_mut().map(std::mem::take).expect("built as an object"))
 }
 
 /// What the page shows of one character before it is saved.
-fn preview_reply(preview: &CardPreview) -> JsonMap {
-    let description = preview
-        .profile
-        .get("biography")
-        .and_then(|biography| biography.get("description"))
-        .and_then(Json::as_str)
-        .unwrap_or_default();
-    let mut reply = JsonMap::new();
-    reply.insert("status".into(), "preview".into());
-    reply.insert("source_sha256".into(), preview.source_sha256.clone().into());
-    reply.insert("name".into(), preview.profile["name"].clone());
-    reply.insert("summary".into(), description.chars().take(320).collect::<String>().into());
-    reply.insert("conversion_preview".into(), preview.report());
-    reply.insert("campaign_ready".into(), false.into());
-    reply.insert("adaptation_required".into(), true.into());
-    let looks = PlayerLooks::of(&preview.profile);
-    looks.add_to(&mut reply);
+fn preview_reply(preview: &CardPreview) -> Json {
+    let description =
+        preview.profile.get("biography").and_then(|biography| biography["description"].as_str());
+    let mut reply = serde_json::json!({
+        "status": "preview",
+        "source_sha256": preview.source_sha256,
+        "name": preview.profile["name"],
+        "summary": description.unwrap_or_default().chars().take(320).collect::<String>(),
+        "conversion_preview": preview.report(),
+        "campaign_ready": false,
+        "adaptation_required": true,
+    });
+    PlayerLooks::of(|key| preview.profile.get(key)).add_to(&mut reply);
     reply
 }
 
 /// The exact pending preview imported and its slot retired, or a prior confirmation answered again.
-pub fn confirm_card_preview(storage_root: &Path, digest: &str) -> DomainResult<JsonMap> {
-    confirm_card_item(storage_root, digest, None)
-}
-
-/// [`confirm_card_preview`] for one of a file's several characters. Once one is saved the file is
-/// kept, so the others are saved from that.
-pub fn confirm_card_item(storage_root: &Path, digest: &str, item: Option<usize>) -> DomainResult<JsonMap> {
+/// `item` is the character the player chose when the file holds several. Once one is saved the file
+/// is kept, and the others are saved from that.
+pub fn confirm_card_preview(storage_root: &Path, digest: &str, item: Option<usize>) -> DomainResult<JsonMap> {
     if !is_hex64(digest) {
         return Err(value_error("Select the exact pending card preview"));
     }
@@ -821,14 +808,17 @@ pub fn confirm_card_item(storage_root: &Path, digest: &str, item: Option<usize>)
         let target = preview_root(storage_root)?.join(digest);
         if lexists(&target) {
             let source = read_pending_preview(&target, digest)?;
-            let result = save_item(storage_root, &confirmation(digest, item), &source, item)?;
+            let result =
+                save_character_card_import(storage_root, &confirmation(digest, item), &source, item)?;
             retire_pending_preview(storage_root, digest, &source)?;
             result
         } else {
             let confirmed = confirmed_card_result(storage_root, digest, item).or_else(|error| {
                 let kept = item.and_then(|_| load_import_original(storage_root, digest).ok());
                 match kept {
-                    Some(kept) => save_item(storage_root, &confirmation(digest, item), &kept, item),
+                    Some(kept) => {
+                        save_character_card_import(storage_root, &confirmation(digest, item), &kept, item)
+                    }
                     None => Err(error),
                 }
             });

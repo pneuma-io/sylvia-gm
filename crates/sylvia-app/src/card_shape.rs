@@ -87,7 +87,7 @@ const NO_PERSONA: &str = "This file has no persona with a name. Name one in its 
 
 /// The characters in a file's JSON, at least one: several only when a file holds several personas.
 pub(crate) fn read_cards(mut value: Json) -> DomainResult<Vec<Card>> {
-    if value.get("persona_descriptions").is_some_and(Json::is_object) {
+    if value.get("persona_descriptions").and_then(Json::as_object).is_some() {
         return read_persona_backup(&mut value);
     }
     Ok(vec![read_card(value)?])
@@ -98,10 +98,7 @@ fn read_card(value: Json) -> DomainResult<Card> {
     match value.get("type").and_then(Json::as_str) {
         Some("marinara_character") => return read_native(value),
         Some("marinara_persona") => {
-            return match value.shift_remove("data") {
-                Some(Json::Object(persona)) => read_marinara_persona(persona),
-                _ => Err(refused(NO_PERSONA)),
-            }
+            return read_marinara_persona(value.shift_remove("data").unwrap_or_default());
         }
         Some("marinara_lorebook") => return Err(refused(LOREBOOK)),
         _ => {}
@@ -135,7 +132,7 @@ fn read_card(value: Json) -> DomainResult<Card> {
 /// description too, so one of the fields only a character has must be there.
 fn read_flat(value: JsonMap) -> DomainResult<Card> {
     if value.contains_key("personaVersion") {
-        return read_marinara_persona(value);
+        return read_marinara_persona(value.into());
     }
     if ["personality", "scenario", "first_mes", "mes_example"].iter().any(|key| value.contains_key(*key)) {
         return shaped(1, "character-card-v1".into(), value);
@@ -150,7 +147,7 @@ fn read_native(mut value: JsonMap) -> DomainResult<Card> {
         _ => return Err(refused(NOT_A_CHARACTER)),
     };
     let Some(Json::Object(data)) = wrapper.shift_remove("data") else { return Err(refused(NOT_A_CHARACTER)) };
-    let avatar = picture_address(&mut wrapper);
+    let avatar = picture_address(wrapper.shift_remove("avatar"));
     let app_parts = wrapper
         .into_iter()
         .filter(|(key, _)| !matches!(key.as_str(), "spec" | "spec_version"))
@@ -159,9 +156,9 @@ fn read_native(mut value: JsonMap) -> DomainResult<Card> {
     Ok(Card { app_parts, avatar, ..shaped(2, MARINARA_CHARACTER.into(), data)? })
 }
 
-/// The address of a Marinara Engine file's picture, taken out of it.
-fn picture_address(fields: &mut JsonMap) -> Option<String> {
-    match fields.shift_remove("avatar") {
+/// The address a Marinara Engine file gives for its picture.
+fn picture_address(avatar: Option<Json>) -> Option<String> {
+    match avatar {
         Some(Json::String(address)) if !address.is_empty() => Some(address),
         _ => None,
     }
@@ -169,7 +166,10 @@ fn picture_address(fields: &mut JsonMap) -> Option<String> {
 
 /// A persona's fields brought to shape. An app writes a text the player left empty as an empty one,
 /// so an empty text counts as absent; only a description is worth missing.
-fn persona(format: &str, mut fields: JsonMap) -> DomainResult<Card> {
+fn persona(format: &str, mut fields: Json) -> DomainResult<Card> {
+    let Some(mut fields) = fields.as_object_mut().map(std::mem::take) else {
+        return Err(refused(NO_PERSONA));
+    };
     fields.retain(|_, value| !is_blank(value));
     let mut card = shaped(2, format.into(), fields)?;
     card.missing.retain(|name| name == "Description");
@@ -187,8 +187,11 @@ fn is_blank(value: &Json) -> bool {
 
 /// A persona from Marinara Engine, its own file's or a compatible one's. Its lists are texts that
 /// hold JSON.
-fn read_marinara_persona(mut fields: JsonMap) -> DomainResult<Card> {
-    let avatar = picture_address(&mut fields);
+fn read_marinara_persona(mut fields: Json) -> DomainResult<Card> {
+    let Some(mut fields) = fields.as_object_mut().map(std::mem::take) else {
+        return Err(refused(NO_PERSONA));
+    };
+    let avatar = picture_address(fields.shift_remove("avatar"));
     let mut list = |key: &str| match fields.shift_remove(key) {
         Some(Json::String(items)) => serde_json::from_str(&items).unwrap_or(Json::Null),
         Some(items) => items,
@@ -216,7 +219,6 @@ fn read_marinara_persona(mut fields: JsonMap) -> DomainResult<Card> {
         }
     }
     let app_parts = fields.into_iter().filter(|(_, value)| !is_blank(value)).map(|(key, _)| key).collect();
-    let data = data.as_object().cloned().expect("built as an object");
     let mut card = Card { app_parts, avatar, ..persona(MARINARA_PERSONA, data)? };
     if let Json::Array(aliases) = aliases {
         card.aliases = aliases;
@@ -233,11 +235,11 @@ fn read_persona_backup(value: &mut Json) -> DomainResult<Vec<Card>> {
     let names = value.get("personas").and_then(Json::as_object);
     for (file, name) in names.into_iter().flatten() {
         let mut fields = match described.get_mut(file).map(Json::take) {
-            Some(fields) if fields.is_object() => fields,
+            Some(fields) if fields.as_object().is_some() => fields,
             _ => serde_json::json!({}),
         };
         fields["name"] = name.clone();
-        match persona(SILLYTAVERN_PERSONA, fields.as_object().cloned().expect("an object")) {
+        match persona(SILLYTAVERN_PERSONA, fields) {
             Ok(card) => cards.push(card),
             Err(_) => unnamed += 1,
         }

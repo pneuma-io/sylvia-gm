@@ -518,7 +518,7 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
             }
         }
         for member in input.get(PARTY_INPUT_KEY).and_then(Json::as_array).into_iter().flatten() {
-            let art = member.pointer("/card/profile").and_then(Json::as_object).map(PlayerLooks::of);
+            let art = member.pointer("/card/profile").map(|card| PlayerLooks::of(|key| card.get(key)));
             let id = member.get("record_id").and_then(Json::as_str);
             if let (Some(id), Some(art)) = (id, art.and_then(|looks| looks.portrait)) {
                 imported.insert(id.to_owned(), art);

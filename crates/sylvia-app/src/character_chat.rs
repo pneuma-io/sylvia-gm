@@ -483,7 +483,7 @@ pub fn card_projection(profile: &CharacterProfile) -> Json {
         "summary": field(data, "summary").cloned().unwrap_or_else(|| json!("")),
         "has_greeting": !greeting(data).is_empty(),
     });
-    profile.looks().add_to(card.as_object_mut().expect("built as an object"));
+    profile.looks().add_to(&mut card);
     card
 }
 
@@ -509,7 +509,7 @@ pub fn chat_projection(storage_root: &Path, chat: &CharacterChat) -> DomainResul
         })).collect::<Vec<_>>(),
     });
     if let Some(card) = card {
-        card.looks().add_to(projection["character"].as_object_mut().expect("built as an object"));
+        card.looks().add_to(&mut projection["character"]);
     }
     Ok(projection)
 }

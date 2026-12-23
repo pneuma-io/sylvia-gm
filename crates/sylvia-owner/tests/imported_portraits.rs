@@ -144,7 +144,7 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
     let shown = call(&context, "campaign_portraits", campaign).await;
     assert_eq!(shown["actors"], json!({"pc-wren": art}), "{shown}");
     assert_eq!(shown["speakers"], json!({"Wren": art}), "{shown}");
-    assert!(shown["art"][art.as_str().unwrap()]["frame"].is_object(), "{shown}");
+    assert_eq!(shown["art"][art.as_str().unwrap()]["frame"]["zoom"], 1.0, "{shown}");
     assert!(!shown.to_string().contains("base64"), "ids only: {shown}");
     let image = call(&context, "portrait_image", json!({"art_id": art})).await;
     assert_eq!(image["image"], json!(avatar));
