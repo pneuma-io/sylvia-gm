@@ -32,7 +32,7 @@ pub(super) struct Queued {
     turn_end: Option<String>,
 }
 
-/// The queue's panel steps, resolved as the run will resolve them. A step that no longer resolves
+/// The queue's panel steps, resolved as the run will resolve them. A step that doesn't resolve now
 /// costs nothing here; the run says why.
 pub(super) fn queued(
     store: &AuthorityStore,

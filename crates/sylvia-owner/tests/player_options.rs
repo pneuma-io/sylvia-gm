@@ -562,7 +562,7 @@ fn an_option_counts_what_the_steps_already_queued_will_spend() {
         assert_eq!(answers(json!([pull(), pull()]), "ann", "hail-the-shore").await, (json!(true), J::Null));
         let bo = answers(json!([]), "bo", "pull-oar").await;
         assert_eq!(answers(json!([pull(), pull()]), "bo", "pull-oar").await, bo);
-        // A step that no longer resolves takes nothing.
+        // A step that doesn't resolve now takes nothing.
         assert_eq!(answers(json!([step("gone", "ann"), pull()]), "ann", "pull-oar").await.0, true);
         // Nothing follows the turn's queued end.
         let ended = (json!(false), json!("Ship the oar is already queued."));
