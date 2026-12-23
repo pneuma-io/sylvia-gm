@@ -22,7 +22,6 @@ pub mod dispatch_types;
 pub mod display_reads;
 pub mod leases;
 pub mod method;
-pub mod owner_json;
 pub mod owner_reads;
 pub mod preflight;
 pub mod preinstall;
@@ -39,3 +38,4 @@ pub mod util;
 pub mod webui;
 
 pub use run::run;
+pub use sylvia_commands::owner_json;

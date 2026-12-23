@@ -18,13 +18,16 @@ use crate::provider_session::campaign_file::{
 };
 use crate::provider_session::context::ProviderSessionAdapter;
 use crate::provider_session::tools::{model_tool_schema, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT};
-use crate::session_loop::SessionProviderInput;
+use crate::session_loop::{mechanics_rejection_feedback, SessionProviderInput};
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
 use sylvia_app::ruleless_play::{has_no_ruleset, mechanics_in_response, ruleless_mechanics_rejection};
 use sylvia_base::json::{loads_hooked, HookFailure, HookPolicy, JsonDecodeError};
 use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::WriterRole;
+
+/// The code of a refusal by the Ruleset's own conditions.
+pub(super) const RULESET_REFUSAL: &str = "ruleset_precondition_failed";
 
 fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
@@ -309,15 +312,27 @@ pub async fn reject_ruleless_mechanics(
     Ok(true)
 }
 
-/// The Campaign File authority's refusal, with a mechanics refusal's field paths and issues.
+/// The Campaign File authority's refusal, with a mechanics refusal's field paths and issues. A
+/// change the Ruleset itself refused is answered as a refused action is, with the rules' reason.
 pub fn record_campaign_file_rejection(
     state: &mut ProviderTurnState,
     error: AuthorityRefusal<'_>,
 ) -> CodedResult<()> {
+    state.locals.campaign_file_change_refused_by_rules = error.code == RULESET_REFUSAL;
     let mut rejection = object(vec![("status", json!("rejected")), ("code", json!(error.code))]);
     if matches!(error.error_type, "MechanicsRejected" | "RulesetPreconditionRejected") {
         let empty = Default::default();
         let details = error.mechanics.unwrap_or(&empty);
+        if error.code == RULESET_REFUSAL {
+            let mut refused = mechanics_rejection_feedback(error.code, error.message, details);
+            refused.insert("field_paths".into(), json!(details.field_paths));
+            // A closing scene the player has read can't be told again, so only the update can change.
+            if !state.locals.closing_words_shown {
+                let instruction = instruction("campaign_file_refused_by_rules");
+                refused.insert("instruction".into(), json!(instruction));
+            }
+            return leave_result(state, refused, true);
+        }
         rejection.insert("field_paths".into(), json!(details.field_paths));
         rejection.insert(
             "validation".into(),

@@ -10,7 +10,8 @@
 //! declared kind. A fight's end refreshes every entity holding a per-turn field, so no other kind
 //! may hold that field for something else. Nothing here names a ruleset, a tool or a resource.
 
-use super::rules::{finding, runtime_tool};
+use super::finding::finding;
+use super::rules::runtime_tool;
 use super::PACKAGE_RECORD_PATH;
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use std::collections::{BTreeMap, BTreeSet};
@@ -429,12 +430,13 @@ impl Check<'_> {
     }
 
     /// Every `call` of a tool with a cost, from a tool's effects or a procedure's steps: such a
-    /// run is never a decided one, so it never pays. A deferred call isn't run here.
+    /// run is never a decided one, so it never pays. A caller that says what it costs itself, an
+    /// empty `spends` for nothing, has answered for it. A deferred call isn't run here.
     fn called(&self, raw: &Data) -> Vec<RulesetDiagnostic> {
         let costly: Vec<&str> = self
             .runtime
             .iter()
-            .filter(|(_, definition)| resources::spends(definition).is_some())
+            .filter(|(_, definition)| resources::spends(definition).is_some_and(|cost| !cost.is_empty()))
             .map(|(tool, _)| tool.as_str())
             .collect();
         if costly.is_empty() {
@@ -451,6 +453,9 @@ impl Check<'_> {
         }
         let mut found = Vec::new();
         for (at, definition) in callers {
+            if resources::spends(definition).is_some() {
+                continue;
+            }
             let mut calls = Vec::new();
             calls_in(definition, &mut calls);
             calls.dedup();
@@ -463,7 +468,7 @@ impl Check<'_> {
                          procedure never pays, so the cost would go unpaid",
                         at.rsplit('.').next().unwrap_or_default()
                     ),
-                    "Declare the cost on the tool the player or GM runs, and call a tool without spends.",
+                    "Say in the caller's own spends what running it costs, or spends: [] when it costs nothing.",
                 ));
             }
         }

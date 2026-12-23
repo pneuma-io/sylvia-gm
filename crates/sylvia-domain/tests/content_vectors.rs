@@ -132,12 +132,12 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "55f35a1574b97b85e4e69676a08672f8dbab9e06d5f3cd248398f4977d8aad5d",
+            "be830784d93887c6944dcdf12ef821ebe53fa36d7f2c29a439f36121c23a2785",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
-             VD23: the turn starts (#1152)",
+             VD23: the turn starts (#1152); VD24: a tool may say it costs nothing (#1152)",
         ),
         (
             "package_archive",
@@ -159,12 +159,13 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "e31e8dbdb93de095b0fb2dbbdf2890aceeb318bf31f35944899827e3536a9b04",
+            "10ecfaf1bf9807eb1cae82336dc00d3b10e58630b146d36417c861901e74c23b",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
-             VD23: a source may declare the action guarantees, among them the turn starts (#1152)",
+             VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
+             VD24: a tool may say it costs nothing (#1152)",
         ),
     ];
     for (name, expected) in hashes {

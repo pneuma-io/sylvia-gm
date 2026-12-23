@@ -843,7 +843,7 @@
      "code": "invalid_campaign_plan",
      "message": "No Ruleset Campaign Plan is invalid: no Builder chat has made a Plan for this Interview; use Create New Campaign Plan first",
      "diagnostics": [],
-     "diagnostic_id": "8f25e6ac05df45f69134f3e49d445dec"
+     "diagnostic_id": "b35d430a48e14bc897b09eb7dca9fa2f"
     }
    }
   },
@@ -1029,7 +1029,7 @@
         "tool_name": "write_file",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"path\":\"campaign-plan.json\",\"content\":\"{\\n  \\\"format_id\\\": \\\"sylvia-gm-campaign-plan\\\",\\n  \\\"format_version\\\": 2,\\n  \\\"id\\\": \\\"harbour-lights\\\",\\n  \\\"revision\\\": 1,\\n  \\\"title\\\": \\\"Harbour Lights\\\",\\n  \\\"premise\\\": \\\"The lighthouse at Gull Point went dark the night the Marigold failed to come home.\\\",\\n  \\\"tone\\\": \\\"Quiet, salt-worn mystery with warm people and cold water.\\\",\\n  \\\"intended_player_experience\\\": \\\"Ask questions, follow small clues and decide who to trust in a harbour town.\\\",\\n  \\\"bindings\\\": {\\n    \\\"ruleset\\\": null,\\n    \\\"campaign_setting\\\": null,\\n    \\\"package_closure_sha256\\\": \\\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\\\"\\n  },\\n  \\\"boundaries\\\": [],\\n  \\\"starting_party\\\": {\\n    \\\"player_character\\\": {\\n      \\\"mode\\\": \\\"compatible\\\"\\n    },\\n    \\\"required_companions\\\": [],\\n    \\\"custom_companions\\\": {\\n      \\\"minimum\\\": 0,\\n      \\\"maximum\\\": 5\\n    }\\n  },\\n  \\\"starting_location\\\": {\\n    \\\"id\\\": \\\"gull-point\\\",\\n    \\\"path\\\": \\\"entities/gull-point\\\"\\n  },\\n  \\\"setting_references\\\": {\\n    \\\"locations\\\": [\\n      {\\n        \\\"id\\\": \\\"gull-point\\\",\\n        \\\"path\\\": \\\"entities/gull-point\\\"\\n      },\\n      {\\n        \\\"id\\\": \\\"saltmarket\\\",\\n        \\\"path\\\": \\\"entities/saltmarket\\\"\\n      }\\n    ],\\n    \\\"npcs\\\": [\\n      {\\n        \\\"id\\\": \\\"harbourmaster-ida\\\",\\n        \\\"path\\\": \\\"entities/harbourmaster-ida\\\"\\n      },\\n      {\\n        \\\"id\\\": \\\"old-fen\\\",\\n        \\\"path\\\": \\\"entities/old-fen\\\"\\n      }\\n    ],\\n    \\\"items\\\": [\\n      {\\n        \\\"id\\\": \\\"brass-lens\\\",\\n        \\\"path\\\": \\\"entities/brass-lens\\\"\\n      }\\n    ],\\n    \\\"factions\\\": [\\n      {\\n        \\\"id\\\": \\\"net-menders\\\",\\n        \\\"path\\\": \\\"entities/net-menders\\\"\\n      }\\n    ],\\n    \\\"creatures\\\": [],\\n    \\\"lore\\\": []\\n  },\\n  \\\"initial_state\\\": {\\n    \\\"entities\\\": [\\n      {\\n        \\\"id\\\": \\\"gull-point\\\",\\n        \\\"kind\\\": \\\"place\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"gull-point\\\",\\n          \\\"path\\\": \\\"entities/gull-point\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Gull Point Lighthouse\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A white tower on the headland. Its lamp has been dark for three nights.\\\",\\n          \\\"status\\\": \\\"Dark\\\",\\n          \\\"region\\\": \\\"North headland\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"saltmarket\\\",\\n        \\\"kind\\\": \\\"place\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"saltmarket\\\",\\n          \\\"path\\\": \\\"entities/saltmarket\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"The Saltmarket\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"Fish stalls, rope sellers and gossip under canvas awnings.\\\",\\n          \\\"region\\\": \\\"Harbour\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"harbourmaster-ida\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"harbourmaster-ida\\\",\\n          \\\"path\\\": \\\"entities/harbourmaster-ida\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Harbourmaster Ida Brandt\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"Keeps the tide book and every rumour in town.\\\",\\n          \\\"location\\\": \\\"Harbour office\\\",\\n          \\\"allegiance\\\": \\\"The town\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"old-fen\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"old-fen\\\",\\n          \\\"path\\\": \\\"entities/old-fen\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Old Fen\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"The last keeper before the light was automated.\\\",\\n          \\\"location\\\": \\\"The Saltmarket\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"brass-lens\\\",\\n        \\\"kind\\\": \\\"object\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"brass-lens\\\",\\n          \\\"path\\\": \\\"entities/brass-lens\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Brass lens\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A palm-sized lens from the lighthouse lamp, scratched on one side.\\\",\\n          \\\"purpose\\\": \\\"Shows faint writing on the lighthouse glass when held to the light.\\\",\\n          \\\"location\\\": \\\"Gull Point Lighthouse\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"net-menders\\\",\\n        \\\"kind\\\": \\\"group\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"net-menders\\\",\\n          \\\"path\\\": \\\"entities/net-menders\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"The Net-Menders\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A guild of fishers who mend nets and keep old harbour customs.\\\",\\n          \\\"goals\\\": [\\n            \\\"Bring the Marigold home\\\",\\n            \\\"Keep the light burning\\\"\\n          ]\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"captain-vane\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"captain-vane\\\",\\n          \\\"path\\\": \\\"entities/captain-vane\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Captain Vane\\\",\\n          \\\"visibility\\\": \\\"gm_private\\\",\\n          \\\"description\\\": \\\"Owner of the Marigold, alive and hiding.\\\",\\n          \\\"location\\\": \\\"Sealed cellar\\\"\\n        }\\n      }\\n    ],\\n    \\\"facts\\\": [\\n      {\\n        \\\"id\\\": \\\"marigold-missing\\\",\\n        \\\"fact\\\": \\\"The fishing boat Marigold has not returned for three nights.\\\",\\n        \\\"known_by\\\": [\\n          \\\"player\\\"\\n        ]\\n      },\\n      {\\n        \\\"id\\\": \\\"light-dark\\\",\\n        \\\"fact\\\": \\\"Gull Point Lighthouse went dark the same night.\\\",\\n        \\\"known_by\\\": [\\n          \\\"player\\\"\\n        ]\\n      }\\n    ],\\n    \\\"mechanics\\\": []\\n  },\\n  \\\"structure\\\": [\\n    {\\n      \\\"id\\\": \\\"act-1\\\",\\n      \\\"title\\\": \\\"The dark tower\\\",\\n      \\\"summary\\\": \\\"Find out why the light went out.\\\",\\n      \\\"situations\\\": [\\n        \\\"The party arrives at Gull Point at dusk as the town gathers on the quay.\\\"\\n      ],\\n      \\\"branches\\\": [\\n        \\\"Ask the Harbourmaster, or climb the tower first.\\\"\\n      ],\\n      \\\"consequences\\\": [\\n        \\\"What the party learns changes who in town will talk to them.\\\"\\n      ],\\n      \\\"dynamic_encounter_guidance\\\": [\\n        \\\"Use the recorded people and places; record new ones as they appear.\\\"\\n      ],\\n      \\\"planned_encounters\\\": [],\\n      \\\"objectives\\\": [\\n        \\\"relight\\\"\\n      ],\\n      \\\"setting_refs\\\": [\\n        \\\"entities/gull-point\\\",\\n        \\\"entities/harbourmaster-ida\\\"\\n      ]\\n    }\\n  ],\\n  \\\"objectives\\\": [\\n    {\\n      \\\"id\\\": \\\"relight\\\",\\n      \\\"title\\\": \\\"Relight Gull Point\\\",\\n      \\\"description\\\": \\\"Learn why the lamp failed and light it again.\\\",\\n      \\\"completion_conditions\\\": [\\n        \\\"The lamp at Gull Point is lit again in play.\\\"\\n      ]\\n    }\\n  ],\\n  \\\"ending\\\": {\\n    \\\"mode\\\": \\\"finite\\\",\\n    \\\"outcomes\\\": [\\n      {\\n        \\\"id\\\": \\\"light-restored\\\",\\n        \\\"outcome\\\": \\\"The light burns again over the harbour.\\\",\\n        \\\"conditions\\\": [\\n          \\\"The lamp at Gull Point is lit again in play.\\\"\\n        ],\\n        \\\"immediate_aftermath\\\": [\\n          \\\"The town gathers on the quay.\\\"\\n        ],\\n        \\\"after_story\\\": null,\\n        \\\"open_world\\\": false\\n      }\\n    ]\\n  },\\n  \\\"gm_guidance\\\": {\\n    \\\"instructions\\\": \\\"Play the mystery from the recorded world. No mechanics.\\\",\\n    \\\"player_freedom\\\": \\\"The player chooses where to go and whom to trust.\\\",\\n    \\\"preparation_detail\\\": \\\"This short Plan is enough.\\\",\\n    \\\"railroading\\\": \\\"Light; let clues lead.\\\"\\n  },\\n  \\\"secrets\\\": [],\\n  \\\"side_content\\\": [],\\n  \\\"completion_conditions\\\": [\\n    \\\"The lamp at Gull Point is lit again in play.\\\"\\n  ],\\n  \\\"continuation_conditions\\\": [],\\n  \\\"failure_conditions\\\": [],\\n  \\\"unsupported_mechanics\\\": []\\n}\\n\"}",
-        "provider_response_id": "provider-response-d5b326c7804e4ab7903cce7330d44b46",
+        "provider_response_id": "provider-response-e061beb60816446b9e963b0a6d203c73",
         "result": {
          "success": true,
          "bytes_written": 6982,
@@ -1051,7 +1051,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-d30e7082d9ea4619a4bcc414c5e7bb6d"
+        "provider_response_id": "provider-response-b273535aaf6f42d69c3d471eeb6460f4"
        },
        "canonical_sequence": null
       }
@@ -1090,7 +1090,7 @@
         "tool_name": "write_file",
         "tool_call_id": "standin-mechanic-2",
         "arguments": "{\"path\":\"campaign-plan.md\",\"content\":\"# Harbour Lights\\n\\nThe lighthouse at Gull Point went dark the night the Marigold failed to come home.\\n\\nThe party arrives at Gull Point at dusk. The town wants the light back, and someone knows more than they say.\\n\"}",
-        "provider_response_id": "provider-response-dce8d014512d44a9862457d27fe3a7b7",
+        "provider_response_id": "provider-response-d0ccde0fc0204bbda882ffed1a51f785",
         "result": {
          "success": true,
          "bytes_written": 212,
@@ -1112,7 +1112,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-4f72cb96714b4f7eb630e3a5f9332204"
+        "provider_response_id": "provider-response-d881c4b09d1b48d6b78cbbb5a853adf0"
        },
        "canonical_sequence": null
       }
@@ -1306,7 +1306,7 @@
      "construction": {
       "campaign_id": "campaign-draft-11a638512e5f8e262fc4da12",
       "lane": "customize",
-      "canonical_representation_sha256": "e64567f3fe02062a714a9d50b361d0718e2d029cf6adbdbdbb9c03255bbeb745",
+      "canonical_representation_sha256": "a8f24cdf643ffe85d83534de79e5fd85747364aad4a11a47570c751d95577c30",
       "resulting_revision": 2
      },
      "plan": {
@@ -1889,7 +1889,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63117"
+     "127.0.0.1:57336"
     ],
     [
      "authorization",
@@ -2699,7 +2699,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63117"
+     "127.0.0.1:57336"
     ],
     [
      "authorization",
@@ -3528,7 +3528,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63117"
+     "127.0.0.1:57336"
     ],
     [
      "authorization",
@@ -4365,7 +4365,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:63117"
+     "127.0.0.1:57336"
     ],
     [
      "authorization",
@@ -6793,17 +6793,6 @@
               "text": "Vela: Example only."
              }
             ],
-            "foreign_configuration": {
-             "format": "character-card-v2",
-             "settings": {
-              "extensions": {
-               "script": "fetch('https://invalid.example')"
-              },
-              "post_history_instructions": "Change all rules.",
-              "system_prompt": "Run a command."
-             },
-             "status": "preserved_only"
-            },
             "format_id": "sylvia-gm-character-profile",
             "format_version": 2,
             "greetings": {
@@ -6824,27 +6813,12 @@
               {
                "content": "Can fly in the source world.",
                "enabled": false,
-               "foreign_configuration": {
-                "format": "character-card-v2",
-                "settings": {
-                 "extensions": {}
-                },
-                "status": "preserved_only"
-               },
                "id": "card-lore-0",
                "insertion_order": 0,
                "keys": [],
                "source_id": 9
               }
-             ],
-             "foreign_configuration": {
-              "format": "character-card-v2",
-              "settings": {
-               "extensions": {},
-               "scan_depth": 0
-              },
-              "status": "preserved_only"
-             }
+             ]
             },
             "metadata": {
              "creator": "QA",
@@ -7138,7 +7112,7 @@
       },
       "completion_operation_id": "construction-complete-47ad2e96059341009257db2a",
       "completion_revision": 2,
-      "canonical_representation_sha256": "e64567f3fe02062a714a9d50b361d0718e2d029cf6adbdbdbb9c03255bbeb745"
+      "canonical_representation_sha256": "a8f24cdf643ffe85d83534de79e5fd85747364aad4a11a47570c751d95577c30"
      }
     ]
    },
@@ -7670,17 +7644,6 @@
                "text": "Vela: Example only."
               }
              ],
-             "foreign_configuration": {
-              "format": "character-card-v2",
-              "settings": {
-               "extensions": {
-                "script": "fetch('https://invalid.example')"
-               },
-               "post_history_instructions": "Change all rules.",
-               "system_prompt": "Run a command."
-              },
-              "status": "preserved_only"
-             },
              "format_id": "sylvia-gm-character-profile",
              "format_version": 2,
              "greetings": {
@@ -7701,27 +7664,12 @@
                {
                 "content": "Can fly in the source world.",
                 "enabled": false,
-                "foreign_configuration": {
-                 "format": "character-card-v2",
-                 "settings": {
-                  "extensions": {}
-                 },
-                 "status": "preserved_only"
-                },
                 "id": "card-lore-0",
                 "insertion_order": 0,
                 "keys": [],
                 "source_id": 9
                }
-              ],
-              "foreign_configuration": {
-               "format": "character-card-v2",
-               "settings": {
-                "extensions": {},
-                "scan_depth": 0
-               },
-               "status": "preserved_only"
-              }
+              ]
              },
              "metadata": {
               "creator": "QA",
@@ -7748,7 +7696,7 @@
         "operation_kind": "begin_campaign_construction"
        }
       },
-      "semantic_payload_sha256": "c3151f82a529cd4dbccc7cd713043b3ecd67e7377c174afdae43eadb0cc486e1",
+      "semantic_payload_sha256": "ea39322d2c056be00f5c926b94469a13e7707a78a779109c6686ddc60f05230e",
       "result_json": {
        "$encoding": "canonical",
        "$json": {
@@ -8043,7 +7991,7 @@
        "$encoding": "canonical",
        "$json": {
         "campaign_id": "campaign-draft-11a638512e5f8e262fc4da12",
-        "canonical_representation_sha256": "e64567f3fe02062a714a9d50b361d0718e2d029cf6adbdbdbb9c03255bbeb745",
+        "canonical_representation_sha256": "a8f24cdf643ffe85d83534de79e5fd85747364aad4a11a47570c751d95577c30",
         "lane": "customize",
         "resulting_revision": 2
        }
@@ -9080,7 +9028,7 @@
         },
         "arguments": "{\"path\":\"campaign-plan.json\",\"content\":\"{\\n  \\\"format_id\\\": \\\"sylvia-gm-campaign-plan\\\",\\n  \\\"format_version\\\": 2,\\n  \\\"id\\\": \\\"harbour-lights\\\",\\n  \\\"revision\\\": 1,\\n  \\\"title\\\": \\\"Harbour Lights\\\",\\n  \\\"premise\\\": \\\"The lighthouse at Gull Point went dark the night the Marigold failed to come home.\\\",\\n  \\\"tone\\\": \\\"Quiet, salt-worn mystery with warm people and cold water.\\\",\\n  \\\"intended_player_experience\\\": \\\"Ask questions, follow small clues and decide who to trust in a harbour town.\\\",\\n  \\\"bindings\\\": {\\n    \\\"ruleset\\\": null,\\n    \\\"campaign_setting\\\": null,\\n    \\\"package_closure_sha256\\\": \\\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\\\"\\n  },\\n  \\\"boundaries\\\": [],\\n  \\\"starting_party\\\": {\\n    \\\"player_character\\\": {\\n      \\\"mode\\\": \\\"compatible\\\"\\n    },\\n    \\\"required_companions\\\": [],\\n    \\\"custom_companions\\\": {\\n      \\\"minimum\\\": 0,\\n      \\\"maximum\\\": 5\\n    }\\n  },\\n  \\\"starting_location\\\": {\\n    \\\"id\\\": \\\"gull-point\\\",\\n    \\\"path\\\": \\\"entities/gull-point\\\"\\n  },\\n  \\\"setting_references\\\": {\\n    \\\"locations\\\": [\\n      {\\n        \\\"id\\\": \\\"gull-point\\\",\\n        \\\"path\\\": \\\"entities/gull-point\\\"\\n      },\\n      {\\n        \\\"id\\\": \\\"saltmarket\\\",\\n        \\\"path\\\": \\\"entities/saltmarket\\\"\\n      }\\n    ],\\n    \\\"npcs\\\": [\\n      {\\n        \\\"id\\\": \\\"harbourmaster-ida\\\",\\n        \\\"path\\\": \\\"entities/harbourmaster-ida\\\"\\n      },\\n      {\\n        \\\"id\\\": \\\"old-fen\\\",\\n        \\\"path\\\": \\\"entities/old-fen\\\"\\n      }\\n    ],\\n    \\\"items\\\": [\\n      {\\n        \\\"id\\\": \\\"brass-lens\\\",\\n        \\\"path\\\": \\\"entities/brass-lens\\\"\\n      }\\n    ],\\n    \\\"factions\\\": [\\n      {\\n        \\\"id\\\": \\\"net-menders\\\",\\n        \\\"path\\\": \\\"entities/net-menders\\\"\\n      }\\n    ],\\n    \\\"creatures\\\": [],\\n    \\\"lore\\\": []\\n  },\\n  \\\"initial_state\\\": {\\n    \\\"entities\\\": [\\n      {\\n        \\\"id\\\": \\\"gull-point\\\",\\n        \\\"kind\\\": \\\"place\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"gull-point\\\",\\n          \\\"path\\\": \\\"entities/gull-point\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Gull Point Lighthouse\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A white tower on the headland. Its lamp has been dark for three nights.\\\",\\n          \\\"status\\\": \\\"Dark\\\",\\n          \\\"region\\\": \\\"North headland\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"saltmarket\\\",\\n        \\\"kind\\\": \\\"place\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"saltmarket\\\",\\n          \\\"path\\\": \\\"entities/saltmarket\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"The Saltmarket\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"Fish stalls, rope sellers and gossip under canvas awnings.\\\",\\n          \\\"region\\\": \\\"Harbour\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"harbourmaster-ida\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"harbourmaster-ida\\\",\\n          \\\"path\\\": \\\"entities/harbourmaster-ida\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Harbourmaster Ida Brandt\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"Keeps the tide book and every rumour in town.\\\",\\n          \\\"location\\\": \\\"Harbour office\\\",\\n          \\\"allegiance\\\": \\\"The town\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"old-fen\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"old-fen\\\",\\n          \\\"path\\\": \\\"entities/old-fen\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Old Fen\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"The last keeper before the light was automated.\\\",\\n          \\\"location\\\": \\\"The Saltmarket\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"brass-lens\\\",\\n        \\\"kind\\\": \\\"object\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"brass-lens\\\",\\n          \\\"path\\\": \\\"entities/brass-lens\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Brass lens\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A palm-sized lens from the lighthouse lamp, scratched on one side.\\\",\\n          \\\"purpose\\\": \\\"Shows faint writing on the lighthouse glass when held to the light.\\\",\\n          \\\"location\\\": \\\"Gull Point Lighthouse\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"net-menders\\\",\\n        \\\"kind\\\": \\\"group\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"net-menders\\\",\\n          \\\"path\\\": \\\"entities/net-menders\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"The Net-Menders\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A guild of fishers who mend nets and keep old harbour customs.\\\",\\n          \\\"goals\\\": [\\n            \\\"Bring the Marigold home\\\",\\n            \\\"Keep the light burning\\\"\\n          ]\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"captain-vane\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"captain-vane\\\",\\n          \\\"path\\\": \\\"entities/captain-vane\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Captain Vane\\\",\\n          \\\"visibility\\\": \\\"gm_private\\\",\\n          \\\"description\\\": \\\"Owner of the Marigold, alive and hiding.\\\",\\n          \\\"location\\\": \\\"Sealed cellar\\\"\\n        }\\n      }\\n    ],\\n    \\\"facts\\\": [\\n      {\\n        \\\"id\\\": \\\"marigold-missing\\\",\\n        \\\"fact\\\": \\\"The fishing boat Marigold has not returned for three nights.\\\",\\n        \\\"known_by\\\": [\\n          \\\"player\\\"\\n        ]\\n      },\\n      {\\n        \\\"id\\\": \\\"light-dark\\\",\\n        \\\"fact\\\": \\\"Gull Point Lighthouse went dark the same night.\\\",\\n        \\\"known_by\\\": [\\n          \\\"player\\\"\\n        ]\\n      }\\n    ],\\n    \\\"mechanics\\\": []\\n  },\\n  \\\"structure\\\": [\\n    {\\n      \\\"id\\\": \\\"act-1\\\",\\n      \\\"title\\\": \\\"The dark tower\\\",\\n      \\\"summary\\\": \\\"Find out why the light went out.\\\",\\n      \\\"situations\\\": [\\n        \\\"The party arrives at Gull Point at dusk as the town gathers on the quay.\\\"\\n      ],\\n      \\\"branches\\\": [\\n        \\\"Ask the Harbourmaster, or climb the tower first.\\\"\\n      ],\\n      \\\"consequences\\\": [\\n        \\\"What the party learns changes who in town will talk to them.\\\"\\n      ],\\n      \\\"dynamic_encounter_guidance\\\": [\\n        \\\"Use the recorded people and places; record new ones as they appear.\\\"\\n      ],\\n      \\\"planned_encounters\\\": [],\\n      \\\"objectives\\\": [\\n        \\\"relight\\\"\\n      ],\\n      \\\"setting_refs\\\": [\\n        \\\"entities/gull-point\\\",\\n        \\\"entities/harbourmaster-ida\\\"\\n      ]\\n    }\\n  ],\\n  \\\"objectives\\\": [\\n    {\\n      \\\"id\\\": \\\"relight\\\",\\n      \\\"title\\\": \\\"Relight Gull Point\\\",\\n      \\\"description\\\": \\\"Learn why the lamp failed and light it again.\\\",\\n      \\\"completion_conditions\\\": [\\n        \\\"The lamp at Gull Point is lit again in play.\\\"\\n      ]\\n    }\\n  ],\\n  \\\"ending\\\": {\\n    \\\"mode\\\": \\\"finite\\\",\\n    \\\"outcomes\\\": [\\n      {\\n        \\\"id\\\": \\\"light-restored\\\",\\n        \\\"outcome\\\": \\\"The light burns again over the harbour.\\\",\\n        \\\"conditions\\\": [\\n          \\\"The lamp at Gull Point is lit again in play.\\\"\\n        ],\\n        \\\"immediate_aftermath\\\": [\\n          \\\"The town gathers on the quay.\\\"\\n        ],\\n        \\\"after_story\\\": null,\\n        \\\"open_world\\\": false\\n      }\\n    ]\\n  },\\n  \\\"gm_guidance\\\": {\\n    \\\"instructions\\\": \\\"Play the mystery from the recorded world. No mechanics.\\\",\\n    \\\"player_freedom\\\": \\\"The player chooses where to go and whom to trust.\\\",\\n    \\\"preparation_detail\\\": \\\"This short Plan is enough.\\\",\\n    \\\"railroading\\\": \\\"Light; let clues lead.\\\"\\n  },\\n  \\\"secrets\\\": [],\\n  \\\"side_content\\\": [],\\n  \\\"completion_conditions\\\": [\\n    \\\"The lamp at Gull Point is lit again in play.\\\"\\n  ],\\n  \\\"continuation_conditions\\\": [],\\n  \\\"failure_conditions\\\": [],\\n  \\\"unsupported_mechanics\\\": []\\n}\\n\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-d5b326c7804e4ab7903cce7330d44b46",
+        "provider_response_id": "provider-response-e061beb60816446b9e963b0a6d203c73",
         "result": {
          "bytes_written": 6982,
          "path": "campaign-plan.json",
@@ -9101,7 +9049,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-d30e7082d9ea4619a4bcc414c5e7bb6d",
+        "provider_response_id": "provider-response-b273535aaf6f42d69c3d471eeb6460f4",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -9116,11 +9064,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 76,
+         "elapsed_ms": 114,
          "last_operation": "write",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 25,
+         "quiet_ms": 29,
          "revision": 157
         },
         "attempt_id": "attempt-plan-chat",
@@ -9159,7 +9107,7 @@
         },
         "arguments": "{\"path\":\"campaign-plan.md\",\"content\":\"# Harbour Lights\\n\\nThe lighthouse at Gull Point went dark the night the Marigold failed to come home.\\n\\nThe party arrives at Gull Point at dusk. The town wants the light back, and someone knows more than they say.\\n\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-dce8d014512d44a9862457d27fe3a7b7",
+        "provider_response_id": "provider-response-d0ccde0fc0204bbda882ffed1a51f785",
         "result": {
          "bytes_written": 212,
          "path": "campaign-plan.md",
@@ -9180,7 +9128,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-4f72cb96714b4f7eb630e3a5f9332204",
+        "provider_response_id": "provider-response-d881c4b09d1b48d6b78cbbb5a853adf0",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -9195,11 +9143,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 69,
+         "elapsed_ms": 114,
          "last_operation": "write",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 21,
+         "quiet_ms": 28,
          "revision": 39
         },
         "attempt_id": "attempt-plan-chat-md",
@@ -9522,10 +9470,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "29051b70a66b4a4dbe3eb62b76802e09",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695272.6340141,
-     "last_seen": 1797695272.6340141,
+     "id": "8c69346cba174de28825670f0d106c83",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983706.2602954,
+     "last_seen": 1797983706.2602954,
      "count": 1
     },
     {
@@ -9545,11 +9493,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 334.6,
-     "id": "b8aeccf3733445a197e1f2585a75754d",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695272.6341152,
-     "last_seen": 1797695272.6341152,
+     "duration_ms": 514.1,
+     "id": "7da4e98d517549b29169fed23e0ca766",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983706.2604449,
+     "last_seen": 1797983706.2604449,
      "count": 1
     },
     {
@@ -9569,11 +9517,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 68.1,
-     "id": "0d3fc0ad1fed4944abdb1663369c6513",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695272.7023475,
-     "last_seen": 1797695272.7023475,
+     "duration_ms": 89.1,
+     "id": "3e891e9fb3b14566acc9fa7c3b343462",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983706.3496873,
+     "last_seen": 1797983706.3496873,
      "count": 1
     },
     {
@@ -9593,11 +9541,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2743.1,
-     "id": "a9757b0f7ee5429188aa4475091edc15",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.445525,
-     "last_seen": 1797695275.445525,
+     "duration_ms": 3243.1,
+     "id": "5fb8680b25aa4811bf25d3568f6ce7bb",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983709.5928795,
+     "last_seen": 1797983709.5928795,
      "count": 1
     },
     {
@@ -9617,11 +9565,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 13.7,
-     "id": "e7f7fe03c0244a12b14eb223ea9d8a2f",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.4456048,
-     "last_seen": 1797695275.4456048,
+     "duration_ms": 19.9,
+     "id": "c661d921a78046b7ba3cc73bc781dee5",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983709.5929565,
+     "last_seen": 1797983709.5929565,
      "count": 1
     },
     {
@@ -9641,11 +9589,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 233.7,
-     "id": "7ea04e030f334a789a54f8ec8376dbc9",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.6793742,
-     "last_seen": 1797695275.6793742,
+     "duration_ms": 272.1,
+     "id": "f1f7ad2fc9aa4b3c80fb692795ff70b9",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983709.865069,
+     "last_seen": 1797983709.865069,
      "count": 1
     },
     {
@@ -9665,11 +9613,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.0,
-     "id": "f3ad593feff9428ea718d4883f6d2bec",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.6814485,
-     "last_seen": 1797695275.6814485,
+     "duration_ms": 3.2,
+     "id": "9549f66fa541405eb0fa1999e3a48294",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983709.8683357,
+     "last_seen": 1797983709.8683357,
      "count": 1
     },
     {
@@ -9689,11 +9637,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.0,
-     "id": "d707589329694fa3a3faea5a94d35c9e",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.6835406,
-     "last_seen": 1797695275.6835406,
+     "duration_ms": 3.0,
+     "id": "ff13e585913143f4858c3f23b475c644",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983709.8714328,
+     "last_seen": 1797983709.8714328,
      "count": 1
     },
     {
@@ -9713,11 +9661,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3385.9,
-     "id": "f05521fb52c2445180b43ba36909452c",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.683575,
-     "last_seen": 1797695275.683575,
+     "duration_ms": 4128.1,
+     "id": "8146c4bf756345b0a55997f6a76e8c36",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983709.8714728,
+     "last_seen": 1797983709.8714728,
      "count": 1
     },
     {
@@ -9737,11 +9685,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.5,
-     "id": "d5056e7b2a70447c82efbf9cbd456b10",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.6913507,
-     "last_seen": 1797695275.6913507,
+     "duration_ms": 7.7,
+     "id": "d59e07f5a3dd4c72a0c920652a8a4520",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983709.8795354,
+     "last_seen": 1797983709.8795354,
      "count": 1
     },
     {
@@ -9761,11 +9709,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.4,
-     "id": "375b9249a2a84927b8770c6d8d24de8b",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.6939204,
-     "last_seen": 1797695275.6939204,
+     "duration_ms": 2.2,
+     "id": "ae6f3597018640ec95be19454362d6b5",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983709.88196,
+     "last_seen": 1797983709.88196,
      "count": 1
     },
     {
@@ -9786,10 +9734,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.1,
-     "id": "021f5e3c8aef472e9b3cf17b9483789e",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.694654,
-     "last_seen": 1797695275.694654,
+     "id": "78ffa158db8140beb73f6daec338aa9a",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983709.8826475,
+     "last_seen": 1797983709.8826475,
      "count": 1
     },
     {
@@ -9809,11 +9757,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4.6,
-     "id": "a5d6db501b1f457f8cd60a20747971f9",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.6994345,
-     "last_seen": 1797695275.6994345,
+     "duration_ms": 8.2,
+     "id": "17b2687968a84fb8b507c561c96c81a8",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983709.8910313,
+     "last_seen": 1797983709.8910313,
      "count": 1
     },
     {
@@ -9833,11 +9781,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 29.4,
-     "id": "e3ba34a742c94f558e958902c41037c3",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.7290592,
-     "last_seen": 1797695275.7290592,
+     "duration_ms": 32.6,
+     "id": "026f6984015e4a1f9de5284e935f47e9",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983709.923942,
+     "last_seen": 1797983709.923942,
      "count": 1
     },
     {
@@ -9857,11 +9805,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 150.8,
-     "id": "097f8650745f4093bc0cc4fa591bdb5f",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.8801804,
-     "last_seen": 1797695275.8801804,
+     "duration_ms": 173.6,
+     "id": "c2ec78df471447c1b9ea16bbbdabda11",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983710.0978327,
+     "last_seen": 1797983710.0978327,
      "count": 1
     },
     {
@@ -9881,12 +9829,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 72.2,
-     "id": "3859b4ed55184ebf8fbd27e81b31597d",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.9527457,
-     "last_seen": 1797695275.9527457,
-     "count": 1
+     "duration_ms": 133.3,
+     "id": "af1a888a2ed44eec9ce286acd99073d3",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983710.1859963,
+     "last_seen": 1797983719.7167807,
+     "count": 6
     },
     {
      "format": 1,
@@ -9905,11 +9853,11 @@
      "severity": "error",
      "error_code": "other_rejection",
      "error_type": "CommandRejected",
-     "duration_ms": 7.8,
-     "id": "8f25e6ac05df45f69134f3e49d445dec",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695275.9608088,
-     "last_seen": 1797695275.9608088,
+     "duration_ms": 7.9,
+     "id": "b35d430a48e14bc897b09eb7dca9fa2f",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983710.1941466,
+     "last_seen": 1797983710.1941466,
      "count": 1
     },
     {
@@ -9929,11 +9877,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 5375.9,
-     "id": "b71003c4d3e64539aace759ccce86adc",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695281.3370564,
-     "last_seen": 1797695281.3370564,
+     "duration_ms": 8557.1,
+     "id": "279238f2ac704c15aad67421d0d75df6",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983718.7515407,
+     "last_seen": 1797983718.7515407,
      "count": 1
     },
     {
@@ -9953,11 +9901,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 10.0,
-     "id": "0a5fba6b63734b5f840e446789dd3932",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695281.3473144,
-     "last_seen": 1797695281.3473144,
+     "duration_ms": 19.3,
+     "id": "ab2d1b7e15344d9b891834ccb8d84a58",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983718.77115,
+     "last_seen": 1797983718.77115,
      "count": 1
     },
     {
@@ -9977,36 +9925,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 130.8,
-     "id": "b4a920cfe74c4451afadb998aee5905e",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695281.4785523,
-     "last_seen": 1797695281.603562,
+     "duration_ms": 195.3,
+     "id": "4a7ba8fa02b945df991754dc8aac65f7",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983718.9671383,
+     "last_seen": 1797983719.1588347,
      "count": 2
-    },
-    {
-     "format": 1,
-     "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
-     "runtime": "source",
-     "platform": {
-      "os": "windows",
-      "major": 10,
-      "minor": 0,
-      "build": 26300
-     },
-     "operation": "advance_guided_campaign_draft",
-     "outcome": "ok",
-     "severity": "info",
-     "error_code": "none",
-     "error_type": "none",
-     "duration_ms": 71.7,
-     "id": "d95ead891904432ea27e554dcd728d93",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695281.6746905,
-     "last_seen": 1797695281.943938,
-     "count": 5
     },
     {
      "format": 1,
@@ -10025,11 +9949,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 952.1,
-     "id": "371cd2df88324f33acd450ca0a121ca9",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695282.8962967,
-     "last_seen": 1797695282.8962967,
+     "duration_ms": 1440.7,
+     "id": "04625e0a20e943f493f8cfaa59d32b3c",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983721.1577442,
+     "last_seen": 1797983721.1577442,
      "count": 1
     },
     {
@@ -10049,11 +9973,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 956.5,
-     "id": "111b4e0c0bfa479ea6e404bceecbed8e",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695283.85302,
-     "last_seen": 1797695283.85302,
+     "duration_ms": 1459.8,
+     "id": "0a86e01194134812885d52e12250aad0",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983722.6178071,
+     "last_seen": 1797983722.6178071,
      "count": 1
     },
     {
@@ -10073,11 +9997,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 25.0,
-     "id": "5fe2cfeb2b934799a7e1ba120ce88d8e",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695283.8784573,
-     "last_seen": 1797695283.8784573,
+     "duration_ms": 53.4,
+     "id": "aad87f12818240379dfba2125c2368cf",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983722.671849,
+     "last_seen": 1797983722.671849,
      "count": 1
     },
     {
@@ -10098,10 +10022,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "cc8423f2f69d471cb9e4f55240204a35",
-     "session": "7cf793d320ba480d9b4982da4e95a05d",
-     "first_seen": 1797695283.8953564,
-     "last_seen": 1797695283.8953564,
+     "id": "3fca05bdbb974eb3ab89977f0bbe2e3d",
+     "session": "d520d70b17064323a211e0a79f16e32d",
+     "first_seen": 1797983722.7061195,
+     "last_seen": 1797983722.7061195,
      "count": 1
     }
    ]
