@@ -3113,6 +3113,8 @@ struct NeriCast {
     members: Vec<J>,
     /// Walls on the map.
     walls: Vec<J>,
+    /// Changes to the scene before the fight.
+    stage: fn(&mut J),
 }
 
 impl NeriCast {
@@ -3124,7 +3126,7 @@ impl NeriCast {
             "shillelagh" => ("druid", 1, "wisdom"),
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
-            "fog_cloud" => ("sorcerer", 1, "charisma"),
+            "fog_cloud" | "fire_bolt" | "shield" => ("sorcerer", 1, "charisma"),
             "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
@@ -3144,6 +3146,7 @@ impl NeriCast {
             others: vec![],
             members: vec![],
             walls: vec![],
+            stage: |_| {},
         }
     }
 
@@ -3172,6 +3175,11 @@ impl NeriCast {
         let (member, state) = rift_member(1, "bram", Some("companion"));
         self.members.push(member);
         self.others.push(("bram", at, state));
+        self
+    }
+
+    fn stage(mut self, stage: fn(&mut J)) -> Self {
+        self.stage = stage;
         self
     }
 
@@ -3237,6 +3245,7 @@ impl NeriCast {
         rolls.extend(self.dice.iter().cloned());
         let mut scene = field(bodies);
         scene["geometry"] = J::Array(self.walls.clone());
+        (self.stage)(&mut scene);
         let mut participants = vec![bard];
         participants.extend(self.members.iter().cloned());
         play(json!({"id":id,"description":"A bard casts from a Combat map spell card.","covers":[],
@@ -3766,6 +3775,151 @@ fn map_scorching_ray_fires_every_ray_at_the_chosen_creature() {
                 card_row(6, "Wolf", json!("Hit; damage 4"))
             ]),
         );
+}
+
+/// Three rays at a wolf that can't see Neri: each rolls two d20s and keeps the higher.
+fn rays_with_advantage() -> Vec<J> {
+    [rolled(20, &[3, 15]), rolled(6, &[3, 3]), rolled(20, &[2, 4]), rolled(20, &[15, 3]), rolled(6, &[2, 2])]
+        .concat()
+}
+
+/// Neri stands in the dark, beside a hostile wolf in the light. It can't see her, so her rays have
+/// Advantage, and being beside it gives them no Disadvantage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn rays_from_the_dark_have_advantage_beside_an_enemy() {
+    NeriCast::new("scorching_ray", "cast-spell", "spell_slot_2", json!({"target":"wolf-1"}))
+        .wolf_at(5.0)
+        .stage(|scene| {
+            scene["entities"][0]["metadata"]["lighting"] = json!("darkness");
+            scene["entities"][1]["metadata"]["enemy_of"] = json!(["neri"]);
+        })
+        .dice(rays_with_advantage())
+        .passes(
+            "map-cast-rays-from-the-dark",
+            json!([
+                wolf_hp_is(1),
+                card_row(4, "Wolf", json!("Hit; damage 6")),
+                card_row(5, "Wolf", json!("Miss; damage 0")),
+                card_row(6, "Wolf", json!("Hit; damage 4"))
+            ]),
+        );
+}
+
+/// Before any fight, Neri casts `cast` at the wolf five feet away, which can't see her.
+fn casts_unseen(id: &str, cast: &NeriCast, aim: J, dice: Vec<J>, wolf_hp: i64) {
+    let (bard, bard_state) = cast.caster(None);
+    let mut call = json!({"spell": cast.spell, "caster": "neri", "caster_state": "neri", "slot_resource": cast.slot,
+        "verbal_component_available": true, "somatic_component_available": true, "enemy_within_5_feet": true,
+        "close_enemy_can_see_caster": false, "close_enemy_incapacitated": false});
+    call.as_object_mut().unwrap().extend(aim.as_object().unwrap().clone());
+    let result = play(json!({
+        "id": id, "description": "A bard casts at a wolf that can't see her.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": dice,
+        "steps": [step("I cast at the wolf from the dark.",
+                       vec![wolf(), tool("cast_spell_outside_combat", call)],
+                       json!([committed(1), wolf_hp_is(wolf_hp)]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Outside a fight the GM says who sees whom, for each target of the rays.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn rays_at_a_creature_that_cannot_see_the_caster_have_advantage() {
+    casts_unseen(
+        "unseen-caster-rays",
+        &NeriCast::new("scorching_ray", "cast-spell", "spell_slot_2", json!({})),
+        json!({"attack_targets": ["wolf-1", "wolf-1", "wolf-1"], "attack_targets_within_5_feet": ["wolf-1"],
+               "attack_targets_unable_to_see_caster": ["wolf-1"], "caster_unseen_attack_targets": [],
+               "targets_max_distance": 5, "all_attack_targets_have_clear_path": true}),
+        rays_with_advantage(),
+        1,
+    );
+}
+
+/// The same for a spell with one target.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bolt_at_a_creature_that_cannot_see_the_caster_has_advantage() {
+    casts_unseen(
+        "unseen-caster-bolt",
+        &NeriCast::new("fire_bolt", "cast-spell", "cantrip", json!({})),
+        json!({"target": "wolf-1", "target_distance": 5, "caster_can_see_target": true,
+               "target_can_see_caster": false}),
+        [rolled(20, &[3, 15]), rolled(10, &[4])].concat(),
+        7,
+    );
+}
+
+/// The mage behind `walls` has the first turn and lets it pass. Then Neri's first ray, whose d20
+/// shows `face`, hits the mage, who answers with Shield.
+/// The mage's AC is 13, and Shield and the cover both raise it: the ray misses, and so do the other two.
+fn a_ray_meets_shield_behind(id: &str, walls: &[J], face: i64) {
+    let (bard, bard_state) =
+        NeriCast::new("scorching_ray", "cast-spell", "spell_slot_2", json!({})).caster(Some("companion"));
+    let (mut mage, mage_state) =
+        NeriCast::new("shield", "cast-self", "spell_slot_1", json!({})).caster(Some("companion"));
+    mage["id"] = json!("mage");
+    let hp = mage_state["hp"].clone();
+    let mut scene =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("mage", [30.0, 0.0, 0.0], "humanoid")]);
+    scene["geometry"] = json!(walls);
+    let completes = || tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    let result = play(json!({
+        "id": id, "description": "A mage behind cover answers a ray with Shield.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "mage": mage_state}}],
+        "participants": [bard, mage], "rolls": rolled(20, &[5, 15, face, 2, 2]),
+        "steps": [step("I loose three rays at the mage.", vec![
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "mage", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]})),
+            tool("end_combat_turn", json!({})),
+            tool("begin_srd_spell_action", json!({
+                "spell": "scorching_ray", "caster": "neri", "caster_state": "neri",
+                "slot_resource": "spell_slot_2", "attack_targets": ["mage", "mage", "mage"],
+                "verbal_component_available": true, "somatic_component_available": true})),
+            completes(),
+            tool("cast_srd_reaction_spell", json!({
+                "spell": "shield", "caster": "mage", "caster_state": "mage", "slot_resource": "spell_slot_1",
+                "reaction_trigger_id": "action-1", "verbal_component_available": true,
+                "somatic_component_available": true})),
+            completes(),
+            ends_the_fight(),
+        ], json!([
+            committed(2), committed(3), committed(4), committed(5),
+            {"subject": "state", "path": [LASTING, "pending_srd_actions"], "equals": {}},
+            {"subject": "state", "path": [ENTITIES, "mage", "resources", "spell_slot_1"], "equals": 1},
+            {"subject": "state", "path": [ENTITIES, "mage", "hp"], "equals": hp}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Half Cover's +2 counts with Shield's +5: AC 20, and the ray's total is 19.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn half_cover_and_shield_both_stop_a_ray() {
+    a_ray_meets_shield_behind(
+        "ray-shield-half-cover",
+        &[yard_wall("wall-1", [14.0, -10.0, 0.0], [15.0, 0.06, 20.0])],
+        14,
+    );
+}
+
+/// Three-Quarters Cover's +5 counts with Shield's +5: AC 23, and the ray's total is 21.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn three_quarters_cover_and_shield_both_stop_a_ray() {
+    a_ray_meets_shield_behind(
+        "ray-shield-three-quarters-cover",
+        &[
+            yard_wall("wall-1", [14.0, -10.0, 0.0], [15.0, 0.06, 20.0]),
+            yard_wall("wall-2", [16.0, -10.0, 0.0], [17.0, 10.0, 2.0]),
+        ],
+        16,
+    );
 }
 
 /// A spell the acting character can't cast is refused on the map before anything runs.
@@ -7712,20 +7866,29 @@ fn mara_swings() -> J {
 
 /// Mara Flint, the starter Barbarian (level 1, Strength 17), against the sturdy wolf 5 ft away,
 /// her turn first. The first step's replies start the fight.
-fn barbarian_fight(id: &str, mara_state: impl FnOnce(&mut J), mut steps: Vec<J>, rolls: Vec<J>) -> JsonMap {
+fn barbarian_fight(id: &str, mara_state: impl FnOnce(&mut J), steps: Vec<J>, rolls: Vec<J>) -> JsonMap {
+    barbarian_fight_after(id, mara_state, vec![], steps, rolls)
+}
+
+/// [`barbarian_fight`], with `before` played once the wolf is there and before the fight starts.
+fn barbarian_fight_after(
+    id: &str,
+    mara_state: impl FnOnce(&mut J),
+    before: Vec<J>,
+    mut steps: Vec<J>,
+    rolls: Vec<J>,
+) -> JsonMap {
     let (barbarian, mut state) = starter("barbarian", "mara");
     mara_state(&mut state);
-    let start = [
-        sturdy_wolf(),
-        tool(
-            "start_combat_encounter_entities",
-            json!({
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({
             "first_actor": "mara", "second_actor": "wolf-1", "first_surprised": false,
             "second_surprised": false, "tie_winner": "first",
             "combat_scenes": [field(vec![body("mara", [0.0, 0.0, 0.0], "humanoid"),
                                          body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
-        ),
-    ];
+    );
+    let start = [vec![sturdy_wolf()], before, vec![start]].concat();
     steps[0]["replies"].as_array_mut().unwrap().splice(0..0, start);
     let mut all_rolls = vec![d20(15), d20(5)];
     all_rolls.extend(rolls);
@@ -8008,7 +8171,9 @@ fn true_strike_begins_against_a_creature_in_reach() {
                 "true_strike_weapon": "dagger", "true_strike_attack_mode": "melee",
                 "true_strike_damage_choice": "weapon", "true_strike_two_handed": false})),
             tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-        ], json!([committed(2), committed(3)]))]
+        ], json!([committed(2), committed(3),
+            {"subject": "tool_results", "path": [3, "result", "result", "result_card", "details", 2],
+             "equals": {"label": "Target AC", "value": 12, "emphasis": false}}]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -9565,6 +9730,40 @@ fn a_creature_can_hold_its_breath() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Rage counts on an Opportunity Attack made with Strength: 6 + 3 Strength + 2 Rage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn rage_adds_its_damage_to_an_opportunity_attack() {
+    let result = barbarian_fight_after(
+        "rage-opportunity",
+        |_| {},
+        vec![hostile("mara", "wolf-1")],
+        vec![step(
+            "I rage and dare the wolf to run.",
+            vec![
+                rage(),
+                ends_the_turn(),
+                tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [20, 0, 0]})),
+                tool(
+                    "prepare_srd_coordinate_opportunity",
+                    json!({"reactor_state": "mara", "actor_can_see_target": true, "target_can_see_actor": true,
+                           "take_reaction": true, "weapon": "greataxe"}),
+                ),
+                tool(
+                    "resolve_opportunity_attack",
+                    json!({"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                           "disadvantage": false}),
+                ),
+                tool("complete_srd_coordinate_movement", json!({"continue_movement": true})),
+                ends_the_turn(),
+            ],
+            json!([committed(7), wolf_hp(29)]),
+        )],
+        vec![d20(14), json!({"sides": 12, "value": 6})],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A campaign on the rules 0.4.2 shipped, stopped mid-fight with a cast open, takes these rules: no
 /// conflict, its state as it was, and the open cast completes.
 #[test]
@@ -9576,6 +9775,28 @@ fn a_042_fight_with_a_cast_open_takes_the_rules_update() {
         the_cast_settles(),
         &the_wolf_fails_its_save(),
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A creature held under water runs out of breath, and the sixth level of Exhaustion kills it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn six_levels_of_exhaustion_kill() {
+    let (character, state) = starter("fighter", "bram");
+    let result = play(json!({
+        "id": "exhaustion-kills", "description": "The wolf drowns.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": [],
+        "steps": [step("I hold the wolf under for an hour.", vec![
+            wolf(),
+            tool("set_srd_respiration", json!({"target_state": "wolf-1", "medium": "water"})),
+            tool("advance_srd_lasting_time", json!({"elapsed_rounds": 600})),
+        ], json!([
+            committed(2),
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "exhaustion_level"], "equals": 6},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "is_alive"], "equals": false}
+        ]))]
+    }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 

@@ -62370,8 +62370,6 @@ tools:
       error: A Charmed creature cannot attack its charmer.
     - condition: damage_dice_count >= 1 and damage_dice_count <= 20
       error: Attack damage must use between 1 and 20 homogeneous dice.
-    - condition: reactor.actor_size_projected != true
-      error: This supplied attack needs actual resized weapon identity before resolution.
     - condition: actor_state.form_statistics_replaced != true and actor_state.form_cloud != true
       error: Use the actual transformed form's source-defined attacks and anatomy.
     effects:
@@ -62665,7 +62663,7 @@ tools:
               _ray_raw_damage: _ray_raw_damage
           - set:
               field: _attack_unallocated_roll_penalty
-              value: max(0, -(_ray_raw_damage + damage_modifier))
+              value: max(0, -(_ray_raw_damage + _damage_modifier))
           - set:
               field: _damage_roll
               value:
@@ -62691,7 +62689,7 @@ tools:
             value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage
         - set:
             field: _actor_call_expression_1
-            value: max(0, _reaction_damage_total + damage_modifier)
+            value: max(0, _reaction_damage_total + _damage_modifier)
         - condition: actor_state.spell_divine_favor == true and (_attack_outcome == 'hit' or _attack_outcome
             == 'critical_hit') and attack_uses_weapon == true
           on_true:
@@ -63112,6 +63110,7 @@ tools:
       required: false
       description: For a Rogue's Sneak Attack without Advantage, an ally of the attacker within 5 feet
         of the target when the fight isn't on the map. On the map leave it out; the engine finds the ally.
+    - param_attack_ability_330c0afbf2c03c87
   reroll_srd_disciplined_save:
     effects:
     - set:
@@ -69214,7 +69213,7 @@ tools:
               _ray_raw_damage: _ray_raw_damage
           - set:
               field: _attack_unallocated_roll_penalty
-              value: max(0, -(_ray_raw_damage + damage_modifier))
+              value: max(0, -(_ray_raw_damage + _damage_modifier))
           - set:
               field: _damage_roll
               value:
@@ -74023,7 +74022,7 @@ tools:
             condition: dead
         - call: record_srd_actual_death
           params:
-            target_state: '{_target_id}'
+            target_state: '{target}'
         - call: end_srd_concentration_node
           params:
             source_state: '{target}'
@@ -74031,7 +74030,7 @@ tools:
           condition: _concentration_target_state_id != null
         - call: settle_srd_clone_death
           params:
-            target_state: '{_target_id}'
+            target_state: '{target}'
           condition: lasting_state.has_clone_bodies == true
     - set:
         field: _exhaustion_after
@@ -84535,7 +84534,7 @@ tools:
     - set:
         field: _target_can_see_caster
         value: target_can_see_caster
-      condition: target_can_see__casting_pc_actor == true
+      condition: target_can_see_caster != null
     - set:
         field: _target_can_see_caster
         value: true
@@ -84627,7 +84626,7 @@ tools:
     - set:
         field: _close_enemy_can_see_caster
         value: _allocation_fact_close_enemy_can_see_caster
-      condition: close_enemy_can_see__casting_pc_actor == true
+      condition: _allocation_fact_close_enemy_can_see_caster != null
     - set:
         field: _close_enemy_incapacitated
         value: false
@@ -84725,7 +84724,7 @@ tools:
     - set:
         field: _attack_targets_unable_to_see_caster
         value: _allocation_fact_attack_targets_unable_to_see_caster
-      condition: attack_targets_unable_to_see__casting_pc_actor == true
+      condition: _allocation_fact_attack_targets_unable_to_see_caster != null
     - set:
         field: _attack_targets_within_5_feet
         value: []
@@ -103855,18 +103854,6 @@ tools:
     - require:
         condition: caster_state.extended_casting.book_required != true or spellbook_readable == true
         error: Continue reading the Wizard spellbook for Ritual Adept.
-    - condition: spell == 'astral_projection'
-      on_true:
-      - call: prepare_srd_astral_targets
-        params:
-          caster_state: '{_caster_state_id}'
-          astral_companions: '{astral_companions}'
-          companions_willing: '{all_targets_willing}'
-        export_context:
-          _astral_material_target_count: _astral_material_target_count
-      - set:
-          field: _material_target_count
-          value: _astral_material_target_count
     - call: resolve_srd_spell_materials
       params:
         caster_state: '{_caster_state_id}'
@@ -103918,7 +103905,6 @@ tools:
         params:
           lasting_state: state
           elapsed_ticks: '{_elapsed_ticks}'
-          witness_state_ids: '{witness_state_ids}'
           known_spell_effect: '{known_spell_effect}'
         export_context:
           _lasting_tick: _lasting_tick
@@ -103940,7 +103926,6 @@ tools:
       - call: process_srd_turn_effects
         params:
           lasting_state: state
-          witness_state_ids: '{witness_state_ids}'
           known_spell_effect: '{known_spell_effect}'
         export_context:
           _turn_effect_rows: _turn_effect_rows
@@ -104360,61 +104345,6 @@ tools:
     - set:
         field: _material_target_count
         value: material_target_count
-    - condition: spell == 'banishment' or spell == 'maze'
-      on_true:
-      - set:
-          field: _exile_selected_slot
-          value: _spell_definition.base_level
-      - set:
-          field: _exile_selected_slot
-          value: 1
-        condition: _cast_resource == 'spell_slot_1'
-      - set:
-          field: _exile_selected_slot
-          value: 2
-        condition: _cast_resource == 'spell_slot_2'
-      - set:
-          field: _exile_selected_slot
-          value: 3
-        condition: _cast_resource == 'spell_slot_3'
-      - set:
-          field: _exile_selected_slot
-          value: 4
-        condition: _cast_resource == 'spell_slot_4'
-      - set:
-          field: _exile_selected_slot
-          value: 5
-        condition: _cast_resource == 'spell_slot_5'
-      - set:
-          field: _exile_selected_slot
-          value: 6
-        condition: _cast_resource == 'spell_slot_6'
-      - set:
-          field: _exile_selected_slot
-          value: 7
-        condition: _cast_resource == 'spell_slot_7'
-      - set:
-          field: _exile_selected_slot
-          value: 8
-        condition: _cast_resource == 'spell_slot_8'
-      - set:
-          field: _exile_selected_slot
-          value: 9
-        condition: _cast_resource == 'spell_slot_9'
-      - call: validate_srd_travel_exile_cast
-        params:
-          caster_state: '{_caster_state_id}'
-          spell: '{spell}'
-          slot_level: '{_exile_selected_slot}'
-          targets: '{targets}'
-    - call: validate_srd_teleport_cast
-      params:
-        caster_state: '{_caster_state_id}'
-        destination_subject: '{travel_destination_subject}'
-        targets: '{targets}'
-        all_targets_willing: '{all_targets_willing}'
-        witness_state_ids: '{witness_state_ids}'
-      condition: spell == 'teleport'
     - call: prepare_srd_contingency_cast
       params:
         caster: '{_caster_id}'
@@ -112552,7 +112482,7 @@ tools:
           witness_state_ids: '{_pending_action.lite_scorching_ray_cursor.parameters.witness_state_ids}'
           minor_elementals_damage_type: '{_pending_action.lite_scorching_ray_cursor.parameters.minor_elementals_damage_type}'
           pending_action_id: '{pending_action_id}'
-          lasting_state: null
+          lasting_state: '{_lasting_state_id}'
         export_context:
           _spell_summary_rows: _spell_summary_rows
           _spell_detail_rows: _spell_detail_rows
@@ -166880,12 +166810,8 @@ tools:
         == 'line' and area_width_feet >= 1))) or (origin_kind == 'point' and range_feet >= 1 and origin_distance
         <= range_feet and (area_shape == 'cube' or area_shape == 'sphere') and area_width_feet == 0)
       error: The authoritative area origin does not satisfy this spell definition.
-    - condition: targeting_profile != 'chain' or (origin_kind == 'primary_target' and area_shape == 'chain'
-        and area_size_feet == 0 and area_width_feet == 0 and range_feet == 150 and origin_distance <=
-        range_feet and primary_target_id in targets and caster_can_see_target == true)
+    - condition: targeting_profile != 'chain'
       error: The authoritative chain origin does not satisfy this spell definition.
-    - condition: save_ability == 'dexterity' or (not half_cover_targets and not three_quarters_cover_targets)
-      error: Constitution-save area spells do not accept Dexterity-cover projections.
     - condition: (failed_save_condition == 'none' and failed_save_condition_rounds == 0 and failed_save_condition_expiry
         == 'rounds_repeat_save') or (failed_save_condition == 'blinded' and ((failed_save_condition_expiry
         == 'rounds_repeat_save' and failed_save_condition_rounds > 0) or (failed_save_condition_expiry
@@ -191535,18 +191461,6 @@ tools:
     - set:
         field: _cast_resource
         value: _contingent_setup.slot_resource
-    - condition: spell == 'astral_projection'
-      on_true:
-      - call: prepare_srd_astral_targets
-        params:
-          caster_state: '{_caster_state_id}'
-          astral_companions: '{astral_companions}'
-          companions_willing: '{all_targets_willing}'
-        export_context:
-          _astral_material_target_count: _astral_material_target_count
-      - set:
-          field: _material_target_count
-          value: _astral_material_target_count
     - call: resolve_srd_spell_materials
       params:
         caster_state: '{_caster_state_id}'
@@ -198168,9 +198082,6 @@ tools:
     - require:
         condition: _xd_caster.metadata.plane != null and dwelling_id != ''
         error: Use the actual caster plane and a unique dwelling identity.
-    - set:
-        field: _xd_range
-        value: _scene_distance
     - require:
         condition: len(floor_cells[0]) == 3
         error: Each floor cell needs three integer coordinates.
@@ -203846,7 +203757,7 @@ tools:
     effects:
     - call: project_srd_transformation
       params:
-        actor_state: '{_target_state_id}'
+        target_state: '{_target_state_id}'
         lasting_state: state
       condition: target_state.has_transformations == true
     - require:
@@ -226036,11 +225947,6 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   create_srd_animated_zombie_body:
     effects:
-    - condition: lasting_state.has_hallow_sources == true
-      on_true:
-      - call: resolve_srd_hallow_benefits
-        params:
-          target_state: '{_corpse_state_id}'
     - require:
         condition: corpse_state.is_alive == false and corpse_state.death_tick != null and corpse_state.body_available
           == true and corpse_state.body_animated_actor_id == null
@@ -228582,7 +228488,8 @@ tools:
         error: Ghoul Claw needs this actual validated character's native species.
     - set:
         field: _ghoul_claw_elf
-        value: target_character.data.species == 'elf'
+        value: target_character.data.species in definitions.srd_species_ids and definitions.srd_species_ids[target_character.data.species]
+          == 'elf'
     metadata:
       category: internal
       visible_to_player: false
@@ -249570,6 +249477,7 @@ tools:
         params:
           actor_state: '{_caster_state_id}'
           amount: '{_tsunami_raw}'
+          lasting_state: '{_lasting_state_id}'
         export_context:
           _ray_raw_damage: _ray_raw_damage
       - set:
@@ -275117,7 +275025,6 @@ tools:
         source_state_id: '{record.caster}'
         game_damage_roll: true
         unallocated_roll_penalty: '{remaining_penalty}'
-        lasting_state: '{_lasting_state_id}'
       export_context:
         _effective_damage: _effective_damage
     - set:
@@ -305280,6 +305187,7 @@ tools:
         params:
           actor_state: '{_caster_state_id}'
           amount: '{_hellish_damage_total}'
+          lasting_state: '{_lasting_state_id}'
         export_context:
           _actor_modified_damage: _actor_modified_damage
       - set:
@@ -307215,7 +307123,7 @@ tools:
         - label: '''Attack total'''
           value: _attack_adjusted_total
         - label: '''Target AC'''
-          value: _attack_effective_armor_class
+          value: _effective_target_armor_class
         - label: '''Cover AC bonus'''
           value: _true_strike_cover_bonus
         - label: '''Casting ability'''
@@ -349307,6 +349215,14 @@ tools:
               field: _lite_object_patched_body
               value: merge(_object_scene, _lite_object_metadata_patch)
           - set:
+              field: _lite_current_patch
+              value: {}
+          - set:
+              field: _lite_current_patch
+              value: lasting_state.lite_exploration_objects[object_id].pending_patch
+            condition: lasting_state.lite_exploration_objects != null and object_id in lasting_state.lite_exploration_objects
+              and lasting_state.lite_exploration_objects[object_id].pending_patch != null
+          - set:
               field: _lite_object_owned_changes
               value: merge(_lite_current_patch, _world_changes)
           - condition: lasting_state.lite_exploration_objects == null
@@ -352169,9 +352085,6 @@ tools:
         field: _minor_created_id
         value: ''''''
     - set:
-        field: _minor_has_cube
-        value: false
-    - set:
         field: _minor_source_hashes
         value:
           druidcraft: b15c07da3a8dd3547ba596372da6f13f6523d40cd3da746224fc3d75cf6b29b4
@@ -352485,25 +352398,6 @@ tools:
     - set:
         field: lasting_state.srd_last_minor_world_event.geometry
         value: null
-    - condition: _minor_has_cube == true
-      on_true:
-      - set:
-          field: _minor_event
-          value: lasting_state.srd_last_minor_world_event
-      - set:
-          field: _minor_geometry_change
-          value:
-            geometry:
-              kind: '''cube'''
-              face: minor_cube_face
-              min: _minor_cube_min
-              max: _minor_cube_max
-      - set:
-          field: _minor_event
-          value: merge(_minor_event, _minor_geometry_change)
-      - set:
-          field: lasting_state.srd_last_minor_world_event
-          value: _minor_event
     - condition: minor_mode == 'fire_play' or minor_mode == 'invisible_hand'
       on_true:
       - list_push:
@@ -367615,11 +367509,11 @@ tools:
       - set:
           field: _hand_existing_cover
           value: 2
-        condition: _cantrip_combat_cover == 'half'
+        condition: cover == 'half'
       - set:
           field: _hand_existing_cover
           value: 5
-        condition: _cantrip_combat_cover == 'three_quarters'
+        condition: cover == 'three_quarters'
       - call: resolve_srd_effective_armor_class
         params:
           target_state: '{_target_id}'
@@ -367632,11 +367526,11 @@ tools:
       - set:
           field: _spell_target_armor_class
           value: _spell_target_armor_class + 2
-        condition: _cantrip_combat_cover == 'half'
+        condition: cover == 'half'
       - set:
           field: _spell_target_armor_class
           value: _spell_target_armor_class + 5
-        condition: _cantrip_combat_cover == 'three_quarters'
+        condition: cover == 'three_quarters'
       - set:
           field: _spell_attack_outcome
           value: '''failure'''
