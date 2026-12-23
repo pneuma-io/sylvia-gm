@@ -545,7 +545,7 @@ fn casts(
         &campaign.state,
         &campaign.participants,
     )?;
-    let castable = crate::tactical_grid::castable_spells(&data, character);
+    let castable = crate::tactical_grid::cast_choices(&data, character);
     let mut casts = Vec::new();
     for choice in castable.as_array().into_iter().flatten() {
         let elsewhere =

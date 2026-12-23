@@ -234,7 +234,7 @@ ui_surfaces:
   - id: ask-for-rest
     label: Ask for a rest
     say: I ask the captain for a rest.
-    granted_when: actor_state.rank == 1
+    granted_when: actor.data.name == 'Bo'
   - id: ring-bell
     label: Ring the bell
     intent: ring_bell
@@ -495,9 +495,10 @@ fn an_option_and_the_availability_check_give_one_answer() {
             // One that only gives the player words runs nothing, so there is nothing to check.
             let whole = |option: &&J| option["open"] == json!([]) && option["asks_gm"] == false;
             for listed in character(&options, who).iter().filter(whole) {
-                let request = json!([{"source": {"kind": "panel", "surface_id": listed["surface"], "action_id": listed["action"]},
-                                      "selection": {"actor": who}}]);
-                let checked = player_action_availability(&store, CAMPAIGN, revision, &request, &json!([])).await.unwrap();
+                let request = json!([step_on(&listed["surface"], &listed["action"], who)]);
+                let checked = player_action_availability(&store, CAMPAIGN, revision, &request, &json!([]))
+                    .await
+                    .unwrap();
                 let result = &checked["results"][0];
                 let cost = result.get("cost").cloned().unwrap_or(J::Null);
                 assert_eq!(
@@ -531,7 +532,11 @@ fn a_campaign_not_in_play_offers_nothing_and_says_why() {
 
 /// A queued step, as the page and the availability check name it.
 fn step(action: &str, rower: &str) -> J {
-    json!({"source": {"kind": "panel", "surface_id": "crew", "action_id": action}, "selection": {"actor": rower}})
+    step_on(&json!("crew"), &json!(action), rower)
+}
+
+fn step_on(panel: &J, action: &J, rower: &str) -> J {
+    json!({"source": {"kind": "panel", "surface_id": panel, "action_id": action}, "selection": {"actor": rower}})
 }
 
 #[test]
@@ -562,7 +567,7 @@ fn an_option_counts_what_the_steps_already_queued_will_spend() {
         assert_eq!(answers(json!([pull(), pull()]), "ann", "hail-the-shore").await, (json!(true), J::Null));
         let bo = answers(json!([]), "bo", "pull-oar").await;
         assert_eq!(answers(json!([pull(), pull()]), "bo", "pull-oar").await, bo);
-        // A step that no longer resolves takes nothing.
+        // A step that doesn't resolve now takes nothing.
         assert_eq!(answers(json!([step("gone", "ann"), pull()]), "ann", "pull-oar").await.0, true);
         // Nothing follows the turn's queued end.
         let ended = (json!(false), json!("Ship the oar is already queued."));
@@ -640,8 +645,8 @@ fn older_rules_learn_who_has_a_control_from_a_newer_version_and_never_guess() {
         // Of two newer versions the newest answers: 1.10 comes after 1.9.
         let nobody = [("call-the-stroke", Some("'false'")), ("ask-for-rest", Some("'false'"))];
         let unrecorded = [
-            ("raise-signal", Some("actor_state.no_such_field >= 1")),
-            ("pass-the-word", Some("actor_state.no_such_field != null and actor_state.no_such_field >= 1")),
+            ("raise-signal", Some("actor.data.no_such_field >= 1")),
+            ("pass-the-word", Some("actor.data.no_such_field != null and actor.data.no_such_field >= 1")),
             ("pull-oar", Some("'false'")),
         ];
         install(&store, "1.10.0", &unrecorded).await;
@@ -668,7 +673,7 @@ fn a_newer_version_that_is_only_bundled_answers_without_being_installed() {
         let named = |source: String| source.replacen(&format!("id: {PACKAGE}"), &format!("id: {shipped}"), 1);
         let silent = [("call-the-stroke", None), ("ask-for-rest", None), ("raise-signal", None)];
         let nobody = [("call-the-stroke", Some("'false'")), ("ask-for-rest", Some("'false'"))];
-        let broken = [("raise-signal", Some("actor_state.no_such_field >= 1"))];
+        let broken = [("raise-signal", Some("actor.data.no_such_field >= 1"))];
         let directory = scratch("options-bundled");
         let (store, thread) = crew_on(directory.path(), &named(rules("1.2.0", &silent))).await;
         let write = |version: &str, grants: &[(&str, Option<&str>)]| {

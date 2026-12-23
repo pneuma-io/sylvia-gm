@@ -228,8 +228,8 @@ mod tests {
             fields_read(&json!(text)).iter().map(|path| path.join(".")).collect()
         };
         assert_eq!(
-            read("lookup(actor.data.crafts, 'id', actor_state.craft, 'rank', 0) >= 2 or actor_state.kit[0].size != null"),
-            ["actor.data.crafts", "actor_state.craft", "actor_state.kit"].map(str::to_owned).into()
+            read("lookup(actor.data.crafts, 'id', actor.data.craft, 'rank', 0) >= 2 or actor.data.kit[0].size != null"),
+            ["actor.data.crafts", "actor.data.craft", "actor.data.kit"].map(str::to_owned).into()
         );
         assert!(read("true").is_empty());
     }

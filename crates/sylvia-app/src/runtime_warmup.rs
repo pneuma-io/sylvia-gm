@@ -11,7 +11,7 @@
 //! result, and a runtime that fails to parse fails again, the same way, for the read that needs
 //! it.
 
-use crate::bundled_packages::BundledPackages;
+use crate::bundled_packages::{BundledPackages, SRD_PACKAGE_ID};
 use crate::package_runtime::{
     warm_execution_parse, WarmupPriority, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
 };
@@ -23,8 +23,6 @@ use sylvia_store::{AuthorityStore, StoreResult};
 /// At most this many runtimes are warmed: the few a player opens first. Every one is parsed in
 /// turn, and each stays in the cache until newer parses push it out.
 pub const WARMED_RUNTIMES: usize = 3;
-
-const SRD_PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
 
 /// The packages whose runtimes to warm: the primary packages of the active campaigns, most
 /// recently played first, then the bundled SRD Lite, which a new campaign uses. Each package

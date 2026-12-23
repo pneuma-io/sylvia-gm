@@ -516,6 +516,11 @@ pub(super) fn player_surfaces(store: &AuthorityStore, campaign_id: &str) -> Resu
 }
 
 /// The first mapping in a list whose `id` is `wanted`.
+/// The panel a control's source names.
+pub(super) fn panel_of(source: &Json) -> &Json {
+    source.get("surface_id").unwrap_or(&Json::Null)
+}
+
 fn find_by_id<'a>(items: Option<&'a Json>, wanted: &Json) -> Option<&'a JsonMap> {
     let Some(Json::Array(items)) = items else { return None };
     items
@@ -567,14 +572,13 @@ pub(super) fn resolve_panel_control(
     known_map: bool,
 ) -> Result<ResolvedControl, Failure> {
     let campaign_id = snapshot.state.campaign_id.as_str();
-    let surface_id = source.get("surface_id").cloned().unwrap_or(Json::Null);
+    let panel = panel_of(source);
     let panel_action_id = source.get("action_id").cloned().unwrap_or(Json::Null);
     let unavailable = || rejected_with("Panel action is unavailable", "panel_action_unavailable");
     let invalid = || rejected_with("Panel action is invalid", "panel_action_invalid");
     let selection_invalid = || rejected_with("Panel action selection is invalid", "panel_action_invalid");
     let surfaces = player_surfaces(store, campaign_id)?;
-    let Some(surface) =
-        surfaces.iter().find(|item| same_value(item.get("id").unwrap_or(&Json::Null), &surface_id))
+    let Some(surface) = surfaces.iter().find(|item| same_value(item.get("id").unwrap_or(&Json::Null), panel))
     else {
         return Err(unavailable());
     };
@@ -817,9 +821,8 @@ pub(super) fn player_action_preview(
     let mut segment: Option<JsonMap> = None;
     if panel && sylvia_domain::json_read::is_set(selection) {
         let surfaces = player_surfaces(store, &snapshot.state.campaign_id)?;
-        let surface_id = source.get("surface_id").cloned().unwrap_or(Json::Null);
-        let surface =
-            surfaces.iter().find(|row| same_value(row.get("id").unwrap_or(&Json::Null), &surface_id));
+        let wanted = panel_of(source);
+        let surface = surfaces.iter().find(|row| same_value(row.get("id").unwrap_or(&Json::Null), wanted));
         let action_id = source.get("action_id").unwrap_or(&Json::Null);
         let action = surface.and_then(|surface| find_by_id(surface.get("actions"), action_id));
         if let (Some(surface), Some(action)) = (surface, action) {

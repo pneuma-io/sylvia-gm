@@ -705,7 +705,7 @@ fn cast_choice<'a>(selection: &JsonMap, entities: &'a [Json], action_id: &str) -
 }
 
 /// The spells an actor can cast from a map's resolved source.
-pub(crate) fn castable_spells(source: &Json, actor: &str) -> Json {
+pub(crate) fn cast_choices(source: &Json, actor: &str) -> Json {
     project_castable_spells(&source["castable_spells"], Some(&actor.into()))
 }
 
