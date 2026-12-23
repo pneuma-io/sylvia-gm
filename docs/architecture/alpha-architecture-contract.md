@@ -499,8 +499,9 @@ scene first: `narrate` blocks in a reply with no other call are shown at once as
 The Campaign File interface then submits only the durable note changes, or an unchanged
 disposition, without a player-facing response; its narration argument is no longer offered, and one
 that supplies it is refused with nothing changed, so the update cannot revise what the player has
-read. Anything carried out after those words makes
-them an ordinary beat again, and the close is owed as before. The turn stays open until that
+read. Only when the Ruleset refuses a change that scene tells is the argument offered again, for a
+passage shown after the scene that says the change didn't happen. Anything carried out after those
+words makes them an ordinary beat again, and the close is owed as before. The turn stays open until that
 disposition succeeds: a refused update is corrected inside the turn, so a message the player
 queued meanwhile runs only after the corrected disposition. Stop during the update leaves the
 shown scene in the story, and the next exchange's disposition records what this one did not.

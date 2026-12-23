@@ -2,15 +2,16 @@
 //! are the closing scene, shown at once, and the Campaign File update that follows records only the
 //! file's changes. Three rules hold: the update can't revise what was shown, the turn stays open
 //! (so a queued message waits) until a refused update is corrected, and a stop during the update
-//! leaves the shown scene standing.
+//! leaves the shown scene standing. When the rules refuse a change the shown scene tells, the update
+//! may add a passage after it.
 
 use serde_json::{json, Value as J};
 use sylvia_agent::provider_session::tools::{provider_tools, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT};
 use sylvia_agent::provider_turn::decisions::{
     round_closes_the_response, shown_closing_completes_the_turn, tool_round_can_release_narration,
 };
-use sylvia_agent::provider_turn::round::require_checked_campaign_file_narration;
-use sylvia_agent::provider_turn::state::ProviderTurnState;
+use sylvia_agent::provider_turn::round::{require_checked_campaign_file_narration, ResponseArgument};
+use sylvia_agent::provider_turn::state::{ProviderTurnState, ShownRefusal};
 use sylvia_agent::provider_turn::tool_checks::{
     record_unchanged_campaign_file, record_updated_campaign_file,
 };
@@ -30,8 +31,8 @@ fn closing_scene_shown() -> ProviderTurnState {
     state
 }
 
-/// The Campaign File update as the model is offered it, before and after the closing scene.
-fn offered_update(narration_held: bool, closing_words_shown: bool) -> JsonMap {
+/// The Campaign File update as the model is offered it in `state`.
+fn offered_update(state: &ProviderTurnState) -> JsonMap {
     let schema = json!({"type": "object", "properties": {"memories": {"type": "array"}}, "additionalProperties": false});
     let J::Object(schema) = schema else { unreachable!("an object literal") };
     let mut tool = ModelMechanicsTool::new(
@@ -44,7 +45,7 @@ fn offered_update(narration_held: bool, closing_words_shown: bool) -> JsonMap {
     );
     tool.category = "narrative_state".into();
     let (mut tools, aliases) = provider_tools(&[tool]).unwrap();
-    require_checked_campaign_file_narration(&mut tools, &aliases, narration_held, closing_words_shown);
+    require_checked_campaign_file_narration(&mut tools, &aliases, ResponseArgument::of(state));
     tools[0]["function"]["parameters"].as_object().unwrap().clone()
 }
 
@@ -58,11 +59,11 @@ fn required(parameters: &JsonMap) -> Vec<String> {
 
 #[test]
 fn the_update_after_the_shown_closing_scene_cannot_revise_it() {
-    let before = offered_update(false, false);
+    let before = offered_update(&ProviderTurnState::default());
     assert!(before["properties"].get(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT).is_some());
     assert!(required(&before).contains(&CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT.to_owned()));
 
-    let after = offered_update(false, true);
+    let after = offered_update(&closing_scene_shown());
     assert!(
         after["properties"].get(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT).is_none(),
         "the narration argument is not offered once the scene is shown"
@@ -72,9 +73,25 @@ fn the_update_after_the_shown_closing_scene_cannot_revise_it() {
     assert!(after["properties"].get("memories").is_some(), "the file's own changes are still offered");
 
     // Held prose (no scene shown) keeps the argument, optional, as before.
-    let held = offered_update(true, false);
+    let mut holding = ProviderTurnState::default();
+    holding.locals.buffered_narration = Some("The fire settles to embers.".into());
+    let held = offered_update(&holding);
     assert!(held["properties"].get(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT).is_some());
     assert!(!required(&held).contains(&CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT.to_owned()));
+}
+
+#[test]
+fn after_a_rules_refusal_the_update_can_add_a_passage_to_the_shown_scene() {
+    let mut state = closing_scene_shown();
+    state.locals.shown_refusal = ShownRefusal::Untold;
+    let offered = offered_update(&state);
+    let argument = &offered["properties"][CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT];
+    assert!(argument["description"].as_str().unwrap().contains("without repeating or retelling it"));
+    assert!(!required(&offered).contains(&CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT.to_owned()));
+
+    // Once the player has read that passage, nothing is left to add.
+    state.locals.shown_refusal = ShownRefusal::Told;
+    assert!(offered_update(&state)["properties"].get(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT).is_none());
 }
 
 #[test]
