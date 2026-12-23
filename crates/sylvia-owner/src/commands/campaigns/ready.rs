@@ -191,7 +191,7 @@ pub(super) fn activation_value(result: &sylvia_domain::package_library::Activati
 /// The installed snapshots this campaign may adopt, the bundled update first.
 pub(crate) async fn handle_campaign_rules_update_options(
     ctx: &DispatchContext,
-    p: super::opening::CampaignId,
+    p: sylvia_commands::campaign_reads::CampaignId,
 ) -> CodedResult<Json> {
     use sylvia_app::authority::campaign_rules_update::campaign_rules_update_options;
     campaign_rules_update_options(&ctx.store, &ctx.bundled, &p.campaign_id)
