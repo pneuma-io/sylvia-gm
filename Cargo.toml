@@ -16,6 +16,7 @@ members = [
     "crates/sylvia-agent",
     "crates/sylvia-owner",
     "crates/sylvia-compare",
+    "crates/sylvia-lab",
     # Update signing: the release key file and manifest signing, for `cargo xtask` and the
     # owner's tests. Nothing in it ships.
     "crates/sylvia-update-signing",
@@ -41,6 +42,7 @@ sylvia-engine = { path = "crates/sylvia-engine" }
 sylvia-store = { path = "crates/sylvia-store" }
 sylvia-app = { path = "crates/sylvia-app" }
 sylvia-commands = { path = "crates/sylvia-commands" }
+sylvia-lab = { path = "crates/sylvia-lab" }
 sylvia-provider = { path = "crates/sylvia-provider" }
 sylvia-agent = { path = "crates/sylvia-agent" }
 

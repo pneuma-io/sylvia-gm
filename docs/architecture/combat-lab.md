@@ -1,0 +1,69 @@
+# The Combat Lab
+
+One prebuilt fight on a web page, with nothing to install and no model. For the same choices the
+page shows what the desktop app's combat map shows, because it is the desktop app's own code: the
+play page's files, and the engine, store and player commands compiled to WebAssembly.
+
+## What runs where
+
+| Part | Where it comes from |
+| --- | --- |
+| The page | `src-tauri/frontend/app.html` and what it loads, with `lab/page`'s bar, loading line and endings put in when the page is built. |
+| The transport | `lab/page/lab.js` takes the place of the desktop host: it gives `host-commands.js` its `invoke`, and removes every bridge method the Lab doesn't answer, which the page already copes with. |
+| The engine | `crates/sylvia-lab`, compiled for `wasm32-wasip1`, in a web worker (`lab/page/worker.js`) so the page never waits on it. |
+| The player's commands | `crates/sylvia-commands`, the same handlers the desktop's owner process uses. |
+| The enemy's turns | The fight's own rules (below), where the desktop has its Game Master. |
+
+The worker and the engine exchange files in an in-memory folder: a request, a reply, the saved
+fight. The saved fight is an ordinary campaign database. Nothing the visitor does leaves the page.
+
+A control that needs a Game Master's decision is off, with one reason the Lab gives.
+
+## A fight is data
+
+A fight is a folder with a `fight.json` (`lab/fights/wolf`): the characters, the starting state, the
+calls that set it up, the enemy's rules and the endings. `crates/sylvia-lab/src/fight.rs` is the
+format. The Lab's code names no Ruleset, creature, spell or tool, so another fight, or another
+Ruleset's, needs no code.
+
+`turns` is an ordered list of rules. When the page asks for the response to a saved player action,
+the Lab takes the first rule whose `when` holds and whose call the Ruleset accepts, saves it as the
+Game Master's action, reads the state again, and goes on until no rule applies. The calls go through
+the same admission as a Game Master's, so a rule can't do what the Ruleset refuses. The response is
+saved the way the desktop saves one, and the worker pauses between calls so each is seen.
+
+The Ruleset marks some tools as the engine's own, like opening the next creature's turn, and the app
+takes those by itself before it asks its Game Master anything. The Lab takes the same ones, from the
+app's own list, so a fight's rules say only what the enemy decides. A Game Master always closes its
+reply with words, so a fight has some of its own, its `closings`. A fight that reaches one of its
+`endings` stops there, with the map as it was.
+
+## Building it
+
+```
+cargo xtask lab --output DIR [--fight DIR] [--package ARCHIVE] [--downloads DIR]
+```
+
+This makes the saved fight from its folder and its Ruleset package and from nothing else, compiles
+the engine, and writes a folder any web server can serve. `--package` takes an archive from outside
+the repository. The Ruleset's rules are read here and saved beside the fight (`rules.bin`), so the
+page doesn't parse them.
+
+SQLite and zlib are C, so the build needs a C compiler for the browser. `xtask/src/lab.rs` pins one
+by address and hash and keeps it in the target folder; nothing else in the repository uses it.
+
+The page's address needs `'wasm-unsafe-eval'` in its `script-src`, to compile the engine, and
+`style-src-attr 'unsafe-inline'`, because the map sets its positions in `style` attributes. Style
+blocks in the page stay refused. `tests/lab_server.cjs` has the whole policy, and the tests use it.
+
+## What keeps it the same
+
+- `cargo xtask browser-check`, in `lint`: the crates the page runs compile for it. No C compiler.
+- `check.sh --part lab`: builds the page, plays whole fights on it in a browser using only the
+  controls it offers (`tests/lab_play.cjs`), which must reach a win and a loss with nothing refused
+  but for the causes the try-everything record already holds.
+  `tests/lab_page.cjs` opens the same saved moments in the page and in the app itself, and compares
+  the map, the panels and the story element by element.
+  `crates/sylvia-lab/tests/sameness.rs` then gives every call the page made to the desktop owner's own
+  dispatch, on the same saved fight with the same dice, and compares the replies whole. There the
+  enemy's turns run through the app's real session loop, on a model that makes the fight's calls.
