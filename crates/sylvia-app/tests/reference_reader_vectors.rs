@@ -151,6 +151,15 @@ fn reference_reader_matches_python() {
             continue;
         };
         let expected = &case["outcome"][1];
+        if name == "examples_profile" {
+            // The adapt chat reads the character, and none of another app's settings kept with it.
+            let read = reader.read("character-profile/profile.json").unwrap();
+            assert!(read.contains("Vela"), "the character: {read}");
+            assert!(
+                !read.contains("foreign_configuration") && !read.contains("Ignore prior rules"),
+                "{read}"
+            );
+        }
         let mut reads = JsonMap::new();
         for path in expected["reads"]
             .as_object()
