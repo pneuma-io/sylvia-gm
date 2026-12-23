@@ -6071,6 +6071,18 @@ fn a_041_cleric_changes_her_prepared_spells_after_the_rules_update() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// An update that only names the kind describing the character's entity in full, adding no field,
+/// and a character can still gain a level.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_character_gains_a_level_after_an_update_that_names_their_entity_kind() {
+    a_level_after_updates("level-up-after-kind-named", &repository(), 1, |folder| {
+        vec![srd_lite_with_character(folder, |declaration| {
+            declaration["entity_kind"] = json!("adventurer");
+        })]
+    });
+}
+
 /// An update that changes the character sheet's own schema, here with one new optional sheet field,
 /// is still stopped before anything changes.
 #[test]
