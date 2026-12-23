@@ -1,6 +1,6 @@
-# Counts that may only fall (`cargo xtask ratchet`, xtask/src/ratchet.rs). A count above its
-# value here fails; `cargo xtask ratchet --update` records lower ones. Raise one only by hand,
-# and say why in the pull request.
+# Counts that may only fall (`cargo xtask ratchet`, xtask/src/ratchet.rs). No pull request edits
+# this file. One that raises a count adds a file to xtask/ratchet-changes/ (its README says how);
+# `cargo xtask ratchet --update` records the counts here at a rules bump and before a release.
 
 # python-comments: comment lines naming Python or its libraries
 python-comments crates/sylvia-agent 310
