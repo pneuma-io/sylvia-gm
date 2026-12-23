@@ -137,7 +137,7 @@ the complete documentation set. Their original dates and evidence limits remain 
 | [`operations/windows-release-checklist.md`](operations/windows-release-checklist.md) | The order of the Windows release steps (checks, build, installed-app pass, staging, publishing) for the Rust build. |
 | [`operations/dependency-advisories.md`](operations/dependency-advisories.md) | The RustSec advisories accepted rather than fixed, each with its reason and what would bring it back. |
 | [`rust-port/release-build.md`](rust-port/release-build.md) | The Rust release build: commands, the release layout and notices, version stamps, and the release-payload checks with the Python tests they replace. The commands are `cargo xtask` ([`xtask/README.md`](../xtask/README.md), the whole release flow). |
-| [`rust-port/differences.md`](rust-port/differences.md) | Intentional differences from 0.4.1, the player impact and the checks that cover them. |
+| [`rust-port/differences.md`](rust-port/differences.md) | Intentional differences from 0.4.1, the player impact and the checks that cover them. New ones are files in [`rust-port/differences/`](rust-port/differences/README.md). |
 | [`rust-port/comparison-tool.md`](rust-port/comparison-tool.md) | The comparison tool (`sylvia-compare`): recording and checking owner, WebUI and browser sessions against the recorded 0.4.1 behaviour, and writing a session. |
 | [`rust-port/third-party-ports.md`](rust-port/third-party-ports.md) | Third-party code the Rust port translates and the native libraries it loads, with versions and licences. |
 | [`testing/feature-map.json`](testing/feature-map.json) | Player-facing features linked to their contract sections and existing checks; a supporting reference, not acceptance or run results. |

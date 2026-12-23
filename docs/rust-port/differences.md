@@ -2,16 +2,16 @@
 
 Sylvia GM 0.4.2 is the Rust rewrite. Saved campaigns, rules and dice behave as in 0.4.1: saves
 written by 0.4.1 open unchanged, the canonical bytes that saves and packages are hashed by are
-the same, and seeded dice give the same rolls. This file lists every change a player or an
-author can notice, with why it was made. The release notes link here.
+the same, and seeded dice give the same rolls. This file and the folder `differences/` list every
+change a player or an author can notice, with why it was made. The release notes link here.
 
 Each row names its detailed record in `ledger/port-differences.md` (the code, the old and new
 behaviour exactly, and the tests). That file also keeps the port's differences that nobody using
 Sylvia can observe, such as the order of headers on the wire or which internal error class a
 damaged record raises.
 
-A pull request that changes what players or authors see adds its row here, with its reason and
-its test, and its detail to the record if it needs more than a line.
+A pull request that changes what players or authors see adds a file of its own to
+[`differences/`](differences/README.md), with its reason and its test. This table takes no new rows.
 
 ## Playing
 
