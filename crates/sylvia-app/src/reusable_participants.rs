@@ -698,6 +698,16 @@ fn text_eq(value: &Json, text: &str) -> bool {
     same_value(value, &Json::from(text))
 }
 
+/// The saved character a library participant was made from, if any, whatever Ruleset it is for.
+pub(crate) fn source_profile_id(storage_root: &Path, artifact_id: &str) -> Option<String> {
+    if !is_artifact_id(artifact_id) {
+        return None;
+    }
+    let record = read_text(&library_root(storage_root).join(artifact_id).join("record.json")).ok()?;
+    let source = validate_source_profile(loads(&record).ok()?.get("source_profile")?).ok()??;
+    source["artifact_id"].as_str().map(str::to_owned)
+}
+
 /// `load_reusable_participant(storage_root, artifact_id, package=..., declaration=...,
 /// campaign_setting=..., legacy_campaign_setting=..., setting_character_schema=...)`: load and
 /// revalidate one exact local participant without trusting its record.

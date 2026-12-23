@@ -133,8 +133,8 @@ a source link, in [`docs/architecture/harness-limits.md`](docs/architecture/harn
 - Suppress a lint only with `#[expect(lint, reason = "…")]`.
 - Sylvia's behaviour is its own, with 0.4.1's recordings as the compatibility net: do not copy
   Python's or another library's internals to match an accident of their implementation, and
-  prefer a maintained crate to a translation. A change players or authors could notice goes in
-  `docs/rust-port/differences.md` with its reason and test; the rules are in
+  prefer a maintained crate to a translation. A change players or authors could notice gets its
+  own file in `docs/rust-port/differences/` with its reason and test; the rules are in
   `docs/rust-port/README.md`.
 
 ## Comments
@@ -162,9 +162,9 @@ write the type, lint, test or `cargo xtask ratchet` entry, then delete the comme
 | The shipped owner has no test-only features or crates | `cargo xtask owner-features` |
 | `sylvia-commands` and the crates below it compile for a browser page | `cargo xtask browser-check` (needs no C compiler) |
 | No new dependency between workspace crates without its line in `xtask/crate-deps.txt` | `cargo xtask deps` |
-| No new Python or history comments, name-only docs, untyped JSON maps or Python exception names | `cargo xtask ratchet` (`xtask/ratchet.txt`) |
+| No new Python or history comments, name-only docs, untyped JSON maps or Python exception names | `cargo xtask ratchet` (`xtask/ratchet.txt`, which no pull request edits; a rise is a file in `xtask/ratchet-changes/`) |
 | Every harness limit registered with its reason and leading harness | `cargo xtask ratchet` and `docs/architecture/harness-limits.md` |
-| Each row id in `docs/rust-port/differences.md` and the port's ledger used once | `cargo xtask ratchet` |
+| Each difference players or authors notice is a file in `docs/rust-port/differences/`; its older tables take no new rows | `cargo xtask ratchet` |
 | Page scripts type-check under strict mode | `tsc --checkJs` with `src-tauri/frontend/jsconfig.json` (`check.sh --part frontend`) |
 | Players see the same thing | the recorded sessions and vectors (`check.sh --part sessions`) |
 

@@ -24,8 +24,8 @@ the deliverable `Sylvia-GM/Rust Rewrite/Rewrite plan.md`.
 ## Rules for changing Sylvia's Rust code
 
 1. **A change players or authors could notice is a reviewed difference.** It goes in
-   `differences.md` with its reason and its test, in the pull request that makes it. Nothing
-   differs from 0.4.1 silently.
+   `differences/` as a file of its own, with its reason and its test, in the pull request that
+   makes it. Nothing differs from 0.4.1 silently.
 2. **Text the model or the player reads is data.** Prompts, tool names, tool descriptions, tool
    schemas and error messages are kept byte for byte unless a change is agreed. Long texts live
    in data files that Rust loads. A reworded error changes model behaviour and breaks prompt
@@ -288,7 +288,7 @@ No check opens a microphone: capture itself (a real stream on cpal) is confirmed
 | `ledger/lane-N-*.md` | The port's record: one row per Python file with its Rust target |
 | `commands.md` | The 137 owner commands and which the Rust owner answers |
 | `comparison-tool.md` | How to record and check sessions, and how to write one |
-| `differences.md` | The intended differences from 0.4.1, which the release notes link to |
+| `differences.md`, `differences/` | The intended differences from 0.4.1, which the release notes link to; a new one is a file in the folder |
 | `third-party-ports.md` | Third-party code Sylvia translates, with its licence, and the crates that replaced the port's translations |
 | `sites/*.md` | Hash, JSON encoding, regex, Unicode, length-limit and YAML call sites by lane |
 | `tools/sapi_speech.ps1` | Windows' speech synthesiser reading the dictation tests' clips |

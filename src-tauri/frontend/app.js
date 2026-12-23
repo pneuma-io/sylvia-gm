@@ -96,6 +96,7 @@ const SylviaGMFrontend = (() => {
     installSelectedPackage,
     previewRulesetFile,
     previewSelectedCharacterCard,
+    renderCharacterCardPreview,
     refreshRulesetBrowser,
     selectRulesetPackage,
     startImportRepair,
@@ -393,6 +394,7 @@ const SylviaGMFrontend = (() => {
   }
 
   function wireControls() {
+    window.SylviaPortraits?.configure(() => state.bridge);
     if (state.controlsWired) return;
     state.controlsWired = true;
     initComposerResize();
@@ -465,6 +467,7 @@ const SylviaGMFrontend = (() => {
     $('import-character-card-btn').addEventListener('click', () => {
       void previewSelectedCharacterCard();
     });
+    $('character-card-preview-item').addEventListener('change', renderCharacterCardPreview);
     $('confirm-character-card-btn').addEventListener('click', () => {
       void confirmSelectedCharacterCard();
     });

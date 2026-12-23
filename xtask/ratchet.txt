@@ -1,6 +1,6 @@
-# Counts that may only fall (`cargo xtask ratchet`, xtask/src/ratchet.rs). A count above its
-# value here fails; `cargo xtask ratchet --update` records lower ones. Raise one only by hand,
-# and say why in the pull request.
+# Counts that may only fall (`cargo xtask ratchet`, xtask/src/ratchet.rs). No pull request edits
+# this file. One that raises a count adds a file to xtask/ratchet-changes/ (its README says how);
+# `cargo xtask ratchet --update` records the counts here at a rules bump and before a release.
 
 # python-comments: comment lines naming Python or its libraries
 python-comments crates/sylvia-agent 310
@@ -46,14 +46,14 @@ name-only-docs xtask 0
 
 # json-maps: untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests
 json-maps crates/sylvia-agent 1678
-json-maps crates/sylvia-app 1898
+json-maps crates/sylvia-app 1897
 json-maps crates/sylvia-base 12
 json-maps crates/sylvia-commands 109
 json-maps crates/sylvia-compare 81
 json-maps crates/sylvia-domain 369
 json-maps crates/sylvia-engine 189
 json-maps crates/sylvia-lab 31
-json-maps crates/sylvia-owner 625
+json-maps crates/sylvia-owner 624
 json-maps crates/sylvia-provider 543
 json-maps crates/sylvia-store 581
 json-maps xtask 5
@@ -76,7 +76,7 @@ ruleset-names crates/sylvia-base 4
 ruleset-names crates/sylvia-commands 5
 ruleset-names crates/sylvia-domain 99
 ruleset-names crates/sylvia-engine 73
-ruleset-names crates/sylvia-owner 1371
+ruleset-names crates/sylvia-owner 1363
 ruleset-names crates/sylvia-provider 51
 ruleset-names crates/sylvia-store 26
 ruleset-names xtask 56

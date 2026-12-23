@@ -3,6 +3,9 @@
 //!
 //! Only a name is required. A field that is absent is `missing`; one that can't be used is taken out
 //! and named in `left_out`, and the rest of the character goes on.
+//!
+//! A persona, the character a player is in another app, is read the same way. SillyTavern keeps all
+//! of a player's personas in one file, so a file may hold several.
 
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::weburl::http_asset_reference;
@@ -44,6 +47,11 @@ const LISTS: [(&str, &str, usize, bool); 4] = [
 
 /// The format of a character from Marinara Engine's own file.
 pub(crate) const MARINARA_CHARACTER: &str = "marinara-character";
+/// The format of a persona from each app. A saved character with one of these is the player's own.
+pub(crate) const MARINARA_PERSONA: &str = "marinara-persona";
+pub(crate) const SILLYTAVERN_PERSONA: &str = "sillytavern-persona";
+/// The most personas read from one file.
+const MAX_PERSONAS: usize = 256;
 
 /// A character brought to shape.
 pub(crate) struct Card {
@@ -61,6 +69,10 @@ pub(crate) struct Card {
     pub(crate) left_out: Vec<String>,
     /// Another app's own parts of its file, which only that app uses.
     pub(crate) app_parts: Vec<String>,
+    /// Other names the character goes by.
+    pub(crate) aliases: Vec<Json>,
+    /// The address of the picture the file carries beside the character.
+    pub(crate) avatar: Option<String>,
 }
 
 fn refused(message: &str) -> DomainError {
@@ -71,14 +83,23 @@ const NOT_A_CHARACTER: &str =
     "This file isn't a character card. Export the character from its app as a PNG or JSON character card.";
 const LOREBOOK: &str =
     "This is a lorebook, not a character. Sylvia can't bring in a lorebook on its own yet.";
-const PERSONA: &str = "This is a persona, not a character. Sylvia can't bring in personas yet.";
+const NO_PERSONA: &str = "This file has no persona with a name. Name one in its app, then export it again.";
 
-/// The character in a file's JSON.
-pub(crate) fn read_card(value: Json) -> DomainResult<Card> {
-    let Json::Object(value) = value else { return Err(refused(NOT_A_CHARACTER)) };
+/// The characters in a file's JSON, at least one: several only when a file holds several personas.
+pub(crate) fn read_cards(mut value: Json) -> DomainResult<Vec<Card>> {
+    if value.get("persona_descriptions").and_then(Json::as_object).is_some() {
+        return read_persona_backup(&mut value);
+    }
+    Ok(vec![read_card(value)?])
+}
+
+fn read_card(value: Json) -> DomainResult<Card> {
+    let Json::Object(mut value) = value else { return Err(refused(NOT_A_CHARACTER)) };
     match value.get("type").and_then(Json::as_str) {
         Some("marinara_character") => return read_native(value),
-        Some("marinara_persona") => return Err(refused(PERSONA)),
+        Some("marinara_persona") => {
+            return read_marinara_persona(value.shift_remove("data").unwrap_or_default());
+        }
         Some("marinara_lorebook") => return Err(refused(LOREBOOK)),
         _ => {}
     }
@@ -110,8 +131,8 @@ pub(crate) fn read_card(value: Json) -> DomainResult<Card> {
 /// A V1 card: the character's fields at the top of the file. Other files have a name and a
 /// description too, so one of the fields only a character has must be there.
 fn read_flat(value: JsonMap) -> DomainResult<Card> {
-    if value.contains_key("persona_descriptions") || value.contains_key("personaVersion") {
-        return Err(refused(PERSONA));
+    if value.contains_key("personaVersion") {
+        return read_marinara_persona(value.into());
     }
     if ["personality", "scenario", "first_mes", "mes_example"].iter().any(|key| value.contains_key(*key)) {
         return shaped(1, "character-card-v1".into(), value);
@@ -126,12 +147,116 @@ fn read_native(mut value: JsonMap) -> DomainResult<Card> {
         _ => return Err(refused(NOT_A_CHARACTER)),
     };
     let Some(Json::Object(data)) = wrapper.shift_remove("data") else { return Err(refused(NOT_A_CHARACTER)) };
+    let avatar = picture_address(wrapper.shift_remove("avatar"));
     let app_parts = wrapper
         .into_iter()
         .filter(|(key, _)| !matches!(key.as_str(), "spec" | "spec_version"))
         .map(|(key, _)| key)
         .collect();
-    Ok(Card { app_parts, ..shaped(2, MARINARA_CHARACTER.into(), data)? })
+    Ok(Card { app_parts, avatar, ..shaped(2, MARINARA_CHARACTER.into(), data)? })
+}
+
+/// The address a Marinara Engine file gives for its picture.
+fn picture_address(avatar: Option<Json>) -> Option<String> {
+    match avatar {
+        Some(Json::String(address)) if !address.is_empty() => Some(address),
+        _ => None,
+    }
+}
+
+/// A persona's fields brought to shape. An app writes a text the player left empty as an empty one,
+/// so an empty text counts as absent; only a description is worth missing.
+fn persona(format: &str, mut fields: Json) -> DomainResult<Card> {
+    let Some(mut fields) = fields.as_object_mut().map(std::mem::take) else {
+        return Err(refused(NO_PERSONA));
+    };
+    fields.retain(|_, value| !is_blank(value));
+    let mut card = shaped(2, format.into(), fields)?;
+    card.missing.retain(|name| name == "Description");
+    Ok(card)
+}
+
+fn is_blank(value: &Json) -> bool {
+    match value {
+        Json::Null => true,
+        Json::String(value) => text::strip(value).is_empty(),
+        Json::Array(items) => items.is_empty(),
+        _ => false,
+    }
+}
+
+/// A persona from Marinara Engine, its own file's or a compatible one's. Its lists are texts that
+/// hold JSON.
+fn read_marinara_persona(mut fields: Json) -> DomainResult<Card> {
+    let Some(mut fields) = fields.as_object_mut().map(std::mem::take) else {
+        return Err(refused(NO_PERSONA));
+    };
+    let avatar = picture_address(fields.shift_remove("avatar"));
+    let mut list = |key: &str| match fields.shift_remove(key) {
+        Some(Json::String(items)) => serde_json::from_str(&items).unwrap_or(Json::Null),
+        Some(items) => items,
+        None => Json::Null,
+    };
+    let (tags, aliases) = (list("tags"), list("nameAliases"));
+    let mut data = serde_json::json!({"tags": tags, "extensions": {}});
+    for (from, to) in [
+        ("name", "name"),
+        ("description", "description"),
+        ("personality", "personality"),
+        ("scenario", "scenario"),
+        ("mes_example", "mes_example"),
+        ("creator", "creator"),
+        ("creatorNotes", "creator_notes"),
+        ("personaVersion", "character_version"),
+    ] {
+        if let Some(value) = fields.shift_remove(from) {
+            data[to] = value;
+        }
+    }
+    for key in ["backstory", "appearance"] {
+        if let Some(value) = fields.shift_remove(key) {
+            data["extensions"][key] = value;
+        }
+    }
+    let app_parts = fields.into_iter().filter(|(_, value)| !is_blank(value)).map(|(key, _)| key).collect();
+    let mut card = Card { app_parts, avatar, ..persona(MARINARA_PERSONA, data)? };
+    if let Json::Array(aliases) = aliases {
+        card.aliases = aliases;
+        keep_texts(&mut card.aliases, "Other name", SHORT_TEXT, &mut card.left_out);
+    }
+    Ok(card)
+}
+
+/// SillyTavern's persona backup: names and descriptions by picture file name, without the pictures.
+fn read_persona_backup(value: &mut Json) -> DomainResult<Vec<Card>> {
+    let mut described = value["persona_descriptions"].take();
+    let mut cards = Vec::new();
+    let mut unnamed = 0;
+    let names = value.get("personas").and_then(Json::as_object);
+    for (file, name) in names.into_iter().flatten() {
+        let mut fields = match described.get_mut(file).map(Json::take) {
+            Some(fields) if fields.as_object().is_some() => fields,
+            _ => serde_json::json!({}),
+        };
+        fields["name"] = name.clone();
+        match persona(SILLYTAVERN_PERSONA, fields) {
+            Ok(card) => cards.push(card),
+            Err(_) => unnamed += 1,
+        }
+    }
+    if cards.is_empty() {
+        return Err(refused(NO_PERSONA));
+    }
+    let over = cards.len().saturating_sub(MAX_PERSONAS);
+    cards.truncate(MAX_PERSONAS);
+    for (count, why) in [(unnamed, "without a name"), (over, "over the 256 read from one file")] {
+        if count > 0 {
+            for card in &mut cards {
+                card.left_out.push(format!("Other personas {why} ({count})"));
+            }
+        }
+    }
+    Ok(cards)
 }
 
 /// Why a value can't be used as a text of at most `longest` characters, if it can't.
@@ -183,6 +308,8 @@ fn shaped(version: u8, format: String, data: JsonMap) -> DomainResult<Card> {
         missing: Vec::new(),
         left_out: Vec::new(),
         app_parts: Vec::new(),
+        aliases: Vec::new(),
+        avatar: None,
     };
     let Card { data, missing, left_out, .. } = &mut card;
     if data.get("name").and_then(Json::as_str).is_none_or(|name| {
