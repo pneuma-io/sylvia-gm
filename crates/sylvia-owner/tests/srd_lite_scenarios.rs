@@ -8679,9 +8679,9 @@ fn a_turn_open_at_the_update_is_free_and_the_next_one_counts() {
 }
 
 /// A 0.4.1 campaign takes the update while the wolf's turn is open. The wolf plays that turn out,
-/// but what it spends isn't counted, so its turn doesn't end by itself. The GM is asked for a
-/// rules step instead of a story until it is over, ends it in that same reply, and Bram's begins
-/// with everything back.
+/// but what it spends isn't counted, so its turn doesn't end by itself. A story told while it is
+/// open is set aside unseen, the GM is asked once for the rules step, and ends the turn. Bram's
+/// begins with everything back and limits him.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_monsters_turn_open_at_the_update_is_ended_by_the_gm() {
@@ -8702,13 +8702,22 @@ fn a_monsters_turn_open_at_the_update_is_ended_by_the_gm() {
         "initial_state": [{"key": "entities", "value": {"bram": state}},
                           {"key": "state", "value": rift_041_state()}],
         "participants": [fighter],
-        "rolls": [d20(15), d20(5), d20(2), d20(2)],
+        "rolls": [d20(15), d20(5), d20(2), d20(2), d20(2), d20(2)],
         "steps": [
             stopped, update, resume,
-            step("I stand my ground.",
-                 vec![wolf_moves_to(5.0), wolf_attacks(json!({"target": "bram"})), ends_the_turn()],
-                 json!([committed(0), committed(1), committed(2), turn_of("bram"),
-                        holds("bram", "action", json!(1))]))
+            step("I stand my ground.", vec![
+                wolf_moves_to(5.0),
+                wolf_attacks(json!({"target": "bram"})),
+                json!({"kind": "narration", "text": "The wolf's jaws close on air."}),
+                when_shown(ends_the_turn(), json!([
+                    "card: prepare_srd_creature", "card: start_combat_encounter_entities", "card: begin_combat_turn",
+                    "card: take_dodge_action", "card: end_combat_turn", "card: advance_combat_encounter_turn",
+                    "card: begin_combat_turn", "card: move_srd_scene_creature", "card: resolve_adjudicated_creature_attack"
+                ])),
+            ], json!([committed(0), committed(1), committed(2), turn_of("bram")])),
+            step("My turn.", vec![bram_swings_at_wolf(), bram_swings_at_wolf(), bram_swings_at_wolf()], json!([
+                committed(0), committed(1), refused(2, "No Attack left"), holds("bram", "action", json!(0))
+            ]))
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
