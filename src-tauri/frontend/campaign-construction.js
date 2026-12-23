@@ -10,7 +10,7 @@
   const { chooseChatStart, newChatModelChoice, selectedModelChoice } = window.SylviaSettingsModels;
   const { rulesetPackageName } = window.SylviaRulesetBrowser;
   const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex, showHome } = window.SylviaCampaignIndex;
-  const { askInApp } = window.SylviaGamePanels;
+  const { askInApp, characterFace } = window.SylviaGamePanels;
   const { openCampaign } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
   const { selectedIndexEntry, startBuilderChat } = lateBound('SylviaCampaignActions', [
@@ -435,7 +435,8 @@
     const group = $('character-profile-picker'),
       select = $('character-profile-select');
     const button = $('adapt-character-profile-btn'),
-      summary = $('character-profile-summary');
+      summary = $('character-profile-summary'),
+      face = $('character-profile-face');
     if (!group || !select || !button || !summary) return;
     const profiles = (state.campaignCreationCatalog || []).filter(
       (/** @type {JsonRecord} */ item) => item.kind === 'character_profile',
@@ -448,6 +449,7 @@
     select.disabled = busy || !profiles.length;
     button.disabled = !allowed || busy || !profile;
     $('rift-create-companion').disabled = busy;
+    if (face) face.innerHTML = profile ? characterFace(profile.name, profile.portrait) : '';
     summary.textContent = profile
       ? `${profile.summary} Builder gives them game stats for this adventure; the card stays as it is.`
       : profiles.length
@@ -1832,6 +1834,13 @@
       (/** @type {JsonRecord} */ item) => item.kind === 'character_profile',
     );
   }
+  /** The cards with the player's own personas first, or last. @param {boolean} first */
+  function cardsByPersona(first) {
+    const cards = characterCards();
+    const own = cards.filter((/** @type {JsonRecord} */ card) => card.persona);
+    const others = cards.filter((/** @type {JsonRecord} */ card) => !card.persona);
+    return first ? [...own, ...others] : [...others, ...own];
+  }
   // An imported card's summary is the importer's placeholder (sylvia-app's IMPORTED_SUMMARY), about
   // Ruleset adaptation; a No Ruleset party uses cards as they are, so it shows none.
   const IMPORTED_CARD_SUMMARY = 'Imported character source; explicit target adaptation required.';
@@ -1878,6 +1887,12 @@
   function updateNoRulesetParty() {
     const player = $('no-ruleset-player').value;
     $('no-ruleset-typed-player').hidden = player !== 'typed';
+    const own = characterCards().find((/** @type {JsonRecord} */ card) => card.id === player);
+    const row = $('no-ruleset-player-card');
+    row.hidden = !own;
+    row.innerHTML = own
+      ? `${characterFace(own.name, own.portrait)}<p class="construction-summary">${escapeHtml(cardSummary(own) || own.name)}</p>`
+      : '';
     const inputs = noRulesetCompanionInputs();
     inputs.forEach((input) => {
       if (input.value === player) input.checked = false;
@@ -1902,14 +1917,13 @@
    */
   function renderNoRulesetPartyOptions(selection = null) {
     const party = selection || noRulesetPartySelection();
-    const cards = characterCards();
     const wanted = party.player_character ? 'typed' : party.player_character_id || '';
     $('no-ruleset-player').innerHTML =
       '<option value="">Choose your Player Character…</option>' +
-      cards
+      cardsByPersona(true)
         .map(
           (/** @type {JsonRecord} */ card) =>
-            `<option value="${escapeHtml(card.id)}">${escapeHtml(card.name)}</option>`,
+            `<option value="${escapeHtml(card.id)}">${escapeHtml(card.name)}${card.persona ? ' (you)' : ''}</option>`,
         )
         .join('') +
       '<option value="typed">Describe a new character here…</option>';
@@ -1921,11 +1935,12 @@
       $('no-ruleset-player-description').value = party.player_character.description || '';
     }
     const chosen = new Set(Array.isArray(party.companion_ids) ? party.companion_ids : []);
-    $('no-ruleset-companions').innerHTML = cards
+    $('no-ruleset-companions').innerHTML = cardsByPersona(false)
       .map(
         (/** @type {JsonRecord} */ card) =>
           `<label class="companion-choice">` +
           `<input type="checkbox" value="${escapeHtml(card.id)}"${chosen.has(card.id) ? ' checked' : ''}>` +
+          characterFace(card.name, card.portrait) +
           `<strong>${escapeHtml(card.name)}</strong>` +
           (cardSummary(card) ? `<small>${escapeHtml(cardSummary(card))}</small>` : '') +
           '</label>',

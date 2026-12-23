@@ -2384,6 +2384,17 @@
       .join('')
       .toUpperCase();
   }
+  /**
+   * A saved character's picture, or its initials. The name is always beside it, so it is decoration.
+   * @param {string | undefined} name
+   * @param {string | null | undefined} art the art id of the picture it came with
+   */
+  function characterFace(name, art) {
+    return (
+      `<span class="character-face" data-portrait-art="${escapeHtml(art || '')}" aria-hidden="true">` +
+      `<b>${escapeHtml(actorInitials(name))}</b></span>`
+    );
+  }
   /** @param {string | null} actorId */
   function mapBodyForActor(actorId) {
     for (const surface of state.panelProjection?.surfaces || []) {
@@ -3612,6 +3623,7 @@
     noActorReason,
     actionReadinessMarkup,
     actorInitials,
+    characterFace,
     actorTokenMarkup,
     askInApp,
     carriedCount,

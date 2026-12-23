@@ -487,6 +487,7 @@
                     </p>
                     <label for="no-ruleset-player">Player Character</label>
                     <select id="no-ruleset-player"></select>
+                    <div class="character-row" id="no-ruleset-player-card" hidden></div>
                     <div id="no-ruleset-typed-player" hidden>
                       <label for="no-ruleset-player-name">Name</label>
                       <input id="no-ruleset-player-name" type="text" maxlength="160" autocomplete="off" />
@@ -559,7 +560,10 @@
                   <div class="character-profile-picker" id="character-profile-picker" hidden>
                     <label for="character-profile-select">Bring in a character card</label>
                     <select id="character-profile-select" aria-describedby="character-profile-summary"></select>
-                    <p class="construction-summary" id="character-profile-summary" aria-live="polite"></p>
+                    <div class="character-row">
+                      <span id="character-profile-face"></span>
+                      <p class="construction-summary" id="character-profile-summary" aria-live="polite"></p>
+                    </div>
                     <button type="button" class="btn btn-secondary btn-sm" id="adapt-character-profile-btn" disabled>
                       Make them a companion
                     </button>
@@ -2056,10 +2060,22 @@
                     aria-labelledby="character-card-preview-title"
                     hidden
                   >
-                    <h4 id="character-card-preview-title"></h4>
-                    <p id="character-card-preview-status" class="character-card-preview-status"></p>
-                    <p id="character-card-preview-text"></p>
-                    <p>Sylvia keeps a copy of your card. Adapt this character to your chosen ruleset before play.</p>
+                    <div class="character-card-preview-choice" id="character-card-preview-choice" hidden>
+                      <label for="character-card-preview-item">Persona in this file</label>
+                      <select id="character-card-preview-item"></select>
+                    </div>
+                    <div class="character-card-preview-who">
+                      <div class="character-card-preview-portrait">
+                        <div id="character-card-preview-face"></div>
+                        <small id="character-card-preview-no-picture">No picture in this file</small>
+                      </div>
+                      <div class="character-card-preview-words">
+                        <h4 id="character-card-preview-title"></h4>
+                        <p id="character-card-preview-status" class="character-card-preview-status"></p>
+                        <p id="character-card-preview-text"></p>
+                        <p id="character-card-preview-next"></p>
+                      </div>
+                    </div>
                     <p id="character-card-preview-warnings" class="character-card-preview-status" hidden></p>
                     <p id="character-card-preview-missing" hidden></p>
                     <p id="character-card-preview-left-out" class="character-card-preview-notices" hidden></p>

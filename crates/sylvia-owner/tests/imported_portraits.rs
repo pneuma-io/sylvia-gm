@@ -5,6 +5,9 @@
 use serde_json::json;
 use std::path::PathBuf;
 use std::sync::Arc;
+use sylvia_app::authority::guided::{
+    create_guided_campaign_draft, finalize_campaign_construction, FinalizeConstruction,
+};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::{b64, Json, JsonMap};
 use sylvia_owner::creation_catalog::campaign_creation_catalog;
@@ -88,7 +91,7 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
         .collect::<Vec<_>>();
     assert_eq!(marks(&builders, &wren["id"]), (None, None));
 
-    let draft = sylvia_app::authority::guided::create_guided_campaign_draft(
+    let draft = create_guided_campaign_draft(
         &store,
         "lantern-draft",
         "Lantern Road",
@@ -121,9 +124,21 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
         "setting_id": null, "plan_id": null, "player_character_id": wren["id"], "companion_ids": [bram["id"]],
         "premise": "A courier and a friend walk the lantern road at dusk."});
     call(&context, "start_guided_campaign", with(start)).await;
-    let finish = json!({"campaign_id": draft.campaign_id, "dm_provider_id": "standin",
-        "dm_model_id": "standin/standin-narrator"});
-    call(&context, "finalize_campaign_construction", finish).await;
+    // The handoff itself: the command around it also needs a connected model.
+    let plan = folder.join("campaigns").join(&draft.campaign_id).join("campaign-plan.md");
+    finalize_campaign_construction(
+        &store,
+        &FinalizeConstruction {
+            campaign_id: &draft.campaign_id,
+            dm_provider_id: "standin",
+            dm_model_id: "standin/standin-narrator",
+            plan_artifact_text: &std::fs::read_to_string(plan).unwrap(),
+            structured_plan: None,
+            world: None,
+        },
+    )
+    .await
+    .unwrap();
 
     let campaign = json!({"campaign_id": draft.campaign_id});
     let shown = call(&context, "campaign_portraits", campaign).await;

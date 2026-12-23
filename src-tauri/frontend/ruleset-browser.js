@@ -90,6 +90,78 @@
     for (const id of ['import-character-card-btn', 'confirm-character-card-btn', 'cancel-character-card-btn'])
       $(id).disabled = busy;
   }
+  /** The previewed file's characters: more than one only when it holds several personas. */
+  function previewedCharacters() {
+    const preview = state.pendingCharacterCard;
+    return preview ? preview.items || [preview] : [];
+  }
+  /** @returns {JsonRecord} */
+  function previewedCharacter() {
+    const items = previewedCharacters();
+    return items[Number($('character-card-preview-item').value) || 0] || items[0];
+  }
+  /** Offer the file's personas that aren't saved yet, by name. */
+  function renderCharacterCardChoice() {
+    const waiting = previewedCharacters().flatMap((/** @type {JsonRecord} */ item, /** @type {number} */ index) =>
+      item.saved ? [] : [{ item, index }],
+    );
+    $('character-card-preview-item').replaceChildren(
+      ...waiting.map(
+        (/** @type {{ item: JsonRecord, index: number }} */ { item, index }) => new Option(item.name, String(index)),
+      ),
+    );
+    $('character-card-preview-choice').hidden = waiting.length < 2;
+    return waiting.length;
+  }
+  /** Show the chosen character: its picture, its words, and what came over. */
+  function renderCharacterCardPreview() {
+    const result = previewedCharacter();
+    const persona = result.persona === true;
+    const report = result.conversion_preview || {};
+    $('character-card-preview-face').innerHTML = window.SylviaGamePanels.characterFace(result.name, result.portrait);
+    $('character-card-preview-no-picture').hidden = Boolean(
+      result.portrait || (report.left_out || []).some((/** @type {string} */ part) => part.startsWith('Portrait (')),
+    );
+    $('character-card-preview-title').textContent =
+      `${result.name} \u2014 ${persona ? 'Your persona' : 'Universal character card'}`;
+    $('character-card-preview-status').textContent = persona ? 'The character you play' : 'Needs ruleset adaptations';
+    $('character-card-preview-text').textContent =
+      result.summary ||
+      (persona
+        ? 'This persona has no description.'
+        : "The card keeps this character's story and personality. Adapt it to your chosen ruleset before play.");
+    $('character-card-preview-next').textContent = persona
+      ? 'Sylvia offers this character first when you choose who to play. Adapt it before play in a campaign with a ruleset.'
+      : 'Sylvia keeps a copy of your card. Adapt this character to your chosen ruleset before play.';
+    $('confirm-character-card-btn').textContent = persona ? 'Save persona' : 'Save Universal character card';
+    const details = [];
+    for (const key of ['imported', 'transformed', 'preserved_only', 'unsupported', 'omitted']) {
+      details.push(`${key.replaceAll('_', ' ')}: ${(report[key] || []).join('; ') || 'None'}`);
+    }
+    $('character-card-preview-detail-text').textContent = details.join('\n');
+    $('character-card-preview-details').open = false;
+    $('character-card-preview-warnings').textContent = (report.warnings || []).join(' ');
+    $('character-card-preview-warnings').hidden = !report.warnings?.length;
+    for (const [id, label, items] of [
+      ['character-card-preview-missing', 'Not in this file', report.missing],
+      ['character-card-preview-left-out', 'Left out', report.left_out],
+    ]) {
+      $(id).textContent = `${label}: ${(items || []).join('; ')}.`;
+      $(id).hidden = !items?.length;
+    }
+    const notices = [...(report.unsupported || []), ...(report.omitted || [])].filter(
+      (notice) => notice !== 'No source bytes discarded; unsupported behavior is not activated.',
+    );
+    $('character-card-preview-notices').textContent = notices
+      .map((notice) =>
+        notice === 'foreign prompt precedence, macros, scripts, automatic lore activation, external asset loading'
+          ? 'Imported instructions, scripts and lore stay inactive. External assets are not loaded.'
+          : notice,
+      )
+      .join('; ');
+    $('character-card-preview-notices').hidden = !notices.length;
+    $('character-card-preview').hidden = false;
+  }
   async function previewSelectedCharacterCard() {
     if (state.characterCardBusy || !state.bridge?.preview_character_card_file) return;
     state.pendingCharacterCard = null;
@@ -101,39 +173,8 @@
       if (result.status !== 'preview' || !/^[0-9a-f]{64}$/.test(result.source_sha256))
         throw new Error('Invalid character-card preview');
       state.pendingCharacterCard = result;
-      $('character-card-preview-title').textContent = `${result.name} \u2014 Universal character card`;
-      $('character-card-preview-status').textContent = 'Needs ruleset adaptations';
-      $('character-card-preview-text').textContent =
-        result.summary ||
-        "The card keeps this character's story and personality. Adapt it to your chosen ruleset before play.";
-      const report = result.conversion_preview || {};
-      const details = [];
-      for (const key of ['imported', 'transformed', 'preserved_only', 'unsupported', 'omitted']) {
-        details.push(`${key.replaceAll('_', ' ')}: ${(report[key] || []).join('; ') || 'None'}`);
-      }
-      $('character-card-preview-detail-text').textContent = details.join('\n');
-      $('character-card-preview-details').open = false;
-      $('character-card-preview-warnings').textContent = (report.warnings || []).join(' ');
-      $('character-card-preview-warnings').hidden = !report.warnings?.length;
-      for (const [id, label, items] of [
-        ['character-card-preview-missing', 'Not in this file', report.missing],
-        ['character-card-preview-left-out', 'Left out', report.left_out],
-      ]) {
-        $(id).textContent = `${label}: ${(items || []).join('; ')}.`;
-        $(id).hidden = !items?.length;
-      }
-      const notices = [...(report.unsupported || []), ...(report.omitted || [])].filter(
-        (notice) => notice !== 'No source bytes discarded; unsupported behavior is not activated.',
-      );
-      $('character-card-preview-notices').textContent = notices
-        .map((notice) =>
-          notice === 'foreign prompt precedence, macros, scripts, automatic lore activation, external asset loading'
-            ? 'Imported instructions, scripts and lore stay inactive. External assets are not loaded.'
-            : notice,
-        )
-        .join('; ');
-      $('character-card-preview-notices').hidden = !notices.length;
-      $('character-card-preview').hidden = false;
+      renderCharacterCardChoice();
+      renderCharacterCardPreview();
     } catch (error) {
       setCharacterCardOutcome(friendlyCommandError('Character-card preview failed', error));
     } finally {
@@ -145,13 +186,23 @@
     const preview = state.pendingCharacterCard;
     setCharacterCardBusy(true);
     try {
-      const result = await state.bridge.confirm_character_card_import(preview.source_sha256);
+      const several = preview.items ? Number($('character-card-preview-item').value) : null;
+      const chosen = previewedCharacter();
+      const result = await state.bridge.confirm_character_card_import(preview.source_sha256, several);
       if (result.status !== 'imported' || !result.profile?.id)
         throw new Error('Character-card import was not confirmed');
-      state.pendingCharacterCard = null;
-      $('character-card-preview').hidden = true;
+      chosen.saved = true;
+      // A file with more personas stays open for the next one.
+      if (preview.items && renderCharacterCardChoice()) {
+        renderCharacterCardPreview();
+      } else {
+        state.pendingCharacterCard = null;
+        $('character-card-preview').hidden = true;
+      }
       setCharacterCardOutcome(
-        `Saved ${result.profile.name} as a Universal character card. Needs ruleset adaptations. Choose it during campaign setup and adapt it to your selected ruleset.`,
+        chosen.persona
+          ? `Saved ${result.profile.name} as your persona. It comes first when you choose who to play.`
+          : `Saved ${result.profile.name} as a Universal character card. Needs ruleset adaptations. Choose it during campaign setup and adapt it to your selected ruleset.`,
       );
       if (state.bridge.campaign_creation_catalog) {
         state.campaignCreationCatalog = await state.bridge.campaign_creation_catalog();
@@ -518,6 +569,7 @@
     installSelectedPackage,
     previewRulesetFile,
     previewSelectedCharacterCard,
+    renderCharacterCardPreview,
     refreshRulesetBrowser,
     rulesetPackageName,
     selectRulesetPackage,

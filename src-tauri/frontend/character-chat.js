@@ -5,11 +5,12 @@
 
   const MAX_TEXT = 8000;
   /**
-   * @typedef {{ artifact_id: string, name: string, summary?: string, has_greeting?: boolean, content_sha256: string }} CharacterCard
+   * @typedef {{ artifact_id: string, name: string, summary?: string, has_greeting?: boolean, content_sha256: string,
+   *   portrait?: string, persona?: boolean }} CharacterCard
    * @typedef {{ provider_id: string, model_id: string, provider_name?: string, model_name?: string }} ChatModel
    * @typedef {{ chat_id: string, character_name: string, preview?: string }} SavedChat
    * @typedef {{ chat_id: string, provider_id: string, user_name: string, card_available: boolean,
-   *   character: { name: string, summary?: string }, messages: { role: string, text: string }[] }} CharacterChatRecord
+   *   character: { name: string, summary?: string, portrait?: string }, messages: { role: string, text: string }[] }} CharacterChatRecord
    * @typedef {{ basis: string, operation_id: string }} PendingOperation
    * @typedef {{ chat_id: string, operation_id: string, stopping: boolean }} Reply
    * @typedef {{ document: Document, uuid: () => string, bridge: () => any, models: () => ChatModel[] | null | undefined,
@@ -35,9 +36,13 @@
             <h3 id="character-chat-new-title">Start a chat</h3>
             <label for="character-chat-card">Character</label>
             <select id="character-chat-card"></select>
-            <p class="cc-card-summary" id="character-chat-card-summary"></p>
+            <div class="character-row">
+              <span id="character-chat-card-face"></span>
+              <p class="cc-card-summary" id="character-chat-card-summary"></p>
+            </div>
             <label for="character-chat-user-name">Your name in the chat</label>
-            <input id="character-chat-user-name" type="text" maxlength="60" placeholder="You" autocomplete="off">
+            <input id="character-chat-user-name" type="text" maxlength="60" placeholder="You" autocomplete="off" list="character-chat-personas">
+            <datalist id="character-chat-personas"></datalist>
             <label for="character-chat-model">Model</label>
             <select id="character-chat-model"></select>
             <button class="btn btn-primary" id="character-chat-start" type="button">Start chat</button>
@@ -49,8 +54,11 @@
         </aside>
         <section class="cc-conversation" id="character-chat-conversation" aria-labelledby="character-chat-name" hidden>
           <div class="cc-identity">
-            <h3 id="character-chat-name"></h3>
-            <p id="character-chat-summary"></p>
+            <span id="character-chat-face"></span>
+            <div>
+              <h3 id="character-chat-name"></h3>
+              <p id="character-chat-summary"></p>
+            </div>
           </div>
           <ol class="cc-log" id="character-chat-log" role="log" aria-live="polite"></ol>
           <p class="cc-typing" id="character-chat-typing" hidden></p>
@@ -98,6 +106,7 @@
     /** @type {CharacterChatRecord | null} */
     let chat = null;
     let busy = false;
+    let nameTyped = false;
     /** @type {PendingOperation | null} */
     let pendingStart = null;
     /** @type {PendingOperation | null} */
@@ -126,6 +135,7 @@
       const value = node('character-chat-model').value;
       return value === '' ? null : models()[Number(value)] || null;
     };
+    const { characterFace } = root.SylviaGamePanels;
     const narrow = () => dialog.classList.contains('cc-narrow');
 
     function lock() {
@@ -146,14 +156,21 @@
       node('character-chat-back').hidden = !(narrow() && conversationOpen);
     }
 
+    // A persona's name is who the player is in the chat, until they type another.
+    function renderPersonas() {
+      const names = [...new Set(cards.filter((card) => card.persona).map((card) => card.name.slice(0, 60).trim()))];
+      node('character-chat-personas').replaceChildren(...names.map((name) => new Option(name, name)));
+      if (names.length === 1 && !nameTyped) node('character-chat-user-name').value = names[0];
+    }
+
     function renderCards() {
       const select = node('character-chat-card');
       const previous = select.value;
       select.replaceChildren();
-      for (const card of cards) {
+      for (const card of [...cards.filter((item) => !item.persona), ...cards.filter((item) => item.persona)]) {
         const option = document.createElement('option');
         option.value = card.artifact_id;
-        option.textContent = card.name;
+        option.textContent = card.persona ? `${card.name} (you)` : card.name;
         select.append(option);
       }
       if (cards.some((card) => card.artifact_id === previous)) select.value = previous;
@@ -177,6 +194,7 @@
 
     function renderCardSummary() {
       const card = selectedCard();
+      node('character-chat-card-face').innerHTML = card ? characterFace(card.name, card.portrait) : '';
       node('character-chat-card-summary').textContent = card
         ? (card.summary || '') + (card.has_greeting ? '' : ' This card has no greeting, so you speak first.')
         : 'No Universal character cards yet. Import one in Settings → Packages → Import Character Card.';
@@ -230,6 +248,7 @@
     // Shown only while a chat is open.
     function renderChat() {
       const current = /** @type {CharacterChatRecord} */ (chat);
+      node('character-chat-face').innerHTML = characterFace(current.character.name, current.character.portrait);
       node('character-chat-name').textContent = current.character.name;
       node('character-chat-summary').textContent = current.card_available
         ? current.character.summary || ''
@@ -252,6 +271,7 @@
       const result = await bridge().character_chat({ action: 'catalog' });
       cards = result.cards || [];
       chats = result.chats || [];
+      renderPersonas();
       renderCards();
       renderSaved();
       if (result.unreadable_count) {
@@ -493,6 +513,9 @@
     node('character-chat-card').addEventListener('change', () => {
       renderCardSummary();
       lock();
+    });
+    node('character-chat-user-name').addEventListener('input', () => {
+      nameTyped = true;
     });
     node('character-chat-model').addEventListener('change', lock);
     node('character-chat-start').addEventListener('click', () => {

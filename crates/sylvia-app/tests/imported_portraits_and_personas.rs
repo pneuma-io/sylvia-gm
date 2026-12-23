@@ -108,8 +108,9 @@ impl Folders {
         load_character_profile(&self.storage(), id, None).unwrap().profile
     }
 
-    fn picture(&self, art: &Json) -> Option<(String, Vec<u8>)> {
-        let image = imported_portrait(&self.storage(), art.as_str()?)?;
+    /// The picture a preview or a listed character names.
+    fn picture(&self, shown: Option<&Json>) -> Option<(String, Vec<u8>)> {
+        let image = imported_portrait(&self.storage(), shown?.as_str()?)?;
         let (kind, encoded) = image.split_once(";base64,").unwrap();
         Some((kind.to_owned(), b64::b64decode_validate(encoded).unwrap()))
     }
@@ -149,10 +150,10 @@ fn a_picture_shows_before_the_character_is_saved_and_after_without_its_hidden_te
     for (name, source, kind, shown) in files {
         let staged = folders.stage(name, &source);
         let expected = Some((format!("data:{kind}"), shown));
-        assert_eq!(folders.picture(&staged["portrait"]), expected, "{name}: in the preview");
+        assert_eq!(folders.picture(staged.get("portrait")), expected, "{name}: in the preview");
         let digest = staged["source_sha256"].as_str().unwrap();
         confirm_card_preview(&folders.storage(), digest).unwrap();
-        assert_eq!(folders.picture(&staged["portrait"]), expected, "{name}: once saved");
+        assert_eq!(folders.picture(staged.get("portrait")), expected, "{name}: once saved");
         assert_eq!(
             load_import_original(&folders.storage(), digest).unwrap(),
             source,
@@ -161,7 +162,7 @@ fn a_picture_shows_before_the_character_is_saved_and_after_without_its_hidden_te
     }
     let cards = chat_catalog(&folders.storage()).unwrap()["cards"].as_array().unwrap().clone();
     assert_eq!(cards.len(), 3);
-    assert!(cards.iter().all(|card| folders.picture(&card["portrait"]).is_some()), "{cards:?}");
+    assert!(cards.iter().all(|card| folders.picture(card.get("portrait")).is_some()), "{cards:?}");
 }
 
 #[test]
@@ -214,7 +215,7 @@ fn a_key_hidden_in_a_picture_is_not_kept() {
             png(400, &[]),
             "{name}: only the picture is kept"
         );
-        assert_eq!(folders.picture(&staged["portrait"]).unwrap().1, png(400, &[]), "{name}");
+        assert_eq!(folders.picture(staged.get("portrait")).unwrap().1, png(400, &[]), "{name}");
     }
 }
 
@@ -240,7 +241,7 @@ fn a_marinara_persona_is_a_character_of_the_players_own() {
     {
         let staged = folders.stage(name, source.as_bytes());
         assert_eq!(staged["persona"], true, "{name}");
-        assert_eq!(folders.picture(&staged["portrait"]).is_some(), pictured, "{name}");
+        assert_eq!(folders.picture(staged.get("portrait")).is_some(), pictured, "{name}");
         assert!(staged["conversion_preview"].get("missing").is_none(), "{name}: {staged:?}");
         let profile = folders.import(name, source.as_bytes());
         assert_eq!(profile["name"], "Wren");
@@ -279,8 +280,6 @@ fn a_persona_backup_offers_each_persona_and_saves_the_chosen_ones() {
     let first = confirm_card_item(&storage, digest, Some(1)).unwrap();
     assert_eq!(first["profile"]["name"], "Captain Hale");
     assert_eq!(confirm_card_item(&storage, digest, Some(1)).unwrap(), first, "asked again, answered again");
-    assert!(confirm_card_item(&storage, digest, Some(0)).is_err(), "the other one is previewed again first");
-    folders.stage("personas_backup.json", source.as_bytes());
     let second = confirm_card_item(&storage, digest, Some(0)).unwrap();
     assert_eq!(second["profile"]["name"], "Wren");
     assert!(confirm_card_item(&storage, digest, Some(2)).is_err());

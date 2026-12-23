@@ -810,7 +810,8 @@ pub fn confirm_card_preview(storage_root: &Path, digest: &str) -> DomainResult<J
     confirm_card_item(storage_root, digest, None)
 }
 
-/// [`confirm_card_preview`] for one of a file's several characters.
+/// [`confirm_card_preview`] for one of a file's several characters. Once one is saved the file is
+/// kept, so the others are saved from that.
 pub fn confirm_card_item(storage_root: &Path, digest: &str, item: Option<usize>) -> DomainResult<JsonMap> {
     if !is_hex64(digest) {
         return Err(value_error("Select the exact pending card preview"));
@@ -824,7 +825,14 @@ pub fn confirm_card_item(storage_root: &Path, digest: &str, item: Option<usize>)
             retire_pending_preview(storage_root, digest, &source)?;
             result
         } else {
-            match confirmed_card_result(storage_root, digest, item) {
+            let confirmed = confirmed_card_result(storage_root, digest, item).or_else(|error| {
+                let kept = item.and_then(|_| load_import_original(storage_root, digest).ok());
+                match kept {
+                    Some(kept) => save_item(storage_root, &confirmation(digest, item), &kept, item),
+                    None => Err(error),
+                }
+            });
+            match confirmed {
                 Ok(result) => result,
                 Err(error)
                     if matches!(
