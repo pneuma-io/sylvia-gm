@@ -19,6 +19,5 @@ Savage Attacker behavior are not otherwise automated.
 
 It takes Fighter equipment package A and Soldier equipment package A: Chain Mail, Greatsword, Flail,
 8 Javelins, a Dungeoneer's Pack, Spear, Shortbow, 20 Arrows, dice gaming set, Healer's Kit, Quiver,
-Traveler's Clothes, and 18 GP in total. The current engine tracks the 20 Arrows in ammunition. It
-has no currency field, so the 18 GP is preserved here rather than presented as an engine-owned
-balance.
+Traveler's Clothes, and 18 GP in total. The 20 Arrows are tracked in ammunition, and the 18 GP is
+counted in its pack with everything else it carries.

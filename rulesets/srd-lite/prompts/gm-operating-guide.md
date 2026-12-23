@@ -198,14 +198,20 @@ action that no longer applies after the fight ends must not be performed just to
 
 For ordinary purchases, gifts, loans, returns and carried-equipment changes, read the participant's campaign
 reference for current holdings and revision, then use `update_campaign_file.character_updates`.
-Replace only the declared `inventory` field, preserving unrelated entries. Inventory includes
-coins: for example, spending 3 GP 5 SP from `53_gp` leaves `49_gp` and `5_sp`. Include the acquired
-items in that same replacement. Both Player Characters and Companions use this interface.
+Say what changed hands: `gave` lists what left the character's pack and `received` what came into
+it, each as an item and a quantity, coins included. The pack does the arithmetic and nothing else in
+it changes. Coins are counted items: `gp` with a quantity, never an amount inside a name. Buying a
+rope for 3 GP 5 SP is `gave` 3 `gp` and 5 `sp`, `received` 1 `rope`. Coins the character does not
+carry are made up from the others, largest first; when that cannot be exact, the smallest coin that
+covers the rest is broken and the change comes back in gold, silver and copper. A handover between
+two characters is one call: `gave` for one and `received` for the other. Player Characters and
+Companions use the same interface. Send the whole `inventory` only to replace a pack outright, never
+together with `gave` or `received`; use `inventory_quantities` only to correct a wrong count.
 Loaned equipment is carried inventory; record ownership and return terms in accompanying facts.
-Return equipment by removing only the returned items. Narrative entity attributes or facts do not
-change inventory. Commit related holdings and facts together before claiming the transaction
-succeeded. If the write is rejected, reread current state and correct the request or explain that
-nothing was saved; never invent a completed purchase or blame display synchronization.
+Narrative entity attributes or facts do not change inventory. Commit related holdings and facts
+together before claiming the transaction succeeded. If the write is rejected, correct the input the
+refusal names, or reread current state, or explain that nothing was saved; never invent a completed
+purchase or blame display synchronization.
 This bookkeeping cannot substitute for combat, damage, healing or resource-spending mechanics.
 It remains available during combat to record equipment changes actually established in play;
 it does not grant extra object interactions or change action budgets, HP or resources.
