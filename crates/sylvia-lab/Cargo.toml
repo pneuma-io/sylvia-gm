@@ -1,0 +1,36 @@
+[package]
+name = "sylvia-lab"
+description = "The Combat Lab: one prebuilt fight in a browser page, on Sylvia's own engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "AGPL-3.0-only"
+publish.workspace = true
+
+[dependencies]
+sylvia-base.workspace = true
+sylvia-domain.workspace = true
+sylvia-engine.workspace = true
+sylvia-store.workspace = true
+sylvia-app.workspace = true
+sylvia-commands.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+# Making a fight, never in the page.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+sylvia-agent.workspace = true
+rusqlite.workspace = true
+
+[dev-dependencies]
+flate2.workspace = true
+futures-util.workspace = true
+sylvia-agent.workspace = true
+sylvia-owner = { path = "../sylvia-owner" }
+sylvia-provider.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true

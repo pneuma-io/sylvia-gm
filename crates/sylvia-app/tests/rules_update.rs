@@ -20,8 +20,10 @@ use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::package_library::install_package_archive;
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
+use sylvia_app::setting_materializer::materialize_setting_draft;
 use sylvia_base::testing::json_difference;
 use sylvia_base::Json;
+use sylvia_domain::package_library::PackageCandidate;
 use sylvia_domain::DomainError;
 use sylvia_store::store::Faults;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
@@ -406,4 +408,111 @@ fn a_package_that_calls_a_tool_it_dropped_never_becomes_a_candidate() {
     assert!(store.package_candidates().unwrap().is_empty());
     install(&str::to_owned, "whole").expect("the package as written installs");
     assert_eq!(store.package_candidates().unwrap().len(), 1);
+}
+
+/// The bell ruleset as the Builder makes one, or its next version with one word more.
+fn install_bell(store: &AuthorityStore, revised: bool, install: &str) -> StoreResult<PackageCandidate> {
+    let mut source = BELL.to_owned();
+    if revised {
+        source = source.replacen("version: 1.0.0", "version: 1.0.1", 1);
+        source = source.replacen("description: Ring the bell.", "description: Ring the bell once.", 1);
+    }
+    let draft = compile_ruleset_source(source.as_bytes()).expect("the bell ruleset compiles").draft;
+    let archive = materialize_package_archive(&[draft]).expect("it archives").archive;
+    install_package_archive(store, &archive, install)
+}
+
+/// A Setting on the bell ruleset as the Builder makes one, or its next version with one word changed.
+fn install_tower(store: &AuthorityStore, folder: &Path, revised: bool) -> StoreResult<PackageCandidate> {
+    let (version, word, install) =
+        if revised { ("1.0.1", "bronze", "tower-2") } else { ("1.0.0", "iron", "tower-1") };
+    let rules = install_bell(store, false, &format!("{install}-rules"))?;
+    let files = folder.join(install).join("setting-draft").join("files");
+    std::fs::create_dir_all(&files).unwrap();
+    std::fs::write(files.join("world.md"), format!("# The tower\n\nThe {word} bell hangs in the tower.\n"))
+        .unwrap();
+    let workspace = folder.join(install);
+    let (id, title) = ("example.bell-tower", "The Bell Tower");
+    let built = materialize_setting_draft(store, &workspace, rules.candidate_id(), id, version, title)?;
+    install_package_archive(store, &built.archive, install)
+}
+
+/// A campaign on the first version of what `install` makes takes the revised one: no conflicts, its
+/// lock on the new packages. The bell then rings on them.
+async fn updates_and_rings(
+    name: &str,
+    install: fn(&AuthorityStore, &Path, bool) -> StoreResult<PackageCandidate>,
+) {
+    use sylvia_app::authority::actions::{execute_action, ActionExecution};
+    use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
+    use sylvia_domain::authority::{ActionCommand, WriterRole};
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join(name);
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let database = folder.join("authority.sqlite3");
+    let (store, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let mut candidates = Vec::new();
+    for revised in [false, true] {
+        let folder = folder.clone();
+        candidates.push(store.call(move |store| install(store, &folder, revised)).await.unwrap());
+    }
+    let lock = candidates[0].package_lock().clone();
+    let writer = WriterRole::Dm;
+    let campaign =
+        create_campaign(&store, &CampaignCreate::new("The bell", writer, lock, "turn-0")).await.unwrap();
+    let id = campaign.campaign_id.as_str();
+    sylvia_app::authority::turns::complete_turn(&store, id, "turn-0").await.unwrap();
+    let candidate = candidates[1].candidate_id();
+    let preview = preview_campaign_rules_update(&store, id, candidate).await.unwrap();
+    assert_eq!(preview["conflicts"], json!([]));
+    assert_eq!(preview["compatible"], true);
+    let adoption = RulesUpdateAdoption {
+        campaign_id: id,
+        candidate_id: candidate,
+        activation_id: "revise",
+        expected_revision: preview["expected_revision"].as_i64().unwrap(),
+        expected_lock_id: preview["expected_lock_id"].as_str().unwrap(),
+        confirmation: preview["confirmation"].as_str().unwrap(),
+    };
+    adopt_campaign_rules_update(&store, &adoption).await.unwrap();
+    let (campaign_id, closure) = (campaign.campaign_id.clone(), candidates[1].closure_sha256().to_owned());
+    let locked = store.call(move |store| store.current_package_lock(&campaign_id)).await.unwrap();
+    assert_eq!(locked.closure_sha256, closure);
+    sylvia_app::authority::turns::open_turn(&store, id, "turn-1").await.unwrap();
+    let revision = sylvia_app::authority::snapshots::snapshot(&store, id).await.unwrap().state.revision;
+    let ring = ActionCommand {
+        campaign_id: id.into(),
+        action_id: "ring-1".into(),
+        idempotency_key: "ring-1".into(),
+        owner_id: "test-owner".into(),
+        writer,
+        expected_revision: revision,
+        turn_id: "turn-1".into(),
+        package_id: "example.bell-rules".into(),
+        tool_name: "ring_bell".into(),
+        parameters: sylvia_base::JsonMap::new(),
+        initiating_session_id: None,
+    };
+    let rung = execute_action(&store, "test-owner", &ring).await.unwrap();
+    let ActionExecution::Receipt(rung) = rung else { panic!("ringing asks nothing") };
+    assert_eq!(rung.result["status"], "committed", "{:?}", rung.result);
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+}
+
+/// A ruleset compiled from `ruleset-source.yaml` names that file with its version and hash, and both
+/// are new in every revision.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_revised_ruleset_source_updates_its_campaign() {
+    let install = |store: &AuthorityStore, _: &Path, revised: bool| {
+        install_bell(store, revised, if revised { "bell-2" } else { "bell-1" })
+    };
+    updates_and_rings("rules-update-revised-source", install).await;
+}
+
+/// A Setting names its own files the same way.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_revised_setting_updates_its_campaign() {
+    updates_and_rings("rules-update-revised-setting", install_tower).await;
 }

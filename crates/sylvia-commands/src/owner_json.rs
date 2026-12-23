@@ -150,6 +150,24 @@ pub fn session_messages_value(messages: &[SessionMessage]) -> CodedResult<Json> 
     Ok(Json::Array(messages.iter().map(session_message_value).collect::<CodedResult<_>>()?))
 }
 
+/// A session record's reply: its fields in declaration order, enums by value.
+pub fn session_record_value(record: &sylvia_domain::session::SessionRecord) -> Json {
+    let fields = record.fields();
+    let mut value = JsonMap::new();
+    value.insert("session_id".into(), fields.session_id.clone().into());
+    value.insert("campaign_id".into(), fields.campaign_id.clone().into());
+    value.insert("role".into(), fields.role.as_str().into());
+    value.insert("provider_id".into(), fields.provider_id.clone().into());
+    value.insert("model_id".into(), fields.model_id.clone().into());
+    value.insert("status".into(), fields.status.as_str().into());
+    value.insert("parent_session_id".into(), fields.parent_session_id.clone().into());
+    value.insert("selected_skill".into(), fields.selected_skill.clone().into());
+    value.insert("scope".into(), Json::Array(fields.scope.iter().cloned().map(Json::from).collect()));
+    value.insert("reasoning_effort".into(), fields.reasoning_effort.clone().into());
+    value.insert("reasoning_effort_once".into(), fields.reasoning_effort_once.clone().into());
+    Json::Object(value)
+}
+
 /// A narration interruption: its fields in declaration order.
 pub fn interruption_value(interruption: &sylvia_domain::authority::NarrationInterruption) -> Json {
     let text = |value: &Option<String>| value.clone().map_or(Json::Null, Json::String);

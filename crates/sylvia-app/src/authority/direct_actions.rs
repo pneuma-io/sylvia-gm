@@ -297,7 +297,7 @@ fn prepare(
         let selection = if sylvia_domain::json_read::is_set(&request.selection) {
             request.selection.clone()
         } else {
-            Json::Object(JsonMap::new())
+            json!({})
         };
         answer.insert("selection".into(), selection);
         answer.insert("actor".into(), actor.unwrap_or(Json::Null));

@@ -12,6 +12,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use sylvia_agent::builder::character_tools::ParticipantInput;
 use sylvia_agent::builder::plan_tools::{OwnerCheck, PlanAuthoritySource, PlanPublisher};
+use sylvia_agent::builder::skills::load_builder_skill;
 use sylvia_agent::builder::source_tools::{
     CampaignContent, LibrarySources, ReferenceSource, SettingPublisher,
 };
@@ -265,9 +266,16 @@ fn stand_in_reader() -> sylvia_agent::builder::character_tools::ParticipantReade
 
 /// The loader's room rule and departure D43: the Ruleset skill's scenario paragraph says scenarios
 /// run without the tool loader, each request listing the tools offered so far and which can be
-/// called. 0.4.1's recorded skill text gets that sentence, and its hash the new text's hash,
-/// wherever they appear.
-fn with_row_74_skill_note(vectors: &mut Json) {
+/// called. A section before [`ADVANCED`] says what a revision must keep for saved campaigns
+/// to update. 0.4.1's recorded skill text gets both, and its hash the new text's hash, wherever they
+/// appear.
+fn with_later_skill_text(vectors: &mut Json) {
+    const ADVANCED: &str =
+        "For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout\n";
+    let skill = load_builder_skill("BUILD RULESET", None).unwrap().text;
+    let (before, _) = skill.split_once(ADVANCED).expect("the skill still has the advanced path");
+    let start = before.find("When you revise a Ruleset").expect("the skill says how to revise one");
+    let revising = format!("{}{ADVANCED}", &before[start..]);
     const OLD: &str = concat!(
         "storage; they do not call an external model or evaluate prose quality. Use request expectations to\n",
         "check when narration is withheld or control returns to the player.\n",
@@ -278,33 +286,34 @@ fn with_row_74_skill_note(vectors: &mut Json) {
         "tool offered so far and says which can be called. Use request expectations to check when narration\n",
         "is withheld or control returns to the player.\n",
     );
-    fn hashes(value: &Json, found: &mut Vec<(String, String)>) {
+    type Edits<'a> = [(&'a str, &'a str); 2];
+    let edits: Edits<'_> = [(OLD, NEW), (ADVANCED, &revising)];
+    fn hashes(value: &Json, edits: &Edits<'_>, found: &mut Vec<(String, String)>) {
         match value {
             Json::Object(map) => {
                 if let (Some(Json::String(text)), Some(Json::String(hash))) =
                     (map.get("instructions"), map.get("sha256"))
                 {
-                    if text.contains(OLD) && *hash == sylvia_base::hash::sha256_hex(text.as_bytes()) {
-                        let new = sylvia_base::hash::sha256_hex(text.replace(OLD, NEW).as_bytes());
-                        found.push((hash.clone(), new));
+                    if edits.iter().all(|(old, _)| text.contains(old))
+                        && *hash == sylvia_base::hash::sha256_hex(text.as_bytes())
+                    {
+                        let new = edits.iter().fold(text.clone(), |text, (old, new)| text.replace(old, new));
+                        found.push((hash.clone(), sylvia_base::hash::sha256_hex(new.as_bytes())));
                     }
                 }
-                map.values().for_each(|item| hashes(item, found));
+                map.values().for_each(|item| hashes(item, edits, found));
             }
-            Json::Array(items) => items.iter().for_each(|item| hashes(item, found)),
+            Json::Array(items) => items.iter().for_each(|item| hashes(item, edits, found)),
             _ => {}
         }
     }
-    fn rewrite(value: &mut Json, hashes: &[(String, String)]) {
+    fn rewrite(value: &mut Json, edits: &Edits<'_>, hashes: &[(String, String)]) {
         match value {
             Json::String(text) => {
                 // The text itself, and as it reads inside a tool result's JSON text.
-                for (old, new) in
-                    [(OLD.to_owned(), NEW.to_owned()), (OLD.replace('\n', "\\n"), NEW.replace('\n', "\\n"))]
-                {
-                    if text.contains(old.as_str()) {
-                        *text = text.replace(old.as_str(), &new);
-                    }
+                for (old, new) in edits {
+                    let quoted = |text: &str| text.replace('\n', "\\n");
+                    *text = text.replace(old, new).replace(&quoted(old), &quoted(new));
                 }
                 for (old, new) in hashes {
                     if text.contains(old.as_str()) {
@@ -312,21 +321,21 @@ fn with_row_74_skill_note(vectors: &mut Json) {
                     }
                 }
             }
-            Json::Object(map) => map.values_mut().for_each(|item| rewrite(item, hashes)),
-            Json::Array(items) => items.iter_mut().for_each(|item| rewrite(item, hashes)),
+            Json::Object(map) => map.values_mut().for_each(|item| rewrite(item, edits, hashes)),
+            Json::Array(items) => items.iter_mut().for_each(|item| rewrite(item, edits, hashes)),
             _ => {}
         }
     }
     let mut found = Vec::new();
-    hashes(vectors, &mut found);
+    hashes(vectors, &edits, &mut found);
     assert!(!found.is_empty(), "Python's recorded Ruleset skill read");
-    rewrite(vectors, &found);
+    rewrite(vectors, &edits, &found);
 }
 
 #[test]
 fn builder_turn_matches_python() {
     let mut vectors = vectors();
-    with_row_74_skill_note(&mut vectors);
+    with_later_skill_text(&mut vectors);
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let profile_names: Vec<String> = vectors["profile_tool_names"]
         .as_array()

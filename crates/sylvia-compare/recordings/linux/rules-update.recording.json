@@ -4342,10 +4342,6 @@
        "message": "Use Stop Session to reach a completed TURN checkpoint, then preview again."
       },
       {
-       "path": "pneuma.riichi-mahjong.content/content-declarations.json",
-       "message": "An existing content source authority or boundary reference changes."
-      },
-      {
        "path": "pneuma.riichi-mahjong.runtime.definitions.wind_glyphs",
        "message": "An existing content record or field is removed."
       },
@@ -4368,7 +4364,7 @@
      ],
      "compatible": false,
      "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
-     "confirmation": "4e87f4fc0cbd083782d24d1caa9a63de7de3a31686c2d8cbf6b30b135c1b7678"
+     "confirmation": "ab31dccea4af4a0038494bb592408e4ea9d1ddfb59086ddf9baa75ab9804401a"
     }
    }
   },
@@ -4416,15 +4412,11 @@
       {
        "path": "pneuma.riichi-club.content/content-declarations.json.inclusions.riichi-quick-test.player",
        "message": "An existing content record or field is removed."
-      },
-      {
-       "path": "pneuma.riichi-club.content/content-declarations.json",
-       "message": "An existing content source authority or boundary reference changes."
       }
      ],
      "compatible": false,
      "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
-     "confirmation": "1f01e2d9dd892df95485ca5cb9a09cca09d715441c191374d17313ae208c3359"
+     "confirmation": "36bb23492faa6d1085e75d2996beb7db9fce0474a4fff2a96b295e6c5a0dbbe8"
     }
    }
   },
@@ -4610,10 +4602,6 @@
      "added_panels": [],
      "conflicts": [
       {
-       "path": "pneuma.riichi-mahjong.content/content-declarations.json",
-       "message": "An existing content source authority or boundary reference changes."
-      },
-      {
        "path": "pneuma.riichi-mahjong.runtime.definitions.wind_glyphs",
        "message": "An existing content record or field is removed."
       },
@@ -4636,7 +4624,7 @@
      ],
      "compatible": false,
      "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
-     "confirmation": "4e80ff368cd38335b57645f2ad67691b2ed1b22c3640d0497577bddd0b521c44"
+     "confirmation": "e61a736daf0c31c54a8d4dac7d0ce6e8b556c28b923e58590643cc0ed641d6fd"
     }
    }
   },
@@ -4680,15 +4668,11 @@
       {
        "path": "pneuma.riichi-club.content/content-declarations.json.inclusions.riichi-quick-test.player",
        "message": "An existing content record or field is removed."
-      },
-      {
-       "path": "pneuma.riichi-club.content/content-declarations.json",
-       "message": "An existing content source authority or boundary reference changes."
       }
      ],
      "compatible": false,
      "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
-     "confirmation": "d1979d4e0c81a61cf0e4af8b4f8be6c980d4b83a7696c5fdaab88ccd2647d088"
+     "confirmation": "7aba4890a904652086781af51d57143451d4f8d38a3c940b428683ded1114975"
     }
    }
   },
@@ -4770,7 +4754,7 @@
     "activation_id": "activation-one",
     "expected_revision": true,
     "expected_lock_id": "lock-924f43ec113ac2af0a9e222e161c09f66420a2fb",
-    "confirmation": "d1979d4e0c81a61cf0e4af8b4f8be6c980d4b83a7696c5fdaab88ccd2647d088"
+    "confirmation": "7aba4890a904652086781af51d57143451d4f8d38a3c940b428683ded1114975"
    },
    "reply": {
     "id": "s47",
@@ -4792,7 +4776,7 @@
     "activation_id": "activation-one",
     "expected_revision": -1,
     "expected_lock_id": "lock-924f43ec113ac2af0a9e222e161c09f66420a2fb",
-    "confirmation": "d1979d4e0c81a61cf0e4af8b4f8be6c980d4b83a7696c5fdaab88ccd2647d088"
+    "confirmation": "7aba4890a904652086781af51d57143451d4f8d38a3c940b428683ded1114975"
    },
    "reply": {
     "id": "s48",
@@ -4814,7 +4798,7 @@
     "activation_id": "activation-one",
     "expected_revision": "4",
     "expected_lock_id": "lock-924f43ec113ac2af0a9e222e161c09f66420a2fb",
-    "confirmation": "d1979d4e0c81a61cf0e4af8b4f8be6c980d4b83a7696c5fdaab88ccd2647d088"
+    "confirmation": "7aba4890a904652086781af51d57143451d4f8d38a3c940b428683ded1114975"
    },
    "reply": {
     "id": "s49",
@@ -4836,7 +4820,7 @@
     "activation_id": "activation-one",
     "expected_revision": 1.5,
     "expected_lock_id": "lock-924f43ec113ac2af0a9e222e161c09f66420a2fb",
-    "confirmation": "d1979d4e0c81a61cf0e4af8b4f8be6c980d4b83a7696c5fdaab88ccd2647d088"
+    "confirmation": "7aba4890a904652086781af51d57143451d4f8d38a3c940b428683ded1114975"
    },
    "reply": {
     "id": "s50",
@@ -4857,7 +4841,7 @@
     "candidate_id": "candidate-install-bundled-riichi-c50d43a0c09abdf6745af7ad",
     "activation_id": "activation-one",
     "expected_revision": 4,
-    "confirmation": "d1979d4e0c81a61cf0e4af8b4f8be6c980d4b83a7696c5fdaab88ccd2647d088"
+    "confirmation": "7aba4890a904652086781af51d57143451d4f8d38a3c940b428683ded1114975"
    },
    "reply": {
     "id": "s51",
@@ -5010,7 +4994,7 @@
     "activation_id": "activation-one",
     "expected_revision": 999,
     "expected_lock_id": "lock-924f43ec113ac2af0a9e222e161c09f66420a2fb",
-    "confirmation": "d1979d4e0c81a61cf0e4af8b4f8be6c980d4b83a7696c5fdaab88ccd2647d088"
+    "confirmation": "7aba4890a904652086781af51d57143451d4f8d38a3c940b428683ded1114975"
    },
    "reply": {
     "id": "s58",
@@ -5032,7 +5016,7 @@
     "activation_id": "activation-one",
     "expected_revision": 4,
     "expected_lock_id": "lock-missing",
-    "confirmation": "d1979d4e0c81a61cf0e4af8b4f8be6c980d4b83a7696c5fdaab88ccd2647d088"
+    "confirmation": "7aba4890a904652086781af51d57143451d4f8d38a3c940b428683ded1114975"
    },
    "reply": {
     "id": "s59",
@@ -5054,7 +5038,7 @@
     "activation_id": "activation-one",
     "expected_revision": 4,
     "expected_lock_id": "lock-924f43ec113ac2af0a9e222e161c09f66420a2fb",
-    "confirmation": "d1979d4e0c81a61cf0e4af8b4f8be6c980d4b83a7696c5fdaab88ccd2647d088"
+    "confirmation": "7aba4890a904652086781af51d57143451d4f8d38a3c940b428683ded1114975"
    },
    "reply": {
     "id": "s60",
@@ -5076,7 +5060,7 @@
     "activation_id": "activation-one",
     "expected_revision": 4,
     "expected_lock_id": "lock-924f43ec113ac2af0a9e222e161c09f66420a2fb",
-    "confirmation": "d1979d4e0c81a61cf0e4af8b4f8be6c980d4b83a7696c5fdaab88ccd2647d088"
+    "confirmation": "7aba4890a904652086781af51d57143451d4f8d38a3c940b428683ded1114975"
    },
    "reply": {
     "id": "s61",
@@ -5098,7 +5082,7 @@
     "activation_id": "activation-one",
     "expected_revision": 4,
     "expected_lock_id": "lock-924f43ec113ac2af0a9e222e161c09f66420a2fb",
-    "confirmation": "d1979d4e0c81a61cf0e4af8b4f8be6c980d4b83a7696c5fdaab88ccd2647d088"
+    "confirmation": "7aba4890a904652086781af51d57143451d4f8d38a3c940b428683ded1114975"
    },
    "reply": {
     "id": "s62",
@@ -5120,7 +5104,7 @@
     "activation_id": "activation-one",
     "expected_revision": 4,
     "expected_lock_id": "lock-924f43ec113ac2af0a9e222e161c09f66420a2fb",
-    "confirmation": "d1979d4e0c81a61cf0e4af8b4f8be6c980d4b83a7696c5fdaab88ccd2647d088"
+    "confirmation": "7aba4890a904652086781af51d57143451d4f8d38a3c940b428683ded1114975"
    },
    "reply": {
     "id": "s63",
