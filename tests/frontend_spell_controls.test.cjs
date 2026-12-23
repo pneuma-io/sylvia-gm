@@ -311,9 +311,12 @@ test('a spell card that can’t be cast says why, in the owner’s words for tha
 });
 
 test('a spell is readied with its lowest slot the owner allows, or its lowest', () => {
-  const { api, map, cast } = setup();
+  const { api, map, cast, sheet } = setup();
   const spell = 'healing_word';
   const choice = { spell, slots: ['spell_slot_1', 'spell_slot_2'] };
+  // The slot on the character sheet's own card for the spell.
+  const card = () =>
+    api.panelMarkup(sheet).split(`data-grimoire-spell="${spell}" data-grimoire-slot="`)[1]?.split('"')[0];
   const answer = (/** @type {boolean} */ second) =>
     ownerAnswers(api, [
       {
@@ -325,8 +328,10 @@ test('a spell is readied with its lowest slot the owner allows, or its lowest', 
       },
     ]);
   assert.equal(api.readySlot(map, cast, 'hero', choice), 'spell_slot_1');
+  assert.equal(card(), choice.slots[0]);
   answer(true);
   assert.equal(api.readySlot(map, cast, 'hero', choice), 'spell_slot_2');
+  assert.equal(card(), choice.slots[1]);
   answer(false);
   assert.equal(api.readySlot(map, cast, 'hero', choice), 'spell_slot_1');
 });

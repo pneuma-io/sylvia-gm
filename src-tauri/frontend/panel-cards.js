@@ -833,7 +833,7 @@
       if (!Object.values(action.bindings || {}).includes('spell')) return [spellCard(action)];
       const choices = choicesFor(action);
       return choices.map((/** @type {JsonRecord} */ choice) =>
-        spellCard(action, { spell: choice.spell, slot: readySlot(choice, entity), label: choice.label }),
+        spellCard(action, { spell: choice.spell, slot: readySlot(map, action, body?.id, choice), label: choice.label }),
       );
     };
     /** @param {JsonRecord} action @param {{ spell: string, slot: string, label: string } | null} [choice] */
@@ -843,7 +843,6 @@
         action,
         body?.id,
         choice || { spell: action.params?.spell, slot: action.params?.slot_resource },
-        entity,
       );
     /** @param {JsonRecord} action @param {{ spell: string, slot: string, label: string } | null} [choice] */
     const spellCard = (action, choice = null) => {
@@ -886,7 +885,11 @@
     const cardReasons = casts.flatMap((/** @type {JsonRecord} */ action) =>
       Object.values(action.bindings || {}).includes('spell')
         ? choicesFor(action).map((/** @type {JsonRecord} */ choice) =>
-            spellReason(action, { spell: choice.spell, slot: readySlot(choice, entity), label: choice.label }),
+            spellReason(action, {
+              spell: choice.spell,
+              slot: readySlot(map, action, body?.id, choice),
+              label: choice.label,
+            }),
           )
         : [spellReason(action)],
     );
