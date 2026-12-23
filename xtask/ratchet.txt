@@ -74,8 +74,8 @@ ruleset-names crates/sylvia-app 449
 ruleset-names crates/sylvia-base 4
 ruleset-names crates/sylvia-commands 4
 ruleset-names crates/sylvia-domain 99
-ruleset-names crates/sylvia-engine 73
-ruleset-names crates/sylvia-owner 1353
+ruleset-names crates/sylvia-engine 72
+ruleset-names crates/sylvia-owner 1483
 ruleset-names crates/sylvia-provider 51
 ruleset-names crates/sylvia-store 26
 ruleset-names xtask 55
@@ -96,7 +96,5 @@ ruleset-check sylvia.srd-lite.bg3:control_granted_when_missing 46
 ruleset-check sylvia.srd-lite.bg3:precondition_reason_missing 108
 ruleset-check sylvia.srd-lite.bg3:runtime_expression_name_unknown 742
 ruleset-check sylvia.srd-lite.bg3:runtime_placeholder_name_unknown 10
-ruleset-check sylvia.srd-lite.bg3:state_field_never_written 29
-ruleset-check sylvia.srd-lite.bg3:state_field_undeclared 2
 ruleset-check sylvia.srd-lite.bg3:state_kind_schema_outside_kind 4
 ruleset-check sylvia.srd-lite.bg3:tool_schema_drift 4
