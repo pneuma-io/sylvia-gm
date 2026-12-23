@@ -7,11 +7,11 @@
 
 use crate::dispatch_types::DispatchContext;
 use std::path::PathBuf;
-use sylvia_base::{CodedError, CodedResult, Json};
+use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::config::protection::PlatformSeal;
 use sylvia_provider::config::provider_settings::ConfigSources;
-use sylvia_provider::config::{data_from_json, default_config_path, ConfigFailure};
+use sylvia_provider::config::{data_from_json, default_config_path, ConfigFailure, Data};
 use sylvia_provider::reasoning::{reasoning_values, select_reasoning, suggested_from_data, Advertised};
 use sylvia_provider::speed::{select_speed, speed_options, AdvertisedTiers};
 use sylvia_provider::types::{transport, ModelInfo};
@@ -20,6 +20,14 @@ use sylvia_provider::types::{transport, ModelInfo};
 /// rejections; anything else is the internal error with its class.
 pub(crate) fn config_error(failure: ConfigFailure) -> CodedError {
     failure.coded()
+}
+
+/// One of a request's values for the provider settings, which check it themselves; absent is none.
+pub(crate) fn setting(params: &JsonMap, key: &str) -> CodedResult<Data> {
+    match params.get(key) {
+        None => Ok(Data::None),
+        Some(value) => data_from_json(value).map_err(config_error),
+    }
 }
 
 /// Run `operation` with the product's configuration sources: the shipped defaults, this

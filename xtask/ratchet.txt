@@ -6,10 +6,11 @@
 python-comments crates/sylvia-agent 310
 python-comments crates/sylvia-app 0
 python-comments crates/sylvia-base 0
+python-comments crates/sylvia-commands 1
 python-comments crates/sylvia-compare 0
 python-comments crates/sylvia-domain 77
 python-comments crates/sylvia-engine 87
-python-comments crates/sylvia-owner 23
+python-comments crates/sylvia-owner 22
 python-comments crates/sylvia-provider 483
 python-comments crates/sylvia-store 0
 python-comments xtask 2
@@ -44,40 +45,43 @@ name-only-docs crates/sylvia-store 0
 name-only-docs xtask 0
 
 # json-maps: untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests
-json-maps crates/sylvia-agent 1688
-json-maps crates/sylvia-app 1874
+json-maps crates/sylvia-agent 1676
+json-maps crates/sylvia-app 1904
 json-maps crates/sylvia-base 12
+json-maps crates/sylvia-commands 98
 json-maps crates/sylvia-compare 81
 json-maps crates/sylvia-domain 365
 json-maps crates/sylvia-engine 189
-json-maps crates/sylvia-owner 723
+json-maps crates/sylvia-owner 631
 json-maps crates/sylvia-provider 543
 json-maps crates/sylvia-store 581
 json-maps xtask 5
 
 # error-class-names: Python exception class names given to errors (with_error_type) outside tests
-error-class-names crates/sylvia-agent 101
-error-class-names crates/sylvia-app 2
+error-class-names crates/sylvia-agent 100
+error-class-names crates/sylvia-app 3
 error-class-names crates/sylvia-base 4
+error-class-names crates/sylvia-commands 5
 error-class-names crates/sylvia-domain 1
 error-class-names crates/sylvia-engine 1
-error-class-names crates/sylvia-owner 30
+error-class-names crates/sylvia-owner 25
 error-class-names crates/sylvia-provider 2
 error-class-names crates/sylvia-store 10
 
 # ruleset-names: code and test lines naming a campaign or a ruleset's content (xtask/src/ruleset_names.rs)
 ruleset-names crates/sylvia-agent 173
-ruleset-names crates/sylvia-app 450
+ruleset-names crates/sylvia-app 449
 ruleset-names crates/sylvia-base 4
+ruleset-names crates/sylvia-commands 4
 ruleset-names crates/sylvia-domain 99
 ruleset-names crates/sylvia-engine 73
-ruleset-names crates/sylvia-owner 1343
+ruleset-names crates/sylvia-owner 1339
 ruleset-names crates/sylvia-provider 51
 ruleset-names crates/sylvia-store 26
 ruleset-names xtask 55
 ruleset-names src-tauri/src 7
-ruleset-names src-tauri/frontend 283
-ruleset-names tests 771
+ruleset-names src-tauri/frontend 280
+ruleset-names tests 781
 
 # undeclared-roles: entries in rulesets/undeclared-roles.json, by package
 undeclared-roles pneuma.riichi-mahjong 1
