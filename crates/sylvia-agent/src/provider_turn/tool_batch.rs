@@ -420,8 +420,22 @@ async fn run_campaign_file_tool(
     }
     let establishes = state.locals.parameters_establish_changes;
     let attempted = state.locals.campaign_file_mutation_attempted;
-    if !establishes && attempted {
-        return refuse(state, "campaign_file_unchanged_after_rejected_update", Vec::new());
+    // What the rules refused didn't happen, so the turn may end with nothing changed, told in a new
+    // scene: the held one says it did.
+    let refused_by_rules = state.locals.campaign_file_change_refused_by_rules;
+    if !establishes && attempted && !(refused_by_rules && state.locals.revised_narration_supplied) {
+        let mut result = object(vec![
+            ("status", json!("rejected")),
+            ("code", json!("campaign_file_unchanged_after_rejected_update")),
+            ("state_changed", json!(false)),
+        ]);
+        let key = if refused_by_rules && !state.locals.closing_words_shown {
+            "campaign_file_unchanged_needs_new_scene"
+        } else {
+            "campaign_file_unchanged_after_rejected_update"
+        };
+        result.insert("instruction".into(), json!(batch_instruction(key)));
+        return leave(state, result, true);
     }
     state.locals.mutation_attempted_before_call = attempted;
     if establishes {
