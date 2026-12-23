@@ -136,28 +136,6 @@ fn monster_has_acted(combat: &JsonMap) -> bool {
         && combat.get("action_available") != Some(&Json::Bool(true))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn a_monsters_finished_turn_is_reviewed_wherever_its_action_is_kept() {
-        let reviewed = |open: bool, whose: &str, action: Option<bool>| {
-            let mut combat = json!({"turn_active": open, "active_actor_kind": whose});
-            if let Some(action) = action {
-                combat["action_available"] = json!(action);
-            }
-            monster_has_acted(combat.as_object().unwrap())
-        };
-        assert!(reviewed(true, "monster", Some(false)));
-        assert!(!reviewed(true, "monster", Some(true)));
-        assert!(reviewed(true, "monster", None));
-        assert!(!reviewed(true, "character", None));
-        assert!(!reviewed(false, "monster", None));
-    }
-}
-
 /// A required round's whole reply written as one call in JSON text (`{"name": ...,
 /// "arguments": {...}}`, optionally in a ```json fence) naming a tool offered this round, as
 /// that call. Small local models often write a call this way instead of in their
@@ -667,4 +645,26 @@ pub async fn stream_provider_round(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_monsters_finished_turn_is_reviewed_wherever_its_action_is_kept() {
+        let reviewed = |open: bool, whose: &str, action: Option<bool>| {
+            let mut combat = json!({"turn_active": open, "active_actor_kind": whose});
+            if let Some(action) = action {
+                combat["action_available"] = json!(action);
+            }
+            monster_has_acted(combat.as_object().unwrap())
+        };
+        assert!(reviewed(true, "monster", Some(false)));
+        assert!(!reviewed(true, "monster", Some(true)));
+        assert!(reviewed(true, "monster", None));
+        assert!(!reviewed(true, "character", None));
+        assert!(!reviewed(false, "monster", None));
+    }
 }
