@@ -12,6 +12,8 @@ use sylvia_base::weburl::http_asset_reference;
 use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::{DomainError, DomainResult};
 
+use crate::import_secrets::cleaned_text;
+
 /// The longest text in a character, and the longest short one (a tag, a creator's name).
 const LONG_TEXT: usize = 65_536;
 const SHORT_TEXT: usize = 500;
@@ -73,6 +75,45 @@ pub(crate) struct Card {
     pub(crate) aliases: Vec<Json>,
     /// The address of the picture the file carries beside the character.
     pub(crate) avatar: Option<String>,
+}
+
+impl Card {
+    /// The character's note, if it has one: a text its app repeats to the model beside the chat.
+    /// Sylvia saves it only as the player leaves it in the preview.
+    pub(crate) fn note(&self) -> Option<&str> {
+        let note = &self.data.get("extensions")?["depth_prompt"]["prompt"];
+        note.as_str().filter(|_| usable_text(note))
+    }
+
+    /// Add `note`, the character's note as the player left it, to the end of the description, where
+    /// it is description like the rest. The file's own note is no longer kept as a setting.
+    pub(crate) fn describe(&mut self, note: &str) -> DomainResult<()> {
+        if let Some(settings) = note_settings(&mut self.data) {
+            settings.shift_remove("prompt");
+        }
+        let note = text::strip(note);
+        if note.is_empty() {
+            return Ok(());
+        }
+        let note = cleaned_text(note).unwrap_or_else(|| note.to_owned());
+        let description = self.data.get("description").and_then(Json::as_str).unwrap_or_default();
+        let whole =
+            if text::strip(description).is_empty() { note } else { format!("{description}\n\n{note}") };
+        let whole = Json::String(whole);
+        if let Some(fault) = text_fault(&whole, LONG_TEXT) {
+            return Err(refused(&format!(
+                "The description and the character's note don't fit together ({fault}). Change the note, then save again."
+            )));
+        }
+        self.data.insert("description".into(), whole);
+        self.missing.retain(|name| name != "Description");
+        Ok(())
+    }
+}
+
+/// What the other app keeps about the character's note: its text, depth and role.
+fn note_settings(data: &mut JsonMap) -> Option<&mut JsonMap> {
+    data.get_mut("extensions")?.get_mut("depth_prompt")?.as_object_mut()
 }
 
 fn refused(message: &str) -> DomainError {
@@ -343,6 +384,10 @@ fn shaped(version: u8, format: String, data: JsonMap) -> DomainResult<Card> {
         }
     }
 
+    if let Some(settings) = note_settings(data) {
+        let fault = settings.get("prompt").and_then(|note| text_fault(note, LONG_TEXT));
+        take_unless(settings, "prompt", "Character's note", fault, left_out);
+    }
     let fault = data.get("nickname").and_then(|value| text_fault(value, SHORT_TEXT));
     take_unless(data, "nickname", "Nickname", fault, left_out);
     for (key, name) in [("creation_date", "Creation date"), ("modification_date", "Last change date")] {
