@@ -54,7 +54,12 @@ impl DispatchContext {
         let campaign_loop = Arc::new(CampaignSessionLoop::new(Arc::new(owner), leases.loop_hooks()));
         Self {
             providers: Arc::new(crate::providers::OwnerProviders::new(&storage_root)),
-            host: CommandHost { owner_id, store, storage_root: storage_root.as_path().into(), bundled },
+            host: CommandHost {
+                owner_id,
+                store,
+                saved_characters: Some(storage_root.as_path().into()),
+                bundled,
+            },
             storage_root,
             reads,
             leases,

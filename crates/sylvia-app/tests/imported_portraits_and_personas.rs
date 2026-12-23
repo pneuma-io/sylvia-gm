@@ -11,7 +11,7 @@ use sylvia_app::character_card_import::{
 };
 use sylvia_app::character_chat::{chat_catalog, persona_prompt};
 use sylvia_app::character_profiles::load_character_profile;
-use sylvia_app::portraits::{portraits_for, Cast, CastMember};
+use sylvia_app::portraits::{portrait_image, portraits_for, Cast, CastMember};
 use sylvia_base::{b64, Json, JsonMap};
 
 fn chunk(kind: &[u8], data: &[u8]) -> Vec<u8> {
@@ -341,10 +341,15 @@ fn a_party_member_made_from_an_import_shows_its_picture() {
             &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join(".."),
         )
     });
-    let shown = portraits_for(&bundled, &folders.storage(), cast);
+    let shown = portraits_for(&bundled, Some(&folders.storage()), cast.clone());
     let art = staged["portrait"].as_str().unwrap();
     assert_eq!(shown.actors.get("tamsin").map(String::as_str), Some(art));
     assert_eq!(shown.actors.get("stranger"), None);
     assert_eq!(shown.speakers.get("Tamsin Rook").map(String::as_str), Some(art));
     assert!(shown.frames.contains_key(art));
+
+    // Where a player has no saved characters, as in the Combat Lab, no imported picture is looked for.
+    assert!(portrait_image(&bundled, Some(&folders.storage()), art).is_some());
+    assert_eq!(portrait_image(&bundled, None, art), None);
+    assert!(portraits_for(&bundled, None, cast).actors.is_empty());
 }

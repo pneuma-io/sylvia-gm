@@ -66,6 +66,27 @@ async fn a_campaign_with_an_adaptation_chat_exports_none_of_the_kept_settings() 
         ["profile"]
         .clone();
 
+    // Any shipped Plan with room for a companion the player adapts, asking nothing more itself.
+    let listed = call(&context, "campaign_creation_catalog", json!({})).await;
+    let kinds =
+        |kind: &'static str| listed.as_array().unwrap().iter().filter(move |item| item["kind"] == kind);
+    let plan = kinds("campaign_plan")
+        .find(|plan| {
+            let room = &plan["starting_party"]["custom_companions"];
+            room["maximum"].as_i64() > Some(0)
+                && room["minimum"] == 0
+                && plan["interview_contribution"].is_null()
+        })
+        .expect("a Plan with room for a companion");
+    let ruleset =
+        kinds("ruleset").find(|item| item["id"] == plan["ruleset"]["id"]).expect("the Plan's Ruleset");
+    let chosen = json!({"candidate_id": ruleset["selection_id"], "setting_id": plan["campaign_setting"]["id"],
+        "plan_id": plan["id"]});
+    let options = json!({"ruleset_selection": chosen["candidate_id"], "setting_id": chosen["setting_id"],
+        "plan_id": chosen["plan_id"]});
+    let options = call(&context, "campaign_party_options", options).await;
+    let player = &options["player_archetypes"][0]["id"];
+
     // A new campaign, up to its party.
     let draft = call(
         &context,
@@ -88,9 +109,9 @@ async fn a_campaign_with_an_adaptation_chat_exports_none_of_the_kept_settings() 
         )
     };
     for (revision, (step, value)) in (0..).zip([
-        ("ruleset", json!({"candidate_id": "sylvia.srd-lite.bg3"})),
-        ("setting", json!({"setting_id": "pneuma.severed-lands"})),
-        ("plan", json!({"plan_id": "the-rift-awakening"})),
+        ("ruleset", json!({"candidate_id": chosen["candidate_id"]})),
+        ("setting", json!({"setting_id": chosen["setting_id"]})),
+        ("plan", json!({"plan_id": chosen["plan_id"]})),
         ("name", json!({"display_name": TITLE})),
     ]) {
         call(&context, "advance_guided_campaign_draft", answer(revision, step, value)).await;
@@ -124,15 +145,15 @@ async fn a_campaign_with_an_adaptation_chat_exports_none_of_the_kept_settings() 
 
     // The campaign is started and exported. The archive is stored, not compressed.
     for (revision, (step, value)) in (4..).zip([
-        ("participants", json!({"archetype_id": "open-adventurer", "companion_ids": []})),
+        ("participants", json!({"archetype_id": player, "companion_ids": []})),
         ("boundaries_preferences", json!({"boundaries": "", "preferences": ""})),
         ("specific_requests", json!({"requests": []})),
     ]) {
         call(&context, "advance_guided_campaign_draft", answer(revision, step, value)).await;
     }
     let start = json!({"operation_id": "ferry-start", "builder_session_id": draft["builder_session_id"],
-        "display_name": TITLE, "candidate_id": "sylvia.srd-lite.bg3", "setting_id": "pneuma.severed-lands",
-        "plan_id": "the-rift-awakening", "player_character_id": "open-adventurer", "companion_ids": []});
+        "display_name": TITLE, "candidate_id": chosen["candidate_id"], "setting_id": chosen["setting_id"],
+        "plan_id": chosen["plan_id"], "player_character_id": player, "companion_ids": []});
     call(&context, "start_guided_campaign", with(start)).await;
     let export = json!({"export_id": "ferry-road", "operation_id": "ferry-export", "include_thinking": true});
     call(&context, "export_campaign", with(export)).await;

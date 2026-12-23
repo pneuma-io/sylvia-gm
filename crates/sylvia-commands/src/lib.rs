@@ -11,8 +11,10 @@
 pub mod actions;
 pub mod campaign_reads;
 pub mod owner_json;
+pub mod page_params;
 pub mod params;
 pub mod portraits;
+pub mod session_reads;
 
 use params::parse;
 use std::sync::Arc;
@@ -26,8 +28,9 @@ pub struct CommandHost {
     /// Whose store it is.
     pub owner_id: String,
     pub store: StoreHandle,
-    /// The folder holding the database and the player's saved characters.
-    pub storage_root: Arc<std::path::Path>,
+    /// The folder the player's saved characters are in, for their pictures. `None` where a player
+    /// has none, as in the Combat Lab's page: the commands then look in no folder.
+    pub saved_characters: Option<Arc<std::path::Path>>,
     /// The bundled package sources (the shipped Ruleset, Setting, Plan and archives).
     pub bundled: Arc<BundledPackages>,
 }

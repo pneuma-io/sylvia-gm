@@ -467,14 +467,20 @@ pub async fn campaign_cast(store: &StoreHandle, campaign_id: &str) -> StoreResul
 
 /// Who in `cast` has a portrait, as [`resolve`] answers. Reads the catalogue and the bundled Plan's
 /// starting entities once each, then answers from memory, and the saved characters the party was
-/// made from: call it off the store thread.
-pub fn portraits_for(bundled: &BundledPackages, storage_root: &Path, mut cast: Cast) -> CastPortraits {
-    for member in cast.members.iter_mut().filter(|member| member.imported_art.is_none()) {
-        member.imported_art = member
-            .character_file_id
-            .as_deref()
-            .and_then(|id| source_profile_id(storage_root, id))
-            .and_then(|id| load_character_profile(storage_root, &id, None).ok()?.looks().portrait);
+/// made from (none without a `storage_root`): call it off the store thread.
+pub fn portraits_for(
+    bundled: &BundledPackages,
+    storage_root: Option<&Path>,
+    mut cast: Cast,
+) -> CastPortraits {
+    if let Some(storage_root) = storage_root {
+        for member in cast.members.iter_mut().filter(|member| member.imported_art.is_none()) {
+            member.imported_art = member
+                .character_file_id
+                .as_deref()
+                .and_then(|id| source_profile_id(storage_root, id))
+                .and_then(|id| load_character_profile(storage_root, &id, None).ok()?.looks().portrait);
+        }
     }
     if let Some(plan_id) = cast.plan_id.clone() {
         let sources = plan_sources(bundled, &plan_id);
@@ -634,9 +640,13 @@ fn read_plan_sources(plans_root: &Path, plan_id: &str) -> BTreeMap<String, Strin
 /// One portrait image as a `data:` URL, or `None` when the art id is unknown or its file is
 /// missing, too large, altered or not a WebP image (an imported one may also be PNG or JPEG). Reads
 /// one file: call it off the store thread.
-pub fn portrait_image(bundled: &BundledPackages, storage_root: &Path, art_id: &str) -> Option<String> {
+pub fn portrait_image(
+    bundled: &BundledPackages,
+    storage_root: Option<&Path>,
+    art_id: &str,
+) -> Option<String> {
     let Some(portrait) = bundled.portrait_catalogue().get(art_id) else {
-        return imported_portrait(storage_root, art_id);
+        return imported_portrait(storage_root?, art_id);
     };
     let path = bundled.sources.portraits_root.join(&portrait.file);
     if std::fs::metadata(&path).ok()?.len() > IMAGE_BYTE_LIMIT {
