@@ -250,6 +250,8 @@ test('characters and a persona from other apps are brought in and played with th
     await page.locator('#send-btn').click();
     await page.locator('.npc-dialogue').first().waitFor({ timeout: 120000 });
     await pictured(page, '.npc-dialogue .speaker-portrait');
+    for (const member of ['pc-wren', 'companion-tamsin-rook'])
+      await pictured(page, `[data-record-id="${member}"] .character-face`);
     await page.locator('.npc-dialogue').last().scrollIntoViewIfNeeded();
     await shot(page, '9-speaking');
 

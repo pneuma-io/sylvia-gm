@@ -3885,6 +3885,20 @@ html[data-host-platform='linux']
 .records-summary::-webkit-details-marker {
   display: none;
 }
+.records-summary > .character-face:not(.has-portrait) {
+  display: none;
+}
+.records-summary:has(> .character-face.has-portrait) {
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+}
+.records-summary > .character-face {
+  grid-row: 1 / span 2;
+}
+.records-summary > .character-face:nth-last-child(2) {
+  grid-row: 1;
+}
 .records-name {
   display: flex;
   align-items: baseline;
@@ -4772,6 +4786,9 @@ html[data-host-platform='linux']
 }
 .companion-choice:has(> .character-face) > .character-face {
   grid-area: 1 / 2 / span 3;
+}
+.companion-choice:has(> .character-face):not(:has(> small)) > .character-face {
+  grid-row: 1;
 }
 .companion-choice:has(> .character-face) > :is(strong, small) {
   grid-column: 3;
