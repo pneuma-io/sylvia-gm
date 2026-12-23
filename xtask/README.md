@@ -94,7 +94,7 @@ on a copy (`--dictation-model` on Windows adds the two dictation checks). Withou
 | `ratchet [--update \| --show MEASURE AREA]` | The counts in `xtask/ratchet.txt` may only fall; every harness limit is in `docs/architecture/harness-limits.md`; no difference row id repeats | (new, #789) |
 | `owner-features` | The shipped owner enables no test-only features or crates | the `cargo tree` checks in `check.sh` |
 | `deps` | The dependencies between workspace crates are the ones `xtask/crate-deps.txt` allows | (new) |
-| `browser-check` | `sylvia-app` and the crates below it compile for a browser page (`wasm32-wasip1`); needs no C compiler | (new, #1170) |
+| `browser-check` | `sylvia-commands` and the crates below it compile for a browser page (`wasm32-wasip1`); needs no C compiler | (new, #1170) |
 | `affected [BASE]` | The `check.sh` parts a change since BASE (default `origin/main`) needs, from the crates it touches and those built on them | (new) |
 | `audit` | The RustSec advisories for both lockfiles, a report that never fails on a finding (below) | (new) |
 

@@ -93,7 +93,9 @@ untruncated paths of 2 to 1,024 finite three-dimensional points within map bound
 The player-spatial bridge computes this drawing; full-scene preflight context is never exported.
 Only map identity/revision, points, cost and found/truncated flags reach the renderer. Snapshot
 hashes, evidence, query inputs, metadata and hidden geometry remain private. This declaration
-is separate from query-based `map_preview` and cannot be combined with it.
+is separate from query-based `map_preview` and cannot be combined with it. An action that
+declares a preflight and none of `preview`, `map_preview` and `preflight_path` has nothing of its
+own to draw, so a panel action's `spatial_preview` line stays.
 Nested state and participant scene reads use the same visible membership as spatial
 queries, including deterministic preflights. Mechanical metadata on visible rows stays
 inside Ruleset evaluation so actor references and visible terrain costs remain usable;
@@ -181,6 +183,38 @@ save a distinct bound copy. Changed data requires explicit adaptation.
 Safely readable invalid package and Plan imports can open a separate repair copy
 through Fix with Builder. `check_import_repair` and `publish_import_repair` retain
 normal admission. Archive safety failures cannot be bypassed by repair.
+
+## What an update may change
+
+A saved campaign keeps the Ruleset version it has until the player takes an update. The update is
+refused when a saved campaign could hold or name something the new version no longer fits. For an
+action's inputs the question is the same at every depth, for the input itself, the fields of an
+object inside it and the items of a list: is every call that was valid before still valid?
+
+| Change | A tool's own input | A field inside an input |
+| --- | --- | --- |
+| Stops being required | Accepted | Accepted |
+| Optional one added | Accepted | Accepted where the object sets `additionalProperties: false` |
+| Required one added, or an optional one made required | Stops | Stops |
+| Optional one dropped | Accepted | Stops |
+| Required one dropped | Stops | Stops |
+| Choices added to a text, or its list removed | Accepted | Accepted |
+| A choice removed from a list | Stops | Stops |
+| Typed for the first time: any text gets a list, or a bare `type: object` gets its shape | Accepted | Accepted |
+| Type changed, or a limit raised or lowered | Stops | Stops |
+| `oneOf`, `anyOf`, `allOf` or `additionalProperties` changed | Stops | Stops |
+| Description or a Sylvia annotation changed | Accepted | Stops |
+
+Two rows are exceptions to the question. A dropped optional input is ignored if a saved call still
+passes it; a dropped field isn't, because a saved object is passed on whole. A value typed for the first time can be refused later, if a campaign saved one that the
+new type leaves out, so list every value the old rules took.
+
+To retire a choice, don't remove it from its list:
+
+- **A spell** on an input with `x-sylvia-gm-castable-spells` can be hidden: the Game Master sees only
+  the spells a character can cast, so one that nobody can prepare isn't offered.
+- **Any other choice** can't be hidden. Keep it in the list, leave it out of the control's `choices`,
+  and refuse it with a `reason` in the tool's `pre_conditions`.
 
 ## Who has a control, and where its choices come from
 
@@ -506,6 +540,17 @@ they have hands:
 
 ```yaml
 refill: {from: stamina, spend: 1, gives: "if(actor_state.winded == true, 1, actor_state.hands)"}
+```
+
+An expression may read one record of a list: `lookup(list, key, value, field, default)` gives
+`field` of the first record whose `key` equals `value`. It gives `default` when the list is null,
+when no record matches and when the matching record has no such field; a field that holds null is
+given as null. `key` and `field` are text, and all five arguments are given. Anything but a list
+of at most 1024 items is refused. For example, a control for sailors who have trained as a pilot
+to the second rank, where a sailor's training is a list of `{id, rank}`:
+
+```yaml
+granted_when: lookup(actor_state.training, 'id', 'pilot', 'rank', 0) >= 2
 ```
 
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,
