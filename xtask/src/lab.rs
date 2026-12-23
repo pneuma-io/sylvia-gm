@@ -24,6 +24,9 @@ use sylvia_lab::make::{make, RULES, SAVED};
 const TARGET: &str = "wasm32-wasip1";
 /// The engine's memory at the start. Growing it while the rules load takes seconds in some browsers.
 const MEMORY: &str = "-Clink-arg=--initial-memory=536870912";
+/// SQLite keeps its temporary data in memory. Its own temporary files need a folder it may write to,
+/// and the in-memory one grants no rights: a large change late in a fight failed with "disk I/O error".
+const TEMPORARY: &str = "-DSQLITE_TEMP_STORE=3";
 
 /// The C compiler and library for the browser's target.
 #[cfg(windows)]
@@ -193,6 +196,7 @@ fn engine(root: &Path, downloads: &Path) -> Result<PathBuf> {
         .env("CC_wasm32_wasip1", program("clang"))
         .env("AR_wasm32_wasip1", program("llvm-ar"))
         .env("CC_SHELL_ESCAPED_FLAGS", "1")
+        .env("LIBSQLITE3_FLAGS", TEMPORARY)
         .env("CFLAGS_wasm32_wasip1", format!("--sysroot=\"{}\"", sysroot.display())))?;
     Ok(target.join(TARGET).join("release").join("sylvia_lab.wasm"))
 }

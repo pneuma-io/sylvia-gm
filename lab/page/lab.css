@@ -26,6 +26,10 @@
   font-size: 0.85rem;
   line-height: 1.2;
 }
+.lab-bar a,
+.lab-unsupported summary {
+  color: var(--accent-primary-bright);
+}
 .lab .session-frame {
   height: calc(100dvh - var(--lab-bar-height));
   margin-top: var(--lab-bar-height);

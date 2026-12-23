@@ -271,8 +271,9 @@ async function play(browser, origin, dice, recorded) {
     const refused = [];
     const known = new Set();
     for (const call of calls.filter(refusal)) {
-      // The record writes every number as #.
-      const cause = refusal(call).replace(/\d[\d.]*/g, '#');
+      // The record writes every number as # and keeps the first 300 characters.
+      const said = refusal(call).replace(/\d[\d.]*/g, '#');
+      const cause = said.length > 300 ? `${said.slice(0, 300)}…` : said;
       if (recorded.has(cause)) known.add(cause);
       else refused.push(`${call.method}: ${JSON.stringify(call.reply).slice(0, 400)}`);
     }

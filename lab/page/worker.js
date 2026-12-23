@@ -24,6 +24,49 @@ let campaignId = null;
 /** What it means for the visitor if the step being taken now fails. */
 let why = 'download';
 
+/** How much room is added at a time to a file that outgrows its own. */
+const ROOM = 16 * 1024 * 1024;
+
+/** An open saved campaign. The library's own file is copied whole for each page added to its end: 50 MB
+    for 4 KB, hundreds of times in a fight. This one grows into room it already has. */
+class OpenSaved extends OpenFile {
+  fd_pwrite(data, offset) {
+    this.file.reach(Number(offset) + data.byteLength);
+    return super.fd_pwrite(data, offset);
+  }
+  fd_write(data) {
+    this.file.reach(Number(this.file_pos) + data.byteLength);
+    return super.fd_write(data);
+  }
+  fd_filestat_set_size(size) {
+    this.file.reach(Number(size));
+    this.file.data = this.file.data.subarray(0, Number(size));
+    return 0;
+  }
+}
+
+class Saved extends File {
+  /** Makes the file at least `size` bytes long. */
+  reach(size) {
+    const { buffer, byteLength } = this.data;
+    if (size <= byteLength) return;
+    if (size <= buffer.byteLength) {
+      this.data = new Uint8Array(buffer, 0, size);
+      // What the file held before it was cut shorter.
+      this.data.fill(0, byteLength);
+      return;
+    }
+    const roomier = new Uint8Array(new ArrayBuffer(size + ROOM), 0, size);
+    roomier.set(this.data);
+    this.data = roomier;
+  }
+  path_open(...how) {
+    const opened = super.path_open(...how);
+    if (opened.fd_obj) opened.fd_obj = new OpenSaved(this);
+    return opened;
+  }
+}
+
 /** One call into the engine: a request file in, a reply file out. */
 function call(method, params = {}) {
   files.set('request.json', new File(new TextEncoder().encode(JSON.stringify({ method, params }))));
@@ -71,7 +114,7 @@ async function start(manifest, dice) {
   const [module, saved, fight, rules] = await Promise.all([compiled, bytes('saved'), bytes('fight'), bytes('rules')]);
   why = 'memory';
   postMessage({ progress: 100, stage: 'start' });
-  files.set('fight.sqlite3', new File(saved));
+  files.set('fight.sqlite3', new Saved(saved));
   files.set('fight.json', new File(fight));
   files.set('rules.bin', new File(rules));
   files.set('files', new Directory(new Map()));
