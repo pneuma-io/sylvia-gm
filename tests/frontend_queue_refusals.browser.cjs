@@ -12,8 +12,9 @@ const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-lite-combat-projection.json'), 'utf8'));
 const MAP = 'srd-coordinate-map';
 
-// refuse: { [action_id]: reason } for the owner's run; unavailable: { [action_id]: reason } for its checks.
-async function open(browser, { queued = [], refuse = {}, unavailable = {}, projection = fixture } = {}) {
+// refuse: { [action_id]: reason } for the owner's run; unavailable: { [action_id]: reason } for its checks;
+// options: its answers for the hero's map controls.
+async function open(browser, { queued = [], refuse = {}, unavailable = {}, options = null, projection = fixture } = {}) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   loadTolerant(page);
   const errors = [];
@@ -29,7 +30,7 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, proje
       : name.endsWith('.png') ? 'image/png' : name.endsWith('.svg') ? 'image/svg+xml' : 'text/html' });
   });
   await page.goto('https://sylvia-refusals.test/app.html');
-  await page.evaluate(({ projection, queued, refuse, unavailable, MAP }) => {
+  await page.evaluate(({ projection, queued, refuse, unavailable, options, MAP }) => {
     const api = window.refusalQA;
     const plain = (value) => JSON.parse(JSON.stringify(value));
     const calls = window.refusalCalls = { compose: [], execute: [], submitted: [] };
@@ -74,6 +75,8 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, proje
           results: command.requests.map((request) => unavailable[request.source.action_id]
             ? { available: false, reason: unavailable[request.source.action_id] } : { available: true }) }),
       } });
+    if (options) api.state.panelOptions = { campaign_id: projection.campaign_id, revision: projection.revision, closed: null, shared: [],
+      characters: [{ id: 'hero', turn: [], options: options.map((item) => ({ surface: MAP, granted: true, asks_gm: false, available: true, ...item })) }] };
     api.ensureSessionActivity({ sessionId: 'refusal-gm', sessionRole: 'dm', campaignId: projection.campaign_id });
     api.state.tacticalSelections[MAP] = { actor: 'hero' };
     api.wireControls(); api.initSidebarResize(); api.showSessionView();
@@ -81,7 +84,7 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, proje
     api.updateTacticalSelection(api.state.panelProjection.surfaces.find((item) => item.id === MAP), { actor: 'hero' });
     api.renderRulesetPanelProjection(api.state.panelProjection);
     api.renderSidebarState();
-  }, { projection, queued, refuse, unavailable, MAP });
+  }, { projection, queued, refuse, unavailable, options, MAP });
   return { page, errors };
 }
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
@@ -247,10 +250,11 @@ test('every map bar action with Queue off says why beside it, and the off Queue 
   } finally { await browser.close(); }
 });
 
-test('an attack after a queued cast says the action is already spoken for, beside its off Queue', { timeout: TEST_TIMEOUT_MS }, async () => {
+test('an attack after a queued cast says in the owner’s words that no action is left, beside its off Queue', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
-    const { page, errors } = await open(browser, { queued: [step('cast', 'cast-fire_bolt', { target: 'guard', spell: 'fire_bolt' })] });
+    const { page, errors } = await open(browser, { queued: [step('cast', 'cast-fire_bolt', { target: 'guard', spell: 'fire_bolt' })],
+      options: [{ action: 'attack-melee-strength', available: false, reason: 'No Action left after the steps already queued.' }] });
     const map = page.locator(`[data-panel-id="${MAP}"]`);
     await map.locator('[data-tactical-action="attack-melee-strength"]').first().click();
     await page.evaluate((MAP) => {
@@ -261,7 +265,7 @@ test('an attack after a queued cast says the action is already spoken for, besid
     }, MAP);
     const reason = map.locator('.map-commit-strip .map-commit-reason');
     await reason.waitFor();
-    assert.match(await reason.innerText(), /^Your action is already queued \(Cast Fire Bolt\)\.$/);
+    assert.match(await reason.innerText(), /^No Action left after the steps already queued\.$/);
     assert.equal(await map.locator('.map-commit-strip .ruleset-panel-action').isDisabled(), true);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
