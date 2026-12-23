@@ -13,7 +13,7 @@ use super::tool_checks::{
     record_fixed_tool_refusal, record_missing_tool_fields, record_unchanged_campaign_file,
     record_updated_campaign_file, reject_invalid_revision, reject_invalid_tool_json,
     reject_ruleless_mechanics, reject_unavailable_tool, restore_unchanged_narration,
-    settle_campaign_file_narration, unwrap_selected_arguments, validate_revision_speakers,
+    settle_campaign_file_narration, unwrap_selected_arguments, validate_revision_speakers, RULESET_REFUSAL,
 };
 use super::{TurnEvents, TurnResult};
 use crate::argument_contracts::ARGUMENTS_TOOL_NAME;
@@ -69,7 +69,7 @@ fn batch_instruction(key: &str) -> &'static str {
 /// names no field to correct, such as a target out of range. `code` and `validation` are the
 /// call result's.
 fn refused_by_the_rules(code: Option<&Json>, validation: Option<&Json>) -> bool {
-    code.and_then(Json::as_str) == Some("ruleset_precondition_failed")
+    code.and_then(Json::as_str) == Some(RULESET_REFUSAL)
         && validation
             .and_then(|validation| validation.get("field_paths"))
             .and_then(Json::as_array)
@@ -420,8 +420,22 @@ async fn run_campaign_file_tool(
     }
     let establishes = state.locals.parameters_establish_changes;
     let attempted = state.locals.campaign_file_mutation_attempted;
-    if !establishes && attempted {
-        return refuse(state, "campaign_file_unchanged_after_rejected_update", Vec::new());
+    // What the rules refused didn't happen, so the turn may end with nothing changed, told in a new
+    // scene: the held one says it did.
+    let refused_by_rules = state.locals.campaign_file_change_refused_by_rules;
+    if !establishes && attempted && !(refused_by_rules && state.locals.revised_narration_supplied) {
+        let mut result = object(vec![
+            ("status", json!("rejected")),
+            ("code", json!("campaign_file_unchanged_after_rejected_update")),
+            ("state_changed", json!(false)),
+        ]);
+        let key = if refused_by_rules && !state.locals.closing_words_shown {
+            "campaign_file_unchanged_needs_new_scene"
+        } else {
+            "campaign_file_unchanged_after_rejected_update"
+        };
+        result.insert("instruction".into(), json!(batch_instruction(key)));
+        return leave(state, result, true);
     }
     state.locals.mutation_attempted_before_call = attempted;
     if establishes {

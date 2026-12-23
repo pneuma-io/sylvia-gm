@@ -18411,33 +18411,6 @@
             "uniqueItems": true,
             "x-sylvia-gm-role": "choice"
           },
-          "freezing_globe_point": {
-            "items": {
-              "type": "number"
-            },
-            "maxItems": 3,
-            "minItems": 3,
-            "type": "array",
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_sphere_hold": {
-            "type": "boolean",
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_surface_swimmers": {
-            "items": {
-              "type": "string",
-              "x-sylvia-gm-reference": "entity"
-            },
-            "maxItems": 64,
-            "type": "array",
-            "uniqueItems": true,
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_water": {
-            "type": "string",
-            "x-sylvia-gm-role": "choice"
-          },
           "gate_depiction_depth": {
             "minimum": 1e-06,
             "type": "number",
@@ -23955,33 +23928,6 @@
             "maxItems": 11,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_globe_point": {
-            "items": {
-              "type": "number"
-            },
-            "maxItems": 3,
-            "minItems": 3,
-            "type": "array",
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_sphere_hold": {
-            "type": "boolean",
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_surface_swimmers": {
-            "items": {
-              "type": "string",
-              "x-sylvia-gm-reference": "entity"
-            },
-            "maxItems": 64,
-            "type": "array",
-            "uniqueItems": true,
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_water": {
-            "type": "string",
             "x-sylvia-gm-role": "choice"
           },
           "gate_depiction_depth": {
@@ -29846,33 +29792,6 @@
             "uniqueItems": true,
             "x-sylvia-gm-role": "choice"
           },
-          "freezing_globe_point": {
-            "items": {
-              "type": "number"
-            },
-            "maxItems": 3,
-            "minItems": 3,
-            "type": "array",
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_sphere_hold": {
-            "type": "boolean",
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_surface_swimmers": {
-            "items": {
-              "type": "string",
-              "x-sylvia-gm-reference": "entity"
-            },
-            "maxItems": 64,
-            "type": "array",
-            "uniqueItems": true,
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_water": {
-            "type": "string",
-            "x-sylvia-gm-role": "choice"
-          },
           "gate_depiction_depth": {
             "minimum": 1e-06,
             "type": "number",
@@ -34982,33 +34901,6 @@
             "uniqueItems": true,
             "x-sylvia-gm-role": "choice"
           },
-          "freezing_globe_point": {
-            "items": {
-              "type": "number"
-            },
-            "maxItems": 3,
-            "minItems": 3,
-            "type": "array",
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_sphere_hold": {
-            "type": "boolean",
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_surface_swimmers": {
-            "items": {
-              "type": "string",
-              "x-sylvia-gm-reference": "entity"
-            },
-            "maxItems": 64,
-            "type": "array",
-            "uniqueItems": true,
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_water": {
-            "type": "string",
-            "x-sylvia-gm-role": "choice"
-          },
           "gate_depiction_depth": {
             "minimum": 1e-06,
             "type": "number",
@@ -40108,33 +40000,6 @@
             "maxItems": 11,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_globe_point": {
-            "items": {
-              "type": "number"
-            },
-            "maxItems": 3,
-            "minItems": 3,
-            "type": "array",
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_sphere_hold": {
-            "type": "boolean",
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_surface_swimmers": {
-            "items": {
-              "type": "string",
-              "x-sylvia-gm-reference": "entity"
-            },
-            "maxItems": 64,
-            "type": "array",
-            "uniqueItems": true,
-            "x-sylvia-gm-role": "choice"
-          },
-          "freezing_water": {
-            "type": "string",
             "x-sylvia-gm-role": "choice"
           },
           "gate_depiction_depth": {
@@ -47830,6 +47695,17 @@
             "items": {
               "type": "string"
             },
+            "type": "array",
+            "uniqueItems": true,
+            "x-sylvia-gm-role": "choice"
+          },
+          "languages": {
+            "description": "Languages its stat block lists, in lower case, such as common, goblin or draconic; an empty list if it has none. A Humanoid whose languages are left out knows Common.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 12,
             "type": "array",
             "uniqueItems": true,
             "x-sylvia-gm-role": "choice"

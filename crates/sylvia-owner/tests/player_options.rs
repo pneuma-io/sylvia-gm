@@ -13,6 +13,7 @@ use sylvia_app::authority::options::player_options;
 use sylvia_app::authority::snapshots;
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
+use sylvia_base::JsonMap;
 use sylvia_domain::authority::{ActionCommand, ActionStatus, WriterRole};
 use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 
@@ -84,6 +85,29 @@ mechanic_families:
     effects:
     - log: {message: A rower takes the oar.}
     narrative: {}
+  hail:
+    parameters:
+    - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
+    - {name: voice, type: entity_id, source: choice, resolve: entity, kind: rower}
+    pre_conditions:
+    - condition: voice.nerve >= 1
+      error: The voice fails. Check input 'voice'.
+      reason: Your voice fails.
+    effects:
+    - log: {message: A rower hails the shore.}
+    narrative: {}
+  password:
+    parameters:
+    - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
+    - {name: word, type: string, source: choice}
+    - {name: echo, type: string, source: choice}
+    pre_conditions:
+    - condition: echo != 'black'
+      error: Nobody repeats that word. Check input 'echo'.
+      reason: Nobody repeats that word.
+    effects:
+    - log: {message: The word is passed.}
+    narrative: {}
   bell:
     parameters: []
     pre_conditions: []
@@ -103,6 +127,14 @@ public_actions:
    reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
    gm_part: null}
 - {name: take_the_oar, family: oar, description: Begin a rower's turn., configure: {},
+   capability: example.rowing.crew, state_predicates: [], turn_statuses: [open], writers: [dm],
+   reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
+   gm_part: null}
+- {name: hail_the_shore, family: hail, description: Hail the shore., configure: {},
+   capability: example.rowing.crew, state_predicates: [], turn_statuses: [open], writers: [dm],
+   reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
+   gm_part: null}
+- {name: pass_the_word, family: password, description: Pass the word along., configure: {},
    capability: example.rowing.crew, state_predicates: [], turn_statuses: [open], writers: [dm],
    reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
    gm_part: null}
@@ -165,6 +197,20 @@ ui_surfaces:
     params: {}
     bindings: {rower: actor}
     granted_when: actor_state.rank >= 2
+  - id: hail-the-shore
+    label: Hail the shore
+    intent: hail_the_shore
+    params: {}
+    bindings: {rower: actor}
+    granted_when: 'true'
+  - id: pass-the-word
+    label: Pass the word
+    intent: pass_the_word
+    params: {}
+    bindings: {rower: actor}
+    granted_when: 'true'
+    choices:
+      word: {from: definitions.flags, label: value}
   - id: ring-bell
     label: Ring the bell
     intent: ring_bell
@@ -193,9 +239,20 @@ fn rower(id: &str, name: &str) -> J {
            "data": {"name": name, "control": "player"}})
 }
 
+/// Declare `tool`'s `input` as a copy of `source`, as a package record does. A ruleset source has no
+/// words for it.
+fn declare_copy(record: &mut JsonMap, tool: &str, input: &str, source: &str) {
+    let tools = record.get_mut("tools").and_then(J::as_array_mut).expect("the record lists its tools");
+    let tool = tools.iter_mut().find(|listed| listed["name"] == tool).expect("the tool is listed");
+    tool["input_schema"]["properties"][input]["x-sylvia-gm-derived"] =
+        json!({"kind": "copy", "source": source});
+}
+
 /// The crew's campaign: Ann, a mate (rank 2, steady), and Bo, a hand (rank 1, shaken).
 async fn crew(directory: &Path) -> (StoreHandle, StoreThread) {
-    let compiled = compile_ruleset_source(SOURCE.as_bytes()).expect("the crew's ruleset compiles");
+    let mut compiled = compile_ruleset_source(SOURCE.as_bytes()).expect("the crew's ruleset compiles");
+    declare_copy(&mut compiled.draft.record, "hail_the_shore", "voice", "rower");
+    declare_copy(&mut compiled.draft.record, "pass_the_word", "echo", "word");
     let archive =
         materialize_package_archive(&[compiled.draft]).expect("the crew's ruleset archives").archive;
     let scenario = json!({
@@ -339,6 +396,33 @@ fn each_value_of_a_choice_is_decided_on_its_own() {
                 (json!("black"), json!(false), json!("Nobody raises the black flag.")),
             ]
         );
+        close(store, thread).await;
+    });
+}
+
+/// A control binds what the player chooses; an input its tool declares as a copy of another is
+/// filled from that one, and stays open while that one is still to pick.
+#[test]
+fn a_copied_input_follows_the_input_it_copies() {
+    runtime().block_on(async {
+        let directory = scratch("options-copies");
+        let (store, thread) = crew(directory.path()).await;
+        let options = json!(player_options(&store, CAMPAIGN).await.unwrap());
+        let hail = |who: &str| option(character(&options, who), "hail-the-shore").unwrap().clone();
+        assert_eq!((hail("ann")["available"].clone(), hail("ann")["open"].clone()), (json!(true), json!([])));
+        assert_eq!(
+            (hail("bo")["available"].clone(), hail("bo")["reason"].clone()),
+            (json!(false), json!("Your voice fails."))
+        );
+        let word = option(character(&options, "ann"), "pass-the-word").unwrap();
+        assert_eq!(word["available"], true, "{word:#}");
+        let reasons: Vec<J> = word["choices"]["word"]["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value["reason"].clone())
+            .collect();
+        assert_eq!(reasons, vec![J::Null, json!("Nobody repeats that word.")]);
         close(store, thread).await;
     });
 }

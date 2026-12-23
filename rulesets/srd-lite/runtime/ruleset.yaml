@@ -12675,24 +12675,65 @@ definitions:
       from_level: 1
       ability: ''
       subclass: ''
+  srd_species_ids:
+    dragonborn: dragonborn
+    Dragonborn: dragonborn
+    dwarf: dwarf
+    Dwarf: dwarf
+    elf: elf
+    Elf: elf
+    gnome: gnome
+    Gnome: gnome
+    goliath: goliath
+    Goliath: goliath
+    halfling: halfling
+    Halfling: halfling
+    human: human
+    Human: human
+    orc: orc
+    Orc: orc
+    tiefling: tiefling
+    Tiefling: tiefling
+    Drow: elf
+    High Elf: elf
+    Wood Elf: elf
+    Forest Gnome: gnome
+    Rock Gnome: gnome
+  srd_no_species_traits:
+    resistance: ''
+    condition_saves: []
+    save_abilities: []
+    trance: false
+    luck: false
+    nimble: false
+    resourceful: false
   srd_reincarnate_native_traits:
     dragonborn:
       resistance: ''
       condition_saves: []
       save_abilities: []
       trance: false
+      luck: false
+      nimble: false
+      resourceful: false
     dwarf:
       resistance: poison
       condition_saves:
       - poisoned
       save_abilities: []
       trance: false
+      luck: false
+      nimble: false
+      resourceful: false
     elf:
       resistance: ''
       condition_saves:
       - charmed
       save_abilities: []
       trance: true
+      luck: false
+      nimble: false
+      resourceful: false
     gnome:
       resistance: ''
       condition_saves: []
@@ -12701,32 +12742,50 @@ definitions:
       - wisdom
       - charisma
       trance: false
+      luck: false
+      nimble: false
+      resourceful: false
     goliath:
       resistance: ''
       condition_saves: []
       save_abilities: []
       trance: false
+      luck: false
+      nimble: false
+      resourceful: false
     halfling:
       resistance: ''
       condition_saves:
       - frightened
       save_abilities: []
       trance: false
+      luck: true
+      nimble: true
+      resourceful: false
     human:
       resistance: ''
       condition_saves: []
       save_abilities: []
       trance: false
+      luck: false
+      nimble: false
+      resourceful: true
     orc:
       resistance: ''
       condition_saves: []
       save_abilities: []
       trance: false
+      luck: false
+      nimble: false
+      resourceful: false
     tiefling:
       resistance: ''
       condition_saves: []
       save_abilities: []
       trance: false
+      luck: false
+      nimble: false
+      resourceful: false
   srd_reincarnate_draconic_ancestry:
     black: acid
     blue: lightning
@@ -39617,7 +39676,6 @@ state_kinds:
       order_second: {}
       otherworldly_steed_phase_rider: {}
       otherworldly_steed_phase_steed: {}
-      pending_action: {}
       pending_reaction:
         type: [object, 'null']
         properties:
@@ -39944,16 +40002,12 @@ state_kinds:
             active: {type: boolean}
             body: {}
             caster: {}
-            caster_turn: {}
             death_tick: {}
-            other_language: {}
             sequence: {}
             spell: {type: string}
             status: {type: string}
             zombie: {}
       finger_death_rise_sequence: {type: integer}
-      freezing_sphere_ice: {}
-      freezing_sphere_ice_ids: {}
       gate_sources:
         type: array
         items:
@@ -40055,7 +40109,6 @@ state_kinds:
       has_flaming_sphere: {type: boolean}
       has_floating_disk_sources: {type: boolean}
       has_foresight: {type: boolean}
-      has_freezing_sphere_sources: {type: boolean}
       has_gate_sources: {type: boolean}
       has_guarded_web_burns: {type: boolean}
       has_guarded_web_sections: {type: boolean}
@@ -40465,7 +40518,9 @@ state_kinds:
                 _form_extra_damage_amount: {}
                 _form_extra_damage_roll: {}
                 _form_primary_damage_amount: {}
+                _heroic_note: {}
                 _hit_holy_source_ids: {}
+                _luck_note: {}
                 _mirror_dice: {}
                 _mirror_redirected: {}
                 _mirror_remaining: {}
@@ -40872,10 +40927,6 @@ state_kinds:
                 force_target: {}
                 forced_destination: {}
                 forego_save_targets: {}
-                freezing_globe_point: {}
-                freezing_sphere_hold: {}
-                freezing_surface_swimmers: {}
-                freezing_water: {}
                 gate_depiction_depth: {}
                 gate_destination_subject: {}
                 gate_diameter: {}
@@ -42497,28 +42548,12 @@ state_kinds:
             subject: {}
             suspended: {}
       thunderwave_current_cast:
-        type: object
+        type: [object, 'null']
         properties:
           caster: {}
           origin: {}
           plane: {}
-          sequence: {}
           spell: {}
-      thunderwave_pending_motion:
-        type: object
-        properties:
-          cast_sequence: {}
-          caster: {}
-          consumed: {type: boolean}
-          destination: {}
-          from_position: {}
-          kind: {}
-          origin: {}
-          plane: {}
-          receipt_id: {}
-          source_sha256: {}
-          started_tick: {}
-          subject: {}
       timed_condition_active_target_ids:
         type: array
         items: {}
@@ -43007,15 +43042,6 @@ state_kinds:
   creature:
     type: object
     properties:
-      abilities:
-        type: object
-        properties:
-          charisma: {}
-          constitution: {}
-          dexterity: {}
-          intelligence: {}
-          strength: {}
-          wisdom: {}
       ability_scores:
         type: [object, 'null']
         properties:
@@ -43118,7 +43144,6 @@ state_kinds:
           spell: {type: string}
           spell_level: {}
           started_tick: {}
-      bard_level: {}
       bardic_inspiration_die:
         type: [object, 'null']
         properties:
@@ -43205,7 +43230,6 @@ state_kinds:
       condition_immunities: {type: [array, 'null']}
       conjured_presence_source_id: {}
       constitution_modifier: {type: [integer, 'null']}
-      constitution_score: {}
       contagion_disadvantage_abilities: {}
       contingency_prepared: {}
       contingency_source_id: {}
@@ -43468,11 +43492,6 @@ state_kinds:
       enlarge_scaled_items: {type: array}
       environment_area_id: {}
       environment_silence_condition_id: {}
-      equipment: {}
-      equipment_abilities:
-        type: object
-        properties:
-          constitution: {}
       equipment_profile:
         type: object
         properties:
@@ -43497,7 +43516,6 @@ state_kinds:
           unarmored_ac: {}
           wisdom: {}
       exhaustion_level: {type: integer}
-      exhaustion_recovery_blocked: {}
       experience_points: {}
       expertise_skills: {type: array}
       extended_casting:
@@ -43577,7 +43595,6 @@ state_kinds:
       find_path_instance_id: {}
       find_path_locations: {}
       finger_death_rise_id: {}
-      finger_verbal_order: {}
       flurry_attacks_remaining: {type: integer}
       flying_aloft: {type: boolean}
       flying_speed: {type: [integer, 'null']}
@@ -43704,13 +43721,6 @@ state_kinds:
       help_source: {}
       helped_ally_state_id: {}
       heroic_inspiration: {type: boolean}
-      heroic_inspiration_grant:
-        type: object
-        properties:
-          kind: {type: string}
-          owner: {}
-          source_actor: {}
-          source_sha256: {type: string}
       hidden: {type: boolean}
       hidden_check_total: {}
       hit_dice: {}
@@ -44355,12 +44365,6 @@ state_kinds:
             spell: {}
       recovery_ability_sources: {}
       recovery_max_hp_reduction: {type: integer}
-      reincarnate_native_traits:
-        type: object
-        properties:
-          owner: {}
-          source_sha256: {}
-          species: {}
       resource_maxima:
         type: [object, 'null']
         properties:
@@ -44489,7 +44493,6 @@ state_kinds:
       soul_willing: {}
       source: {}
       source_stat_block_sha256: {type: string}
-      species: {}
       speed: {type: [integer, 'null']}
       spell_armor_class_floor: {}
       spell_beacon_of_hope: {}
@@ -44756,7 +44759,6 @@ state_kinds:
       superior_defense_expires_tick: {}
       surged_action: {type: integer}
       swim_speed: {type: [integer, 'null']}
-      swimming_speed: {}
       symbol_affliction_managed: {type: boolean}
       symbol_fear_walk_pending:
         type: [object, 'null']
@@ -46188,6 +46190,11 @@ tools:
     - set:
         field: _space_route_blocked
         value: false
+    - call: read_srd_species_traits
+      params:
+        target_state: '{_actor_state_id}'
+      export_context:
+        _species_traits: _species_traits
     - set:
         field: _space_scene_entities
         value: lasting_state.spatial_scene.entities
@@ -46210,6 +46217,7 @@ tools:
             on_true:
             - call: query_srd_creature_space_pair
               params:
+                nimble: '{_species_traits.nimble}'
                 actor_state: '{_actor_state_id}'
                 other_state: '{_space_body.metadata.participant_ref}'
                 destination: '{destination}'
@@ -46277,6 +46285,8 @@ tools:
   query_srd_creature_space_pair:
     description: Query one actual creature pair; attitude alone does not establish an ally.
     parameters:
+    - name: nimble
+      type: boolean
     - name: actor_state
       kind: creature
       type: string
@@ -46373,9 +46383,8 @@ tools:
           in other_state.conditions'
     - set:
         field: _space_allowed
-        value: _space_ally or _space_incapacitated or other_state.size_rank == 0 or abs(actor_state.size_rank
-          - other_state.size_rank) >= 2 or (actor_state.species == 'halfling' and other_state.size_rank
-          > actor_state.size_rank)
+        value: _space_ally or _space_incapacitated or other_state.size_rank == 0 or abs(actor_state.size_rank -
+          other_state.size_rank) >= 2 or (nimble == true and other_state.size_rank > actor_state.size_rank)
     - set:
         field: _space_difficult
         value: _space_ally != true and other_state.size_rank != 0
@@ -52873,10 +52882,6 @@ tools:
     - set:
         field: _rest_bard_level
         value: 0
-    - set:
-        field: _rest_bard_level
-        value: target_state.bard_level
-      condition: target_state.bard_level != null
     - condition: target_character != null
       on_true:
       - set:
@@ -53145,12 +53150,20 @@ tools:
     effects:
     - condition: target_state.rest_phase == 'active'
       on_true:
-      - call: recover_srd_rest_resources
-        params:
-          target_state: '{_target_state_id}'
-          kind: short
-        condition: target_state.rest_kind == 'long' and target_state.rest_segment_ticks + 0.000000001
-          >= 1200
+      - condition: target_state.rest_kind == 'long' and target_state.rest_segment_ticks + 0.000000001 >= 1200
+        on_true:
+        - condition: target_state.creature_kind == 'character'
+          on_true:
+          - call: recover_srd_rest_resources
+            params:
+              target_state: '{_target_state_id}'
+              kind: short
+              target_character: '{_target_state_id}'
+          on_false:
+          - call: recover_srd_rest_resources
+            params:
+              target_state: '{_target_state_id}'
+              kind: short
       - set:
           field: target_state.rest_phase
           value: '''interrupted'''
@@ -53317,16 +53330,17 @@ tools:
     effects:
     - condition: activity == 'trance'
       on_true:
-      - call: qualify_srd_reincarnate_native_body
+      - call: read_srd_species_traits
         params:
           target_state: '{_target_state_id}'
         export_context:
-          _reincarnate_traits: _reincarnate_traits
+          _species_traits: _species_traits
       - require:
-          condition: _reincarnate_traits.trance == true and target_state.rest_kind == 'long' and not ('unconscious'
-            in target_state.conditions or 'incapacitated' in target_state.conditions or 'paralyzed' in
-            target_state.conditions or 'stunned' in target_state.conditions or 'petrified' in target_state.conditions)
-          error: Only this actual new Elf body can consciously Trance for a Long Rest.
+          condition: _species_traits.trance == true and target_state.rest_kind == 'long' and not ('unconscious'
+            in target_state.conditions or 'incapacitated' in target_state.conditions or 'paralyzed' in target_state.conditions
+            or 'stunned' in target_state.conditions or 'petrified' in target_state.conditions)
+          error: Trance is an elf's way to take a Long Rest, conscious and in their own form. Choose sleep or light
+            activity.
     - set:
         field: target_state.spell_preparation_open
         value: false
@@ -53555,40 +53569,40 @@ tools:
         field: _rest_total_ticks
         value: target_state.rest_sleep_ticks + target_state.rest_light_ticks
     - set:
-        field: _reincarnate_trance_rest
+        field: _trance_rest
         value: false
+    - call: read_srd_species_traits
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _species_traits: _species_traits
     - condition: target_state.rest_kind == 'long' and target_state.rest_trance_ticks != null and target_state.rest_trance_ticks
         > 0
       on_true:
-      - call: qualify_srd_reincarnate_native_body
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _reincarnate_traits: _reincarnate_traits
       - require:
-          condition: _reincarnate_traits.trance == true and target_state.rest_trance_ticks + 0.000000001
-            >= 4800 + target_state.rest_interruptions * 1200
+          condition: _species_traits.trance == true and target_state.rest_trance_ticks + 0.000000001 >= 4800 + target_state.rest_interruptions
+            * 1200
           error: Complete four real hours of Trance, plus actual rest interruptions.
       - set:
           field: _rest_total_ticks
           value: _rest_total_ticks + target_state.rest_trance_ticks
       - set:
-          field: _reincarnate_trance_rest
+          field: _trance_rest
           value: true
     - require:
         condition: target_state.rest_kind != 'short' or _rest_total_ticks + 0.000000001 >= 1200
         error: A Short Rest requires at least one uninterrupted hour.
     - require:
-        condition: target_state.rest_kind != 'long' or _rest_total_ticks + 0.000000001 >= 9600 or _reincarnate_trance_rest
-          == true
+        condition: target_state.rest_kind != 'long' or _rest_total_ticks + 0.000000001 >= 9600 or _trance_rest ==
+          true
         error: A Long Rest requires at least eight hours of rest.
     - require:
         condition: target_state.rest_kind != 'long' or _rest_total_ticks + 0.000000001 >= 9600 + target_state.rest_interruptions
-          * 1200 or _reincarnate_trance_rest == true
+          * 1200 or _trance_rest == true
         error: A resumed Long Rest requires one additional hour of rest per interruption.
     - require:
-        condition: target_state.rest_kind != 'long' or target_state.rest_sleep_ticks + 0.000000001 >=
-          7200 or _reincarnate_trance_rest == true
+        condition: target_state.rest_kind != 'long' or target_state.rest_sleep_ticks + 0.000000001 >= 7200 or _trance_rest
+          == true
         error: A Long Rest requires at least six hours asleep.
     - require:
         condition: target_state.rest_kind != 'long' or target_state.rest_light_ticks <= 2400.000000001
@@ -53635,8 +53649,7 @@ tools:
       - set:
           field: target_state.exhaustion_level
           value: target_state.exhaustion_level - 1
-        condition: target_state.exhaustion_recovery_blocked != true and target_state.exhaustion_level
-          > 0
+        condition: target_state.exhaustion_level > 0
     - call: wake_srd_rest_sleeper
       params:
         target_state: '{_target_state_id}'
@@ -53803,11 +53816,15 @@ tools:
       condition: lasting_state.has_levitate_pending_returns == true
     - call: handoff_srd_telekinesis_releases
       condition: lasting_state.has_telekinesis_pending_releases == true
-    - call: grant_srd_resourceful_inspiration
-      params:
-        target_state: '{_target_state_id}'
-      condition: target_state.rest_kind == 'long' and target_state.reincarnate_native_traits != null and
-        target_state.species == 'human'
+    - condition: target_state.rest_kind == 'long' and _species_traits.resourceful == true and target_state.heroic_inspiration
+        != true
+      on_true:
+      - set:
+          field: target_state.heroic_inspiration
+          value: true
+      - set:
+          field: _rest_heroic_inspiration
+          value: '''Gained'''
     - call: resolve_srd_delayed_blast_detonations
       condition: lasting_state.has_delayed_blast_detonations == true
     - call: drain_srd_contingency_releases
@@ -53856,6 +53873,10 @@ tools:
           value:
             path: context._rest_exhaustion_removed
           omit_zero: true
+        - label: Heroic Inspiration
+          value:
+            path: context._rest_heroic_inspiration
+          optional: true
         details_label: Resources recovered
         details:
           path: context._rest_resource_rows
@@ -54362,6 +54383,7 @@ tools:
         charisma_score: '{charisma_score}'
         flying_speed: '{flying_speed}'
         bonus_actions: '{bonus_actions}'
+        languages: '{languages}'
         skill_proficiencies: '{skill_proficiencies}'
         saving_throw_proficiencies: '{saving_throw_proficiencies}'
         native_hit_dice_count: '{native_hit_dice_count}'
@@ -54413,6 +54435,7 @@ tools:
             charisma_score: '{charisma_score}'
             flying_speed: '{flying_speed}'
             bonus_actions: '{bonus_actions}'
+            languages: '{languages}'
             skill_proficiencies: '{skill_proficiencies}'
             saving_throw_proficiencies: '{saving_throw_proficiencies}'
             native_hit_dice_count: '{native_hit_dice_count}'
@@ -54466,6 +54489,7 @@ tools:
     - param_srd_creature_charisma_score
     - param_srd_creature_flying_speed
     - param_srd_creature_bonus_actions
+    - param_srd_creature_languages
     - param_srd_creature_skill_proficiencies
     - param_srd_creature_saving_throw_proficiencies
     - param_srd_creature_native_hit_dice_count
@@ -54589,6 +54613,10 @@ tools:
         field: creature_id.available_bonus_actions
         value: bonus_actions
       condition: bonus_actions != null
+    - set:
+        field: creature_id.languages
+        value: languages
+      condition: languages != null
     - call: record_srd_creature_skill_checks
       params:
         target_state: '{creature_id}'
@@ -54799,6 +54827,7 @@ tools:
     - param_srd_creature_charisma_score
     - param_srd_creature_flying_speed
     - param_srd_creature_bonus_actions
+    - param_srd_creature_languages
     - param_srd_creature_skill_proficiencies
     - param_srd_creature_saving_throw_proficiencies
     - param_srd_creature_native_hit_dice_count
@@ -55178,6 +55207,12 @@ tools:
       - call: refresh_srd_environment_actor
         params:
           target_state: '{_actor_state_id}'
+    - set:
+        field: _luck_note
+        value: null
+    - set:
+        field: _heroic_note
+        value: null
     - set:
         field: _test_kind
         value: kind
@@ -55663,17 +55698,17 @@ tools:
       - set:
           field: _effective_advantage
           value: true
-    - condition: actor_state.reincarnate_native_traits != null and kind == 'saving_throw'
+    - condition: actor_state != null and kind == 'saving_throw'
       on_true:
-      - call: qualify_srd_reincarnate_native_body
+      - call: read_srd_species_traits
         params:
           target_state: '{_actor_state_id}'
         export_context:
-          _reincarnate_traits: _reincarnate_traits
+          _species_traits: _species_traits
       - set:
           field: _effective_advantage
-          value: _effective_advantage == true or ability in _reincarnate_traits.save_abilities or save_avoids_condition
-            in _reincarnate_traits.condition_saves
+          value: _effective_advantage == true or ability in _species_traits.save_abilities or save_avoids_condition
+            in _species_traits.condition_saves
     - condition: actor_state != null and state.has_conjured_fey_fear == true and 'frightened' in actor_state.conditions
         and (kind == 'ability_check' or kind == 'attack_roll')
       on_true:
@@ -55792,36 +55827,16 @@ tools:
           advantage: _effective_advantage == true and _effective_disadvantage == false
           disadvantage: _effective_disadvantage == true and _effective_advantage == false
         store_as: _d20_test
-      - condition: actor_state.heroic_inspiration == true or (actor_state.reincarnate_native_traits !=
-          null and actor_state.species == 'halfling')
-        on_true:
-        - set:
-            field: _native_roll_faces
-            value: []
-        - list_push:
-            list: _native_roll_faces
-            value: _d20_test.results[0]
-        - condition: len(_d20_test.results) == 2
-          on_true:
-          - list_push:
-              list: _native_roll_faces
-              value: _d20_test.results[1]
-        - set:
-            field: _divination_argument_1
-            value: _effective_disadvantage == true and _effective_advantage == false
-        - call: resolve_srd_reincarnate_d20_reroll
-          params:
-            actor_state: '{_actor_state_id}'
-            roll_count: '{_d20_test.count}'
-            roll_sides: '{_d20_test.sides}'
-            roll_modifier: '{_d20_test.modifier}'
-            roll_total: '{_d20_test.total}'
-            roll_results: '{_native_roll_faces}'
-            use_lower: '{_divination_argument_1}'
-          export_context:
-            _d20_test: _d20_test
-            _native_d20_original: _native_d20_original
-            _native_d20_reroll: _native_d20_reroll
+      - call: apply_srd_luck
+        params:
+          actor_state: '{_actor_state_id}'
+          roll: '{_d20_test}'
+          advantage: '{_effective_advantage}'
+          disadvantage: '{_effective_disadvantage}'
+        export_context:
+          _d20_test: _lucky_roll
+          _luck_note: _luck_note
+        condition: actor_state != null
       - condition: actor_state != null and actor_state.spell_glibness == true and kind == 'ability_check'
           and ability == 'charisma' and use_glibness == true and _d20_test.total < 15
         on_true:
@@ -55871,6 +55886,39 @@ tools:
       - set:
           field: _combined_modifier
           value: _adjusted_total - _d20_test.total
+      - condition: actor_state.heroic_inspiration == true
+        on_true:
+        - set:
+            field: _heroic_modifier
+            value: _combined_modifier
+        - set:
+            field: _heroic_naturals
+            value: kind == 'attack_roll'
+        - call: offer_srd_heroic_inspiration
+          params:
+            actor_state: '{_actor_state_id}'
+            roll: '{_d20_test}'
+            advantage: '{_effective_advantage}'
+            disadvantage: '{_effective_disadvantage}'
+            total_modifier: '{_heroic_modifier}'
+            target_number: '{target_number}'
+            naturals_decide: '{_heroic_naturals}'
+          export_context:
+            _d20_test: _heroic_roll
+            _heroic_note: _heroic_note
+        - set:
+            field: _d20_test
+            value:
+              count: _d20_test.count
+              sides: _d20_test.sides
+              results: _d20_test.results
+              modifier: _d20_test.modifier
+              total: 15
+          condition: actor_state.spell_glibness == true and kind == 'ability_check' and ability == 'charisma' and
+            use_glibness == true and _d20_test.total < 15
+        - set:
+            field: _adjusted_total
+            value: _d20_test.total + _combined_modifier
       - condition: kind == 'saving_throw' and _disciplined_save_proficient == true and _adjusted_total
           < target_number and actor_state.resources.focus_point >= 1
         on_true:
@@ -56176,6 +56224,14 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Ability modifier
           value:
             path: context._ability_modifier
@@ -56313,6 +56369,8 @@ tools:
         use_glibness: '{use_glibness}'
         finding_target: '{_rider_native_finding_id}'
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _d20_test: _d20_test
         _outcome: _outcome
         _adjusted_total: _adjusted_total
@@ -56540,6 +56598,14 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Ability modifier
           value:
             path: context._ability_modifier
@@ -56636,6 +56702,8 @@ tools:
         forego_save: false
         save_avoids_condition: '{condition}'
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _d20_test: _d20_test
         _outcome: _outcome
         _adjusted_total: _adjusted_total
@@ -56854,6 +56922,14 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+          optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
           optional: true
         - label: Ability modifier
           value:
@@ -57231,6 +57307,15 @@ tools:
         advantage: _actor_modifier_death_advantage == true
         disadvantage: target.resurrection_tax == true
       store_as: _death_save
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_target_id}'
+        roll: '{_death_save}'
+        advantage: '{_actor_modifier_death_advantage}'
+        disadvantage: '{_death_save_disadvantage}'
+      export_context:
+        _death_save: _lucky_roll
+        _luck_note: _luck_note
     - set:
         field: _death_save_modifier
         value: 0
@@ -57273,6 +57358,29 @@ tools:
     - set:
         field: _death_save_adjusted_total
         value: _death_save.total + _death_save_modifier
+    - condition: target.heroic_inspiration == true
+      on_true:
+      - set:
+          field: _heroic_modifier
+          value: _death_save_modifier
+      - set:
+          field: _heroic_naturals
+          value: true
+      - call: offer_srd_heroic_inspiration
+        params:
+          actor_state: '{_target_id}'
+          roll: '{_death_save}'
+          advantage: '{_actor_modifier_death_advantage}'
+          disadvantage: '{_death_save_disadvantage}'
+          total_modifier: '{_heroic_modifier}'
+          target_number: 10
+          naturals_decide: '{_heroic_naturals}'
+        export_context:
+          _death_save: _heroic_roll
+          _heroic_note: _heroic_note
+      - set:
+          field: _death_save_adjusted_total
+          value: _death_save.total + _death_save_modifier
     - condition: _disciplined_save_bonus > 0 and target.resources.focus_point >= 1 and (_death_save.total
         == 1 or (_death_save.total != 20 and _death_save_adjusted_total < 10))
       on_true:
@@ -57532,6 +57640,14 @@ tools:
         - label: D20 results
           value:
             path: context._death_save.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Exhaustion penalty
           value:
             path: context._death_save_exhaustion_penalty
@@ -57741,6 +57857,22 @@ tools:
         disadvantage: disadvantage == true and advantage != true and actor_state.spell_foresight != true
       store_as: _stabilization_check
     - set:
+        field: _stabilization_disadvantage
+        value: disadvantage == true and advantage != true and actor_state.spell_foresight != true
+    - set:
+        field: _luck_note
+        value: null
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_actor_state_id}'
+        roll: '{_stabilization_check}'
+        advantage: '{advantage}'
+        disadvantage: '{_stabilization_disadvantage}'
+      export_context:
+        _stabilization_check: _lucky_roll
+        _luck_note: _luck_note
+      condition: actor_state != null
+    - set:
         field: _stabilization_total
         value: _stabilization_check.total + _stabilization_check.modifier
     - set:
@@ -57806,6 +57938,10 @@ tools:
         - label: D20 results
           value:
             path: context._stabilization_check.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
         - label: Medicine modifier
           value:
             path: parameters.medicine_modifier
@@ -59197,6 +59333,14 @@ tools:
         disadvantage: first_surprised == true and not (first_actor.spell_foresight == true or _illumination_first_initiative_advantage
           == true)
       store_as: _initiative_first_roll
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_first_actor_id}'
+        roll: '{_initiative_first_roll}'
+        advantage: '{_illumination_first_initiative_advantage}'
+        disadvantage: '{first_surprised}'
+      export_context:
+        _initiative_first_roll: _lucky_roll
     - call: check_srd_illumination_initiative
       params:
         actor_state: '{_second_actor_id}'
@@ -59210,6 +59354,14 @@ tools:
         disadvantage: second_surprised == true and not (second_actor.spell_foresight == true or _illumination_second_initiative_advantage
           == true)
       store_as: _initiative_second_roll
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_second_actor_id}'
+        roll: '{_initiative_second_roll}'
+        advantage: '{_illumination_second_initiative_advantage}'
+        disadvantage: '{second_surprised}'
+      export_context:
+        _initiative_second_roll: _lucky_roll
     - set:
         field: _initiative_first_total
         value: _initiative_first_roll.total + _initiative_first_roll.modifier
@@ -59944,6 +60096,8 @@ tools:
           self_restoration: none
           witness_state_ids: '{witness_state_ids}'
           known_spell_effect: '{known_spell_effect}'
+        export_context:
+          _finger_risen_names: _finger_risen_names
       - log:
           message: Group combat ended because no living creature remains in the Initiative order.
     - set:
@@ -59979,6 +60133,10 @@ tools:
         - label: Conditions after
           value:
             path: context.completed_actor.conditions
+        - label: Rises as a Zombie
+          value:
+            path: context._finger_risen_names
+          optional: true
         details_label: Saving throws
         details:
           path: context._timed_condition_save_details
@@ -60075,6 +60233,8 @@ tools:
           self_restoration: none
           witness_state_ids: '{witness_state_ids}'
           known_spell_effect: '{known_spell_effect}'
+        export_context:
+          _finger_risen_names: _finger_risen_names
       - log:
           message: Combat encounter ended before a defeated creature could receive a turn.
     - set:
@@ -60105,6 +60265,10 @@ tools:
         - label: Conditions after
           value:
             path: context.completed_actor.conditions
+        - label: Rises as a Zombie
+          value:
+            path: context._finger_risen_names
+          optional: true
         details_label: Saving throws
         details:
           path: context._timed_condition_save_details
@@ -60323,6 +60487,42 @@ tools:
     - set:
         field: combat.monk_focus_action_available
         value: false
+    - set:
+        field: _finger_risen_names
+        value: null
+    - condition: lasting_state.finger_death_rise_ids != null
+      on_true:
+      - set:
+          field: _finger_ended_names
+          value: []
+      - set:
+          field: _finger_ended_ids
+          value: lasting_state.finger_death_rise_ids
+      - for_each:
+          collection: _finger_ended_ids
+          as: _finger_ended_id
+          do:
+          - condition: lasting_state.finger_death_rise_records[_finger_ended_id].active == true
+            on_true:
+            - set:
+                field: _finger_ended_caster
+                value: lasting_state.finger_death_rise_records[_finger_ended_id].caster
+            - call: start_srd_finger_death_rises
+              params:
+                caster_state: '{_finger_ended_caster}'
+              export_context:
+                _finger_risen_names: _finger_risen_names
+            - set:
+                field: _finger_ended_names
+                value: _finger_ended_names + _finger_risen_names
+              condition: _finger_risen_names != null
+      - set:
+          field: _finger_risen_names
+          value: null
+      - set:
+          field: _finger_risen_names
+          value: _finger_ended_names
+        condition: len(_finger_ended_names) > 0
     - call: refresh_srd_lite_pending_area_preview
       params: {}
     metadata:
@@ -60339,6 +60539,10 @@ tools:
             labels:
               fighting_stopped: Fighting stopped
               one_side_defeated: One side defeated
+        - label: Rises as a Zombie
+          value:
+            path: context._finger_risen_names
+          optional: true
         details:
         - label: Self-Restoration removed
           value:
@@ -61234,6 +61438,8 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _d20_total: _adjusted_total
         _d20_outcome: _outcome
         _outcome: _outcome
@@ -62304,6 +62510,15 @@ tools:
         modifier: attack_modifier - _exhaustion_penalty
         advantage: _effective_advantage == true and _effective_disadvantage == false
         disadvantage: _effective_disadvantage == true and _effective_advantage == false
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_actor_state_id}'
+        roll: '{_roll_result}'
+        advantage: '{_effective_advantage}'
+        disadvantage: '{_effective_disadvantage}'
+      export_context:
+        _roll_result: _lucky_roll
+        _luck_note: _luck_note
     - set:
         field: _opportunity_attack_lasting_modifier
         value: 0
@@ -62358,6 +62573,29 @@ tools:
         hand_existing_cover_bonus: '{_hand_existing_cover}'
       export_context:
         _effective_target_armor_class: _effective_armor_class
+    - condition: actor_state.heroic_inspiration == true
+      on_true:
+      - set:
+          field: _heroic_modifier
+          value: _attack_adjusted_total - _attack_roll.total
+      - set:
+          field: _heroic_naturals
+          value: true
+      - call: offer_srd_heroic_inspiration
+        params:
+          actor_state: '{_actor_state_id}'
+          roll: '{_attack_roll}'
+          advantage: '{_effective_advantage}'
+          disadvantage: '{_effective_disadvantage}'
+          total_modifier: '{_heroic_modifier}'
+          target_number: '{_effective_target_armor_class}'
+          naturals_decide: '{_heroic_naturals}'
+        export_context:
+          _attack_roll: _heroic_roll
+          _heroic_note: _heroic_note
+      - set:
+          field: _attack_adjusted_total
+          value: _attack_roll.total + _heroic_modifier
     - set:
         field: _attack_outcome
         value: miss
@@ -62647,6 +62885,14 @@ tools:
         - label: D20 results
           value:
             path: context._attack_roll.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Roll mode
           value:
             path: context._attack_roll_mode
@@ -64954,6 +65200,8 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _escape_outcome: _outcome
         _escape_total: _adjusted_total
         _d20_test: _d20_test
@@ -65035,6 +65283,14 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Ability modifier
           value:
             path: context._ability_modifier
@@ -65998,6 +66254,14 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Ability modifier
           value:
             path: context._ability_modifier
@@ -66162,6 +66426,8 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _d20_total: _adjusted_total
         _d20_outcome: _outcome
         _outcome: _outcome
@@ -66392,6 +66658,14 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Ability modifier
           value:
             path: context._ability_modifier
@@ -66580,6 +66854,8 @@ tools:
         forego_save: false
         finding_target: '{_rider_native_finding_id}'
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _d20_total: _adjusted_total
         _d20_outcome: _outcome
         _outcome: _outcome
@@ -66818,6 +67094,14 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Ability modifier
           value:
             path: context._ability_modifier
@@ -66974,6 +67258,8 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _luck_note: _luck_note
+        _heroic_note: _heroic_note
         _d20_total: _adjusted_total
         _d20_outcome: _outcome
         _outcome: _outcome
@@ -67203,6 +67489,14 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+          optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
           optional: true
         - label: Ability modifier
           value:
@@ -67682,6 +67976,8 @@ tools:
         confirmation: required
         response: on_request
         actor_parameter: actor
+        preflight:
+        - qualify_srd_held_weapon_attack
         checks:
         - condition: combat.phase == "turn_active"
           reason: Only on your turn in combat.
@@ -67802,6 +68098,14 @@ tools:
         - label: D20 results
           value:
             path: context._attack_roll.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Roll mode
           value:
             path: context._attack_roll_mode
@@ -68644,6 +68948,15 @@ tools:
         modifier: _attack_modifier - _exhaustion_penalty
         advantage: _effective_advantage == true and _effective_disadvantage == false
         disadvantage: _effective_disadvantage == true and _effective_advantage == false
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_actor_state_id}'
+        roll: '{_roll_result}'
+        advantage: '{_effective_advantage}'
+        disadvantage: '{_effective_disadvantage}'
+      export_context:
+        _roll_result: _lucky_roll
+        _luck_note: _luck_note
     - call: initialize_srd_lite_constants_e801968492d5
       export_context: '*'
     - call: resolve_srd_concentration_d20_modifier
@@ -68694,6 +69007,29 @@ tools:
         hand_existing_cover_bonus: '{_hand_existing_cover}'
       export_context:
         _effective_target_armor_class: _effective_armor_class
+    - condition: actor_state.heroic_inspiration == true
+      on_true:
+      - set:
+          field: _heroic_modifier
+          value: _attack_adjusted_total - _attack_roll.total
+      - set:
+          field: _heroic_naturals
+          value: true
+      - call: offer_srd_heroic_inspiration
+        params:
+          actor_state: '{_actor_state_id}'
+          roll: '{_attack_roll}'
+          advantage: '{_effective_advantage}'
+          disadvantage: '{_effective_disadvantage}'
+          total_modifier: '{_heroic_modifier}'
+          target_number: '{_effective_target_armor_class}'
+          naturals_decide: '{_heroic_naturals}'
+        export_context:
+          _attack_roll: _heroic_roll
+          _heroic_note: _heroic_note
+      - set:
+          field: _attack_adjusted_total
+          value: _attack_roll.total + _heroic_modifier
     - set:
         field: _attack_outcome
         value: miss
@@ -69286,6 +69622,14 @@ tools:
         - label: D20 results
           value:
             path: context._attack_roll.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Roll mode
           value:
             path: context._attack_roll_mode
@@ -69637,10 +69981,6 @@ tools:
       - call: qualify_srd_finger_death_zombie_body
         params:
           actor_state: '{_actor_id}'
-      - require:
-          condition: actor.finger_verbal_order != null and actor.finger_verbal_order.action == 'attack'
-            and actor.finger_verbal_order.caster == actor.created_caster_state_id
-          error: This controlled Zombie needs its actual saved verbal attack order.
       - require:
           condition: attack_name == 'Slam' and attack_mode == 'melee' and attack_modifier == 3 and damage_expression
             == 'd8' and damage_modifier == 1 and damage_type == 'bludgeoning' and normal_range == 5 and
@@ -74457,11 +74797,15 @@ tools:
     - set:
         field: _summon_known_languages
         value: []
+    - call: read_srd_languages
+      params:
+        target_state: '{_caster_state_id}'
+      export_context:
+        _known_languages: _known_languages
     - set:
         field: _summon_known_languages
-        value: caster_state.languages
-      condition: spell == 'summon_dragon' and understands_caster_languages == true and caster_state.languages
-        != null
+        value: _known_languages
+      condition: spell == 'summon_dragon' and understands_caster_languages == true
     - create_entity:
         id: summon_id
         value:
@@ -74470,7 +74814,7 @@ tools:
           creature_kind: '''monster'''
           creature_type: creature_type
           alignment: alignment
-          abilities:
+          ability_scores:
             strength: strength_score
             dexterity: dexterity_score
             constitution: constitution_score
@@ -74506,7 +74850,7 @@ tools:
           armor_class: armor_class_base + slot_level
           speed: speed
           flying_speed: flying_speed
-          swimming_speed: swimming_speed
+          swim_speed: swimming_speed
           size_rank: size_rank
           melee_reach: melee_reach
           initiative_modifier: (dexterity_score - 10) // 2
@@ -74774,7 +75118,8 @@ tools:
     pre_conditions:
     - condition: combat.encounter_active == true and combat.current_actor == _caster_state_id
       error: A creature can enter the active Initiative order only on its caster's turn.
-    - condition: summon_state.summon_caster_state_id == _caster_state_id
+    - condition: summon_state.summon_caster_state_id == _caster_state_id or summon_state.created_caster_state_id
+        == _caster_state_id
       error: The Initiative creature must belong to this summoner.
     effects:
     - set:
@@ -77928,8 +78273,6 @@ tools:
               lasting_state: '{_lasting_state_id}'
     - call: initialize_srd_lite_constants_de6de29def47
       export_context: '*'
-    - call: refresh_srd_freezing_sphere_sources
-      condition: lasting_state.has_freezing_sphere_sources == true
     - call: refresh_srd_delayed_blast_fireball
       params:
         lasting_state: '{_lasting_state_id}'
@@ -85963,10 +86306,6 @@ tools:
                 thunderwave_unsecured_objects: '{thunderwave_unsecured_objects}'
                 area_object_targets: '{_fire_dispatch_area_object_targets}'
                 shatter_object_targets: '{_instant_cast_shatter_object_targets}'
-                freezing_sphere_hold: '{freezing_sphere_hold}'
-                freezing_globe_point: '{freezing_globe_point}'
-                freezing_water: '{freezing_water}'
-                freezing_surface_swimmers: '{freezing_surface_swimmers}'
                 known_spell_effect: '{known_spell_effect}'
               export_context:
                 _spell_casting_ability: _spell_casting_ability
@@ -88869,10 +89208,6 @@ tools:
     - param_ice_storm_ground_zone_ids_9c71069478b55889
     - param_area_object_targets_b325f34908a15b6c
     - param_shatter_object_targets_21625067a220ea23
-    - param_freezing_sphere_hold_934c927fa1ccb185
-    - param_freezing_globe_point_a0ec2f43cfcb0843
-    - param_freezing_water_fa32cd0f906d8288
-    - param_freezing_surface_swimmers_b894e021f1840d45
     - param_disintegrate_source_kind_908fdfb141f1f1dd
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_divination_contact_target_c9185b6df8590d6a
@@ -89782,10 +90117,6 @@ tools:
         ice_storm_ground_zone_ids: '{ice_storm_ground_zone_ids}'
         area_object_targets: '{_instant_cast_area_object_targets}'
         shatter_object_targets: '{_instant_cast_shatter_object_targets}'
-        freezing_sphere_hold: '{freezing_sphere_hold}'
-        freezing_globe_point: '{freezing_globe_point}'
-        freezing_water: '{freezing_water}'
-        freezing_surface_swimmers: '{freezing_surface_swimmers}'
         disintegrate_source_kind: '{disintegrate_source_kind}'
         disintegrate_source_id: '{disintegrate_source_id}'
         divination_contact_target: '{divination_contact_target}'
@@ -90539,10 +90870,6 @@ tools:
     - param_ice_storm_ground_zone_ids_9c71069478b55889
     - param_area_object_targets_b325f34908a15b6c
     - param_shatter_object_targets_21625067a220ea23
-    - param_freezing_sphere_hold_934c927fa1ccb185
-    - param_freezing_globe_point_a0ec2f43cfcb0843
-    - param_freezing_water_fa32cd0f906d8288
-    - param_freezing_surface_swimmers_b894e021f1840d45
     - param_disintegrate_source_kind_908fdfb141f1f1dd
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_divination_contact_target_c9185b6df8590d6a
@@ -97382,7 +97709,23 @@ tools:
           caster_state: '{_caster_state_id}'
           corpse_state: '{_target_id}'
         condition: spell == 'finger_of_death' and _card_damage > 0 and target.is_alive == false and target.death_creature_type
-          == 'humanoid'
+          == 'humanoid' and target.current_body_source_id == null and target.form_statistics_replaced !=
+          true
+      - condition: spell == 'finger_of_death' and combat.encounter_active != true and lasting_state.finger_death_rise_ids
+          != null
+        on_true:
+        - call: start_srd_finger_death_rises
+          params:
+            caster_state: '{_caster_state_id}'
+          export_context:
+            _finger_risen_names: _finger_risen_names
+        - condition: _finger_risen_names != null
+          on_true:
+          - list_push:
+              list: _spell_summary_rows
+              value:
+                label: '''Rises as a Zombie'''
+                value: target.name
       on_false:
       - call: initialize_srd_lite_constants_a33da6a36941
         export_context: '*'
@@ -97891,9 +98234,10 @@ tools:
         condition: (spell == 'burning_hands' or spell == 'fireball' or spell == 'fire_storm') or len(area_object_targets)
           == 0
         error: This object-recipient intent belongs to a printed ignition spell.
-    - set:
-        field: _tw_cast_sequence
-        value: 0
+    - call: record_srd_thunderwave_boom
+      params:
+        caster: '{_caster_state_id}'
+      condition: spell == 'thunderwave'
     - require:
         condition: spell == 'thunderwave' or len(thunderwave_unsecured_objects) == 0
         error: This unsecured-object intent belongs to Thunderwave.
@@ -98113,6 +98457,18 @@ tools:
               - list_push:
                   list: _spell_detail_rows
                   value: _nested_spell_row
+          - condition: spell == 'thunderwave' and _spell_area_last_save_outcome == 'failure'
+            on_true:
+            - call: push_srd_creature_away
+              params:
+                target_state: '{_area_target}'
+                source: '{_caster_state_id}'
+                feet: 10
+              export_context:
+                _push_row: _push_row
+            - list_push:
+                list: _spell_detail_rows
+                value: _push_row
       on_false:
       - for_each:
           collection: targets
@@ -98170,6 +98526,23 @@ tools:
               value: '''Starts burning.'''
           condition: _area_object_ignited == true
       condition: spell == 'burning_hands' or spell == 'fireball' or spell == 'fire_storm'
+    - for_each:
+        collection: thunderwave_unsecured_objects
+        as: _area_object_id
+        do:
+        - call: push_srd_subject_away
+          params:
+            subject: '{_area_object_id}'
+            source: '{_caster_state_id}'
+            feet: 10
+          export_context:
+            _push_text: _push_text
+        - list_push:
+            list: _spell_detail_rows
+            value:
+              label: _area_object_id
+              value: _push_text
+      condition: spell == 'thunderwave'
     narrative:
       on_success: One shared damage roll is resolved across the authoritative affected-target list.
       on_failure: The instantaneous area saving-throw damage family cannot be resolved.
@@ -98228,16 +98601,6 @@ tools:
     - param_area_object_targets_b325f34908a15b6c
     - param_shatter_object_targets_21625067a220ea23
     - param_lasting_state_7bff8d20c3cf7d0f
-    - param_freezing_sphere_hold_934c927fa1ccb185
-    - name: freezing_globe_point
-      type: array
-      required: false
-      items:
-        type: number
-      min_items: 3
-      max_items: 3
-    - param_freezing_water_fa32cd0f906d8288
-    - param_freezing_surface_swimmers_b894e021f1840d45
     - param_known_spell_effect_c456f907323fe8b9
   resolve_spell_area_save_condition_target:
     pre_conditions:
@@ -101878,16 +102241,14 @@ tools:
           field: _source_condition_immune
           value: true
         condition: _hallow_condition_immune == true
-    - condition: target_state.reincarnate_native_traits != null
-      on_true:
-      - call: qualify_srd_reincarnate_native_body
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _reincarnate_traits: _reincarnate_traits
-      - set:
-          field: _source_condition_save_advantage
-          value: _source_condition_save_advantage == true or condition in _reincarnate_traits.condition_saves
+    - call: read_srd_species_traits
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _species_traits: _species_traits
+    - set:
+        field: _source_condition_save_advantage
+        value: _source_condition_save_advantage == true or condition in _species_traits.condition_saves
     metadata:
       category: internal
       visible_to_player: false
@@ -105128,15 +105489,14 @@ tools:
         error: Respiration requires an admitted living creature with Exhaustion lasting_state.
     - set:
         field: _respiration_constitution
-        value: target_state.constitution_score
+        value: null
+    - set:
+        field: _respiration_constitution
+        value: target_state.ability_scores.constitution
+      condition: target_state.ability_scores != null
     - require:
         condition: target_state.creature_kind != 'character' or target_character != null
         error: A character's breath capacity needs its validated Character File.
-    - set:
-        field: _respiration_constitution
-        value: target_state.equipment_abilities.constitution
-      condition: target_state.equipment_abilities != null and target_state.equipment_abilities.constitution
-        != null
     - condition: target_character != null
       on_true:
       - require:
@@ -109625,6 +109985,12 @@ tools:
         - key: '''_hit_holy_source_ids'''
           missing: _pending_action.context._hit_holy_source_ids == null
           value: _pending_action.context._hit_holy_source_ids
+        - key: '''_luck_note'''
+          missing: _pending_action.context._luck_note == null
+          value: _pending_action.context._luck_note
+        - key: '''_heroic_note'''
+          missing: _pending_action.context._heroic_note == null
+          value: _pending_action.context._heroic_note
         - key: '''_mirror_dice'''
           missing: _pending_action.context._mirror_dice == null
           value: _pending_action.context._mirror_dice
@@ -110040,6 +110406,14 @@ tools:
         - label: D20 results
           value:
             path: context._attack_roll.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
         - label: Roll mode
           value:
             path: context._attack_roll_mode
@@ -110344,10 +110718,6 @@ tools:
       - call: qualify_srd_finger_death_zombie_body
         params:
           actor_state: '{_actor_id}'
-      - require:
-          condition: actor.finger_verbal_order != null and actor.finger_verbal_order.action == 'attack'
-            and actor.finger_verbal_order.caster == actor.created_caster_state_id
-          error: This controlled Zombie needs its actual saved verbal attack order.
       - require:
           condition: attack_name == 'Slam' and attack_mode == 'melee' and attack_modifier == 3 and damage_expression
             == 'd8' and damage_modifier == 1 and damage_type == 'bludgeoning' and normal_range == 5 and
@@ -113240,10 +113610,6 @@ tools:
           ice_storm_ground_zone_ids: '{_pending_action.parameters.ice_storm_ground_zone_ids}'
           area_object_targets: '{_pending_action.parameters.area_object_targets}'
           shatter_object_targets: '{_pending_action.parameters.shatter_object_targets}'
-          freezing_sphere_hold: '{_pending_action.parameters.freezing_sphere_hold}'
-          freezing_globe_point: '{_pending_action.parameters.freezing_globe_point}'
-          freezing_water: '{_pending_action.parameters.freezing_water}'
-          freezing_surface_swimmers: '{_pending_action.parameters.freezing_surface_swimmers}'
           disintegrate_source_kind: '{_pending_action.parameters.disintegrate_source_kind}'
           disintegrate_source_id: '{_pending_action.parameters.disintegrate_source_id}'
           fire_storm_cubes: '{_pending_action.parameters.fire_storm_cubes}'
@@ -118188,18 +118554,6 @@ tools:
         - key: '''shatter_object_targets'''
           missing: _instant_cast_shatter_object_targets == null
           value: _instant_cast_shatter_object_targets
-        - key: '''freezing_sphere_hold'''
-          missing: freezing_sphere_hold == null
-          value: freezing_sphere_hold
-        - key: '''freezing_globe_point'''
-          missing: freezing_globe_point == null
-          value: freezing_globe_point
-        - key: '''freezing_water'''
-          missing: freezing_water == null
-          value: freezing_water
-        - key: '''freezing_surface_swimmers'''
-          missing: freezing_surface_swimmers == null
-          value: freezing_surface_swimmers
         - key: '''disintegrate_source_kind'''
           missing: disintegrate_source_kind == null
           value: disintegrate_source_kind
@@ -119178,10 +119532,6 @@ tools:
     - param_ice_storm_ground_zone_ids_9c71069478b55889
     - param_area_object_targets_b325f34908a15b6c
     - param_shatter_object_targets_21625067a220ea23
-    - param_freezing_sphere_hold_934c927fa1ccb185
-    - param_freezing_globe_point_a0ec2f43cfcb0843
-    - param_freezing_water_fa32cd0f906d8288
-    - param_freezing_surface_swimmers_b894e021f1840d45
     - param_disintegrate_source_kind_908fdfb141f1f1dd
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_fire_storm_cubes_4ee536fedde24624
@@ -121359,10 +121709,6 @@ tools:
         ice_storm_ground_zone_ids: '{ice_storm_ground_zone_ids}'
         area_object_targets: '{area_object_targets}'
         shatter_object_targets: '{shatter_object_targets}'
-        freezing_sphere_hold: '{freezing_sphere_hold}'
-        freezing_globe_point: '{freezing_globe_point}'
-        freezing_water: '{freezing_water}'
-        freezing_surface_swimmers: '{freezing_surface_swimmers}'
         disintegrate_source_kind: '{disintegrate_source_kind}'
         disintegrate_source_id: '{disintegrate_source_id}'
         fire_storm_cubes: '{fire_storm_cubes}'
@@ -122126,10 +122472,6 @@ tools:
     - param_ice_storm_ground_zone_ids_9c71069478b55889
     - param_area_object_targets_b325f34908a15b6c
     - param_shatter_object_targets_21625067a220ea23
-    - param_freezing_sphere_hold_934c927fa1ccb185
-    - param_freezing_globe_point_a0ec2f43cfcb0843
-    - param_freezing_water_fa32cd0f906d8288
-    - param_freezing_surface_swimmers_b894e021f1840d45
     - param_disintegrate_source_kind_908fdfb141f1f1dd
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_fire_storm_cubes_4ee536fedde24624
@@ -122979,6 +123321,15 @@ tools:
           modifier: _attack_modifier - _exhaustion_penalty
           advantage: _effective_advantage == true and _effective_disadvantage == false
           disadvantage: _effective_disadvantage == true and _effective_advantage == false
+      - call: apply_srd_luck
+        params:
+          actor_state: '{_actor_state_id}'
+          roll: '{_roll_result}'
+          advantage: '{_effective_advantage}'
+          disadvantage: '{_effective_disadvantage}'
+        export_context:
+          _roll_result: _lucky_roll
+          _luck_note: _luck_note
       - call: end_srd_invisibility_for_actor
         params:
           actor_state: '{_actor_state_id}'
@@ -123034,6 +123385,29 @@ tools:
           hand_existing_cover_bonus: '{_hand_existing_cover}'
         export_context:
           _effective_target_armor_class: _effective_armor_class
+      - condition: actor_state.heroic_inspiration == true
+        on_true:
+        - set:
+            field: _heroic_modifier
+            value: _attack_adjusted_total - _attack_roll.total
+        - set:
+            field: _heroic_naturals
+            value: true
+        - call: offer_srd_heroic_inspiration
+          params:
+            actor_state: '{_actor_state_id}'
+            roll: '{_attack_roll}'
+            advantage: '{_effective_advantage}'
+            disadvantage: '{_effective_disadvantage}'
+            total_modifier: '{_heroic_modifier}'
+            target_number: '{_effective_target_armor_class}'
+            naturals_decide: '{_heroic_naturals}'
+          export_context:
+            _attack_roll: _heroic_roll
+            _heroic_note: _heroic_note
+        - set:
+            field: _attack_adjusted_total
+            value: _attack_roll.total + _heroic_modifier
       - set:
           field: _attack_outcome
           value: miss
@@ -123145,6 +123519,12 @@ tools:
           - key: '''_hit_holy_source_ids'''
             missing: _hit_holy_source_ids == null
             value: _hit_holy_source_ids
+          - key: '''_luck_note'''
+            missing: _luck_note == null
+            value: _luck_note
+          - key: '''_heroic_note'''
+            missing: _heroic_note == null
+            value: _heroic_note
           - key: '''_mirror_dice'''
             missing: _mirror_dice == null
             value: _mirror_dice
@@ -126813,27 +127193,31 @@ tools:
       - set:
           field: _language_perceived
           value: _language_perceived == true and _environment_sound_blocked != true
-    - set:
-        field: _language_listener_native
-        value: []
-    - set:
-        field: _language_speaker_native
-        value: []
-    - set:
-        field: _language_listener_native
-        value: listener_state.languages
-      condition: listener_state.languages != null
-    - set:
-        field: _language_speaker_native
-        value: speaker_state.languages
-      condition: speaker_state.languages != null
+    - call: read_srd_languages
+      params:
+        target_state: '{_listener_state_id}'
+      export_context:
+        _language_listener_native: _known_languages
+    - call: read_srd_languages
+      params:
+        target_state: '{_speaker_state_id}'
+      export_context:
+        _language_speaker_native: _known_languages
     - set:
         field: _utterance_language
         value: language
+    - for_each:
+        collection: _language_speaker_native
+        as: _spoken_language
+        do:
+        - set:
+            field: _utterance_language
+            value: _spoken_language
+          condition: _utterance_language == '' and _spoken_language in _language_listener_native
     - set:
         field: _utterance_language
         value: _language_speaker_native[0]
-      condition: language == '' and len(_language_speaker_native) == 1
+      condition: _utterance_language == '' and len(_language_speaker_native) > 0
     - for_each:
         collection: _language_listener_native
         as: _native_language
@@ -129003,15 +129387,42 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_celestial_entry_choices_6d83a3fc02b48b76
     - param_known_spell_effect_c456f907323fe8b9
+  read_srd_languages:
+    description: The languages a creature knows. A character or Humanoid with none recorded knows Common.
+    effects:
+    - set:
+        field: _known_languages
+        value: []
+    - set:
+        field: _known_languages
+        value:
+        - '''common'''
+      condition: target_state.languages == null and (target_state.creature_kind == 'character' or target_state.creature_type
+        == 'humanoid')
+    - set:
+        field: _known_languages
+        value: target_state.languages
+      condition: target_state.languages != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
   derive_srd_control_character_facts:
     effects:
     - set:
         field: target_state.control_actor_species
         value: actor.data.species
+    - call: match_srd_species_traits
+      params:
+        target_state: '{_target_state_id}'
+        target_character: '{_actor_id}'
+      export_context:
+        _species_traits: _species_traits
     - set:
         field: target_state.does_not_sleep
         value: true
-      condition: actor.data.species == 'elf'
+      condition: _species_traits.trance == true
     - set:
         field: _actor_perception
         value: floor((actor.data.abilities.wisdom - 10) * 0.5) + 0
@@ -129039,22 +129450,6 @@ tools:
     - set:
         field: target_state.base_passive_perception
         value: 10 + _actor_perception
-    - set:
-        field: target_state.languages
-        value: actor.data.languages
-      condition: actor.data.languages != null
-    - condition: target_state.awakened_source != null
-      on_true:
-      - set:
-          field: _awaken_character_languages
-          value: target_state.languages
-      - list_push:
-          list: _awaken_character_languages
-          value: target_state.awakened_source.language
-        condition: target_state.awakened_source.language not in _awaken_character_languages
-      - set:
-          field: target_state.languages
-          value: _awaken_character_languages
     metadata:
       category: internal
       visible_to_player: false
@@ -131718,6 +132113,14 @@ tools:
         modifier: actor_state.initiative_modifier
         advantage: actor_state.spell_foresight == true or _illumination_initiative_advantage == true
       store_as: _actor_initiative_roll
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_actor_state_id}'
+        roll: '{_actor_initiative_roll}'
+        advantage: true
+        disadvantage: false
+      export_context:
+        _actor_initiative_roll: _lucky_roll
     - set:
         field: _actor_initiative_entry
         value:
@@ -134806,9 +135209,14 @@ tools:
     - require:
         condition: _scene_distance <= 30 and _scene_same_plane == true and _scene_line_of_sight == true
         error: Bond members need actual same-plane range and a clear path to the target.
+    - call: read_srd_languages
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _known_languages: _known_languages
     - set:
         field: _bond_eligible
-        value: target_state.languages != null and len(target_state.languages) > 0
+        value: len(_known_languages) > 0
     - condition: _bond_eligible == true and target_state.symbol_affliction_managed == true
       on_true:
       - call: check_srd_symbol_afflictions
@@ -135235,10 +135643,15 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   check_srd_detect_thoughts_eligible:
     effects:
+    - call: read_srd_languages
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _known_languages: _known_languages
     - set:
         field: _thought_eligible
-        value: target_state.is_alive == true and ((target_state.languages != null and len(target_state.languages)
-          > 0) or (target_state.telepathy_feet != null and target_state.telepathy_feet > 0))
+        value: target_state.is_alive == true and (len(_known_languages) > 0 or (target_state.telepathy_feet != null
+          and target_state.telepathy_feet > 0))
     - call: check_srd_mind_blank_information
       params:
         target_state: '{_target_state_id}'
@@ -146350,22 +146763,6 @@ tools:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
     - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
-    - set:
         field: _tsunami_travel_entries
         value: []
     - call: capture_srd_tsunami_travel
@@ -146386,7 +146783,6 @@ tools:
         telekinesis_source_id: '{telekinesis_source_id}'
         time_stop_state: '{_time_stop_state_id}'
         sphere_source_id: '{sphere_source_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -146486,7 +146882,6 @@ tools:
     - param_telekinesis_source_id_7b37e338fc5d156d
     - param_time_stop_state_ffde41c75687f2dd
     - param_sphere_source_id_0676f5654690f9e0
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   spend_srd_travel_movement:
     effects:
     - require:
@@ -159901,9 +160296,6 @@ tools:
       - require:
           condition: combat.encounter_active != true
           error: Classify objects outside combat.
-      - require:
-          condition: combat.pending_action == null
-          error: Finish the pending action first.
       - call: srd_information_scene_entity
         params:
           subject: '{object_id}'
@@ -159994,9 +160386,6 @@ tools:
       - require:
           condition: combat.encounter_active != true
           error: Classify objects outside combat.
-      - require:
-          condition: combat.pending_action == null
-          error: Finish the pending action first.
       - call: read_srd_lite_exploration_object
         params:
           object_id: '{object_id}'
@@ -163510,9 +163899,6 @@ tools:
       - require:
           condition: combat.encounter_active != true
           error: Admit object facts outside combat.
-      - require:
-          condition: combat.pending_action == null
-          error: Finish the pending action first.
       - call: srd_information_scene_entity
         params:
           subject: '{object_id}'
@@ -163587,9 +163973,6 @@ tools:
       - require:
           condition: combat.encounter_active != true
           error: Admit object facts outside combat.
-      - require:
-          condition: combat.pending_action == null
-          error: Finish the pending action first.
       - call: read_srd_lite_exploration_object
         params:
           object_id: '{object_id}'
@@ -163721,9 +164104,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -163801,9 +164181,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -163879,9 +164256,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -163987,9 +164361,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -172813,9 +173184,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -172983,7 +173351,7 @@ tools:
   record_srd_hand_sized_form_node:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Admit hand-sized fictional forms outside combat.
     - require:
         condition: caster_state.is_alive == true and form_id != '' and fiction != ''
@@ -173042,7 +173410,7 @@ tools:
   record_srd_local_weather_forecast_node:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Admit fictional weather outside combat.
     - require:
         condition: forecast != ''
@@ -177480,9 +177848,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -181356,9 +181721,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -181467,9 +181829,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -181541,9 +181900,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -187907,8 +188263,13 @@ tools:
     - call: refresh_srd_control_actor_facts
       params:
         target_state: '{_caster_state_id}'
+    - call: read_srd_languages
+      params:
+        target_state: '{_caster_state_id}'
+      export_context:
+        _known_languages: _known_languages
     - require:
-        condition: caster_state.languages != null and language in caster_state.languages
+        condition: language in _known_languages
         error: Choose one language the actual caster knows.
     - set:
         field: _awaken_subject
@@ -188169,10 +188530,11 @@ tools:
     - set:
         field: _awaken_languages
         value: []
-    - set:
-        field: _awaken_languages
-        value: target_state.languages
-      condition: target_state.languages != null
+    - call: read_srd_languages
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _awaken_languages: _known_languages
     - list_push:
         list: _awaken_languages
         value: language
@@ -189362,9 +189724,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -198992,22 +199351,6 @@ tools:
       - set:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _move_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: return_srd_rope_trick_subject_node
       params:
         subject: '{subject}'
@@ -199015,7 +199358,6 @@ tools:
         plane: '{plane}'
         lasting_state: '{_lasting_state_id}'
         time_stop_state: '{_time_stop_state_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -199110,7 +199452,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   restore_srd_rope_trick_rope:
     effects:
     - call: initialize_srd_lite_constants_330cedf85ab0
@@ -199662,9 +200003,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -205957,9 +206295,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -206029,9 +206364,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -206130,7 +206462,7 @@ tools:
           'stunned' not in actor_state.conditions and 'unconscious' not in actor_state.conditions
         error: An Incapacitated creature cannot push or pull itself along a surface.
     - require:
-        condition: combat.pending_action == null and (lasting_state.pending_srd_action_stack == null or
+        condition: (lasting_state.pending_srd_action_stack == null or
           len(lasting_state.pending_srd_action_stack) == 0)
         error: Finish the actual pending action before using this Levitate grip.
     - call: check_srd_condition_concentration
@@ -206279,9 +206611,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -218840,7 +219169,7 @@ tools:
     effects:
     - call: require_srd_pending_window_closed
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Admit actual water facts outside combat and pending actions.
     - call: lookup_srd_water_body
       params:
@@ -220015,7 +220344,7 @@ tools:
     description: Record actual vehicle identity and size on an existing non-creature scene object.
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Record the vehicle's fictional identity outside pending combat actions.
     - call: srd_information_scene_entity
       params:
@@ -225718,8 +226047,7 @@ tools:
         error: The selected corpse must be actually dead, available and unconsumed.
     - require:
         condition: corpse_state.form_statistics_replaced != true and (corpse_state.inventory == null or
-          len(corpse_state.inventory) == 0) and (corpse_state.equipment == null or len(corpse_state.equipment)
-          == 0)
+          len(corpse_state.inventory) == 0)
         error: Transformed corpses and carried/worn corpse gear remain unsupported.
     - call: srd_information_scene_entity
       params:
@@ -226548,8 +226876,7 @@ tools:
         error: The selected corpse must be actually dead, available and unconsumed.
     - require:
         condition: corpse_state.form_statistics_replaced != true and (corpse_state.inventory == null or
-          len(corpse_state.inventory) == 0) and (corpse_state.equipment == null or len(corpse_state.equipment)
-          == 0)
+          len(corpse_state.inventory) == 0)
         error: Transformed corpses and carried/worn corpse gear remain unsupported.
     - call: srd_information_scene_entity
       params:
@@ -226620,8 +226947,7 @@ tools:
         error: The selected corpse must be actually dead, available and unconsumed.
     - require:
         condition: corpse_state.form_statistics_replaced != true and (corpse_state.inventory == null or
-          len(corpse_state.inventory) == 0) and (corpse_state.equipment == null or len(corpse_state.equipment)
-          == 0)
+          len(corpse_state.inventory) == 0)
         error: Transformed corpses and carried/worn corpse gear remain unsupported.
     - call: srd_information_scene_entity
       params:
@@ -233671,8 +233997,6 @@ tools:
           height: _info_scene_entity.height
           size_rank: null
           size_category: null
-          species: null
-          species_lineage: null
           appearance: null
     - condition: target_state.size_rank != null
       on_true:
@@ -233689,15 +234013,6 @@ tools:
           field: _clone_physical_field
           value:
             size_category: target_state.size_category
-      - set:
-          field: _clone_physical_body
-          value: merge(_clone_physical_body, _clone_physical_field)
-    - condition: target_state.species != null
-      on_true:
-      - set:
-          field: _clone_physical_field
-          value:
-            species: target_state.species
       - set:
           field: _clone_physical_body
           value: merge(_clone_physical_body, _clone_physical_field)
@@ -235963,7 +236278,7 @@ tools:
           field: _hand_feedback_placement
           value: mage_hand_placement
       - require:
-          condition: combat.encounter_active != true and combat.pending_action == null
+          condition: combat.encounter_active != true
           error: Finish the current pending action.
       - require:
           condition: caster_state.is_alive == true and not ('incapacitated' in caster_state.conditions
@@ -236148,7 +236463,7 @@ tools:
             == 'mage_hand' and _force_hand_scene.metadata.participant_ref == null
           error: The source needs its actual scene-only spectral hand.
       - require:
-          condition: combat.pending_action == null and combat.encounter_active == true and combat.turn_active
+          condition: combat.encounter_active == true and combat.turn_active
             == true and combat.active_actor == _caster_state_id and caster_state.turns_started > _utility_record.started_turn
           error: Control the hand on a later actual caster turn.
       - call: measure_srd_information_distance
@@ -250932,7 +251247,7 @@ tools:
         condition: _object_profile.hp > 0
         error: This object section is already destroyed.
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Admit physical object facts outside a pending combat action.
     - set:
         field: _ao_attachment
@@ -264586,9 +264901,6 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: teleport == null
           value: teleport
-        - key: '''_srd_factored_choice_thunderwave_receipt_id'''
-          missing: thunderwave_receipt_id == null
-          value: thunderwave_receipt_id
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -264623,7 +264935,6 @@ tools:
     - param_telekinesis_source_id_7b37e338fc5d156d
     - param_time_stop_state_ffde41c75687f2dd
     - param_sphere_source_id_0676f5654690f9e0
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   check_srd_guards_wards_door_lock:
     effects:
     - set:
@@ -268537,8 +268848,13 @@ tools:
           caster_state: '{_caster_state_id}'
           subject: '{script_surface}'
           touch_confirmed: true
+      - call: read_srd_languages
+        params:
+          target_state: '{_caster_state_id}'
+        export_context:
+          _known_languages: _known_languages
       - require:
-          condition: script_language != '' and caster_state.languages != null and script_language in caster_state.languages
+          condition: script_language != '' and script_language in _known_languages
           error: The apparent Script language must be one the caster knows.
         condition: script_apparent != ''
       - set:
@@ -285558,8 +285874,7 @@ tools:
         error: The selected corpse must be actually dead, available and unconsumed.
     - require:
         condition: corpse_state.form_statistics_replaced != true and (corpse_state.inventory == null or
-          len(corpse_state.inventory) == 0) and (corpse_state.equipment == null or len(corpse_state.equipment)
-          == 0)
+          len(corpse_state.inventory) == 0)
         error: Transformed corpses and carried/worn corpse gear remain unsupported.
     - call: srd_information_scene_entity
       params:
@@ -286474,8 +286789,7 @@ tools:
           != null and _native_rise_scene.height > 0
         error: Use this original corpse actual box body, plane and admitted appearance height.
     - require:
-        condition: (corpse_state.inventory == null or len(corpse_state.inventory) == 0) and (corpse_state.equipment
-          == null or len(corpse_state.equipment) == 0) and corpse_state.form_statistics_replaced != true
+        condition: (corpse_state.inventory == null or len(corpse_state.inventory) == 0) and corpse_state.form_statistics_replaced != true
           and corpse_state.current_body_source_id == null
         error: Changed physical bodies and carried/worn corpse gear remain unsupported.
     - set:
@@ -286856,8 +287170,7 @@ tools:
         error: The selected corpse must be actually dead, available and unconsumed.
     - require:
         condition: corpse_state.form_statistics_replaced != true and (corpse_state.inventory == null or
-          len(corpse_state.inventory) == 0) and (corpse_state.equipment == null or len(corpse_state.equipment)
-          == 0)
+          len(corpse_state.inventory) == 0)
         error: Transformed corpses and carried/worn corpse gear remain unsupported.
     - call: srd_information_scene_entity
       params:
@@ -288260,22 +288573,6 @@ tools:
       - set:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _tsunami_receiver_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: move_srd_tsunami_subject_node
       params:
         subject: '{subject}'
@@ -288283,7 +288580,6 @@ tools:
         plane: '{plane}'
         lasting_state: '{_lasting_state_id}'
         time_stop_state: '{_time_stop_state_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -288368,7 +288664,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   move_srd_tsunami_subject_node:
     effects:
     - require:
@@ -288393,22 +288688,6 @@ tools:
         error: Use the actual gravity receipt.
     - call: initialize_srd_lite_constants_3c992111df8b
       export_context: '*'
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _tsunami_receiver_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _tsunami_receiver_teleport != true
@@ -288544,40 +288823,6 @@ tools:
         plane: '{plane}'
         teleport: '{_tsunami_receiver_teleport}'
       condition: lasting_state.has_solid_spell_walls == true
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - condition: thunderwave_receipt_id > 0
-        on_true:
-        - require:
-            condition: _tsunami_receiver_teleport == false
-            error: Thunderwave is a source-forced push, not teleportation.
-        - call: qualify_srd_thunderwave_motion
-          params:
-            subject: '{subject}'
-            destination: '{destination}'
-            plane: '{plane}'
-            thunderwave_receipt_id: '{thunderwave_receipt_id}'
-          export_context:
-            _thunderwave_forced: _thunderwave_forced
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: sweep
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            moving_entity_id: '{_travel_mover.id}'
-            destination: '{destination}'
-            include_entities: true
-            metadata_filter:
-              key: plane
-              value: '{plane}'
-              missing_matches: false
-        store_as: _tw_push_sweep
-      - require:
-          condition: _tw_push_sweep.supported == true and _tw_push_sweep.clear == true
-          error: The fixed push needs a clear route; collision remains GM work.
-      - set:
-          field: lasting_state.thunderwave_pending_motion.consumed
-          value: true
     - require:
         condition: not (_travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral')
         error: This logical actor has no active Astral projection.
@@ -288668,67 +288913,203 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
-  qualify_srd_thunderwave_motion:
+  find_srd_scene_body:
     effects:
     - set:
-        field: _tw_motion
-        value: lasting_state.thunderwave_pending_motion
-    - set:
-        field: _tw_cast
-        value: lasting_state.thunderwave_current_cast
-    - require:
-        condition: _tw_motion != null and _tw_cast != null and thunderwave_receipt_id > 0 and _tw_motion.receipt_id
-          == thunderwave_receipt_id and _tw_motion.consumed == false
-        error: Use the exact unconsumed paid Thunderwave motion receipt.
-    - require:
-        condition: _tw_motion.kind == 'thunderwave_motion' and _tw_motion.source_sha256 == '49b2000fd8566ea098e4052af87257f659dc929358cae97ddd4eb3740ca77e84'
-          and _tw_motion.started_tick == lasting_state.lasting_tick and _tw_motion.cast_sequence == _tw_cast.sequence
-          and _tw_motion.caster == _tw_cast.caster
-        error: The motion must belong to this actual instantaneous Thunderwave.
-    - call: srd_information_scene_entity
-      params:
-        subject: '{subject}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _tw_receiver
-        value: _info_scene_entity
-    - set:
-        field: _tw_receiver_plane
-        value: _tw_receiver.metadata.plane
-    - set:
-        field: _tw_receiver_plane
-        value: '''material'''
-      condition: _tw_receiver_plane == null
-    - require:
-        condition: _tw_receiver.id == _tw_motion.subject and plane == _tw_motion.plane and plane == _tw_receiver_plane
-        error: The receiver, endpoint and plane must match the source-derived ten-foot push.
-    - require:
-        condition: _tw_receiver.position[0] == _tw_motion.from_position[0] and _tw_receiver.position[1]
-          == _tw_motion.from_position[1] and _tw_receiver.position[2] == _tw_motion.from_position[2]
-        error: Use the exact actual source origin, recipient position and derived endpoint.
-    - require:
-        condition: destination[0] == _tw_motion.destination[0] and destination[1] == _tw_motion.destination[1]
-          and destination[2] == _tw_motion.destination[2]
-        error: Use the exact actual source origin, recipient position and derived endpoint.
-    - require:
-        condition: _tw_motion.origin[0] == _tw_cast.origin[0] and _tw_motion.origin[1] == _tw_cast.origin[1]
-          and _tw_motion.origin[2] == _tw_cast.origin[2]
-        error: Use the exact actual source origin, recipient position and derived endpoint.
-    - set:
-        field: _thunderwave_forced
-        value: true
+        field: _scene_body
+        value: null
+    - condition: combat.encounter_active == true and lasting_state.spatial_scene != null and lasting_state.spatial_scene.map.grid.unit
+        == 'ft'
+      on_true:
+      - set:
+          field: _scene_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _scene_bodies
+          as: _scene_row
+          do:
+          - set:
+              field: _scene_body
+              value: _scene_row
+            condition: _scene_row.active == true and (_scene_row.id == subject or _scene_row.metadata.participant_ref
+              == subject)
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_subject_3f9e3ffc3bfe8ffd
-    - param_destination_897e99fd4c074a9d
-    - param_plane_1f147b6f378b0935
-    - param_thunderwave_receipt_id_7e168260cd1adb99
     - param_lasting_state_7bff8d20c3cf7d0f
+  record_srd_thunderwave_boom:
+    effects:
+    - set:
+        field: lasting_state.thunderwave_current_cast
+        value: null
+    - call: find_srd_scene_body
+      params:
+        subject: '{caster}'
+      export_context:
+        _scene_body: _scene_body
+    - condition: _scene_body != null
+      on_true:
+      - set:
+          field: _boom_plane
+          value: '''material'''
+      - set:
+          field: _boom_plane
+          value: _scene_body.metadata.plane
+        condition: _scene_body.metadata.plane != null
+      - set:
+          field: lasting_state.thunderwave_current_cast
+          value:
+            spell: '''thunderwave'''
+            caster: caster
+            origin: _scene_body.position
+            plane: _boom_plane
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: caster
+      type: string
+    - param_lasting_state_7bff8d20c3cf7d0f
+  push_srd_subject_away:
+    description: 'Push one body straight away from another on the Combat map: the full distance, or one square less
+      when something is in the way. Off the map, or where magic holds the area, the text leaves the move to the
+      GM.'
+    effects:
+    - call: format_srd_information_projection
+      params:
+        message: Pushed {feet} feet away
+      export_context:
+        _push_text: _info_projection_message
+    - call: find_srd_scene_body
+      params:
+        subject: '{subject}'
+      export_context:
+        _push_body: _scene_body
+    - call: find_srd_scene_body
+      params:
+        subject: '{source}'
+      export_context:
+        _push_source: _scene_body
+    - condition: _push_body != null and _push_source != null and lasting_state.has_spell_magic_zones != true and
+        lasting_state.has_solid_spell_walls != true and lasting_state.has_spell_secure_areas != true and lasting_state.has_hallow_sources
+        != true and lasting_state.has_mansion_servants != true and lasting_state.has_meld_stone_sources != true
+        and lasting_state.has_levitate_sources != true and lasting_state.has_levitate_pending_returns != true and
+        lasting_state.has_telekinesis_sources != true
+      on_true:
+      - set:
+          field: _push_plane
+          value: _push_body.metadata.plane
+      - set:
+          field: _push_plane
+          value: '''material'''
+        condition: _push_plane == null
+      - set:
+          field: _push_from
+          value: _push_body.position
+      - set:
+          field: _push_x
+          value: _push_from[0] - _push_source.position[0]
+      - set:
+          field: _push_y
+          value: _push_from[1] - _push_source.position[1]
+      - set:
+          field: _push_span
+          value: max(abs(_push_x), abs(_push_y))
+      - condition: _push_span == 0
+        on_true:
+        - set:
+            field: _push_x
+            value: 1
+        - set:
+            field: _push_span
+            value: 1
+      - set:
+          field: _push_cell
+          value: lasting_state.spatial_scene.map.grid.cell_size
+      - set:
+          field: _push_moved
+          value: 0
+      - set:
+          field: _push_tries
+          value:
+          - feet
+          - feet - _push_cell
+      - for_each:
+          collection: _push_tries
+          as: _push_try
+          do:
+          - condition: _push_moved == 0 and _push_try > 0
+            on_true:
+            - set:
+                field: _push_to
+                value:
+                - _push_from[0] + (2 * _push_x * _push_try + _push_span * _push_cell) // (2 * _push_span * _push_cell) * _push_cell
+                - _push_from[1] + (2 * _push_y * _push_try + _push_span * _push_cell) // (2 * _push_span * _push_cell) * _push_cell
+                - _push_from[2]
+            - spatial_query:
+                scene: state.spatial_scene
+                operation: sweep
+                query:
+                  map_id: '{lasting_state.spatial_scene.map.id}'
+                  moving_entity_id: '{_push_body.id}'
+                  destination: '{_push_to}'
+                  include_entities: true
+              store_as: _push_sweep
+            - condition: _push_sweep.supported == true and _push_sweep.clear == true
+              on_true:
+              - call: move_srd_travel_subject
+                params:
+                  subject: '{_push_body.id}'
+                  destination: '{_push_to}'
+                  plane: '{_push_plane}'
+                  teleport: false
+              - set:
+                  field: _push_moved
+                  value: _push_try
+      - call: format_srd_information_projection
+        params:
+          message: Pushed {_push_moved} feet away
+        export_context:
+          _push_text: _info_projection_message
+      - set:
+          field: _push_text
+          value: '''Held in place: something blocks the way'''
+        condition: _push_moved == 0
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_subject_3f9e3ffc3bfe8ffd
+    - name: source
+      type: string
+    - name: feet
+      type: integer
+    - param_lasting_state_7bff8d20c3cf7d0f
+  push_srd_creature_away:
+    effects:
+    - call: push_srd_subject_away
+      params:
+        subject: '{_target_state_id}'
+        source: '{source}'
+        feet: '{feet}'
+      export_context:
+        _push_text: _push_text
+    - set:
+        field: _push_row
+        value:
+          label: target_state.name
+          value: _push_text
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: source
+      type: string
+    - name: feet
+      type: integer
   query_srd_thunderwave_sound:
     description: Query the recorded Thunderwave boom's fixed range and current Silence.
     effects:
@@ -289753,15 +290134,6 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
   record_srd_finger_death_rise:
     effects:
-    - require:
-        condition: corpse_state.is_alive == false and corpse_state.death_tick != null and corpse_state.death_tick
-          == lasting_state.lasting_tick and corpse_state.death_creature_type == 'humanoid' and corpse_state.death_was_undead
-          != true
-        error: Record this spell's actual Humanoid death.
-    - require:
-        condition: corpse_state.current_body_source_id == null and corpse_state.form_statistics_replaced
-          != true
-        error: Transferred, occupied and replaced death bodies remain unsupported.
     - condition: lasting_state.finger_death_rise_ids == null
       on_true:
       - set:
@@ -289773,9 +290145,6 @@ tools:
       - set:
           field: lasting_state.finger_death_rise_sequence
           value: 0
-    - require:
-        condition: len(lasting_state.finger_death_rise_ids) < 128
-        error: Resolve retained body consequences first.
     - set:
         field: lasting_state.finger_death_rise_sequence
         value: lasting_state.finger_death_rise_sequence + 1
@@ -289800,13 +290169,6 @@ tools:
         field: corpse_state.finger_death_rise_id
         value: _finger_rise_id
     - set:
-        field: _finger_caster_turn
-        value: 0
-    - set:
-        field: _finger_caster_turn
-        value: caster_state.turns_started
-      condition: caster_state.turns_started != null
-    - set:
         field: lasting_state.finger_death_rise_records.{_finger_rise_id}
         value:
           active: true
@@ -289814,8 +290176,6 @@ tools:
           caster: _caster_state_id
           body: _corpse_state_id
           death_tick: corpse_state.death_tick
-          caster_turn: _finger_caster_turn + 1
-          other_language: null
           sequence: lasting_state.finger_death_rise_sequence
           zombie: null
           spell: '''finger_of_death'''
@@ -289850,23 +290210,7 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
   prepare_srd_finger_death_zombie:
-    pre_conditions:
-    - condition: len(other_language) >= 1 and len(other_language) <= 80
-      error: Admit the other understood language in 1 to 80 characters.
     effects:
-    - require:
-        condition: corpse_state.is_alive == false and corpse_state.death_tick != null
-        error: Animate only a recorded actual death, never pocket absence.
-    - require:
-        condition: corpse_state.body_available == true and corpse_state.body_animated_actor_id == null
-        error: The actual corpse is unavailable or already belongs to an animated body.
-    - require:
-        condition: corpse_state.death_creature_type == 'humanoid' and corpse_state.death_was_undead !=
-          true and (corpse_state.size_rank == 1 or corpse_state.size_rank == 2)
-        error: Only Small or Medium original Humanoid bodies are supported for this rise.
-    - require:
-        condition: other_language != 'common'
-        error: Admit the printed other understood language.
     - call: initialize_srd_lite_constants_208e463af07f
       export_context: '*'
     - set:
@@ -290118,7 +290462,6 @@ tools:
         actor_state: '{creature_id}'
         corpse_state: '{_corpse_state_id}'
         caster_state: '{_source_caster_id}'
-        other_language: '{other_language}'
         rise_id: '{rise_id}'
     narrative:
       on_success: The creature is prepared. Use its stable ID for the intended encounter.
@@ -290130,7 +290473,6 @@ tools:
     - param_creature_id_7fc4fd8b232f1a22
     - param_corpse_state_6bcdfaad9076a62a
     - param_source_caster_c73639ea0e43987b
-    - param_other_language_0794d4f1dab58d43
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_rise_id_c137e0f829a95526
   finish_srd_finger_death_zombie:
@@ -290213,11 +290555,27 @@ tools:
     - set:
         field: actor_state.languages
         value: []
+    - call: read_srd_languages
+      params:
+        target_state: '{_corpse_state_id}'
+      export_context:
+        _known_languages: _known_languages
     - set:
-        field: actor_state.created_understood_languages
+        field: _zombie_understood_languages
         value:
         - '''common'''
-        - other_language
+    - for_each:
+        collection: _known_languages
+        as: _known_language
+        do:
+        - list_push:
+            list: _zombie_understood_languages
+            value: _known_language
+          condition: _known_language not in _zombie_understood_languages and len(_zombie_understood_languages)
+            < 2
+    - set:
+        field: actor_state.created_understood_languages
+        value: _zombie_understood_languages
     - set:
         field: actor_state.resources.hit_die
         value: 2
@@ -290266,9 +290624,6 @@ tools:
         field: actor_state.finger_death_rise_id
         value: rise_id
     - set:
-        field: actor_state.finger_verbal_order
-        value: null
-    - set:
         field: actor_state.summon_active
         value: false
     - set:
@@ -290290,163 +290645,112 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_corpse_state_6bcdfaad9076a62a
     - param_caster_state_5310b8b23a525eea
-    - param_other_language_0794d4f1dab58d43
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_rise_id_c137e0f829a95526
   create_srd_finger_death_zombie_scene:
+    description: Put the zombie where its corpse lies on the map, or in the nearest free space. A fight
+      without a map, and a corpse that isn't on the map, need no place.
     effects:
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_corpse_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
     - set:
-        field: _native_rise_origin
-        value: _info_position
+        field: _finger_zombie_present
+        value: lasting_state.spatial_scene == null
     - set:
-        field: _native_rise_scene
-        value: _info_scene_entity
-    - require:
-        condition: _native_rise_scene.metadata.participant_ref == _corpse_state_id and _native_rise_scene.footprint.kind
-          == 'box' and _native_rise_scene.metadata.creature_type == 'humanoid' and _native_rise_scene.metadata.plane
-          != null and _native_rise_scene.height > 0
-        error: Use this original corpse actual box body, plane and admitted appearance height.
-    - require:
-        condition: (corpse_state.inventory == null or len(corpse_state.inventory) == 0) and (corpse_state.equipment
-          == null or len(corpse_state.equipment) == 0) and corpse_state.form_statistics_replaced != true
-          and corpse_state.current_body_source_id == null
-        error: Changed physical bodies and carried/worn corpse gear remain unsupported.
-    - set:
-        field: _native_created_actor_position
-        value: _native_rise_origin
-    - set:
-        field: _native_created_actor_height
-        value: _native_rise_scene.height
-    - set:
-        field: _native_created_actor_lighting
-        value: _native_rise_scene.metadata.lighting
-    - set:
-        field: _created_actor_plane
-        value: _native_rise_scene.metadata.plane
-    - set:
-        field: _native_half_extent
-        value: 2.5
-    - set:
-        field: _native_creature_type
-        value: '''undead'''
-    - set:
-        field: _native_spell
-        value: '''finger_of_death'''
-    - call: update_srd_spell_force_scene
-      params:
-        force_id: '{_native_rise_scene.id}'
-        position: '{_native_rise_origin}'
-        active: false
-    - require:
-        condition: _native_created_actor_position[0] - _native_half_extent >= lasting_state.spatial_scene.map.bounds.min[0]
-          and _native_created_actor_position[0] + _native_half_extent <= lasting_state.spatial_scene.map.bounds.max[0]
-        error: The full printed footprint requires an unoccupied space within the map.
-    - require:
-        condition: _native_created_actor_position[1] - _native_half_extent >= lasting_state.spatial_scene.map.bounds.min[1]
-          and _native_created_actor_position[1] + _native_half_extent <= lasting_state.spatial_scene.map.bounds.max[1]
-        error: The full printed footprint requires an unoccupied space within the map.
-    - require:
-        condition: _native_created_actor_position[2] >= lasting_state.spatial_scene.map.bounds.min[2]
-          and _native_created_actor_position[2] + _native_created_actor_height <= lasting_state.spatial_scene.map.bounds.max[2]
-        error: The full printed footprint requires an unoccupied space within the map.
-    - set:
-        field: _created_actor_prior_scene
-        value: lasting_state.spatial_scene.entities
-    - for_each:
-        collection: _created_actor_prior_scene
-        as: _created_actor_existing
-        do:
-        - require:
-            condition: _created_actor_existing.id != summon_id
-            error: The created actor needs a unique scene ID.
-    - set:
-        field: _created_actor_scene
-        value:
-          id: summon_id
-          map_id: lasting_state.spatial_scene.map.id
-          position: _native_created_actor_position
-          footprint:
-            kind: '''box'''
-            half_extents:
-            - _native_half_extent
-            - _native_half_extent
-          height: _native_created_actor_height
-          facing:
-          - 1
-          - 0
+        field: _finger_corpse_body
+        value: null
+    - condition: lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _created_actor_prior_scene
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _created_actor_prior_scene
+          as: _finger_scene_body
+          do:
+          - set:
+              field: _finger_corpse_body
+              value: _finger_scene_body
+            condition: _finger_corpse_body == null and _finger_scene_body.active == true and (_finger_scene_body.id
+              == _corpse_state_id or _finger_scene_body.metadata.participant_ref == _corpse_state_id)
+    - condition: _finger_corpse_body != null
+      on_true:
+      - set:
+          field: _created_actor_plane
+          value: '''material'''
+      - set:
+          field: _created_actor_plane
+          value: _finger_corpse_body.metadata.plane
+        condition: _finger_corpse_body.metadata.plane != null
+      - call: update_srd_spell_force_scene
+        params:
+          force_id: '{_finger_corpse_body.id}'
+          position: '{_finger_corpse_body.position}'
+          active: false
+      - set:
+          field: _created_actor_prior_scene
+          value: lasting_state.spatial_scene.entities
+      - list_push:
+          list: _created_actor_prior_scene
+          value:
+            id: summon_id
+            map_id: lasting_state.spatial_scene.map.id
+            position: _finger_corpse_body.position
+            footprint:
+              kind: '''box'''
+              half_extents:
+              - 2.5
+              - 2.5
+            height: _finger_corpse_body.height
+            facing:
+            - 1
+            - 0
+            active: true
+            movement: '''blocking'''
+            visibility: '''opaque'''
+            metadata:
+              source_ref: '''finger_of_death'''
+              source_caster: null
+              participant_ref: summon_id
+              creature_type: '''undead'''
+              plane: _created_actor_plane
+              lighting: _finger_corpse_body.metadata.lighting
+              native_controller: _controller_state_id
+      - set:
+          field: lasting_state.spatial_scene.entities
+          value: _created_actor_prior_scene
+      - set:
+          field: lasting_state.spatial_scene.map.revision
+          value: lasting_state.spatial_scene.map.revision + 1
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: snapshot
+        store_as: _info_snapshot
+      - set:
+          field: _created_actor_missing_plane_matches
+          value: _created_actor_plane == 'material'
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: placement
+          snapshot: '{_info_snapshot}'
+          query:
+            map_id: '{lasting_state.spatial_scene.map.id}'
+            moving_entity_id: '{summon_id}'
+            origin: '{_finger_corpse_body.position}'
+            exclude_entity_ids: []
+            metadata_filter:
+              key: plane
+              value: '{_created_actor_plane}'
+              missing_matches: '{_created_actor_missing_plane_matches}'
+            max_candidates: 10000
+        store_as: _created_actor_placement
+      - call: update_srd_spell_force_scene
+        params:
+          force_id: '{summon_id}'
+          position: '{_created_actor_placement.position}'
           active: true
-          movement: '''blocking'''
-          visibility: '''opaque'''
-          metadata:
-            source_ref: _native_spell
-            source_caster: null
-            participant_ref: summon_id
-            creature_type: _native_creature_type
-            plane: _created_actor_plane
-            lighting: _native_created_actor_lighting
-            native_controller: _controller_state_id
-    - list_push:
-        list: _created_actor_prior_scene
-        value: _created_actor_scene
-    - set:
-        field: lasting_state.spatial_scene.entities
-        value: _created_actor_prior_scene
-    - set:
-        field: lasting_state.spatial_scene.map.revision
-        value: lasting_state.spatial_scene.map.revision + 1
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
-    - set:
-        field: _created_actor_missing_plane_matches
-        value: _created_actor_plane == 'material'
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: placement
-        snapshot: '{_info_snapshot}'
-        query:
-          map_id: '{lasting_state.spatial_scene.map.id}'
-          moving_entity_id: '{summon_id}'
-          origin: '{_native_created_actor_position}'
-          exclude_entity_ids: []
-          metadata_filter:
-            key: plane
-            value: '{_created_actor_plane}'
-            missing_matches: '{_created_actor_missing_plane_matches}'
-          max_candidates: 10000
-      store_as: _created_actor_placement
-    - require:
-        condition: _created_actor_placement.supported == true
-        error: Exact created-actor placement is unsupported for curved solids or this candidate bound.
-    - require:
-        condition: _created_actor_placement.found == true and _created_actor_placement.distance == 0
-        error: The full printed footprint requires an unoccupied space within the map.
-    - call: qualify_srd_created_actor_unoccupied
-      params:
-        summon_id: '{summon_id}'
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
+        condition: _created_actor_placement.found == true
+      - set:
+          field: _finger_zombie_present
+          value: true
     metadata:
       category: internal
       visible_to_player: false
@@ -290455,86 +290759,22 @@ tools:
     - param_controller_state_a7bf7f0e02c169fc
     - param_summon_id_0971bc590d5a222a
     - param_lasting_state_7bff8d20c3cf7d0f
-  register_srd_finger_death_zombie_initiative:
-    effects:
-    - require:
-        condition: combat.group_order == true and combat.encounter_active == true and combat.current_actor
-          == _caster_state_id and combat.active_actor == _caster_state_id and combat.turn_active == true
-        error: An active complete group caster-start turn is required.
-    - set:
-        field: _finger_order
-        value: combat.order
-    - require:
-        condition: len(_finger_order) < 16
-        error: This ordinary entrant uses the existing 16-creature group bound.
-    - for_each:
-        collection: _finger_order
-        as: _finger_entry
-        do:
-        - require:
-            condition: _finger_entry.entity_id != _zombie_state_id and _finger_entry.initiative_result
-              != null
-            error: Retain a complete order without duplicate entrant.
-    - call: roll_srd_actor_group_initiative
-      params:
-        actor_state: '{_zombie_state_id}'
-      export_context:
-        _actor_initiative_entry: _actor_initiative_entry
-    - list_push:
-        list: _finger_order
-        value: _actor_initiative_entry
-    - sort:
-        collection: _finger_order
-        by: initiative_result
-        direction: desc
-    - set:
-        field: _finger_index
-        value: 0
-    - set:
-        field: _finger_caster_found
-        value: false
-    - for_each:
-        collection: _finger_order
-        as: _finger_entry
-        do:
-        - condition: _finger_entry.entity_id == _caster_state_id
-          on_true:
-          - set:
-              field: combat.turn_index
-              value: _finger_index
-          - set:
-              field: _finger_caster_found
-              value: true
-        - set:
-            field: _finger_index
-            value: _finger_index + 1
-    - require:
-        condition: _finger_caster_found == true
-        error: Retain the actual current caster in this order.
-    - set:
-        field: combat.order
-        value: _finger_order
-    - set:
-        field: combat.lasting_epoch_round
-        value: combat.round
-    - set:
-        field: combat.lasting_epoch_tick
-        value: lasting_state.lasting_tick - 2 * combat.turn_index * (len(combat.order) ** -1)
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_zombie_state_2de9b19ce1b602a1
-    - param_lasting_state_7bff8d20c3cf7d0f
   start_srd_finger_death_rises:
+    description: Every Humanoid this caster killed with Finger of Death rises as a Zombie, if its body
+      is still there to rise.
     effects:
+    - set:
+        field: _finger_risen_names
+        value: null
+    - set:
+        field: _finger_names
+        value: []
     - set:
         field: _finger_pending
         value: lasting_state.finger_death_rise_ids
     - set:
-        field: _finger_has_pending
-        value: false
+        field: _finger_still_pending
+        value: []
     - for_each:
         collection: _finger_pending
         as: _finger_rise_id
@@ -290544,22 +290784,31 @@ tools:
             value: lasting_state.finger_death_rise_records[_finger_rise_id]
         - condition: _finger_rise.active == true and _finger_rise.caster == _caster_state_id
           on_true:
-          - require:
-              condition: caster_state.turns_started == _finger_rise.caster_turn
-              error: Resolve the actual next caster turn; overdue turn chronology remains unsupported.
           - call: settle_srd_finger_death_rise
             params:
               caster_state: '{_caster_state_id}'
               corpse_state: '{_finger_rise.body}'
               rise_id: '{_finger_rise_id}'
-        - set:
-            field: _finger_has_pending
-            value: true
-          condition: lasting_state.finger_death_rise_records[_finger_rise_id].active == true and _finger_rise.caster
-            == _caster_state_id
+            export_context:
+              _finger_risen_name: _finger_risen_name
+          - list_push:
+              list: _finger_names
+              value: _finger_risen_name
+            condition: _finger_risen_name != null
+        - list_push:
+            list: _finger_still_pending
+            value: _finger_rise_id
+          condition: _finger_rise.active == true and _finger_rise.caster != _caster_state_id
+    - set:
+        field: lasting_state.finger_death_rise_ids
+        value: _finger_still_pending
     - set:
         field: caster_state.has_finger_death_rises
-        value: _finger_has_pending
+        value: false
+    - set:
+        field: _finger_risen_names
+        value: _finger_names
+      condition: len(_finger_names) > 0
     metadata:
       category: internal
       visible_to_player: false
@@ -290569,29 +290818,22 @@ tools:
   settle_srd_finger_death_rise:
     effects:
     - set:
+        field: _finger_risen_name
+        value: null
+    - set:
         field: _finger_rise
         value: lasting_state.finger_death_rise_records[rise_id]
-    - require:
-        condition: _finger_rise.active == true and _finger_rise.caster == _caster_state_id and _finger_rise.body
-          == _corpse_state_id
-        error: Retain the exact pending caster/body witness.
-    - condition: corpse_state.is_alive == true or corpse_state.death_tick != _finger_rise.death_tick
+    - condition: corpse_state.is_alive == true or corpse_state.death_tick != _finger_rise.death_tick or
+        corpse_state.body_available == false or corpse_state.body_animated_actor_id != null or caster_state.is_alive
+        != true
       on_true:
       - set:
           field: lasting_state.finger_death_rise_records.{rise_id}.active
           value: false
       - set:
           field: lasting_state.finger_death_rise_records.{rise_id}.status
-          value: '''cancelled_original_body'''
-    - condition: lasting_state.finger_death_rise_records[rise_id].active == true
-      on_true:
-      - require:
-          condition: _finger_rise.other_language != null
-          error: Admit the printed other Zombie language first.
-      - require:
-          condition: corpse_state.body_available == true and corpse_state.body_animated_actor_id == null
-          error: Resolve the real original body; destruction or prior consumption cannot create a second
-            body.
+          value: '''did_not_rise'''
+      on_false:
       - call: record_srd_result_text
         params:
           text: finger_zombie_{_finger_rise.sequence}
@@ -290605,17 +290847,24 @@ tools:
           corpse_state: '{_corpse_state_id}'
           controller_state: '{_caster_state_id}'
           summon_id: '{_finger_zombie_id}'
+        export_context:
+          _finger_zombie_present: _finger_zombie_present
       - call: prepare_srd_finger_death_zombie
         params:
           creature_id: '{_finger_zombie_id}'
           corpse_state: '{_corpse_state_id}'
           source_caster: '{_caster_state_id}'
-          other_language: '{_finger_rise.other_language}'
           rise_id: '{rise_id}'
-      - call: register_srd_finger_death_zombie_initiative
+      - call: register_srd_summon_in_initiative
         params:
           caster_state: '{_caster_state_id}'
-          zombie_state: '{_finger_zombie_id}'
+          summon_state: '{_finger_zombie_id}'
+          lasting_state: '{_lasting_state_id}'
+        condition: _finger_zombie_present == true and combat.encounter_active == true and combat.current_actor
+          == _caster_state_id
+      - set:
+          field: _finger_risen_name
+          value: corpse_state.name
     metadata:
       category: internal
       visible_to_player: false
@@ -290724,269 +290973,6 @@ tools:
     - param_damage_taken_bf927917245eb032
     - param_radiant_damage_7bdfeac37f19fe0d
     - param_critical_hit_bee1c9e78c2f6e9b
-    - param_lasting_state_7bff8d20c3cf7d0f
-  find_srd_freezing_sphere_globe:
-    effects:
-    - set:
-        field: _freezing_globe
-        value: null
-    - set:
-        field: _freezing_rows
-        value: []
-    - set:
-        field: _freezing_rows
-        value: lasting_state.turn_effects
-      condition: lasting_state.turn_effects != null
-    - for_each:
-        collection: _freezing_rows
-        as: _freezing_candidate
-        do:
-        - condition: _freezing_candidate.kind == 'freezing_sphere_globe' and _freezing_candidate.cast_id
-            == source_id
-          on_true:
-          - require:
-              condition: _freezing_globe == null
-              error: The globe source is ambiguous.
-          - set:
-              field: _freezing_globe
-              value: _freezing_candidate
-    - require:
-        condition: _freezing_globe != null
-        error: No unshattered globe has this cast ID.
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_source_id_da8b650d256d2fc5
-    - param_lasting_state_7bff8d20c3cf7d0f
-  explode_srd_freezing_sphere_globe:
-    effects:
-    - call: find_srd_freezing_sphere_globe
-      params:
-        source_id: '{source_id}'
-      export_context:
-        _freezing_globe: _freezing_globe
-    - condition: lasting_state.spatial_scene != null and _freezing_globe.holder != null
-      on_true:
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_freezing_globe.holder}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
-      - require:
-          condition: _freezing_globe.held_offset != null and _info_scene_entity.footprint.kind == 'box'
-          error: The held globe needs its actual recorded point in the current body.
-      - set:
-          field: _freezing_origin
-          value:
-          - _info_position[0] + _freezing_globe.held_offset[0]
-          - _info_position[1] + _freezing_globe.held_offset[1]
-          - _info_position[2] + _freezing_globe.held_offset[2]
-      - require:
-          condition: _freezing_origin[0] >= _info_scene_entity.position[0] - _info_scene_entity.footprint.half_extents[0]
-            and _freezing_origin[0] <= _info_scene_entity.position[0] + _info_scene_entity.footprint.half_extents[0]
-            and _freezing_origin[1] >= _info_scene_entity.position[1] - _info_scene_entity.footprint.half_extents[1]
-            and _freezing_origin[1] <= _info_scene_entity.position[1] + _info_scene_entity.footprint.half_extents[1]
-          error: Requalify the actual globe point after a body change.
-      - require:
-          condition: _freezing_origin[2] >= _info_scene_entity.position[2] and _freezing_origin[2] <=
-            _info_scene_entity.position[2] + _info_scene_entity.height
-          error: Requalify the actual globe point after a body change.
-      - set:
-          field: _freezing_plane
-          value: '''material'''
-      - set:
-          field: _freezing_plane
-          value: _info_scene_entity.metadata.plane
-        condition: _info_scene_entity.metadata.plane != null
-      - set:
-          field: _freezing_location_patch
-          value:
-            origin: _freezing_origin
-            plane: _freezing_plane
-      - set:
-          field: _freezing_globe
-          value: merge(_freezing_globe, _freezing_location_patch)
-    - set:
-        field: lasting_state.pending_srd_actions
-        value: {}
-      condition: lasting_state.pending_srd_actions == null
-    - set:
-        field: lasting_state.pending_srd_action_stack
-        value: []
-      condition: lasting_state.pending_srd_action_stack == null
-    - set:
-        field: _pending_stack
-        value: lasting_state.pending_srd_action_stack
-    - require:
-        condition: len(_pending_stack) < 16
-        error: Complete an existing reaction window first.
-    - set:
-        field: lasting_state.pending_srd_action_sequence
-        value: 0
-      condition: lasting_state.pending_srd_action_sequence == null
-    - set:
-        field: lasting_state.pending_srd_action_sequence
-        value: lasting_state.pending_srd_action_sequence + 1
-    - call: record_srd_result_text
-      params:
-        text: action-{lasting_state.pending_srd_action_sequence}
-      export_context:
-        _recorded_result_text: _recorded_result_text
-    - set:
-        field: _pending_action_id
-        value: _recorded_result_text
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}
-        value:
-          kind: '''freezing_sphere'''
-          owner_kind: '''freezing_sphere'''
-          status: '''open'''
-          stage: '''reaction'''
-          actor_state_id: _freezing_globe.caster
-          target_state_id: _freezing_globe.caster
-          parameters: {}
-          context: {}
-          sanctuary_saves: []
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.turn_actor
-        value: null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.turn_actor
-        value: combat.active_actor
-      condition: combat.encounter_active == true
-    - list_push:
-        list: _pending_stack
-        value: _pending_action_id
-    - set:
-        field: lasting_state.pending_srd_action_stack
-        value: _pending_stack
-    - set:
-        field: _freezing_explosion_tick
-        value: lasting_state.lasting_tick
-    - set:
-        field: _freezing_explosion_tick
-        value: _freezing_globe.globe_expires_tick
-      condition: reason == 'expiry'
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.stage
-        value: '''freezing_sphere_area'''
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.context.globe
-        value: _freezing_globe
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.context.explosion_tick
-        value: _freezing_explosion_tick
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.context.reason
-        value: reason
-    - set:
-        field: _freezing_kept
-        value: []
-    - set:
-        field: _freezing_rows
-        value: lasting_state.turn_effects
-    - for_each:
-        collection: _freezing_rows
-        as: _freezing_old
-        do:
-        - condition: _freezing_old.kind == 'freezing_sphere_globe' and _freezing_old.cast_id == source_id
-          on_true: []
-          on_false:
-          - list_push:
-              list: _freezing_kept
-              value: _freezing_old
-    - set:
-        field: lasting_state.turn_effects
-        value: _freezing_kept
-    - set:
-        field: _freezing_pending_id
-        value: _pending_action_id
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_source_id_da8b650d256d2fc5
-    - param_reason_8784137002ddbbb5
-    - param_lasting_state_7bff8d20c3cf7d0f
-  refresh_srd_freezing_sphere_sources:
-    effects:
-    - set:
-        field: lasting_state.has_freezing_sphere_sources
-        value: false
-    - set:
-        field: _freezing_clock_rows
-        value: []
-    - set:
-        field: _freezing_clock_rows
-        value: lasting_state.turn_effects
-      condition: lasting_state.turn_effects != null
-    - for_each:
-        collection: _freezing_clock_rows
-        as: _freezing_clock_row
-        do:
-        - set:
-            field: lasting_state.has_freezing_sphere_sources
-            value: true
-          condition: _freezing_clock_row.kind == 'freezing_sphere_globe' and lasting_state.lasting_tick
-            < _freezing_clock_row.globe_expires_tick
-        - call: explode_srd_freezing_sphere_globe
-          params:
-            source_id: '{_freezing_clock_row.cast_id}'
-            reason: expiry
-          condition: _freezing_clock_row.kind == 'freezing_sphere_globe' and lasting_state.lasting_tick
-            >= _freezing_clock_row.globe_expires_tick
-    - condition: lasting_state.freezing_sphere_ice != null
-      on_true:
-      - set:
-          field: _freezing_live_ice_ids
-          value: []
-      - set:
-          field: _freezing_ice_ids
-          value: lasting_state.freezing_sphere_ice_ids
-      - for_each:
-          collection: _freezing_ice_ids
-          as: _freezing_ice_id
-          do:
-          - set:
-              field: _freezing_ice
-              value: lasting_state.freezing_sphere_ice[_freezing_ice_id]
-          - condition: _freezing_ice.active == true and lasting_state.lasting_tick >= _freezing_ice.expires_tick
-            on_true:
-            - set:
-                field: _freezing_links
-                value: _freezing_ice.links
-            - for_each:
-                collection: _freezing_links
-                as: _freezing_link
-                do:
-                - call: retire_srd_timed_condition_source
-                  params:
-                    lasting_state: '{_lasting_state_id}'
-                    source_id: '{_freezing_link.condition_id}'
-                - call: refresh_srd_timed_condition_target
-                  params:
-                    lasting_state: '{_lasting_state_id}'
-                    target_state: '{_freezing_link.actor}'
-            - set:
-                field: lasting_state.freezing_sphere_ice.{_freezing_ice_id}.active
-                value: false
-          - condition: lasting_state.freezing_sphere_ice[_freezing_ice_id].active == true
-            on_true:
-            - set:
-                field: lasting_state.has_freezing_sphere_sources
-                value: true
-            - list_push:
-                list: _freezing_live_ice_ids
-                value: _freezing_ice_id
-      - set:
-          field: lasting_state.freezing_sphere_ice_ids
-          value: _freezing_live_ice_ids
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
     - param_lasting_state_7bff8d20c3cf7d0f
   cast_srd_disintegrate_force_source:
     effects:
@@ -304259,34 +304245,6 @@ tools:
         value: shatter_object_targets
       condition: shatter_object_targets != null
     - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_sphere_hold
-        value: null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_sphere_hold
-        value: freezing_sphere_hold
-      condition: freezing_sphere_hold != null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_globe_point
-        value: null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_globe_point
-        value: freezing_globe_point
-      condition: freezing_globe_point != null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_water
-        value: null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_water
-        value: freezing_water
-      condition: freezing_water != null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_surface_swimmers
-        value: null
-    - set:
-        field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.freezing_surface_swimmers
-        value: freezing_surface_swimmers
-      condition: freezing_surface_swimmers != null
-    - set:
         field: lasting_state.pending_srd_actions.{_pending_action_id}.parameters.disintegrate_source_kind
         value: null
     - set:
@@ -305071,10 +305029,6 @@ tools:
     - param_ice_storm_ground_zone_ids_9c71069478b55889
     - param_area_object_targets_b325f34908a15b6c
     - param_shatter_object_targets_21625067a220ea23
-    - param_freezing_sphere_hold_934c927fa1ccb185
-    - param_freezing_globe_point_a0ec2f43cfcb0843
-    - param_freezing_water_fa32cd0f906d8288
-    - param_freezing_surface_swimmers_b894e021f1840d45
     - param_disintegrate_source_kind_908fdfb141f1f1dd
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_fire_storm_cubes_4ee536fedde24624
@@ -305240,15 +305194,6 @@ tools:
                   value: _received_event.parent_action_id == null or _received_event.parent_action_id
                     not in lasting_state.pending_srd_actions or lasting_state.pending_srd_actions[_received_event.parent_action_id].status
                     == 'completed'
-              - condition: _received_ready != true
-                on_true:
-                - set:
-                    field: _received_parent
-                    value: lasting_state.pending_srd_actions[_received_event.parent_action_id]
-                - set:
-                    field: _received_ready
-                    value: _received_parent.kind == 'freezing_sphere' and _received_parent.owner_kind
-                      == 'freezing_sphere' and _received_parent.status == 'resolved'
               - set:
                   field: _received_queue_blocked
                   value: true
@@ -306086,6 +306031,15 @@ tools:
         modifier: _attack_modifier - _exhaustion_penalty
         advantage: _effective_advantage == true and _effective_disadvantage == false
         disadvantage: _effective_disadvantage == true and _effective_advantage == false
+    - call: apply_srd_luck
+      params:
+        actor_state: '{_actor_state_id}'
+        roll: '{_roll_result}'
+        advantage: '{_effective_advantage}'
+        disadvantage: '{_effective_disadvantage}'
+      export_context:
+        _roll_result: _lucky_roll
+        _luck_note: _luck_note
     - call: end_srd_invisibility_for_actor
       params:
         actor_state: '{_actor_state_id}'
@@ -306141,6 +306095,29 @@ tools:
         hand_existing_cover_bonus: '{_hand_existing_cover}'
       export_context:
         _effective_target_armor_class: _effective_armor_class
+    - condition: actor_state.heroic_inspiration == true
+      on_true:
+      - set:
+          field: _heroic_modifier
+          value: _attack_adjusted_total - _attack_roll.total
+      - set:
+          field: _heroic_naturals
+          value: true
+      - call: offer_srd_heroic_inspiration
+        params:
+          actor_state: '{_actor_state_id}'
+          roll: '{_attack_roll}'
+          advantage: '{_effective_advantage}'
+          disadvantage: '{_effective_disadvantage}'
+          total_modifier: '{_heroic_modifier}'
+          target_number: '{_effective_target_armor_class}'
+          naturals_decide: '{_heroic_naturals}'
+        export_context:
+          _attack_roll: _heroic_roll
+          _heroic_note: _heroic_note
+      - set:
+          field: _attack_adjusted_total
+          value: _attack_roll.total + _heroic_modifier
     - set:
         field: _attack_outcome
         value: miss
@@ -309470,22 +309447,6 @@ tools:
         error: Only the exact unused paid Wall of Ice formation receipt may push this body.
     - call: initialize_srd_lite_constants_1d0b777a9035
       export_context: '*'
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _ice_fixed_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _ice_fixed_teleport != true
@@ -309621,40 +309582,6 @@ tools:
         plane: '{plane}'
         teleport: '{_ice_fixed_teleport}'
       condition: lasting_state.has_solid_spell_walls == true
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - condition: thunderwave_receipt_id > 0
-        on_true:
-        - require:
-            condition: _ice_fixed_teleport == false
-            error: Thunderwave is a source-forced push, not teleportation.
-        - call: qualify_srd_thunderwave_motion
-          params:
-            subject: '{subject}'
-            destination: '{destination}'
-            plane: '{plane}'
-            thunderwave_receipt_id: '{thunderwave_receipt_id}'
-          export_context:
-            _thunderwave_forced: _thunderwave_forced
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: sweep
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            moving_entity_id: '{_travel_mover.id}'
-            destination: '{destination}'
-            include_entities: true
-            metadata_filter:
-              key: plane
-              value: '{plane}'
-              missing_matches: false
-        store_as: _tw_push_sweep
-      - require:
-          condition: _tw_push_sweep.supported == true and _tw_push_sweep.clear == true
-          error: The fixed push needs a clear route; collision remains GM work.
-      - set:
-          field: lasting_state.thunderwave_pending_motion.consumed
-          value: true
     - require:
         condition: not (_travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral')
         error: This logical actor has no active Astral projection.
@@ -309757,7 +309684,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   push_srd_wall_ice_subject:
     effects:
     - call: qualify_srd_wall_ice_push
@@ -309794,22 +309720,6 @@ tools:
       - set:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _ice_fixed_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: push_srd_wall_ice_subject_node
       params:
         subject: '{subject}'
@@ -309817,7 +309727,6 @@ tools:
         plane: '{plane}'
         lasting_state: '{_lasting_state_id}'
         time_stop_state: '{_time_stop_state_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -309912,7 +309821,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   qualify_srd_mansion_return:
     effects:
     - set:
@@ -310043,9 +309951,6 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: _move_teleport == null
           value: _move_teleport
-        - key: '''_srd_factored_choice_thunderwave_receipt_id'''
-          missing: thunderwave_receipt_id == null
-          value: thunderwave_receipt_id
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -310117,7 +310022,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   return_srd_mansion_subject:
     effects:
     - call: qualify_srd_mansion_return
@@ -310148,22 +310052,6 @@ tools:
       - set:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _move_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: return_srd_mansion_subject_node
       params:
         subject: '{subject}'
@@ -310171,7 +310059,6 @@ tools:
         plane: '{plane}'
         lasting_state: '{_lasting_state_id}'
         time_stop_state: '{_time_stop_state_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -310265,226 +310152,180 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
-  qualify_srd_reincarnate_native_body:
+  match_srd_species_traits:
     effects:
-    - require:
-        condition: target_state.creature_kind == 'character' and target_state.form_statistics_replaced
-          != true and target_state.form_cloud != true and target_state.current_body_source_id == null
-        error: Reincarnated traits in a replacement, transferred or occupied body remain unsupported.
-    - require:
-        condition: target_state.reincarnate_native_traits != null and target_state.reincarnate_native_traits.owner
-          == _target_state_id and target_state.reincarnate_native_traits.species == target_state.species
-          and target_state.reincarnate_native_traits.source_sha256 == '5ed6ad6c015cdbe7cb5c9f685c877d587455e5e40fa54664bb4b8b4f24637970'
-        error: Retain the actual installed source and new-body species identity.
     - set:
-        field: _reincarnate_traits
-        value: definitions.srd_reincarnate_native_traits[target_state.species]
+        field: _species_traits
+        value: definitions.srd_no_species_traits
+    - set:
+        field: _species_traits
+        value: definitions.srd_reincarnate_native_traits[definitions.srd_species_ids[target_character.data.species]]
+      condition: target_state.form_statistics_replaced != true and target_state.form_cloud != true and target_state.current_body_source_id
+        == null and target_character.data.species in definitions.srd_species_ids
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
-  grant_srd_resourceful_inspiration:
+    - param_target_character_8b5d409550480c24
+  read_srd_species_traits:
     effects:
-    - call: qualify_srd_reincarnate_native_body
+    - set:
+        field: _species_traits
+        value: definitions.srd_no_species_traits
+    - call: match_srd_species_traits
       params:
         target_state: '{_target_state_id}'
-    - require:
-        condition: target_state.species == 'human'
-        error: Resourceful belongs to the actual Human body.
-    - call: install_srd_resourceful_inspiration
-      params:
-        recipient_state: '{_target_state_id}'
-        recipient_character: '{_target_state_id}'
-        source_state: '{_target_state_id}'
-      condition: target_state.heroic_inspiration != true
+        target_character: '{_target_state_id}'
+      export_context:
+        _species_traits: _species_traits
+      condition: target_state.creature_kind == 'character'
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
-  install_srd_resourceful_inspiration:
+  reroll_srd_lowest_d20:
     effects:
-    - require:
-        condition: recipient_character.kind == 'player_character' and recipient_character.validation_status
-          == 'validated' and recipient_character.package_id == 'sylvia.srd-lite.bg3' and _recipient_character_id
-          == _recipient_state_id and recipient_state.heroic_inspiration != true
-        error: Give the instance only to an actual player character who lacks it.
     - set:
-        field: recipient_state.heroic_inspiration
-        value: true
+        field: _reroll_before
+        value: roll.results
     - set:
-        field: recipient_state.heroic_inspiration_grant
+        field: _reroll_low
+        value: min(_reroll_before)
+    - dice:
+        expression: d20
+      store_as: _reroll_die
+    - set:
+        field: _reroll_done
+        value: false
+    - set:
+        field: _reroll_faces
+        value: []
+    - for_each:
+        collection: _reroll_before
+        as: _reroll_face
+        do:
+        - condition: _reroll_done != true and _reroll_face == _reroll_low
+          on_true:
+          - list_push:
+              list: _reroll_faces
+              value: _reroll_die.total
+          - set:
+              field: _reroll_done
+              value: true
+          on_false:
+          - list_push:
+              list: _reroll_faces
+              value: _reroll_face
+    - set:
+        field: _reroll_total
+        value: max(_reroll_faces)
+    - set:
+        field: _reroll_total
+        value: min(_reroll_faces)
+      condition: disadvantage == true and advantage != true
+    - set:
+        field: _rerolled_d20
         value:
-          owner: _recipient_state_id
-          source_actor: _source_state_id
-          kind: '''human_resourceful'''
-          source_sha256: '''5ed6ad6c015cdbe7cb5c9f685c877d587455e5e40fa54664bb4b8b4f24637970'''
+          count: roll.count
+          sides: roll.sides
+          results: _reroll_faces
+          modifier: roll.modifier
+          total: _reroll_total
     metadata:
       category: internal
       visible_to_player: false
     parameters:
-    - param_recipient_state_6c08cbbca93a4854
-    - param_source_state_cbad7fcd1a5c7410
-    - name: recipient_character
-      resolve: participant
-  resolve_srd_reincarnate_d20_reroll:
+    - name: advantage
+      type: boolean
+    - name: disadvantage
+      type: boolean
+  apply_srd_luck:
     effects:
     - set:
-        field: _native_input_roll
-        value:
-          count: roll_count
-          sides: roll_sides
-          results: roll_results
-          modifier: roll_modifier
-          total: roll_total
+        field: _lucky_roll
+        value: roll
     - set:
-        field: _native_d20_original
-        value: _native_input_roll
-    - set:
-        field: _native_d20_reroll
+        field: _luck_note
         value: null
-    - set:
-        field: _native_reroll_options
-        value: []
-    - list_push:
-        list: _native_reroll_options
-        value:
-          id: '''keep'''
-          label: '''Keep these rolls'''
-    - set:
-        field: _native_luck
-        value: false
-    - condition: actor_state.reincarnate_native_traits != null and actor_state.species == 'halfling'
+    - condition: 1 in roll.results
       on_true:
-      - call: qualify_srd_reincarnate_native_body
+      - call: read_srd_species_traits
         params:
           target_state: '{_actor_state_id}'
-      - set:
-          field: _native_luck
-          value: true
-    - require:
-        condition: _native_input_roll.sides == 20 and len(_native_input_roll.results) >= 1 and len(_native_input_roll.results)
-          <= 2
-        error: Use only the actual owning D20 Test's one or two native dice.
-    - set:
-        field: _native_inspiration
-        value: actor_state.heroic_inspiration == true
-    - require:
-        condition: actor_state.heroic_inspiration_grant.owner == _actor_state_id and actor_state.heroic_inspiration_grant.kind
-          == 'human_resourceful' and actor_state.heroic_inspiration_grant.source_sha256 == '5ed6ad6c015cdbe7cb5c9f685c877d587455e5e40fa54664bb4b8b4f24637970'
-        error: Retain this actual Resourceful Heroic Inspiration grant.
-      condition: _native_inspiration == true
-    - condition: len(_native_input_roll.results) > 0
-      on_true:
-      - list_push:
-          list: _native_reroll_options
-          value:
-            id: '''luck_first'''
-            label: '''Luck: reroll the first d20'''
-        condition: _native_luck == true and _native_input_roll.results[0] == 1
-      - list_push:
-          list: _native_reroll_options
-          value:
-            id: '''heroic_first'''
-            label: '''Heroic Inspiration: reroll the first d20'''
-        condition: _native_inspiration == true
-    - condition: len(_native_input_roll.results) > 1
-      on_true:
-      - list_push:
-          list: _native_reroll_options
-          value:
-            id: '''luck_second'''
-            label: '''Luck: reroll the second d20'''
-        condition: _native_luck == true and _native_input_roll.results[1] == 1
-      - list_push:
-          list: _native_reroll_options
-          value:
-            id: '''heroic_second'''
-            label: '''Heroic Inspiration: reroll the second d20'''
-        condition: _native_inspiration == true
-    - set:
-        field: _d20_test
-        value: _native_input_roll
-    - condition: len(_native_reroll_options) > 1
-      on_true:
-      - request_choice:
-          choice_id: srd-native-d20-reroll
-          prompt: You rolled {_native_d20_original.results}. Keep them or reroll one die?
-          options: _native_reroll_options
-        store_as: _native_reroll_choice
-      - condition: _native_reroll_choice != 'keep'
+        export_context:
+          _species_traits: _species_traits
+      - condition: _species_traits.luck == true
         on_true:
+        - call: reroll_srd_lowest_d20
+          params:
+            roll: '{roll}'
+            advantage: '{advantage}'
+            disadvantage: '{disadvantage}'
+          export_context:
+            _lucky_roll: _rerolled_d20
         - set:
-            field: _native_reroll_index
-            value: 0
-        - set:
-            field: _native_reroll_index
-            value: 1
-          condition: _native_reroll_choice == 'luck_second' or _native_reroll_choice == 'heroic_second'
-        - dice:
-            expression: d20
-          store_as: _native_d20_reroll
-        - set:
-            field: _native_reroll_results
-            value: []
-        - set:
-            field: _native_reroll_position
-            value: 0
-        - for_each:
-            collection: roll_results
-            as: _native_face
-            do:
-            - condition: _native_reroll_position == _native_reroll_index
-              on_true:
-              - list_push:
-                  list: _native_reroll_results
-                  value: _native_d20_reroll.total
-              on_false:
-              - list_push:
-                  list: _native_reroll_results
-                  value: _native_face
-            - set:
-                field: _native_reroll_position
-                value: _native_reroll_position + 1
-        - set:
-            field: _native_reroll_total
-            value: max(_native_reroll_results)
-        - set:
-            field: _native_reroll_total
-            value: min(_native_reroll_results)
-          condition: use_lower == true
-        - set:
-            field: _d20_test
-            value:
-              count: _native_input_roll.count
-              sides: _native_input_roll.sides
-              results: _native_reroll_results
-              modifier: _native_input_roll.modifier
-              total: _native_reroll_total
-        - set:
-            field: actor_state.heroic_inspiration
-            value: false
-          condition: _native_reroll_choice == 'heroic_first' or _native_reroll_choice == 'heroic_second'
+            field: _luck_note
+            value: '''A 1, rolled again'''
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
-    - name: roll_results
-      type: array
-      items:
-        type: integer
-    - name: roll_count
+    - name: advantage
+      type: boolean
+    - name: disadvantage
+      type: boolean
+  offer_srd_heroic_inspiration:
+    effects:
+    - set:
+        field: _heroic_roll
+        value: roll
+    - set:
+        field: _heroic_note
+        value: null
+    - condition: actor_state.heroic_inspiration == true and ((naturals_decide == true and roll.total == 1) or ((naturals_decide
+        != true or roll.total != 20) and roll.total + total_modifier < target_number))
+      on_true:
+      - request_choice:
+          choice_id: srd-heroic-inspiration
+          prompt: The d20 shows {roll.total} and the roll fails. Spend Heroic Inspiration to roll it again?
+          options:
+          - id: use
+            label: Roll it again
+          - id: keep
+            label: Keep the roll
+        store_as: _heroic_choice
+      - condition: _heroic_choice == 'use'
+        on_true:
+        - set:
+            field: actor_state.heroic_inspiration
+            value: false
+        - call: reroll_srd_lowest_d20
+          params:
+            roll: '{roll}'
+            advantage: '{advantage}'
+            disadvantage: '{disadvantage}'
+          export_context:
+            _heroic_roll: _rerolled_d20
+        - set:
+            field: _heroic_note
+            value: '''Spent to roll the d20 again'''
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: advantage
+      type: boolean
+    - name: disadvantage
+      type: boolean
+    - name: total_modifier
       type: integer
-    - name: roll_sides
+    - name: target_number
       type: integer
-    - name: roll_modifier
-      type: integer
-    - name: roll_total
-      type: integer
-    - name: use_lower
+    - name: naturals_decide
       type: boolean
   qualify_srd_rope_trick_return:
     effects:
@@ -310920,9 +310761,6 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: _move_teleport == null
           value: _move_teleport
-        - key: '''_srd_factored_choice_thunderwave_receipt_id'''
-          missing: thunderwave_receipt_id == null
-          value: thunderwave_receipt_id
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -310994,7 +310832,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   advance_srd_courier_clock_boundary:
     effects:
     - require:
@@ -312573,22 +312410,6 @@ tools:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
     - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _whirl_receiver_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
-    - set:
         field: _tsunami_travel_entries
         value: []
     - call: capture_srd_tsunami_travel
@@ -312605,7 +312426,6 @@ tools:
         plane: '{plane}'
         lasting_state: '{_lasting_state_id}'
         time_stop_state: '{_time_stop_state_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -312696,7 +312516,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   move_srd_whirlpool_subject_node:
     effects:
     - call: qualify_srd_whirlpool_motion
@@ -312711,22 +312530,6 @@ tools:
         error: Use the actual gravity receipt.
     - call: initialize_srd_lite_constants_7399410f8c48
       export_context: '*'
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _whirl_receiver_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _whirl_receiver_teleport != true
@@ -312862,40 +312665,6 @@ tools:
         plane: '{plane}'
         teleport: '{_whirl_receiver_teleport}'
       condition: lasting_state.has_solid_spell_walls == true
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - condition: thunderwave_receipt_id > 0
-        on_true:
-        - require:
-            condition: _whirl_receiver_teleport == false
-            error: Thunderwave is a source-forced push, not teleportation.
-        - call: qualify_srd_thunderwave_motion
-          params:
-            subject: '{subject}'
-            destination: '{destination}'
-            plane: '{plane}'
-            thunderwave_receipt_id: '{thunderwave_receipt_id}'
-          export_context:
-            _thunderwave_forced: _thunderwave_forced
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: sweep
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            moving_entity_id: '{_travel_mover.id}'
-            destination: '{destination}'
-            include_entities: true
-            metadata_filter:
-              key: plane
-              value: '{plane}'
-              missing_matches: false
-        store_as: _tw_push_sweep
-      - require:
-          condition: _tw_push_sweep.supported == true and _tw_push_sweep.clear == true
-          error: The fixed push needs a clear route; collision remains GM work.
-      - set:
-          field: lasting_state.thunderwave_pending_motion.consumed
-          value: true
     - require:
         condition: not (_travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral')
         error: This logical actor has no active Astral projection.
@@ -312986,7 +312755,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   check_srd_tsunami_travel_source:
     effects:
     - call: initialize_srd_lite_constants_5766c11a9ecf
@@ -313502,22 +313270,6 @@ tools:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
     - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _gravity_receiver_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
-    - set:
         field: _tsunami_travel_entries
         value: []
     - call: capture_srd_tsunami_travel
@@ -313534,7 +313286,6 @@ tools:
         plane: '{plane}'
         lasting_state: '{_lasting_state_id}'
         time_stop_state: '{_time_stop_state_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -313625,7 +313376,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   move_srd_control_water_vehicle_node:
     effects:
     - call: qualify_srd_control_water_wave_motion
@@ -313640,22 +313390,6 @@ tools:
         error: Use the actual gravity receipt.
     - call: initialize_srd_lite_constants_39a14810a11d
       export_context: '*'
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _gravity_receiver_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _gravity_receiver_teleport != true
@@ -313791,40 +313525,6 @@ tools:
         plane: '{plane}'
         teleport: '{_gravity_receiver_teleport}'
       condition: lasting_state.has_solid_spell_walls == true
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - condition: thunderwave_receipt_id > 0
-        on_true:
-        - require:
-            condition: _gravity_receiver_teleport == false
-            error: Thunderwave is a source-forced push, not teleportation.
-        - call: qualify_srd_thunderwave_motion
-          params:
-            subject: '{subject}'
-            destination: '{destination}'
-            plane: '{plane}'
-            thunderwave_receipt_id: '{thunderwave_receipt_id}'
-          export_context:
-            _thunderwave_forced: _thunderwave_forced
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: sweep
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            moving_entity_id: '{_travel_mover.id}'
-            destination: '{destination}'
-            include_entities: true
-            metadata_filter:
-              key: plane
-              value: '{plane}'
-              missing_matches: false
-        store_as: _tw_push_sweep
-      - require:
-          condition: _tw_push_sweep.supported == true and _tw_push_sweep.clear == true
-          error: The fixed push needs a clear route; collision remains GM work.
-      - set:
-          field: lasting_state.thunderwave_pending_motion.consumed
-          value: true
     - require:
         condition: not (_travel_mover.metadata.astral_projection_role == 'form' and plane != 'astral')
         error: This logical actor has no active Astral projection.
@@ -313915,7 +313615,6 @@ tools:
     - param_plane_1f147b6f378b0935
     - param_lasting_state_f791c68f01bb49c8
     - param_time_stop_state_ffde41c75687f2dd
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   finish_srd_retained_cast_tail:
     effects:
     - for_each:
@@ -319119,9 +318818,6 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: teleport == null
           value: teleport
-        - key: '''_srd_factored_choice_thunderwave_receipt_id'''
-          missing: thunderwave_receipt_id == null
-          value: thunderwave_receipt_id
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -319140,7 +318836,6 @@ tools:
     - param_telekinesis_source_id_7b37e338fc5d156d
     - param_time_stop_state_ffde41c75687f2dd
     - param_sphere_source_id_0676f5654690f9e0
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   mount_srd_otherworldly_steed:
     description: Mount the actual willing Otherworldly Steed, spending half the rider's current Speed.
       Outside combat, supply the actual current mount_placement, mount_current_plane, mount_same_plane=true,
@@ -319178,9 +318873,6 @@ tools:
           condition: _rider_state_id == steed_state.created_caster_state_id or rider_state.attitudes[steed_state.created_caster_state_id]
             == 'friendly'
           error: This loyal steed accepts its actual caster or an actual friendly ally.
-      - require:
-          condition: combat.pending_action == null
-          error: Complete the actual pending action first.
       - require:
           condition: len(mount_placement) > 0 and len(mount_placement) <= 240 and len(mount_current_plane)
             > 0 and len(mount_current_plane) <= 100
@@ -319552,9 +319244,6 @@ tools:
           condition: rider_state.otherworldly_steed_mount == _steed_state_id and steed_state.created_steed_rider_id
             == _rider_state_id
           error: Only the actual reciprocal saved rider can dismount this steed.
-      - require:
-          condition: combat.pending_action == null
-          error: Complete the actual pending action first.
       - require:
           condition: len(mount_placement) > 0 and len(mount_placement) <= 240 and len(mount_current_plane)
             > 0 and len(mount_current_plane) <= 100
@@ -324463,16 +324152,14 @@ tools:
           field: _source_condition_immune
           value: true
         condition: _hallow_condition_immune == true
-    - condition: target_state.reincarnate_native_traits != null
-      on_true:
-      - call: qualify_srd_reincarnate_native_body
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _reincarnate_traits: _reincarnate_traits
-      - set:
-          field: _source_condition_save_advantage
-          value: _source_condition_save_advantage == true or condition in _reincarnate_traits.condition_saves
+    - call: read_srd_species_traits
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _species_traits: _species_traits
+    - set:
+        field: _source_condition_save_advantage
+        value: _source_condition_save_advantage == true or condition in _species_traits.condition_saves
     metadata:
       category: internal
       visible_to_player: false
@@ -325467,17 +325154,17 @@ tools:
       - set:
           field: _effective_advantage
           value: true
-    - condition: actor_state.reincarnate_native_traits != null and kind == 'saving_throw'
+    - condition: actor_state != null and kind == 'saving_throw'
       on_true:
-      - call: qualify_srd_reincarnate_native_body
+      - call: read_srd_species_traits
         params:
           target_state: '{_actor_state_id}'
         export_context:
-          _reincarnate_traits: _reincarnate_traits
+          _species_traits: _species_traits
       - set:
           field: _effective_advantage
-          value: _effective_advantage == true or ability in _reincarnate_traits.save_abilities or save_avoids_condition
-            in _reincarnate_traits.condition_saves
+          value: _effective_advantage == true or ability in _species_traits.save_abilities or save_avoids_condition
+            in _species_traits.condition_saves
     - condition: actor_state != null and lasting_state.has_conjured_fey_fear == true and 'frightened'
         in actor_state.conditions and (kind == 'ability_check' or kind == 'attack_roll')
       on_true:
@@ -325602,36 +325289,16 @@ tools:
           advantage: _effective_advantage == true and _effective_disadvantage == false
           disadvantage: _effective_disadvantage == true and _effective_advantage == false
         store_as: _d20_test
-      - condition: actor_state.heroic_inspiration == true or (actor_state.reincarnate_native_traits !=
-          null and actor_state.species == 'halfling')
-        on_true:
-        - set:
-            field: _native_roll_faces
-            value: []
-        - list_push:
-            list: _native_roll_faces
-            value: _d20_test.results[0]
-        - condition: len(_d20_test.results) == 2
-          on_true:
-          - list_push:
-              list: _native_roll_faces
-              value: _d20_test.results[1]
-        - set:
-            field: _divination_argument_1
-            value: _effective_disadvantage == true and _effective_advantage == false
-        - call: resolve_srd_reincarnate_d20_reroll
-          params:
-            actor_state: '{_actor_state_id}'
-            roll_count: '{_d20_test.count}'
-            roll_sides: '{_d20_test.sides}'
-            roll_modifier: '{_d20_test.modifier}'
-            roll_total: '{_d20_test.total}'
-            roll_results: '{_native_roll_faces}'
-            use_lower: '{_divination_argument_1}'
-          export_context:
-            _d20_test: _d20_test
-            _native_d20_original: _native_d20_original
-            _native_d20_reroll: _native_d20_reroll
+      - call: apply_srd_luck
+        params:
+          actor_state: '{_actor_state_id}'
+          roll: '{_d20_test}'
+          advantage: '{_effective_advantage}'
+          disadvantage: '{_effective_disadvantage}'
+        export_context:
+          _d20_test: _lucky_roll
+          _luck_note: _luck_note
+        condition: actor_state != null
       - condition: actor_state != null and actor_state.spell_glibness == true and kind == 'ability_check'
           and ability == 'charisma' and use_glibness == true and _d20_test.total < 15
         on_true:
@@ -345018,6 +344685,23 @@ tools:
       - call: start_srd_finger_death_rises
         params:
           caster_state: '{_actor_id}'
+        export_context:
+          _finger_risen_names: _finger_risen_names
+      - set:
+          field: _turn_effect_rows
+          value: []
+        condition: _turn_effect_rows == null
+      - condition: _finger_risen_names != null
+        on_true:
+        - for_each:
+            collection: _finger_risen_names
+            as: _finger_risen_name
+            do:
+            - list_push:
+                list: _turn_effect_rows
+                value:
+                  label: _finger_risen_name
+                  value: '''Rises as a Zombie'''
     - condition: state.has_prismatic_walls == true
       on_true:
       - condition: state.has_prismatic_walls == true
@@ -346281,22 +345965,6 @@ tools:
           field: _wall_relocation_plane
           value: _wall_relocation_origin_body.metadata.plane
     - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{subject}'
-          destination: '{destination}'
-          plane: '{plane}'
-          thunderwave_receipt_id: '{thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
-    - set:
         field: _tsunami_travel_entries
         value: []
     - call: capture_srd_tsunami_travel
@@ -346317,7 +345985,6 @@ tools:
         telekinesis_source_id: '{telekinesis_source_id}'
         time_stop_state: '{_time_stop_state_id}'
         sphere_source_id: '{sphere_source_id}'
-        thunderwave_receipt_id: '{thunderwave_receipt_id}'
       export_context:
         _barrier_raw_scene_subject: _barrier_raw_scene_subject
         _info_position: _info_position
@@ -346412,7 +346079,6 @@ tools:
     - param_telekinesis_source_id_7b37e338fc5d156d
     - param_time_stop_state_ffde41c75687f2dd
     - param_sphere_source_id_0676f5654690f9e0
-    - param_thunderwave_receipt_id_7e168260cd1adb99
   detach_srd_teleported_otherworldly_actor:
     effects:
     - condition: moving_state.created_spell_id == 'find_steed' and moving_state.created_active == true
@@ -347801,7 +347467,7 @@ tools:
       ID and dimensions; reconciliation preserves its spell consequences.'
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Admit exploration object facts outside combat and pending actions.
     - require:
         condition: object_id != '' and fiction != ''
@@ -348733,9 +348399,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: read_srd_lite_exploration_object
       params:
         object_id: '{object_id}'
@@ -348887,9 +348550,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: read_srd_lite_exploration_object
       params:
         object_id: '{object_id}'
@@ -349018,9 +348678,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: read_srd_lite_exploration_object
       params:
         object_id: '{object_id}'
@@ -351268,7 +350925,7 @@ tools:
   qualify_srd_lite_exploration_mage_hand_cast:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Finish the current pending action.
     - require:
         condition: caster_state.is_alive == true and not ('incapacitated' in caster_state.conditions or
@@ -351435,7 +351092,7 @@ tools:
   reconcile_srd_lite_exploration_mage_hand:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Reconcile hand placements before initiative.
     - set:
         field: _hand_pending_sources
@@ -351954,9 +351611,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: read_srd_lite_exploration_object
       params:
         object_id: '{object_id}'
@@ -352074,9 +351728,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: read_srd_lite_exploration_object
       params:
         object_id: '{object_id}'
@@ -353084,9 +352735,6 @@ tools:
     - require:
         condition: combat.encounter_active != true
         error: Admit object facts outside combat.
-    - require:
-        condition: combat.pending_action == null
-        error: Finish the pending action first.
     - call: read_srd_lite_exploration_object
       params:
         object_id: '{object_id}'
@@ -353780,7 +353428,7 @@ tools:
   reconcile_srd_lite_exploration_steed_step:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.pending_action == null
+        condition: combat.encounter_active != true
         error: Admit exploration Steed placements before initiative.
     - condition: lasting_state.exploration_steed_placement_ids != null
       on_true:
@@ -354021,8 +353669,7 @@ tools:
   prepare_srd_lite_retired_steed_proxies:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.turn_active != true and combat.pending_action
-          == null
+        condition: combat.encounter_active != true and combat.turn_active != true
         error: Retire cached Steed geometry before initiative and outside pending actions.
     - condition: lasting_state.spatial_scene != null and lasting_state.created_actor_records != null
       on_true:
@@ -355176,8 +354823,7 @@ tools:
   admit_srd_lite_combat_scene:
     effects:
     - require:
-        condition: combat.encounter_active != true and combat.turn_active != true and combat.pending_action
-          == null
+        condition: combat.encounter_active != true and combat.turn_active != true
         error: Finish the active encounter and pending action before admitting a combat scene.
     - call: prepare_srd_lite_retired_steed_proxies
       params:
@@ -359611,22 +359257,6 @@ tools:
           - set:
               field: '{_srd_factored_row.key}'
               value: _srd_factored_row.value
-    - set:
-        field: _thunderwave_forced
-        value: false
-    - condition: _srd_factored_choice_thunderwave_receipt_id > 0
-      on_true:
-      - require:
-          condition: _srd_factored_choice_teleport == false
-          error: Thunderwave is a source-forced push, not teleportation.
-      - call: qualify_srd_thunderwave_motion
-        params:
-          subject: '{_srd_factored_choice_subject}'
-          destination: '{_srd_factored_choice_destination}'
-          plane: '{_srd_factored_choice_plane}'
-          thunderwave_receipt_id: '{_srd_factored_choice_thunderwave_receipt_id}'
-        export_context:
-          _thunderwave_forced: _thunderwave_forced
     - call: initialize_srd_lite_constants_e9ab06c6a059
       export_context: '*'
     - condition: lasting_state.has_spell_magic_zones == true and _srd_factored_choice_teleport != true
@@ -359762,40 +359392,6 @@ tools:
         plane: '{_srd_factored_choice_plane}'
         teleport: '{_srd_factored_choice_teleport}'
       condition: lasting_state.has_solid_spell_walls == true
-    - condition: _srd_factored_choice_thunderwave_receipt_id > 0
-      on_true:
-      - condition: _srd_factored_choice_thunderwave_receipt_id > 0
-        on_true:
-        - require:
-            condition: _srd_factored_choice_teleport == false
-            error: Thunderwave is a source-forced push, not teleportation.
-        - call: qualify_srd_thunderwave_motion
-          params:
-            subject: '{_srd_factored_choice_subject}'
-            destination: '{_srd_factored_choice_destination}'
-            plane: '{_srd_factored_choice_plane}'
-            thunderwave_receipt_id: '{_srd_factored_choice_thunderwave_receipt_id}'
-          export_context:
-            _thunderwave_forced: _thunderwave_forced
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: sweep
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            moving_entity_id: '{_travel_mover.id}'
-            destination: '{_srd_factored_choice_destination}'
-            include_entities: true
-            metadata_filter:
-              key: _srd_factored_choice_plane
-              value: '{_srd_factored_choice_plane}'
-              missing_matches: false
-        store_as: _tw_push_sweep
-      - require:
-          condition: _tw_push_sweep.supported == true and _tw_push_sweep.clear == true
-          error: The fixed push needs a clear route; collision remains GM work.
-      - set:
-          field: lasting_state.thunderwave_pending_motion.consumed
-          value: true
     - require:
         condition: not (_travel_mover.metadata.astral_projection_role == 'form' and _srd_factored_choice_plane
           != 'astral')
@@ -359811,8 +359407,8 @@ tools:
       model_hidden: true
       items:
         type: object
-      min_items: 8
-      max_items: 8
+      min_items: 7
+      max_items: 7
   qualify_srd_lite_shared_movement_body:
     effects:
     - for_each:
@@ -363290,6 +362886,104 @@ tools:
       required: false
     - name: reach
       type: number
+  qualify_srd_held_weapon_attack:
+    description: Whether an attack's mode and ability fit the weapon in the attacker's hand, in words
+      for the player, before the attack is made. resolve_srd_settled_weapon_attack decides every attack.
+    effects:
+    - set:
+        field: _held_weapon_id
+        value: weapon
+    - condition: (weapon == null or weapon == '') and actor_state.weapon_sets != null
+      on_true:
+      - require:
+          condition: actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set]
+            != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand != null
+            and actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand in definitions.weapons
+          error: There is no weapon in your main hand.
+      - set:
+          field: _held_weapon_id
+          value: actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand
+    - condition: attack_sequence == 'primary' and weapon_hand != 'off' and _held_weapon_id != null and
+        _held_weapon_id in definitions.weapons
+      on_true:
+      - set:
+          field: _held_info
+          value: definitions.weapons[_held_weapon_id]
+      - require:
+          condition: attack_mode != 'melee' or _held_info.kind == 'melee'
+          error: The weapon in your hand isn't a melee weapon.
+      - require:
+          condition: attack_mode != 'ranged' or _held_info.kind == 'ranged'
+          error: The weapon in your hand isn't a ranged weapon.
+      - require:
+          condition: attack_mode != 'thrown' or 'thrown' in _held_info.properties
+          error: The weapon in your hand can't be thrown.
+      - require:
+          condition: '''ammunition'' not in _held_info.properties or (actor_state.ammunition != null and
+            actor_state.ammunition[_held_info.ammunition_type] >= 1)'
+          error: No ammunition left for the weapon in your hand.
+      - require:
+          condition: _held_weapon_id != 'dart' or (actor_state.resources != null and actor_state.resources.darts
+            != null and actor_state.resources.darts >= 1)
+          error: No darts left.
+      - require:
+          condition: attack_ability != 'strength' or _held_info.kind == 'melee' or 'finesse' in _held_info.properties
+          error: The weapon in your hand attacks with Dexterity.
+      - condition: attack_ability == 'dexterity' and _held_info.kind == 'melee' and 'finesse' not in _held_info.properties
+        on_true:
+        - set:
+            field: _held_other_weapons
+            value: []
+        - condition: actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and
+            actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand
+            in definitions.weapons
+          on_true:
+          - list_push:
+              list: _held_other_weapons
+              value: actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand
+        - call: derive_srd_martial_arts
+          params:
+            actor: '{_actor_id}'
+            actor_state: '{_actor_state_id}'
+            other_wielded_weapons: '{_held_other_weapons}'
+          export_context:
+            _martial_arts_available: _martial_arts_available
+        - require:
+            condition: _martial_arts_available == true and (_held_info.category == 'simple' or 'light' in
+              _held_info.properties)
+            error: The weapon in your hand attacks with Strength.
+    parameters:
+    - param_actor_626cffaede114fb6
+    - param_actor_state_d3c054b169a46c77
+    - name: weapon
+      required: false
+    - name: attack_mode
+      type: enum
+      enum_values:
+      - melee
+      - ranged
+      - thrown
+    - name: attack_ability
+      type: enum
+      enum_values:
+      - strength
+      - dexterity
+    - name: attack_sequence
+      type: enum
+      enum_values:
+      - primary
+      - light_bonus
+      - light_nick
+      default: primary
+    - name: weapon_hand
+      type: enum
+      required: false
+      enum_values:
+      - main
+      - 'off'
+    metadata:
+      category: internal
+      visible_to_player: false
   derive_srd_equipped_weapon:
     description: Derive the selected actual weapon and both-hand use from saved equipment, never model
       grip flags.
@@ -366135,6 +365829,7 @@ tools:
         advantage: '{advantage}'
         disadvantage: '{disadvantage}'
       export_context:
+        _luck_note: _luck_note
         _stabilization_check: _stabilization_check
         _stabilization_total: _stabilization_total
         _stabilization_outcome: _stabilization_outcome
@@ -366177,6 +365872,10 @@ tools:
         - label: D20 results
           value:
             path: context._stabilization_check.results
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
         - label: Medicine modifier
           value:
             path: parameters.medicine_modifier
@@ -369388,10 +369087,6 @@ parameter_declarations:
     name: form_id
     required: false
     default: ''
-  param_freezing_water_fa32cd0f906d8288:
-    name: freezing_water
-    required: false
-    default: ''
   param_gate_destination_subject_ab35fe9711fff9f4:
     name: gate_destination_subject
     required: false
@@ -371664,13 +371359,6 @@ parameter_declarations:
     default: 0
     minimum: 0
     maximum: 2
-  param_thunderwave_receipt_id_7e168260cd1adb99:
-    name: thunderwave_receipt_id
-    type: integer
-    required: false
-    default: 0
-    minimum: 0
-    model_hidden: true
   param_component_2_amount_6e2eddf741e73dc9:
     name: component_2_amount
     type: integer
@@ -374985,14 +374673,6 @@ parameter_declarations:
     max_items: 64
     unique_items: true
     default: []
-  param_freezing_surface_swimmers_b894e021f1840d45:
-    name: freezing_surface_swimmers
-    type: entity_id_list
-    required: false
-    default: []
-    resolve: entity_list
-    max_items: 64
-    unique_items: true
   param_trigger_exempt_creatures_0fbfbf8cf5e62c2a:
     name: trigger_exempt_creatures
     type: entity_id_list
@@ -375380,11 +375060,6 @@ parameter_declarations:
     default: false
   param_free_time_1e3e652ad305c156:
     name: free_time
-    type: boolean
-    required: false
-    default: false
-  param_freezing_sphere_hold_934c927fa1ccb185:
-    name: freezing_sphere_hold
     type: boolean
     required: false
     default: false
@@ -375782,14 +375457,6 @@ parameter_declarations:
     max_items: 3
     items:
       type: number
-  param_freezing_globe_point_a0ec2f43cfcb0843:
-    name: freezing_globe_point
-    type: array
-    required: false
-    items:
-      type: number
-    min_items: 3
-    max_items: 3
   param_witness_state_ids_2d1cb8e3e9d0894a:
     name: witness_state_ids
     type: array
@@ -380125,9 +379792,6 @@ parameter_declarations:
     name: wish_target
     required: false
     resolve: entity
-  param_zombie_state_2de9b19ce1b602a1:
-    name: zombie_state
-    resolve: entity
   param_srd_creature_spell_component_exemptions:
     name: spell_component_exemptions
     type: array
@@ -380683,6 +380347,17 @@ parameter_declarations:
     minimum: 0
     maximum: 1000
     description: Copy actual native Flying Speed from the source; zero if none.
+  param_srd_creature_languages:
+    name: languages
+    type: array
+    required: false
+    items:
+      type: string
+      minLength: 1
+    unique_items: true
+    max_items: 12
+    description: Languages its stat block lists, in lower case, such as common, goblin or draconic; an empty list
+      if it has none. A Humanoid whose languages are left out knows Common.
   param_srd_creature_bonus_actions:
     name: bonus_actions
     type: array

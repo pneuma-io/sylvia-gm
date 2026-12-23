@@ -9,27 +9,34 @@ use std::sync::Arc;
 use sylvia_agent::session_loop::campaign::CampaignSessionLoop;
 use sylvia_app::bundled_packages::BundledPackages;
 use sylvia_base::{CodedError, Json};
+use sylvia_commands::CommandHost;
 use sylvia_provider::error::ProviderError;
 use sylvia_store::{StoreError, StoreHandle};
 
 /// One handle per owner service, cloned for each request.
 #[derive(Clone)]
 pub struct DispatchContext {
-    /// `owner_id` from the launch envelope.
-    pub owner_id: String,
+    /// What the player's commands run on, whose fields are this context's too: the `owner_id`
+    /// from the launch envelope, the store and the bundled package sources.
+    pub host: CommandHost,
     /// The folder holding the database.
     pub storage_root: PathBuf,
-    pub store: StoreHandle,
     pub(crate) reads: sylvia_app::authority::campaign_reads::CampaignReads,
     /// Narration and provider-work leases, shared with the session loop's lifecycle hooks.
     pub leases: crate::leases::Leases,
     pub providers: Arc<dyn ProviderResolver>,
     /// The GM turn's session loop over this owner's reads, with the leases as its hooks.
     pub campaign_loop: Arc<CampaignSessionLoop>,
-    /// The bundled package sources (the shipped Ruleset, Setting, Plan and archives).
-    pub bundled: Arc<BundledPackages>,
     /// Writes a `provider_warning` record to local diagnostics.
     pub record_provider_warning: Arc<dyn Fn(&str) + Send + Sync>,
+}
+
+impl std::ops::Deref for DispatchContext {
+    type Target = CommandHost;
+
+    fn deref(&self) -> &CommandHost {
+        &self.host
+    }
 }
 
 impl DispatchContext {
@@ -47,13 +54,11 @@ impl DispatchContext {
         let campaign_loop = Arc::new(CampaignSessionLoop::new(Arc::new(owner), leases.loop_hooks()));
         Self {
             providers: Arc::new(crate::providers::OwnerProviders::new(&storage_root)),
-            owner_id,
+            host: CommandHost { owner_id, store, bundled },
             storage_root,
-            store,
             reads,
             leases,
             campaign_loop,
-            bundled,
             record_provider_warning: Arc::new(|_: &str| {}),
         }
     }

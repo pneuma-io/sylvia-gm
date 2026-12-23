@@ -427,6 +427,13 @@ fn choice(
         let mut picked = unpicked.clone();
         picked.open.remove(input);
         picked.control.parameters.insert(input.to_owned(), value.clone());
+        // The pick settles its copies too.
+        direct_actions::fill_copied_inputs(&mut picked.control);
+        for (copy, source) in direct_actions::copied_inputs(&picked.control.tool) {
+            if source == input {
+                picked.open.remove(&copy);
+            }
+        }
         listed.push(ChoiceValue { value, label, answer: decide(reads, picked)? });
     }
     Ok(Choice::Values(listed))
