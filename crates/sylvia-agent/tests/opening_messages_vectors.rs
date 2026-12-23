@@ -263,7 +263,11 @@ fn imported_lore_sits_only_in_its_own_section_after_its_framing() {
             assert!(state["GM_PRIVATE_CURRENT"]["current_facts"].to_string().contains("The keeper lies."));
             state["GM_PRIVATE_CURRENT"]["current_facts"] = serde_json::json!([]);
             let (_, before) = theirs["content"].as_str().unwrap().split_once('\n').unwrap();
-            assert_eq!(state, serde_json::from_str::<J>(before).unwrap(), "{name}: the rest of the state");
+            let before: J = serde_json::from_str(before).unwrap();
+            // The selection's counts are of the three records this test added.
+            state["campaign_state"]["memory_selection"] =
+                before["campaign_state"]["memory_selection"].clone();
+            assert_eq!(state, before, "{name}: the rest of the state");
         }
         assert_eq!(sections, 1, "{name}: one message holds the lore");
         assert!(text(&tags).contains("IMPORTED_LORE.entries"), "{name}: the ledger knows the entries");
