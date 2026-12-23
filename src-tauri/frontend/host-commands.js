@@ -76,8 +76,8 @@
     action_sequence: ['sessionId', 'sequenceId?'],
     compose_action_sequence: ['command'],
     execute_action_sequence: ['command'],
-    player_options: ['campaignId', 'queued?'],
-    player_action_availability: ['campaignId', 'expectedRevision', 'requests', 'queued?'],
+    player_options: ['campaignId', 'queued'],
+    player_action_availability: ['campaignId', 'expectedRevision', 'requests', 'queued'],
     execute_panel_action: [
       'campaignId',
       'surfaceId',
@@ -974,7 +974,7 @@
        * @param {PlayerOptionsCommand} command
        */
       player_options: (command) =>
-        invoke('player_options', { campaignId: command.campaign_id, queued: command.queued ?? null }),
+        invoke('player_options', { campaignId: command.campaign_id, queued: command.queued ?? [] }),
       /**
        * @param {PlayerActionAvailabilityCommand} command
        */
@@ -983,7 +983,7 @@
           campaignId: command.campaign_id,
           expectedRevision: command.expected_revision,
           requests: command.requests,
-          queued: command.queued ?? null,
+          queued: command.queued ?? [],
         }),
       /**
        * @param {ExecutePanelActionCommand} command
