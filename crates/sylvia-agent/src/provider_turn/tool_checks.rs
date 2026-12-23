@@ -6,7 +6,7 @@
 //! wording, the fixed list's refusal record ([`record_fixed_tool_refusal`]), and on Sylvia's
 //! tool loader its own refusal ([`super::loader::reject_loader_call`]).
 
-use super::state::{chosen, ProviderTurnState};
+use super::state::{chosen, ProviderTurnState, ShownRefusal};
 use crate::argument_contracts::{
     argument_contract, read_tool_arguments, selected_schema, unwrap_arguments, ContractTool, CONTRACT_KEY,
 };
@@ -28,6 +28,9 @@ use sylvia_domain::authority::WriterRole;
 
 /// The code of a refusal by the Ruleset's own conditions.
 pub(super) const RULESET_REFUSAL: &str = "ruleset_precondition_failed";
+/// The field of a refused Campaign File change's result that says the player had already read the
+/// closing scene; a turn picked up again reads it back.
+pub(super) const REFUSED_AFTER_SHOWN: &str = "closing_scene_already_shown";
 
 fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
@@ -318,19 +321,26 @@ pub fn record_campaign_file_rejection(
     state: &mut ProviderTurnState,
     error: AuthorityRefusal<'_>,
 ) -> CodedResult<()> {
-    state.locals.campaign_file_change_refused_by_rules = error.code == RULESET_REFUSAL;
+    let by_rules = error.code == RULESET_REFUSAL;
+    state.locals.campaign_file_change_refused_by_rules = by_rules;
+    if by_rules && (state.locals.closing_words_shown || state.locals.shown_refusal != ShownRefusal::None) {
+        state.locals.shown_refusal = ShownRefusal::Untold;
+    }
     let mut rejection = object(vec![("status", json!("rejected")), ("code", json!(error.code))]);
     if matches!(error.error_type, "MechanicsRejected" | "RulesetPreconditionRejected") {
         let empty = Default::default();
         let details = error.mechanics.unwrap_or(&empty);
-        if error.code == RULESET_REFUSAL {
+        if by_rules {
             let mut refused = mechanics_rejection_feedback(error.code, error.message, details);
             refused.insert("field_paths".into(), json!(details.field_paths));
-            // A closing scene the player has read can't be told again, so only the update can change.
-            if !state.locals.closing_words_shown {
-                let instruction = instruction("campaign_file_refused_by_rules");
-                refused.insert("instruction".into(), json!(instruction));
+            // A closing scene the player has read can't be told again, only continued.
+            let shown = state.locals.shown_refusal == ShownRefusal::Untold;
+            if shown {
+                refused.insert(REFUSED_AFTER_SHOWN.into(), json!(true));
             }
+            let key =
+                if shown { "campaign_file_refused_by_rules_shown" } else { "campaign_file_refused_by_rules" };
+            refused.insert("instruction".into(), json!(instruction(key)));
             return leave_result(state, refused, true);
         }
         rejection.insert("field_paths".into(), json!(details.field_paths));

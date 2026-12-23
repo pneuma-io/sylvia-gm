@@ -27,9 +27,9 @@ use super::decisions::{
 use super::mistakes::{ask_player, AfterMistake, Mistake, CORRECTIONS};
 use super::narration;
 use super::round::{prepare_provider_round, prepare_round_catalog, stream_provider_round};
-use super::state::ProviderTurnState;
+use super::state::{ProviderTurnState, ShownRefusal};
 use super::tool_batch::{execute_tool_batch, prepare_tool_batch, reconcile_tool_batch};
-use super::tool_checks::{retry_rejected_tool_call, RULESET_REFUSAL};
+use super::tool_checks::{retry_rejected_tool_call, REFUSED_AFTER_SHOWN, RULESET_REFUSAL};
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::provider_session::campaign_file::{
@@ -351,6 +351,17 @@ fn persisted_campaign_file_change(messages: &[Tagged]) -> Option<bool> {
     Some(refused)
 }
 
+/// Whether same-turn evidence holds a change the Ruleset refused after its scene was shown.
+fn refused_after_shown_scene(messages: &[Tagged]) -> bool {
+    messages.iter().any(|message| {
+        message.message.contains_key("tool_call_id")
+            && message.message.get("content").and_then(Json::as_str).is_some_and(|content| {
+                sylvia_base::json::loads(content)
+                    .is_ok_and(|result| result.get(REFUSED_AFTER_SHOWN) == Some(&json!(true)))
+            })
+    })
+}
+
 fn is_campaign_file_tool(name: &str) -> bool {
     name == "update_campaign_file" || name.ends_with("_update_campaign_file")
 }
@@ -474,6 +485,9 @@ pub fn restore_saved_turn_progress(
     let attempted = persisted_campaign_file_change(&suffix);
     state.locals.campaign_file_mutation_attempted = attempted.is_some();
     state.locals.campaign_file_change_refused_by_rules = attempted == Some(true);
+    if refused_after_shown_scene(&suffix) {
+        state.locals.shown_refusal = ShownRefusal::Untold;
+    }
     let player_actions: Vec<String> = input
         .history
         .messages
@@ -881,7 +895,7 @@ async fn provider_events(
 
 #[cfg(test)]
 mod tests {
-    use super::{object, persisted_campaign_file_change, Json, Tagged};
+    use super::{object, persisted_campaign_file_change, refused_after_shown_scene, Json, Tagged};
     use serde_json::json;
 
     fn change(call_id: &str, code: &str) -> [Tagged; 2] {
@@ -911,5 +925,17 @@ mod tests {
         assert_eq!(persisted_campaign_file_change(&rules), Some(true));
         let corrected: Vec<Tagged> = rules.iter().chain(&shape).cloned().collect();
         assert_eq!(persisted_campaign_file_change(&corrected), Some(false));
+    }
+
+    /// It also knows whether the player had read the scene that told the refused change.
+    #[test]
+    fn a_resumed_turn_reads_that_the_refused_scene_was_shown() {
+        let unshown = change("call-1", "ruleset_precondition_failed");
+        assert!(!refused_after_shown_scene(&unshown));
+        let mut shown = unshown;
+        let result = json!({"status": "rejected", "code": "ruleset_precondition_failed",
+                            "closing_scene_already_shown": true});
+        shown[1].message.insert("content".into(), json!(result.to_string()));
+        assert!(refused_after_shown_scene(&shown));
     }
 }
