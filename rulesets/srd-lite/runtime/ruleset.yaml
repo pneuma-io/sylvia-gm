@@ -95117,10 +95117,8 @@ tools:
       error: Every declared spell-attack target must initially be a living creature.
     - condition: target.armor_class != null
       error: Every declared spell-attack target needs authoritative Armor Class.
-    - condition: target.conditions != null and target.dodging != null and target.speed != null and target.exhaustion_level
-        != null
-      error: Every declared spell-attack target needs authoritative condition, Dodge, Speed, and Exhaustion
-        state.
+    - condition: target.conditions != null and target.speed != null and target.exhaustion_level != null
+      error: Every declared spell-attack target needs authoritative condition, Speed, and Exhaustion state.
     - condition: target.hp != null and target.max_hp != null and target.temp_hp != null
       error: Every declared spell-attack target needs authoritative Hit Point state.
     - condition: target.damage_immunities != null and target.damage_resistances != null and target.damage_vulnerabilities

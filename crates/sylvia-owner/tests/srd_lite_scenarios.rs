@@ -3922,6 +3922,40 @@ fn three_quarters_cover_and_shield_both_stop_a_ray() {
     );
 }
 
+/// Neri wins Initiative and looses three rays at Bram, who has never been in a fight.
+/// The first hits for 3 + 3, and the other two miss his AC of 17.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn rays_strike_a_character_in_their_first_fight() {
+    let (bard, bard_state) =
+        NeriCast::new("scorching_ray", "cast-spell", "spell_slot_2", json!({})).caster(Some("companion"));
+    let (bram, bram_state) = rift_member(1, "bram", Some("companion"));
+    let hp = bram_state["hp"].as_i64().unwrap();
+    let scene =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("bram", [30.0, 0.0, 0.0], "humanoid")]);
+    let dice = [rolled(20, &[15, 5, 15]), rolled(6, &[3, 3]), rolled(20, &[2, 2])].concat();
+    let completes = || tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    let result = play(json!({
+        "id": "ray-first-fight", "description": "Rays strike a character in their first fight.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": bram_state}}],
+        "participants": [bard, bram],
+        "rolls": dice,
+        "steps": [step("Neri looses three rays at Bram.", vec![
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "bram", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]})),
+            tool("begin_srd_spell_action", json!({
+                "spell": "scorching_ray", "caster": "neri", "caster_state": "neri",
+                "slot_resource": "spell_slot_2", "attack_targets": ["bram", "bram", "bram"],
+                "verbal_component_available": true, "somatic_component_available": true})),
+            completes(),
+            completes(),
+            ends_the_fight(),
+        ], json!([committed(1), committed(2), committed(3), bram_hp_is(hp - 6)]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A spell the acting character can't cast is refused on the map before anything runs.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
