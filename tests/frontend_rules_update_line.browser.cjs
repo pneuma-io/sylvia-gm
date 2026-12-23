@@ -30,8 +30,17 @@ async function open(page, newer) {
         action_sequence: async () => null,
         player_options: async () => ({ campaign_id: campaign, revision: projection.revision, closed: null,
           newer_rules: window.lineNewer, characters: [], shared: [] }),
-        campaign_rules_update_options: async (id) => ({ current_label: `Rules of ${id}`,
-          candidates: [{ candidate_id: 'newer', label: 'The newer rules', closure_sha256: 'a'.repeat(64) }] }),
+        campaign_rules_update_options: async () => ({ current_label: 'Example Rules 1.0.0',
+          candidates: ['1.9.0', '2.0.0'].map((version) => ({ candidate_id: version, label: `Example Rules ${version}`,
+            closure_sha256: 'a'.repeat(64) })) }),
+        preview_campaign_rules_update: async (id, candidate) => {
+          if (window.linePreview === 'working') throw new Error('campaign_work_in_progress: Campaign has active work');
+          const conflicts = window.linePreview === 'playing' ? [{ path: 'session', message: 'Reach a checkpoint.' }] : [];
+          return { campaign_id: id, campaign_name: 'Synthetic campaign', candidate_id: candidate, conflicts,
+            compatible: !conflicts.length, current_label: 'Example Rules 1.0.0', selected_label: `Example Rules ${candidate}`,
+            changes: [{ package_id: 'example.rules', from_version: '1.0.0', to_version: candidate, changed_files: ['runtime.yaml'] }],
+            recovery: 'Export the campaign first to keep a copy with the earlier rules.' };
+        },
       } });
     document.getElementById('chronology').innerHTML = '<div class="story-card talk"><p>Synthetic narration.</p></div>';
     api.wireControls();
@@ -77,17 +86,35 @@ test('newer rules are said once, in one line that opens the update card', { time
     assert.ok(box.y + box.height <= play.y + 1, 'it covers nothing of the game');
     assert.ok(composer.y + composer.height <= 900, 'the composer stays on the page');
 
-    // It opens the card, which reads the versions.
-    await line.getByRole('button', { name: 'See what changes' }).click();
-    const card = page.locator('#campaign-rules-update');
-    await card.locator('[data-rules="versions"]').waitFor();
-    assert.match(await card.locator('[data-rules="versions"]').innerText(), /The newer rules/);
-    assert.ok(await card.locator('[data-rules="load"]').evaluate((button) => {
+    // It opens the card on what the newest version changes, whichever version is listed first.
+    const card = (name) => page.locator(`#campaign-rules-update [data-rules="${name}"]`);
+    const see = async (/** @type {string} */ moment, /** @type {RegExp} */ status) => {
+      await page.evaluate((value) => {
+        window.linePreview = value;
+      }, moment);
+      await line.getByRole('button', { name: 'See what changes' }).click();
+      await card('status').filter({ hasText: status }).waitFor();
+      assert.equal(await card('versions').inputValue(), '2.0.0');
+      if (process.env.SYLVIA_TEST_SCREENSHOTS)
+        await page.screenshot({ path: path.join(process.env.SYLVIA_TEST_SCREENSHOTS, `update-card-${moment}.png`) });
+    };
+    await see('stopped', /^Compatible/);
+    assert.match(await card('review').innerText(), /Example Rules 1\.0\.0 → Example Rules 2\.0\.0/);
+    assert.equal(await card('adopt').isVisible(), true);
+    assert.ok(await card('load').evaluate((button) => {
       const { top, bottom } = button.getBoundingClientRect();
       return top >= 0 && bottom <= window.innerHeight;
     }), 'the card is in view');
-    if (process.env.SYLVIA_TEST_SCREENSHOTS)
-      await page.screenshot({ path: path.join(process.env.SYLVIA_TEST_SCREENSHOTS, 'update-card.png') });
+    await page.locator('#close-settings-btn').click();
+    // In play: the changes, and one sentence on what to do first.
+    await see('playing', /^To update, press Stop Session first, then Preview changes\.$/);
+    assert.match(await card('review').innerText(), /→ Example Rules 2\.0\.0/);
+    assert.doesNotMatch(await card('review').innerText(), /blocked|checkpoint/);
+    assert.equal(await card('adopt').isVisible(), false);
+    await page.locator('#close-settings-btn').click();
+    // While a reply runs nothing can be read: the sentence alone.
+    await see('working', /^Sylvia is responding\. When the reply ends, press Preview changes\.$/);
+    assert.equal(await card('review').isVisible(), false);
     await page.locator('#close-settings-btn').click();
     assert.equal(await line.isVisible(), true, 'looking is not putting it away');
 

@@ -66,11 +66,11 @@
     const doc = root.ownerDocument;
     root.innerHTML =
       '<h3>Update campaign rules</h3>' +
-      '<p>Choose an installed snapshot, review its changes, then adopt it for this campaign. ' +
-      'Use Stop Session before adopting. Saved progress stays unchanged.</p>' +
+      '<p>Choose a version of the rules, see what changes, then update this campaign. ' +
+      'Use Stop Session before updating. Saved progress stays unchanged.</p>' +
       '<button type="button" class="btn btn-secondary" data-rules="load">Choose a version</button>' +
-      '<label hidden data-rules="selection">Installed snapshot ' +
-      '<select data-rules="versions" aria-label="Installed rules snapshot"></select></label>' +
+      '<label hidden data-rules="selection">Rules version ' +
+      '<select data-rules="versions" aria-label="Rules version"></select></label>' +
       '<button type="button" class="btn btn-secondary" data-rules="preview" hidden>Preview changes</button>' +
       '<div data-rules="review" hidden></div>' +
       '<button type="button" class="btn btn-primary" data-rules="adopt" hidden>Adopt reviewed version</button>' +
@@ -119,7 +119,7 @@
     function current(id, request) {
       return campaign() === id && request === generation;
     }
-    el('load').addEventListener('click', async () => {
+    async function load() {
       const request = ++generation;
       clear();
       el('selection').hidden = true;
@@ -146,13 +146,18 @@
       } catch (error) {
         if (request === generation) status(words(error));
       }
-    });
+    }
+    el('load').addEventListener('click', () => void load());
     el('versions').addEventListener('change', () => {
       ++generation;
       clear();
       status('Preview this selection before adopting.');
     });
-    el('preview').addEventListener('click', async () => {
+    /**
+     * Show what the selected version changes. `led` is a player the campaign's line brought here:
+     * what to do before updating is one sentence for them, not a conflict.
+     */
+    async function preview(led = false) {
       const request = ++generation;
       clear();
       try {
@@ -182,23 +187,31 @@
         if (result.added_panels?.length) text(box, 'p', `New sidebar panels: ${result.added_panels.join(', ')}.`);
         text(box, 'p', 'Your progress, existing windows, arrangement and applicable views stay in place.');
         text(box, 'p', result.recovery);
-        if (result.conflicts?.length) {
+        const first = led && result.conflicts?.some((conflict) => conflict.path === 'session');
+        const conflicts = (result.conflicts || []).filter((conflict) => !first || conflict.path !== 'session');
+        if (conflicts.length) {
           text(box, 'h4', 'Update blocked');
           const list = doc.createElement('ul');
           box.append(list);
-          result.conflicts.forEach((conflict) => text(list, 'li', `${conflict.message} (${conflict.path})`));
+          conflicts.forEach((conflict) => text(list, 'li', `${conflict.message} (${conflict.path})`));
         }
         el('adopt').hidden = !result.compatible;
         el('cancel').hidden = false;
         status(
           result.compatible
             ? 'Compatible with unchanged saved values. Review, then choose Adopt.'
-            : 'No changes applied. Resolve these conflicts before previewing again.',
+            : first && !conflicts.length
+              ? 'To update, press Stop Session first, then Preview changes.'
+              : 'No changes applied. Resolve these conflicts before previewing again.',
         );
       } catch (error) {
-        if (request === generation) status(words(error));
+        if (request !== generation) return;
+        const working =
+          led && String(/** @type {any} */ (error)?.message || error).includes('campaign_work_in_progress');
+        status(working ? 'Sylvia is responding. When the reply ends, press Preview changes.' : words(error));
       }
-    });
+    }
+    el('preview').addEventListener('click', () => void preview());
     el('cancel').addEventListener('click', () => {
       ++generation;
       clear();
@@ -254,6 +267,21 @@
       // Nothing was put away.
     }
     /**
+     * The changes of the version the line spoke of, on arrival.
+     * @param {string} version
+     */
+    async function seeChanges(version) {
+      await load();
+      const versions = /** @type {HTMLSelectElement} */ (el('versions'));
+      if (el('preview').hidden) return;
+      // A label joins `name version` of the Ruleset and its snapshots with " / ".
+      const newest = [...versions.options].find((option) =>
+        option.text.split(/ [/·] /).some((part) => part.endsWith(` ${version}`)),
+      );
+      if (newest) versions.value = newest.value;
+      await preview(true);
+    }
+    /**
      * Say that the campaign could take newer rules, unless the player put that away.
      * @param {string} id @param {string | null | undefined} version
      */
@@ -275,7 +303,7 @@
         show?.();
         root.scrollIntoView({ block: 'start' });
         el('load').focus({ preventScroll: true });
-        el('load').click();
+        void seeChanges(version || '');
       });
       const dismiss = text(line, 'button', 'Dismiss');
       dismiss.className = 'btn btn-secondary btn-sm';
