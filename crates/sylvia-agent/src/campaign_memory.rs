@@ -7,6 +7,7 @@
 
 use serde_json::{json, Value as Json};
 use std::collections::HashSet;
+use sylvia_app::lorebook::is_imported_lore;
 use sylvia_base::{json, text, CodedResult, JsonMap};
 
 /// The matched references' `result`s in rank order.
@@ -14,6 +15,15 @@ pub type RankReferences = dyn Fn(&str, &[KnowledgeReference]) -> CodedResult<Vec
 
 const MAX_MEMORY_RECORDS: usize = 128;
 const MAX_MEMORY_BYTES: usize = 48 * 1024;
+/// Imported lore's own shares of that room, so a lorebook where every entry matches still leaves
+/// the campaign's records at least half the bytes and 80 records.
+const ALWAYS_ON_LORE: Share = Share { records: 16, bytes: 8 * 1024 };
+const MATCHED_LORE: Share = Share { records: 32, bytes: 16 * 1024 };
+
+struct Share {
+    records: usize,
+    bytes: usize,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct KnowledgeReference {
@@ -50,30 +60,37 @@ fn interleave(groups: &[Vec<usize>]) -> Vec<usize> {
     (0..longest).flat_map(|row| groups.iter().filter_map(move |group| group.get(row).copied())).collect()
 }
 
-/// Working memory selected with the given ranking.
-pub fn select_with(
-    facts: &[JsonMap],
+/// The records that match a query, best first, each query taking its turn.
+fn matching(
+    records: &[JsonMap],
+    chosen: impl Fn(&JsonMap) -> bool,
     queries: &[String],
     rank: &RankReferences,
-) -> CodedResult<(Vec<JsonMap>, JsonMap)> {
-    let records: Vec<JsonMap> = facts.to_vec();
+) -> CodedResult<Vec<usize>> {
     let references: Vec<KnowledgeReference> = records
         .iter()
         .enumerate()
+        .filter(|(_, item)| chosen(item))
         .map(|(index, item)| {
             let index_json = Json::from(index);
             let record_id_or_index = item.get("record_id").cloned().unwrap_or_else(|| index_json.clone());
             let mut result = JsonMap::new();
             result.insert("source".into(), "campaign_state".into());
             result.insert("path".into(), python_text(&record_id_or_index).into());
-            result.insert("label".into(), text_or(item, "name", &record_id_or_index).into());
+            let label = if is_imported_lore(item) { "title" } else { "name" };
+            result.insert("label".into(), text_or(item, label, &record_id_or_index).into());
             result.insert("kind".into(), if is_entity(item) { "entity" } else { "fact" }.into());
             result.insert("index".into(), index_json);
             KnowledgeReference {
                 result,
                 identity: text_or(item, "record_id", &Json::String(String::new())),
-                body: String::from_utf8(json::canonical_bytes(&Json::Object(item.clone())))
-                    .expect("UTF-8 JSON"),
+                body: String::from_utf8(json::canonical_bytes(&if is_imported_lore(item) {
+                    // Its own words only: the lorebook's name is on every one of its entries.
+                    json!([item.get("title"), item.get("keywords"), item.get("text")])
+                } else {
+                    Json::Object(item.clone())
+                }))
+                .expect("UTF-8 JSON"),
             }
         })
         .collect();
@@ -87,11 +104,54 @@ pub fn select_with(
                 .collect(),
         );
     }
-    let mut seen_relevant = HashSet::new();
-    let relevant: Vec<usize> =
-        interleave(&rankings).into_iter().filter(|index| seen_relevant.insert(*index)).collect();
+    let mut seen = HashSet::new();
+    Ok(interleave(&rankings).into_iter().filter(|index| seen.insert(*index)).collect())
+}
+
+/// The bytes a record takes in a list that already holds others, or none.
+fn size_after(record: &JsonMap, others: bool) -> usize {
+    json::canonical_bytes(&Json::Object(record.clone())).len() + usize::from(others)
+}
+
+/// The imported lore a turn is given: the always-on entries in their lorebook's order, then the
+/// ones that match, each kind within its share.
+fn lore_with(records: &[JsonMap], queries: &[String], rank: &RankReferences) -> CodedResult<Vec<usize>> {
+    if !records.iter().any(is_imported_lore) {
+        return Ok(Vec::new());
+    }
+    let always: Vec<usize> = (0..records.len())
+        .filter(|&i| {
+            is_imported_lore(&records[i]) && records[i].get("always_on").and_then(Json::as_bool) == Some(true)
+        })
+        .collect();
+    let matched = matching(records, is_imported_lore, queries, rank)?;
+    let mut given: Vec<usize> = Vec::new();
+    for (indexes, share) in [(always, ALWAYS_ON_LORE), (matched, MATCHED_LORE)] {
+        let (mut count, mut bytes) = (0, 0);
+        for index in indexes {
+            let size = size_after(&records[index], true);
+            if !given.contains(&index) && count < share.records && bytes + size <= share.bytes {
+                given.push(index);
+                count += 1;
+                bytes += size;
+            }
+        }
+    }
+    Ok(given)
+}
+
+/// Working memory selected with the given ranking. Imported lore is chosen on its own, for a match
+/// or because it is always on, never for being recent, and follows the campaign's own records.
+pub fn select_with(
+    facts: &[JsonMap],
+    queries: &[String],
+    rank: &RankReferences,
+) -> CodedResult<(Vec<JsonMap>, JsonMap)> {
+    let records: Vec<JsonMap> = facts.to_vec();
+    let lore = lore_with(&records, queries, rank)?;
+    let relevant = matching(&records, |record| !is_imported_lore(record), queries, rank)?;
     // `sorted(range(n), key=(revision, index), reverse=True)`.
-    let mut recent: Vec<usize> = (0..records.len()).collect();
+    let mut recent: Vec<usize> = (0..records.len()).filter(|&i| !is_imported_lore(&records[i])).collect();
     recent.sort_by(|&a, &b| (revision(&records[b]), b).cmp(&(revision(&records[a]), a)));
     let lanes = [
         recent.iter().copied().filter(|&i| !is_entity(&records[i])).collect::<Vec<_>>(),
@@ -101,19 +161,19 @@ pub fn select_with(
     ];
     let mut selected: Vec<JsonMap> = Vec::new();
     let mut seen = HashSet::new();
-    let mut used_bytes = 2usize;
+    let mut used_bytes = 2 + lore.iter().map(|&index| size_after(&records[index], true)).sum::<usize>();
     for index in interleave(&lanes) {
         if !seen.insert(index) {
             continue;
         }
         let record = &records[index];
-        let size =
-            json::canonical_bytes(&Json::Object(record.clone())).len() + usize::from(!selected.is_empty());
-        if selected.len() < MAX_MEMORY_RECORDS && used_bytes + size <= MAX_MEMORY_BYTES {
+        let size = size_after(record, !selected.is_empty());
+        if selected.len() + lore.len() < MAX_MEMORY_RECORDS && used_bytes + size <= MAX_MEMORY_BYTES {
             selected.push(record.clone());
             used_bytes += size;
         }
     }
+    selected.extend(lore.into_iter().map(|index| records[index].clone()));
     let summary = json!({
         "total_records": records.len(),
         "selected_records": selected.len(),

@@ -13,6 +13,7 @@
 use super::actions::ActionError;
 use crate::common::{rejected, rejected_with};
 use crate::knowledge_search::{bounded_search_page, knowledge_terms, rank_references, KnowledgeReference};
+use crate::lorebook;
 use crate::reference_text::{
     matching_text_excerpts, text_excerpt, TextExcerpt, REFERENCE_CONTENT_BYTE_LIMIT,
     REFERENCE_REPLY_BYTE_LIMIT,
@@ -515,7 +516,9 @@ fn search_on(
         for item in &head.continuity.facts {
             let Some(Json::String(record_id)) = item.get("record_id") else { continue };
             let is_entity = matches!(item.get("entity_kind"), Some(Json::String(_)));
-            let label = match if is_entity { item.get("name") } else { None } {
+            let is_lore = lorebook::is_imported_lore(item);
+            let named = [(is_entity, "name"), (is_lore, "title")].into_iter().find(|(named, _)| *named);
+            let label = match named.and_then(|(_, key)| item.get(key)) {
                 Some(Json::String(name)) => name.clone(),
                 _ => record_id.clone(),
             };
@@ -523,6 +526,14 @@ fn search_on(
                 Some(Json::String(visibility)) => visibility.clone(),
                 _ => "gm_private".to_owned(),
             };
+            let mut provenance = object(vec![
+                ("campaign_id", campaign_id.into()),
+                ("campaign_revision", revision.into()),
+                ("record_id", record_id.as_str().into()),
+            ]);
+            if is_lore {
+                provenance.insert("about".into(), lorebook::lore_framing().into());
+            }
             found.add(
                 "campaign_state",
                 record_id,
@@ -530,11 +541,7 @@ fn search_on(
                 &label,
                 &visibility,
                 canonical_text(&Json::Object(item.clone())),
-                object(vec![
-                    ("campaign_id", campaign_id.into()),
-                    ("campaign_revision", revision.into()),
-                    ("record_id", record_id.as_str().into()),
-                ]),
+                provenance,
                 None,
             );
         }
@@ -930,12 +937,11 @@ fn read_on(
                 let state: JsonMap =
                     display.state.state.into_iter().filter(|(key, _)| !private.contains(key)).collect();
                 let continuity = &head.continuity;
+                // Imported lore isn't what has happened: it is searched and read by entry.
+                let facts = continuity.facts.iter().filter(|fact| !lorebook::is_imported_lore(fact));
                 Json::Object(object(vec![
                     ("current_scene", continuity.current_scene.clone().map_or(Json::Null, Json::Object)),
-                    (
-                        "facts_and_entities",
-                        Json::Array(continuity.facts.iter().cloned().map(Json::Object).collect()),
-                    ),
+                    ("facts_and_entities", Json::Array(facts.cloned().map(Json::Object).collect())),
                     ("reveals", Json::Object(continuity.reveals.clone())),
                     (
                         "plan_progress",
@@ -1013,6 +1019,12 @@ fn read_on(
                 .map(Json::Object)
                 .ok_or_else(|| rejected::<DomainError>("Campaign State reference is unavailable"))?,
         };
+        let precedence = if projected.as_object().is_some_and(lorebook::is_imported_lore) {
+            lorebook::lore_framing()
+        } else {
+            "Campaign State is current campaign truth and overrides Plan preparation and Setting defaults"
+                .into()
+        };
         let content = canonical_text(&projected);
         if too_large(&content, maximum) {
             return Err(rejected_with(
@@ -1026,10 +1038,7 @@ fn read_on(
             ("campaign_id", campaign_id.into()),
             ("campaign_revision", head.state.revision.into()),
             ("content", content.into()),
-            (
-                "precedence",
-                "Campaign State is current campaign truth and overrides Plan preparation and Setting defaults".into(),
-            ),
+            ("precedence", precedence.into()),
         ]));
     }
     if source_text == Some("participant") {
