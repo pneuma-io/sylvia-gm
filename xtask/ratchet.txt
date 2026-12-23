@@ -46,13 +46,14 @@ name-only-docs xtask 0
 
 # json-maps: untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests
 json-maps crates/sylvia-agent 1676
-json-maps crates/sylvia-app 1904
+json-maps crates/sylvia-app 1902
 json-maps crates/sylvia-base 12
-json-maps crates/sylvia-commands 98
+json-maps crates/sylvia-commands 109
 json-maps crates/sylvia-compare 81
 json-maps crates/sylvia-domain 365
 json-maps crates/sylvia-engine 189
-json-maps crates/sylvia-owner 631
+json-maps crates/sylvia-lab 31
+json-maps crates/sylvia-owner 625
 json-maps crates/sylvia-provider 543
 json-maps crates/sylvia-store 581
 json-maps xtask 5
@@ -72,10 +73,10 @@ error-class-names crates/sylvia-store 10
 ruleset-names crates/sylvia-agent 173
 ruleset-names crates/sylvia-app 449
 ruleset-names crates/sylvia-base 4
-ruleset-names crates/sylvia-commands 4
+ruleset-names crates/sylvia-commands 5
 ruleset-names crates/sylvia-domain 99
 ruleset-names crates/sylvia-engine 73
-ruleset-names crates/sylvia-owner 1339
+ruleset-names crates/sylvia-owner 1338
 ruleset-names crates/sylvia-provider 51
 ruleset-names crates/sylvia-store 26
 ruleset-names xtask 55

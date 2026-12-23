@@ -24,6 +24,7 @@ use super::error::ExecError;
 use crate::expr::value::{Dict, Value};
 use crate::ruleset::action_guarantees::ActionGuarantees;
 use crate::ruleset::resources::{self, Amount, Payment, Resource, Spend, TURN_START};
+use crate::ruleset::runtime_tables::RuntimeTables;
 use sylvia_base::yaml::Data;
 
 /// The combat state's field that says turns are running: set at a turn-start run, cleared at a
@@ -48,15 +49,13 @@ pub struct Ledger {
 impl Ledger {
     /// The ledger of a resolved runtime, or `None` when it declares no resources. Admission
     /// validated the sections, so a boundary section that doesn't parse is read as absent.
-    pub fn read(runtime: &Data) -> Option<Self> {
-        let resources = resources::declared(runtime).filter(|declared| !declared.is_empty())?;
-        let tools = match runtime.get_str("tools") {
-            Some(Data::Dict(pairs)) => pairs.clone(),
-            _ => Vec::new(),
-        };
+    pub fn read(runtime: &RuntimeTables) -> Option<Self> {
+        let resources = resources::declared_in(runtime.section(resources::SECTION)?)
+            .filter(|declared| !declared.is_empty())?;
+        let tools = runtime.authored_tools();
         let guarantees = runtime
-            .get_str("action_guarantees")
-            .and_then(|section| ActionGuarantees::parse(section, &tools).ok())
+            .section("action_guarantees")
+            .and_then(|section| ActionGuarantees::parse(section, tools).ok())
             .unwrap_or_default();
         let kind_of = |tool: &str, holder: &str| -> Option<String> {
             let (_, definition) =
