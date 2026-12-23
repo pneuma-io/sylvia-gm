@@ -508,6 +508,7 @@
    * @property {string | null} [player_character_id]
    * @property {{ name: string, description: string } | null} [player_character] A typed No Ruleset Player Character (#571).
    * @property {string[] | null} [companion_ids]
+   * @property {{ lorebook_id?: string, character_id?: string, content_sha256: string }[] | null} [lorebooks]
    * @property {unknown} [construction_intent]
    */
 

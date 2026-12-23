@@ -861,7 +861,9 @@ fn preview_reply(preview: &CardPreview) -> Json {
         "campaign_ready": false,
         "adaptation_required": true,
     });
-    PlayerLooks::of(|key| preview.profile.get(key)).add_to(&mut reply);
+    // The report beside it says what came with the lorebook.
+    let looks = PlayerLooks::of(|key| preview.profile.get(key));
+    PlayerLooks { linked_lorebook: None, lorebook_entries: 0, ..looks }.add_to(&mut reply);
     reply
 }
 
