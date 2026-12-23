@@ -8,7 +8,8 @@
 //! The owner answers "can this be done now" from these declarations and the tools' own
 //! preconditions; nothing here names a ruleset, a tool or a control.
 
-use super::rules::{finding, runtime_tool};
+use super::finding::finding;
+use super::rules::runtime_tool;
 use super::PACKAGE_RECORD_PATH;
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use std::collections::{BTreeMap, BTreeSet};
