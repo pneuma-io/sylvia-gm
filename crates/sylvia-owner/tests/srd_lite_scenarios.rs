@@ -2503,16 +2503,27 @@ fn play_updating(
     sources: impl FnOnce(&Path) -> BundledSources,
     saved: impl FnOnce(&Path),
 ) -> JsonMap {
+    let shipped = repository().join("tests").join("fixtures").join(shipped);
+    let archive = || {
+        BundledPackages::new(BundledSources::from_repository_root(&shipped)).bundled_srd_archive().unwrap()
+    };
+    play_updating_archive(archive, scenario, sources, saved)
+}
+
+/// [`play_updating`], starting from the package `archive` reads.
+fn play_updating_archive(
+    archive: impl FnOnce() -> Vec<u8>,
+    scenario: J,
+    sources: impl FnOnce(&Path) -> BundledSources,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
     let id = scenario["id"].as_str().unwrap();
     if !in_this_shard(id) {
         println!("{id}: played in another SYLVIA_SRD_SCENARIO_SHARD");
         return JsonMap::from_iter([("status".to_owned(), json!("passed"))]);
     }
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let shipped = BundledPackages::new(BundledSources::from_repository_root(
-        &repository().join("tests").join("fixtures").join(shipped),
-    ));
-    let archive = shipped.bundled_srd_archive().unwrap();
+    let archive = archive();
     let scenario = scenario.as_object().unwrap().clone();
     let name = scenario["id"].as_str().unwrap().to_owned();
     let package = Scratch::new(&format!("{name}-package"));
@@ -9204,6 +9215,37 @@ fn a_042_fight_with_a_cast_open_takes_the_rules_update() {
         "update-042-mid-cast",
         the_cast_settles(),
         &the_wolf_fails_its_save(),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A campaign saved on SRD Lite 0.3.15 takes these rules: no conflict, its state as it was, and
+/// its cleric makes a saving throw. `tests/fixtures` holds the package as it shipped and the
+/// cleric's saved sheet and state.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_campaign_on_0_3_15_takes_the_rules_update() {
+    let saved = read_json("tests/fixtures/alpha4-starter-cleric.json");
+    let package = repository().join("tests/fixtures/alpha4-lite.sylvia-gm-package");
+    let result = play_updating_archive(
+        || std::fs::read(package).unwrap(),
+        json!({
+            "id": "update-0315", "description": "A campaign saved on 0.3.15 takes the rules update.",
+            "covers": [], "initial_state": saved["initial_state"], "participants": [saved["participant"]],
+            "rolls": rolled(20, &[12]),
+            "steps": [
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                    {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                {"kind": "resume", "expect": []},
+                step("I look away from the singer.", vec![saves("hero", "wisdom", "charmed")], json!([
+                    committed(0)]))
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
