@@ -105,6 +105,19 @@ mod tests {
         assert_eq!(after.fields_added_by(&before), None, "a removed field is not reviewed");
     }
 
+    /// Naming the kind that describes the entity in full changes no saved character and adds no
+    /// field; what else a version changes is still compared.
+    #[test]
+    fn naming_the_entity_kind_changes_no_saved_character() {
+        let before = character(state(saved(), &["hp"]));
+        let named = |later: ParticipantArtifactDeclaration| later.with_entity_kind(Some("hero".into()));
+        assert_eq!(before.fields_added_by(&named(before.clone())), Some(vec![]));
+        let widened = named(character(state(with("motto", json!({"type": "string"})), &["hp"])));
+        assert_eq!(before.fields_added_by(&widened), Some(vec!["motto"]));
+        let retyped = named(character(state(with("hp", json!({"type": "number"})), &["hp"])));
+        assert_eq!(before.fields_added_by(&retyped), None);
+    }
+
     /// Anything else stays a conflict: a new field that is required, a changed saved field (nested
     /// included), a changed `required` or `additionalProperties`, a changed character schema,
     /// calculations or validation, another schema id, or a declaration without a state schema.
