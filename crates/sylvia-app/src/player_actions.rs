@@ -161,6 +161,12 @@ impl PlayerControls {
         Self { available: false, ..Self::default() }
     }
 
+    /// Whether the action declares something of its own to show before it is confirmed: a card, a
+    /// map preview or a preflight's route.
+    pub const fn has_own_preview(&self) -> bool {
+        self.map_preview.is_some() || self.preview.is_some() || self.preflight_path.is_some()
+    }
+
     /// The policy as JSON, each declaration in the shape it was declared in.
     pub fn to_json(&self) -> Json {
         let checks: Vec<Json> = self
