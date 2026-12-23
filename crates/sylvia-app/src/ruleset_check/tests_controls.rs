@@ -375,3 +375,40 @@ fn a_control_shown_only_to_its_own_kind_of_character_has_no_kind_finding() {
     let found = findings_after_both(shown_to_sailors, runtime);
     assert!(found.iter().all(|finding| finding.code != "control_actor_kind"), "{found:#?}");
 }
+
+/// The crew panel's data with `names` as its items' names, written as a literal field of an
+/// object source and as part of one literal.
+fn panels_naming(names: &str) -> [String; 2] {
+    let literal = "    kind: literal\n    value: {}\n";
+    let field = format!(
+        "    kind: object\n    fields:\n      item_names:\n        kind: literal\n        value: {names}\n"
+    );
+    let whole = format!("    kind: literal\n    value:\n      item_names: {names}\n");
+    [field, whole].map(|source| {
+        assert!(SOURCE.contains(literal));
+        SOURCE.replacen(literal, &source, 1)
+    })
+}
+
+#[test]
+fn an_item_name_with_one_count_or_none_has_no_finding() {
+    for source in panels_naming("{rope: Hemp Rope, bead: '{count} beads'}") {
+        assert_eq!(findings_after(|_| source), Vec::new());
+    }
+}
+
+#[test]
+fn an_item_name_with_a_placeholder_the_panel_doesnt_fill_is_found() {
+    for name in ["{amount} beads", "{count} of {count} beads", "{ count } beads", "{count beads"] {
+        let [field, whole] = panels_naming(&format!("{{rope: Hemp Rope, bead: '{name}'}}"));
+        for (source, path) in [
+            (field, "$.ui_surfaces[0].source.fields.item_names.value.bead"),
+            (whole, "$.ui_surfaces[0].source.value.item_names.bead"),
+        ] {
+            let finding = only(&findings_after(|_| source), "item_name_placeholder");
+            assert_eq!(finding.file.as_deref(), Some(PACKAGE_RECORD_PATH));
+            assert_eq!(finding.path.as_deref(), Some(path));
+            assert!(finding.message.contains("'bead'") && finding.message.contains(name), "{finding:?}");
+        }
+    }
+}
