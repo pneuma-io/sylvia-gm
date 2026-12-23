@@ -136,6 +136,10 @@ After editing it:
    keeps the authored keys the runtime doesn't own: argument contracts, exposure and
    constraints. Add a new public tool's entry to the record by hand first: its capability,
    state predicates, turn statuses and writers.
+   Do this in the same change as the edit. On a branch whose version isn't set yet, check with
+   `cargo xtask srd-lite record` only and don't keep the hashes it writes: `srd-lite tools --all`
+   would hide a tool whose inputs the record still states the old way. Use `--all` when the
+   version is set.
 2. `cargo xtask srd-lite version X.Y.Z`. This sets the version in `package-identity.json`, the
    record and the spell catalogue's `variant_version`. It then regenerates both SRD records
    (files, hashes, `content_sha256`) through the package materializer. It also writes the owner's

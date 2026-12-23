@@ -50533,7 +50533,16 @@
           "patron_name",
           "loyal_actor_ids"
         ],
-        "type": "object"
+        "type": "object",
+        "x-sylvia-gm-exposure": {
+          "any_of": [
+            {
+              "spells": [
+                "planar_ally"
+              ]
+            }
+          ]
+        }
       },
       "name": "record_srd_planar_patron",
       "state_predicates": [],
@@ -50909,7 +50918,16 @@
           "object_id",
           "material_item_id"
         ],
-        "type": "object"
+        "type": "object",
+        "x-sylvia-gm-exposure": {
+          "any_of": [
+            {
+              "spells": [
+                "instant_summons"
+              ]
+            }
+          ]
+        }
       },
       "name": "record_srd_spell_material_object",
       "state_predicates": [],
@@ -52230,6 +52248,14 @@
         "properties": {
           "advantage": {
             "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "attack_ability": {
+            "enum": [
+              "strength",
+              "dexterity"
+            ],
+            "type": "string",
             "x-sylvia-gm-role": "ruling"
           },
           "attack_uses_weapon": {
