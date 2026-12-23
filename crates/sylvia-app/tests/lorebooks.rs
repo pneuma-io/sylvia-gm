@@ -1,7 +1,9 @@
 //! Lorebooks in the shapes SillyTavern and Marinara Engine export. The lore is written for these tests.
 
 use serde_json::{json, Value as Json};
-use sylvia_app::lorebook::{is_lorebook, read_lorebook, Lorebook, Names, ReadLorebook, IMPORTED_LORE_ORIGIN};
+use sylvia_app::lorebook::{
+    is_lorebook, read_lorebook, rewritten, Lorebook, Names, ReadLorebook, IMPORTED_LORE_ORIGIN,
+};
 
 fn world_info(entries: Json) -> Json {
     json!({ "entries": entries })
@@ -103,6 +105,19 @@ fn each_entry_that_is_on_becomes_a_private_marked_record() {
     assert_eq!(record["origin"], IMPORTED_LORE_ORIGIN);
     let unnamed = book.records("abc", Names::default());
     assert_eq!(unnamed[0].2["text"], "{{char}} owes {{user}} a crossing.");
+}
+
+#[test]
+fn a_rewritten_entry_is_still_imported_lore_and_still_private() {
+    let book = read(world_info(json!([world_info_entry("Toll", "Two coins.", &["toll"])]))).lorebook;
+    let (_, _, entry) = &book.records("abc", Names::default())[0];
+    let own = json!({"text": "Three coins now.", "title": "Mine", "visibility": "player_known",
+        "known_by": ["player"], "origin": "gm_commit"});
+    let own = own.as_object().unwrap();
+    let mut expected = entry.clone();
+    expected["text"] = "Three coins now.".into();
+    assert_eq!(rewritten(entry, own.clone()), expected);
+    assert_eq!(&rewritten(own, own.clone()), own, "a record of the campaign's own is replaced whole");
 }
 
 #[test]

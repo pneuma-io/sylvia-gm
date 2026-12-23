@@ -1,0 +1,224 @@
+// Bringing lorebooks in from other apps, in the real app: a lorebook file is previewed, saved,
+// read and deleted in Settings; a character brings her own; both are offered with the party for a
+// ruleset campaign and a No Ruleset one, which is then played. Real rendered UI, the Rust host and
+// owner, and a stand-in model. Every file is made here, in this test's own words.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
+const shots = process.env.SYLVIA_WEBUI_QA_OUTPUT;
+const KEY = 'sk-test-0123456789abcdefghijklmnopqrstuvwxyz';
+const BELL = 'The drowned bell on the marsh rings by itself before a flood.';
+const TOLL = 'Old ferrymen take two copper coins, never three.';
+
+const saltmarsh = {
+  name: 'Saltmarsh Ferry',
+  description: 'What the ferry folk know.',
+  api_key: KEY,
+  entries: {
+    0: { uid: 0, key: ['bell', 'flood'], comment: 'The drowned bell', content: BELL, constant: true },
+    1: { uid: 1, key: ['toll', '/coins?/i'], comment: 'The toll', content: TOLL },
+    2: { uid: 2, key: ['heron'], comment: 'The grey heron', content: 'The heron is only a heron.', disable: true },
+    3: { uid: 3, key: ['empty'], comment: 'Nothing yet', content: '' },
+  },
+};
+const card = (/** @type {string} */ name, /** @type {object} */ more) => ({
+  spec: 'chara_card_v2',
+  spec_version: '2.0',
+  data: { name, ...more },
+});
+
+/** @param {import('playwright').Page} page @param {string} name */
+async function shot(page, name) {
+  if (!shots) return;
+  fs.mkdirSync(shots, { recursive: true });
+  await page.screenshot({ path: path.join(shots, `lorebooks-${name}.png`) });
+}
+
+/** Continue, then the next page of New Campaign. @param {import('playwright').Page} page */
+async function next(page) {
+  const before = await page.locator('#construction-progress').innerText();
+  await page.locator('#construction-next-btn').click();
+  await page.waitForFunction(
+    (text) =>
+      document.getElementById('construction-progress').textContent !== text &&
+      document.getElementById('construction-status').textContent !== 'Saving…',
+    before,
+  );
+}
+
+/** Continue until the party step shows. @param {import('playwright').Page} page */
+async function toParty(page) {
+  for (let step = 0; step < 6; step += 1) {
+    if (await page.locator('[data-step-id="participants"]').isVisible()) return;
+    const name = page.locator('#construction-name');
+    if ((await name.isVisible()) && !(await name.inputValue())) await name.fill('The Last Ferry');
+    await next(page);
+  }
+  assert.fail('the party step never came');
+}
+
+test('lorebooks from other apps are brought in, read, chosen with a party and played', async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
+  });
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  page.setDefaultTimeout(30000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  try {
+    await page.goto(origin + '/app.html');
+    await page.locator('#home-view').waitFor({ state: 'visible' });
+    await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
+    await page.locator('#tutorial-welcome-explore').click();
+    await page.locator('#tutorial-welcome').waitFor({ state: 'hidden' });
+
+    const bringIn = async (/** @type {string} */ name, /** @type {object} */ content) => {
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.locator('#import-character-card-btn').click(),
+      ]);
+      await chooser.setFiles({
+        name,
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(content)),
+      });
+    };
+    const outcome = page.locator('#character-card-outcome');
+    const preview = page.locator('#lorebook-preview');
+
+    // The preview says what comes over and what doesn't, and shows no key.
+    await page.locator('#rail-settings-btn').click();
+    await page.locator('[data-settings-tab="packages"]').first().click();
+    await bringIn('Saltmarsh Ferry.json', saltmarsh);
+    await preview.waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#lorebook-preview-name').inputValue(), 'Saltmarsh Ferry');
+    assert.equal(await page.locator('#lorebook-preview-counts').innerText(), '3 entries · 1 always on · 1 off');
+    assert.match(await page.locator('#lorebook-preview-left-out').innerText(), /Nothing yet/);
+    assert.match(await page.locator('#lorebook-preview-patterns').innerText(), /\/coins\?\/i/);
+    await page.locator('#lorebook-preview-details > summary').click();
+    assert.deepEqual(await page.locator('#lorebook-preview-entries li').allInnerTexts(), [
+      'The drowned bell Always on',
+      'The toll',
+      'The grey heron Off',
+    ]);
+    assert.equal((await page.content()).includes(KEY), false);
+    await preview.scrollIntoViewIfNeeded();
+    await shot(page, '1-preview');
+    await page.locator('#confirm-lorebook-btn').click();
+    await preview.waitFor({ state: 'hidden' });
+    assert.match(await outcome.innerText(), /^Saved Saltmarsh Ferry\./);
+
+    // It is in the library, to read and to delete.
+    const books = page.locator('#lorebook-library-list > li');
+    await books.first().getByRole('button', { name: 'Open' }).click();
+    await books.first().locator('details > summary').first().click();
+    assert.equal(await books.first().locator('details p').first().innerText(), BELL);
+    await page.locator('#lorebook-library').scrollIntoViewIfNeeded();
+    await shot(page, '2-library');
+    await bringIn('Spare.json', { name: 'Spare', entries: { 0: { uid: 0, key: ['x'], content: 'Spare words.' } } });
+    await preview.waitFor({ state: 'visible' });
+    await page.locator('#lorebook-preview-name').fill('Spare Notes');
+    await page.locator('#confirm-lorebook-btn').click();
+    await preview.waitFor({ state: 'hidden' });
+    const spare = books.filter({ hasText: 'Spare Notes' });
+    await spare.getByRole('button', { name: 'Delete' }).click();
+    const question = page.getByRole('dialog').filter({ hasText: 'Campaigns that already use it keep its entries.' });
+    await question.waitFor({ state: 'visible' });
+    await shot(page, '3-delete');
+    await question.getByRole('button', { name: 'Delete' }).click();
+    await spare.waitFor({ state: 'detached' });
+    assert.equal(await books.count(), 1);
+
+    // A character with a lorebook of her own, who also names the one just saved.
+    await bringIn(
+      'Tamsin Rook.json',
+      card('Tamsin Rook', {
+        description: 'Tamsin keeps the last ferry on the Grey Water.',
+        extensions: { world: 'Saltmarsh Ferry' },
+        character_book: {
+          name: 'Tamsin’s notes',
+          entries: [
+            { id: 1, keys: ['rope'], name: 'The spare rope', content: 'The spare rope is rotten.', enabled: true },
+          ],
+        },
+      }),
+    );
+    await page.locator('#character-card-preview').waitFor({ state: 'visible' });
+    await page.locator('#character-card-preview').scrollIntoViewIfNeeded();
+    await shot(page, '4-character-with-lorebook');
+    await page.locator('#confirm-character-card-btn').click();
+    await page.locator('#character-card-preview').waitFor({ state: 'hidden' });
+    await page.locator('#close-settings-btn').click();
+
+    // A ruleset campaign offers the library's lorebook with its party.
+    await page.locator('#home-new-campaign-btn').click();
+    await page.locator('#construction-panel:not([hidden])').waitFor();
+    const ruleset = page.locator('#construction-package');
+    const srd = await ruleset.locator('option', { hasText: 'SRD' }).first().getAttribute('value');
+    await ruleset.selectOption(srd);
+    await toParty(page);
+    const choices = page.locator('#campaign-lorebook-choices label');
+    assert.deepEqual(await choices.locator('strong').allInnerTexts(), ['Saltmarsh Ferry']);
+    assert.equal(await choices.locator('input').isChecked(), false);
+    await page.locator('#campaign-lorebooks').scrollIntoViewIfNeeded();
+    await shot(page, '5-ruleset-party');
+
+    // Back to No Ruleset, with her as a companion: hers is ticked, the one she uses comes next.
+    while (!(await ruleset.isVisible())) await page.locator('#construction-back-btn').click();
+    await ruleset.selectOption('');
+    await next(page);
+    await page.locator('#construction-template').selectOption('open-story');
+    await toParty(page);
+    await page.locator('#no-ruleset-companions .companion-choice', { hasText: 'Tamsin Rook' }).locator('input').check();
+    assert.deepEqual(await choices.locator('strong').allInnerTexts(), ['Tamsin Rook’s lorebook', 'Saltmarsh Ferry']);
+    assert.match(await choices.nth(1).innerText(), /Tamsin Rook uses this lorebook/);
+    assert.equal(await choices.nth(0).locator('input').isChecked(), true);
+    await choices.nth(1).locator('input').check();
+    await page.locator('#campaign-lorebooks').scrollIntoViewIfNeeded();
+    await shot(page, '6-party');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#campaign-lorebooks').scrollIntoViewIfNeeded();
+    await shot(page, '7-party-phone');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    while (!(await page.locator('[data-step-id="review"]').isVisible())) await next(page);
+    assert.match(
+      await page.locator('[data-step-id="review"]').innerText(),
+      /Lorebooks: Tamsin Rook’s lorebook, Saltmarsh Ferry/,
+    );
+    await shot(page, '8-review');
+    await page.locator('#begin-construction-btn').click();
+    await page.locator('#chat-start-confirm').click();
+    const input = page.locator('#player-input');
+    const ready = () =>
+      page.waitForFunction(
+        () =>
+          !document.getElementById('player-input').disabled &&
+          document.getElementById('construction-panel').hidden !== false &&
+          document.body.innerText.includes('The Game Master answers'),
+        null,
+        { timeout: 120000 },
+      );
+    await ready();
+    await input.fill('I listen for the bell and count my coins for the toll.');
+    await page.locator('#send-btn').click();
+    await page.getByText('I listen for the bell').first().waitFor();
+    await ready();
+    // What the lorebook says is the Game Master's: no part of the page shows it to the player.
+    const shown = await page.content();
+    for (const secret of [BELL, TOLL, 'The spare rope is rotten.']) assert.equal(shown.includes(secret), false);
+    await shot(page, '9-played');
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    await shot(page, 'failure');
+    console.error(JSON.stringify({ errors, text: (await page.locator('body').innerText()).slice(0, 4000) }));
+    throw error;
+  } finally {
+    await browser.close();
+  }
+});

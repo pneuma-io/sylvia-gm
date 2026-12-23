@@ -429,9 +429,9 @@ impl PlayerLooks {
     }
 }
 
-/// `value` without the settings of another app a profile keeps for the player: on the profile, its
-/// lore and each lore entry; nor the name of a lorebook it was linked to. A model, a campaign and anything else a profile is copied to gets
-/// this form; only the library holds the settings.
+/// `value` without the settings of another app a profile keeps for the player (on the profile, its
+/// lore and each lore entry) and without the name of the lorebook that app linked to it. A model, a
+/// campaign and anything else a profile is copied to gets this form; only the library holds them.
 pub fn without_kept_settings(value: &Json) -> Json {
     fn remove(value: &mut Json) {
         if let Some(members) = value.as_object_mut() {

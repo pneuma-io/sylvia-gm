@@ -44,7 +44,8 @@ fn card() -> Vec<u8> {
             "name": "Tamsin Rook", "description": "Keeps the Saltmarsh ferry.", "first_mes": "You're late.",
             "system_prompt": setting("system prompt"), "post_history_instructions": setting("after history"),
             "house_style": setting("unknown field"),
-            "extensions": {"depth_prompt": {"prompt": setting("character's note"), "depth": 4}},
+            "extensions": {"depth_prompt": {"prompt": setting("character's note"), "depth": 4},
+                "world": setting("linked lorebook")},
             "character_book": {
                 "name": "Saltmarsh", "extensions": {"window": setting("lorebook")},
                 "entries": [{"keys": ["ferry"], "content": "The Saltmarsh ferry stops at dark.", "enabled": true,
@@ -85,6 +86,7 @@ fn the_library_keeps_the_settings_where_the_file_had_them() {
         &profile["foreign_configuration"],
         &["beside the character", "system prompt", "after history", "unknown field", "character's note"],
     );
+    kept(&profile["import_source"]["linked_lorebook"], &["linked lorebook"]);
     kept(&profile["lore"]["foreign_configuration"], &["lorebook"]);
     kept(&profile["lore"]["entries"][0]["foreign_configuration"], &["lorebook entry"]);
 }
