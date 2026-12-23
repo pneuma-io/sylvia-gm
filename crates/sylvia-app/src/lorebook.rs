@@ -9,6 +9,7 @@
 
 use crate::card_shape::{shape_entry, text_fault, LONG_TEXT, SHORT_TEXT};
 use sylvia_base::{text, Json, JsonMap};
+use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::{DomainError, DomainResult};
 
 /// The mark on every record made from an imported lorebook.
@@ -27,6 +28,9 @@ pub fn lore_framing() -> String {
     imported_framing("This lore", "a lorebook the player imported", "the world")
 }
 
+/// The room always-on entries have in a turn, in bytes and records.
+pub const ALWAYS_ON_BYTES: usize = 8 * 1024;
+pub const ALWAYS_ON_RECORDS: usize = 16;
 /// Entries one lorebook may hold.
 pub const MAX_ENTRIES: usize = 4_000;
 /// Characters one record holds; a longer entry becomes several.
@@ -260,6 +264,24 @@ impl Names<'_> {
 }
 
 impl Lorebook {
+    /// How many of the always-on entries a turn has room for; the rest are given when they match.
+    pub fn always_on_with_room(&self) -> usize {
+        let mut bytes = 0;
+        let sizes = self.records("0123456789abcdef", Names::default()).into_iter().filter_map(
+            |(id, _, mut record)| {
+                record.insert("record_id".into(), id.into());
+                (record["always_on"] == true).then(|| canonical_json_bytes(&Json::Object(record)).len() + 1)
+            },
+        );
+        sizes
+            .take(ALWAYS_ON_RECORDS)
+            .take_while(|size| {
+                bytes += size;
+                bytes <= ALWAYS_ON_BYTES
+            })
+            .count()
+    }
+
     /// The records of the entries that are on, `(record_id, kind, payload)`: known only to the Game
     /// Master. `book_id` keeps two lorebooks' records apart.
     pub fn records(&self, book_id: &str, names: Names<'_>) -> Vec<(String, &'static str, JsonMap)> {

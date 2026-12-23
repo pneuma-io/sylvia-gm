@@ -7,7 +7,7 @@
 
 use serde_json::{json, Value as Json};
 use std::collections::HashSet;
-use sylvia_app::lorebook::is_imported_lore;
+use sylvia_app::lorebook::{is_imported_lore, ALWAYS_ON_BYTES, ALWAYS_ON_RECORDS};
 use sylvia_base::{json, text, CodedResult, JsonMap};
 
 /// The matched references' `result`s in rank order.
@@ -17,7 +17,7 @@ const MAX_MEMORY_RECORDS: usize = 128;
 const MAX_MEMORY_BYTES: usize = 48 * 1024;
 /// Imported lore's own shares of that room, so a lorebook where every entry matches still leaves
 /// the campaign's records at least half the bytes and 80 records.
-const ALWAYS_ON_LORE: Share = Share { records: 16, bytes: 8 * 1024 };
+const ALWAYS_ON_LORE: Share = Share { records: ALWAYS_ON_RECORDS, bytes: ALWAYS_ON_BYTES };
 const MATCHED_LORE: Share = Share { records: 32, bytes: 16 * 1024 };
 
 struct Share {

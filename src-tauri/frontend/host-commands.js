@@ -57,6 +57,7 @@
     preview_campaign_sequel: ['request'],
     append_campaign_sequel: ['request'],
     delete_reusable_library_entry: ['kind', 'artifactId', 'expectedContentSha256', 'confirmation'],
+    saved_lorebook: ['artifactId', 'contentSha256'],
     builder_chat_index: [],
     create_builder_chat: ['operationId', 'providerId?', 'modelId?', 'displayName?', 'reasoningEffort?', 'speed?'],
     rename_builder_chat: ['sessionId', 'displayName'],
@@ -230,7 +231,7 @@
     install_package: ['installId', 'archiveBase64'],
     install_package_file: ['installId'],
     preview_character_card_file: [],
-    confirm_character_card_import: ['sourceSha256', 'item?'],
+    confirm_character_card_import: ['sourceSha256', 'item?', 'lorebookName?'],
     start_import_repair: ['repairId', 'operationId', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
     ingest_builder_sources: ['sessionId', 'ingestionId'],
     campaign_party_options: ['rulesetSelection', 'settingId', 'planId'],
@@ -854,6 +855,11 @@
           expectedContentSha256: command.expected_content_sha256,
           confirmation: command.confirmation,
         }),
+      /**
+       * @param {string} artifactId
+       * @param {string} contentSha256
+       */
+      saved_lorebook: (artifactId, contentSha256) => invoke('saved_lorebook', { artifactId, contentSha256 }),
       /**
        * @param {CampaignPartyOptionsCommand} command
        */
@@ -1480,9 +1486,10 @@
       /**
        * @param {string} digest
        * @param {number | null} [item] which of a file's several characters
+       * @param {string | null} [lorebookName] the lorebook's name, when the file is one
        */
-      confirm_character_card_import: (digest, item = null) =>
-        invoke('confirm_character_card_import', { sourceSha256: digest, item }),
+      confirm_character_card_import: (digest, item = null, lorebookName = null) =>
+        invoke('confirm_character_card_import', { sourceSha256: digest, item, lorebookName }),
       /**
        * @param {StartImportRepairCommand} command
        */

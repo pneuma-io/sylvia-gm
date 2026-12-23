@@ -63,6 +63,16 @@ pub async fn delete_reusable_library_entry(
 }
 
 #[tauri::command]
+pub async fn saved_lorebook(
+    window: WebviewWindow,
+    artifact_id: String,
+    content_sha256: String,
+) -> Result<Value, String> {
+    let chosen = json!({"artifact_id": artifact_id, "content_sha256": content_sha256});
+    owner_call_async(window, "saved_lorebook", chosen).await
+}
+
+#[tauri::command]
 pub async fn create_guided_campaign_draft(
     window: WebviewWindow,
     operation_id: String,

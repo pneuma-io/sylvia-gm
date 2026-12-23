@@ -564,17 +564,18 @@ fn write_synced(path: &Path, data: &[u8]) -> std::io::Result<()> {
     handle.sync_all()
 }
 
-/// Stage the entry in a fresh `TemporaryDirectory(prefix=".character-profile-save-",
-/// dir=storage_root)`, rename it into place, and remove the temporary directory either way.
-fn publish(
+/// Stage the entry in a fresh temporary folder in `storage_root`, rename it into place, and remove the
+/// temporary folder either way.
+pub(crate) fn publish(
     storage_root: &Path,
+    prefix: &str,
     target: &Path,
     artifact_id: &str,
     files: [(&str, &[u8]); 2],
 ) -> DomainResult<()> {
     let mut attempt = 0;
     let temporary = loop {
-        let candidate = storage_root.join(temporary_name(".character-profile-save-", attempt));
+        let candidate = storage_root.join(temporary_name(prefix, attempt));
         match std::fs::create_dir(&candidate) {
             Ok(()) => break candidate,
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists && attempt < 100 => attempt += 1,
@@ -625,13 +626,19 @@ pub fn save_character_profile(
         "artifact_id": artifact_id,
         "content_sha256": digest,
     }));
-    publish(storage_root, &target, &artifact_id, [("profile.json", &encoded), ("record.json", &record)])?;
+    publish(
+        storage_root,
+        ".character-profile-save-",
+        &target,
+        &artifact_id,
+        [("profile.json", &encoded), ("record.json", &record)],
+    )?;
     load_character_profile(storage_root, &artifact_id, Some(&digest))
 }
 
 /// The classes `character_profile_catalog` reports and skips: `OSError` (and its subclasses),
 /// `UnicodeError`, `ValueError` (and its subclasses) and `CommandRejected`.
-fn reported_in_catalog(error: &DomainError) -> bool {
+pub(crate) fn reported_in_catalog(error: &DomainError) -> bool {
     error.is_value_error()
         || matches!(
             error.python_class(),
@@ -692,6 +699,7 @@ mod tests {
         let target = root.join("missing-parent").join("character-profile-failed");
         let result = publish(
             &storage,
+            ".character-profile-save-",
             &target,
             "character-profile-failed",
             [("profile.json", b"{}"), ("record.json", b"{}")],

@@ -91,8 +91,12 @@ pub async fn confirm_character_card_import(
     window: WebviewWindow,
     source_sha256: String,
     item: Option<i64>,
+    lorebook_name: Option<String>,
 ) -> Result<Value, String> {
     let mut chosen = json!({"source_sha256": source_sha256});
+    if let Some(name) = lorebook_name {
+        chosen["lorebook_name"] = name.into();
+    }
     if let Some(item) = item {
         chosen["item"] = item.into();
     }
