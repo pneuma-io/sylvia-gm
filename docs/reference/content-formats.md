@@ -540,6 +540,17 @@ they have hands:
 refill: {from: stamina, spend: 1, gives: "if(actor_state.winded == true, 1, actor_state.hands)"}
 ```
 
+An expression may read one record of a list: `lookup(list, key, value, field, default)` gives
+`field` of the first record whose `key` equals `value`. It gives `default` when the list is null,
+when no record matches and when the matching record has no such field; a field that holds null is
+given as null. `key` and `field` are text, and all five arguments are given. Anything but a list
+of at most 1024 items is refused. For example, a control for sailors who have trained as a pilot
+to the second rank, where a sailor's training is a list of `{id, rank}`:
+
+```yaml
+granted_when: lookup(actor_state.training, 'id', 'pilot', 'rank', 0) >= 2
+```
+
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,
 `joined`, `replaced`, `without`, `occurrences`, `one`, `ordered`, `text`, `total`),
 exact multiset `partitions` and `completions`, and a `shuffle` effect. Searches consume

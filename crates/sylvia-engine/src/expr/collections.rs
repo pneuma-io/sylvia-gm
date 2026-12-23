@@ -119,6 +119,31 @@ pub fn total(value: &Value) -> Result<Value, EngineError> {
     }
 }
 
+/// `field` of the first record in `list` whose `key` equals `value`. `default` when `list` is null,
+/// no record matches or the matching one has no such field.
+pub fn lookup(
+    list: &Value,
+    key: &Value,
+    value: &Value,
+    field: &Value,
+    default: &Value,
+) -> Result<Value, EngineError> {
+    let (Value::Str(key), Value::Str(field)) = (key, field) else {
+        return Err(value_error("A record's key and field are named by text"));
+    };
+    if matches!(list, Value::None) {
+        return Ok(default.clone());
+    }
+    let items = collection(list)?;
+    let found = items.iter().find_map(|item| match item {
+        Value::Dict(record) if record.get(key.as_ref()).is_some_and(|held| py_eq(held, value)) => {
+            Some(record)
+        }
+        _ => None,
+    });
+    Ok(found.and_then(|record| record.get(field.as_ref())).unwrap_or(default).clone())
+}
+
 pub fn one(value: &Value) -> Value {
     Value::list(vec![value.clone()])
 }
