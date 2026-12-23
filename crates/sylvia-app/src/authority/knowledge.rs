@@ -866,7 +866,7 @@ fn no_ruleset_party_card(
         .ok_or_else(|| rejected::<DomainError>("This party member has no character card"))?;
     Ok(Json::Object(object(vec![
         ("record_id", record_id.into()),
-        ("card", card.clone()),
+        ("card", card),
         (
             "meaning",
             "The character card this party member started from. Their Campaign State record is current \

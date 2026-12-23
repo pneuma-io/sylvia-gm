@@ -92,6 +92,8 @@ pub struct TurnLocals {
     pub buffered_response_blocks: Option<Vec<JsonMap>>,
     pub campaign_file_disposition_supported: bool,
     pub campaign_file_mutation_attempted: bool,
+    /// The turn's last attempted Campaign File change was refused by the Ruleset's own conditions.
+    pub campaign_file_change_refused_by_rules: bool,
     pub campaign_id: String,
     pub canonical_player_narration: Vec<JsonMap>,
     pub catalog_tool: Option<ModelMechanicsTool>,

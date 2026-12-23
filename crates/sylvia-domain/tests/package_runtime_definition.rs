@@ -84,7 +84,8 @@ fn a_runtime_may_declare_resources_and_what_its_tools_spend() {
         .as_array_mut()
         .unwrap()
         .truncate(1)));
-    assert!(refused(|runtime| runtime["tools"]["polish"]["spends"] = json!([])));
+    // A tool may say it costs nothing.
+    assert!(!refused(|runtime| runtime["tools"]["polish"]["spends"] = json!([])));
 }
 
 #[test]
