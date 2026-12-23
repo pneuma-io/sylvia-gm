@@ -77,8 +77,9 @@ fn check_case(case: &Value) -> Option<String> {
         (Err(error), Some(expected)) => {
             // The generator writes `'<text>'` inside a message as `'\0'`.
             let expected = expected.as_str().unwrap().replace("'\\0'", &format!("'{text}'"));
-            // The language has gained `if` since (D229), and the message lists it.
+            // The language has gained `if` (D229) and `lookup` (D243) since, and the message lists them.
             let expected = expected.replace("Available: abs, ceil, completions, floor, ", LISTED_NOW);
+            let expected = expected.replace(", len, max, ", ", len, lookup, max, ");
             error.message == expected && error.class_name() == case["class"].as_str().unwrap()
         }
         _ => false,
