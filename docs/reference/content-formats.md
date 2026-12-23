@@ -93,7 +93,9 @@ untruncated paths of 2 to 1,024 finite three-dimensional points within map bound
 The player-spatial bridge computes this drawing; full-scene preflight context is never exported.
 Only map identity/revision, points, cost and found/truncated flags reach the renderer. Snapshot
 hashes, evidence, query inputs, metadata and hidden geometry remain private. This declaration
-is separate from query-based `map_preview` and cannot be combined with it.
+is separate from query-based `map_preview` and cannot be combined with it. An action that
+declares a preflight and none of `preview`, `map_preview` and `preflight_path` has nothing of its
+own to draw, so a panel action's `spatial_preview` line stays.
 Nested state and participant scene reads use the same visible membership as spatial
 queries, including deterministic preflights. Mechanical metadata on visible rows stays
 inside Ruleset evaluation so actor references and visible terrain costs remain usable;
@@ -539,6 +541,17 @@ they have hands:
 
 ```yaml
 refill: {from: stamina, spend: 1, gives: "if(actor_state.winded == true, 1, actor_state.hands)"}
+```
+
+An expression may read one record of a list: `lookup(list, key, value, field, default)` gives
+`field` of the first record whose `key` equals `value`. It gives `default` when the list is null,
+when no record matches and when the matching record has no such field; a field that holds null is
+given as null. `key` and `field` are text, and all five arguments are given. Anything but a list
+of at most 1024 items is refused. For example, a control for sailors who have trained as a pilot
+to the second rank, where a sailor's training is a list of `{id, rank}`:
+
+```yaml
+granted_when: lookup(actor_state.training, 'id', 'pilot', 'rank', 0) >= 2
 ```
 
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,

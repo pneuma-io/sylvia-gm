@@ -841,7 +841,7 @@ pub(super) fn player_action_preview(
                 segment =
                     crate::map_segment_preview::segment_preview(&with_action, &Json::Object(data), selection)
                         .map_err(segment_failure)?;
-                if tool.player_controls.preflight.is_empty() {
+                if tool.player_controls.preflight.is_empty() || !tool.player_controls.has_own_preview() {
                     return Ok(segment);
                 }
             }

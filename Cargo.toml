@@ -11,6 +11,7 @@ members = [
     "crates/sylvia-engine",
     "crates/sylvia-store",
     "crates/sylvia-app",
+    "crates/sylvia-commands",
     "crates/sylvia-provider",
     "crates/sylvia-agent",
     "crates/sylvia-owner",
@@ -39,6 +40,7 @@ sylvia-domain = { path = "crates/sylvia-domain" }
 sylvia-engine = { path = "crates/sylvia-engine" }
 sylvia-store = { path = "crates/sylvia-store" }
 sylvia-app = { path = "crates/sylvia-app" }
+sylvia-commands = { path = "crates/sylvia-commands" }
 sylvia-provider = { path = "crates/sylvia-provider" }
 sylvia-agent = { path = "crates/sylvia-agent" }
 

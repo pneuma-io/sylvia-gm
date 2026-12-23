@@ -161,6 +161,12 @@ impl PlayerControls {
         Self { available: false, ..Self::default() }
     }
 
+    /// Whether the action declares something of its own to show before it is confirmed: a card, a
+    /// map preview or a preflight's route.
+    pub const fn has_own_preview(&self) -> bool {
+        self.map_preview.is_some() || self.preview.is_some() || self.preflight_path.is_some()
+    }
+
     /// The policy as JSON, each declaration in the shape it was declared in.
     pub fn to_json(&self) -> Json {
         let checks: Vec<Json> = self
@@ -712,4 +718,30 @@ pub fn resolve_inventory_action_parameters(
         parameters.insert(parameter.clone(), selection[source].clone());
     }
     Ok(parameters)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_player_controls;
+    use serde_json::json;
+
+    /// An action that only checks its rules first has nothing to draw, so the button's own line
+    /// on the map stays.
+    #[test]
+    fn a_preflight_alone_is_no_preview_of_its_own() {
+        for (declared, own) in [
+            (json!({}), false),
+            (json!({"preflight": ["check_reach"]}), false),
+            (json!({"preflight": ["check_reach"], "preview": {"title": "Reach"}}), true),
+            (
+                json!({"preflight": ["check_reach"],
+                       "preflight_path": {"scene": "state.deck", "route": "_route", "cost": "_cost"}}),
+                true,
+            ),
+        ] {
+            let controls = parse_player_controls(Some(&declared));
+            assert!(controls.available, "{declared}");
+            assert_eq!(controls.has_own_preview(), own, "{declared}");
+        }
+    }
 }

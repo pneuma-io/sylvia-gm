@@ -1,8 +1,8 @@
 //! Direct action and TURN commands: mechanics, rules choices, player and panel actions, action
 //! sequences and the campaign's panels.
 
-use crate::commands::params::{params, protocol, store_error, Param};
-use crate::dispatch_types::DispatchContext;
+use crate::params::{params, protocol, store_error, Param};
+use crate::CommandHost;
 use sylvia_app::authority::actions::{ActionError, ActionExecution};
 use sylvia_app::authority::direct_actions::{player_action, PlayerActionAnswer, PlayerActionRequest};
 use sylvia_base::{text, CodedError, CodedResult, Json, JsonMap};
@@ -11,7 +11,7 @@ use sylvia_domain::authority::{
 };
 
 /// `parameters`: absent is empty; anything else must be an object.
-pub(crate) struct ActionParameters(JsonMap);
+pub struct ActionParameters(JsonMap);
 
 impl Param for ActionParameters {
     fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
@@ -34,7 +34,7 @@ impl Param for WriterRole {
 }
 
 /// `choice_sequence`: absent is 0.
-pub(crate) struct ChoiceSequence(i64);
+pub struct ChoiceSequence(i64);
 
 impl Param for ChoiceSequence {
     fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
@@ -44,8 +44,8 @@ impl Param for ChoiceSequence {
 
 /// A player control's `source` must be an object, and its `selection` absent, `null` or an
 /// object; either failing is the same refusal.
-pub(crate) struct ControlSource(Json);
-pub(crate) struct ControlSelection(Json);
+pub struct ControlSource(Json);
+pub struct ControlSelection(Json);
 
 const CONTROL_SHAPES: &str = "Player control source and selection must be objects";
 
@@ -69,7 +69,7 @@ impl Param for ControlSelection {
 }
 
 /// Absent or `null` is `None`; anything else must be an object that is owned canonical JSON.
-pub(crate) struct Payload(Option<JsonMap>);
+pub struct Payload(Option<JsonMap>);
 
 impl Param for Payload {
     fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
@@ -96,7 +96,7 @@ fn action_error(error: ActionError) -> CodedError {
 }
 
 params! {
-    pub(crate) struct ExecuteAction {
+    pub struct ExecuteAction {
         parameters: ActionParameters, campaign_id: String, action_id: String, idempotency_key: String,
         writer: WriterRole, expected_revision: i64, turn_id: String, package_id: String, tool_name: String,
         session_id: Option<String>,
@@ -104,7 +104,7 @@ params! {
 }
 
 /// One mechanic, executed under the owner's own identity.
-pub(crate) async fn handle_execute_action(ctx: &DispatchContext, p: ExecuteAction) -> CodedResult<Json> {
+pub async fn handle_execute_action(ctx: &CommandHost, p: ExecuteAction) -> CodedResult<Json> {
     let command = ActionCommand {
         campaign_id: p.campaign_id,
         action_id: p.action_id,
@@ -125,15 +125,15 @@ pub(crate) async fn handle_execute_action(ctx: &DispatchContext, p: ExecuteActio
 }
 
 params! {
-    pub(crate) struct ResolveMechanicsChoice {
+    pub struct ResolveMechanicsChoice {
         campaign_id: String, action_id: String, resolution_id: String, expected_revision: i64,
         choice_id: String, option_id: String, choice_sequence: ChoiceSequence, session_id: Option<String>,
     }
 }
 
 /// One durable rules choice.
-pub(crate) async fn handle_resolve_mechanics_choice(
-    ctx: &DispatchContext,
+pub async fn handle_resolve_mechanics_choice(
+    ctx: &CommandHost,
     p: ResolveMechanicsChoice,
 ) -> CodedResult<Json> {
     let command = ResolveMechanicsChoiceCommand {
@@ -160,29 +160,26 @@ fn status(value: &str) -> Json {
     Json::Object(reply)
 }
 
-params! { pub(crate) struct Turn { campaign_id: String, turn_id: String } }
+params! { pub struct Turn { campaign_id: String, turn_id: String } }
 
-pub(crate) async fn handle_open_turn(ctx: &DispatchContext, p: Turn) -> CodedResult<Json> {
+pub async fn handle_open_turn(ctx: &CommandHost, p: Turn) -> CodedResult<Json> {
     sylvia_app::authority::turns::open_turn(&ctx.store, &p.campaign_id, &p.turn_id)
         .await
         .map_err(store_error)?;
     Ok(status("open"))
 }
 
-pub(crate) async fn handle_complete_turn(ctx: &DispatchContext, p: Turn) -> CodedResult<Json> {
+pub async fn handle_complete_turn(ctx: &CommandHost, p: Turn) -> CodedResult<Json> {
     sylvia_app::authority::turns::complete_turn(&ctx.store, &p.campaign_id, &p.turn_id)
         .await
         .map_err(store_error)?;
     Ok(status("completed"))
 }
 
-params! { pub(crate) struct RetryableInterruption { campaign_id: String, failed_attempt_id: String } }
+params! { pub struct RetryableInterruption { campaign_id: String, failed_attempt_id: String } }
 
 /// The interruption a Retry would resume, or `null`.
-pub(crate) async fn handle_retryable_interruption(
-    ctx: &DispatchContext,
-    p: RetryableInterruption,
-) -> CodedResult<Json> {
+pub async fn handle_retryable_interruption(ctx: &CommandHost, p: RetryableInterruption) -> CodedResult<Json> {
     let interruption = sylvia_app::authority::narration_attempts::retryable_interruption(
         &ctx.store,
         &p.campaign_id,
@@ -194,15 +191,15 @@ pub(crate) async fn handle_retryable_interruption(
 }
 
 params! {
-    pub(crate) struct PlayerAction {
+    pub struct PlayerAction {
         source: ControlSource, selection: ControlSelection, campaign_id: String, session_id: String,
         operation_id: String, expected_revision: i64, confirmation: Option<String>,
     }
 }
 
 /// A player's direct action from a saved result card's control, or its preview.
-pub(crate) async fn handle_execute_player_action(
-    ctx: &DispatchContext,
+pub async fn handle_execute_player_action(
+    ctx: &CommandHost,
     p: PlayerAction,
     preview_only: bool,
 ) -> CodedResult<Json> {
@@ -219,12 +216,12 @@ pub(crate) async fn handle_execute_player_action(
     answer_value(player_action(&ctx.store, &ctx.owner_id, &request).await.map_err(action_error)?)
 }
 
-params! { pub(crate) struct CampaignPanels { campaign_id: String, after_revision: Option<i64> } }
+params! { pub struct CampaignPanels { campaign_id: String, after_revision: Option<i64> } }
 
 /// The campaign's package panels, as the player is shown them (during a live GM response, as of
 /// the point the response has reached). A malformed `after_revision` is refused here, before the
 /// owner's own revision check.
-pub(crate) async fn handle_campaign_panels(ctx: &DispatchContext, p: CampaignPanels) -> CodedResult<Json> {
+pub async fn handle_campaign_panels(ctx: &CommandHost, p: CampaignPanels) -> CodedResult<Json> {
     let after_revision = p.after_revision.map(Json::from);
     sylvia_app::authority::campaign_panels::presented_campaign_panels(
         &ctx.store,
@@ -235,10 +232,10 @@ pub(crate) async fn handle_campaign_panels(ctx: &DispatchContext, p: CampaignPan
     .map_err(action_error)
 }
 
-params! { pub(crate) struct ActionSequence { session_id: String, sequence_id: Option<String> } }
+params! { pub struct ActionSequence { session_id: String, sequence_id: Option<String> } }
 
 /// The session's saved action queue, read as the player, or `null`.
-pub(crate) async fn handle_action_sequence(ctx: &DispatchContext, p: ActionSequence) -> CodedResult<Json> {
+pub async fn handle_action_sequence(ctx: &CommandHost, p: ActionSequence) -> CodedResult<Json> {
     use sylvia_app::action_sequences::action_sequence;
     use sylvia_app::authority::sequence_owner::AuthoritySequences;
     let owner = AuthoritySequences::new(&ctx.store, &ctx.owner_id);
@@ -248,15 +245,15 @@ pub(crate) async fn handle_action_sequence(ctx: &DispatchContext, p: ActionSeque
 }
 
 params! {
-    pub(crate) struct ComposeActionSequence {
+    pub struct ComposeActionSequence {
         campaign_id: String, session_id: String, sequence_id: String, expected_version: i64,
         expected_revision: i64, steps: Json,
     }
 }
 
 /// The player composes a queue; never as the GM's agent.
-pub(crate) async fn handle_compose_action_sequence(
-    ctx: &DispatchContext,
+pub async fn handle_compose_action_sequence(
+    ctx: &CommandHost,
     p: ComposeActionSequence,
 ) -> CodedResult<Json> {
     use sylvia_app::action_sequences::{compose_action_sequence, ComposeRequest};
@@ -275,15 +272,15 @@ pub(crate) async fn handle_compose_action_sequence(
 }
 
 params! {
-    pub(crate) struct ExecuteActionSequence {
+    pub struct ExecuteActionSequence {
         campaign_id: String, session_id: String, sequence_id: String, expected_version: i64,
         confirmation: Option<String>,
     }
 }
 
 /// The player executes a queue; never as the GM's agent.
-pub(crate) async fn handle_execute_action_sequence(
-    ctx: &DispatchContext,
+pub async fn handle_execute_action_sequence(
+    ctx: &CommandHost,
     p: ExecuteActionSequence,
 ) -> CodedResult<Json> {
     use sylvia_app::action_sequences::{execute_action_sequence, ExecuteRequest};
@@ -301,16 +298,16 @@ pub(crate) async fn handle_execute_action_sequence(
 }
 
 params! {
-    pub(crate) struct PanelAction {
+    pub struct PanelAction {
         campaign_id: String, surface_id: String, panel_action_id: String, operation_id: String,
         expected_revision: i64, selection: Payload, session_id: Option<String>,
     }
 }
 
-params! { pub(crate) struct Confirmation { confirmation: Option<String> } }
+params! { pub struct Confirmation { confirmation: Option<String> } }
 
 /// The matching panel action's receipt, or `null`.
-pub(crate) async fn handle_panel_action_receipt(ctx: &DispatchContext, p: PanelAction) -> CodedResult<Json> {
+pub async fn handle_panel_action_receipt(ctx: &CommandHost, p: PanelAction) -> CodedResult<Json> {
     use sylvia_app::authority::direct_actions::{panel_action_receipt, PanelActionReceipt};
     let request = PanelActionReceipt {
         campaign_id: p.campaign_id,
@@ -327,17 +324,13 @@ pub(crate) async fn handle_panel_action_receipt(ctx: &DispatchContext, p: PanelA
     }
 }
 
-pub(crate) enum PanelMode {
+pub enum PanelMode {
     Preview,
     Execute(Confirmation),
 }
 
 /// A panel action is a player action whose source is the panel.
-pub(crate) async fn handle_panel_action(
-    ctx: &DispatchContext,
-    p: PanelAction,
-    mode: PanelMode,
-) -> CodedResult<Json> {
+pub async fn handle_panel_action(ctx: &CommandHost, p: PanelAction, mode: PanelMode) -> CodedResult<Json> {
     let mut source = JsonMap::new();
     source.insert("kind".into(), "panel".into());
     source.insert("surface_id".into(), p.surface_id.into());
@@ -372,11 +365,11 @@ fn answer_value(answer: PlayerActionAnswer) -> CodedResult<Json> {
 }
 
 params! {
-    pub(crate) struct PlayerActionAvailability { campaign_id: String, expected_revision: i64, requests: Json }
+    pub struct PlayerActionAvailability { campaign_id: String, expected_revision: i64, requests: Json }
 }
 
-pub(crate) async fn handle_player_action_availability(
-    ctx: &DispatchContext,
+pub async fn handle_player_action_availability(
+    ctx: &CommandHost,
     p: PlayerActionAvailability,
 ) -> CodedResult<Json> {
     use sylvia_app::authority::direct_actions::player_action_availability;

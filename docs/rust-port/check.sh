@@ -65,12 +65,12 @@ command -v cargo >/dev/null 2>&1 || . "$HOME/.cargo/env"
 
 # Each part with a rough weight in minutes (a 4-vCPU Linux machine, warm cache), which --share
 # uses to balance machines.
-CRATES=(sylvia-base sylvia-domain sylvia-engine sylvia-store sylvia-app sylvia-provider
-  sylvia-agent sylvia-owner sylvia-compare sylvia-update-signing xtask)
+CRATES=(sylvia-base sylvia-domain sylvia-engine sylvia-store sylvia-app sylvia-commands
+  sylvia-provider sylvia-agent sylvia-owner sylvia-compare sylvia-update-signing xtask)
 declare -A WEIGHT=(
   [lint]=14 [release-inputs]=3 [update-vectors]=6 [desktop]=12 [sessions]=25 [browser]=10 [frontend]=8
   [tests-sylvia-base]=3 [tests-sylvia-domain]=6 [tests-sylvia-engine]=6 [tests-sylvia-store]=6
-  [tests-sylvia-app]=20 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14
+  [tests-sylvia-app]=20 [tests-sylvia-commands]=1 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14
   [tests-sylvia-compare]=3 [tests-sylvia-update-signing]=1 [tests-xtask]=8
   [srd-scenarios-1]=8 [srd-scenarios-2]=8 [srd-scenarios-3]=8
   [action-guarantee-1]=5 [action-guarantee-2]=5 [action-guarantee-3]=5
