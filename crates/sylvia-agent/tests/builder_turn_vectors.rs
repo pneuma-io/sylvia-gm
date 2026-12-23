@@ -266,7 +266,7 @@ fn stand_in_reader() -> sylvia_agent::builder::character_tools::ParticipantReade
 
 /// The loader's room rule and departure D43: the Ruleset skill's scenario paragraph says scenarios
 /// run without the tool loader, each request listing the tools offered so far and which can be
-/// called. Row 295: a section before [`ADVANCED`] says what a revision must keep for saved campaigns
+/// called. A section before [`ADVANCED`] says what a revision must keep for saved campaigns
 /// to update. 0.4.1's recorded skill text gets both, and its hash the new text's hash, wherever they
 /// appear.
 fn with_later_skill_text(vectors: &mut Json) {
