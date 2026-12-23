@@ -2395,6 +2395,16 @@
       `<b>${escapeHtml(actorInitials(name))}</b></span>`
     );
   }
+  // The importer's placeholder for a card without a line about itself (sylvia-app's IMPORTED_SUMMARY).
+  // It is written for models, so a player never sees it.
+  const IMPORTED_CARD_SUMMARY = 'Imported character source; explicit target adaptation required.';
+  /**
+   * A saved character's line about itself, or nothing.
+   * @param {{ summary?: string }} card
+   */
+  function characterSummary(card) {
+    return card.summary && card.summary !== IMPORTED_CARD_SUMMARY ? card.summary : '';
+  }
   /** @param {string | null} actorId */
   function mapBodyForActor(actorId) {
     for (const surface of state.panelProjection?.surfaces || []) {
@@ -3624,6 +3634,7 @@
     actionReadinessMarkup,
     actorInitials,
     characterFace,
+    characterSummary,
     actorTokenMarkup,
     askInApp,
     carriedCount,

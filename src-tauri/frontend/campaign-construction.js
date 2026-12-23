@@ -10,7 +10,7 @@
   const { chooseChatStart, newChatModelChoice, selectedModelChoice } = window.SylviaSettingsModels;
   const { rulesetPackageName } = window.SylviaRulesetBrowser;
   const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex, showHome } = window.SylviaCampaignIndex;
-  const { askInApp, characterFace } = window.SylviaGamePanels;
+  const { askInApp, characterFace, characterSummary } = window.SylviaGamePanels;
   const { openCampaign } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
   const { selectedIndexEntry, startBuilderChat } = lateBound('SylviaCampaignActions', [
@@ -451,7 +451,7 @@
     $('rift-create-companion').disabled = busy;
     if (face) face.innerHTML = profile ? characterFace(profile.name, profile.portrait) : '';
     summary.textContent = profile
-      ? `${profile.summary} Builder gives them game stats for this adventure; the card stays as it is.`
+      ? `${characterSummary(profile)} Builder gives them game stats for this adventure; the card stays as it is.`.trim()
       : profiles.length
         ? 'Choose a card to bring in as a companion; the card stays as it is.'
         : 'Import a character card in Settings, or save one in a Builder chat, to bring them in here.';
@@ -1841,13 +1841,6 @@
     const others = cards.filter((/** @type {JsonRecord} */ card) => !card.persona);
     return first ? [...own, ...others] : [...others, ...own];
   }
-  // An imported card's summary is the importer's placeholder (sylvia-app's IMPORTED_SUMMARY), about
-  // Ruleset adaptation; a No Ruleset party uses cards as they are, so it shows none.
-  const IMPORTED_CARD_SUMMARY = 'Imported character source; explicit target adaptation required.';
-  /** @param {JsonRecord} card */
-  function cardSummary(card) {
-    return card.summary && card.summary !== IMPORTED_CARD_SUMMARY ? card.summary : '';
-  }
   function noRulesetCompanionInputs() {
     return /** @type {HTMLInputElement[]} */ ([
       ...$('no-ruleset-companions').querySelectorAll('input[type="checkbox"]'),
@@ -1891,7 +1884,7 @@
     const row = $('no-ruleset-player-card');
     row.hidden = !own;
     row.innerHTML = own
-      ? `${characterFace(own.name, own.portrait)}<p class="construction-summary">${escapeHtml(cardSummary(own) || own.name)}</p>`
+      ? `${characterFace(own.name, own.portrait)}<p class="construction-summary">${escapeHtml(characterSummary(own) || own.name)}</p>`
       : '';
     const inputs = noRulesetCompanionInputs();
     inputs.forEach((input) => {
@@ -1942,7 +1935,7 @@
           `<input type="checkbox" value="${escapeHtml(card.id)}"${chosen.has(card.id) ? ' checked' : ''}>` +
           characterFace(card.name, card.portrait) +
           `<strong>${escapeHtml(card.name)}</strong>` +
-          (cardSummary(card) ? `<small>${escapeHtml(cardSummary(card))}</small>` : '') +
+          (characterSummary(card) ? `<small>${escapeHtml(characterSummary(card))}</small>` : '') +
           '</label>',
       )
       .join('');

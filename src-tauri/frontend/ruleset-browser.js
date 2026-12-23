@@ -77,12 +77,12 @@
     $('package-install-status').textContent = message;
   }
   /**
-   * How a character card's import went, brought into view: its preview is below the line that says so.
+   * How a character card's import went, brought into view.
    * @param {string} message
    */
   function setCharacterCardOutcome(message) {
-    setPackageInstallStatus(message);
-    $('package-install-status').scrollIntoView({ block: 'nearest' });
+    $('character-card-outcome').textContent = message;
+    $('character-card-outcome').scrollIntoView({ block: 'nearest' });
   }
   /** @param {boolean} busy */
   function setCharacterCardBusy(busy) {
@@ -126,10 +126,7 @@
       `${result.name} \u2014 ${persona ? 'Your persona' : 'Universal character card'}`;
     $('character-card-preview-status').textContent = persona ? 'The character you play' : 'Needs ruleset adaptations';
     $('character-card-preview-text').textContent =
-      result.summary ||
-      (persona
-        ? 'This persona has no description.'
-        : "The card keeps this character's story and personality. Adapt it to your chosen ruleset before play.");
+      result.summary || (persona ? 'This persona has no description.' : 'This character has no description.');
     $('character-card-preview-next').textContent = persona
       ? 'Sylvia offers this character first when you choose who to play. Adapt it before play in a campaign with a ruleset.'
       : 'Sylvia keeps a copy of your card. Adapt this character to your chosen ruleset before play.';
@@ -166,6 +163,7 @@
     if (state.characterCardBusy || !state.bridge?.preview_character_card_file) return;
     state.pendingCharacterCard = null;
     $('character-card-preview').hidden = true;
+    $('character-card-outcome').textContent = '';
     setCharacterCardBusy(true);
     try {
       const result = await state.bridge.preview_character_card_file();

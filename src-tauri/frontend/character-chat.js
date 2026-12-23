@@ -135,7 +135,7 @@
       const value = node('character-chat-model').value;
       return value === '' ? null : models()[Number(value)] || null;
     };
-    const { characterFace } = root.SylviaGamePanels;
+    const { characterFace, characterSummary } = root.SylviaGamePanels;
     const narrow = () => dialog.classList.contains('cc-narrow');
 
     function lock() {
@@ -196,7 +196,9 @@
       const card = selectedCard();
       node('character-chat-card-face').innerHTML = card ? characterFace(card.name, card.portrait) : '';
       node('character-chat-card-summary').textContent = card
-        ? (card.summary || '') + (card.has_greeting ? '' : ' This card has no greeting, so you speak first.')
+        ? [characterSummary(card), card.has_greeting ? '' : 'This card has no greeting, so you speak first.']
+            .filter(Boolean)
+            .join(' ')
         : 'No Universal character cards yet. Import one in Settings → Packages → Import Character Card.';
     }
 

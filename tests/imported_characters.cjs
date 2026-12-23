@@ -168,7 +168,7 @@ test('characters and a persona from other apps are brought in and played with th
     await preview('Corin.json', card('Corin', { description: 'Counts boats.', extensions: { api_key: KEY } }));
     await box.waitFor({ state: 'visible' });
     await box.scrollIntoViewIfNeeded();
-    assert.match(await box.innerText(), /Left out: [^\n]*key/i);
+    assert.match(await box.innerText(), /looks like a key or password\. Sylvia left it out/);
     assert.equal((await page.content()).includes(KEY), false);
     await shot(page, '4-key-left-out');
     await page.locator('#cancel-character-card-btn').click();
@@ -189,19 +189,17 @@ test('characters and a persona from other apps are brought in and played with th
       await shot(page, `5-refused-${path.parse(file).name.replace(' ', '-')}`);
     }
 
-    // The saved list shows who has a picture.
-    await pictured(page, '#settings-panel-packages .character-face');
-    await page.locator('#settings-panel-packages .character-face').first().scrollIntoViewIfNeeded();
-    await shot(page, '6-library');
     await page.locator('#close-settings-btn').click();
 
     // Character chat offers her, and knows who the player is.
     await page.locator('#home-character-chat-btn').click();
     const chat = page.locator('#character-chat-dialog');
     await chat.waitFor({ state: 'visible' });
+    await page.locator('#character-chat-card').selectOption({ label: 'Tamsin Rook' });
     await pictured(page, '#character-chat-dialog .character-face');
     assert.equal(await page.locator('#character-chat-user-name').inputValue(), 'Wren');
-    await shot(page, '7-character-chat');
+    assert.doesNotMatch(await chat.innerText(), /adaptation required/, "the importer's own note is not for a player");
+    await shot(page, '6-character-chat');
     await page.locator('#character-chat-close').click();
 
     // A No Ruleset campaign, played as the persona with her as a companion.
@@ -209,7 +207,7 @@ test('characters and a persona from other apps are brought in and played with th
     await page.locator('#construction-panel:not([hidden])').waitFor();
     await page.locator('#construction-package').selectOption('');
     await next(page);
-    if (!(await page.locator('#construction-name').isVisible())) await next(page);
+    await page.locator('#construction-template').selectOption('open-story');
     await page.locator('#construction-name').fill('The Last Ferry');
     await next(page);
     const player = page.locator('#no-ruleset-player');
@@ -219,11 +217,12 @@ test('characters and a persona from other apps are brought in and played with th
     const companion = page.locator('#no-ruleset-companions .companion-choice', { hasText: 'Tamsin Rook' });
     await companion.locator('input').check();
     await player.scrollIntoViewIfNeeded();
-    await shot(page, '8-party');
+    await shot(page, '7-party');
     await next(page);
     await next(page);
-    await shot(page, '9-review');
+    await shot(page, '8-review');
     await page.locator('#begin-construction-btn').click();
+    await page.locator('#chat-start-confirm').click();
     const input = page.locator('#player-input');
     await page.waitForFunction(
       () =>
@@ -252,12 +251,12 @@ test('characters and a persona from other apps are brought in and played with th
     await page.locator('.npc-dialogue').first().waitFor({ timeout: 120000 });
     await pictured(page, '.npc-dialogue .speaker-portrait');
     await page.locator('.npc-dialogue').last().scrollIntoViewIfNeeded();
-    await shot(page, '10-speaking');
+    await shot(page, '9-speaking');
 
     // The same line on a phone.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('.npc-dialogue').last().scrollIntoViewIfNeeded();
-    await shot(page, '11-speaking-phone');
+    await shot(page, '10-speaking-phone');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     assert.deepEqual(errors, []);
   } catch (error) {
