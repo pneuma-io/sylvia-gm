@@ -7573,20 +7573,29 @@ fn mara_swings() -> J {
 
 /// Mara Flint, the starter Barbarian (level 1, Strength 17), against the sturdy wolf 5 ft away,
 /// her turn first. The first step's replies start the fight.
-fn barbarian_fight(id: &str, mara_state: impl FnOnce(&mut J), mut steps: Vec<J>, rolls: Vec<J>) -> JsonMap {
+fn barbarian_fight(id: &str, mara_state: impl FnOnce(&mut J), steps: Vec<J>, rolls: Vec<J>) -> JsonMap {
+    barbarian_fight_after(id, mara_state, vec![], steps, rolls)
+}
+
+/// [`barbarian_fight`], with `before` played once the wolf is there and before the fight starts.
+fn barbarian_fight_after(
+    id: &str,
+    mara_state: impl FnOnce(&mut J),
+    before: Vec<J>,
+    mut steps: Vec<J>,
+    rolls: Vec<J>,
+) -> JsonMap {
     let (barbarian, mut state) = starter("barbarian", "mara");
     mara_state(&mut state);
-    let start = [
-        sturdy_wolf(),
-        tool(
-            "start_combat_encounter_entities",
-            json!({
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({
             "first_actor": "mara", "second_actor": "wolf-1", "first_surprised": false,
             "second_surprised": false, "tie_winner": "first",
             "combat_scenes": [field(vec![body("mara", [0.0, 0.0, 0.0], "humanoid"),
                                          body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
-        ),
-    ];
+    );
+    let start = [vec![sturdy_wolf()], before, vec![start]].concat();
     steps[0]["replies"].as_array_mut().unwrap().splice(0..0, start);
     let mut all_rolls = vec![d20(15), d20(5)];
     all_rolls.extend(rolls);
@@ -9200,13 +9209,13 @@ fn a_creature_can_hold_its_breath() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn rage_adds_its_damage_to_an_opportunity_attack() {
-    let result = barbarian_fight(
+    let result = barbarian_fight_after(
         "rage-opportunity",
         |_| {},
+        vec![hostile("mara", "wolf-1")],
         vec![step(
             "I rage and dare the wolf to run.",
             vec![
-                hostile("mara", "wolf-1"),
                 rage(),
                 ends_the_turn(),
                 tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [20, 0, 0]})),
@@ -9220,6 +9229,8 @@ fn rage_adds_its_damage_to_an_opportunity_attack() {
                     json!({"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
                            "disadvantage": false}),
                 ),
+                tool("complete_srd_coordinate_movement", json!({"continue_movement": true})),
+                ends_the_turn(),
             ],
             json!([committed(7), wolf_hp(29)]),
         )],
