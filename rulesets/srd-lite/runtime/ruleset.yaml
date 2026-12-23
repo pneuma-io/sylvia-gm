@@ -62537,7 +62537,7 @@ tools:
               _ray_raw_damage: _ray_raw_damage
           - set:
               field: _attack_unallocated_roll_penalty
-              value: max(0, -(_ray_raw_damage + damage_modifier))
+              value: max(0, -(_ray_raw_damage + _damage_modifier))
           - set:
               field: _damage_roll
               value:
@@ -62563,7 +62563,7 @@ tools:
             value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage
         - set:
             field: _actor_call_expression_1
-            value: max(0, _reaction_damage_total + damage_modifier)
+            value: max(0, _reaction_damage_total + _damage_modifier)
         - condition: actor_state.spell_divine_favor == true and (_attack_outcome == 'hit' or _attack_outcome
             == 'critical_hit') and attack_uses_weapon == true
           on_true:
