@@ -28,7 +28,7 @@
       "participant": { "party_role": "player_character" }
     }
   ],
-  "state": [{"key": "entities", "from_characters": true}],
+  "state": [{ "key": "entities", "from_characters": true }],
   "setup": [
     {
       "tool": "prepare_srd_creature",
@@ -102,7 +102,7 @@
               "revision": 1,
               "bounds": { "min": [-40, -30, 0], "max": [40, 30, 20] },
               "grid": { "cell_size": 5, "unit": "ft", "origin": [-40, -30] },
-              "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 20}]
+              "layers": [{ "id": "ground", "min_elevation": 0, "max_elevation": 20 }]
             },
             "entities": [
               {
@@ -263,22 +263,30 @@
     "left_reach": ["state", "pending_srd_movement", "stage"],
     "reactor": ["state", "pending_srd_movement", "candidates", 0, "actor"],
     "unfinished": ["state", "pending_srd_action_stack", 0],
-    "foe_at": ["state", "spatial_scene", "entities", {"id": "{foe}"}, "position"],
-    "hero_at": ["state", "spatial_scene", "entities", {"id": "{hero}"}, "position"],
+    "foe_at": ["state", "spatial_scene", "entities", { "id": "{foe}" }, "position"],
+    "hero_at": ["state", "spatial_scene", "entities", { "id": "{hero}" }, "position"],
     "hero_hp": ["entities", "{hero}", "hp"],
     "hero_name": ["entities", "{hero}", "name"],
     "kest_hp": ["entities", "kest", "hp"],
     "bram_hp": ["entities", "bram", "hp"],
     "grey_wolf_hp": ["entities", "grey-wolf", "hp"],
     "scarred_wolf_hp": ["entities", "scarred-wolf", "hp"],
-    "young_wolf_hp": ["entities", "young-wolf", "hp"]
+    "young_wolf_hp": ["entities", "young-wolf", "hp"],
+    "kest_at": ["state", "spatial_scene", "entities", { "id": "kest" }, "position"],
+    "bram_at": ["state", "spatial_scene", "entities", { "id": "bram" }, "position"],
+    "grey_wolf_at": ["state", "spatial_scene", "entities", { "id": "grey-wolf" }, "position"],
+    "scarred_wolf_at": ["state", "spatial_scene", "entities", { "id": "scarred-wolf" }, "position"],
+    "young_wolf_at": ["state", "spatial_scene", "entities", { "id": "young-wolf" }, "position"]
   },
   "endings": [
     {
       "name": "lost",
       "title": "Kest and Bram are down",
       "text": "The wolves won this one. The dice fall differently every time.",
-      "when": [{"value": "{kest_hp}", "at_most": 0}, {"value": "{bram_hp}", "at_most": 0}]
+      "when": [
+        { "value": "{kest_hp}", "at_most": 0 },
+        { "value": "{bram_hp}", "at_most": 0 }
+      ]
     },
     {
       "name": "won",
@@ -295,7 +303,10 @@
     {
       "about": "a wolf snaps at someone leaving its reach",
       "each": ["foe"],
-      "when": [{"value": "{left_reach}", "is": "selection"}, {"value": "{reactor}", "is": "{foe}"}],
+      "when": [
+        { "value": "{left_reach}", "is": "selection" },
+        { "value": "{reactor}", "is": "{foe}" }
+      ],
       "tool": "prepare_srd_coordinate_opportunity",
       "parameters": {
         "reactor_state": "{foe}",
@@ -312,7 +323,7 @@
     },
     {
       "about": "nobody else strikes at a creature leaving their reach",
-      "when": [{"value": "{left_reach}", "is": "selection"}],
+      "when": [{ "value": "{left_reach}", "is": "selection" }],
       "tool": "prepare_srd_coordinate_opportunity",
       "parameters": {
         "reactor_state": "{reactor}",
@@ -323,7 +334,7 @@
     },
     {
       "about": "that bite lands or misses",
-      "when": [{"value": "{left_reach}", "is": "attack"}],
+      "when": [{ "value": "{left_reach}", "is": "attack" }],
       "tool": "resolve_opportunity_attack",
       "parameters": {
         "target_is_charmer": false,
@@ -343,13 +354,13 @@
     },
     {
       "about": "and otherwise the move goes on to where it was headed",
-      "when": [{"value": "{left_reach}", "is": "resume"}],
+      "when": [{ "value": "{left_reach}", "is": "resume" }],
       "tool": "complete_srd_coordinate_movement",
       "parameters": { "continue_movement": true }
     },
     {
       "about": "an action already begun is finished first",
-      "when": [{"value": "{unfinished}", "is_not": null}],
+      "when": [{ "value": "{unfinished}", "is_not": null }],
       "tool": "complete_srd_pending_action",
       "parameters": { "pending_action_id": "{unfinished}" }
     },
@@ -362,7 +373,7 @@
         { "value": "{turn_of}", "is": "{foe}" },
         { "value": "{action}", "is": true },
         { "value": "{hero_hp}", "above": 0 },
-        { "value": {"gap": ["{foe_at}", "{hero_at}"]}, "at_most": 5 }
+        { "value": { "gap": ["{foe_at}", "{hero_at}"] }, "at_most": 5 }
       ],
       "tool": "resolve_adjudicated_creature_attack",
       "parameters": {
@@ -396,17 +407,26 @@
         { "value": "{turn_of}", "is": "{foe}" },
         { "value": "{action}", "is": true },
         { "value": "{hero_hp}", "above": 0 },
-        { "value": {"gap": ["{foe_at}", "{hero_at}"]}, "above": 5 },
+        { "value": { "gap": ["{foe_at}", "{hero_at}"] }, "above": 5 },
         { "value": "{movement}", "above": 0 }
       ],
       "tool": "move_srd_scene_creature",
-      "places": { "from": "{foe_at}", "toward": "{hero_at}", "within": "{movement}", "spacing": 5 },
+      "places": {
+        "from": "{foe_at}",
+        "toward": "{hero_at}",
+        "within": "{movement}",
+        "spacing": 5,
+        "clear_of": ["{kest_at}", "{bram_at}", "{grey_wolf_at}", "{scarred_wolf_at}", "{young_wolf_at}"]
+      },
       "parameters": { "actor_state": "{foe}", "destination": "{place}", "mode": "walk" }
     },
     {
       "about": "the wolf has done what it can",
       "each": ["foe"],
-      "when": [{"value": "{phase}", "is": "turn_active"}, {"value": "{turn_of}", "is": "{foe}"}],
+      "when": [
+        { "value": "{phase}", "is": "turn_active" },
+        { "value": "{turn_of}", "is": "{foe}" }
+      ],
       "tool": "end_combat_turn"
     }
   ]

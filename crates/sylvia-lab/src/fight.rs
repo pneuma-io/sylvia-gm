@@ -138,6 +138,9 @@ pub struct Places {
     pub toward: Json,
     pub within: Json,
     pub spacing: f64,
+    /// Where others stand: a place nearer to one of these than the spacing is taken.
+    #[serde(default)]
+    pub clear_of: Vec<Json>,
 }
 
 /// A value and what must be true of it; every comparison given must hold.
@@ -160,8 +163,9 @@ fn given<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Jso
     Json::deserialize(deserializer).map(Some)
 }
 
-/// How many places a rule tries before it gives way to the next rule.
-const PLACES_TRIED: usize = 16;
+/// How many places a rule tries before it gives way to the next rule. The desktop app stops its Game
+/// Master at the third refused call in a row and asks the player what to do.
+const PLACES_TRIED: usize = 2;
 
 impl Fight {
     pub fn read(bytes: &[u8]) -> Result<Self, String> {
@@ -189,6 +193,7 @@ impl Fight {
             templates.extend(rule.nearest.clone());
             if let Some(places) = &rule.places {
                 templates.extend([places.from.clone(), places.toward.clone(), places.within.clone()]);
+                templates.extend(places.clear_of.iter().cloned());
             }
             fight.knows(&templates, &rule.each, false)?;
             fight.knows(std::slice::from_ref(&rule.parameters), &rule.each, rule.places.is_some())?;
@@ -395,6 +400,8 @@ impl<'a> Reading<'a> {
             return Vec::new();
         };
         let now = gap(from, toward);
+        let taken: Vec<Point> = places.clear_of.iter().filter_map(read).filter(|at| *at != from).collect();
+        let free = |place| taken.iter().all(|at| gap(place, *at) >= places.spacing);
         let reach = ((within + now) / places.spacing).floor();
         let mut found = Vec::new();
         let mut across = -reach;
@@ -405,7 +412,11 @@ impl<'a> Reading<'a> {
                     [toward[0] + across * places.spacing, toward[1] + along * places.spacing, from[2]];
                 let walked = (place[0] - from[0]).hypot(place[1] - from[1]);
                 // Closer than now, and not where the other one stands.
-                if walked <= within && gap(place, toward) < now && (across, along) != (0.0, 0.0) {
+                if walked <= within
+                    && gap(place, toward) < now
+                    && (across, along) != (0.0, 0.0)
+                    && free(place)
+                {
                     found.push((gap(place, toward), walked, place));
                 }
                 along += 1.0;
@@ -482,6 +493,31 @@ mod tests {
         assert!(
             fight.at(&state("friend", [5, 0, 0], 2)).next_calls().is_empty(),
             "the player's turn has no rule"
+        );
+    }
+
+    #[test]
+    fn a_place_someone_stands_on_is_not_tried() {
+        let mut file = fight();
+        file["names"]["other"] = json!(["bodies", {"id": "other"}, "at"]);
+        file["turns"][1]["places"]["clear_of"] = json!(["{me}", "{you}", "{other}", "{gone}"]);
+        assert!(read(&file).is_err(), "a name the file doesn't give");
+        file["turns"][1]["places"]["clear_of"] = json!(["{me}", "{you}", "{other}"]);
+        let mut state = state("foe", [5, 0, 0], 4);
+        let walks = |state: &JsonMap| {
+            let calls = read(&file).unwrap().at(state).next_calls();
+            calls
+                .iter()
+                .filter(|call| call.tool == "walk")
+                .map(|call| call.parameters["to"].clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(walks(&state)[0], json!([1.0, 0.0, 0.0]), "nobody else is there");
+        state["made.up.bodies"].as_array_mut().unwrap().push(json!({"id": "other", "at": [1, 0, 0]}));
+        assert!(!walks(&state).contains(&json!([1.0, 0.0, 0.0])));
+        assert!(
+            !walks(&state).is_empty() && walks(&state).len() < 3,
+            "the app takes two refusals, not three"
         );
     }
 
