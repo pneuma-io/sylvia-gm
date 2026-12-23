@@ -33,8 +33,8 @@ use sylvia_domain::package_library::{
 };
 use sylvia_domain::package_library::{
     parse_campaign_setting_knowledge_bytes, parse_content_declarations_bytes, parse_gameplay_support_bytes,
-    CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH, CONTENT_DECLARATION_BYTE_LIMIT,
-    GAMEPLAY_SUPPORT_PATH,
+    ContentSourceAuthority, CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
+    CONTENT_DECLARATION_BYTE_LIMIT, GAMEPLAY_SUPPORT_PATH,
 };
 use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::SessionMessageKind;
@@ -604,7 +604,7 @@ fn compare_structured(
                     fn subset<T: PartialEq>(a: &[T], b: &[T]) -> bool {
                         a.iter().all(|item| b.contains(item))
                     }
-                    if !subset(&prior.source_authorities, &incoming.source_authorities)
+                    if !keeps_source_documents(&prior.source_authorities, &incoming.source_authorities)
                         || !subset(&prior.source_boundary_refs, &incoming.source_boundary_refs)
                     {
                         report.report(
@@ -814,11 +814,6 @@ fn tool_input_change(
                     return None;
                 }
             }
-            if let Some(description) = child.shift_remove("description") {
-                if !description.is_string() {
-                    return None;
-                }
-            }
             if let Some(fact) = child.shift_remove("x-sylvia-gm-fact").filter(|value| !value.is_null()) {
                 if !fact.is_object() {
                     return None;
@@ -978,10 +973,27 @@ fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'s
     Some(())
 }
 
-/// Takes out of an input what the review accepts, at every depth: its first type, its choices, and
+/// Whether every source document stays: its id, its document, its media type and its licence. Its
+/// version and hash say which text of the document a version was made from, and a Ruleset compiled
+/// from `ruleset-source.yaml` names that file here and a Setting names its own files, so both change
+/// with every revision. No campaign saves them.
+fn keeps_source_documents(before: &[ContentSourceAuthority], after: &[ContentSourceAuthority]) -> bool {
+    fn document(source: &ContentSourceAuthority) -> [&str; 4] {
+        [&source.identity, &source.document_id, &source.media_type, &source.license_id]
+    }
+    before.iter().all(|source| after.iter().any(|other| document(other) == document(source)))
+}
+
+/// Takes out of an input what the review accepts, at every depth: its description, which tells the
+/// model what to pass and never decides whether a call is valid, its first type, its choices, and
 /// `ease_inputs` for every object inside it. It goes through an object's `properties` and an
 /// array's `items`, and nowhere else. Whatever it leaves is compared whole.
 fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
+    for schema in [&mut *before, &mut *after] {
+        if schema.get("description").is_some_and(Json::is_string) {
+            schema.shift_remove("description");
+        }
+    }
     ease_first_type(before, after, classes);
     ease_choices(before, after, classes)?;
     if [&*before, &*after].iter().all(|schema| schema.get("properties").and_then(Json::as_object).is_some()) {
@@ -1877,9 +1889,9 @@ pub async fn adopt_campaign_rules_update(
 #[cfg(test)]
 mod tests {
     use super::{
-        actions_kept, added_fields_notice, added_state_fields, casts_become_template,
+        actions_kept, added_fields_notice, added_state_fields, casts_become_template, keeps_source_documents,
         panel_source_adds_fields, plain_list, runtime_removals, state_field_label,
-        surface_presentation_equal, tool_input_change, Conflicts, ModelToolBehavior,
+        surface_presentation_equal, tool_input_change, Conflicts, ContentSourceAuthority, ModelToolBehavior,
         ParticipantArtifactDeclaration, StatePredicate, SurfaceDeclaration, ToolBehaviors, ToolDeclaration,
     };
     use serde_json::json;
@@ -2067,6 +2079,34 @@ mod tests {
         }
     }
 
+    /// A description may change, come or go, in an input and inside one, and one on a bare object
+    /// doesn't keep it from getting its shape. A Sylvia annotation inside an input may not change.
+    #[test]
+    fn a_description_may_change_at_any_depth() {
+        let shapes = |hold: serde_json::Value| {
+            let [object, list] = inside(json!({"hold": hold}), None);
+            [schema(json!({"hold": hold}), &["hold"]), object, list]
+        };
+        let plain = shapes(json!({"type": "string"}));
+        let short = shapes(json!({"type": "string", "description": "Where it goes."}));
+        let long = shapes(json!({"type": "string", "description": "Where the cargo goes: fore or aft."}));
+        let bare = shapes(json!({"type": "object", "description": "The hold."}));
+        let typed = shapes(json!({"type": "object", "description": "The hold and its deck.",
+                                  "properties": {"deck": {"type": "string"}}}));
+        for at in 0..3 {
+            for (before, after) in [(&short, &long), (&plain, &short), (&short, &plain)] {
+                let change = tool_input_change(&before[at], &after[at], None);
+                assert_eq!(change.unwrap(), ["changed_model_guidance"], "{at}");
+            }
+            let shape = tool_input_change(&bare[at], &typed[at], None);
+            assert_eq!(shape.unwrap(), ["typed_object_inputs"], "{at}");
+        }
+        let marked = shapes(json!({"type": "string", "x-sylvia-gm-role": "actor"}));
+        for at in 1..3 {
+            assert!(tool_input_change(&plain[at], &marked[at], None).is_none(), "{at}");
+        }
+    }
+
     /// Anything else inside an input stops the update, in an object and in the items of a list.
     #[test]
     fn other_changes_inside_an_input_are_not() {
@@ -2138,6 +2178,26 @@ mod tests {
             (cargo(one.clone(), json!({})), cargo(one, json!({"additionalProperties": false})));
         assert!(tool_input_change(&open, &closed, None).is_none());
         assert!(tool_input_change(&closed, &open, None).is_none());
+    }
+
+    /// A source document may have a new text; it may not become another document, change its licence
+    /// or go.
+    #[test]
+    fn a_source_document_may_be_revised_but_not_replaced() {
+        let source = |document: &str, version: &str, license: &str| ContentSourceAuthority {
+            identity: "bell.source".into(),
+            document_id: document.into(),
+            version: version.into(),
+            media_type: "application-yaml".into(),
+            content_sha256: format!("hash of {version}"),
+            license_id: license.into(),
+        };
+        let first = [source("bell", "1.0.0", "NOASSERTION")];
+        assert!(keeps_source_documents(&first, &[source("bell", "1.0.1", "NOASSERTION")]));
+        assert!(keeps_source_documents(&[], &first));
+        assert!(!keeps_source_documents(&first, &[source("whistle", "1.0.1", "NOASSERTION")]));
+        assert!(!keeps_source_documents(&first, &[source("bell", "1.0.1", "CC-BY-4.0")]));
+        assert!(!keeps_source_documents(&first, &[]));
     }
 
     /// An optional input may be dropped: the update waits for the turn to finish, so no call that
