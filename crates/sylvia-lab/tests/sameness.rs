@@ -172,7 +172,8 @@ fn is_enemy_action(text: &str) -> bool {
 
 /// What only a control that may be used now has, or that says whether it may: none may while the
 /// desktop's Game Master answers.
-const OFFERS: [&str; 5] = ["available", "direct_actions_available", "map_preview", "preview", "reason"];
+const OFFERS: [&str; 6] =
+    ["available", "closed", "direct_actions_available", "map_preview", "preview", "reason"];
 
 /// Panels and controls without their [`OFFERS`].
 fn unoffered(reply: &Json) -> Json {
@@ -568,7 +569,8 @@ async fn on_the_desktop(play: &Play) -> Vec<String> {
         let difference = if name == "session_history_page" {
             let whole = whole_story(&context, raw).await;
             history_difference(raw["beforeSequence"].is_null(), expected, &found, &whole)
-        } else if ended && ["campaign_panels", "player_action_availability"].contains(&name) {
+        } else if ended && ["campaign_panels", "player_action_availability", "player_options"].contains(&name)
+        {
             json_difference(&unoffered(&comparable(expected)), &unoffered(&comparable(&found)))
         } else {
             json_difference(&comparable(expected), &comparable(&found))
