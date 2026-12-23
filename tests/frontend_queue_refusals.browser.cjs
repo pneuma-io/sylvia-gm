@@ -252,11 +252,12 @@ test('every map bar action with Queue off says why beside it, and the off Queue 
 
 test('an attack after a queued cast says in the owner’s words that no action is left, beside its off Queue', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
+  const attack = 'attack-melee-strength';
   try {
     const { page, errors } = await open(browser, { queued: [step('cast', 'cast-fire_bolt', { target: 'guard', spell: 'fire_bolt' })],
-      options: [{ action: 'attack-melee-strength', available: false, reason: 'No Action left after the steps already queued.' }] });
+      options: [{ action: attack, available: false, reason: 'No Action left after the steps already queued.' }] });
     const map = page.locator(`[data-panel-id="${MAP}"]`);
-    await map.locator('[data-tactical-action="attack-melee-strength"]').first().click();
+    await map.locator(`[data-tactical-action="${attack}"]`).first().click();
     await page.evaluate((MAP) => {
       const api = window.refusalQA;
       const surface = api.state.panelProjection.surfaces.find((item) => item.id === MAP);
