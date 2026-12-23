@@ -67698,6 +67698,8 @@ tools:
         confirmation: required
         response: on_request
         actor_parameter: actor
+        preflight:
+        - qualify_srd_held_weapon_attack
         checks:
         - condition: combat.phase == "turn_active"
           reason: Only on your turn in combat.
@@ -362481,6 +362483,104 @@ tools:
       required: false
     - name: reach
       type: number
+  qualify_srd_held_weapon_attack:
+    description: Whether an attack's mode and ability fit the weapon in the attacker's hand, in words
+      for the player, before the attack is made. resolve_srd_settled_weapon_attack decides every attack.
+    effects:
+    - set:
+        field: _held_weapon_id
+        value: weapon
+    - condition: (weapon == null or weapon == '') and actor_state.weapon_sets != null
+      on_true:
+      - require:
+          condition: actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set]
+            != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand != null
+            and actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand in definitions.weapons
+          error: There is no weapon in your main hand.
+      - set:
+          field: _held_weapon_id
+          value: actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand
+    - condition: attack_sequence == 'primary' and weapon_hand != 'off' and _held_weapon_id != null and
+        _held_weapon_id in definitions.weapons
+      on_true:
+      - set:
+          field: _held_info
+          value: definitions.weapons[_held_weapon_id]
+      - require:
+          condition: attack_mode != 'melee' or _held_info.kind == 'melee'
+          error: The weapon in your hand isn't a melee weapon.
+      - require:
+          condition: attack_mode != 'ranged' or _held_info.kind == 'ranged'
+          error: The weapon in your hand isn't a ranged weapon.
+      - require:
+          condition: attack_mode != 'thrown' or 'thrown' in _held_info.properties
+          error: The weapon in your hand can't be thrown.
+      - require:
+          condition: '''ammunition'' not in _held_info.properties or (actor_state.ammunition != null and
+            actor_state.ammunition[_held_info.ammunition_type] >= 1)'
+          error: No ammunition left for the weapon in your hand.
+      - require:
+          condition: _held_weapon_id != 'dart' or (actor_state.resources != null and actor_state.resources.darts
+            != null and actor_state.resources.darts >= 1)
+          error: No darts left.
+      - require:
+          condition: attack_ability != 'strength' or _held_info.kind == 'melee' or 'finesse' in _held_info.properties
+          error: The weapon in your hand attacks with Dexterity.
+      - condition: attack_ability == 'dexterity' and _held_info.kind == 'melee' and 'finesse' not in _held_info.properties
+        on_true:
+        - set:
+            field: _held_other_weapons
+            value: []
+        - condition: actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and
+            actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand
+            in definitions.weapons
+          on_true:
+          - list_push:
+              list: _held_other_weapons
+              value: actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand
+        - call: derive_srd_martial_arts
+          params:
+            actor: '{_actor_id}'
+            actor_state: '{_actor_state_id}'
+            other_wielded_weapons: '{_held_other_weapons}'
+          export_context:
+            _martial_arts_available: _martial_arts_available
+        - require:
+            condition: _martial_arts_available == true and (_held_info.category == 'simple' or 'light' in
+              _held_info.properties)
+            error: The weapon in your hand attacks with Strength.
+    parameters:
+    - param_actor_626cffaede114fb6
+    - param_actor_state_d3c054b169a46c77
+    - name: weapon
+      required: false
+    - name: attack_mode
+      type: enum
+      enum_values:
+      - melee
+      - ranged
+      - thrown
+    - name: attack_ability
+      type: enum
+      enum_values:
+      - strength
+      - dexterity
+    - name: attack_sequence
+      type: enum
+      enum_values:
+      - primary
+      - light_bonus
+      - light_nick
+      default: primary
+    - name: weapon_hand
+      type: enum
+      required: false
+      enum_values:
+      - main
+      - 'off'
+    metadata:
+      category: internal
+      visible_to_player: false
   derive_srd_equipped_weapon:
     description: Derive the selected actual weapon and both-hand use from saved equipment, never model
       grip flags.
