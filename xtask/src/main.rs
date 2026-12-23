@@ -80,8 +80,10 @@ Checks
   cycles [--list]             fail on an import cycle of more than three files that
                               xtask/cycles-allowlist.txt doesn't name; --list shows every cycle
   ratchet [--update | --show MEASURE AREA]
-                              fail when a count in xtask/ratchet.txt rises, or a harness limit is
-                              missing from docs/architecture/harness-limits.md
+                              fail when a count rises above xtask/ratchet.txt and the changes in
+                              xtask/ratchet-changes/, a harness limit is missing from
+                              docs/architecture/harness-limits.md, or a difference isn't a file of
+                              its own in docs/rust-port/differences/
   owner-features              fail when the shipped owner enables test-only features or crates
   deps                        fail when the dependencies between workspace crates differ from
                               xtask/crate-deps.txt

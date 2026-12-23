@@ -8,7 +8,7 @@ Y3, T1 to T7). Module paths are those of the port: `pyjson` is now `sylvia_base:
 `pynum` `json_sum`, `pymath` `float_math` and `pydata` `data_ops`.
 
 The players' and authors' view of these changes is `../differences.md`, which the release notes
-link to. A new difference goes there, not here.
+link to. A new difference is a file in `../differences/`, not a row here.
 
 | # | Where | Python | Rust | Why | Test |
 | --- | --- | --- | --- | --- | --- |

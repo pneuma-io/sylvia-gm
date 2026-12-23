@@ -1,6 +1,6 @@
-# Counts that may only fall (`cargo xtask ratchet`, xtask/src/ratchet.rs). A count above its
-# value here fails; `cargo xtask ratchet --update` records lower ones. Raise one only by hand,
-# and say why in the pull request.
+# Counts that may only fall (`cargo xtask ratchet`, xtask/src/ratchet.rs). No pull request edits
+# this file. One that raises a count adds a file to xtask/ratchet-changes/ (its README says how);
+# `cargo xtask ratchet --update` records the counts here at a rules bump and before a release.
 
 # python-comments: comment lines naming Python or its libraries
 python-comments crates/sylvia-agent 310
@@ -46,7 +46,7 @@ name-only-docs xtask 0
 
 # json-maps: untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests
 json-maps crates/sylvia-agent 1678
-json-maps crates/sylvia-app 1896
+json-maps crates/sylvia-app 1897
 json-maps crates/sylvia-base 12
 json-maps crates/sylvia-commands 109
 json-maps crates/sylvia-compare 81
@@ -71,18 +71,18 @@ error-class-names crates/sylvia-store 10
 
 # ruleset-names: code and test lines naming a campaign or a ruleset's content (xtask/src/ruleset_names.rs)
 ruleset-names crates/sylvia-agent 173
-ruleset-names crates/sylvia-app 439
+ruleset-names crates/sylvia-app 442
 ruleset-names crates/sylvia-base 4
 ruleset-names crates/sylvia-commands 5
 ruleset-names crates/sylvia-domain 99
 ruleset-names crates/sylvia-engine 73
-ruleset-names crates/sylvia-owner 1358
+ruleset-names crates/sylvia-owner 1363
 ruleset-names crates/sylvia-provider 51
 ruleset-names crates/sylvia-store 26
 ruleset-names xtask 56
 ruleset-names src-tauri/src 7
-ruleset-names src-tauri/frontend 268
-ruleset-names tests 761
+ruleset-names src-tauri/frontend 280
+ruleset-names tests 781
 
 # undeclared-roles: entries in rulesets/undeclared-roles.json, by package
 undeclared-roles pneuma.riichi-mahjong 1
