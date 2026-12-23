@@ -8678,6 +8678,42 @@ fn a_turn_open_at_the_update_is_free_and_the_next_one_counts() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A 0.4.1 campaign takes the update while the wolf's turn is open. The wolf plays that turn out,
+/// but what it spends isn't counted, so its turn doesn't end by itself. The GM is asked for a
+/// rules step instead of a story until it is over, ends it in that same reply, and Bram's begins
+/// with everything back.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monsters_turn_open_at_the_update_is_ended_by_the_gm() {
+    let (fighter, state) = fighter_of_level(5);
+    let mut before = bram_meets_the_wolf();
+    before[1]["arguments"]["combat_scenes"] = json!([field(vec![
+        body("bram", [0.0, 0.0, 0.0], "humanoid"),
+        body("wolf-1", [45.0, 0.0, 0.0], "beast")
+    ])]);
+    before.extend([tool("take_dodge_action", json!({"actor": "bram"})), ends_the_turn()]);
+    let mut stopped = step("I wait for it.", before, json!([committed(2), committed(3)]));
+    stopped["replies"].as_array_mut().unwrap().pop();
+    stopped["stopped"] = json!(true);
+    let [update, resume] = takes_the_update();
+    let turn_of = |who: &str| json!({"subject": "state", "path": [COMBAT, "active_actor"], "equals": who});
+    let result = play_from_041(json!({
+        "id": "update-open-monster-turn-041", "description": "The update lands in a monster's turn.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [fighter],
+        "rolls": [d20(15), d20(5), d20(2), d20(2)],
+        "steps": [
+            stopped, update, resume,
+            step("I stand my ground.",
+                 vec![wolf_moves_to(5.0), wolf_attacks(json!({"target": "bram"})), ends_the_turn()],
+                 json!([committed(0), committed(1), committed(2), turn_of("bram"),
+                        holds("bram", "action", json!(1))]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The Haste action pays for the attack that says it uses it, once, and leaves the action.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]

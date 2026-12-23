@@ -16506,6 +16506,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           },
           "witness_state_ids": {
@@ -16644,6 +16645,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           },
           "use_multiattack": {
@@ -21410,6 +21412,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           },
           "use_martial_arts_die": {
@@ -21685,6 +21688,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           },
           "use_multiattack": {
@@ -44853,6 +44857,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           }
         },
@@ -46024,6 +46029,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           }
         },
@@ -51497,6 +51503,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           },
           "use_multiattack": {
@@ -51716,6 +51723,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           },
           "use_martial_arts_die": {
@@ -51999,6 +52007,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           },
           "use_martial_arts_die": {
@@ -53445,6 +53454,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           },
           "use_martial_arts_die": {
@@ -55383,6 +55393,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           }
         },
@@ -57153,6 +57164,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           }
         },
@@ -58229,6 +58241,7 @@
             "default": false,
             "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           }
         },

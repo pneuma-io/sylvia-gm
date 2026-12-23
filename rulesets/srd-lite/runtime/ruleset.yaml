@@ -369082,6 +369082,7 @@ parameter_declarations:
     type: boolean
     required: false
     default: false
+    model_hidden: true
     description: Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.
   param_contingent_fact_tag_6ddb058d82da6cce:
     name: contingent_fact_tag
