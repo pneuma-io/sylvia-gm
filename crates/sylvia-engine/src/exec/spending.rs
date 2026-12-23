@@ -280,8 +280,8 @@ pub fn plan(
     Ok(if short.is_empty() { Plan::Pay { cost, charges } } else { Plan::Unpaid { cost, short } })
 }
 
-/// Each count the charges touch, as it holds once every charge is taken.
-fn after(charges: &[Charge]) -> BTreeMap<(String, String), i64> {
+/// Each count the charges touch, by its entity and field, as it holds once every charge is taken.
+pub fn after(charges: &[Charge]) -> BTreeMap<(String, String), i64> {
     let mut counts: BTreeMap<(String, String), i64> = BTreeMap::new();
     for charge in charges {
         let at = (charge.entity.clone(), charge.field.clone());

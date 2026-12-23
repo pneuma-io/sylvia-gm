@@ -276,7 +276,7 @@ pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Of
     offered.player_decides =
         panels["player_control"].is_null() || panels["player_control"]["available"] == true;
     let clock = std::time::Instant::now();
-    let options = match player_options(store, CAMPAIGN).await {
+    let options = match player_options(store, CAMPAIGN, &json!([])).await {
         Ok(options) => {
             print_cost(&options, clock.elapsed());
             json!(options)

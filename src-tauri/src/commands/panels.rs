@@ -68,6 +68,11 @@ pub async fn execute_action_sequence(window: WebviewWindow, command: Value) -> R
 }
 
 #[tauri::command]
+pub async fn player_options(window: WebviewWindow, campaign_id: String) -> Result<Value, String> {
+    owner_call_async(window, "player_options", json!({"campaign_id": campaign_id})).await
+}
+
+#[tauri::command]
 pub async fn player_action_availability(
     window: WebviewWindow,
     campaign_id: String,

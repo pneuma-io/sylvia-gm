@@ -383,6 +383,11 @@ impl PackageMechanic {
         &self.0.package_id
     }
 
+    /// Whether the runtime declares this tool as an end of the turn.
+    pub(crate) fn ends_turn(&self) -> bool {
+        self.guarantees().is_some_and(|declared| declared.boundaries.turn_end.contains(&self.0.tool_name))
+    }
+
     /// The runtime's `action_guarantees`, if it declares any. Package admission validated the
     /// section, so a section that doesn't parse is treated as absent.
     pub(crate) fn guarantees(&self) -> Option<Arc<ActionGuarantees>> {
@@ -1100,6 +1105,8 @@ pub fn materialize_player_action_previewer(
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlayerDecision {
     pub reason: Option<String>,
+    /// Whether the reason is a cost the holder can't pay.
+    pub unpaid: bool,
     pub cost: Vec<Cost>,
 }
 
@@ -1109,6 +1116,13 @@ pub struct PlayerDecision {
 pub struct Seen {
     pub state: JsonMap,
     pub participants: JsonMap,
+}
+
+impl Seen {
+    /// A copy of the records as `package`'s tools read them.
+    fn bridge(&self, package: &str) -> Result<MemoryStateBridge, ExecError> {
+        MemoryStateBridge::new(package, &dict_of(&self.state), Some(&dict_of(&self.participants)))
+    }
 }
 
 /// The names a control's own declaration reads, with their values.
@@ -1143,17 +1157,53 @@ impl PlayerActionChecker {
         if !self.0.policy.available {
             return PlayerDecision {
                 reason: Some("This Ruleset's player controls are unavailable".into()),
-                cost: Vec::new(),
+                ..PlayerDecision::default()
             };
         }
-        let mut cost = Vec::new();
-        let reason = match self.run(parameters, seen, open, &mut cost) {
+        let (mut cost, mut unpaid) = (Vec::new(), false);
+        let reason = match self.run(parameters, seen, open, &mut cost, &mut unpaid) {
             Ok(reason) => reason,
             Err(ControlError::Rejected(reason)) => Some(reason),
             // An invalid expression or missing state cannot enable a control or expose its inputs.
             Err(ControlError::Other) => Some("This action's availability could not be determined".into()),
         };
-        PlayerDecision { reason, cost }
+        PlayerDecision { reason, unpaid, cost }
+    }
+
+    /// The campaign's records once this tool's cost for these inputs is taken, or `None` when it
+    /// takes nothing now: it costs nothing, can't be paid, or its own preconditions refuse it.
+    pub fn paid(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> Option<Seen> {
+        let inner = &*self.0;
+        let host = inner.host();
+        let tool = host.tool(&inner.tool_name)?;
+        let mut bridge = seen.bridge(&inner.package_id).ok()?;
+        let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false).ok()?;
+        let budget = ExecutionBudget { open_inputs: open.clone(), ..ExecutionBudget::default() };
+        let mut dice = Dice::new();
+        let prepared = prepare_tool_context(
+            &inner.tool_name,
+            &bound,
+            &*host,
+            Some(&mut bridge),
+            Combat::Bridge,
+            &budget,
+            &mut dice,
+            None,
+            None,
+            NestedMode::Preflight,
+        );
+        let Ok(Prepared::Context(ctx)) = prepared else { return None };
+        let counts = sylvia_engine::exec::spending::after(&ctx.extras.charges);
+        let mut after = seen.clone();
+        let entities = after.state.get_mut(&format!("{}.entities", inner.package_id))?;
+        for ((entity, field), count) in counts {
+            let mut at = entities.get_mut(&entity)?;
+            for part in field.split('.') {
+                at = at.as_object_mut()?.entry(part).or_insert_with(|| Json::Object(JsonMap::new()));
+            }
+            *at = count.into();
+        }
+        Some(after)
     }
 
     fn run(
@@ -1162,15 +1212,12 @@ impl PlayerActionChecker {
         seen: &Seen,
         open: &BTreeSet<String>,
         cost: &mut Vec<Cost>,
+        unpaid: &mut bool,
     ) -> Control<Option<String>> {
         let inner = &*self.0;
         let host = inner.host();
         let tool = host.tool(&inner.tool_name).ok_or(ControlError::Other)?;
-        let mut bridge = MemoryStateBridge::new(
-            &inner.package_id,
-            &dict_of(&seen.state),
-            Some(&dict_of(&seen.participants)),
-        )?;
+        let mut bridge = seen.bridge(&inner.package_id)?;
         let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
         let budget = ExecutionBudget { open_inputs: open.clone(), ..ExecutionBudget::default() };
         let mut dice = Dice::new();
@@ -1190,6 +1237,7 @@ impl PlayerActionChecker {
             let mut ctx = match prepared {
                 Prepared::Result(result) => {
                     cost.clone_from(&result.cost);
+                    *unpaid = !result.cost.is_empty();
                     return Ok(Some(unmet_reason(&result, &tool.pre_conditions)));
                 }
                 Prepared::Context(ctx) => ctx,

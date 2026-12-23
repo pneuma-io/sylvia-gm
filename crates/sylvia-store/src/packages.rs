@@ -1398,6 +1398,17 @@ impl AuthorityStore {
         list_candidates(&*self.connect()?)
     }
 
+    /// Every published version of a package and its content hash, first published first.
+    pub fn published_versions(&self, package_id: &str) -> StoreResult<Vec<(String, String)>> {
+        let connection = self.connect()?;
+        let mut statement = connection.prepare_cached(
+            "SELECT version, content_sha256 FROM package_candidate_memberships \
+             WHERE package_id = ? ORDER BY rowid",
+        )?;
+        let rows = statement.query_map([package_id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Whether a published candidate holds this exact package.
     pub fn holds_published_package(&self, identity: (&str, &str, &str)) -> StoreResult<bool> {
         let (package_id, version, content_sha256) = identity;

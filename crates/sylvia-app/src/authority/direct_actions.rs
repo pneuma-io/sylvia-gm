@@ -1049,7 +1049,7 @@ pub(super) fn decide_resolved(
     let control = if open.is_empty() {
         with_measured_facts(control, campaign)?
     } else {
-        open.extend(fact_inputs(&control.tool).filter(|name| !control.parameters.contains_key(name)));
+        open.extend(open_facts(&control));
         control
     };
     if !control.tool.player_controls.available {
@@ -1068,6 +1068,11 @@ pub(super) fn decide_resolved(
         control.actor_parameter.as_deref(),
     )?;
     decide_player_action(&control.tool, &control.parameters, seen, &open)
+}
+
+/// The facts the engine measures for a control's tool that aren't measured yet.
+pub(super) fn open_facts(control: &ResolvedControl) -> BTreeSet<String> {
+    fact_inputs(&control.tool).filter(|name| !control.parameters.contains_key(name)).collect()
 }
 
 /// The inputs a tool's schema says the engine measures (`x-sylvia-gm-fact`).
@@ -1116,41 +1121,43 @@ fn check_one(
     // A preview shows the player's own selection, never a measured value (see `prepare`).
     let shown_parameters = control.parameters.clone();
     let tool = control.tool.clone();
-    let cost = decide_resolved(control, moment, &BTreeSet::new())?;
+    let cost = super::queued_steps::decide(control, moment, &BTreeSet::new())?;
     let presentation = player_action_preview(store, &tool, &shown_parameters, snapshot, source, selection)?
         .unwrap_or_default();
     Ok((presentation, cost))
 }
 
+/// A list of at most 256 `{"source", "selection"}` objects, or a refusal.
+pub(super) fn control_requests(given: &Json) -> Result<Vec<Json>, ActionError> {
+    let request = |item: &Json| {
+        item.as_object()
+            .is_some_and(|map| map.len() == 2 && map.contains_key("source") && map.contains_key("selection"))
+    };
+    match given {
+        Json::Array(items) if items.len() <= 256 && items.iter().all(request) => Ok(items.clone()),
+        _ => Err(rejected("Player control check requests are invalid")),
+    }
+}
+
 /// Each control's checks, without reserving actions, rolling dice or changing state. `requests` is
 /// the value given; anything but a list of at most 256 `{"source", "selection"}` objects is
 /// refused. A busy campaign, a campaign not in play, no open TURN or a pending choice answers every
-/// request with that reason.
+/// request with that reason. `queued` is what the player already queued ahead, in the same shape.
 pub async fn player_action_availability(
     store: &StoreHandle,
     campaign_id: &str,
     expected_revision: i64,
     requests: &Json,
+    queued: &Json,
 ) -> Result<JsonMap, ActionError> {
-    let valid = match requests {
-        Json::Array(items) => {
-            items.len() <= 256
-                && items.iter().all(|item| {
-                    item.as_object().is_some_and(|map| {
-                        map.len() == 2 && map.contains_key("source") && map.contains_key("selection")
-                    })
-                })
-        }
-        _ => false,
-    };
-    if !valid {
-        return Err(rejected("Player control check requests are invalid"));
-    }
+    let (requests, queued) = (control_requests(requests)?, control_requests(queued)?);
     let _operation = store.operation()?;
     let busy = store.lanes().work.count(campaign_id) != 0;
-    let (campaign_id, requests) = (campaign_id.to_owned(), requests.as_array().cloned().unwrap_or_default());
+    let campaign_id = campaign_id.to_owned();
     store
-        .call(move |store| Ok(availability_on(store, &campaign_id, expected_revision, &requests, busy)))
+        .call(move |store| {
+            Ok(availability_on(store, &campaign_id, expected_revision, &requests, &queued, busy))
+        })
         .await?
         .map_err(ActionError::from)
 }
@@ -1186,6 +1193,8 @@ pub(super) struct Moment<'a> {
     pub(super) campaign: &'a sylvia_domain::authority::CampaignState,
     scope: Option<JsonMap>,
     seen: Result<Seen, &'static str>,
+    /// The steps queued ahead of what is decided.
+    pub(super) queued: Option<super::queued_steps::Queued>,
 }
 
 impl<'a> Moment<'a> {
@@ -1201,7 +1210,20 @@ impl<'a> Moment<'a> {
             Some(reason) => Err(reason),
             None => Ok(seen_of(campaign, true)?),
         };
-        Ok(Self { campaign, scope, seen })
+        Ok(Self { campaign, scope, seen, queued: None })
+    }
+
+    /// The same moment with `steps` (`{"source", "selection"}` each) queued ahead.
+    pub(super) fn after(
+        mut self,
+        store: &AuthorityStore,
+        snapshot: &CampaignSnapshot,
+        steps: &[Json],
+    ) -> Result<Self, Failure> {
+        if let (Ok(now), false) = (&self.seen, steps.is_empty()) {
+            self.queued = Some(super::queued_steps::queued(store, snapshot, now, steps)?);
+        }
+        Ok(self)
     }
 
     /// Why no control can be used now, if none can.
@@ -1226,6 +1248,7 @@ fn availability_on(
     campaign_id: &str,
     expected_revision: i64,
     requests: &[Json],
+    queued: &[Json],
     busy: bool,
 ) -> Result<JsonMap, Failure> {
     let action_ids: Vec<String> = requests
@@ -1260,7 +1283,7 @@ fn availability_on(
         turns: display.turns,
         continuity: display.continuity,
     };
-    let moment = Moment::of(store, &snapshot.state, busy)?;
+    let moment = Moment::of(store, &snapshot.state, busy)?.after(store, &snapshot, queued)?;
     let mut results = Vec::new();
     for request in requests {
         let mut reason = moment.closed().map(str::to_owned);
