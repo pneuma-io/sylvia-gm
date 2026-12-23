@@ -79,7 +79,7 @@ ruleset-names crates/sylvia-engine 73
 ruleset-names crates/sylvia-owner 1371
 ruleset-names crates/sylvia-provider 51
 ruleset-names crates/sylvia-store 26
-ruleset-names xtask 55
+ruleset-names xtask 56
 ruleset-names src-tauri/src 7
 ruleset-names src-tauri/frontend 280
 ruleset-names tests 781
@@ -95,6 +95,7 @@ ruleset-check pneuma.riichi-mahjong:precondition_reason_missing 1
 ruleset-check pneuma.riichi-mahjong:state_kinds_missing 1
 ruleset-check sylvia.srd-lite.bg3:control_granted_when_missing 46
 ruleset-check sylvia.srd-lite.bg3:precondition_reason_missing 112
+ruleset-check sylvia.srd-lite.bg3:runtime_call_input_missing 4
 ruleset-check sylvia.srd-lite.bg3:runtime_expression_name_unknown 751
 ruleset-check sylvia.srd-lite.bg3:runtime_placeholder_name_unknown 13
 ruleset-check sylvia.srd-lite.bg3:state_kinds_missing 1
