@@ -318,6 +318,7 @@ pub fn record_campaign_file_rejection(
     state: &mut ProviderTurnState,
     error: AuthorityRefusal<'_>,
 ) -> CodedResult<()> {
+    state.locals.campaign_file_change_refused_by_rules = error.code == RULESET_REFUSAL;
     let mut rejection = object(vec![("status", json!("rejected")), ("code", json!(error.code))]);
     if matches!(error.error_type, "MechanicsRejected" | "RulesetPreconditionRejected") {
         let empty = Default::default();
@@ -325,6 +326,11 @@ pub fn record_campaign_file_rejection(
         if error.code == RULESET_REFUSAL {
             let mut refused = mechanics_rejection_feedback(error.code, error.message, details);
             refused.insert("field_paths".into(), json!(details.field_paths));
+            // A closing scene the player has read can't be told again, so only the update can change.
+            if !state.locals.closing_words_shown {
+                let instruction = instruction("campaign_file_refused_by_rules");
+                refused.insert("instruction".into(), json!(instruction));
+            }
             return leave_result(state, refused, true);
         }
         rejection.insert("field_paths".into(), json!(details.field_paths));
