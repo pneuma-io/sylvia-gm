@@ -230,7 +230,7 @@ async fn automatic_steps(host: &CommandHost, response: &mut Response) -> CodedRe
 /// The response's next call and the automatic steps it leads to, saved and shown. `false` once no
 /// rule applies or the fight has ended.
 pub async fn step(host: &CommandHost, fight: &Fight, response: &mut Response) -> CodedResult<bool> {
-    let (revision, state) = head(host, &response.campaign_id).await?;
+    let (_, state) = head(host, &response.campaign_id).await?;
     if fight.ending(&state).is_some() {
         return Ok(false);
     }
@@ -241,6 +241,8 @@ pub async fn step(host: &CommandHost, fight: &Fight, response: &mut Response) ->
     let identity = response.next_identity()?;
     let mut refusals = Vec::new();
     for (index, call) in calls.iter().enumerate() {
+        // A call that fails inside the Ruleset is saved as failed, which moves the campaign on.
+        let (revision, _) = head(host, &response.campaign_id).await?;
         match execute(host, &fight.package, response, call, &format!("{identity}-{index}"), revision).await? {
             Ok(lines) => {
                 response.calls += 1;
