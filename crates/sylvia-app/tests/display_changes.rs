@@ -330,11 +330,12 @@ const SKIPPED_READERS: [&str; 15] = [
 ];
 
 /// Files that may name a history-only evidence kind, and why.
-const NAMING_ALLOWED: [(&str, &str); 4] = [
+const NAMING_ALLOWED: [(&str, &str); 5] = [
     ("crates/sylvia-store/src/display_changes.rs", "the lists themselves"),
     ("crates/sylvia-store/src/sessions.rs", "the session history page itself"),
     ("crates/sylvia-store/src/export.rs", "a campaign export, which the page never polls"),
-    ("crates/sylvia-owner/src/owner_json.rs", "how the session history shows them"),
+    ("crates/sylvia-commands/src/owner_json.rs", "how the session history shows them"),
+    ("crates/sylvia-app/src/context_markers.rs", "the markers the session history shows for two of them"),
 ];
 
 fn workspace() -> std::path::PathBuf {
@@ -375,7 +376,8 @@ fn no_skipped_read_uses_a_history_only_kind() {
         }
     }
     let mut files = Vec::new();
-    for crate_folder in ["crates/sylvia-app/src", "crates/sylvia-store/src", "crates/sylvia-owner/src"] {
+    for name in ["sylvia-app", "sylvia-store", "sylvia-commands", "sylvia-owner"] {
+        let crate_folder = format!("crates/{name}/src");
         rust_files(&root.join(crate_folder), &mut files);
     }
     for file in files {
