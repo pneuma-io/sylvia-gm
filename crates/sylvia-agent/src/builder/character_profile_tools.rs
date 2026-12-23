@@ -12,7 +12,7 @@ use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 use sylvia_app::character_profiles::{
-    is_profile_id, validate_character_profile, CharacterProfile, MAX_PROFILE_BYTES,
+    is_profile_id, validate_character_profile, without_kept_settings, CharacterProfile, MAX_PROFILE_BYTES,
 };
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
 use sylvia_app::workspace_files::{content_version, write_text};
@@ -30,8 +30,9 @@ pub type ProfileImport = Arc<dyn Fn(&[u8]) -> Result<JsonMap, DomainError> + Sen
 /// The largest section `read_character_profile_section` returns, 64 KiB of JSON text.
 const MAX_SECTION_BYTES: usize = 65536;
 
-/// The profile sections a model may read.
-const SECTIONS: [&str; 12] = [
+/// The profile sections a model may read. `import_source` says only which file a character came
+/// from: its format, container, size and checksum.
+const SECTIONS: [&str; 11] = [
     "identity",
     "biography",
     "relationships",
@@ -41,7 +42,6 @@ const SECTIONS: [&str; 12] = [
     "lore",
     "metadata",
     "assets",
-    "foreign_configuration",
     "import_source",
     "authored_profile",
 ];
@@ -125,7 +125,7 @@ fn card(owner: &Owner, params: &JsonMap, importing: bool) -> Result<Json, Stop> 
             ("version", version.into()),
             ("source_sha256", preview.source_sha256.clone().into()),
             ("conversion_preview", preview.report()),
-            ("profile_preview", Json::Object(preview.profile)),
+            ("profile_preview", without_kept_settings(&Json::Object(preview.profile))),
             ("campaign_ready", Json::Bool(false)),
             ("adaptation_required", Json::Bool(true)),
         ])));
@@ -144,7 +144,7 @@ fn read_section(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
     if !SECTIONS.contains(&section) {
         return Err(Stop::Invalid("Select a declared profile section".into()));
     }
-    let mut value = source.profile.get(section).cloned().unwrap_or(Json::Null);
+    let mut value = source.profile.get(section).map_or(Json::Null, without_kept_settings);
     let entry_id = text(params, "entry_id");
     if !entry_id.is_empty() {
         let entries = match (&value, section) {
@@ -206,7 +206,7 @@ fn open_profile(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
     let source = (owner.read)(artifact_id, text(params, "expected_content_sha256"))?;
     let path =
         owner.guardrail.validate(text(params, "destination_path"), true).map_err(|_| Stop::PathDenied)?;
-    let mut content = json::dumps(&source.profile, Dump::INDENT2.ascii(false));
+    let mut content = json::dumps(&without_kept_settings(&source.profile), Dump::INDENT2.ascii(false));
     content.push('\n');
     let expected = params.get("expected_version").and_then(Json::as_str);
     let version = write_text(&path, &content, expected)?;

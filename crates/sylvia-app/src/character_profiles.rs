@@ -402,6 +402,23 @@ impl PlayerLooks {
     }
 }
 
+/// `value` without the settings of another app a profile keeps for the player: on the profile, its
+/// lore and each lore entry. A model, a campaign and anything else a profile is copied to gets
+/// this form; only the library holds the settings.
+pub fn without_kept_settings(value: &Json) -> Json {
+    fn remove(value: &mut Json) {
+        if let Some(members) = value.as_object_mut() {
+            members.shift_remove("foreign_configuration");
+            members.values_mut().for_each(remove);
+        } else if let Some(items) = value.as_array_mut() {
+            items.iter_mut().for_each(remove);
+        }
+    }
+    let mut value = value.clone();
+    remove(&mut value);
+    value
+}
+
 /// `set(value) == expected` for a mapping.
 fn has_exactly(map: &JsonMap, expected: &[&str]) -> bool {
     map.len() == expected.len() && expected.iter().all(|key| map.contains_key(*key))
