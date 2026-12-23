@@ -719,11 +719,37 @@ pub(super) fn resolve_panel_control(
     };
     let label = sylvia_domain::json_read::python_text(action.get("label").unwrap_or(&panel_action_id));
     let actor_parameter = tool.player_controls.actor_parameter.clone().or(binding_actor);
-    let control = ResolvedControl { tool, parameters, label, actor_parameter };
+    let mut control = ResolvedControl { tool, parameters, label, actor_parameter };
+    fill_copied_inputs(&mut control);
     if !callable_now {
         return Err(not_callable_reason(store, &snapshot.state, &control, &BTreeSet::new())?);
     }
     Ok(control)
+}
+
+/// The inputs a tool declares as a copy of another one (`x-sylvia-gm-derived`), each with the
+/// input it copies.
+pub(super) fn copied_inputs(tool: &super::content_reads::CatalogTool) -> Vec<(String, String)> {
+    let properties = tool.input_schema.get("properties").and_then(Json::as_object);
+    let copy = |(input, schema): (&String, &Json)| {
+        let derived = schema.get("x-sylvia-gm-derived")?;
+        (derived.get("kind")?.as_str()? == "copy")
+            .then(|| Some((input.clone(), derived.get("source")?.as_str()?.to_owned())))
+            .flatten()
+    };
+    properties.into_iter().flatten().filter_map(copy).collect()
+}
+
+/// Fill in the control's copied inputs, as they are for the Game Master's call, so a control binds
+/// only what the player chooses. An input the control gives itself stays.
+pub(super) fn fill_copied_inputs(control: &mut ResolvedControl) {
+    for (input, source) in copied_inputs(&control.tool) {
+        if !control.parameters.contains_key(&input) {
+            if let Some(value) = control.parameters.get(&source).cloned() {
+                control.parameters.insert(input, value);
+            }
+        }
+    }
 }
 
 /// A panel action whose package has no tool for its intent.
@@ -815,7 +841,7 @@ pub(super) fn player_action_preview(
                 segment =
                     crate::map_segment_preview::segment_preview(&with_action, &Json::Object(data), selection)
                         .map_err(segment_failure)?;
-                if tool.player_controls.preflight.is_empty() {
+                if tool.player_controls.preflight.is_empty() || !tool.player_controls.has_own_preview() {
                     return Ok(segment);
                 }
             }

@@ -4,28 +4,29 @@
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 
 /// How one parameter reads from the request, and what a malformed one is refused with.
-pub(crate) trait Param: Sized {
+pub trait Param: Sized {
     fn read(value: Option<&Json>, key: &str) -> CodedResult<Self>;
 }
 
 /// A command's parameters, parsed from the request.
-pub(crate) trait FromParams: Sized {
+pub trait FromParams: Sized {
     fn from_params(params: &JsonMap) -> CodedResult<Self>;
 }
 
 /// Declares a command's parameter struct, one field per key. Fields parse in declaration order,
 /// so the first malformed one is the one refused.
+#[macro_export]
 macro_rules! params {
     ($(#[$meta:meta])* $vis:vis struct $name:ident { $($field:ident: $ty:ty),* $(,)? }) => {
         $(#[$meta])*
         $vis struct $name {
-            $(pub(crate) $field: $ty,)*
+            $($vis $field: $ty,)*
         }
 
-        impl $crate::commands::params::FromParams for $name {
+        impl $crate::params::FromParams for $name {
             fn from_params(params: &sylvia_base::JsonMap) -> sylvia_base::CodedResult<Self> {
                 Ok(Self {
-                    $($field: $crate::commands::params::Param::read(
+                    $($field: $crate::params::Param::read(
                         params.get(stringify!($field)),
                         stringify!($field),
                     )?,)*
@@ -34,7 +35,7 @@ macro_rules! params {
         }
     };
 }
-pub(crate) use params;
+pub use params;
 
 /// A command without parameters ignores whatever the request sends.
 impl FromParams for () {
@@ -50,12 +51,12 @@ impl FromParams for JsonMap {
     }
 }
 
-pub(crate) fn parse<T: FromParams>(params: &JsonMap) -> CodedResult<T> {
+pub fn parse<T: FromParams>(params: &JsonMap) -> CodedResult<T> {
     T::from_params(params)
 }
 
 /// One parameter, for a command whose reading depends on what earlier work found.
-pub(crate) fn field<T: Param>(params: &JsonMap, key: &str) -> CodedResult<T> {
+pub fn field<T: Param>(params: &JsonMap, key: &str) -> CodedResult<T> {
     T::read(params.get(key), key)
 }
 
@@ -91,7 +92,7 @@ impl Param for bool {
 }
 
 /// A boolean whose absence means `true`.
-pub(crate) struct DefaultTrue(pub(crate) bool);
+pub struct DefaultTrue(pub bool);
 
 impl Param for DefaultTrue {
     fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
@@ -155,14 +156,14 @@ impl Param for Option<Json> {
 
 /// A parameter its command checks only after earlier work, so a malformed one is refused at the
 /// same point as before: `get` reads it then.
-pub(crate) struct Later<T> {
+pub struct Later<T> {
     value: Option<Json>,
     key: String,
     read: std::marker::PhantomData<T>,
 }
 
 impl<T: Param> Later<T> {
-    pub(crate) fn get(&self) -> CodedResult<T> {
+    pub fn get(&self) -> CodedResult<T> {
         T::read(self.value.as_ref(), &self.key)
     }
 }
@@ -175,7 +176,7 @@ impl<T> Param for Later<T> {
 
 /// A name safe to use as a file stem: `[A-Za-z0-9][A-Za-z0-9._-]{0,127}`.
 #[derive(Debug, Clone)]
-pub(crate) struct ArtifactId(pub(crate) String);
+pub struct ArtifactId(pub String);
 
 impl Param for ArtifactId {
     fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
@@ -192,28 +193,28 @@ impl Param for ArtifactId {
 }
 
 /// A malformed request: code `command_rejected`.
-pub(crate) fn protocol(message: &str) -> CodedError {
+pub fn protocol(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("OwnerProtocolError")
 }
 
 /// A refusal of a well-formed request: code `command_rejected`.
-pub(crate) fn rejected(message: &str) -> CodedError {
+pub fn rejected(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("CommandRejected")
 }
 
 /// A refusal with its own code.
-pub(crate) fn refused(code: &str, message: impl Into<String>) -> CodedError {
+pub fn refused(code: &str, message: impl Into<String>) -> CodedError {
     CodedError::new(code, message).with_error_type("CommandRejected")
 }
 
 /// A store failure as a handler's error: a store rejection keeps its code, message and kind;
 /// anything else is internal.
-pub(crate) fn store_error(error: sylvia_store::StoreError) -> CodedError {
+pub fn store_error(error: sylvia_store::StoreError) -> CodedError {
     error.rejection().unwrap_or_else(|| CodedError::new("internal_error", error.to_string()))
 }
 
 /// `canonicalize` without Windows' `\\?\` prefix.
-pub(crate) fn resolve_strict(path: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+pub fn resolve_strict(path: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
     let resolved = std::fs::canonicalize(path)?;
     let text = resolved.to_string_lossy();
     Ok(if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
@@ -226,7 +227,7 @@ pub(crate) fn resolve_strict(path: &std::path::Path) -> std::io::Result<std::pat
 }
 
 /// A flag in a reply or a stored record: only `true` is set.
-pub(crate) fn flag(value: Option<&Json>) -> bool {
+pub fn flag(value: Option<&Json>) -> bool {
     value == Some(&Json::Bool(true))
 }
 

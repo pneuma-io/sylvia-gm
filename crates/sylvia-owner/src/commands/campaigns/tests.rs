@@ -1,11 +1,11 @@
 //! The campaign commands' tests, against recorded answers.
 
 use super::common::*;
-use super::library::*;
 use super::ready::*;
 use crate::commands::params::*;
 use std::io::Read;
 use sylvia_base::{Json, JsonMap};
+use sylvia_commands::campaign_reads::campaign_entry_value;
 
 fn workspace(path: &str) -> std::path::PathBuf {
     crate::util::source_root().join(path)

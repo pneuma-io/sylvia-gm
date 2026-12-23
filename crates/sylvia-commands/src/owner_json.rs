@@ -9,9 +9,9 @@
 //! - `working_context_checkpoint`: only its marker (the continuation notes stay private);
 //! - `gm_wire_journal` and `gm_native_records`: only the context ledger's markers
 //!   (`journal_marker` and `native_marker`, with `_stub_marker`, from
-//!   `sylvia_agent::context_ledger`).
+//!   `sylvia_app::context_markers`).
 
-use sylvia_agent::context_ledger::{journal_marker, native_marker, JOURNAL_KIND, NATIVE_KIND};
+use sylvia_app::context_markers::{journal_marker, native_marker, JOURNAL_KIND, NATIVE_KIND};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::session::SessionMessage;
 
@@ -254,21 +254,6 @@ pub fn receipt_value(receipt: &sylvia_domain::authority::MechanicsExecutionRecei
             value.insert("choice_sequence".into(), receipt.choice_sequence.into());
         }
     }
-    Ok(Json::Object(value))
-}
-
-/// A session run's result: `{canonical, receipts, interruption}`.
-pub fn session_run_value(result: &sylvia_agent::session_loop::SessionRunResult) -> CodedResult<Json> {
-    let mut value = JsonMap::new();
-    value.insert(
-        "canonical".into(),
-        Json::Array(result.canonical.iter().map(canonical_event_value).collect::<CodedResult<_>>()?),
-    );
-    value.insert(
-        "receipts".into(),
-        Json::Array(result.receipts.iter().map(receipt_value).collect::<CodedResult<_>>()?),
-    );
-    value.insert("interruption".into(), result.interruption.as_ref().map_or(Json::Null, interruption_value));
     Ok(Json::Object(value))
 }
 

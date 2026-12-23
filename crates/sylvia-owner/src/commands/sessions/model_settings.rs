@@ -1,24 +1,13 @@
 //! A session's model settings: the reasoning, speed and model switches, and the `/model` command.
 
 use super::common::{config_json, once_pair, pending_once_model, session_fields};
-use crate::commands::params::{params, protocol, store_error, Param};
+use crate::commands::params::{field, params, protocol, store_error, FromParams, Param};
+use crate::commands::provider_config::setting;
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::text;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::session::SessionRecordFields;
 use sylvia_provider::config::Data;
-
-/// A value for the provider settings, which check it themselves; absent is none. Kept here, not
-/// in `params`, so `params` imports no command file.
-impl Param for Data {
-    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
-        match value {
-            None => Ok(Self::None),
-            Some(value) => sylvia_provider::config::data_from_json(value)
-                .map_err(crate::commands::provider_config::config_error),
-        }
-    }
-}
 
 /// A chosen reasoning effort, as sent; its type is checked once the session is idle.
 pub(crate) struct EffortChoice(Json);
@@ -276,7 +265,7 @@ pub(super) async fn switch_session_model(
         sylvia_provider::config::provider_settings::session_model_once_settings(sources, &path, &session_key)
     })?)?;
     if let Json::Object(pending) = &pending {
-        let expected = |key: &str| Data::read(pending.get(key), key);
+        let expected = |key: &str| setting(pending, key);
         let (expected_provider, expected_model) = (expected("provider_id")?, expected("model_id")?);
         crate::commands::provider_config::with_sources(|sources| {
             sylvia_provider::config::provider_writes::clear_session_model_once_settings(
@@ -318,9 +307,21 @@ pub(super) async fn switch_session_model(
     Ok(Json::Object(reply))
 }
 
-params! {
-    pub(crate) struct SwitchSessionModel {
-        session_id: String, provider_id: Data, model_id: Data, mode: Option<String>,
+pub(crate) struct SwitchSessionModel {
+    session_id: String,
+    provider_id: Data,
+    model_id: Data,
+    mode: Option<String>,
+}
+
+impl FromParams for SwitchSessionModel {
+    fn from_params(params: &JsonMap) -> CodedResult<Self> {
+        Ok(Self {
+            session_id: field(params, "session_id")?,
+            provider_id: setting(params, "provider_id")?,
+            model_id: setting(params, "model_id")?,
+            mode: field(params, "mode")?,
+        })
     }
 }
 
