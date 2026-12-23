@@ -21,7 +21,7 @@ use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::package_runtime::PACKAGE_RUNTIME_PATH;
 use sylvia_app::ruleset_check::{
     check_package, check_shipped_pack, counts_by_rule, is_character_of, locate_lines, locate_record_lines,
-    PACKAGE_RECORD_PATH,
+    undecided_exports, PACKAGE_RECORD_PATH,
 };
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_domain::error::RulesetDiagnostic;
@@ -57,12 +57,14 @@ pub(crate) struct Checked {
     /// Every package of the archive, those without findings included.
     pub packages: Vec<String>,
     pub findings: Vec<RulesetDiagnostic>,
+    /// The calls of each package the export rule can't decide.
+    pub undecided_exports: Vec<(String, usize)>,
 }
 
 impl Checked {
     fn new(source: String, admitted: &AdmittedPackageArchive, findings: Vec<RulesetDiagnostic>) -> Self {
         let packages = admitted.manifests.iter().map(|manifest| manifest.package_id.clone()).collect();
-        Checked { source, packages, findings }
+        Checked { source, packages, findings, undecided_exports: undecided_exports(admitted) }
     }
 }
 
@@ -73,7 +75,7 @@ fn run(root: &Path, packages: &[&String], counts_only: bool) -> Result<usize> {
         packages.iter().map(|path| named(Path::new(path.as_str()))).collect::<Result<Vec<_>>>()?
     };
     let mut total = 0;
-    for Checked { source, packages, findings } in &checked {
+    for Checked { source, packages, findings, undecided_exports } in &checked {
         total += findings.len();
         println!("{source}: {} finding(s)", findings.len());
         let mut by_package: BTreeMap<String, Vec<&RulesetDiagnostic>> =
@@ -83,6 +85,12 @@ fn run(root: &Path, packages: &[&String], counts_only: bool) -> Result<usize> {
         }
         for (package, found) in &by_package {
             println!("  package {}", if package.is_empty() { "(archive)" } else { package });
+            if let Some((_, calls)) = undecided_exports.iter().find(|(id, _)| id == package) {
+                println!(
+                    "    runtime_export_name_unknown can't decide {calls} call(s): the called tool picks the \
+                     names it writes as it runs"
+                );
+            }
             if found.is_empty() {
                 println!("    no findings");
                 continue;

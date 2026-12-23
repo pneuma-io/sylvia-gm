@@ -74,6 +74,14 @@ pub const RULES: &[Rule] = &[
         code: "runtime_placeholder_name_unknown",
         requires: "every name a {placeholder} in text reads is a parameter, a variable the tool sets, or an engine value",
     },
+    Rule {
+        code: "runtime_export_name_unknown",
+        requires: "every name a call asks for (export_context) is one the called tool can set",
+    },
+    Rule {
+        code: "runtime_call_input_missing",
+        requires: "a call passes every input the called tool requires, unless that input has a default or comes from state",
+    },
     Rule { code: "action_guarantees_missing", requires: "the runtime declares its action guarantees" },
     Rule { code: "character_building_shape", requires: "each part of character_building is a mapping" },
     Rule { code: "character_building_unknown_key", requires: "character_building uses only the fields its format defines" },
@@ -238,6 +246,25 @@ pub fn check_package(admitted: &AdmittedPackageArchive) -> Vec<RulesetDiagnostic
         findings.extend(found);
     }
     order(dedupe(findings))
+}
+
+/// How many calls of each package ask the called tool for a name `runtime_export_name_unknown` can't
+/// decide, because that tool writes variables whose names it picks as it runs. Only packages with
+/// such a call are listed.
+pub fn undecided_exports(admitted: &AdmittedPackageArchive) -> Vec<(String, usize)> {
+    admitted
+        .manifests
+        .iter()
+        .enumerate()
+        .filter_map(|(index, manifest)| {
+            let file = admitted
+                .files
+                .iter()
+                .find(|file| file.manifest == index && file.file.path() == PACKAGE_RUNTIME_PATH)?;
+            let count = rules::undecided_exports(&admitted.read_file(file).ok()?);
+            (count > 0).then(|| (manifest.package_id.clone(), count))
+        })
+        .collect()
 }
 
 /// Fill in the line of every finding about `file` from its source `text`.
