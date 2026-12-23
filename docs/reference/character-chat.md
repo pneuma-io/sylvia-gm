@@ -9,7 +9,7 @@ character chat changes campaigns, cards or packages.
 Home → Character chat lists the saved Universal character cards (Settings → Packages → Import
 Character Card adds them) and saved chats. Starting a chat records the exact card identity
 (`artifact_id` and `content_sha256`), the chosen model and an optional name for the player
-(default "You"). A V2 card's default greeting becomes the character's first message; a card
+(default "You", or the name of the player's one imported persona). A V2 card's default greeting becomes the character's first message; a card
 without one lets the player speak first. Saved chats reopen from the same list.
 
 ## What the model receives

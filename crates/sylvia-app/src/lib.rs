@@ -26,6 +26,7 @@ pub mod campaign_repair;
 pub mod campaign_rift;
 pub mod campaign_starting_world;
 mod card_file;
+mod card_picture;
 mod card_shape;
 pub mod character_building;
 pub mod character_card_import;

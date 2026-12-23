@@ -1,5 +1,6 @@
-//! The ready-made character portraits (`app-data/portraits`): which characters in a campaign have
-//! one, and the image itself.
+//! Character portraits: which characters in a campaign have one, and the image itself. A portrait is
+//! one of the ready-made ones (`app-data/portraits`) or the picture an imported character came with
+//! ([`crate::character_card_import::imported_portrait`]), which always goes first.
 //!
 //! [`campaign_cast`] reads a campaign's cast on the store thread, and [`portraits_for`] answers who
 //! in it has art, by id, with each image's frame and never the image. [`portrait_image`] reads one
@@ -12,6 +13,10 @@
 //! add nothing to what is sent to the model.
 
 use crate::bundled::index::BundledPackages;
+use crate::character_card_import::imported_portrait;
+use crate::character_profiles::{load_character_profile, PlayerLooks};
+use crate::no_ruleset_party::PARTY_INPUT_KEY;
+use crate::reusable_participants::source_profile_id;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -50,6 +55,9 @@ pub struct Frame {
     pub y: f64,
     pub zoom: f64,
 }
+
+/// A character card's picture is usually a tall one with the face near the top.
+const IMPORTED_FRAME: Frame = Frame { x: 0.5, y: 0.15, zoom: 1.0 };
 
 /// What a portrait depicts, named by id where the content has one.
 #[derive(Debug, Clone, PartialEq)]
@@ -188,6 +196,8 @@ pub struct CastMember {
     pub name: Option<String>,
     /// The Character File a party member was made from.
     pub character_file_id: Option<String>,
+    /// The art id of the picture it was imported with.
+    pub imported_art: Option<String>,
     /// The Setting file the character's source names.
     pub source_path: Option<String>,
     /// Ids the character's state gives for what it is (`created_form_id`, `source`).
@@ -241,10 +251,15 @@ pub fn resolve(catalogue: &PortraitCatalogue, cast: &Cast) -> CastPortraits {
         .collect();
     let mut actors = BTreeMap::new();
     let mut names: BTreeMap<String, Option<String>> = BTreeMap::new();
-    let mut used = BTreeSet::new();
+    let mut frames = BTreeMap::new();
     for member in &cast.members {
-        let Some(index) = match_member(catalogue, &in_scope, member) else { continue };
-        let art_id = catalogue.portraits[index].id.clone();
+        let (art_id, frame) = match &member.imported_art {
+            Some(art_id) => (art_id.clone(), IMPORTED_FRAME),
+            None => {
+                let Some(index) = match_member(catalogue, &in_scope, member) else { continue };
+                (catalogue.portraits[index].id.clone(), catalogue.portraits[index].frame)
+            }
+        };
         actors.insert(member.id.clone(), art_id.clone());
         if let Some(name) = member.name.as_deref().map(str::trim).filter(|name| !name.is_empty()) {
             names
@@ -256,16 +271,9 @@ pub fn resolve(catalogue: &PortraitCatalogue, cast: &Cast) -> CastPortraits {
                 })
                 .or_insert_with(|| Some(art_id.clone()));
         }
-        used.insert(index);
+        frames.insert(art_id, frame);
     }
     let speakers = names.into_iter().filter_map(|(name, art)| art.map(|art| (name, art))).collect();
-    let frames = used
-        .into_iter()
-        .map(|index| {
-            let portrait = &catalogue.portraits[index];
-            (portrait.id.clone(), portrait.frame)
-        })
-        .collect();
     CastPortraits { actors, speakers, frames }
 }
 
@@ -458,8 +466,22 @@ pub async fn campaign_cast(store: &StoreHandle, campaign_id: &str) -> StoreResul
 }
 
 /// Who in `cast` has a portrait, as [`resolve`] answers. Reads the catalogue and the bundled Plan's
-/// starting entities once each, then answers from memory: call it off the store thread.
-pub fn portraits_for(bundled: &BundledPackages, mut cast: Cast) -> CastPortraits {
+/// starting entities once each, then answers from memory, and the saved characters the party was
+/// made from (none without a `storage_root`): call it off the store thread.
+pub fn portraits_for(
+    bundled: &BundledPackages,
+    storage_root: Option<&Path>,
+    mut cast: Cast,
+) -> CastPortraits {
+    if let Some(storage_root) = storage_root {
+        for member in cast.members.iter_mut().filter(|member| member.imported_art.is_none()) {
+            member.imported_art = member
+                .character_file_id
+                .as_deref()
+                .and_then(|id| source_profile_id(storage_root, id))
+                .and_then(|id| load_character_profile(storage_root, &id, None).ok()?.looks().portrait);
+        }
+    }
     if let Some(plan_id) = cast.plan_id.clone() {
         let sources = plan_sources(bundled, &plan_id);
         for member in cast.members.iter_mut().filter(|member| !member.id_only && member.source_path.is_none())
@@ -483,6 +505,8 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
     // The party's Character Files, from how the campaign was made. A campaign without that record
     // keeps initials for its party.
     let mut character_files: BTreeMap<String, String> = BTreeMap::new();
+    // A No Ruleset party's cards are saved in it whole.
+    let mut imported: BTreeMap<String, String> = BTreeMap::new();
     if let Ok(basis) = store.campaign_construction_basis(campaign_id) {
         let input = &basis.canonical_input;
         cast.plan_id = ["plan_id", "template_id"]
@@ -497,6 +521,13 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
                 if let (Some(participant), Some(source)) = (participant, source) {
                     character_files.insert(participant.to_owned(), source.to_owned());
                 }
+            }
+        }
+        for member in input.get(PARTY_INPUT_KEY).and_then(Json::as_array).into_iter().flatten() {
+            let art = member.pointer("/card/profile").map(|card| PlayerLooks::of(|key| card.get(key)));
+            let id = member.get("record_id").and_then(Json::as_str);
+            if let (Some(id), Some(art)) = (id, art.and_then(|looks| looks.portrait)) {
+                imported.insert(id.to_owned(), art);
             }
         }
     }
@@ -553,6 +584,9 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
             cast.members.push(CastMember { id: id.to_owned(), name, source_path, ..CastMember::default() });
         }
     }
+    for member in &mut cast.members {
+        member.imported_art = imported.remove(&member.id);
+    }
     Ok(cast)
 }
 
@@ -604,9 +638,16 @@ fn read_plan_sources(plans_root: &Path, plan_id: &str) -> BTreeMap<String, Strin
 }
 
 /// One portrait image as a `data:` URL, or `None` when the art id is unknown or its file is
-/// missing, too large, altered or not a WebP image. Reads one file: call it off the store thread.
-pub fn portrait_image(bundled: &BundledPackages, art_id: &str) -> Option<String> {
-    let portrait = bundled.portrait_catalogue().get(art_id)?;
+/// missing, too large, altered or not a WebP image (an imported one may also be PNG or JPEG). Reads
+/// one file: call it off the store thread.
+pub fn portrait_image(
+    bundled: &BundledPackages,
+    storage_root: Option<&Path>,
+    art_id: &str,
+) -> Option<String> {
+    let Some(portrait) = bundled.portrait_catalogue().get(art_id) else {
+        return imported_portrait(storage_root?, art_id);
+    };
     let path = bundled.sources.portraits_root.join(&portrait.file);
     if std::fs::metadata(&path).ok()?.len() > IMAGE_BYTE_LIMIT {
         return None;
