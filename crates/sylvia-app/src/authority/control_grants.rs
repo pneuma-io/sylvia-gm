@@ -5,8 +5,8 @@
 //! bundled, answers with its own declaration, on this campaign's character, when it is newer than
 //! the campaign's. A bundled version is only read, never installed. It answers only who has the
 //! control: whether it can be used now, and what it costs, stay with the campaign's rules. What no
-//! version answers is not known, which is never taken as a no; nor is a no that comes from a field
-//! this campaign's character doesn't record, unless the declaration itself asks whether it does.
+//! version answers is not known, which is never taken as a no; nor is an answer that reads a field
+//! the campaign's own rules don't declare and its character doesn't record.
 
 use super::content_reads::{package_tool, CatalogTool};
 use super::direct_actions::Failure;
@@ -15,12 +15,13 @@ use crate::bundled_packages::BundledPackages;
 use crate::bundled_rules::version_order;
 use crate::initial_character_state::expression_nodes;
 use crate::package_mechanic::ControlNames;
+use crate::ruleset_check::rules_controls::CHARACTER_ROOTS;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use sylvia_base::Json;
-use sylvia_domain::authority::{CampaignState, PackageLockEntry, PackageRole};
+use sylvia_domain::authority::{CampaignState, PackageLockEntry, PackageRole, Participant};
 use sylvia_domain::package_library::PackageManifest;
-use sylvia_engine::expr::parser::{parse_expression, BinaryOp, Literal, Node, Segment};
+use sylvia_engine::expr::parser::{parse_expression, Node};
 use sylvia_store::AuthorityStore;
 
 /// Whether a character has a control.
@@ -108,6 +109,11 @@ impl<'a> NewerRules<'a> {
             self.read.insert(tool.package_id.clone(), newer_than(store, self.bundled, tool)?);
         }
         let Some(Some(newer)) = self.read.get(&tool.package_id) else { return Ok(Grant::NotKnown) };
+        let own = store.exact_package_manifest_shared(
+            &tool.package_id,
+            &tool.package_version,
+            &tool.package_sha256,
+        )?;
         let declared = newer
             .manifest
             .ui_surfaces
@@ -117,9 +123,13 @@ impl<'a> NewerRules<'a> {
             .and_then(|control| control.get("granted_when"));
         Ok(declared.map_or(Grant::NotKnown, |declared| {
             let names = character_names(campaign, &newer.tool.package_id, Some(character));
-            match evaluated(&newer.tool, declared, &names) {
-                Some(Grant::No) if reads_unrecorded(declared, &names) => Grant::NotKnown,
-                answer => answer.unwrap_or(Grant::NotKnown),
+            let has = |path: &Vec<String>| {
+                recorded(path, &names) || declared_field(&own, campaign, character, path)
+            };
+            if fields_read(declared).iter().all(has) {
+                evaluated(&newer.tool, declared, &names).unwrap_or(Grant::NotKnown)
+            } else {
+                Grant::NotKnown
             }
         }))
     }
@@ -134,38 +144,93 @@ pub(super) fn evaluated(tool: &CatalogTool, granted_when: &Json, names: &Control
     value.as_bool().map(|granted| if granted { Grant::Yes } else { Grant::No })
 }
 
-/// Whether an expression reads a field the character doesn't record, which evaluates as null. A
-/// field it compares with null is asked about, so its absence is an answer.
-fn reads_unrecorded(granted_when: &Json, names: &ControlNames) -> bool {
-    let Some(Ok(root)) = granted_when.as_str().map(parse_expression) else { return false };
-    let (mut pending, mut read, mut asked) = (vec![&root], Vec::new(), Vec::new());
+/// Each field path an expression reads, as names up to its first index.
+fn fields_read(granted_when: &Json) -> Vec<Vec<String>> {
+    let Some(Ok(root)) = granted_when.as_str().map(parse_expression) else { return Vec::new() };
+    let (mut pending, mut read) = (vec![&root], Vec::new());
     while let Some(node) = pending.pop() {
         pending.extend(expression_nodes(node));
-        match node {
-            Node::Field(segments) => read.push(field_path(segments)),
-            Node::Binary(BinaryOp::Eq | BinaryOp::Ne, left, right) => {
-                if let (Node::Field(segments), Node::Literal(Literal::None))
-                | (Node::Literal(Literal::None), Node::Field(segments)) = (&**left, &**right)
-                {
-                    asked.push(field_path(segments));
-                }
-            }
-            _ => {}
+        if let Node::Field(segments) = node {
+            let named = segments.iter().take_while(|(_, index)| index.is_none()).count();
+            read.push(segments.iter().take(named + 1).map(|(name, _)| name.clone()).collect());
         }
     }
-    read.iter()
-        .filter(|path| !asked.iter().any(|asked| path.starts_with(asked)))
-        .any(|path| !recorded(path, names))
+    read
 }
 
-/// The names a field path reads, up to its first index.
-fn field_path(segments: &[Segment]) -> Vec<&str> {
-    let named = segments.iter().take_while(|(_, index)| index.is_none()).count();
-    segments.iter().take(named + 1).map(|(name, _)| name.as_str()).collect()
-}
-
-/// Whether a path under one of `names` is there; any other root isn't the character's.
-fn recorded(path: &[&str], names: &ControlNames) -> bool {
-    let Some(root) = path.first().and_then(|root| names.get(root)) else { return true };
+/// Whether the character records a path; a root that isn't the character's always counts.
+fn recorded(path: &[String], names: &ControlNames) -> bool {
+    let Some(root) = path.first().and_then(|root| names.get(root.as_str())) else { return true };
     path[1..].iter().try_fold(root, |at, name| at.get(name)).is_some()
+}
+
+/// Whether the campaign's own rules, `own`, declare a path of the character: a field of its record
+/// or of its saved state.
+fn declared_field(own: &PackageManifest, campaign: &CampaignState, character: &str, path: &[String]) -> bool {
+    let of_character = |item: &&Participant| item.participant_id() == character;
+    let Some(schema_id) =
+        campaign.participants.iter().find(of_character).and_then(|item| item.fields().schema_id.as_ref())
+    else {
+        return false;
+    };
+    let Some(shape) = own.participant_artifacts.iter().find(|shape| shape.schema_id == *schema_id) else {
+        return false;
+    };
+    let [record, entity] = CHARACTER_ROOTS;
+    match path {
+        [root, data, fields @ ..] if root == record && data == "data" => {
+            declares(shape.schema.get("properties"), fields)
+        }
+        [root, fields @ ..] if root == entity => {
+            declares(shape.entity_state_schema.as_ref().and_then(|state| state.get("properties")), fields)
+        }
+        _ => false,
+    }
+}
+
+/// Whether declared properties hold a field; one of no declared shape may hold anything.
+fn declares(properties: Option<&Json>, fields: &[String]) -> bool {
+    let Some((first, rest)) = fields.split_first() else { return true };
+    let Some(field) = properties.and_then(|properties| properties.get(first)) else { return false };
+    let within = field.get("properties");
+    within.is_none() || declares(within, rest)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn every_field_an_expression_reads_is_found() {
+        let read = |text: &str| -> BTreeSet<String> {
+            fields_read(&json!(text)).iter().map(|path| path.join(".")).collect()
+        };
+        assert_eq!(
+            read("lookup(actor.data.crafts, 'id', actor_state.craft, 'rank', 0) >= 2 or actor_state.kit[0].size != null"),
+            ["actor.data.crafts", "actor_state.craft", "actor_state.kit"].map(str::to_owned).into()
+        );
+        assert!(read("true").is_empty());
+    }
+
+    #[test]
+    fn a_declared_field_is_known_however_empty_and_an_undeclared_one_is_not() {
+        let state = json!({"properties": {
+            "craft": {"type": "string"},
+            "guild": {"type": "object", "properties": {"seal": {"type": "string"}}},
+            "marks": {"type": "object", "additionalProperties": {"type": "integer"}},
+        }});
+        let declared = |path: &str| {
+            let fields: Vec<String> = path.split('.').map(str::to_owned).collect();
+            declares(state.get("properties"), &fields)
+        };
+        for path in ["craft", "guild", "guild.seal", "marks.any"] {
+            assert!(declared(path), "{path}");
+        }
+        for path in ["wings", "guild.wings"] {
+            assert!(!declared(path), "{path}");
+        }
+        assert!(!declares(None, &["craft".to_owned()]), "rules that declare no shape declare no field");
+    }
 }
