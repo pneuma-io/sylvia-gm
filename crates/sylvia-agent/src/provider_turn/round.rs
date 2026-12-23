@@ -122,7 +122,11 @@ pub async fn prepare_round_catalog(
         let combat = current_combat_state(&owner.campaign_head(&campaign_id).await?.state.state);
         // A new instruction can end the fight at the just-resolved NPC action. Read it before
         // finishing that turn or advancing to a Death Save.
-        state.obligations.engine_transition_review_pending = monster_has_acted(&combat);
+        state.obligations.engine_transition_review_pending = monster_has_acted(
+            combat.get("turn_active") == Some(&Json::Bool(true)),
+            combat.get("active_actor_kind").and_then(Json::as_str),
+            combat.get("action_available").and_then(Json::as_bool),
+        );
     }
     Ok(())
 }
@@ -130,10 +134,8 @@ pub async fn prepare_round_catalog(
 /// Whether the fight is on a monster's turn with its action spent, given that the engine requires a
 /// transition. A ruleset that keeps the turn's action on the fight says so there. One that declares
 /// it as a resource has no such field, and requires the transition only once the action is spent.
-fn monster_has_acted(combat: &JsonMap) -> bool {
-    combat.get("turn_active") == Some(&Json::Bool(true))
-        && combat.get("active_actor_kind").and_then(Json::as_str) == Some("monster")
-        && combat.get("action_available") != Some(&Json::Bool(true))
+fn monster_has_acted(turn_open: bool, whose: Option<&str>, action_left: Option<bool>) -> bool {
+    turn_open && whose == Some("monster") && action_left != Some(true)
 }
 
 /// A required round's whole reply written as one call in JSON text (`{"name": ...,
@@ -649,22 +651,14 @@ pub async fn stream_provider_round(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use serde_json::json;
+    use super::monster_has_acted;
 
     #[test]
     fn a_monsters_finished_turn_is_reviewed_wherever_its_action_is_kept() {
-        let reviewed = |open: bool, whose: &str, action: Option<bool>| {
-            let mut combat = json!({"turn_active": open, "active_actor_kind": whose});
-            if let Some(action) = action {
-                combat["action_available"] = json!(action);
-            }
-            monster_has_acted(combat.as_object().unwrap())
-        };
-        assert!(reviewed(true, "monster", Some(false)));
-        assert!(!reviewed(true, "monster", Some(true)));
-        assert!(reviewed(true, "monster", None));
-        assert!(!reviewed(true, "character", None));
-        assert!(!reviewed(false, "monster", None));
+        assert!(monster_has_acted(true, Some("monster"), Some(false)));
+        assert!(!monster_has_acted(true, Some("monster"), Some(true)));
+        assert!(monster_has_acted(true, Some("monster"), None));
+        assert!(!monster_has_acted(true, Some("character"), None));
+        assert!(!monster_has_acted(false, Some("monster"), None));
     }
 }
