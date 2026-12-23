@@ -1,7 +1,7 @@
 //! `cargo xtask browser-check`: the crates a browser page runs still compile for it.
 //!
 //! A browser page's target lacks much of what the desktop has, so a change can break it while every
-//! desktop build passes. This runs clippy for that target on the crates up to `sylvia-app`.
+//! desktop build passes. This runs clippy for that target on the crates up to `sylvia-commands`.
 //!
 //! It needs no C compiler. SQLite and zlib are C, but clippy never links them, so this program
 //! stands in for the compiler and the archiver and writes empty files where they would write
@@ -19,7 +19,7 @@ use crate::util::{capture, error, Context, Result};
 const TARGET: &str = "wasm32-wasip1";
 
 /// The top of the crates the page runs; clippy checks every workspace crate below it too.
-const CRATE: &str = "sylvia-app";
+const CRATE: &str = "sylvia-commands";
 
 /// Set for the build scripts, which start this program as their C compiler and archiver.
 const STAND_IN: &str = "SYLVIA_XTASK_C_STAND_IN";
