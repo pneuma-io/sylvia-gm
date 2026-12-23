@@ -573,6 +573,20 @@ fn a_tool_with_a_cost_called_by_another_tool_is_found() {
 }
 
 #[test]
+fn a_caller_that_says_what_it_costs_answers_for_the_tools_it_calls() {
+    for cost in ["[]", "[{resource: stamina, amount: 1, holder: sailor}]"] {
+        let found = findings_after(|text| {
+            text.replacen("  watch:\n    parameters:\n", &format!("  watch:\n    spends: {cost}\n    parameters:\n"), 1).replacen(
+                "    - log: {message: A watch begins.}\n",
+                "    - log: {message: A watch begins.}\n    - call: fire_shot\n      params: {sailor: '{_sailor_id}'}\n",
+                1,
+            )
+        });
+        assert_eq!(found, Vec::new(), "spends: {cost}");
+    }
+}
+
+#[test]
 fn a_deferred_call_of_a_tool_with_a_cost_is_not_found() {
     let found = findings_after(replaced(
         "    - log: {message: A watch begins.}\n",
