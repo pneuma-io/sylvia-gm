@@ -67,8 +67,8 @@ fn a_record_is_looked_up_in_a_list() {
             Err("Error calling lookup(): lookup() missing 1 required positional argument: 'default'"),
         ),
     ];
-    let vars = tagged::decode_dict(&&crew);
-    let (empty, none) = (tagged::decode_dict(&&json!({})), Value::None);
+    let vars = tagged::decode_dict(&crew);
+    let (empty, none) = (tagged::decode_dict(&json!({})), Value::None);
     for (text, expected) in cases {
         let ctx = EvalContext {
             params: &empty,
