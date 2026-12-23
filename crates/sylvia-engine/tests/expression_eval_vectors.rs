@@ -33,6 +33,61 @@ pub fn outcome(result: &Result<Value, EvalError>) -> Json {
     }
 }
 
+/// VE7: `lookup`, which Python's language doesn't have. Each expression with its value, or the
+/// message it is refused with.
+#[test]
+fn a_record_is_looked_up_in_a_list() {
+    let crew = json!({
+        "crew": [{"id": "cook", "rank": 1}, "a stowaway", {"id": "mate", "rank": 3, "ship": null},
+                 {"id": "mate", "rank": 9}, {"rank": 5}],
+        "nobody": [], "absent": null, "chart": {"id": "mate", "rank": 3}, "many": vec![json!({"id": 1}); 1025]
+    });
+    let not_a_list = "Error calling lookup(): A bounded sequence is required";
+    let not_text = "Error calling lookup(): A record's key and field are named by text";
+    let cases = [
+        ("lookup(crew, 'id', 'cook', 'rank', 0)", Ok(json!(1))),
+        ("lookup(crew, 'id', 'mate', 'rank', 0)", Ok(json!(3))),
+        ("lookup(crew, 'id', 'mate', 'rank', 0) >= 2", Ok(json!(true))),
+        ("lookup(crew, 'rank', 5, 'id', 'nameless')", Ok(json!("nameless"))),
+        ("lookup(crew, 'id', 'mate', 'ship', 'none')", Ok(json!(null))),
+        ("lookup(crew, 'id', 'mate', 'cabin', 7)", Ok(json!(7))),
+        ("lookup(crew, 'id', 'pilot', 'rank', 0)", Ok(json!(0))),
+        ("lookup(crew, 'id', null, 'rank', 0)", Ok(json!(0))),
+        ("lookup(nobody, 'id', 'cook', 'rank', 0)", Ok(json!(0))),
+        ("lookup(absent, 'id', 'cook', 'rank', 0)", Ok(json!(0))),
+        ("lookup(never_named, 'id', 'cook', 'rank', 0)", Ok(json!(0))),
+        ("lookup(chart, 'id', 'mate', 'rank', 0)", Err(not_a_list)),
+        ("lookup('crew', 'id', 'mate', 'rank', 0)", Err(not_a_list)),
+        ("lookup(3, 'id', 'mate', 'rank', 0)", Err(not_a_list)),
+        ("lookup(many, 'id', 1, 'id', 0)", Err(not_a_list)),
+        ("lookup(crew, 1, 'mate', 'rank', 0)", Err(not_text)),
+        ("lookup(crew, 'id', 'mate', null, 0)", Err(not_text)),
+        (
+            "lookup(crew, 'id', 'mate', 'rank')",
+            Err("Error calling lookup(): lookup() missing 1 required positional argument: 'default'"),
+        ),
+    ];
+    let vars = tagged::decode_dict(&&crew);
+    let (empty, none) = (tagged::decode_dict(&&json!({})), Value::None);
+    for (text, expected) in cases {
+        let ctx = EvalContext {
+            params: &empty,
+            vars: &vars,
+            entities: &empty,
+            combat_state: &none,
+            ruleset_config: &none,
+            definitions: &none,
+            budget: None,
+            required_inputs: false,
+        };
+        let answer = evaluate_expression(text, &ctx);
+        match expected {
+            Ok(value) => assert_eq!(tagged::encode(&answer.unwrap()), value, "{text}"),
+            Err(message) => assert_eq!(answer.unwrap_err().message(), message, "{text}"),
+        }
+    }
+}
+
 /// The first failure for each expression prefix, so one bug does not hide the others.
 fn one_per_kind(failures: &[String]) -> Vec<&String> {
     let mut seen: Vec<&String> = Vec::new();
