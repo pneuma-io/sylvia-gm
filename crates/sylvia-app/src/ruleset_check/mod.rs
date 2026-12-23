@@ -14,9 +14,11 @@
 //! The rules are listed in [`RULES`]. Each finding's `code` is its rule's code. A rule reads only
 //! what the package declares; nothing here names a ruleset, a tool or a campaign.
 
+mod finding;
 pub mod locate;
 mod rules;
 pub mod rules_controls;
+mod rules_item_names;
 mod rules_resources;
 pub mod state_draft;
 
@@ -158,6 +160,10 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "control_actor_kind",
         requires: "a control's tool takes its character as the entity kind of every character who can see it",
+    },
+    Rule {
+        code: "item_name_placeholder",
+        requires: "an item's name has {count} at most once and no other placeholder",
     },
     Rule {
         code: "resource_invalid",

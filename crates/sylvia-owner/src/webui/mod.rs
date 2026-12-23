@@ -35,16 +35,7 @@ pub const EXPORTS: &[(&str, &str, &str)] = &[
     ("backup_authority", "backups", ".sqlite3"),
 ];
 
-/// `WRAPPED`: commands whose frontend arguments nest the owner's under `command` or `request`.
-pub const WRAPPED: &[&str] = &[
-    "start_ready_campaign",
-    "customize_ready_campaign",
-    "compose_action_sequence",
-    "execute_action_sequence",
-    "campaign_sequel_context",
-    "preview_campaign_sequel",
-    "append_campaign_sequel",
-];
+pub use sylvia_commands::page_params::{snake_case, WRAPPED};
 
 /// The owner commands the browser may call.
 pub fn is_webui_command(method: &str) -> bool {
@@ -178,43 +169,17 @@ pub fn host_platform() -> &'static str {
     }
 }
 
-/// `re.sub(r"(?<!^)(?=[A-Z])", "_", key).lower()`: camelCase to snake_case.
-pub fn snake_case(key: &str) -> String {
-    let mut out = String::with_capacity(key.len() + 4);
-    for (index, character) in key.chars().enumerate() {
-        if index > 0 && character.is_ascii_uppercase() {
-            out.push('_');
-        }
-        out.push(character);
-    }
-    // `str.lower()` is Unicode-aware, as `to_lowercase` is.
-    out.to_lowercase()
-}
-
 /// `browser_command(method, raw)`: adapt the frontend's native argument names without
 /// rewriting game payloads.
 pub fn browser_command(method: &str, raw: &Json) -> Result<(String, JsonMap), WebUIError> {
-    let mut raw = raw;
-    if WRAPPED.contains(&method) {
-        if let Some(map) = raw.as_object() {
-            raw = map.get("command").or_else(|| map.get("request")).unwrap_or(raw);
-        }
-    }
-    let Some(map) = raw.as_object() else {
+    let Some(params) = sylvia_commands::page_params::page_params(method, raw) else {
         return Err(WebUIError::new("Command parameters must be an object.", "invalid_request"));
     };
-    let mut params = JsonMap::new();
-    for (key, value) in map {
-        params.insert(snake_case(key), value.clone());
-    }
     if ["source_path", "source_paths", "destination_path", "database_path", "host"]
         .iter()
         .any(|key| params.contains_key(*key))
     {
         return Err(WebUIError::new("Host file paths are unavailable in the browser.", "unsupported"));
-    }
-    if method == "resolve_mechanics_choice" && !params.contains_key("choice_sequence") {
-        params.insert("choice_sequence".into(), 0.into());
     }
     Ok((method.to_owned(), params))
 }
