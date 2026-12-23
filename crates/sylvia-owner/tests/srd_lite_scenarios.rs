@@ -2491,16 +2491,39 @@ fn play_from_041_with(
     sources: impl FnOnce(&Path) -> BundledSources,
     saved: impl FnOnce(&Path),
 ) -> JsonMap {
+    play_updating("shipped-0.4.1", scenario, sources, saved)
+}
+
+/// `play`, starting from the SRD Lite in `tests/fixtures/<shipped>`, with the SRD Lite that
+/// `sources` gives as the update a `rules_update` step takes; then `saved` reads the scenario's
+/// campaign database before it is deleted.
+fn play_updating(
+    shipped: &str,
+    scenario: J,
+    sources: impl FnOnce(&Path) -> BundledSources,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
+    let shipped = repository().join("tests").join("fixtures").join(shipped);
+    let archive = || {
+        BundledPackages::new(BundledSources::from_repository_root(&shipped)).bundled_srd_archive().unwrap()
+    };
+    play_updating_archive(archive, scenario, sources, saved)
+}
+
+/// [`play_updating`], starting from the package `archive` reads.
+fn play_updating_archive(
+    archive: impl FnOnce() -> Vec<u8>,
+    scenario: J,
+    sources: impl FnOnce(&Path) -> BundledSources,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
     let id = scenario["id"].as_str().unwrap();
     if !in_this_shard(id) {
         println!("{id}: played in another SYLVIA_SRD_SCENARIO_SHARD");
         return JsonMap::from_iter([("status".to_owned(), json!("passed"))]);
     }
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let shipped = BundledPackages::new(BundledSources::from_repository_root(
-        &repository().join("tests").join("fixtures").join("shipped-0.4.1"),
-    ));
-    let archive = shipped.bundled_srd_archive().unwrap();
+    let archive = archive();
     let scenario = scenario.as_object().unwrap().clone();
     let name = scenario["id"].as_str().unwrap().to_owned();
     let package = Scratch::new(&format!("{name}-package"));
@@ -2524,15 +2547,22 @@ fn play_from_041_with(
 }
 
 /// SRD Lite as it ships, copied into `folder`, whose character state schema gains the optional
-/// field `field` of shape `shape`. Its package record takes the character contract's schema hash
-/// and the record's content root again.
+/// field `field` of shape `shape`.
 fn srd_lite_with_character_field(folder: &Path, field: &str, shape: J) -> BundledSources {
+    srd_lite_with_character_contract(folder, |declaration| {
+        declaration["entity_state_schema"]["properties"][field] = shape;
+    })
+}
+
+/// SRD Lite as it ships, copied into `folder`, whose character contract `edit` changes. Its package
+/// record takes the contract's schema hash and the record's content root again.
+fn srd_lite_with_character_contract(folder: &Path, edit: impl FnOnce(&mut J)) -> BundledSources {
     let root = folder.join("srd-lite");
     copy_tree(&repository().join("rulesets").join("srd-lite"), &root);
     let record_path = root.join("package-record.json");
     let mut record: J = serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
     let declaration = &mut record["participant_artifacts"][0];
-    declaration["entity_state_schema"]["properties"][field] = shape;
+    edit(declaration);
     let calculations = declaration["initial_state_calculations"].as_array().unwrap().clone();
     let hash = sylvia_domain::package_library::participant_schema_sha256(
         declaration["schema"].as_object().unwrap(),
@@ -2610,6 +2640,82 @@ fn a_041_campaign_takes_a_new_optional_character_field() {
                 .expect("the saved bard validates against the updated schema");
             reads_the_updated_rules_reference(directory);
         },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A saved elf Wizard whose sheet names no lineage takes an update whose rules for making a character
+/// refuse that very Wizard. The preview has no conflict and says so, the Wizard is kept as they were,
+/// and they cast a spell on the new rules.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_saved_character_the_new_creation_rules_refuse_plays_on_after_the_update() {
+    let (wizard, state) = starter_with("wizard", "eli", |data, _| {
+        data.insert("species".into(), json!("Elf"));
+    });
+    let (data, saved) = (wizard["data"].clone(), state.clone());
+    let cast = tool(
+        "cast_spell_outside_combat",
+        json!({
+            "spell": "longstrider", "caster": "eli", "caster_state": "eli", "target": "eli",
+            "slot_resource": "spell_slot_1", "verbal_component_available": true,
+            "somatic_component_available": true, "material_component_available": true,
+            "material_item_ids": ["pinch_of_dirt"], "target_willing": true, "all_targets_willing": true,
+            "caster_can_touch_all_targets": true, "targets": ["eli"], "caster_can_touch_target": true,
+            "target_distance": 0}),
+    );
+    let making = "The rules for making a character change. Characters already in this campaign stay as they are. \
+                  Treat this update as one-way. Previous versions stay retained, but a return to one needs its \
+                  own compatibility preview, and that preview is usually blocked. Export the campaign first if you \
+                  may want the earlier rules back.";
+    let result = play_updating_archive(
+        || {
+            let sources = BundledSources::from_repository_root(&repository());
+            BundledPackages::new(sources).bundled_srd_archive().unwrap()
+        },
+        json!({
+            "id": "changed-character-creation",
+            "description": "A saved character the new creation rules refuse plays on.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"eli": state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [wizard], "rolls": [],
+            "steps": [
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                    {"subject": "receipt", "path": ["preview", "tool_changes", 0, "changed_character_creation"], "equals": 1},
+                    {"subject": "receipt", "path": ["preview", "recovery"], "equals": making},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                {"kind": "resume", "expect": []},
+                {"kind": "gm_turn", "message": "I cast Longstrider on myself.", "replies": [
+                    cast, {"kind": "narration", "text": "Eli's step lightens."}
+                ], "expect": [
+                    {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+                    {"subject": "state", "path": [ENTITIES, "eli", "resources", "spell_slot_1"], "equals": 1}]}
+            ]
+        }),
+        |folder| {
+            let sources = srd_lite_with_character_contract(folder, |declaration| {
+                let checks = declaration["initial_state_validation"]["effects"].as_array_mut().unwrap();
+                checks.push(json!({"require": {"condition": "participant.species != 'Elf'",
+                                               "error": "Choose the elf's lineage."}}));
+            });
+            let record: J =
+                serde_json::from_slice(&std::fs::read(sources.srd_root.join("package-record.json")).unwrap())
+                    .unwrap();
+            let refused = verify_initial_character_state(
+                &data,
+                saved.as_object().unwrap(),
+                record["participant_artifacts"][0]["entity_state_schema"].as_object().unwrap(),
+                record["participant_artifacts"][0]["initial_state_calculations"].as_array().unwrap(),
+                record["participant_artifacts"][0].get("initial_state_validation"),
+                None,
+            );
+            let refusal = format!("{:?}", refused.expect_err("the new rules refuse to make this Wizard"));
+            assert!(refusal.contains("Choose the elf's lineage."), "{refusal}");
+            sources
+        },
+        passes_startup_check,
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

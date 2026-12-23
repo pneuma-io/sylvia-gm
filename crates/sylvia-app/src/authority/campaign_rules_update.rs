@@ -1250,23 +1250,32 @@ fn same_map(a: &JsonMap, b: &JsonMap) -> bool {
         && a.iter().all(|(key, value)| b.get(key).is_some_and(|other| same_value(value, other)))
 }
 
-/// The character fields `new` adds to `old`'s saved state, by name, or `None` when anything else
-/// about the declaration changes. Every saved field keeps its exact shape, the rest of the state
-/// schema (`required`, `additionalProperties` and any other key) is the same, no added field is
-/// required, and the character, calculation and validation contracts are unchanged; only the schema
-/// hash, which is taken over them, differs. So every saved character still validates, and a
-/// character may record the added fields from now on.
-fn added_state_fields<'a>(
+/// What a new version changes in a character contract without touching a saved character.
+#[derive(Debug, PartialEq, Eq)]
+struct CharacterChange<'a> {
+    /// The optional fields the saved state gains, by name.
+    added: Vec<&'a str>,
+    /// Whether the rules a character is checked against when it is made differ.
+    creation: bool,
+}
+
+/// The change `new` makes to `old`'s character contract, or `None` when there is none or it could
+/// touch a saved character. Every saved field keeps its exact shape, the rest of the state schema
+/// (`required`, `additionalProperties` and any other key) is the same, no added field is required,
+/// and the character and calculation contracts are unchanged, so every saved character still
+/// validates. `initial_state_validation` may differ in any way: it runs when a character is made,
+/// loaded from a file or placed in a new campaign, never on one already in a campaign. The schema
+/// hash, which is taken over all of them, differs.
+fn character_change<'a>(
     old: &ParticipantArtifactDeclaration,
     new: &'a ParticipantArtifactDeclaration,
-) -> Option<Vec<&'a str>> {
+) -> Option<CharacterChange<'a>> {
     let calculations = (&old.initial_state_calculations, &new.initial_state_calculations);
     if old.kind != new.kind
         || old.schema_id != new.schema_id
         || !same_map(&old.schema, &new.schema)
         || calculations.0.len() != calculations.1.len()
         || !calculations.0.iter().zip(calculations.1).all(|(a, b)| same_map(a, b))
-        || !source_equal(&old.initial_state_validation, &new.initial_state_validation)
     {
         return None;
     }
@@ -1297,7 +1306,9 @@ fn added_state_fields<'a>(
             .and_then(Json::as_array)
             .is_some_and(|names| names.iter().any(|item| item == name))
     };
-    (!added.is_empty() && !added.iter().any(|name| required(name))).then_some(added)
+    let creation = !source_equal(&old.initial_state_validation, &new.initial_state_validation);
+    ((creation || !added.is_empty()) && !added.iter().any(|name| required(name)))
+        .then_some(CharacterChange { added, creation })
 }
 
 /// An added character field in plain words: its name with spaces, capitalised.
@@ -1375,10 +1386,15 @@ fn compare(
         if other.is_some_and(|other| other.same_contract(prior)) {
             continue;
         }
-        if other.and_then(|other| added_state_fields(prior, other)).is_some() {
-            reviewed.push("added_character_fields");
-        } else {
+        let Some(change) = other.and_then(|other| character_change(prior, other)) else {
             report.report(&format!("{path}.participant_artifacts.{}", prior.kind), contract_changed);
+            continue;
+        };
+        if !change.added.is_empty() {
+            reviewed.push("added_character_fields");
+        }
+        if change.creation {
+            reviewed.push("changed_character_creation");
         }
     }
     let subset = |a: Vec<&str>, b: Vec<&str>| a.iter().all(|item| b.contains(item));
@@ -1576,7 +1592,8 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
         for artifact in &prior.participant_artifacts {
             let other = incoming.participant_artifacts.iter().rev().find(|item| item.kind == artifact.kind);
             if let Some(other) = other.filter(|other| *other != artifact) {
-                for name in added_state_fields(artifact, other).unwrap_or_default() {
+                let added = character_change(artifact, other).map(|change| change.added);
+                for name in added.unwrap_or_default() {
                     let label = state_field_label(name);
                     if !added_fields.contains(&label) {
                         added_fields.push(label);
@@ -1792,6 +1809,11 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
         notice.push_str("Panels offer more actions. ");
     }
     notice.push_str(&added_fields_notice(&added_fields));
+    if flag("changed_character_creation") {
+        notice.push_str(
+            "The rules for making a character change. Characters already in this campaign stay as they are. ",
+        );
+    }
     let compatible = report.0.is_empty();
     let mut result = JsonMap::new();
     result.insert("campaign_id".into(), campaign_id.into());
@@ -1890,10 +1912,11 @@ pub async fn adopt_campaign_rules_update(
 #[cfg(test)]
 mod tests {
     use super::{
-        actions_kept, added_fields_notice, added_state_fields, casts_become_template, keeps_source_documents,
+        actions_kept, added_fields_notice, casts_become_template, character_change, keeps_source_documents,
         panel_source_adds_fields, plain_list, runtime_removals, state_field_label,
-        surface_presentation_equal, tool_input_change, Conflicts, ContentSourceAuthority, ModelToolBehavior,
-        ParticipantArtifactDeclaration, StatePredicate, SurfaceDeclaration, ToolBehaviors, ToolDeclaration,
+        surface_presentation_equal, tool_input_change, CharacterChange, Conflicts, ContentSourceAuthority,
+        ModelToolBehavior, ParticipantArtifactDeclaration, StatePredicate, SurfaceDeclaration, ToolBehaviors,
+        ToolDeclaration,
     };
     use serde_json::json;
     use std::collections::BTreeSet;
@@ -2624,10 +2647,13 @@ procedures:
         let before = character(state(saved(), &["hp"]));
         let mut after = character(state(with("expertise_skills", json!({"type": "array"})), &["hp"]));
         after.schema_sha256 = "b".repeat(64);
-        assert_eq!(added_state_fields(&before, &after), Some(vec!["expertise_skills"]));
+        assert_eq!(
+            character_change(&before, &after),
+            Some(CharacterChange { added: vec!["expertise_skills"], creation: false })
+        );
         assert_eq!(state_field_label("expertise_skills"), "Expertise skills");
-        assert_eq!(added_state_fields(&before, &before), None, "nothing added is not this change");
-        assert_eq!(added_state_fields(&after, &before), None, "a removed field is not reviewed");
+        assert_eq!(character_change(&before, &before), None, "nothing added is not this change");
+        assert_eq!(character_change(&after, &before), None, "a removed field is not reviewed");
     }
 
     /// Naming the kind that describes the entity in full changes no character contract: the
@@ -2637,20 +2663,47 @@ procedures:
         let before = character(state(saved(), &["hp"]));
         let after = before.clone().with_entity_kind(Some("hero".into()));
         assert!(after.same_contract(&before));
-        assert_eq!(added_state_fields(&before, &after), None);
+        assert_eq!(character_change(&before, &after), None);
         let retyped = character(state(with("hp", json!({"type": "number"})), &["hp"]));
         assert!(!retyped.with_entity_kind(Some("hero".into())).same_contract(&before));
     }
 
+    /// The check a character meets when it is made may change in any way, come or go, on its own or
+    /// with a new state field. It covers no other change: a calculation or a saved field that differs
+    /// too is still a conflict.
+    #[test]
+    fn the_rules_for_making_a_character_may_change() {
+        let program = |text: &str| json!({"effects": [{"require": text}]}).as_object().cloned();
+        let checked = |properties: serde_json::Value, validation: Option<sylvia_base::JsonMap>| {
+            let mut declaration = character(state(properties, &["hp"]));
+            declaration.initial_state_validation = validation;
+            declaration
+        };
+        let only = Some(CharacterChange { added: vec![], creation: true });
+        let first = checked(saved(), program("true"));
+        assert_eq!(character_change(&first, &checked(saved(), program("false"))), only, "changed");
+        assert_eq!(character_change(&first, &checked(saved(), None)), only, "gone");
+        assert_eq!(character_change(&checked(saved(), None), &first), only, "new");
+        assert_eq!(character_change(&first, &first), None, "the same");
+        let widened = checked(with("expertise_skills", json!({"type": "array"})), program("false"));
+        let both = CharacterChange { added: vec!["expertise_skills"], creation: true };
+        assert_eq!(character_change(&first, &widened), Some(both));
+        let mut calculated = checked(saved(), program("false"));
+        calculated.initial_state_calculations.clear();
+        assert_eq!(character_change(&first, &calculated), None, "a calculation goes too");
+        let retyped = checked(with("hp", json!({"type": "number"})), program("false"));
+        assert_eq!(character_change(&first, &retyped), None, "a saved field changes too");
+    }
+
     /// Anything else stays a conflict: a new field that is required, a changed saved field (nested
-    /// included), a changed `required` or `additionalProperties`, a changed character schema,
-    /// calculations or validation, another schema id, or a declaration without a state schema.
+    /// included), a changed `required` or `additionalProperties`, a changed character schema
+    /// or calculations, another schema id, or a declaration without a state schema.
     #[test]
     fn other_character_contract_changes_are_not_reviewed() {
         let before = character(state(saved(), &["hp"]));
         let added = json!({"type": "array"});
         let refused = |after: ParticipantArtifactDeclaration, why: &str| {
-            assert_eq!(added_state_fields(&before, &after), None, "{why}");
+            assert_eq!(character_change(&before, &after), None, "{why}");
         };
         refused(
             character(state(with("expertise_skills", added.clone()), &["hp", "expertise_skills"])),
@@ -2676,21 +2729,18 @@ procedures:
         let mut calculations = widened.clone();
         calculations.initial_state_calculations.clear();
         refused(calculations, "the calculations changed");
-        let mut validation = widened.clone();
-        validation.initial_state_validation = json!({"rules": []}).as_object().cloned();
-        refused(validation, "the validation changed");
         let mut renamed = widened.clone();
         renamed.schema_id = "test.other".into();
         refused(renamed, "the schema id changed");
         let mut bare = before.clone();
         bare.entity_state_schema = None;
-        assert_eq!(added_state_fields(&bare, &widened), None, "no saved state schema");
+        assert_eq!(character_change(&bare, &widened), None, "no saved state schema");
         let mut listed = state(with("expertise_skills", added), &["hp"]);
         listed["required"] = json!(["hp", "expertise_skills"]);
         let mut early = state(saved(), &["hp"]);
         early["required"] = json!(["hp", "expertise_skills"]);
         let before = character(early);
-        assert_eq!(added_state_fields(&before, &character(listed)), None, "already listed as required");
+        assert_eq!(character_change(&before, &character(listed)), None, "already listed as required");
     }
 
     #[test]
