@@ -105,11 +105,15 @@
       )
       .join('');
     const line = recordLine(record);
+    // The Party's own pictures (portraits.js); without one the slot takes no space.
+    const face = filterable
+      ? ''
+      : `<span class="character-face" data-portrait-actor="${escapeHtml(record.id)}" aria-hidden="true"></span>`;
     return (
       `<details class="panel-unit records-record" data-record-id="${escapeHtml(record.id)}" ` +
       `data-record-search="${escapeHtml(recordSearch(record))}"${expanded.has(record.id) ? ' open' : ''}` +
       `${filterable && filteredOut(record) ? ' hidden' : ''}>` +
-      `<summary class="records-summary"><span class="records-name"><strong>${escapeHtml(record.name || record.id)}</strong>` +
+      `<summary class="records-summary">${face}<span class="records-name"><strong>${escapeHtml(record.name || record.id)}</strong>` +
       `${record.kind === 'player_character' ? '<span>You</span>' : ''}</span>` +
       (line ? `<span class="panel-unit-meta records-line">${escapeHtml(line)}</span>` : '') +
       `</summary><div class="records-detail">${rows}${notesMarkup(record.notes)}</div></details>`
