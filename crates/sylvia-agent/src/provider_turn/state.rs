@@ -48,6 +48,18 @@ pub struct TurnProgress {
     pub sequence_execution_stopped: bool,
 }
 
+/// A Campaign File change the Ruleset refused after the player had read the closing scene that
+/// tells it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ShownRefusal {
+    #[default]
+    None,
+    /// The story still tells it: a passage after the shown scene may say it didn't happen.
+    Untold,
+    /// The player has read such a passage.
+    Told,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TurnDecisions {
     /// This round must finish a Ruleset decision owned by the GM.
@@ -94,6 +106,7 @@ pub struct TurnLocals {
     pub campaign_file_mutation_attempted: bool,
     /// The turn's last attempted Campaign File change was refused by the Ruleset's own conditions.
     pub campaign_file_change_refused_by_rules: bool,
+    pub shown_refusal: ShownRefusal,
     pub campaign_id: String,
     pub canonical_player_narration: Vec<JsonMap>,
     pub catalog_tool: Option<ModelMechanicsTool>,
@@ -117,7 +130,7 @@ pub struct TurnLocals {
     pub shown_without_words: bool,
     /// Whether the closing scene is shown: `narrate` words shown on their own in the response's
     /// closing round, with nothing carried out since. The Campaign File update then records only
-    /// the file's changes, and can't revise them.
+    /// the file's changes, and can't revise them; after [`ShownRefusal::Untold`] it can add to them.
     pub closing_words_shown: bool,
     /// The lines the Ruleset chose for the player in calls it carried out, not yet shown: shown as
     /// their results are presented ([`sylvia_app::package_mechanic::PLAYER_FACING_STYLE`]).
