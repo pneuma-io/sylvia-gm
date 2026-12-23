@@ -50,15 +50,42 @@ impl Runtimes<'_> {
     }
 }
 
+/// The turn budget 0.4.1 kept on SRD Lite's fight record, on the creature whose turn it is, where the
+/// ruleset keeps it now (D234), so a recorded state with something spent still has it spent.
+fn budget_on_the_creature(state: &mut serde_json::Map<String, Json>) {
+    let Some(combat) = state.get_mut("sylvia.srd-lite.bg3.combat").and_then(Json::as_object_mut) else {
+        return;
+    };
+    if combat.get("turn_active") != Some(&json!(true)) {
+        return;
+    }
+    let kept = ["movement_remaining", "movement_spent", "dashes_taken"];
+    let mut budget: Vec<_> =
+        kept.iter().filter_map(|field| Some((*field, combat.shift_remove(*field)?))).collect();
+    let left = |available: Option<Json>| json!(i64::from(available != Some(json!(false))));
+    budget.push(("action", left(combat.shift_remove("action_available"))));
+    budget.push(("attack", combat.shift_remove("attacks_remaining").unwrap_or(json!(0))));
+    combat.insert("turns_running".into(), json!(true));
+    let actor = combat["active_actor"].as_str().unwrap_or_default().to_owned();
+    let entity = state.get_mut("sylvia.srd-lite.bg3.entities").and_then(|all| all.get_mut(&actor));
+    if let Some(entity) = entity.and_then(Json::as_object_mut) {
+        budget.push(("bonus_action", left(entity.shift_remove("bonus_action_available"))));
+        entity.extend(budget.into_iter().map(|(field, value)| (field.to_owned(), value)));
+    }
+}
+
 /// One case's record, in the generator's shape.
 fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
+    let mut state = case["state"].as_object().unwrap().clone();
+    budget_on_the_creature(&mut state);
+    answer(case, runtimes, &state)
+}
+
+fn answer(case: &Json, runtimes: &Runtimes<'_>, state: &serde_json::Map<String, Json>) -> Json {
     let data = runtimes.bytes(&case["runtime"]);
     let (package_id, tool) = (case["package_id"].as_str().unwrap(), declaration(&case["declaration"]));
-    let (parameters, state, participants) = (
-        case["parameters"].as_object().unwrap(),
-        case["state"].as_object().unwrap(),
-        case["participants"].as_object().unwrap(),
-    );
+    let (parameters, participants) =
+        (case["parameters"].as_object().unwrap(), case["participants"].as_object().unwrap());
     let failure = |error: PackageRuntimeFailure| match error {
         PackageRuntimeFailure::Rejected(error) => {
             json!({"materialize": ["PackageRuntimeError", error.message]})
@@ -83,14 +110,14 @@ fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
     })
 }
 
-// D72. Keep the recorded answers and account only for SRD Lite's changed
+// D72 and D234. Keep the recorded answers and account only for SRD Lite's changed
 // cast refusal. Preview data, eligibility and all other reasons still compare exactly.
 fn expected_check(input: &Json, wanted: &Json) -> Json {
     if input["package_id"] == "sylvia.srd-lite.bg3"
         && input["declaration"]["name"] == "cast_spell"
         && wanted == &json!({"reason": "Casting needs this creature's available combat action."})
     {
-        return json!({"reason": "Action already used this turn."});
+        return json!({"reason": "No Action left"});
     }
     wanted.clone()
 }
@@ -206,19 +233,43 @@ fn expand(value: &Json, shared: &Json) -> Json {
 
 /// The test audit's recording (`player_action_check_runs.json.gz`): every distinct checker and
 /// previewer call 0.4.1's tests made, with the tests that made it.
-#[test]
-fn recorded_test_checks_and_previews_as_python() {
+fn recorded_runs() -> (Json, Vec<u8>) {
     use std::io::Read;
     let mut text = String::new();
     flate2::read::GzDecoder::new(&include_bytes!("vectors/player_action_check_runs.json.gz")[..])
         .read_to_string(&mut text)
         .unwrap();
-    let vectors: Json = serde_json::from_str(&text).unwrap();
     let catalog: Json =
         serde_json::from_str(include_str!("vectors/catalog_tool_vectors.json")).expect("valid JSON");
+    (serde_json::from_str(&text).unwrap(), hex(catalog["riichi"]["runtime_hex"].as_str().unwrap()))
+}
+
+/// A turn open when the campaign takes the update still has its budget where 0.4.1 kept it: every
+/// recorded check gets a definite answer there, never that it couldn't be worked out.
+#[test]
+fn a_turn_open_at_the_update_gets_a_definite_answer() {
+    let (vectors, riichi) = recorded_runs();
+    let documents = vectors["documents"].as_object().unwrap();
+    let runtimes = Runtimes { documents, riichi, root: Path::new(env!("CARGO_MANIFEST_DIR")).join("../..") };
+    let mut checked = 0;
+    for case in vectors["cases"].as_array().unwrap() {
+        let undetermined = json!({"reason": "This action's availability could not be determined"});
+        if case["kind"] == "check" && case["record"] != undetermined {
+            let input = expand(case, &vectors["shared"]);
+            let given = answer(&input, &runtimes, input["state"].as_object().unwrap());
+            assert_ne!(given, undetermined, "{}", input["tests"]);
+            checked += 1;
+        }
+    }
+    assert!(checked > 100, "{checked}");
+}
+
+#[test]
+fn recorded_test_checks_and_previews_as_python() {
+    let (vectors, riichi) = recorded_runs();
     let runtimes = Runtimes {
         documents: vectors["documents"].as_object().unwrap(),
-        riichi: hex(catalog["riichi"]["runtime_hex"].as_str().unwrap()),
+        riichi,
         root: Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
     };
     let shared = &vectors["shared"];

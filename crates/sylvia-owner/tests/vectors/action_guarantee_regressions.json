@@ -260,6 +260,86 @@
           }
         }
       ]
+    },
+    {
+      "setting": "mapped",
+      "steps": [
+        {
+          "tool": "change_srd_character_shield",
+          "parameters": {
+            "actor": "neri",
+            "item": [
+              {
+                "armor_type": "plate_armor",
+                "inventory_item": "a quiet word",
+                "magic_bonus": 3
+              }
+            ]
+          }
+        }
+      ],
+      "found": "accepted_then_failed"
+    },
+    {
+      "setting": "exploring",
+      "steps": [
+        {
+          "tool": "change_srd_character_shield",
+          "parameters": {
+            "actor": "neri",
+            "item": [
+              {
+                "armor_type": "plate_armor",
+                "inventory_item": "a quiet word",
+                "magic_bonus": 3
+              }
+            ]
+          }
+        }
+      ],
+      "found": "accepted_then_failed"
+    },
+    {
+      "setting": "mapped",
+      "steps": [
+        {
+          "tool": "resolve_srd_control_order",
+          "parameters": {
+            "actor_state": "wolf-1",
+            "caster_state": "wolf-1",
+            "destination": [
+              25.0,
+              17.0,
+              13.0
+            ],
+            "safe_route": false,
+            "shortest_route": false,
+            "source_id": "the north gate"
+          }
+        }
+      ],
+      "found": "accepted_then_failed"
+    },
+    {
+      "setting": "theatre",
+      "steps": [
+        {
+          "tool": "resolve_srd_control_order",
+          "parameters": {
+            "actor_state": "wolf-1",
+            "source_id": "the north gate",
+            "caster_state": "wolf-1",
+            "destination": [
+              25.0,
+              17.0,
+              13.0
+            ],
+            "safe_route": false,
+            "shortest_route": false
+          }
+        }
+      ],
+      "found": "accepted_then_failed"
     }
   ]
 }

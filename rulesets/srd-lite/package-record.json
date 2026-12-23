@@ -16502,6 +16502,13 @@
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
           },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-role": "choice"
+          },
           "witness_state_ids": {
             "items": {
               "type": "string"
@@ -16633,6 +16640,13 @@
             "type": "string",
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
+          },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-role": "choice"
           },
           "use_multiattack": {
             "type": "boolean",
@@ -21367,6 +21381,13 @@
             "type": "boolean",
             "x-sylvia-gm-role": "choice"
           },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-role": "choice"
+          },
           "use_martial_arts_die": {
             "type": "boolean",
             "x-sylvia-gm-role": "choice"
@@ -21635,6 +21656,13 @@
             "type": "string",
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
+          },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-role": "choice"
           },
           "use_multiattack": {
             "description": "Use a remaining named component of the creature's prepared Multiattack; true on every attack in that routine.",
@@ -44689,6 +44717,13 @@
             "type": "string",
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
+          },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-role": "choice"
           }
         },
         "required": [
@@ -44707,11 +44742,6 @@
         {
           "equals": true,
           "key": "combat.active_actor_can_act",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.action_available",
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
@@ -45364,11 +45394,6 @@
           "equals": true,
           "key": "combat.active_actor_can_act",
           "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.action_available",
-          "namespace": "sylvia.srd-lite.bg3"
         }
       ],
       "turn_statuses": [
@@ -45531,18 +45556,23 @@
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
-          "equals": false,
-          "key": "combat.action_available",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": false,
-          "key": "combat.attack_available",
+          "equals": 0,
+          "key": "combat.active_actor.action",
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
           "equals": 0,
-          "key": "combat.dashes_taken",
+          "key": "combat.active_actor.haste_action",
+          "namespace": "sylvia.srd-lite.bg3"
+        },
+        {
+          "equals": 0,
+          "key": "combat.active_actor.routine_attacks",
+          "namespace": "sylvia.srd-lite.bg3"
+        },
+        {
+          "equals": 0,
+          "key": "combat.active_actor.dashes_taken",
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
@@ -45552,12 +45582,12 @@
         },
         {
           "equals": [],
-          "key": "combat.active_actor_available_bonus_actions",
+          "key": "combat.active_actor.turn_bonus_actions",
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
           "equals": 0,
-          "key": "combat.movement_remaining",
+          "key": "combat.active_actor.movement_remaining",
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
@@ -45692,11 +45722,6 @@
           "equals": true,
           "key": "combat.active_actor_can_act",
           "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.action_available",
-          "namespace": "sylvia.srd-lite.bg3"
         }
       ],
       "turn_statuses": [
@@ -45781,11 +45806,6 @@
           "equals": true,
           "key": "combat.active_actor_can_act",
           "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.action_available",
-          "namespace": "sylvia.srd-lite.bg3"
         }
       ],
       "turn_statuses": [
@@ -45869,6 +45889,13 @@
             "type": "string",
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
+          },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-role": "choice"
           }
         },
         "required": [
@@ -45894,11 +45921,6 @@
         {
           "equals": true,
           "key": "combat.active_actor_can_act",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.action_available",
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
@@ -45992,11 +46014,6 @@
         {
           "equals": true,
           "key": "combat.active_actor_can_act",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.action_available",
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
@@ -51376,6 +51393,13 @@
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
           },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-role": "choice"
+          },
           "use_multiattack": {
             "description": "Use a remaining named component of the creature's prepared Multiattack; true on every attack in that routine.",
             "type": "boolean",
@@ -51422,11 +51446,6 @@
         {
           "equals": "monster",
           "key": "combat.active_actor_kind",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.attack_available",
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
@@ -51592,6 +51611,13 @@
           },
           "use_graze_on_miss": {
             "type": "boolean",
+            "x-sylvia-gm-role": "choice"
+          },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           },
           "use_martial_arts_die": {
@@ -51710,11 +51736,6 @@
           "equals": true,
           "key": "combat.active_actor_can_act",
           "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.attack_available",
-          "namespace": "sylvia.srd-lite.bg3"
         }
       ],
       "turn_statuses": [
@@ -51876,6 +51897,13 @@
             "type": "boolean",
             "x-sylvia-gm-role": "choice"
           },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-role": "choice"
+          },
           "use_martial_arts_die": {
             "type": "boolean",
             "x-sylvia-gm-role": "choice"
@@ -51991,11 +52019,6 @@
         {
           "equals": true,
           "key": "combat.active_actor_can_act",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.light_attack_followup_available",
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
@@ -53015,11 +53038,6 @@
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
-          "equals": true,
-          "key": "combat.attack_available",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
           "equals": "monster",
           "key": "combat.active_actor_kind",
           "namespace": "sylvia.srd-lite.bg3"
@@ -53334,6 +53352,13 @@
             "type": "boolean",
             "x-sylvia-gm-role": "choice"
           },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-role": "choice"
+          },
           "use_martial_arts_die": {
             "type": "boolean",
             "x-sylvia-gm-role": "choice"
@@ -53382,11 +53407,6 @@
         {
           "equals": true,
           "key": "combat.active_actor_can_act",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.attack_available",
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
@@ -53554,11 +53574,6 @@
         {
           "equals": true,
           "key": "combat.active_actor_can_act",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.action_available",
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
@@ -53910,12 +53925,6 @@
           "equals": true,
           "key": "combat.active_actor_can_act",
           "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": 0,
-          "key": "combat.movement_remaining",
-          "namespace": "sylvia.srd-lite.bg3",
-          "negated": true
         }
       ],
       "turn_statuses": [
@@ -54022,18 +54031,6 @@
           "equals": true,
           "key": "combat.active_actor_can_act",
           "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": null,
-          "key": "combat.active_actor_available_bonus_actions",
-          "namespace": "sylvia.srd-lite.bg3",
-          "negated": true
-        },
-        {
-          "equals": [],
-          "key": "combat.active_actor_available_bonus_actions",
-          "namespace": "sylvia.srd-lite.bg3",
-          "negated": true
         }
       ],
       "turn_statuses": [
@@ -54216,11 +54213,6 @@
         {
           "equals": true,
           "key": "combat.active_actor_can_act",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.action_available",
           "namespace": "sylvia.srd-lite.bg3"
         },
         {
@@ -55257,11 +55249,6 @@
           "equals": true,
           "key": "combat.active_actor_can_act",
           "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.action_available",
-          "namespace": "sylvia.srd-lite.bg3"
         }
       ],
       "turn_statuses": [
@@ -55303,6 +55290,13 @@
             "type": "string",
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
+          },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-role": "choice"
           }
         },
         "required": [
@@ -55321,11 +55315,6 @@
         {
           "equals": true,
           "key": "combat.active_actor_can_act",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.action_available",
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
@@ -55386,11 +55375,6 @@
         {
           "equals": true,
           "key": "combat.active_actor_can_act",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.action_available",
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
@@ -56148,12 +56132,6 @@
           "equals": true,
           "key": "combat.active_actor_can_act",
           "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": true,
-          "key": "combat.action_surge_used",
-          "namespace": "sylvia.srd-lite.bg3",
-          "negated": true
         }
       ],
       "turn_statuses": [
@@ -57083,6 +57061,13 @@
             "type": "string",
             "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
+          },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-role": "choice"
           }
         },
         "required": [
@@ -57588,6 +57573,14 @@
             "type": "string",
             "x-sylvia-gm-reference": "participant",
             "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
           },
           "item": {
             "items": {
@@ -58144,6 +58137,13 @@
           "target_state": {
             "type": "string",
             "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "use_haste_action": {
+            "default": false,
+            "description": "Take this with the extra action the Haste spell gives, instead of the creature's own action. It allows one attack (no Multiattack), Dash, Disengage, Hide or a healer's kit. Leave it out when the creature has no Haste action.",
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "choice"
           }
         },

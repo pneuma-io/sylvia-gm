@@ -58,8 +58,7 @@ impl Table {
         entity.as_object_mut().unwrap().extend(state.as_object().unwrap().clone());
         let combat = json!({
             "phase": "turn_active", "turn_active": true, "active_actor": "ann", "turns_running": true,
-            "active_actor_kind": "character", "active_actor_can_act": true, "encounter_active": true,
-            "attack_available": true});
+            "active_actor_kind": "character", "active_actor_can_act": true, "encounter_active": true});
         let seen = Seen {
             state: json!({(format!("{PACKAGE}.combat")): combat, (format!("{PACKAGE}.state")): {},
                           (format!("{PACKAGE}.entities")): {"ann": entity}})

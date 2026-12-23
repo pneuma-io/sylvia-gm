@@ -7,6 +7,7 @@
 //!   Score Improvement budget, at level 19 too (Epic Boon gives an Epic Boon "or another feat of
 //!   your choice", so the Ability Score Improvement feat), and Barbarian 20's Primal Champion
 //!   (Strength and Constitution, 4 each);
+//! - each row's attacks per action go up where a feature that gives more attacks is granted;
 //! - the Fighting Style levels match `srd_fighting_style_grants`;
 //! - every class has a hit die and a multiclass requirement;
 //! - each class spell list holds exactly that class's spells from `spell_casting`, at their levels.
@@ -70,6 +71,24 @@ fn the_advancement_tables_agree_with_the_level_up_rules() {
             class.as_str(),
             "{class}'s row marks its Fighting Style"
         );
+    }
+}
+
+/// Every row says how many attacks one Attack action gives. The count starts at 1 and goes up by one
+/// on a row that grants a feature giving more attacks, and on no other row.
+#[test]
+fn attacks_per_action_rise_with_the_features_that_give_them() {
+    const MORE_ATTACKS: [&str; 3] = ["extra_attack", "two_extra_attacks", "three_extra_attacks"];
+    let definitions = definitions();
+    for (class, rows) in definitions["srd_advancement_class_levels"].as_object().unwrap() {
+        let mut attacks = 1;
+        for row in rows.as_array().unwrap() {
+            let features = strings(&row["feature_ids"]);
+            if MORE_ATTACKS.iter().any(|feature| features.contains(*feature)) {
+                attacks += 1;
+            }
+            assert_eq!(row["attacks_per_action"], attacks, "{class} {}", row["level"]);
+        }
     }
 }
 
