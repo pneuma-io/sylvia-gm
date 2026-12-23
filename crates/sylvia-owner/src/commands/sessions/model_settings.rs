@@ -67,7 +67,7 @@ pub(crate) async fn handle_switch_session_reasoning(
         .map_err(store_error)?;
     let mut reply = JsonMap::new();
     reply.insert("status".into(), "switched".into());
-    reply.insert("session".into(), crate::commands::builder::session_record_value(&record));
+    reply.insert("session".into(), crate::owner_json::session_record_value(&record));
     reply.insert("reasoning_state".into(), Json::Object(state));
     Ok(Json::Object(reply))
 }
@@ -300,7 +300,7 @@ pub(super) async fn switch_session_model(
     })?)?;
     let mut reply = JsonMap::new();
     reply.insert("status".into(), if mode == "global" { "switched_global" } else { "switched" }.into());
-    reply.insert("session".into(), crate::commands::builder::session_record_value(&updated));
+    reply.insert("session".into(), crate::owner_json::session_record_value(&updated));
     reply.insert("default_model".into(), settings.get("default_model").cloned().unwrap_or(Json::Null));
     reply.insert("speed_state".into(), Json::Object(speed));
     reply.insert("speed_cleared".into(), speed_cleared.into());

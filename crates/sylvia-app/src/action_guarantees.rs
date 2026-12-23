@@ -590,18 +590,14 @@ pub fn package_problems_at(
     let Ok(runtime) = crate::package_runtime::parse_runtime(package_id, runtime_bytes) else {
         return Vec::new();
     };
-    let ruleset = sylvia_base::yaml::Data::Dict(runtime.ruleset.clone());
-    let Some(section) = ruleset
-        .get_str("action_guarantees")
+    let Some(section) = runtime
+        .section("action_guarantees")
         .filter(|section| !matches!(section, sylvia_base::yaml::Data::None))
     else {
         return Vec::new();
     };
-    let runtime_tools = match ruleset.get_str("tools") {
-        Some(sylvia_base::yaml::Data::Dict(pairs)) => pairs.clone(),
-        _ => Vec::new(),
-    };
-    let Ok(guarantees) = ActionGuarantees::parse(section, &runtime_tools) else { return Vec::new() };
+    let runtime_tools = runtime.authored_tools();
+    let Ok(guarantees) = ActionGuarantees::parse(section, runtime_tools) else { return Vec::new() };
     let mut problems: Vec<PackageProblem> = Vec::new();
     let record = |path: String, message: String| PackageProblem {
         file: crate::ruleset_check::PACKAGE_RECORD_PATH,

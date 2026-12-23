@@ -1,0 +1,96 @@
+/* The Combat Lab over the desktop app's play page: its own bar, download line and endings, and the
+   parts of the app that need more than one fight left out. */
+:root {
+  --lab-bar-height: 40px;
+}
+
+.lab-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: var(--lab-bar-height);
+  padding: 0 16px;
+  background: var(--bg-secondary);
+  color: var(--text-narration);
+  border-bottom: 1px solid var(--border-color);
+}
+.lab-bar span {
+  flex: 1;
+}
+.lab-bar a,
+.lab-unsupported a {
+  color: var(--text-narration);
+}
+
+.lab .session-frame {
+  height: calc(100dvh - var(--lab-bar-height));
+  margin-top: var(--lab-bar-height);
+}
+
+/* One fight, no Game Master to write to, and nothing to set up. */
+.lab .app-sidebar,
+.lab .home-view,
+.lab .session-menu,
+.lab .composer-resize-handle,
+.lab #player-input,
+.lab .composer-footer,
+.lab [data-tutorial-offer='play'] {
+  display: none;
+}
+/* What is left of the message box is the line that says what is happening. */
+.lab .input-composer {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.lab-loading,
+.lab-unsupported {
+  display: none;
+}
+.lab-starting .lab-loading {
+  position: fixed;
+  inset: auto 0 12vh;
+  z-index: 1200;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.lab-loading progress {
+  width: min(360px, 70vw);
+}
+.lab-starting .connecting-overlay {
+  display: flex;
+}
+
+.lab-cannot-run .lab-unsupported {
+  position: fixed;
+  inset: var(--lab-bar-height) 0 0;
+  z-index: 1300;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  background: var(--bg-primary);
+  text-align: center;
+}
+
+.lab-ending {
+  position: fixed;
+  inset: auto 0 32px;
+  z-index: 1050;
+  width: min(520px, calc(100vw - 32px));
+  margin: 0 auto;
+  padding: 20px;
+  background: var(--bg-secondary);
+  color: var(--text-narration);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  text-align: center;
+}
