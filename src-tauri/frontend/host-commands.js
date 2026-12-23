@@ -231,7 +231,7 @@
     install_package: ['installId', 'archiveBase64'],
     install_package_file: ['installId'],
     preview_character_card_file: [],
-    confirm_character_card_import: ['sourceSha256'],
+    confirm_character_card_import: ['sourceSha256', 'item?'],
     start_import_repair: ['repairId', 'operationId', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
     ingest_builder_sources: ['sessionId', 'ingestionId'],
     campaign_party_options: ['rulesetSelection', 'settingId', 'planId'],
@@ -1493,8 +1493,10 @@
       preview_character_card_file: () => invoke('preview_character_card_file'),
       /**
        * @param {string} digest
+       * @param {number | null} [item] which of a file's several characters
        */
-      confirm_character_card_import: (digest) => invoke('confirm_character_card_import', { sourceSha256: digest }),
+      confirm_character_card_import: (digest, item = null) =>
+        invoke('confirm_character_card_import', { sourceSha256: digest, item }),
       /**
        * @param {StartImportRepairCommand} command
        */

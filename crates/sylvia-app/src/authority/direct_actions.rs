@@ -9,6 +9,7 @@
 //! checked again against the player-known map.
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
+use super::queued_steps::{self, Queued};
 use crate::common::{rejected, rejected_with};
 use crate::package_mechanic::{PlayerActionChecker, Seen};
 use crate::player_actions::{Confirmation, ResponsePolicy};
@@ -1073,8 +1074,57 @@ pub(super) fn decide_resolved(
     decide_player_action(&control.tool, &control.parameters, seen, &open)
 }
 
+/// [`decide_resolved`] with the steps the player has already queued ahead of it.
+pub(super) fn decide_after_queue(
+    control: &ResolvedControl,
+    moment: &Moment<'_>,
+    open: &BTreeSet<String>,
+) -> Result<Vec<Cost>, Failure> {
+    let decide = |open: &BTreeSet<String>| decide_resolved(control.clone(), moment, open);
+    match &moment.queued {
+        Some(queue) => queue.decide(&as_queued(control), open, open_facts(control), decide),
+        None => decide(open),
+    }
+}
+
+fn as_queued(control: &ResolvedControl) -> queued_steps::Resolved<'_> {
+    queued_steps::Resolved {
+        tool: &control.tool,
+        parameters: &control.parameters,
+        actor_parameter: control.actor_parameter.as_deref(),
+        label: &control.label,
+    }
+}
+
+/// The queue's panel steps, resolved as the run will resolve them. A step that doesn't resolve now
+/// costs nothing here; the run says why.
+fn queued(
+    store: &AuthorityStore,
+    snapshot: &CampaignSnapshot,
+    now: &Seen,
+    steps: &[Json],
+) -> Result<Queued, Failure> {
+    let mut queue = Queued::empty(now);
+    let surfaces = player_surfaces(store, &snapshot.state.campaign_id)?;
+    for step in steps {
+        let (source, selection) = (&step["source"], &step["selection"]);
+        if source["kind"] != "panel" {
+            continue;
+        }
+        let Ok(control) = resolve_panel_control(store, snapshot, source, selection, true) else {
+            continue;
+        };
+        let switches = surfaces
+            .iter()
+            .find(|surface| surface.get("id") == Some(panel_of(source)))
+            .is_some_and(|surface| queued_steps::switches(surface.get("source"), &source["action_id"]));
+        queue.add(&as_queued(&control), switches, &open_facts(&control));
+    }
+    Ok(queue)
+}
+
 /// The facts the engine measures for a control's tool that aren't measured yet.
-pub(super) fn open_facts(control: &ResolvedControl) -> BTreeSet<String> {
+fn open_facts(control: &ResolvedControl) -> BTreeSet<String> {
     fact_inputs(&control.tool).filter(|name| !control.parameters.contains_key(name)).collect()
 }
 
@@ -1124,7 +1174,7 @@ fn check_one(
     // A preview shows the player's own selection, never a measured value (see `prepare`).
     let shown_parameters = control.parameters.clone();
     let tool = control.tool.clone();
-    let cost = super::queued_steps::decide(control, moment, &BTreeSet::new())?;
+    let cost = decide_after_queue(&control, moment, &BTreeSet::new())?;
     let presentation = player_action_preview(store, &tool, &shown_parameters, snapshot, source, selection)?
         .unwrap_or_default();
     Ok((presentation, cost))
@@ -1197,7 +1247,7 @@ pub(super) struct Moment<'a> {
     scope: Option<JsonMap>,
     seen: Result<Seen, &'static str>,
     /// The steps queued ahead of what is decided.
-    pub(super) queued: Option<super::queued_steps::Queued>,
+    queued: Option<Queued>,
 }
 
 impl<'a> Moment<'a> {
@@ -1224,7 +1274,7 @@ impl<'a> Moment<'a> {
         steps: &[Json],
     ) -> Result<Self, Failure> {
         if let (Ok(now), false) = (&self.seen, steps.is_empty()) {
-            self.queued = Some(super::queued_steps::queued(store, snapshot, now, steps)?);
+            self.queued = Some(queued(store, snapshot, now, steps)?);
         }
         Ok(self)
     }

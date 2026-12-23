@@ -478,7 +478,7 @@ fn decide(reads: &Reads<'_>, unpicked: Unpicked) -> Result<Answer, Failure> {
         return Ok(Answer::no(closed.to_owned()));
     }
     let decided = if callable {
-        super::queued_steps::decide(control, &reads.moment, &open)
+        direct_actions::decide_after_queue(&control, &reads.moment, &open)
     } else {
         Err(direct_actions::not_callable_reason(reads.store, reads.moment.campaign, &control, &open)?)
     };

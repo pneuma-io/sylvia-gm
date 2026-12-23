@@ -55,8 +55,8 @@ Ported: 136 of 136 (#561 removed `model_guidance`), plus two added after the por
 | `player_projection_page` | `campaigns.handle_player_projection_page` | yes | yes | `stop-redirect` |
 | `player_projection_update` | Rust only (#1012): `sylvia_commands::campaign_reads::handle_player_projection_update` | yes | yes | none: `sylvia-app/tests/player_projection_update.rs` |
 | `campaign_panels` | `actions.handle_campaign_panels` | yes | yes | `campaign-panels` |
-| `campaign_portraits` | Rust only (#974): `portraits::handle_campaign_portraits` | yes | yes | none: `sylvia-owner/tests/campaign_portraits.rs` |
-| `portrait_image` | Rust only (#974): `portraits::handle_portrait_image` | yes | yes | none: `sylvia-owner/tests/campaign_portraits.rs` |
+| `campaign_portraits` | Rust only (#974): `portraits::handle_campaign_portraits` | yes | yes | none: `sylvia-owner/tests/campaign_portraits.rs`, `imported_portraits.rs` |
+| `portrait_image` | Rust only (#974): `portraits::handle_portrait_image` | yes | yes | none: `sylvia-owner/tests/campaign_portraits.rs`, `imported_portraits.rs` |
 | `action_sequence` | `actions.handle_action_sequence` | yes | yes | `sequences-panels` |
 | `compose_action_sequence` | `actions.handle_compose_action_sequence` | yes | yes | `sequences-panels` |
 | `execute_action_sequence` | `actions.handle_compose_action_sequence` | yes | yes | `sequences-panels` |

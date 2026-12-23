@@ -57,7 +57,7 @@ fn card() -> Vec<u8> {
 }
 
 fn saved(folder: &Folder) -> CharacterProfile {
-    let saved = save_character_card_import(&folder.0, "kept-settings", &card()).unwrap();
+    let saved = save_character_card_import(&folder.0, "kept-settings", &card(), None).unwrap();
     load_character_profile(&folder.0, saved["id"].as_str().unwrap(), None).unwrap()
 }
 
@@ -101,7 +101,7 @@ fn the_builders_tools_show_none_of_the_settings() {
         &workspace,
         Arc::new(|_: &[u8]| Ok(JsonMap::new())),
         Arc::new(move |id: &str, digest: &str| load_character_profile(&storage, id, Some(digest))),
-        Some(Arc::new(move |data: &[u8]| save_character_card_import(&import_storage, "again", data))),
+        Some(Arc::new(move |data: &[u8]| save_character_card_import(&import_storage, "again", data, None))),
     )
     .unwrap();
     let call = |name: &str, arguments: Json| {

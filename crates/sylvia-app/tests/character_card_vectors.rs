@@ -147,11 +147,13 @@ fn the_import_lifecycle_keeps_files_as_python_does() {
             "stage" => {
                 outcome(stage_card_preview(&storage, &folder.join(text(step, "file"))).map(Json::Object))
             }
-            "confirm" => outcome(confirm_card_preview(&storage, &text(step, "digest")).map(Json::Object)),
+            "confirm" => {
+                outcome(confirm_card_preview(&storage, &text(step, "digest"), None).map(Json::Object))
+            }
             "save" => {
                 let source = std::fs::read(folder.join(text(step, "file"))).unwrap();
                 outcome(
-                    save_character_card_import(&storage, &text(step, "operation_id"), &source)
+                    save_character_card_import(&storage, &text(step, "operation_id"), &source, None)
                         .map(Json::Object),
                 )
             }
@@ -267,11 +269,13 @@ fn import_lifecycle_scripts_keep_files_as_python_does() {
                 "stage" => {
                     outcome(stage_card_preview(&storage, &folder.join(text(step, "file"))).map(Json::Object))
                 }
-                "confirm" => outcome(confirm_card_preview(&storage, &text(step, "digest")).map(Json::Object)),
+                "confirm" => {
+                    outcome(confirm_card_preview(&storage, &text(step, "digest"), None).map(Json::Object))
+                }
                 "save" => {
                     let source = std::fs::read(folder.join(text(step, "file"))).unwrap();
                     outcome(
-                        save_character_card_import(&storage, &text(step, "operation_id"), &source)
+                        save_character_card_import(&storage, &text(step, "operation_id"), &source, None)
                             .map(Json::Object),
                     )
                 }
