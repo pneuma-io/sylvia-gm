@@ -266,6 +266,7 @@ pub async fn start_guided_campaign(
     player_character_id: Option<String>,
     player_character: Option<Value>,
     companion_ids: Option<Vec<String>>,
+    lorebooks: Option<Value>,
     construction_intent: Option<Value>,
 ) -> Result<Value, String> {
     let mut command = json!({
@@ -284,6 +285,9 @@ pub async fn start_guided_campaign(
     // Only a No Ruleset campaign sends a typed Player Character.
     if let Some(player_character) = player_character {
         command["player_character"] = player_character;
+    }
+    if let Some(lorebooks) = lorebooks {
+        command["lorebooks"] = lorebooks;
     }
     owner_call_async(window, "start_guided_campaign", command).await
 }

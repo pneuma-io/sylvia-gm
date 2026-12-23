@@ -16,7 +16,7 @@ use crate::card_shape::{
 };
 use crate::character_profiles::{
     load_character_profile, parse_json_within, save_character_profile, validate_character_profile,
-    PlayerLooks, IMPORTED_ART, MAX_PROFILE_BYTES, PORTRAIT_URI,
+    PlayerLooks, IMPORTED_ART, LINKED_LOREBOOK, LOREBOOK_ENTRIES, MAX_PROFILE_BYTES, PORTRAIT_URI,
 };
 use crate::lorebook::is_lorebook;
 use crate::lorebook_library::{is_saved_from, preview_lorebook, save_lorebook};
@@ -315,6 +315,10 @@ fn convert(
         consumed.push(key);
         report.imported.push(key.into());
     }
+    let linked = data.get("extensions").and_then(|extensions| extensions["world"].as_str()).map(text::strip);
+    if let Some(name) = linked.filter(|name| !name.is_empty() && !name.contains('\0')) {
+        p_map["import_source"][LINKED_LOREBOOK] = saved_name(name).into();
+    }
     if !card.aliases.is_empty() {
         p_map.insert("identity".into(), serde_json::json!({"aliases": card.aliases}));
         report.imported.push("other names".into());
@@ -330,6 +334,7 @@ fn convert(
             );
         } else {
             let count = book["entries"].as_array().map_or(0, Vec::len);
+            p_map["import_source"][LOREBOOK_ENTRIES] = count.into();
             report.left_out.push(format!(
                 "Lorebook ({count} entries, too large to save with the character; the kept original has it)"
             ));

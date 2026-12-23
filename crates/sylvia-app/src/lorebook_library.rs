@@ -7,8 +7,10 @@
 use crate::card_file::read_card_file;
 use crate::card_shape::read_cards;
 use crate::character_card_import::{lexists, load_import_original, KEY_LEFT_OUT};
-use crate::character_profiles::{parse_json_within, publish, reported_in_catalog, CharacterProfile};
-use crate::lorebook::{is_lorebook, read_lorebook, Lorebook, ReadLorebook};
+use crate::character_profiles::{
+    load_character_profile, parse_json_within, publish, reported_in_catalog, CharacterProfile,
+};
+use crate::lorebook::{is_lorebook, read_lorebook, Lorebook, Names, ReadLorebook};
 use crate::reusable_library_deletion::{
     delete_exact_library_entry, is_link_or_reparse, validate_owned_files, validated_library_entry,
 };
@@ -284,4 +286,73 @@ pub fn character_lorebook(
         return Ok(None);
     }
     Ok(Some(read_lorebook(book.clone(), name)?.lorebook))
+}
+
+/// Where a campaign start keeps the lorebooks the player chose for it.
+pub const LOREBOOKS_INPUT_KEY: &str = "lorebooks";
+/// Lore records one campaign may start with, from all its lorebooks.
+pub const MAX_CAMPAIGN_LORE: usize = 4_000;
+
+/// One lorebook chosen for a campaign: from the library, or the one inside a saved character.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChosenLorebook {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lorebook_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub character_id: Option<String>,
+    pub content_sha256: String,
+}
+
+impl ChosenLorebook {
+    /// The lorebook itself, and the character it came with.
+    fn load(&self, storage_root: &Path) -> DomainResult<(Lorebook, Option<String>)> {
+        match (&self.lorebook_id, &self.character_id) {
+            (Some(id), None) => {
+                Ok((load_lorebook(storage_root, id, Some(&self.content_sha256))?.lorebook, None))
+            }
+            (None, Some(id)) => {
+                let character = load_character_profile(storage_root, id, Some(&self.content_sha256))?;
+                let book = character_lorebook(storage_root, &character)?.ok_or_else(|| {
+                    DomainError::command_rejected_with(
+                        "This character has no lorebook. Untick it, then start again.",
+                        "lorebook_unavailable",
+                        Vec::new(),
+                    )
+                })?;
+                Ok((book, character.profile["name"].as_str().map(str::to_owned)))
+            }
+            _ => Err(DomainError::value("Choose a lorebook from the library, or a character's own")),
+        }
+    }
+}
+
+/// The records a campaign starts with from the lorebooks the player chose. `player` is the name of
+/// the player's character.
+pub fn campaign_lore(
+    storage_root: &Path,
+    chosen: &[ChosenLorebook],
+    player: Option<&str>,
+) -> DomainResult<Vec<(String, &'static str, JsonMap)>> {
+    let mut records = Vec::new();
+    for (index, choice) in chosen.iter().enumerate() {
+        if chosen[..index].contains(choice) {
+            continue;
+        }
+        let (lorebook, character) = choice.load(storage_root)?;
+        let names = Names { player, character: character.as_deref() };
+        let key = format!("{:?}{:?}{}", choice.lorebook_id, choice.character_id, choice.content_sha256);
+        records.extend(lorebook.records(&sha256_hex(key.as_bytes())[..12], names));
+        if records.len() > MAX_CAMPAIGN_LORE {
+            return Err(DomainError::command_rejected_with(
+                format!(
+                    "These lorebooks have more than {MAX_CAMPAIGN_LORE} entries together, the most a campaign holds. \
+                     Choose fewer lorebooks."
+                ),
+                "lorebooks_too_large",
+                Vec::new(),
+            ));
+        }
+    }
+    Ok(records)
 }

@@ -366,6 +366,13 @@ pub(crate) const PORTRAIT_URI: &str = "card://portrait";
 /// An imported picture's art id: this, then its kept original's checksum.
 pub(crate) const IMPORTED_ART: &str = "imported-";
 
+/// In `import_source`: the name of the lorebook the other app linked to the character. Only New
+/// Campaign reads it, to offer a lorebook the player has.
+pub(crate) const LINKED_LOREBOOK: &str = "linked_lorebook";
+/// In `import_source`: how many entries the character's own lorebook has, when it was too large to
+/// save with the character.
+pub(crate) const LOREBOOK_ENTRIES: &str = "lorebook_entry_count";
+
 /// How a saved character is shown to the player. None of it is ever sent to a model.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlayerLooks {
@@ -373,6 +380,10 @@ pub struct PlayerLooks {
     pub portrait: Option<String>,
     /// Whether it came in as the player's own persona.
     pub persona: bool,
+    /// The lorebook its app linked to it, by name.
+    pub linked_lorebook: Option<String>,
+    /// The entries of the lorebook that came inside it.
+    pub lorebook_entries: u64,
 }
 
 impl PlayerLooks {
@@ -388,6 +399,11 @@ impl PlayerLooks {
                 .filter(|_| pictured)
                 .map(|digest| format!("{IMPORTED_ART}{digest}")),
             persona: matches!(source["format"].as_str(), Some(MARINARA_PERSONA | SILLYTAVERN_PERSONA)),
+            linked_lorebook: source[LINKED_LOREBOOK].as_str().map(str::to_owned),
+            lorebook_entries: source[LOREBOOK_ENTRIES].as_u64().unwrap_or_else(|| {
+                let entries = field("lore").and_then(|lore| lore["entries"].as_array());
+                entries.map_or(0, |entries| entries.len() as u64)
+            }),
         }
     }
 
@@ -399,16 +415,23 @@ impl PlayerLooks {
         if self.persona {
             item["persona"] = true.into();
         }
+        if let Some(name) = self.linked_lorebook {
+            item[LINKED_LOREBOOK] = name.into();
+        }
+        if self.lorebook_entries > 0 {
+            item[LOREBOOK_ENTRIES] = self.lorebook_entries.into();
+        }
     }
 }
 
 /// `value` without the settings of another app a profile keeps for the player: on the profile, its
-/// lore and each lore entry. A model, a campaign and anything else a profile is copied to gets
+/// lore and each lore entry; nor the name of a lorebook it was linked to. A model, a campaign and anything else a profile is copied to gets
 /// this form; only the library holds the settings.
 pub fn without_kept_settings(value: &Json) -> Json {
     fn remove(value: &mut Json) {
         if let Some(members) = value.as_object_mut() {
             members.shift_remove("foreign_configuration");
+            members.shift_remove(LINKED_LOREBOOK);
             members.values_mut().for_each(remove);
         } else if let Some(items) = value.as_array_mut() {
             items.iter_mut().for_each(remove);

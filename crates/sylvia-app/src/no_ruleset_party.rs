@@ -315,7 +315,9 @@ pub fn check_party_against_plan(records: &[PartyRecord], plan: &JsonMap) -> Doma
 
 /// `saved_card`: the character card profile the Start saved for party member `record_id` in a
 /// construction basis's `canonical_input`, or `None` (no such member, or a typed one). A campaign
-/// started by 0.4.2 also saved the card's kept settings, which stay out of the answer.
+/// started by 0.4.2 also saved the card's kept settings, which stay out of the answer. So does the
+/// lorebook inside the card: the campaign has its own copy of one the player chose, and a large
+/// one would leave the character unreadable.
 pub fn saved_card(canonical_input: &JsonMap, record_id: &str) -> Option<Json> {
     canonical_input
         .get(PARTY_INPUT_KEY)?
@@ -324,7 +326,13 @@ pub fn saved_card(canonical_input: &JsonMap, record_id: &str) -> Option<Json> {
         .find(|member| member.get("record_id").and_then(Json::as_str) == Some(record_id))?
         .get("card")
         .filter(|card| card.is_object())
-        .map(|card| without_kept_settings(&card["profile"]))
+        .map(|card| {
+            let mut profile = without_kept_settings(&card["profile"]);
+            if let Some(profile) = profile.as_object_mut() {
+                profile.shift_remove("lore");
+            }
+            profile
+        })
 }
 
 #[cfg(test)]

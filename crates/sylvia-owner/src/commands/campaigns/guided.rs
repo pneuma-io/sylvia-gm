@@ -8,6 +8,7 @@ use crate::commands::params::{
     field, params, protocol, refused, rejected, store_error, DefaultTrue, Later, Param,
 };
 use crate::dispatch_types::DispatchContext;
+use sylvia_app::lorebook_library::{ChosenLorebook, LOREBOOKS_INPUT_KEY};
 use sylvia_base::{CodedResult, Json, JsonMap};
 
 params! {
@@ -1112,6 +1113,60 @@ fn party_choice(params: &JsonMap) -> CodedResult<Option<PartyChoice>> {
     Ok(Some((player, companion_ids)))
 }
 
+/// The lorebooks a Start names, each read once so a missing one is refused before the campaign
+/// begins. `None` when it names none.
+async fn lorebook_choice(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Option<Json>> {
+    let chosen = match params.get(LOREBOOKS_INPUT_KEY) {
+        None | Some(Json::Null) => return Ok(None),
+        Some(chosen) => chosen.clone(),
+    };
+    let lorebooks: Vec<ChosenLorebook> = serde_json::from_value(chosen.clone())
+        .map_err(|_| protocol("lorebooks must be a list of saved lorebooks or characters"))?;
+    if lorebooks.is_empty() {
+        return Ok(None);
+    }
+    lore_records(ctx, lorebooks, None).await?;
+    Ok(Some(chosen))
+}
+
+async fn lore_records(
+    ctx: &DispatchContext,
+    lorebooks: Vec<ChosenLorebook>,
+    player: Option<String>,
+) -> CodedResult<Vec<(String, &'static str, JsonMap)>> {
+    let storage_root = ctx.storage_root.clone();
+    tokio::task::spawn_blocking(move || {
+        sylvia_app::lorebook_library::campaign_lore(&storage_root, &lorebooks, player.as_deref())
+    })
+    .await
+    .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?
+    .map_err(domain_failure)
+}
+
+/// The records of the lorebooks chosen for the campaign being started, with the player's
+/// character's name filled in.
+pub(super) async fn chosen_lore(
+    ctx: &DispatchContext,
+    campaign_id: &str,
+) -> CodedResult<Vec<(String, &'static str, JsonMap)>> {
+    let basis = sylvia_app::authority::guided::campaign_construction_basis(&ctx.store, campaign_id)
+        .await
+        .map_err(store_error)?;
+    let Some(chosen) = basis.canonical_input.get(LOREBOOKS_INPUT_KEY) else { return Ok(Vec::new()) };
+    let lorebooks = serde_json::from_value(chosen.clone())
+        .map_err(|_| rejected("The campaign's chosen lorebooks can't be read"))?;
+    let name_in = |key: &str, is_player: &dyn Fn(&Json) -> bool| {
+        let members = basis.canonical_input.get(key).and_then(Json::as_array)?;
+        let player = members.iter().find(|member| is_player(member))?;
+        player.get("name").and_then(Json::as_str).map(str::to_owned)
+    };
+    let player = name_in(sylvia_app::no_ruleset_party::PARTY_INPUT_KEY, &|member| {
+        member["role"] == "player_character"
+    })
+    .or_else(|| name_in("selected_party", &|member| member["party_role"] == "player_character"));
+    lore_records(ctx, lorebooks, player).await
+}
+
 fn party_refused(message: &str) -> sylvia_base::CodedError {
     refused("no_ruleset_party_invalid", message)
 }
@@ -1419,6 +1474,10 @@ pub(crate) async fn handle_start_guided_campaign(
         }
     } else if truthy(params.get("player_character_id")) || truthy(params.get("companion_ids")) {
         return Err(rejected("Selected characters require a concrete Campaign Plan"));
+    }
+    if let Some(lorebooks) = lorebook_choice(ctx, params).await? {
+        // Part of the Start's selections: an interrupted Start resumes only with the same ones.
+        canonical_input.insert(LOREBOOKS_INPUT_KEY.into(), lorebooks);
     }
     let display_name: String = field(params, "display_name")?;
     let package_candidate_id = candidate_id.as_str().map(str::to_owned);

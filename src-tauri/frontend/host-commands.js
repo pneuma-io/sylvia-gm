@@ -261,6 +261,7 @@
       'playerCharacterId?',
       'playerCharacter?',
       'companionIds?',
+      'lorebooks?',
       'constructionIntent?',
     ],
     create_guided_campaign_draft: ['operationId', 'displayName', 'providerId', 'modelId'],
@@ -1147,6 +1148,7 @@
           playerCharacterId: command.player_character_id,
           playerCharacter: command.player_character,
           companionIds: command.companion_ids,
+          lorebooks: command.lorebooks,
           constructionIntent: command.construction_intent,
         }),
       /**
