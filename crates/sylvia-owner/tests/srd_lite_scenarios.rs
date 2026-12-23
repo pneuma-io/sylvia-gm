@@ -8,7 +8,7 @@
 
 use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
-use sylvia_agent::builder::ruleset_tests::{run_scenario, run_scenario_with};
+use sylvia_agent::builder::ruleset_tests::{run_scenario, run_scenario_through_updates};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::initial_character_state::{
     materialize_initial_character_state, verify_initial_character_state,
@@ -2494,26 +2494,62 @@ fn play_from_041_with(
     sources: impl FnOnce(&Path) -> BundledSources,
     saved: impl FnOnce(&Path),
 ) -> JsonMap {
+    play_updating("shipped-0.4.1", scenario, sources, saved)
+}
+
+/// `play`, starting from the SRD Lite in `tests/fixtures/<shipped>`, with the SRD Lite that
+/// `sources` gives as the update a `rules_update` step takes; then `saved` reads the scenario's
+/// campaign database before it is deleted.
+fn play_updating(
+    shipped: &str,
+    scenario: J,
+    sources: impl FnOnce(&Path) -> BundledSources,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
+    let shipped = repository().join("tests").join("fixtures").join(shipped);
+    let archive = || {
+        BundledPackages::new(BundledSources::from_repository_root(&shipped)).bundled_srd_archive().unwrap()
+    };
+    play_updating_archive(archive, scenario, sources, saved)
+}
+
+/// [`play_updating`], starting from the package `archive` reads.
+fn play_updating_archive(
+    archive: impl FnOnce() -> Vec<u8>,
+    scenario: J,
+    sources: impl FnOnce(&Path) -> BundledSources,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
+    play_through_updates(archive, scenario, |folder| vec![sources(folder)], saved)
+}
+
+/// [`play_updating_archive`] with one SRD Lite for each `rules_update` step, in order.
+fn play_through_updates(
+    archive: impl FnOnce() -> Vec<u8>,
+    scenario: J,
+    sources: impl FnOnce(&Path) -> Vec<BundledSources>,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
     let id = scenario["id"].as_str().unwrap();
     if !in_this_shard(id) {
         println!("{id}: played in another SYLVIA_SRD_SCENARIO_SHARD");
         return JsonMap::from_iter([("status".to_owned(), json!("passed"))]);
     }
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let shipped = BundledPackages::new(BundledSources::from_repository_root(
-        &repository().join("tests").join("fixtures").join("shipped-0.4.1"),
-    ));
-    let archive = shipped.bundled_srd_archive().unwrap();
+    let archive = archive();
     let scenario = scenario.as_object().unwrap().clone();
     let name = scenario["id"].as_str().unwrap().to_owned();
     let package = Scratch::new(&format!("{name}-package"));
-    let update = std::sync::Arc::new(BundledPackages::new(sources(&package.0)));
+    let updates: Vec<_> = sources(&package.0)
+        .into_iter()
+        .map(|sources| std::sync::Arc::new(BundledPackages::new(sources)))
+        .collect();
     let scratch = Scratch::new(&name);
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
     let result = runtime.block_on(async {
         tokio::time::timeout(
             std::time::Duration::from_secs(300),
-            run_scenario_with(&archive, &scenario, &scratch.0, &scenario_owner, Some(&update)),
+            run_scenario_through_updates(&archive, &scenario, &scratch.0, &scenario_owner, &updates),
         )
         .await
         .unwrap_or_else(|_| panic!("{name}: no result after 300 s"))
@@ -2527,15 +2563,22 @@ fn play_from_041_with(
 }
 
 /// SRD Lite as it ships, copied into `folder`, whose character state schema gains the optional
-/// field `field` of shape `shape`. Its package record takes the character contract's schema hash
-/// and the record's content root again.
+/// field `field` of shape `shape`.
 fn srd_lite_with_character_field(folder: &Path, field: &str, shape: J) -> BundledSources {
+    srd_lite_with_character(folder, |declaration| {
+        declaration["entity_state_schema"]["properties"][field] = shape;
+    })
+}
+
+/// SRD Lite as it ships, copied into `folder`, whose character declaration `edit` changes. Its
+/// package record takes the character contract's schema hash and the record's content root again.
+fn srd_lite_with_character(folder: &Path, edit: impl FnOnce(&mut J)) -> BundledSources {
     let root = folder.join("srd-lite");
     copy_tree(&repository().join("rulesets").join("srd-lite"), &root);
     let record_path = root.join("package-record.json");
     let mut record: J = serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
     let declaration = &mut record["participant_artifacts"][0];
-    declaration["entity_state_schema"]["properties"][field] = shape;
+    edit(declaration);
     let calculations = declaration["initial_state_calculations"].as_array().unwrap().clone();
     let hash = sylvia_domain::package_library::participant_schema_sha256(
         declaration["schema"].as_object().unwrap(),
@@ -5933,6 +5976,16 @@ fn the_level_applies(spells: &[&str]) -> J {
     ]})
 }
 
+/// The player keeps the current level on the engine's card: nothing about Neri changes and the story
+/// still offers the level.
+fn the_level_is_declined() -> J {
+    json!({"kind": "resolve_choice", "option": "cancel", "expect": [
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 9},
+        {"subject": "level_up_offers", "path": [0, "next_level"], "equals": 2}
+    ]})
+}
+
 /// A Rift Awakening campaign shaped like a 0.4.1 save (its milestone advancement), Neri played by
 /// the player, with `steps` after her Road Refuge award.
 fn levelling(id: &str, description: &str, steps: Vec<J>) -> J {
@@ -6031,6 +6084,159 @@ fn story_results(directory: &Path) -> Vec<String> {
         }
     }
     titles
+}
+
+/// A campaign on the rules at `start` takes each of the updates `sources` gives, and then Neri earns level
+/// 2. The player keeps her current level the first time Sylvia proposes it and confirms it the
+/// second. Her saved sheet has the level and still matches the sheet schema the campaign's current
+/// rules declare.
+fn a_level_after_updates(
+    id: &str,
+    start: &Path,
+    updates: usize,
+    sources: impl FnOnce(&Path) -> Vec<BundledSources>,
+) {
+    let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
+    let proposed = the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
+        "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
+        "replies": [neri_bard_2(&bard)]}));
+    let mut scenario = levelling(
+        id,
+        "A character gains a level after the campaign's rules were updated.",
+        vec![proposed.clone(), the_level_is_declined(), proposed, the_level_applies(&bard)],
+    );
+    let update = [
+        json!({"kind": "rules_update", "expect": [
+            {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+            {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]}),
+        json!({"kind": "resume", "expect": []}),
+    ];
+    let steps = scenario["steps"].as_array_mut().unwrap();
+    steps.splice(0..0, std::iter::repeat_n(update, updates).flatten());
+    let archive =
+        || BundledPackages::new(BundledSources::from_repository_root(start)).bundled_srd_archive().unwrap();
+    let result = play_through_updates(archive, scenario, sources, |directory| {
+        passes_startup_check(directory);
+        let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+        let sheet: String = connection
+            .query_row("SELECT data_json FROM participants WHERE participant_id = 'neri'", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        let sheet: J = serde_json::from_str(&sheet).unwrap();
+        assert_eq!(sheet["level"], 2);
+        let record = read_json("rulesets/srd-lite/package-record.json");
+        let schema = record["participant_artifacts"][0]["schema"].as_object().unwrap();
+        sylvia_domain::schema_admission::validate_json_value(&sheet, schema, "Neri after her level")
+            .expect("the sheet matches the current rules");
+    });
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The shipped update adds a saved character field, and a character can still gain a level.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_041_character_gains_a_level_after_the_rules_update() {
+    a_level_after_updates(
+        "level-up-after-update",
+        &repository().join("tests/fixtures/shipped-0.4.1"),
+        1,
+        |_| vec![BundledSources::from_repository_root(&repository())],
+    );
+}
+
+/// Two updates in a row each add a saved character field, and a character can still gain a level.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_041_character_gains_a_level_after_two_rules_updates() {
+    a_level_after_updates(
+        "level-up-after-two-updates",
+        &repository().join("tests/fixtures/shipped-0.4.1"),
+        2,
+        |folder| {
+            vec![
+                BundledSources::from_repository_root(&repository()),
+                srd_lite_with_character_field(folder, "favourite_colour", json!({"type": "string"})),
+            ]
+        },
+    );
+}
+
+/// After a rules update that adds a saved character field, a cleric who finishes a Long Rest can still
+/// change her prepared spells, which her saved sheet lists.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_041_cleric_changes_her_prepared_spells_after_the_rules_update() {
+    let (cleric, state) = starter("cleric", "maren");
+    let swapped = |spells: &J| -> Vec<J> {
+        let swap = |spell: &J| if spell == "bless" { json!("shield_of_faith") } else { spell.clone() };
+        spells.as_array().unwrap().iter().map(swap).collect()
+    };
+    let chosen = swapped(&cleric["data"]["spellcasting_grants"][0]["spells"]);
+    let prepared = swapped(&state["prepared_spells"]);
+    assert_ne!(json!(prepared), state["prepared_spells"]);
+    let mut resting = rest("maren", "long");
+    resting.push(tool(
+        "prepare_srd_spells",
+        json!({"caster": "maren", "caster_state": "maren", "source": "cleric", "spells": chosen}),
+    ));
+    resting.push(json!({"kind": "narration", "text": "Maren rises before dawn and prays."}));
+    let result = play_from_041(json!({
+        "id": "prepare-after-update",
+        "description": "A 0.4.1 cleric changes her prepared spells after the rules update.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"maren": state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [cleric], "rolls": [],
+        "steps": [
+            {"kind": "rules_update", "expect": [
+                {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]},
+            {"kind": "resume", "expect": []},
+            {"kind": "gm_turn", "message": "I sleep the night through, then pray for Shield of Faith instead of Bless.",
+             "replies": resting, "expect": [
+                committed(3),
+                {"subject": "state", "path": [ENTITIES, "maren", "prepared_spells"], "equals": prepared}]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// An update that only names the kind describing the character's entity in full, adding no field,
+/// and a character can still gain a level.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_character_gains_a_level_after_an_update_that_names_their_entity_kind() {
+    a_level_after_updates("level-up-after-kind-named", &repository(), 1, |folder| {
+        vec![srd_lite_with_character(folder, |declaration| {
+            declaration["entity_kind"] = json!("adventurer");
+        })]
+    });
+}
+
+/// An update that changes the character sheet's own schema, here with one new optional sheet field,
+/// is still stopped before anything changes.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_update_that_changes_the_sheet_schema_is_stopped() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play_from_041_with(
+        json!({
+            "id": "update-changes-sheet", "description": "An update that changes the character sheet is stopped.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [bard], "rolls": [],
+            "steps": [{"kind": "rules_update", "expect": [
+                {"subject": "receipt", "path": ["preview", "compatible"], "equals": false},
+                {"subject": "receipt", "path": ["state_kept"], "equals": true}]}]
+        }),
+        |folder| {
+            srd_lite_with_character(folder, |declaration| {
+                declaration["schema"]["properties"]["favourite_colour"] = json!({"type": "string"});
+            })
+        },
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// The card's choices for Neri's bard level 2.

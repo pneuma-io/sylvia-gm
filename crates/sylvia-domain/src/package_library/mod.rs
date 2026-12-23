@@ -9,6 +9,7 @@ mod declarations;
 mod graph;
 mod manifest;
 pub(crate) mod record;
+mod saved_characters;
 mod strict_json;
 
 pub use declarations::*;
