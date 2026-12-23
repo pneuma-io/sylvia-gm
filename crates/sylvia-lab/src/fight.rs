@@ -226,44 +226,9 @@ impl Fight {
         Ok(())
     }
 
-    /// The fight's ending in this state, if it has one.
-    pub fn ending(&self, state: &JsonMap) -> Option<&str> {
-        let reading = Reading { fight: self, state, who: BTreeMap::new() };
-        self.endings.iter().find(|ending| reading.all(&ending.when)).map(|ending| ending.name.as_str())
-    }
-
-    /// The story's words at the end of the response `answered` others came before.
-    pub fn closing(&self, answered: usize, state: &JsonMap) -> String {
+    /// The fight in one state of its campaign.
+    pub fn at<'a>(&'a self, state: &'a JsonMap) -> Reading<'a> {
         Reading { fight: self, state, who: BTreeMap::new() }
-            .text(&self.closings[answered % self.closings.len()])
-    }
-
-    /// The calls to try now, in order: each rule that applies, for each of the cast it is for, with
-    /// each place it may try.
-    pub fn next_calls(&self, state: &JsonMap) -> Vec<Call> {
-        self.turns.iter().flat_map(|rule| self.calls_of(rule, state)).collect()
-    }
-
-    fn calls_of(&self, rule: &Rule, state: &JsonMap) -> Vec<Call> {
-        let mut readings = vec![Reading { fight: self, state, who: BTreeMap::new() }];
-        for name in &rule.each {
-            readings = readings
-                .iter()
-                .flat_map(|reading| {
-                    self.cast[name].iter().map(|one| {
-                        let mut who = reading.who.clone();
-                        who.insert(name, one);
-                        Reading { fight: self, state, who }
-                    })
-                })
-                .collect();
-        }
-        readings.retain(|reading| reading.all(&rule.when));
-        if let Some(nearest) = &rule.nearest {
-            let how_near = |reading: &Reading| reading.fill(nearest, None).as_f64().unwrap_or(f64::INFINITY);
-            readings.sort_by(|a, b| how_near(a).total_cmp(&how_near(b)));
-        }
-        readings.iter().flat_map(|reading| reading.calls(rule)).collect()
     }
 }
 
@@ -289,14 +254,53 @@ fn names_used(template: &Json, used: &mut Vec<String>) {
     }
 }
 
-/// The fight's names read in one state, for some of its cast.
-struct Reading<'a> {
+/// The fight read in one state of its campaign, for some of its cast.
+#[derive(Clone)]
+pub struct Reading<'a> {
     fight: &'a Fight,
     state: &'a JsonMap,
     who: BTreeMap<&'a str, &'a str>,
 }
 
-impl Reading<'_> {
+impl<'a> Reading<'a> {
+    /// The fight's ending, if it has one here.
+    pub fn ending(&self) -> Option<&'a str> {
+        self.fight.endings.iter().find(|ending| self.all(&ending.when)).map(|ending| ending.name.as_str())
+    }
+
+    /// The story's words at the end of the response `answered` others came before.
+    pub fn closing(&self, answered: usize) -> String {
+        self.text(&self.fight.closings[answered % self.fight.closings.len()])
+    }
+
+    /// The calls to try now, in order: each rule that applies, for each of the cast it is for, with
+    /// each place it may try.
+    pub fn next_calls(&self) -> Vec<Call> {
+        self.fight.turns.iter().flat_map(|rule| self.calls_of(rule)).collect()
+    }
+
+    fn calls_of(&self, rule: &'a Rule) -> Vec<Call> {
+        let mut readings = vec![self.clone()];
+        for name in &rule.each {
+            readings = readings
+                .iter()
+                .flat_map(|reading| {
+                    self.fight.cast[name].iter().map(|one| {
+                        let mut reading = reading.clone();
+                        reading.who.insert(name, one);
+                        reading
+                    })
+                })
+                .collect();
+        }
+        readings.retain(|reading| reading.all(&rule.when));
+        if let Some(nearest) = &rule.nearest {
+            let how_near = |reading: &Reading| reading.fill(nearest, None).as_f64().unwrap_or(f64::INFINITY);
+            readings.sort_by(|a, b| how_near(a).total_cmp(&how_near(b)));
+        }
+        readings.iter().flat_map(|reading| reading.calls(rule)).collect()
+    }
+
     fn named(&self, name: &str) -> Json {
         if let Some(one) = self.who.get(name) {
             return Json::from(*one);
