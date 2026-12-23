@@ -213,15 +213,20 @@
   /** @param {any} card */
   function cardLabel(card) {
     const name = escapeHtml(card?.name || 'Unnamed');
-    const summary = card?.summary ? `<small>${escapeHtml(card.summary)}</small>` : '';
-    return `<strong>${name}</strong>${summary}`;
+    const line = card ? window.SylviaGamePanels.characterSummary(card) : '';
+    const summary = line ? `<small>${escapeHtml(line)}</small>` : '';
+    const face =
+      card?.kind === 'character_profile' ? window.SylviaGamePanels.characterFace(card.name, card.portrait) : '';
+    return `${face}<strong>${name}</strong>${summary}`;
   }
-  /** @typedef {{ id: string, kind: string, name?: string, summary?: string }} CatalogCard */
-  /** @returns {CatalogCard[]} */
+  /** @typedef {{ id: string, kind: string, name?: string, summary?: string, portrait?: string,
+   *   persona?: boolean }} CatalogCard */
+  /** The player's cards, their own personas first. @returns {CatalogCard[]} */
   function ownCards() {
-    return /** @type {CatalogCard[]} */ (state.campaignCreationCatalog || []).filter(
+    const cards = /** @type {CatalogCard[]} */ (state.campaignCreationCatalog || []).filter(
       (item) => item.kind === 'character_profile',
     );
+    return [...cards.filter((card) => card.persona), ...cards.filter((card) => !card.persona)];
   }
   /** @param {any} proposal */
   function renderReview(proposal) {
@@ -236,7 +241,7 @@
     const players = [
       ['proposal:player_character', proposal.player_character, 'Proposed'],
       ...alternatives.map((card, index) => [`proposal:alternatives/${index}`, card, 'Alternative']),
-      ...ownCards().map((card) => [`card:${card.id}`, card, 'Your card']),
+      ...ownCards().map((card) => [`card:${card.id}`, card, card.persona ? 'You' : 'Your card']),
     ];
     $('one-prompt-player').innerHTML =
       players
