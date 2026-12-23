@@ -136,6 +136,27 @@ The compact source is the normal human- and agent-maintained artifact. Sylvia de
 compiles it into runtime YAML, a manifest-owned public tool surface, compatibility declarations,
 support declarations, hashes, and archive layout. Do not edit generated runtime or archive bytes.
 
+When you revise a Ruleset that has already been installed, keep its saved campaigns able to update.
+A campaign stays on its version until the player takes the new one, and an update is refused when it
+drops or changes something a saved campaign can hold or name. Unless the user agrees that saved
+campaigns stay behind, give the source a new `version` and follow these rules:
+
+- These may change freely: what an action does (its effects, costs, `pre_conditions`, results and
+  narrative), descriptions, the values in `definitions`, and the `operating_guide`. You may add
+  actions, definitions, procedures and panels.
+- Keep every public action with its `capability`, `writers` and `turn_statuses`, every definition and
+  its fields, every procedure and resource, and every panel with its controls in their order.
+- Keep `participant_artifacts` as they are; a character's state may only gain optional fields.
+- Keep every required input; an action's own optional one may go. Add an input only as optional.
+  Add a field inside an input only as optional, and only to an object that sets
+  `additionalProperties: false`. Never remove a field inside an input.
+- Never make an optional input or field required, and never change a type or a limit. An input or
+  field may stop being required.
+- A text may gain choices but never lose one. To retire a choice, keep it in its list, leave it out of
+  the control's `choices`, and refuse it with a `reason` in the action's `pre_conditions`.
+- A source record in the content declarations may be added, and may carry a new `version` and hash. One
+  that goes, or whose id, `document_id`, `media_type` or `license_id` changes, stops the update.
+
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit
 advanced path, not the entry requirement for ordinary creation.
