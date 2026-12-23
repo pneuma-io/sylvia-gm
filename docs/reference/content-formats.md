@@ -204,6 +204,13 @@ object inside it and the items of a list: is every call that was valid before st
 | Description changed | Accepted | Accepted |
 | A Sylvia annotation (`x-sylvia-gm-...`) changed | Accepted | Stops |
 
+How an action works is not compared: its effects, costs, `pre_conditions` and narrative may change, and
+so may the values in `definitions`. Actions, definitions and panels may be added. What a saved
+campaign can name stays: public actions, definitions and their fields, procedures, resources and
+panels. A source document the package cites may be added, and may have a new version and hash, as a
+Ruleset's own `ruleset-source.yaml` and a Setting's own files have in every revision; one that goes,
+or whose id, document id, media type or licence changes, stops the update.
+
 Two rows are exceptions to the question. A dropped optional input is ignored if a saved call still
 passes it; a dropped field isn't, because a saved object is passed on whole. A value typed for the first time can be refused later, if a campaign saved one that the
 new type leaves out, so list every value the old rules took.
