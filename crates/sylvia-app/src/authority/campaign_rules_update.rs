@@ -661,10 +661,10 @@ type ToolBehaviors = Option<[ModelToolBehavior; 2]>;
 /// declaration's: `Some(None)` when they are the same, `None` when the change is not reviewed. A
 /// tool the model may call, before and after, may only lose some (`relaxed_state_predicates`):
 /// it is offered in more states, and each call is still checked by the tool's own preconditions.
-/// A required engine transition, before and after, with no required inputs may only gain some
-/// (`engine_transition_predicates`): the engine runs it in fewer states and the model never
-/// supplies its inputs. Any other change, or a tool whose runtimes do not both say how it runs,
-/// is not reviewed.
+/// A required engine transition, before and after, with no required inputs may change them
+/// (`engine_transition_predicates`): the engine runs it in other states, the model never supplies
+/// its inputs, and each run is still checked by the tool's own preconditions. Any other change, or
+/// a tool whose runtimes do not both say how it runs, is not reviewed.
 fn state_predicate_change(
     prior: &ToolDeclaration,
     incoming: &ToolDeclaration,
@@ -684,8 +684,7 @@ fn state_predicate_change(
             (within(new, old) && !within(old, new)).then_some(Some("relaxed_state_predicates"))
         }
         [before, after] if before == transition && after == transition => {
-            (no_required(prior) && no_required(incoming) && within(old, new) && !within(new, old))
-                .then_some(Some("engine_transition_predicates"))
+            (no_required(prior) && no_required(incoming)).then_some(Some("engine_transition_predicates"))
         }
         _ => None,
     }
@@ -1725,7 +1724,7 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
         notice.push_str("Some actions can be taken by any creature, not only a character. ");
     }
     if flag("engine_transition_predicates") {
-        notice.push_str("Some automatic steps happen in fewer situations. ");
+        notice.push_str("Some automatic steps happen in different situations. ");
     }
     if flag("dropped_host_input") {
         notice.push_str("Some actions stop taking a value Sylvia worked out for them. ");
@@ -1994,16 +1993,19 @@ mod tests {
         assert!(tool_input_change(&before, &after, TRANSITION).is_none());
     }
 
-    /// A required engine transition, before and after, with no required inputs may gain whole state
-    /// predicates. The same predicates added to a tool the model may call, to a transition with a
+    /// A required engine transition, before and after, with no required inputs may gain or replace
+    /// whole state predicates. The same predicates added to a tool the model may call, to a transition with a
     /// required input or to a tool that becomes a transition are not reviewed.
     #[test]
-    fn a_required_engine_transition_may_gain_state_predicates() {
+    fn a_required_engine_transition_may_change_state_predicates() {
         let tool = schema(json!({"witness_state_ids": {"type": "array", "items": {"type": "string"}}}), &[]);
         let phase = predicate("combat.phase", json!("turn_active"));
         let still = predicate("combat.movement_remaining", json!(0));
         let (before, after) = (guarded(&tool, &[&phase]), guarded(&tool, &[&phase, &still]));
         assert_eq!(tool_input_change(&before, &after, TRANSITION).unwrap(), ["engine_transition_predicates"]);
+        let own = guarded(&tool, &[&phase, &predicate("combat.active_actor.movement_remaining", json!(0))]);
+        assert_eq!(tool_input_change(&after, &own, TRANSITION).unwrap(), ["engine_transition_predicates"]);
+        assert!(tool_input_change(&after, &own, MODEL).is_none());
         assert!(tool_input_change(&before, &after, MODEL).is_none());
         assert!(tool_input_change(&before, &after, BECOMES_TRANSITION).is_none());
         assert!(tool_input_change(&before, &after, None).is_none());

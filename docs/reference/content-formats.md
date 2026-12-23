@@ -289,11 +289,12 @@ as before; a package never does both.
 The engine checks and takes a tool's cost only on a run someone decided: a player's action,
 a Game Master's call, a queued step or the automatic turn end. Its preconditions pass first;
 then a cost the holder can't pay refuses the action in the player's words ("Not enough Nerve
-or Stamina left"), and one it can pay is taken before the tool's effects run, so the effects
-see the counts already paid. A tool refused after paying, by its own effects, spends nothing:
+or Stamina left", or "No Nerve left" when one is all it takes), and one it can pay is taken
+before the tool's effects run, so the effects see the counts already paid. A tool refused after paying, by its own effects, spends nothing:
 nothing it did is kept. A tool run from another tool's effects, a procedure, a trigger or a
 deferred call never pays, so a tool with `spends` that another tool or a procedure calls is
-a finding: put the cost on the tool the player or Game Master runs.
+a finding: put the cost on the tool the player or Game Master runs. A tool that states its own
+`spends` answers for the tools it calls, and `spends: []` says that running it costs nothing.
 
 ### Turn starts
 
