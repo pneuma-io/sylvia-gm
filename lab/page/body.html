@@ -1,0 +1,23 @@
+    <header class="lab-bar">
+      <strong>Sylvia Combat Lab</strong>
+      <span>One prebuilt fight, played in your browser. It uses no AI.</span>
+      <a href="licences.txt">Credits and source</a>
+      <a href="{download}">Get Sylvia GM</a>
+    </header>
+    <div class="lab-loading" role="status">
+      <progress id="lab-progress" max="100" value="0" aria-labelledby="lab-stage"></progress>
+      <span id="lab-stage">Downloading the fight…</span>
+    </div>
+    <section class="lab-unsupported" aria-labelledby="lab-unsupported-title">
+      <h1 id="lab-unsupported-title">The fight can’t run in this browser</h1>
+      <p>It needs a current desktop version of Chrome, Edge, Firefox or Safari.</p>
+      <p><a href="{download}">Get Sylvia GM</a></p>
+      <details><summary>What went wrong</summary><p id="lab-reason"></p></details>
+    </section>
+    <section class="lab-ending" id="lab-ending" role="status" aria-labelledby="lab-ending-title" hidden>
+      <h2 id="lab-ending-title"></h2>
+      <p id="lab-ending-text"></p>
+      <button class="btn btn-primary" id="lab-again" type="button">Fight again</button>
+      <button class="btn btn-secondary" id="lab-look" type="button">Look at the map</button>
+      <a class="btn btn-secondary" href="{download}">Get Sylvia GM</a>
+    </section>

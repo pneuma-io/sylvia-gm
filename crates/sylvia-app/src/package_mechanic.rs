@@ -103,7 +103,7 @@ impl PackageHost {
                     _ => None,
                 })
                 .collect(),
-            ledger: Ledger::read(&Data::Dict(runtime.ruleset.clone())),
+            ledger: Ledger::read(runtime),
         }
     }
 
@@ -359,13 +359,8 @@ pub fn materialize_package_mechanic(
 /// A runtime's `action_guarantees`, if it declares any. Package admission validated the section,
 /// so a section that doesn't parse is treated as absent.
 pub(crate) fn runtime_guarantees(runtime: &RuntimeTables) -> Option<ActionGuarantees> {
-    let ruleset = Data::Dict(runtime.ruleset.clone());
-    let section = ruleset.get_str("action_guarantees").filter(|section| !matches!(section, Data::None))?;
-    let tools = match ruleset.get_str("tools") {
-        Some(Data::Dict(pairs)) => pairs.clone(),
-        _ => Vec::new(),
-    };
-    ActionGuarantees::parse(section, &tools).ok()
+    let section = runtime.section("action_guarantees").filter(|section| !matches!(section, Data::None))?;
+    ActionGuarantees::parse(section, runtime.authored_tools()).ok()
 }
 
 impl PackageMechanic {
@@ -1436,6 +1431,31 @@ impl PlayerActionPreviewer {
         preview.insert("map_preview".into(), map_preview);
         Ok(Some(preview))
     }
+}
+
+/// The narrative directive style a Ruleset gives a line written for the player, to be shown as
+/// written: `narrate: {text: ..., style: player_facing}`.
+pub const PLAYER_FACING_STYLE: &str = "player_facing";
+
+/// Take a committed result's lines for the player out of its `narrative_directives`, in order,
+/// leaving its other directives. A result without them is left as it was.
+pub fn take_player_facing_lines(result: &mut Json) -> Vec<String> {
+    let Some(Json::Array(directives)) = result.get_mut("narrative_directives") else { return Vec::new() };
+    let player_facing =
+        |directive: &Json| directive.get("style").and_then(Json::as_str) == Some(PLAYER_FACING_STYLE);
+    if !directives.iter().any(player_facing) {
+        return Vec::new();
+    }
+    let (lines, kept): (Vec<Json>, Vec<Json>) =
+        std::mem::take(directives).into_iter().partition(player_facing);
+    *directives = kept;
+    lines
+        .iter()
+        .filter_map(|directive| directive.get("text").and_then(Json::as_str))
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 #[cfg(test)]

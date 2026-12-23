@@ -15,6 +15,7 @@ mod cycles;
 mod deps;
 mod identity;
 mod installed;
+mod lab;
 mod layout;
 mod natives;
 mod notices;
@@ -39,6 +40,9 @@ Building
                               (Tauri's beforeBuildCommand)
   dictation-natives DIR       stage the Windows speech libraries and ct2rs import libraries
                               [--downloads DIR]
+  lab --output DIR [--fight DIR] [--package ARCHIVE] [--downloads DIR]
+                              build the Combat Lab's page (docs/architecture/combat-lab.md); it
+                              fetches its pinned C toolchain once
 
 Releases
   build-release windows|linux --output DIR --forbidden-name-file F [--dictation-model M]
@@ -120,6 +124,7 @@ fn main() {
         "owner-features" => owner_features::main(&root, rest),
         "deps" => deps::main(&root, rest),
         "browser-check" => browser_check::main(&root, rest),
+        "lab" => lab::main(&root, rest),
         "affected" => affected::main(&root, rest),
         "public-release" => public::main(&root, rest),
         "notices" => notices::main(&root, rest),

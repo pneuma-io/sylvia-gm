@@ -48,7 +48,7 @@ pub(crate) const SPEECH_NATIVES: [(&str, &str); 8] = [
 
 /// A pinned download: its address, file name and SHA-256.
 pub(crate) struct Download {
-    url: &'static str,
+    pub url: &'static str,
     pub name: &'static str,
     pub sha256: &'static str,
 }
@@ -114,7 +114,7 @@ const CODECS: [&str; 7] = [
 ];
 
 /// The download, from `cache` when it holds the pinned bytes, else fetched with curl.
-fn fetch(download: &Download, cache: &Path) -> Result<Vec<u8>> {
+pub(crate) fn fetch(download: &Download, cache: &Path) -> Result<Vec<u8>> {
     std::fs::create_dir_all(cache).context(cache.display())?;
     let path = cache.join(download.name);
     if path.is_file() && util::sha256_file(&path)? == download.sha256 {
