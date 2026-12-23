@@ -387,6 +387,26 @@ pub fn campaign_creation_catalog(
     catalog(storage_root, store_owner, bundled, include_participants).map_err(StoreError::from)
 }
 
+/// The names a Ruleset row's package declares for carried items, so New Campaign can name a
+/// character's pack before any campaign exists. A Ruleset that declares none, or whose package
+/// can't be read, has none; the page then shows the ids tidied.
+pub fn declared_item_names(
+    row: &Json,
+    store_owner: &AuthorityStore,
+    bundled: &BundledPackages,
+) -> StoreResult<BTreeMap<String, String>> {
+    let part = |key: &str| row.get(key).and_then(Json::as_str).unwrap_or_default();
+    let identity = (part("id"), part("version"), part("content_sha256"));
+    if part("kind") != "ruleset" {
+        return Ok(BTreeMap::new());
+    }
+    if let Some(manifest) = bundled.bundled_rift_manifest(identity)? {
+        return Ok(manifest.item_names());
+    }
+    let installed = store_owner.exact_package_manifest_shared(identity.0, identity.1, identity.2);
+    Ok(installed.map(|manifest| manifest.item_names()).unwrap_or_default())
+}
+
 /// `if application_owner.legacy_builder_contexts(): migrate_legacy_builder_chats(owner,
 /// storage_root, _campaign_creation_catalog(storage_root, owner))`. Profiles without such chats
 /// start as before; the read creates no session tables in a fresh database.

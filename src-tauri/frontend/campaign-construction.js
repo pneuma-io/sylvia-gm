@@ -11,6 +11,7 @@
   const { rulesetPackageName } = window.SylviaRulesetBrowser;
   const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex, showHome } = window.SylviaCampaignIndex;
   const { askInApp } = window.SylviaGamePanels;
+  const { carriedItemText, inventoryItemLabel } = window.SylviaPanelCards;
   const { openCampaign } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
   const { selectedIndexEntry, startBuilderChat } = lateBound('SylviaCampaignActions', [
@@ -1780,9 +1781,11 @@
     $('starter-character-profile').textContent = preview.authored_profile || '';
     const label = (/** @type {unknown} */ value) => String(value).replaceAll('_', ' ');
     const list = (/** @type {unknown} */ value) => (Array.isArray(value) ? value : []);
+    const names = resolveCampaignCreationOptions(state.campaignCreationCatalog, $('construction-package').value)
+      .rulesetChoice?.item_names;
     const equipment = list(actor.inventory).map((/** @type {string} */ item) => {
-      const quantity = actor.inventory_quantities?.[item] || 1;
-      return `${label(item)}${quantity > 1 ? ` ×${quantity}` : ''}`;
+      const name = inventoryItemLabel(item, names);
+      return carriedItemText(name, actor.inventory_quantities?.[item] ?? null).text;
     });
     const resources = Object.entries(actor.resource_maxima || {})
       .filter(([, maximum]) => maximum > 0)
