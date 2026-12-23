@@ -133,7 +133,7 @@ pub struct TurnLocals {
     /// the file's changes, and can't revise them; after [`ShownRefusal::Untold`] it can add to them.
     pub closing_words_shown: bool,
     /// The lines the Ruleset chose for the player in calls it carried out, not yet shown: shown as
-    /// their results are presented ([`super::beats::PLAYER_FACING_STYLE`]).
+    /// their results are presented ([`sylvia_app::package_mechanic::PLAYER_FACING_STYLE`]).
     pub outcome_lines: Vec<String>,
     pub facts: Option<JsonMap>,
     pub finish_reason: String,

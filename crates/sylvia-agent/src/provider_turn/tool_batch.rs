@@ -1138,7 +1138,7 @@ pub async fn reconcile_tool_batch(
         // In a response shown in beats, the lines the Ruleset chose for the player are shown with
         // this result; the model is told they were shown in place of receiving them as guidance.
         let outcome_lines = if committed && state.locals.presented.is_some() {
-            super::beats::take_player_facing_lines(&mut model_result)
+            sylvia_app::package_mechanic::take_player_facing_lines(&mut model_result)
         } else {
             Vec::new()
         };
