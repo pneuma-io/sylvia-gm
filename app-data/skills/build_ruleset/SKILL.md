@@ -136,6 +136,19 @@ The compact source is the normal human- and agent-maintained artifact. Sylvia de
 compiles it into runtime YAML, a manifest-owned public tool surface, compatibility declarations,
 support declarations, hashes, and archive layout. Do not edit generated runtime or archive bytes.
 
+When you revise a Ruleset that has already been installed, keep its saved campaigns able to update.
+A campaign stays on its version until the player takes the new one, and the update is refused when a
+call that was valid before might not be valid after. Unless the user agrees that saved campaigns stay
+behind, follow these rules for every action's inputs and the fields inside them:
+
+- Keep every public action, definition, procedure and resource, and every required input.
+- Add an input only as optional. Add a field inside an input only as optional, and only to an object
+  that sets `additionalProperties: false`. Never remove a field inside an input.
+- Never make an optional input or field required, and never change a type or a limit.
+- A text may gain choices but never lose one. To retire a choice, keep it in its list, leave it out of
+  the control's `choices`, and refuse it with a `reason` in the action's `pre_conditions`.
+- An input or field may stop being required, and descriptions may change freely.
+
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit
 advanced path, not the entry requirement for ordinary creation.

@@ -815,11 +815,6 @@ fn tool_input_change(
                     return None;
                 }
             }
-            if let Some(description) = child.shift_remove("description") {
-                if !description.is_string() {
-                    return None;
-                }
-            }
             if let Some(fact) = child.shift_remove("x-sylvia-gm-fact").filter(|value| !value.is_null()) {
                 if !fact.is_object() {
                     return None;
@@ -979,10 +974,16 @@ fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'s
     Some(())
 }
 
-/// Takes out of an input what the review accepts, at every depth: its first type, its choices, and
+/// Takes out of an input what the review accepts, at every depth: its description, which tells the
+/// model what to pass and never decides whether a call is valid, its first type, its choices, and
 /// `ease_inputs` for every object inside it. It goes through an object's `properties` and an
 /// array's `items`, and nowhere else. Whatever it leaves is compared whole.
 fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
+    for schema in [&mut *before, &mut *after] {
+        if schema.get("description").is_some_and(Json::is_string) {
+            schema.shift_remove("description");
+        }
+    }
     ease_first_type(before, after, classes);
     ease_choices(before, after, classes)?;
     if [&*before, &*after].iter().all(|schema| schema.get("properties").and_then(Json::as_object).is_some()) {
@@ -2065,6 +2066,34 @@ mod tests {
             assert_eq!(change.unwrap(), ["typed_object_inputs"], "{at}");
             assert!(tool_input_change(&closed[at], &typed[at], None).is_none(), "{at}");
             assert!(tool_input_change(&typed[at], &bare[at], None).is_none(), "{at}");
+        }
+    }
+
+    /// A description may change, come or go, in an input and inside one, and one on a bare object
+    /// doesn't keep it from getting its shape. A Sylvia annotation inside an input may not change.
+    #[test]
+    fn a_description_may_change_at_any_depth() {
+        let shapes = |hold: serde_json::Value| {
+            let [object, list] = inside(json!({"hold": hold}), None);
+            [schema(json!({"hold": hold}), &["hold"]), object, list]
+        };
+        let plain = shapes(json!({"type": "string"}));
+        let short = shapes(json!({"type": "string", "description": "Where it goes."}));
+        let long = shapes(json!({"type": "string", "description": "Where the cargo goes: fore or aft."}));
+        let bare = shapes(json!({"type": "object", "description": "The hold."}));
+        let typed = shapes(json!({"type": "object", "description": "The hold and its deck.",
+                                  "properties": {"deck": {"type": "string"}}}));
+        for at in 0..3 {
+            for (before, after) in [(&short, &long), (&plain, &short), (&short, &plain)] {
+                let change = tool_input_change(&before[at], &after[at], None);
+                assert_eq!(change.unwrap(), ["changed_model_guidance"], "{at}");
+            }
+            let shape = tool_input_change(&bare[at], &typed[at], None);
+            assert_eq!(shape.unwrap(), ["typed_object_inputs"], "{at}");
+        }
+        let marked = shapes(json!({"type": "string", "x-sylvia-gm-role": "actor"}));
+        for at in 1..3 {
+            assert!(tool_input_change(&plain[at], &marked[at], None).is_none(), "{at}");
         }
     }
 

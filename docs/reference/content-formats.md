@@ -201,7 +201,8 @@ object inside it and the items of a list: is every call that was valid before st
 | Typed for the first time: any text gets a list, or a bare `type: object` gets its shape | Accepted | Accepted |
 | Type changed, or a limit raised or lowered | Stops | Stops |
 | `oneOf`, `anyOf`, `allOf` or `additionalProperties` changed | Stops | Stops |
-| Description or a Sylvia annotation changed | Accepted | Stops |
+| Description changed | Accepted | Accepted |
+| A Sylvia annotation (`x-sylvia-gm-...`) changed | Accepted | Stops |
 
 Two rows are exceptions to the question. A dropped optional input is ignored if a saved call still
 passes it; a dropped field isn't, because a saved object is passed on whole. A value typed for the first time can be refused later, if a campaign saved one that the
