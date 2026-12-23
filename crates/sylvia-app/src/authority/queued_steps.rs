@@ -57,7 +57,7 @@ pub(super) fn queued(
         if let Some(actor) = actor_of(&control) {
             let switch = surfaces
                 .iter()
-                .find(|surface| surface.get("id") == Some(&source["surface_id"]))
+                .find(|surface| surface.get("id") == Some(direct_actions::panel_of(source)))
                 .is_some_and(|surface| switches(surface.get("source"), &source["action_id"]));
             *queue.switches.entry(actor).or_default() |= switch;
         }

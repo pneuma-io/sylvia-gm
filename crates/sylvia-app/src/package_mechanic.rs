@@ -1209,7 +1209,7 @@ impl PlayerActionChecker {
         for ((entity, field), count) in counts {
             let mut at = entities.get_mut(&entity)?;
             for part in field.split('.') {
-                at = at.as_object_mut()?.entry(part).or_insert_with(|| Json::Object(JsonMap::new()));
+                at = at.as_object_mut()?.entry(part).or_insert_with(|| serde_json::json!({}));
             }
             *at = count.into();
         }
