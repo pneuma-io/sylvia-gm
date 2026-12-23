@@ -7,7 +7,7 @@
 //! ([`party_records`]). A card is used as it is: it has no statistics to adapt.
 
 use crate::character_card_import::IMPORTED_SUMMARY;
-use crate::character_profiles::{load_character_profile, CharacterProfile};
+use crate::character_profiles::{load_character_profile, without_kept_settings, CharacterProfile};
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -84,7 +84,7 @@ fn card_member(role: &str, record_id: String, card: &CharacterProfile) -> Json {
         "role": role,
         "record_id": record_id,
         "name": card.profile["name"],
-        "card": card.snapshot(),
+        "card": without_kept_settings(&card.snapshot()),
     })
 }
 
@@ -314,8 +314,9 @@ pub fn check_party_against_plan(records: &[PartyRecord], plan: &JsonMap) -> Doma
 }
 
 /// `saved_card`: the character card profile the Start saved for party member `record_id` in a
-/// construction basis's `canonical_input`, or `None` (no such member, or a typed one).
-pub fn saved_card<'a>(canonical_input: &'a JsonMap, record_id: &str) -> Option<&'a Json> {
+/// construction basis's `canonical_input`, or `None` (no such member, or a typed one). A campaign
+/// started by 0.4.2 also saved the card's kept settings, which stay out of the answer.
+pub fn saved_card(canonical_input: &JsonMap, record_id: &str) -> Option<Json> {
     canonical_input
         .get(PARTY_INPUT_KEY)?
         .as_array()?
@@ -323,7 +324,7 @@ pub fn saved_card<'a>(canonical_input: &'a JsonMap, record_id: &str) -> Option<&
         .find(|member| member.get("record_id").and_then(Json::as_str) == Some(record_id))?
         .get("card")
         .filter(|card| card.is_object())
-        .map(|card| &card["profile"])
+        .map(|card| without_kept_settings(&card["profile"]))
 }
 
 #[cfg(test)]
@@ -485,7 +486,7 @@ mod tests {
              "card": {"artifact_id": "a", "content_sha256": "b", "profile": {"name": "Vela"}}},
         ]});
         let input = input.as_object().unwrap();
-        assert_eq!(saved_card(input, "companion-vela"), Some(&json!({"name": "Vela"})));
+        assert_eq!(saved_card(input, "companion-vela"), Some(json!({"name": "Vela"})));
         assert_eq!(saved_card(input, "pc-mara"), None);
         assert_eq!(saved_card(input, "nobody"), None);
         assert_eq!(saved_card(&JsonMap::new(), "companion-vela"), None);
