@@ -93,7 +93,9 @@ untruncated paths of 2 to 1,024 finite three-dimensional points within map bound
 The player-spatial bridge computes this drawing; full-scene preflight context is never exported.
 Only map identity/revision, points, cost and found/truncated flags reach the renderer. Snapshot
 hashes, evidence, query inputs, metadata and hidden geometry remain private. This declaration
-is separate from query-based `map_preview` and cannot be combined with it.
+is separate from query-based `map_preview` and cannot be combined with it. An action that
+declares a preflight and none of `preview`, `map_preview` and `preflight_path` has nothing of its
+own to draw, so a panel action's `spatial_preview` line stays.
 Nested state and participant scene reads use the same visible membership as spatial
 queries, including deterministic preflights. Mechanical metadata on visible rows stays
 inside Ruleset evaluation so actor references and visible terrain costs remain usable;

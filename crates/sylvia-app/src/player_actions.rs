@@ -719,3 +719,29 @@ pub fn resolve_inventory_action_parameters(
     }
     Ok(parameters)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::parse_player_controls;
+    use serde_json::json;
+
+    /// An action that only checks its rules first has nothing to draw, so the button's own line
+    /// on the map stays.
+    #[test]
+    fn a_preflight_alone_is_no_preview_of_its_own() {
+        for (declared, own) in [
+            (json!({}), false),
+            (json!({"preflight": ["check_reach"]}), false),
+            (json!({"preflight": ["check_reach"], "preview": {"title": "Reach"}}), true),
+            (
+                json!({"preflight": ["check_reach"],
+                       "preflight_path": {"scene": "state.deck", "route": "_route", "cost": "_cost"}}),
+                true,
+            ),
+        ] {
+            let controls = parse_player_controls(Some(&declared));
+            assert!(controls.available, "{declared}");
+            assert_eq!(controls.has_own_preview(), own, "{declared}");
+        }
+    }
+}
