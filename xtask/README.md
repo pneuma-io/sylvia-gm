@@ -146,9 +146,11 @@ After editing it:
    content and owned Setting must come out unchanged). A Plan whose owned Setting is behind
    its sources is rebuilt too, with only those files updated first: a Character File under the
    Plan's `setting-files/` replaces the Setting's copy, and in a Rift party template an
-   archetype with no weapon chosen takes its weapon sets, and an encounter creature without a
-   `size_rank` takes its size, from `app-data/campaign/the-rift-awakening.json`. It
-   then re-pins the two things that follow the shipped Plans:
+   archetype with no weapon chosen takes its weapon sets, an archetype without item counts takes
+   its pack and counts, and an encounter creature without a `size_rank` takes its size, from
+   `app-data/campaign/the-rift-awakening.json`. An archetype's page comes with its pack, from
+   the bundled Setting's source. It then re-pins the two things that follow the shipped
+   Plans:
    - the ready campaigns;
    - the Builder's worked examples and their compiled-in copies.
 
