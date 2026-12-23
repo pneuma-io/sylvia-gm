@@ -435,3 +435,28 @@ fn large_package_archives_match_python() {
     }
     assert!(failures.is_empty(), "{} differ: {:#?}", failures.len(), &failures[..failures.len().min(8)]);
 }
+
+/// A predicate's key follows an entity's id to that entity's own fields.
+#[test]
+fn a_state_predicate_reads_the_entity_a_field_names() {
+    let predicate = |key: &str, equals: Json, negated: bool| StatePredicate {
+        namespace: "ns".into(),
+        key: key.into(),
+        equals,
+        negated,
+    };
+    let state = json!({
+        "ns.watch": {"keeper": "ada", "bell": "nobody", "post": {"relief": "bo"}},
+        "ns.entities": {"ada": {"stamina": 0, "mate": "bo"}, "bo": {"stamina": 3}},
+    });
+    let state = state.as_object().unwrap();
+    let holds = |key: &str, equals: Json| state_predicates_match(&[predicate(key, equals, false)], state);
+    assert!(holds("watch.keeper", json!("ada")));
+    assert!(holds("watch.keeper.stamina", json!(0)));
+    assert!(!holds("watch.keeper.stamina", json!(3)));
+    assert!(holds("watch.keeper.mate.stamina", json!(3)));
+    assert!(holds("watch.post.relief.stamina", json!(3)));
+    assert!(!holds("watch.bell.stamina", json!(0)), "no such entity");
+    assert!(!holds("watch.keeper.name", json!("ada")), "no such field");
+    assert!(state_predicates_match(&[predicate("watch.keeper.stamina", json!(3), true)], state));
+}
