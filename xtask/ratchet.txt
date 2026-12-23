@@ -46,7 +46,7 @@ name-only-docs xtask 0
 
 # json-maps: untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests
 json-maps crates/sylvia-agent 1676
-json-maps crates/sylvia-app 1904
+json-maps crates/sylvia-app 1903
 json-maps crates/sylvia-base 12
 json-maps crates/sylvia-commands 98
 json-maps crates/sylvia-compare 81
@@ -70,18 +70,18 @@ error-class-names crates/sylvia-store 10
 
 # ruleset-names: code and test lines naming a campaign or a ruleset's content (xtask/src/ruleset_names.rs)
 ruleset-names crates/sylvia-agent 173
-ruleset-names crates/sylvia-app 449
+ruleset-names crates/sylvia-app 446
 ruleset-names crates/sylvia-base 4
 ruleset-names crates/sylvia-commands 4
 ruleset-names crates/sylvia-domain 99
 ruleset-names crates/sylvia-engine 73
-ruleset-names crates/sylvia-owner 1339
+ruleset-names crates/sylvia-owner 1334
 ruleset-names crates/sylvia-provider 51
 ruleset-names crates/sylvia-store 26
 ruleset-names xtask 55
 ruleset-names src-tauri/src 7
-ruleset-names src-tauri/frontend 280
-ruleset-names tests 781
+ruleset-names src-tauri/frontend 268
+ruleset-names tests 761
 
 # undeclared-roles: entries in rulesets/undeclared-roles.json, by package
 undeclared-roles pneuma.riichi-mahjong 1
