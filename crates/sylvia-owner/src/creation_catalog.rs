@@ -384,7 +384,19 @@ pub fn campaign_creation_catalog(
     bundled: &BundledPackages,
     include_participants: bool,
 ) -> StoreResult<Vec<JsonMap>> {
-    catalog(storage_root, store_owner, bundled, include_participants).map_err(StoreError::from)
+    catalog(storage_root, store_owner, bundled, include_participants, false).map_err(StoreError::from)
+}
+
+/// [`campaign_creation_catalog`] for the player's own page: each saved character also says whether it
+/// has a picture and whether it is the player's persona.
+pub(crate) fn player_creation_catalog(
+    storage_root: &Path,
+    store_owner: &AuthorityStore,
+    bundled: &BundledPackages,
+    include_participants: bool,
+) -> StoreResult<Json> {
+    let items = catalog(storage_root, store_owner, bundled, include_participants, true)?;
+    Ok(items.into())
 }
 
 /// `if application_owner.legacy_builder_contexts(): migrate_legacy_builder_chats(owner,
@@ -412,6 +424,7 @@ fn catalog(
     store_owner: &AuthorityStore,
     bundled: &BundledPackages,
     include_participants: bool,
+    with_looks: bool,
 ) -> DomainResult<Vec<JsonMap>> {
     let mut items: Vec<JsonMap> = bundled.bundled_campaign_content_catalog()?;
     let candidates: Vec<PackageCandidate> = store_owner
@@ -432,7 +445,11 @@ fn catalog(
     match character_profile_catalog(storage_root, &mut on_profile) {
         Ok(profiles) => {
             for profile in profiles {
-                items.push(object(&profile.catalog_payload())?);
+                let mut item = profile.catalog_payload();
+                if with_looks {
+                    profile.looks().add_to(&mut item);
+                }
+                items.push(object(&item)?);
             }
         }
         Err(error) if caught(&error) => {

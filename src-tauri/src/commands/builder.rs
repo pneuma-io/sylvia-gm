@@ -90,8 +90,13 @@ pub async fn preview_character_card_file(window: WebviewWindow) -> Result<Value,
 pub async fn confirm_character_card_import(
     window: WebviewWindow,
     source_sha256: String,
+    item: Option<i64>,
 ) -> Result<Value, String> {
-    owner_call_async(window, "confirm_character_card_import", json!({"source_sha256":source_sha256})).await
+    let mut chosen = json!({"source_sha256": source_sha256});
+    if let Some(item) = item {
+        chosen["item"] = item.into();
+    }
+    owner_call_async(window, "confirm_character_card_import", chosen).await
 }
 
 #[tauri::command]

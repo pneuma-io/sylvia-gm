@@ -85,7 +85,7 @@ impl Lab {
         Ok(Self {
             runtime,
             reads: CampaignReads::new(store.clone()),
-            host: CommandHost { owner_id: OWNER.into(), store, bundled },
+            host: CommandHost { owner_id: OWNER.into(), store, saved_characters: None, bundled },
             fight,
             response: None,
             answered: 1,

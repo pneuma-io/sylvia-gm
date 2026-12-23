@@ -860,6 +860,7 @@ fn assemble_turn(
                 &import_root,
                 &format!("{session_id}:card:{}", sha256_hex(data)),
                 data,
+                None,
             )
         });
         let read_root = storage_root.clone();
