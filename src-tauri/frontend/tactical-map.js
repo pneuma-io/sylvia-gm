@@ -8,6 +8,7 @@
   const {
     actionBindsActor,
     actorInitials,
+    controlOffered,
     creatureDefeated,
     currentPanelRenderContext,
     entityTone,
@@ -287,7 +288,10 @@
   function tacticalPreviewActions(surface) {
     return Array.isArray(surface && surface.actions)
       ? surface.actions
-          .filter((/** @type {JsonRecord} */ action) => action.map_preview_enabled === true || actionBindsActor(action))
+          .filter(
+            (/** @type {JsonRecord} */ action) =>
+              (action.map_preview_enabled === true || actionBindsActor(action)) && controlOffered(surface, action),
+          )
           .sort(
             (/** @type {JsonRecord} */ a, /** @type {JsonRecord} */ b) =>
               Number(['move', 'move-walk'].includes(b.id)) - Number(['move', 'move-walk'].includes(a.id)),

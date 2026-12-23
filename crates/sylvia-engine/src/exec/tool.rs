@@ -763,7 +763,7 @@ pub fn prepare_tool_context<'a>(
 }
 
 /// A count expression over a holder's entity (`actor_state`), as a refresh or refill gives it.
-fn holder_count(host: &dyn ToolHost) -> impl Fn(&Value, &str) -> Option<i64> + '_ {
+pub fn holder_count(host: &dyn ToolHost) -> impl Fn(&Value, &str) -> Option<i64> + '_ {
     move |holder, expression| {
         let mut vars = Dict::new();
         vars.insert(ENTITY_ROOT.into(), holder.clone());

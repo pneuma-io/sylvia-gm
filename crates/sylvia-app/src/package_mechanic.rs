@@ -19,8 +19,8 @@ use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
-use sylvia_engine::exec::spending::{Cost, Ledger};
-use sylvia_engine::exec::tool::{prepare_tool_context, reads_open, Prepared, ToolResult};
+use sylvia_engine::exec::spending::{BridgeCounts, Cost, Ledger, TurnCount};
+use sylvia_engine::exec::tool::{holder_count, prepare_tool_context, reads_open, Prepared, ToolResult};
 use sylvia_engine::exec::ExecutionContext;
 use sylvia_engine::exec::{
     execute_tool, Combat, ExecError, ExecTool, MemoryStateBridge, StateBridge, ToolHost,
@@ -1168,6 +1168,16 @@ impl PlayerActionChecker {
             Err(ControlError::Other) => Some("This action's availability could not be determined".into()),
         };
         PlayerDecision { reason, unpaid, cost }
+    }
+
+    /// What the Ruleset's turn gives `entity`, and what is left of it.
+    pub fn turn_counts(&self, entity: &str, seen: &Seen) -> Vec<TurnCount> {
+        let host = self.0.host();
+        let (Some(ledger), Ok(bridge)) = (host.ledger(), seen.bridge(&self.0.package_id)) else {
+            return Vec::new();
+        };
+        let counts = BridgeCounts { bridge: &bridge, evaluate: holder_count(&*host) };
+        sylvia_engine::exec::spending::turn_counts(&ledger.resources, entity, &counts)
     }
 
     /// The campaign's records once this tool's cost for these inputs is taken, or `None` when it

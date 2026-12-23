@@ -408,6 +408,12 @@ fn an_option_says_whether_it_can_be_done_now_why_not_and_what_it_costs() {
         let options = json!(player_options(&store, CAMPAIGN, &json!([])).await.unwrap());
         let ann = option(character(&options, "ann"), "pull-oar").unwrap();
         assert_eq!(ann["available"], true, "{ann:#}");
+        // What the turn gives and what is left, in the Ruleset's own words.
+        let turn: Vec<&J> =
+            options["characters"].as_array().unwrap().iter().map(|item| &item["turn"]).collect();
+        let strokes =
+            |left: i64| json!([{"resource": "strokes", "label": "Oar stroke", "left": left, "full": 2}]);
+        assert_eq!(turn, vec![&strokes(2), &strokes(0)]);
         assert_eq!(ann["cost"]["text"], "1 Oar stroke");
         assert_eq!(ann["cost"]["spends"][0]["alternatives"][0]["resource"], "strokes");
         let bo = option(character(&options, "bo"), "pull-oar").unwrap();

@@ -10,7 +10,7 @@
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
 use crate::common::{rejected, rejected_with};
-use crate::package_mechanic::Seen;
+use crate::package_mechanic::{PlayerActionChecker, Seen};
 use crate::player_actions::{Confirmation, ResponsePolicy};
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -24,7 +24,7 @@ use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::Renderer;
 use sylvia_domain::player_actions::{control_kind, ControlKind};
 use sylvia_domain::DomainError;
-use sylvia_engine::exec::spending::Cost;
+use sylvia_engine::exec::spending::{Cost, TurnCount};
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
@@ -1229,6 +1229,19 @@ impl<'a> Moment<'a> {
     /// Why no control can be used now, if none can.
     pub(super) fn closed(&self) -> Option<&'static str> {
         self.seen.as_ref().err().copied()
+    }
+
+    /// What a character's turn gives it and what is left, before any queued step; the same while no
+    /// control can be used.
+    pub(super) fn turn_counts(
+        &self,
+        checker: &PlayerActionChecker,
+        character: &str,
+    ) -> Result<Vec<TurnCount>, Failure> {
+        Ok(match &self.seen {
+            Ok(seen) => checker.turn_counts(character, seen),
+            Err(_) => checker.turn_counts(character, &seen_of(self.campaign, true)?),
+        })
     }
 
     /// The scope's actor identities.

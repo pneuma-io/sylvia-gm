@@ -68,8 +68,13 @@ pub async fn execute_action_sequence(window: WebviewWindow, command: Value) -> R
 }
 
 #[tauri::command]
-pub async fn player_options(window: WebviewWindow, campaign_id: String) -> Result<Value, String> {
-    owner_call_async(window, "player_options", json!({"campaign_id": campaign_id})).await
+pub async fn player_options(
+    window: WebviewWindow,
+    campaign_id: String,
+    queued: Option<Value>,
+) -> Result<Value, String> {
+    let params = json!({"campaign_id": campaign_id, "queued": queued.unwrap_or_else(|| json!([]))});
+    owner_call_async(window, "player_options", params).await
 }
 
 #[tauri::command]
@@ -78,12 +83,13 @@ pub async fn player_action_availability(
     campaign_id: String,
     expected_revision: u64,
     requests: Value,
+    queued: Option<Value>,
 ) -> Result<Value, String> {
     owner_call_async(
         window,
         "player_action_availability",
         json!({"campaign_id": campaign_id, "expected_revision": expected_revision,
-            "requests": requests}),
+            "requests": requests, "queued": queued.unwrap_or_else(|| json!([]))}),
     )
     .await
 }

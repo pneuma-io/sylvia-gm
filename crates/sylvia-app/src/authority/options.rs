@@ -38,6 +38,7 @@ use sylvia_base::Json;
 use sylvia_domain::authority::{CampaignHead, CampaignSnapshot, CampaignState};
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::package_library::Renderer;
+use sylvia_engine::exec::spending::TurnCount;
 use sylvia_store::{AuthorityStore, StoreHandle};
 
 /// The selection source a panel fills with the character itself.
@@ -53,6 +54,8 @@ const SLOT_SOURCE: &str = "slot";
 pub struct PlayerOptions {
     pub campaign_id: String,
     pub revision: i64,
+    /// Why no control can be used now, whichever it is.
+    pub closed: Option<&'static str>,
     pub characters: Vec<CharacterOptions>,
     /// The controls that bind no character, once each.
     pub shared: Vec<PlayerOption>,
@@ -62,6 +65,8 @@ pub struct PlayerOptions {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CharacterOptions {
     pub id: String,
+    /// What the Ruleset's turn gives it and what is left; empty when the Ruleset declares nothing.
+    pub turn: Vec<TurnCount>,
     pub options: Vec<PlayerOption>,
 }
 
@@ -264,7 +269,12 @@ fn options_on(
                 options.push(option(&mut reads, control, Some(character), grant)?);
             }
         }
-        listed.push(CharacterOptions { id: character.clone(), options });
+        let checker = reads.exposed.iter().find_map(|tool| tool.check_player_action.as_ref());
+        let turn = match checker {
+            Some(checker) => reads.moment.turn_counts(checker, character)?,
+            None => Vec::new(),
+        };
+        listed.push(CharacterOptions { id: character.clone(), turn, options });
     }
     let mut shared = Vec::new();
     for control in &unbound {
@@ -283,6 +293,7 @@ fn options_on(
     Ok(PlayerOptions {
         campaign_id: campaign_id.to_owned(),
         revision: campaign.revision,
+        closed: reads.moment.closed(),
         characters: listed,
         shared,
     })
