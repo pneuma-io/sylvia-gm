@@ -30,7 +30,7 @@ Inputs the host fills are counted, not listed.
 | theatre of the mind only | 293 |
 | derived when saved | 16 |
 | always (caller) | 2439 |
-| always (GM rules) | 945 |
+| always (GM rules) | 946 |
 
 ## Tools
 
@@ -2555,6 +2555,7 @@ Inputs the host fills are counted, not listed.
 | Input | Today | After | Why |
 |---|---|---|---|
 | `advantage` | required | always (GM rules) | A3 |
+| `attack_ability` | optional | always (GM rules) | A3 |
 | `attack_uses_weapon` | optional | always (GM rules) | A3 |
 | `disadvantage` | required | always (GM rules) | A3 |
 | `fear_source_in_sight` | required | always (GM rules) | A3 |
