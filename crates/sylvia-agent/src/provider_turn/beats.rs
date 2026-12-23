@@ -32,7 +32,7 @@
 //! whole, after `ruleless_play`'s check of the complete response.
 
 use super::round::current_combat_state;
-use super::state::{PresentedPoint, ProviderTurnState};
+use super::state::{PresentedPoint, ProviderTurnState, ShownRefusal};
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::provider_session::campaign_file::domain_error;
@@ -242,6 +242,9 @@ pub async fn after_carried_out_batch(
         // other calls describe those calls.
         state.locals.closing_words_shown =
             !state.locals.round_has_non_narrative_call && super::decisions::round_closes_the_response(state);
+        if state.locals.closing_words_shown && state.locals.shown_refusal == ShownRefusal::Untold {
+            state.locals.shown_refusal = ShownRefusal::Told;
+        }
         return present(adapter, state, events, true).await;
     }
     if state.locals.round_has_non_narrative_call {

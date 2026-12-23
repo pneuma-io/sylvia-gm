@@ -1,5 +1,6 @@
 //! What the Game Master is told when the Ruleset refuses a Campaign File change, and how the turn
-//! can end after it: with the update corrected, or with a new scene in which it didn't happen.
+//! can end after it: with the update corrected, or with the player told that it didn't happen, in a
+//! new scene or in a passage after the one they have already read.
 
 mod common;
 
@@ -8,7 +9,7 @@ use serde_json::{json, Value as J};
 use std::sync::{Arc, Mutex};
 use sylvia_agent::owner_port::{AuthorityFailure, AuthorityRefusal, OpeningReads, TurnOwner};
 use sylvia_agent::provider_session::context::ProviderSessionAdapter;
-use sylvia_agent::provider_turn::state::ProviderTurnState;
+use sylvia_agent::provider_turn::state::{ProviderTurnState, ShownRefusal};
 use sylvia_agent::provider_turn::tool_batch::execute_tool_batch;
 use sylvia_agent::provider_turn::tool_checks::record_campaign_file_rejection;
 use sylvia_agent::provider_turn::{TurnEvents, TurnResult};
@@ -116,6 +117,26 @@ fn unchanged(scene: Option<&str>) -> J {
 /// A turn whose change the Campaign File authority refuses with `refusal`, then the same turn's
 /// next call: that call's result, and the turn it leaves. The scene of the first call is held.
 async fn after_refusal(refusal: DomainError, next: J, accepted: bool) -> (JsonMap, ProviderTurnState) {
+    refused_then(refusal, Scene::Held, next, accepted).await
+}
+
+/// Where the scene that tells the refused change is.
+#[derive(Clone, Copy, PartialEq)]
+enum Scene {
+    /// Sylvia holds it: the player hasn't read it.
+    Held,
+    /// The player has read it, and nothing more.
+    Shown,
+    /// The player has read it, then a passage the GM showed after the refusal.
+    Continued,
+}
+
+async fn refused_then(
+    refusal: DomainError,
+    scene: Scene,
+    next: J,
+    accepted: bool,
+) -> (JsonMap, ProviderTurnState) {
     let change = traced("an update that records a change");
     let review = traced("an unchanged review after an attempted change");
     let settled = replay::cases(include_str!("vectors/batch_vectors.json"))
@@ -164,20 +185,44 @@ async fn after_refusal(refusal: DomainError, next: J, accepted: bool) -> (JsonMa
         let answer = left.lock().unwrap().remove(0);
         Box::pin(async move { answer })
     }));
+    // The next request holds the scene or has shown it, so words are offered and not required.
+    let words_not_required = |state: &mut ProviderTurnState| {
+        for schema in state.locals.provider_tool_schemas.values_mut() {
+            if let Some(J::Array(required)) = schema.get_mut("required") {
+                required.retain(|field| field != "revised_player_facing_response");
+            }
+        }
+    };
+    if scene != Scene::Held {
+        state.locals.closing_words_shown = true;
+        state.locals.buffered_narration = None;
+        let call = &mut state.locals.ordered[0];
+        let mut wordless: J = serde_json::from_str(&call.arguments).unwrap();
+        wordless.as_object_mut().unwrap().remove("revised_player_facing_response");
+        call.arguments = wordless.to_string();
+        words_not_required(&mut state);
+    }
     let turn_id = change["turn_id"].as_str().unwrap();
     execute_tool_batch(&adapter, &mut state, &input, turn_id, &mut Quiet).await.expect("the first call runs");
     let refused = state.locals.local_tool_results.values().next().unwrap();
     assert_eq!(refused["status"], json!("rejected"), "the first call is refused");
+    let by_rules = refused["code"] == json!("ruleset_precondition_failed");
+    if scene != Scene::Held && by_rules {
+        assert_eq!(refused["closing_scene_already_shown"], json!(true));
+        let instruction = refused["instruction"].as_str().unwrap();
+        assert!(instruction.contains("correct the update"), "{instruction}");
+        assert!(instruction.contains("continue the scene"), "{instruction}");
+        assert!(instruction.contains("send again every other change the rules allow"), "{instruction}");
+    }
 
     state.locals.local_tool_results.clear();
     state.locals.local_tool_failures.clear();
-    state.locals.buffered_narration = Some(BOUGHT.into());
-    // The next request holds that scene, so a new one is offered and not required.
-    for schema in state.locals.provider_tool_schemas.values_mut() {
-        if let Some(J::Array(required)) = schema.get_mut("required") {
-            required.retain(|field| field != "revised_player_facing_response");
-        }
+    match scene {
+        Scene::Held => state.locals.buffered_narration = Some(BOUGHT.into()),
+        Scene::Shown => {}
+        Scene::Continued => state.locals.shown_refusal = ShownRefusal::Told,
     }
+    words_not_required(&mut state);
     state.locals.ordered[0].call_id = "call-2".into();
     state.locals.ordered[0].arguments = next.to_string();
     execute_tool_batch(&adapter, &mut state, &input, turn_id, &mut Quiet).await.expect("the next call runs");
@@ -211,16 +256,56 @@ async fn nothing_changed_without_a_new_scene_is_refused_with_both_ways_out() {
     assert!(state.locals.local_tool_failures.contains("call-2"));
 }
 
-/// The change can still be recorded once its arguments are right, so it must be.
+/// The player has read the scene in which it happened, so the turn ends with a passage after it.
 #[tokio::test]
-async fn a_change_refused_for_its_shape_must_still_be_corrected() {
+async fn a_passage_after_the_shown_scene_ends_the_turn() {
+    let (result, state) =
+        refused_then(refused_by_the_rules(), Scene::Shown, unchanged(Some(NOT_BOUGHT)), true).await;
+    assert_eq!(result["status"], json!("campaign_file_unchanged"));
+    assert!(state.locals.closing_words_shown, "the scene the player read stays");
+    assert_eq!(state.locals.buffered_narration.as_deref(), Some(NOT_BOUGHT), "the passage is still to show");
+}
+
+#[tokio::test]
+async fn nothing_changed_after_the_shown_scene_needs_a_passage() {
+    let (result, _) = refused_then(refused_by_the_rules(), Scene::Shown, unchanged(None), false).await;
+    let instruction = result["instruction"].as_str().unwrap();
+    assert!(instruction.contains("correct the update"), "{instruction}");
+    assert!(instruction.contains("continue the scene"), "{instruction}");
+    assert!(instruction.contains("send again every other change the rules allow"), "{instruction}");
+}
+
+/// A passage the GM already showed after the refusal is not asked for twice.
+#[tokio::test]
+async fn a_passage_already_shown_is_enough() {
+    let (result, state) = refused_then(refused_by_the_rules(), Scene::Continued, unchanged(None), true).await;
+    assert_eq!(result["status"], json!("campaign_file_unchanged"));
+    assert!(state.locals.buffered_narration.is_none(), "nothing more is shown");
+}
+
+fn refused_for_its_shape() -> DomainError {
     let issue =
         MechanicsValidationIssue { path: "memories".into(), kind: "too_short".into(), ..Default::default() };
     let details = MechanicsDetails { validation_issues: vec![issue], ..Default::default() };
-    let shape =
-        DomainError::mechanics_rejected("The update is invalid.", "campaign_file_update_invalid", details)
-            .unwrap();
-    let (result, _) = after_refusal(shape, unchanged(Some(NOT_BOUGHT)), false).await;
+    DomainError::mechanics_rejected("The update is invalid.", "campaign_file_update_invalid", details)
+        .unwrap()
+}
+
+/// After any other refusal the shown scene can't be added to: the update is corrected.
+#[tokio::test]
+async fn only_a_rules_refusal_lets_a_passage_follow_the_shown_scene() {
+    let (result, _) =
+        refused_then(refused_for_its_shape(), Scene::Shown, unchanged(Some(NOT_BOUGHT)), false).await;
+    assert_eq!(result["code"], json!("campaign_file_scene_already_shown"));
+    let (result, _) = refused_then(refused_for_its_shape(), Scene::Shown, unchanged(None), false).await;
+    assert_eq!(result["code"], json!("campaign_file_unchanged_after_rejected_update"));
+    assert!(result["instruction"].as_str().unwrap().starts_with("The decided outcome already led you"));
+}
+
+/// The change can still be recorded once its arguments are right, so it must be.
+#[tokio::test]
+async fn a_change_refused_for_its_shape_must_still_be_corrected() {
+    let (result, _) = after_refusal(refused_for_its_shape(), unchanged(Some(NOT_BOUGHT)), false).await;
     assert_eq!(result["code"], json!("campaign_file_unchanged_after_rejected_update"));
     let instruction = result["instruction"].as_str().unwrap();
     assert!(instruction.starts_with("The decided outcome already led you"), "{instruction}");

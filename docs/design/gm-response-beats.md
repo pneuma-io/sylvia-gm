@@ -259,15 +259,22 @@ truth of the whole response, this scene included, with no words of its own: it i
 
 - The turn ends only when the disposition settles, so a refused disposition is corrected before
   any message the player queued meanwhile runs.
-- The disposition can't revise the scene the player has read.
+- The disposition can't revise the scene the player has read. When the Ruleset refuses a change
+  that scene tells, it can add to it: the update is offered `revised_player_facing_response` again,
+  for a short passage that continues the scene and says in the story that the change didn't happen.
+  The passage is shown after the scene once the disposition settles. With it the file may be
+  declared unchanged; without it, that is refused, and the answer names both ways out. A passage the
+  GM shows with `narrate` after the refusal counts too. Any other refusal is corrected as before.
 - Stop during the disposition leaves the scene in the story; it is an unsettled beat, and the next
   response's disposition records it as above.
 
 A call carried out after the scene, or beside its words, makes the words an ordinary beat again,
 and the response closes as before. Tests: `the_closing_scene_is_shown_before_its_disposition`,
-`a_disposition_cannot_replace_the_shown_closing_scene` and
-`a_stop_during_the_disposition_leaves_the_closing_scene` in the same scenarios, and
-`crates/sylvia-agent/tests/story_first.rs`.
+`a_disposition_cannot_replace_the_shown_closing_scene`,
+`a_stop_during_the_disposition_leaves_the_closing_scene`,
+`a_passage_after_the_shown_scene_says_a_refused_change_did_not_happen` and
+`a_retry_after_the_refusal_still_adds_the_passage_to_the_shown_scene` in the same scenarios, and
+`crates/sylvia-agent/tests/story_first.rs` and `campaign_file_refusals.rs`.
 
 ## 8. How the GM produces a beat
 
