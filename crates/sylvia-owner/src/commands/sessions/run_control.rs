@@ -841,7 +841,7 @@ pub(crate) async fn handle_stop_agent_session(ctx: &DispatchContext, p: SessionI
                 .map_err(store_error)?;
         }
     }
-    Ok(crate::commands::builder::session_record_value(&stopped))
+    Ok(crate::owner_json::session_record_value(&stopped))
 }
 
 /// A manual retry's reply: `{input, canonical, replayed}`, the input's fields in order with its

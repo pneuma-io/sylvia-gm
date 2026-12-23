@@ -157,7 +157,12 @@ impl Spend {
 /// The runtime's resources by name, or `None` when it declares none. A declaration admission
 /// would refuse reads as absent.
 pub fn declared(raw: &Data) -> Option<BTreeMap<String, Resource>> {
-    serde_json::from_value(raw.get_str(SECTION)?.to_loaded().to_json().ok()?).ok()
+    declared_in(raw.get_str(SECTION)?)
+}
+
+/// [`declared`] from the `resources` section itself.
+pub fn declared_in(section: &Data) -> Option<BTreeMap<String, Resource>> {
+    serde_json::from_value(section.to_loaded().to_json().ok()?).ok()
 }
 
 /// A tool's cost, or `None` when it declares none.
