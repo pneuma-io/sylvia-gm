@@ -199,9 +199,11 @@ For each party member, at the handoff:
   `visibility: player_known`, `known_by: ["player"]`, origin `accepted_initial_state`;
 - one `relationship` note per card relationship, about that member.
 
-The card's dialogue examples, lore entries and assets are not copied into the record: they are
-for writing the character's voice, and copying them would bloat Campaign State. They stay
-readable to the GM through the record's `source_card` (section 5).
+The card's dialogue examples and assets are not copied into the record: they are for writing the
+character's voice, and copying them would bloat Campaign State. They stay readable to the GM
+through the record's `source_card` (section 5). The card's lorebook comes in only when the player
+keeps it ticked in the party step, as private records of its own
+(`docs/reference/character-card-import.md`, Lorebooks).
 
 A typed Player Character becomes the same entity with `name` and `description` only.
 
@@ -225,8 +227,8 @@ now.
 
 One read is added. `read_campaign_reference` with `source: campaign_state` and a party record's
 id returns the record as now; with `path: <record id>/card` it returns the source card (the
-saved copy from the Start's construction basis), without the settings of another app an imported
-card keeps. It is the same tool and the same `source` enum,
+saved copy from the Start's construction basis), without its lorebook and the settings of another
+app an imported card keeps. It is the same tool and the same `source` enum,
 so the tool list is unchanged; guide paragraph 1 tells the GM the path exists. (If the reviewer
 prefers, this can wait: section 4's copied fields already carry what the GM needs to play the
 character.)

@@ -11,6 +11,7 @@ use crate::character_profiles::{
     load_character_profile, parse_json_within, publish, reported_in_catalog, CharacterProfile,
 };
 use crate::lorebook::{is_lorebook, read_lorebook, Lorebook, Names, ReadLorebook};
+use crate::no_ruleset_party::PARTY_INPUT_KEY;
 use crate::reusable_library_deletion::{
     delete_exact_library_entry, is_link_or_reparse, validate_owned_files, validated_library_entry,
 };
@@ -327,13 +328,30 @@ impl ChosenLorebook {
     }
 }
 
+/// One Campaign State record: its id, its kind and its content.
+pub type LoreRecord = (String, &'static str, JsonMap);
+
+/// The lore records of the campaign whose start `input` describes, in either kind of campaign.
+pub fn started_with_lore(storage_root: &Path, input: &JsonMap) -> DomainResult<Vec<LoreRecord>> {
+    let Some(chosen) = input.get(LOREBOOKS_INPUT_KEY) else { return Ok(Vec::new()) };
+    let lorebooks: Vec<ChosenLorebook> = serde_json::from_value(chosen.clone())
+        .map_err(|_| DomainError::value("The campaign's chosen lorebooks can't be read"))?;
+    // A No Ruleset party's members have a `role`, a ruleset's a `party_role`.
+    let player =
+        [(PARTY_INPUT_KEY, "role"), ("selected_party", "party_role")].into_iter().find_map(|(key, role)| {
+            let mut members = input.get(key)?.as_array()?.iter();
+            members.find(|member| member[role] == "player_character")?["name"].as_str()
+        });
+    campaign_lore(storage_root, &lorebooks, player)
+}
+
 /// The records a campaign starts with from the lorebooks the player chose. `player` is the name of
 /// the player's character.
 pub fn campaign_lore(
     storage_root: &Path,
     chosen: &[ChosenLorebook],
     player: Option<&str>,
-) -> DomainResult<Vec<(String, &'static str, JsonMap)>> {
+) -> DomainResult<Vec<LoreRecord>> {
     let mut records = Vec::new();
     for (index, choice) in chosen.iter().enumerate() {
         if chosen[..index].contains(choice) {
