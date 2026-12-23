@@ -1,0 +1,3 @@
+# The check now reads what shipped characters carry. Two have a pack without counts: Tavin Bell
+# (12 items) and The Rift Awakening's Adventurer (11). The rules-data branch counts both.
+ruleset-check sylvia.srd-lite.bg3:shipped_item_uncounted +23

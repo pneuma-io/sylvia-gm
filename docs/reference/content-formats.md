@@ -291,6 +291,10 @@ things a player reads as a sum. An item the character's record gives no number f
 a name with any other, or with `{count}` twice, with its line: the panel would show it to the
 player as written.
 
+The characters Sylvia ships are held to the same list: each item in a shipped character's
+`inventory` has a name there and a number in `inventory_quantities`, and an amount is a counted
+item ("bead", 9), not an item of its own ("9 glass beads"). A player's own character isn't.
+
 ## What a tool costs: resources and spends
 
 A runtime's `resources` names each counted resource a tool can spend. A resource is a field
