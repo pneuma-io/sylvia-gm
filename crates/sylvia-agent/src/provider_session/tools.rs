@@ -116,7 +116,7 @@ pub(crate) fn guidance() -> &'static JsonMap {
     })
 }
 
-fn guidance_value(key: &str) -> Json {
+pub(crate) fn guidance_value(key: &str) -> Json {
     guidance()[key].clone()
 }
 
