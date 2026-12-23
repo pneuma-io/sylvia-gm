@@ -306,7 +306,7 @@ fn a_decided_run_pays_its_cost_before_its_effects() {
 fn a_cost_that_cannot_be_paid_is_refused_in_the_players_words() {
     let watch = Watch::new(json!({"ann": {"shots": 0, "stamina": 0, "nerve": 0}})).running();
     let refusal = watch.refusal("fire_shot", ann());
-    assert!(refusal.contains("Not enough Loaded shot left"), "{refusal}");
+    assert!(refusal.contains("No Loaded shot left"), "{refusal}");
     let refusal = watch.refusal("steady", ann());
     assert!(refusal.contains("Not enough Nerve or Stamina left"), "{refusal}");
 }
@@ -336,7 +336,7 @@ fn a_listed_refill_converts_the_first_source_that_can_pay() {
         (json!(3), json!(0), json!(0))
     );
     let empty = Watch::new(json!({"ann": {"line": 0, "nerve": 0, "stamina": 0}})).running();
-    assert!(empty.refusal("haul", ann()).contains("Not enough Line left"));
+    assert!(empty.refusal("haul", ann()).contains("No Line left"));
 }
 
 fn climb(grip: &str) -> Json {
@@ -362,7 +362,7 @@ fn a_payment_is_charged_only_when_its_condition_holds() {
 fn an_alternative_that_applies_and_cannot_be_paid_is_unpaid_whatever_else_is_held() {
     let sailor = json!({"stamina": 3, "max_stamina": 3, "nerve": 0, "shots": 1});
     let watch = Watch::new(json!({ "ann": sailor })).running();
-    assert!(watch.refusal("climb", climb("bare")).contains("Not enough Nerve left"));
+    assert!(watch.refusal("climb", climb("bare")).contains("No Nerve left"));
 }
 
 #[test]
@@ -533,7 +533,7 @@ fn an_options_check_still_refuses_on_what_it_can_read_now() {
     assert!(option.reason.is_some_and(|reason| reason.contains("too shaken")));
     let unloaded = Watch::new(json!({"ann": {"shots": 0, "stamina": 0, "nerve": 1}})).running();
     let option = unloaded.decide("aim_shot", ann(), &["mark"]);
-    assert_eq!(option.reason.as_deref(), Some("Not enough Loaded shot left"));
+    assert_eq!(option.reason.as_deref(), Some("No Loaded shot left"));
 }
 
 #[test]

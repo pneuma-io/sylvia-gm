@@ -203,7 +203,15 @@ object inside it and the items of a list: is every call that was valid before st
 | Typed for the first time: any text gets a list, or a bare `type: object` gets its shape | Accepted | Accepted |
 | Type changed, or a limit raised or lowered | Stops | Stops |
 | `oneOf`, `anyOf`, `allOf` or `additionalProperties` changed | Stops | Stops |
-| Description or a Sylvia annotation changed | Accepted | Stops |
+| Description changed | Accepted | Accepted |
+| A Sylvia annotation (`x-sylvia-gm-...`) changed | Accepted | Stops |
+
+How an action works is not compared: its effects, costs, `pre_conditions` and narrative may change, and
+so may the values in `definitions`. Actions, definitions and panels may be added. What a saved
+campaign can name stays: public actions, definitions and their fields, procedures, resources and
+panels. A source document the package cites may be added, and may have a new version and hash, as a
+Ruleset's own `ruleset-source.yaml` and a Setting's own files have in every revision; one that goes,
+or whose id, document id, media type or licence changes, stops the update.
 
 Two rows are exceptions to the question. A dropped optional input is ignored if a saved call still
 passes it; a dropped field isn't, because a saved object is passed on whole. A value typed for the first time can be refused later, if a campaign saved one that the
@@ -260,6 +268,28 @@ The ruleset check reports a missing or malformed `granted_when`, a required inpu
 params, binding or choice fills, a malformed choice, a missing `reason`, and a character
 input of the wrong kind, each with its file, line and what to change. A package without
 these declarations still installs and plays as before, with the findings listed.
+
+## What a carried item is called
+
+A panel with `renderer: inventory` names the items a character carries from the `item_names`
+field of its data: each item's id and the name a player reads. An item without a name there is
+shown by its id, written as words. The panel shows how many are carried after the name, when
+that is more than one ("Javelin × 8").
+
+A name may say where the number goes with `{count}`. Then the panel puts the number there, also
+when it is one, shows none after the name, and marks the item as an amount: coins and other
+things a player reads as a sum. An item the character's record gives no number for counts as one.
+
+```json
+{"kind": "object", "fields": {
+  "characters": {"kind": "participants", "kinds": ["sailor"]},
+  "item_names": {"kind": "literal", "value": {
+    "rope": "Hemp Rope", "bead": "{count} glass beads"}}}}
+```
+
+`{count}` is the only placeholder a name has, and it is written once. The ruleset check reports
+a name with any other, or with `{count}` twice, with its line: the panel would show it to the
+player as written.
 
 ## What a tool costs: resources and spends
 
@@ -323,11 +353,12 @@ as before; a package never does both.
 The engine checks and takes a tool's cost only on a run someone decided: a player's action,
 a Game Master's call, a queued step or the automatic turn end. Its preconditions pass first;
 then a cost the holder can't pay refuses the action in the player's words ("Not enough Nerve
-or Stamina left"), and one it can pay is taken before the tool's effects run, so the effects
-see the counts already paid. A tool refused after paying, by its own effects, spends nothing:
+or Stamina left", or "No Nerve left" when one is all it takes), and one it can pay is taken
+before the tool's effects run, so the effects see the counts already paid. A tool refused after paying, by its own effects, spends nothing:
 nothing it did is kept. A tool run from another tool's effects, a procedure, a trigger or a
 deferred call never pays, so a tool with `spends` that another tool or a procedure calls is
-a finding: put the cost on the tool the player or Game Master runs.
+a finding: put the cost on the tool the player or Game Master runs. A tool that states its own
+`spends` answers for the tools it calls, and `spends: []` says that running it costs nothing.
 
 ### Turn starts
 

@@ -10,8 +10,14 @@ use serde_json::json;
 use std::sync::Arc;
 use sylvia_base::{CodedError, CodedResult, Json};
 
-fn joined(error: tokio::task::JoinError) -> CodedError {
-    CodedError::new("internal_error", error.to_string())
+/// Runs `read` on a blocking thread, or here in a browser page, which has none.
+async fn off_the_loop<T: Send + 'static>(read: impl FnOnce() -> T + Send + 'static) -> CodedResult<T> {
+    if cfg!(target_family = "wasm") {
+        return Ok(read());
+    }
+    tokio::task::spawn_blocking(read)
+        .await
+        .map_err(|error| CodedError::new("internal_error", error.to_string()))
 }
 
 params! { pub struct CampaignPortraits { campaign_id: String } }
@@ -20,9 +26,7 @@ params! { pub struct CampaignPortraits { campaign_id: String } }
 pub async fn handle_campaign_portraits(ctx: &CommandHost, p: CampaignPortraits) -> CodedResult<Json> {
     let cast = sylvia_app::portraits::campaign_cast(&ctx.store, &p.campaign_id).await.map_err(store_error)?;
     let bundled = Arc::clone(&ctx.bundled);
-    let answer = tokio::task::spawn_blocking(move || sylvia_app::portraits::portraits_for(&bundled, cast))
-        .await
-        .map_err(joined)?;
+    let answer = off_the_loop(move || sylvia_app::portraits::portraits_for(&bundled, cast)).await?;
     Ok(answer.to_reply(&p.campaign_id))
 }
 
@@ -33,8 +37,6 @@ params! { pub struct PortraitImage { art_id: String } }
 pub async fn handle_portrait_image(ctx: &CommandHost, p: PortraitImage) -> CodedResult<Json> {
     let bundled = Arc::clone(&ctx.bundled);
     let art_id = p.art_id.clone();
-    let image = tokio::task::spawn_blocking(move || sylvia_app::portraits::portrait_image(&bundled, &art_id))
-        .await
-        .map_err(joined)?;
+    let image = off_the_loop(move || sylvia_app::portraits::portrait_image(&bundled, &art_id)).await?;
     Ok(json!({"art_id": p.art_id, "image": image}))
 }

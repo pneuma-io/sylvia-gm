@@ -24,6 +24,7 @@ use super::error::ExecError;
 use crate::expr::value::{Dict, Value};
 use crate::ruleset::action_guarantees::ActionGuarantees;
 use crate::ruleset::resources::{self, Amount, Payment, Resource, Spend, TURN_START};
+use crate::ruleset::runtime_tables::RuntimeTables;
 use sylvia_base::yaml::Data;
 
 /// The combat state's field that says turns are running: set at a turn-start run, cleared at a
@@ -48,15 +49,13 @@ pub struct Ledger {
 impl Ledger {
     /// The ledger of a resolved runtime, or `None` when it declares no resources. Admission
     /// validated the sections, so a boundary section that doesn't parse is read as absent.
-    pub fn read(runtime: &Data) -> Option<Self> {
-        let resources = resources::declared(runtime).filter(|declared| !declared.is_empty())?;
-        let tools = match runtime.get_str("tools") {
-            Some(Data::Dict(pairs)) => pairs.clone(),
-            _ => Vec::new(),
-        };
+    pub fn read(runtime: &RuntimeTables) -> Option<Self> {
+        let resources = resources::declared_in(runtime.section(resources::SECTION)?)
+            .filter(|declared| !declared.is_empty())?;
+        let tools = runtime.authored_tools();
         let guarantees = runtime
-            .get_str("action_guarantees")
-            .and_then(|section| ActionGuarantees::parse(section, &tools).ok())
+            .section("action_guarantees")
+            .and_then(|section| ActionGuarantees::parse(section, tools).ok())
             .unwrap_or_default();
         let kind_of = |tool: &str, holder: &str| -> Option<String> {
             let (_, definition) =
@@ -413,12 +412,21 @@ fn price_text(price: &Price) -> String {
 /// The cost in the player's words: "1 Nerve or 2 Stamina, 1 Charm use (storm)".
 pub fn cost_text(cost: &[Cost]) -> String {
     cost.iter()
-        .map(|entry| entry.alternatives.iter().map(price_text).collect::<Vec<_>>().join(" or "))
+        .map(|entry| {
+            let mut prices: Vec<String> = Vec::new();
+            for price in entry.alternatives.iter().map(price_text) {
+                if !prices.contains(&price) {
+                    prices.push(price);
+                }
+            }
+            prices.join(" or ")
+        })
         .collect::<Vec<_>>()
         .join(", ")
 }
 
-/// A cost that can't be paid, in the player's words: "Not enough Nerve or Stamina left".
+/// A cost that can't be paid, in the player's words: "Not enough Nerve or Stamina left", or "No
+/// Nerve left" when one is all it takes.
 pub fn unpaid_text(short: &[Cost]) -> String {
     let mut labels: Vec<&str> = Vec::new();
     for price in short.iter().flat_map(|entry| &entry.alternatives) {
@@ -426,7 +434,8 @@ pub fn unpaid_text(short: &[Cost]) -> String {
             labels.push(&price.label);
         }
     }
-    format!("Not enough {} left", labels.join(" or "))
+    let one = short.iter().flat_map(|entry| &entry.alternatives).all(|price| price.amount == 1);
+    format!("{} {} left", if one { "No" } else { "Not enough" }, labels.join(" or "))
 }
 
 #[cfg(test)]
@@ -505,6 +514,10 @@ mod tests {
             [Charge { entity: "ann".into(), field: "stamina".into(), have: 2, amount: 2, refill: None }]
         );
         assert_eq!(cost_text(&cost), "1 Nerve or 2 Stamina");
+        // Two counts under one label are one price to the player.
+        let twice =
+            Cost { alternatives: vec![cost[0].alternatives[0].clone(), cost[0].alternatives[0].clone()] };
+        assert_eq!(cost_text(&[twice]), "1 Nerve");
         let Ok(Plan::Pay { charges, .. }) =
             plan(&brace(), &resources(), &params(), &counts(&[("nerve", 1), ("stamina", 2)]), true)
         else {
@@ -605,7 +618,7 @@ mod tests {
         else {
             panic!("the nerve applies and there is none")
         };
-        assert_eq!(unpaid_text(&short), "Not enough Nerve left");
+        assert_eq!(unpaid_text(&short), "No Nerve left");
     }
 
     #[test]
