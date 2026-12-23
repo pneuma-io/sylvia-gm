@@ -280,7 +280,11 @@ impl FightModel {
     async fn answer(&self, request: &ProviderRequest) -> Vec<ProviderResult<ProviderStreamChunk>> {
         let campaign = self.campaign().await;
         let head = campaign_head(&self.store, &campaign).await.unwrap();
-        let again = self.last.lock().unwrap().0 == head.state.revision;
+        let answer = request.messages.iter().rev().find(|message| message["role"] == "tool");
+        let said = answer.and_then(|answer| answer["content"].as_str()).unwrap_or_default();
+        // A refusal changes nothing. A call that failed inside the Ruleset is saved as failed.
+        let again =
+            self.last.lock().unwrap().0 == head.state.revision || said.contains("tool_execution_failed");
         if !again {
             let _ = self.asked.send(());
             self.go.acquire().await.unwrap().forget();
@@ -289,10 +293,7 @@ impl FightModel {
             let mut last = self.last.lock().unwrap();
             // The app answers a tool's first use with its definition when the model hasn't read it, as
             // a model must: the same call again. Any other answer is a refusal: the next call.
-            let answer = request.messages.iter().rev().find(|message| message["role"] == "tool");
-            let defined = answer
-                .and_then(|answer| answer["content"].as_str())
-                .is_some_and(|answer| answer.contains(sylvia_agent::tool_loader::UNREAD_CODE));
+            let defined = said.contains(sylvia_agent::tool_loader::UNREAD_CODE);
             *last = (head.state.revision, if again { last.1 + usize::from(!defined) } else { 0 });
             last.1
         };
