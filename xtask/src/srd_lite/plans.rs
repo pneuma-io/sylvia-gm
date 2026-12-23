@@ -22,8 +22,10 @@
 //!   Setting's copy whole;
 //! - in the Rift party template, a player archetype with no weapon chosen takes the weapon sets
 //!   of the same archetype in `app-data/campaign/the-rift-awakening.json`, and an encounter
-//!   creature saved without a `size_rank` takes the same creature's. Nothing else in a saved
-//!   template changes, so a Plan keeps the template it was made with.
+//!   creature saved without a `size_rank` takes the same creature's. A player archetype saved
+//!   without item counts takes its source's pack and counts, and the character page it names comes
+//!   with them from the bundled Setting's source, because that page says what the pack holds.
+//!   Nothing else in a saved template changes, so a Plan keeps the template it was made with.
 
 use crate::fail;
 use crate::util::{error, read, read_text, write, Result, TempDir};
@@ -147,44 +149,78 @@ fn no_weapon_chosen(sets: &Value) -> bool {
     ["melee", "ranged"].iter().all(|set| sets[*set]["main_hand"].is_null())
 }
 
-/// The saved party template with each unchosen player archetype's weapon sets, and each sizeless
-/// encounter creature's `size_rank`, taken from its source, or `None` when nothing changes.
-fn template_update(root: &Path, saved: &[u8]) -> Result<Option<Vec<u8>>> {
+/// Where a character's state counts its pack.
+const PACK_COUNTS: &str = "inventory_quantities";
+
+/// Gives a character saved without item counts its source's pack and counts. A pack holding
+/// anything its source doesn't is the Plan's own and stays as it is.
+fn take_counted_pack(saved: &mut Value, source: &Value) -> bool {
+    let counts = &source[PACK_COUNTS];
+    if saved.get(PACK_COUNTS).is_some() || !counts.is_object() {
+        return false;
+    }
+    let (Some(held), Some(pack)) = (saved["inventory"].as_array(), source["inventory"].as_array()) else {
+        return false;
+    };
+    if held.iter().any(|item| !pack.contains(item)) {
+        return false;
+    }
+    saved["inventory"] = source["inventory"].clone();
+    saved[PACK_COUNTS] = counts.clone();
+    true
+}
+
+/// A saved party template brought up to date with its source.
+struct TemplateUpdate {
+    template: Vec<u8>,
+    /// The character pages, by their path in the Setting, whose pack changed.
+    pages: Vec<String>,
+}
+
+/// The saved party template with each unchosen player archetype's weapon sets, each uncounted
+/// player archetype's pack, and each sizeless encounter creature's `size_rank`, taken from its
+/// source, or `None` when nothing changes.
+fn template_update(source: &Value, saved: &[u8]) -> Result<Option<TemplateUpdate>> {
     let mut template: Value =
         serde_json::from_slice(saved).map_err(|e| error(format!("{PARTY_TEMPLATE}: {e}")))?;
     if canonical_json_bytes(&template) != saved {
         fail!("{PARTY_TEMPLATE} is not saved in canonical form");
     }
-    let source: Value = serde_json::from_slice(&read(&root.join(RIFT_SOURCE))?)
-        .map_err(|e| error(format!("{RIFT_SOURCE}: {e}")))?;
     let mut changed = false;
+    let mut pages = Vec::new();
     for archetype in template["player_archetypes"].as_array_mut().into_iter().flatten() {
-        let sets = &archetype["entity_state"]["weapon_sets"];
-        if !sets.is_object() || !no_weapon_chosen(sets) {
-            continue;
-        }
-        let chosen = source["player_archetypes"]
+        let Some(current) = source["player_archetypes"]
             .as_array()
             .into_iter()
             .flatten()
             .find(|candidate| candidate["id"] == archetype["id"])
-            .map(|candidate| candidate["entity_state"]["weapon_sets"].clone())
-            .filter(|sets| sets.is_object() && !no_weapon_chosen(sets));
-        if let Some(chosen) = chosen {
-            archetype["entity_state"]["weapon_sets"] = chosen;
+            .map(|candidate| &candidate["entity_state"])
+        else {
+            continue;
+        };
+        let sets = &archetype["entity_state"]["weapon_sets"];
+        let chosen = &current["weapon_sets"];
+        if sets.is_object() && no_weapon_chosen(sets) && chosen.is_object() && !no_weapon_chosen(chosen) {
+            archetype["entity_state"]["weapon_sets"] = chosen.clone();
+            changed = true;
+        }
+        if take_counted_pack(&mut archetype["entity_state"], current) {
+            pages.extend(archetype["source_ref"]["path"].as_str().map(str::to_owned));
             changed = true;
         }
     }
     // A creature with no size can't occupy space on the map or be grappled, shoved, enlarged or
     // reduced, so an encounter creature saved without one takes its source's.
-    for (id, creature) in template["encounter_entities"].as_object_mut().into_iter().flatten() {
+    for (id, creature) in
+        template.get_mut("encounter_entities").and_then(Value::as_object_mut).into_iter().flatten()
+    {
         let size = &source["encounter_entities"][id.as_str()]["size_rank"];
         if creature.get("size_rank").is_none() && size.is_i64() {
             creature.as_object_mut().expect("a creature record").insert("size_rank".into(), size.clone());
             changed = true;
         }
     }
-    Ok(changed.then(|| canonical_json_bytes(&template)))
+    Ok(changed.then(|| TemplateUpdate { template: canonical_json_bytes(&template), pages }))
 }
 
 /// The owned Setting files whose repository source is ahead of the saved snapshot's copies.
@@ -193,13 +229,25 @@ fn setting_updates(
     id: &str,
     saved: &BTreeMap<String, Vec<u8>>,
 ) -> Result<BTreeMap<String, Vec<u8>>> {
-    let mut updates: BTreeMap<String, Vec<u8>> = authored_setting_files(&root.join(PLANS).join(id))?
-        .into_iter()
-        .filter(|(path, data)| saved.get(path) != Some(data))
+    let authored = authored_setting_files(&root.join(PLANS).join(id))?;
+    let mut updates: BTreeMap<String, Vec<u8>> = authored
+        .iter()
+        .filter(|(path, data)| saved.get(*path) != Some(*data))
+        .map(|(path, data)| (path.clone(), data.clone()))
         .collect();
     if let Some(template) = saved.get(PARTY_TEMPLATE) {
-        if let Some(updated) = template_update(root, template)? {
-            updates.insert(PARTY_TEMPLATE.to_owned(), updated);
+        let source: Value = serde_json::from_slice(&read(&root.join(RIFT_SOURCE))?)
+            .map_err(|e| error(format!("{RIFT_SOURCE}: {e}")))?;
+        if let Some(updated) = template_update(&source, template)? {
+            updates.insert(PARTY_TEMPLATE.to_owned(), updated.template);
+            let pages = BundledSources::from_repository_root(root).setting_root;
+            // A page the Plan wrote itself is already up to date above.
+            for page in updated.pages.into_iter().filter(|page| !authored.contains_key(page)) {
+                let current = lf(&read(&pages.join(&page))?);
+                if saved.get(&page).is_some_and(|data| *data != current) {
+                    updates.insert(page, current);
+                }
+            }
         }
     }
     Ok(updates)
@@ -384,4 +432,88 @@ pub(super) fn refresh(root: &Path, check: bool) -> Result<Vec<Rebound>> {
         });
     }
     Ok(rebound)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn template(state: Value) -> Value {
+        json!({"player_archetypes": [{
+            "id": "wanderer",
+            "source_ref": {"id": "wanderer", "path": "characters/wanderer.md"},
+            "entity_state": state,
+        }]})
+    }
+
+    /// A character's state with this pack, counted.
+    fn counted(level: i64, counts: Value) -> Value {
+        let items: Vec<&String> = counts.as_object().unwrap().keys().collect();
+        json!({"inventory": items, PACK_COUNTS: counts, "level": level})
+    }
+
+    fn updated(saved: Value, source: Value) -> Option<(Value, Vec<String>)> {
+        template_update(&template(source), &canonical_json_bytes(&template(saved))).unwrap().map(|update| {
+            let template: Value = serde_json::from_slice(&update.template).unwrap();
+            (template["player_archetypes"][0]["entity_state"].clone(), update.pages)
+        })
+    }
+
+    #[test]
+    fn a_character_saved_without_counts_takes_its_sources_pack_and_page() {
+        let source = counted(2, json!({"coin": 9, "rope": 1}));
+        let (state, pages) = updated(json!({"inventory": ["rope"], "level": 1}), source)
+            .expect("the pack is behind its source");
+        assert_eq!(state, counted(1, json!({"coin": 9, "rope": 1})));
+        assert_eq!(pages, ["characters/wanderer.md"]);
+    }
+
+    #[test]
+    fn a_pack_that_is_counted_or_the_plans_own_stays() {
+        let source = counted(1, json!({"coin": 9, "rope": 1}));
+        let own_counts = counted(1, json!({"rope": 3}));
+        assert!(updated(own_counts, source.clone()).is_none());
+        assert!(updated(json!({"inventory": ["rope", "lute"]}), source).is_none());
+        assert!(updated(json!({"inventory": ["rope"]}), json!({"inventory": ["rope"]})).is_none());
+    }
+
+    #[test]
+    fn a_refreshed_pack_brings_its_page_unless_the_plan_wrote_its_own() {
+        let work = TempDir::new("srd-lite-plans-test").unwrap();
+        let root = work.path();
+        let place = |path: &Path, data: &[u8]| {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            write(path, data).unwrap();
+        };
+        let page = "characters/wanderer.md";
+        let source = template(counted(1, json!({"rope": 2})));
+        place(&root.join(RIFT_SOURCE), &canonical_json_bytes(&source));
+        place(
+            &BundledSources::from_repository_root(root).setting_root.join(page),
+            b"Carries two\r\nropes.\n",
+        );
+        place(&root.join(PLANS).join("own-page/setting-files").join(page), b"Carries the Plan's ropes.\n");
+        let saved = BTreeMap::from([
+            (
+                PARTY_TEMPLATE.to_owned(),
+                canonical_json_bytes(&template(json!({"inventory": ["rope"], "level": 1}))),
+            ),
+            (page.to_owned(), b"Carries rope.\n".to_vec()),
+        ]);
+
+        let updates = setting_updates(root, "shared-page", &saved).unwrap();
+        assert_eq!(updates[PARTY_TEMPLATE], canonical_json_bytes(&source));
+        assert_eq!(updates[page], b"Carries two\nropes.\n");
+        assert_eq!(updates.len(), 2);
+
+        let updates = setting_updates(root, "own-page", &saved).unwrap();
+        assert_eq!(updates[page], b"Carries the Plan's ropes.\n");
+        let mut own_page_saved = saved.clone();
+        own_page_saved.insert(page.to_owned(), b"Carries the Plan's ropes.\n".to_vec());
+        let updates = setting_updates(root, "own-page", &own_page_saved).unwrap();
+        assert_eq!(updates.keys().collect::<Vec<_>>(), [PARTY_TEMPLATE]);
+
+        let current = BTreeMap::from([(PARTY_TEMPLATE.to_owned(), canonical_json_bytes(&source))]);
+        assert!(setting_updates(root, "shared-page", &current).unwrap().is_empty());
+    }
 }
