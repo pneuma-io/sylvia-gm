@@ -1,3 +1,8 @@
 # The check now reads what shipped characters carry. Two have a pack without counts: Tavin Bell
 # (12 items) and The Rift Awakening's Adventurer (11). The rules-data branch counts both.
 ruleset-check sylvia.srd-lite.bg3:shipped_item_uncounted +23
+# The rule reads two of a saved character's fields and says where the panel lists items; its tests
+# write a small ruleset and two packs.
+ruleset-names crates/sylvia-app +6
+# A shipped character is told by its participant and its starting state.
+ruleset-names xtask +1

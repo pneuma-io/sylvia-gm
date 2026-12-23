@@ -18,12 +18,15 @@ const UNNAMED: &str = "shipped_item_unnamed";
 const UNCOUNTED: &str = "shipped_item_uncounted";
 const AMOUNT: &str = "shipped_item_amount";
 
+/// The field that holds how many of each item a character carries.
+const COUNTS: &str = "inventory_quantities";
+
 /// The part a character plays in the party. The app fills it in when it opens a shipped character.
 const PARTY_ROLE: &str = "party_role";
 
 /// Whether `participant` has the form this ruleset gives one of its characters.
 pub fn is_character_of(ruleset: &PackageManifest, participant: &Json) -> bool {
-    let Json::Object(participant) = participant else { return false };
+    let Some(participant) = participant.as_object() else { return false };
     ruleset.participant_artifacts.iter().any(|artifact| {
         let mut participant = participant.clone();
         let has_role = |schema: &Json| schema.get(PARTY_ROLE).is_some();
@@ -42,7 +45,7 @@ pub fn check_shipped_pack(
     path: &str,
     state: &Json,
 ) -> Vec<RulesetDiagnostic> {
-    let names = item_names(ruleset);
+    let names = named_items(ruleset);
     if names.is_empty() {
         return Vec::new();
     }
@@ -65,18 +68,16 @@ pub fn check_shipped_pack(
                     report(
                         AMOUNT,
                         format!("the item '{item}' is an amount, {name}, written as an item"),
-                        &format!(
-                            "Carry '{counted}' and write {number} as its count in inventory_quantities."
-                        ),
+                        &format!("Carry '{counted}' and write {number} as its count in {COUNTS}."),
                     );
                 }
             }
         }
-        if !state["inventory_quantities"][item].is_number() {
+        if !state[COUNTS][item].is_number() {
             report(
                 UNCOUNTED,
                 format!("the character carries '{item}' without a count"),
-                "Write how many are carried in inventory_quantities, also when it is one.",
+                &format!("Write how many are carried in {COUNTS}, also when it is one."),
             );
         }
     }
@@ -88,7 +89,7 @@ fn is_inventory(surface: &SurfaceDeclaration) -> bool {
 }
 
 /// Every item the ruleset's Inventory panels name, by id.
-fn item_names(ruleset: &PackageManifest) -> BTreeMap<String, String> {
+fn named_items(ruleset: &PackageManifest) -> BTreeMap<String, String> {
     let mut names = Vec::new();
     for surface in ruleset.ui_surfaces.iter().filter(|surface| is_inventory(surface)) {
         if let Some(source) = &surface.source {
