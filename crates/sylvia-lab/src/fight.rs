@@ -6,6 +6,9 @@
 //! tool call the Ruleset accepts, then reads the state again, until no rule applies: then it is the
 //! player's turn, or the fight is over. The steps the Ruleset marks as the engine's own are not in
 //! the list: the host takes them as the app does.
+//!
+//! `{name}` in a rule is a value read from the state (`names`) or one of the fight's creatures
+//! (`cast`): a rule for `each` foe and hero is tried for every pair of them, the `nearest` first.
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -25,6 +28,8 @@ pub struct Fight {
     /// Files that say whose work the fight uses, relative to its folder: the page shows them.
     #[serde(default)]
     pub credits: Vec<String>,
+    /// What the page shows a visitor it can't be played for.
+    pub picture: Picture,
     /// The dice the fight is set up with, so every build saves the same start.
     pub dice: i64,
     /// The story's first words, saved as the Game Master's.
@@ -35,10 +40,24 @@ pub struct Fight {
     pub characters: Vec<CharacterEntry>,
     pub state: Vec<StateEntry>,
     pub setup: Vec<Call>,
-    /// Short names for the places in the Ruleset's state the rules below read.
+    /// What the rules call one of several creatures, and which those are.
+    #[serde(default)]
+    pub cast: BTreeMap<String, Vec<String>>,
+    /// Short names for the places in the Ruleset's state the rules below read. A step may be one of
+    /// the `cast`, or another name's value.
     pub names: BTreeMap<String, Vec<Json>>,
     pub endings: Vec<Ending>,
     pub turns: Vec<Rule>,
+}
+
+/// A picture of the fight on the page.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Picture {
+    /// A JPEG, relative to the fight's folder.
+    pub file: String,
+    /// What is in it, for someone who can't see it.
+    pub shows: String,
 }
 
 /// One character, from a file of ready-made ones beside the fight or written out here.
@@ -95,6 +114,12 @@ pub struct Ending {
 pub struct Rule {
     /// What the rule is for, for whoever reads the file.
     pub about: String,
+    /// Who of the `cast` the rule is tried for: every combination, in the order given there.
+    #[serde(default)]
+    pub each: Vec<String>,
+    /// A number: the combination with the smallest is tried first.
+    #[serde(default)]
+    pub nearest: Option<Json>,
     pub when: Vec<Test>,
     pub tool: String,
     #[serde(default)]
@@ -148,79 +173,141 @@ impl Fight {
         if fight.closings.len() < 2 {
             return Err("the fight's file needs two closings or more, so none follows itself".into());
         }
-        let known = |name: &str| name == "place" || fight.names.contains_key(name);
-        for template in fight.templates() {
-            if let Some(name) = unknown_name(template, &known) {
-                return Err(format!("the fight's file uses {{{name}}} and doesn't name it"));
+        if let Some(name) = fight.cast.keys().find(|name| fight.names.contains_key(*name)) {
+            return Err(format!("the fight's file gives {{{name}}} two meanings"));
+        }
+        let tests = |tests: &[Test]| {
+            let read = |test: &Test| [Some(test.value.clone()), test.is.clone(), test.is_not.clone()];
+            tests.iter().flat_map(read).flatten().collect::<Vec<_>>()
+        };
+        for ending in &fight.endings {
+            fight.knows(&tests(&ending.when), &[], false)?;
+        }
+        fight.knows(&fight.closings.iter().cloned().map(Json::from).collect::<Vec<_>>(), &[], false)?;
+        for rule in &fight.turns {
+            let mut templates = tests(&rule.when);
+            templates.extend(rule.nearest.clone());
+            if let Some(places) = &rule.places {
+                templates.extend([places.from.clone(), places.toward.clone(), places.within.clone()]);
             }
+            fight.knows(&templates, &rule.each, false)?;
+            fight.knows(std::slice::from_ref(&rule.parameters), &rule.each, rule.places.is_some())?;
         }
         Ok(fight)
     }
 
-    fn templates(&self) -> impl Iterator<Item = &Json> {
-        let tests = self
-            .endings
-            .iter()
-            .flat_map(|ending| &ending.when)
-            .chain(self.turns.iter().flat_map(|rule| &rule.when));
-        let places = self.turns.iter().filter_map(|rule| rule.places.as_ref());
-        tests
-            .map(|test| &test.value)
-            .chain(places.flat_map(|places| [&places.from, &places.toward, &places.within]))
-            .chain(self.turns.iter().map(|rule| &rule.parameters))
+    /// Every name the templates use has a value, for a rule tried for `each` of the cast.
+    fn knows(&self, templates: &[Json], each: &[String], place: bool) -> Result<(), String> {
+        if let Some(name) = each.iter().find(|name| !self.cast.contains_key(*name)) {
+            return Err(format!("the fight's file has a rule for each {name}, and no {name} in its cast"));
+        }
+        let mut used = Vec::new();
+        for template in templates {
+            names_used(template, &mut used);
+        }
+        while let Some(name) = used.pop() {
+            if (place && name == "place") || each.contains(&name) {
+                continue;
+            }
+            let Some(path) = self.names.get(&name) else {
+                return Err(format!("the fight's file uses {{{name}}} and doesn't name it"));
+            };
+            let steps = |path: &[Json]| {
+                let mut within = Vec::new();
+                path.iter().for_each(|step| names_used(step, &mut within));
+                within
+            };
+            // A step is one of the cast, or a name that is read without another.
+            let plain = |step: &String| self.names.get(step).is_some_and(|path| steps(path).is_empty());
+            if let Some(who) = steps(path).iter().find(|step| !each.contains(step) && !plain(step)) {
+                return Err(format!("the fight's file reads {{{name}}} where no {who} is meant"));
+            }
+        }
+        Ok(())
     }
 
     /// The fight's ending in this state, if it has one.
     pub fn ending(&self, state: &JsonMap) -> Option<&str> {
-        let reading = Reading { fight: self, state };
+        let reading = Reading { fight: self, state, who: BTreeMap::new() };
         self.endings.iter().find(|ending| reading.all(&ending.when)).map(|ending| ending.name.as_str())
     }
 
     /// The story's words at the end of the response `answered` others came before.
-    pub fn closing(&self, answered: usize) -> &str {
-        &self.closings[answered % self.closings.len()]
+    pub fn closing(&self, answered: usize, state: &JsonMap) -> String {
+        Reading { fight: self, state, who: BTreeMap::new() }
+            .text(&self.closings[answered % self.closings.len()])
     }
 
-    /// The calls to try now, in order: each rule that applies, with each place it may try.
+    /// The calls to try now, in order: each rule that applies, for each of the cast it is for, with
+    /// each place it may try.
     pub fn next_calls(&self, state: &JsonMap) -> Vec<Call> {
-        let reading = Reading { fight: self, state };
-        self.turns
-            .iter()
-            .filter(|rule| reading.all(&rule.when))
-            .flat_map(|rule| reading.calls(rule))
-            .collect()
+        self.turns.iter().flat_map(|rule| self.calls_of(rule, state)).collect()
+    }
+
+    fn calls_of(&self, rule: &Rule, state: &JsonMap) -> Vec<Call> {
+        let mut readings = vec![Reading { fight: self, state, who: BTreeMap::new() }];
+        for name in &rule.each {
+            readings = readings
+                .iter()
+                .flat_map(|reading| {
+                    self.cast[name].iter().map(|one| {
+                        let mut who = reading.who.clone();
+                        who.insert(name, one);
+                        Reading { fight: self, state, who }
+                    })
+                })
+                .collect();
+        }
+        readings.retain(|reading| reading.all(&rule.when));
+        if let Some(nearest) = &rule.nearest {
+            let how_near = |reading: &Reading| reading.fill(nearest, None).as_f64().unwrap_or(f64::INFINITY);
+            readings.sort_by(|a, b| how_near(a).total_cmp(&how_near(b)));
+        }
+        readings.iter().flat_map(|reading| reading.calls(rule)).collect()
     }
 }
 
 /// `{name}` as a whole string is a name; anything else is itself.
 fn name_in(text: &str) -> Option<&str> {
-    text.strip_prefix('{')?.strip_suffix('}')
+    text.strip_prefix('{')?.strip_suffix('}').filter(|name| !name.contains('{'))
 }
 
-fn unknown_name<'a>(template: &'a Json, known: &dyn Fn(&str) -> bool) -> Option<&'a str> {
+/// `text` in turn as words and the `{name}`s between them.
+fn pieces(text: &str) -> impl Iterator<Item = (&str, Option<&str>)> {
+    text.split_inclusive('}').map(|part| match part.rsplit_once('{') {
+        Some((words, name)) if name.ends_with('}') => (words, name.strip_suffix('}')),
+        _ => (part, None),
+    })
+}
+
+fn names_used(template: &Json, used: &mut Vec<String>) {
     match template {
-        Json::String(text) => name_in(text).filter(|name| !known(name)),
-        Json::Array(items) => items.iter().find_map(|item| unknown_name(item, known)),
-        Json::Object(map) => map.values().find_map(|item| unknown_name(item, known)),
-        _ => None,
+        Json::String(text) => used.extend(pieces(text).filter_map(|(_, name)| name.map(str::to_owned))),
+        Json::Array(items) => items.iter().for_each(|item| names_used(item, used)),
+        Json::Object(map) => map.values().for_each(|item| names_used(item, used)),
+        _ => {}
     }
 }
 
-/// The fight's names read in one state.
+/// The fight's names read in one state, for some of its cast.
 struct Reading<'a> {
     fight: &'a Fight,
     state: &'a JsonMap,
+    who: BTreeMap<&'a str, &'a str>,
 }
 
 impl Reading<'_> {
     fn named(&self, name: &str) -> Json {
+        if let Some(one) = self.who.get(name) {
+            return Json::from(*one);
+        }
         let Some((key, path)) = self.fight.names.get(name).and_then(|path| path.split_first()) else {
             return Json::Null;
         };
         let key = format!("{}.{}", self.fight.package, key.as_str().unwrap_or_default());
         let Some(root) = self.state.get(&key) else { return Json::Null };
         path.iter()
-            .try_fold(root, |value, step| match step {
+            .try_fold(root, |value, step| match &self.fill(step, None) {
                 Json::String(key) => value.get(key.as_str()),
                 Json::Number(index) => value.get(usize::try_from(index.as_u64()?).ok()?),
                 // The list's item whose fields these are.
@@ -240,7 +327,7 @@ impl Reading<'_> {
             Json::String(text) => match name_in(text) {
                 Some("place") => place.cloned().unwrap_or(Json::Null),
                 Some(name) => self.named(name),
-                None => template.clone(),
+                None => Json::from(self.text(text)),
             },
             Json::Array(items) => Json::Array(items.iter().map(|item| self.fill(item, place)).collect()),
             Json::Object(map) => {
@@ -257,12 +344,26 @@ impl Reading<'_> {
         }
     }
 
+    /// `template` with every name in it written out.
+    fn text(&self, template: &str) -> String {
+        let mut text = String::with_capacity(template.len());
+        for (words, name) in pieces(template) {
+            text.push_str(words);
+            match name.map(|name| self.named(name)) {
+                Some(Json::String(value)) => text.push_str(&value),
+                Some(value) => text.push_str(&value.to_string()),
+                None => {}
+            }
+        }
+        text
+    }
+
     fn all(&self, tests: &[Test]) -> bool {
         tests.iter().all(|test| {
             let value = self.fill(&test.value, None);
             let number = value.as_f64();
-            test.is.as_ref().is_none_or(|wanted| value == *wanted)
-                && test.is_not.as_ref().is_none_or(|unwanted| value != *unwanted)
+            test.is.as_ref().is_none_or(|wanted| value == self.fill(wanted, None))
+                && test.is_not.as_ref().is_none_or(|unwanted| value != self.fill(unwanted, None))
                 && test.at_most.is_none_or(|most| number.is_some_and(|number| number <= most))
                 && test.above.is_none_or(|least| number.is_some_and(|number| number > least))
         })
@@ -333,7 +434,7 @@ mod tests {
 
     fn fight() -> Json {
         json!({
-            "format": 1, "title": "A test", "package": "made.up", "dice": 1, "opening": "It begins.", "closings": ["It waits.", "It looks at you."], "characters": [], "state": [], "setup": [],
+            "format": 1, "title": "A test", "package": "made.up", "picture": {"file": "", "shows": ""}, "dice": 1, "opening": "It begins.", "closings": ["It waits.", "It looks at the {turn}."], "characters": [], "state": [], "setup": [],
             "names": {
                 "turn": ["round", "whose"], "hp": ["bodies", 0, "hp"],
                 "me": ["bodies", {"id": "foe"}, "at"], "you": ["bodies", {"id": "friend"}, "at"], "steps": ["round", "steps"]
@@ -377,6 +478,40 @@ mod tests {
         assert!(fight.next_calls(&state("friend", [5, 0, 0], 2)).is_empty(), "the player's turn has no rule");
     }
 
+    /// Two of each side: the one whose turn it is goes for the nearest friend still standing.
+    #[test]
+    fn a_rule_for_each_is_offered_for_the_nearest_first() {
+        let fight = read(&json!({
+            "format": 1, "title": "A test", "package": "made.up", "picture": {"file": "", "shows": ""}, "dice": 1, "opening": "", "closings": ["a", "b"],
+            "characters": [], "state": [], "setup": [], "endings": [],
+            "cast": {"foe": ["fox", "stoat"], "hero": ["ann", "ben", "cat"]},
+            "names": {
+                "turn": ["turn"], "hp": ["bodies", "{hero}", "hp"], "called": ["bodies", "{hero}", "name"],
+                "foe_at": ["bodies", "{foe}", "at"], "hero_at": ["bodies", "{hero}", "at"]
+            },
+            "turns": [{
+                "about": "strike the nearest", "each": ["foe", "hero"], "nearest": {"gap": ["{foe_at}", "{hero_at}"]},
+                "when": [{"value": "{turn}", "is": "{foe}"}, {"value": "{hp}", "above": 0}],
+                "tool": "strike", "parameters": {"who": "{hero}", "says": "{foe} goes for {called}!"}
+            }]
+        }))
+        .unwrap();
+        let state = json!({"made.up.turn": "stoat", "made.up.bodies": {
+            "fox": {"at": [1, 0, 0]}, "stoat": {"at": [9, 0, 0]},
+            "ann": {"hp": 3, "at": [0, 0, 0], "name": "Ann"}, "ben": {"hp": 2, "at": [6, 0, 0], "name": "Ben"},
+            "cat": {"hp": 0, "at": [8, 0, 0], "name": "Cat"}
+        }});
+        let calls = fight.next_calls(state.as_object().unwrap());
+        let found: Vec<_> = calls.iter().map(|call| call.parameters.clone()).collect();
+        assert_eq!(
+            found,
+            [
+                json!({"who": "ben", "says": "stoat goes for Ben!"}),
+                json!({"who": "ann", "says": "stoat goes for Ann!"})
+            ]
+        );
+    }
+
     #[test]
     fn an_ending_is_read_from_the_state() {
         let fight = read(&fight()).unwrap();
@@ -390,9 +525,10 @@ mod tests {
     #[test]
     fn no_closing_follows_itself() {
         let mut file = fight();
-        let said =
-            |fight: &Fight| (0..3).map(|answered| fight.closing(answered).to_owned()).collect::<Vec<_>>();
-        assert_eq!(said(&read(&file).unwrap()), ["It waits.", "It looks at you.", "It waits."]);
+        let said = |fight: &Fight| {
+            (0..3).map(|answered| fight.closing(answered, &state("friend", [5, 0, 0], 2))).collect::<Vec<_>>()
+        };
+        assert_eq!(said(&read(&file).unwrap()), ["It waits.", "It looks at the friend.", "It waits."]);
         file["closings"] = json!(["It waits."]);
         assert!(read(&file).unwrap_err().contains("two closings"));
     }
@@ -402,5 +538,14 @@ mod tests {
         let mut wrong = fight();
         wrong["turns"][0]["parameters"]["who"] = json!("{nobody}");
         assert_eq!(read(&wrong).unwrap_err(), "the fight's file uses {nobody} and doesn't name it");
+        let mut wrong = fight();
+        wrong["cast"] = json!({"hero": ["friend"]});
+        wrong["names"]["hero_hp"] = json!(["bodies", {"id": "{hero}"}, "hp"]);
+        wrong["turns"][0]["when"][0]["value"] = json!("{hero_hp}");
+        assert_eq!(read(&wrong).unwrap_err(), "the fight's file reads {hero_hp} where no hero is meant");
+        wrong["turns"][0]["each"] = json!(["hero"]);
+        assert!(read(&wrong).is_ok());
+        wrong["turns"][0]["each"] = json!(["hero", "rival"]);
+        assert!(read(&wrong).unwrap_err().contains("no rival in its cast"));
     }
 }

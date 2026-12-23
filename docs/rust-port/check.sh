@@ -353,9 +353,11 @@ part_lab() {
   node tests/lab_play.cjs "$page" "$plays" || return 1
   cargo build -p sylvia-owner || return 1
   cargo test -p sylvia-lab --test sameness --no-run || return 1
-  # Three comparisons that share nothing but the fights, at the same time.
+  # Three comparisons that share nothing but the fights, and what the page says to a visitor the
+  # fight can't be played for, at the same time.
   local status=0 test job jobs=()
   node tests/lab_page.cjs "$page" "$plays" "$target/debug/sylvia-gm$exe" & jobs+=($!)
+  node tests/lab_visit.cjs "$page" & jobs+=($!)
   for test in the_page_answers the_desktop_app; do
     LAB_PAGE="$page" LAB_PLAYS="$plays" cargo test -p sylvia-lab --test sameness -- --ignored "$test" & jobs+=($!)
   done

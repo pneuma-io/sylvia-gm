@@ -62,7 +62,7 @@ struct Options {
 fn options(root: &Path, arguments: &[String]) -> Option<Options> {
     let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from);
     let (mut output, mut package) = (None, None);
-    let (mut fight, mut downloads) = (root.join("lab/fights/wolf"), target.join("lab-tools"));
+    let (mut fight, mut downloads) = (root.join("lab/fights/wolves"), target.join("lab-tools"));
     let mut rest = arguments.iter();
     while let Some(name) = rest.next() {
         let value = PathBuf::from(rest.next()?);
@@ -116,7 +116,7 @@ fn build(root: &Path, options: &Options) -> Result<()> {
     let engine = engine(root, &options.downloads)?;
     copy_file(&engine, &output.join("engine.wasm"))?;
     interface(&options.downloads, output)?;
-    page(root, output)?;
+    page(root, &options.fight, &fight, output)?;
     licences(root, &options.fight, &fight, output)?;
     manifest(output, &fight)
 }
@@ -210,7 +210,7 @@ fn interface(downloads: &Path, output: &Path) -> Result<()> {
 }
 
 /// The app's page with the Lab's parts put in, and every file it loads.
-fn page(root: &Path, output: &Path) -> Result<()> {
+fn page(root: &Path, folder: &Path, fight: &Fight, output: &Path) -> Result<()> {
     let app = root.join("src-tauri/frontend");
     let lab = root.join("lab/page");
     let html = read_text(&app.join("app.html"))?.replace("\r\n", "\n");
@@ -222,10 +222,15 @@ fn page(root: &Path, output: &Path) -> Result<()> {
     for name in files_under(&app.join("assets"))? {
         copy_file(&app.join("assets").join(&name), &output.join("assets").join(&name))?;
     }
-    for name in ["lab.js", "lab.css", "worker.js"] {
+    for name in ["can-run.js", "lab.js", "lab.css", "worker.js"] {
         copy_file(&lab.join(name), &output.join(name))?;
     }
-    let body = read_text(&lab.join("body.html"))?.replace("\r\n", "\n").replace("{download}", DOWNLOAD_PAGE);
+    copy_file(&folder.join(&fight.picture.file), &output.join("fight.jpg"))?;
+    let shows = fight.picture.shows.replace('&', "&amp;").replace('"', "&quot;");
+    let body = read_text(&lab.join("body.html"))?
+        .replace("\r\n", "\n")
+        .replace("{download}", DOWNLOAD_PAGE)
+        .replace("{picture}", &shows);
     write(&output.join("index.html"), with_the_lab(&html, &body)?)
 }
 

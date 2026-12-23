@@ -17,14 +17,15 @@
   color: var(--text-narration);
   border-bottom: 1px solid var(--border-color);
 }
+.lab-bar strong,
+.lab-bar a {
+  white-space: nowrap;
+}
 .lab-bar span {
   flex: 1;
+  font-size: 0.85rem;
+  line-height: 1.2;
 }
-.lab-bar a,
-.lab-unsupported a {
-  color: var(--text-narration);
-}
-
 .lab .session-frame {
   height: calc(100dvh - var(--lab-bar-height));
   margin-top: var(--lab-bar-height);
@@ -55,7 +56,7 @@
 }
 .lab-starting .lab-loading {
   position: fixed;
-  inset: auto 0 12vh;
+  inset: auto 0 8vh;
   z-index: 1200;
   display: grid;
   justify-items: center;
@@ -65,20 +66,47 @@
   width: min(360px, 70vw);
 }
 .lab-starting .connecting-overlay {
-  display: flex;
+  padding-bottom: 12vh;
 }
 
-.lab-cannot-run .lab-unsupported {
+/* Read on a phone too, and by browsers that know none of the app's newer styles. */
+.lab-cannot-run .lab-unsupported,
+.lab-noscript {
   position: fixed;
-  inset: var(--lab-bar-height) 0 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 1300;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 12px;
-  padding: 24px;
+  display: block;
+  margin: 0;
+  padding: 32px 20px;
+  overflow: auto;
   background: var(--bg-primary);
+  color: var(--text-narration);
   text-align: center;
+}
+.lab-unsupported p {
+  max-width: 560px;
+  margin: 12px auto;
+}
+.lab-unsupported .btn,
+.lab-ending .btn {
+  text-decoration: none;
+}
+.lab-ending p {
+  margin: 8px 0 16px;
+}
+.lab-unsupported img {
+  width: 100%;
+  max-width: 800px;
+  height: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+.lab-cannot-run .lab-loading,
+.lab-cannot-run .lab-bar {
+  display: none;
 }
 
 .lab-ending {

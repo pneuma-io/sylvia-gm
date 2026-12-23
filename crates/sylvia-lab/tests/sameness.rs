@@ -307,7 +307,7 @@ impl FightModel {
                     "state_change": "unchanged",
                     "state_change_summary": "Nothing to keep.",
                     "revised_player_facing_response":
-                        [{"kind": "narration", "text": self.fight.closing(answered)}],
+                        [{"kind": "narration", "text": self.fight.closing(answered, &state)}],
                 }),
             );
         }

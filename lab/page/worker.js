@@ -2,7 +2,8 @@
    waits on it. The page posts a command; the worker answers it. Nothing leaves the browser.
 
    From the page: {start: manifest, dice?}, then {id, method, params}.
-   To the page: {progress, stage}, {ready}, {failed}, and {id, ok, result | error, ending?}. */
+   To the page: {progress, stage}, {ready}, {failed, why}, and {id, ok, result | error, ending?};
+   `why` is one of the reasons in body.html. */
 import { WASI, File, Directory, OpenFile, ConsoleStdout, PreopenDirectory } from './wasi/index.js';
 
 // Between two of an enemy's calls, so each is seen: the page reads what changed every 750 ms.
@@ -20,6 +21,8 @@ const PLAYS = new Set([
 const files = new Map();
 let engine = null;
 let campaignId = null;
+/** What it means for the visitor if the step being taken now fails. */
+let why = 'download';
 
 /** One call into the engine: a request file in, a reply file out. */
 function call(method, params = {}) {
@@ -64,7 +67,9 @@ async function start(manifest, dice) {
   const compiled = download('engine').then((stream) =>
     WebAssembly.compileStreaming(new Response(stream, { headers: { 'Content-Type': 'application/wasm' } })),
   );
+  why = 'download';
   const [module, saved, fight, rules] = await Promise.all([compiled, bytes('saved'), bytes('fight'), bytes('rules')]);
+  why = 'memory';
   postMessage({ progress: 100, stage: 'start' });
   files.set('fight.sqlite3', new File(saved));
   files.set('fight.json', new File(fight));
@@ -85,6 +90,7 @@ async function start(manifest, dice) {
     { debug: false },
   );
   const instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: wasi.wasiImport });
+  why = 'stopped';
   engine = instance.exports;
   try {
     wasi.initialize(instance);
@@ -125,9 +131,11 @@ addEventListener('message', ({ data }) => {
   if (data.start) {
     start(data.start, data.dice).then(
       () => postMessage({ ready: { campaignId } }),
-      (error) => postMessage({ failed: error.message }),
+      // The browser couldn't compile what it was given.
+      (error) =>
+        postMessage({ failed: error.message, why: error instanceof WebAssembly.CompileError ? 'browser' : why }),
     );
     return;
   }
-  answer(data).catch((error) => postMessage({ failed: error.message }));
+  answer(data).catch((error) => postMessage({ failed: error.message, why }));
 });

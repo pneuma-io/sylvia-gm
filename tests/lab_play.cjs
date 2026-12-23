@@ -22,7 +22,7 @@ assert.ok(page_ && plays, 'usage: node tests/lab_play.cjs PAGE PLAYS [SHOTS]');
 const ROOT = path.resolve(page_);
 const FIGHTS = Number(process.env.LAB_FIGHTS || 12);
 const AT_ONCE = Math.min(6, Math.max(3, os.availableParallelism() - 2));
-const PLAYS_IN_A_FIGHT = 80;
+const PLAYS_IN_A_FIGHT = 160;
 
 /** The refusals of offered controls that the try-everything check has on record for this fight's Ruleset. */
 function recordedRefusals() {
@@ -204,7 +204,8 @@ async function play(browser, origin, dice, recorded) {
   // What had nothing to aim at since the last thing done.
   const unaimed = new Set();
   let pressed = '';
-  let worked = '';
+  // What has hurt an enemy, whoever did it.
+  const worked = new Set();
   page.setDefaultTimeout(20000);
   page.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
   page.on('console', (message) => {
@@ -226,10 +227,12 @@ async function play(browser, origin, dice, recorded) {
     if (dice === 1) await keep(page, 'opened.sqlite3');
     while (did.length < PLAYS_IN_A_FIGHT && !(await ended(page))) {
       let open = (await choices(page)).filter(({ name }) => !refusedNames.has(name) && !unaimed.has(name));
-      // Every other fight goes for the creatures on the map while it can, and once something has hurt
-      // one, does that every turn, so some are won.
-      const eager = dice % 2 === 0 && Boolean(worked || open.some((choice) => choice.group === 'target'));
-      if (eager) open = open.filter((choice) => (worked ? choice.name === worked : choice.group === 'target'));
+      // Every other fight goes for the creatures on the map while it can, first with what has hurt one
+      // before, so some are won.
+      const hits = open.filter((choice) => worked.has(choice.name));
+      const targets = hits.length ? hits : open.filter((choice) => choice.group === 'target');
+      const eager = dice % 2 === 0 && targets.length > 0;
+      if (eager) open = targets;
       const end = map(page).locator('.map-end-turn:enabled').first();
       // One draw in four ends the turn, and so does having nothing else to press.
       if (!open.length || (!eager && !pick(4))) {
@@ -255,7 +258,7 @@ async function play(browser, origin, dice, recorded) {
       await settled(page);
       await runQueue(page);
       if (pressed && (await lastRunFailed(page))) refusedNames.add(pressed);
-      else if (pressed && (await enemies(page)) !== before) worked = pressed;
+      else if (pressed && (await enemies(page)) !== before) worked.add(pressed);
       if (dice === 1 && did.length === 3) await keep(page, 'middle.sqlite3');
       if (shots && dice === 1)
         await page.screenshot({ path: path.join(shots, `play-${String(did.length).padStart(2, '0')}.png`) });

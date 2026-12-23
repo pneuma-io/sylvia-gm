@@ -264,7 +264,7 @@ pub async fn finish(host: &CommandHost, fight: &Fight, response: &Response) -> C
     if fight.ending(&state).is_some() {
         return complete(host, response).await;
     }
-    let text = fight.closing(response.answered);
+    let text = &fight.closing(response.answered, &state);
     let block = json!([{"kind": "narration", "text": text}]);
     say(host, response, text, Some(&block)).await?;
     present(host, response).await?;
