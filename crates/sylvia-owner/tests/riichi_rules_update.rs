@@ -1,0 +1,163 @@
+//! A Mahjong match in the middle of a hand takes a rules update: the Ruleset 0.4.1 and 0.4.2 shipped,
+//! updated to the one this checkout's source builds, through the production session loop
+//! (`run_scenario_with`, the owner's `scenario_owner`), then played on as the player does.
+
+use serde_json::{json, Value as J};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use sylvia_agent::builder::ruleset_tests::run_scenario_with;
+use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_base::JsonMap;
+use sylvia_owner::ruleset_test_worker::scenario_owner;
+
+fn repository() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The Mahjong Ruleset 0.4.1 and 0.4.2 shipped.
+const SHIPPED_MAHJONG: &str =
+    "tests/fixtures/shipped-0.4.1/rulesets/riichi-mahjong/riichi-mahjong-0.1.1.sylvia-gm-package";
+
+/// This checkout's Mahjong source as the bundled update, built in `folder` as Builder builds a
+/// Ruleset, with a version of its own when the source still has the shipped one.
+fn mahjong_update(folder: &Path) -> BundledSources {
+    let draft = folder.join("ruleset-draft");
+    std::fs::create_dir_all(&draft).unwrap();
+    let source = std::fs::read_to_string(repository().join("rulesets/riichi-mahjong/ruleset-source.yaml"));
+    let source =
+        source.unwrap().replace("\r\n", "\n").replacen("\nversion: 0.1.1\n", "\nversion: 0.1.2\n", 1);
+    std::fs::write(draft.join("ruleset-source.yaml"), source).unwrap();
+    let built = sylvia_app::package_materializer::materialize_ruleset_draft(folder).unwrap();
+    let riichi_archive = folder.join("update.sylvia-gm-package");
+    std::fs::write(&riichi_archive, built.archive).unwrap();
+    BundledSources { riichi_archive, ..BundledSources::from_repository_root(&repository()) }
+}
+
+/// The player opens the updated campaign, resumes, and the hand that was dealt before the update is
+/// played to its end: each of the player's moves is a click on the table, and the other seats make
+/// theirs through the same action. Every seat discards its first tile and claims nothing, so the
+/// hand ends with a result, whoever wins it.
+fn finishes_the_hand(directory: &Path) {
+    use sylvia_app::action_sequences::{PlayerActionAnswer, PlayerActionRequest};
+    use sylvia_app::authority::actions::{execute_action, ActionExecution};
+    use sylvia_app::authority::direct_actions::player_action;
+    use sylvia_app::authority::{campaign_panels::campaign_panels, snapshots::snapshot, turns};
+    use sylvia_domain::authority::{ActionCommand, WriterRole};
+    use sylvia_store::{AuthorityStore, StoreHandle};
+
+    const RULES: &str = "pneuma.riichi-mahjong";
+    let database = directory.join("campaign.sqlite3");
+    let (store, _thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let (id, session, owner) = ("scenario-campaign", "scenario-session", "scenario-owner");
+    tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap().block_on(
+        async {
+            let lock = store.call(move |store| store.current_package_lock(id)).await.unwrap().package_lock;
+            assert_eq!(lock.primary().unwrap().version(), "0.1.2", "the campaign took the update");
+            store.call(move |store| store.resume_agent_session(session)).await.unwrap();
+            let turn = turns::current_open_turn(&store, id).await.unwrap().expect("an open turn");
+            let (mut clicks, mut others) = (0, 0);
+            for play in 0..400 {
+                let state = snapshot(&store, id).await.unwrap().state;
+                let game = &state.state[&format!("{RULES}.state")];
+                if game["phase"] == "hand_end" {
+                    break;
+                }
+                let choices = game["choices"].as_array().unwrap();
+                let named = |op: &str| choices.iter().find(|choice| choice["op"] == op);
+                let choice = named("pass").or_else(|| named("discard")).or(choices.first()).expect("a move");
+                if game["actor"] == "you.seat" {
+                    let panels = J::Object(campaign_panels(&store, id, None).await.unwrap());
+                    let surfaces = panels["surfaces"].as_array().unwrap();
+                    let table = surfaces.iter().find(|item| item["id"] == "riichi-table").expect("the table");
+                    assert!(
+                        table.to_string().contains(choice["id"].as_str().unwrap()),
+                        "the move is on the table"
+                    );
+                    let request = PlayerActionRequest {
+                        campaign_id: id.into(),
+                        source: json!({"kind": "panel", "surface_id": "riichi-table", "action_id": "play"}),
+                        operation_id: format!("click-{play}"),
+                        expected_revision: state.revision,
+                        selection: json!({"piece": choice["id"]}),
+                        session_id: Some(session.into()),
+                        confirmation: None,
+                        preview_only: false,
+                    };
+                    let answer = player_action(&store, owner, &request).await.unwrap();
+                    assert!(matches!(answer, PlayerActionAnswer::Receipt(_)), "{answer:?}");
+                    clicks += 1;
+                } else {
+                    let command = ActionCommand {
+                        campaign_id: id.into(),
+                        action_id: format!("seat-{play}"),
+                        idempotency_key: format!("seat-{play}"),
+                        owner_id: owner.into(),
+                        writer: WriterRole::Dm,
+                        expected_revision: state.revision,
+                        turn_id: turn.clone(),
+                        package_id: RULES.into(),
+                        tool_name: "take_action".into(),
+                        parameters: JsonMap::from_iter([("choice".to_owned(), choice["id"].clone())]),
+                        initiating_session_id: Some(session.into()),
+                    };
+                    let done = execute_action(&store, owner, &command).await.unwrap();
+                    assert!(matches!(done, ActionExecution::Receipt(_)), "the move asks nothing");
+                    others += 1;
+                }
+            }
+            let state = snapshot(&store, id).await.unwrap().state.state;
+            let game = &state[&format!("{RULES}.state")];
+            println!("{clicks} clicks, {others} other moves: {} {}", game["message"], game["result"]);
+            assert_eq!(game["phase"], "hand_end");
+            assert!(!game["result"].is_null() && clicks > 0 && others > 0);
+            let seats = state[&format!("{RULES}.entities")].as_object().unwrap().values();
+            let held: i64 = seats.map(|seat| seat["score"].as_i64().unwrap()).sum();
+            assert_eq!(held + 1000 * game["sticks"].as_i64().unwrap(), 100_000);
+        },
+    );
+}
+
+/// The update has no conflict and leaves the tiles and scores as they were, and the hand is played to
+/// its end on the new rules.
+#[test]
+fn a_mahjong_match_takes_the_rules_update_mid_hand() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("riichi-rules-update");
+    let _ = std::fs::remove_dir_all(&folder);
+    let (package, campaign) = (folder.join("package"), folder.join("campaign"));
+    std::fs::create_dir_all(&package).unwrap();
+    std::fs::create_dir_all(&campaign).unwrap();
+    let archive = std::fs::read(repository().join(SHIPPED_MAHJONG)).unwrap();
+    let update = Arc::new(BundledPackages::new(mahjong_update(&package)));
+    let scenario = json!({
+        "id": "update-mahjong", "description": "A Mahjong hand is finished after the rules update.",
+        "covers": [], "initial_state": [], "rolls": [],
+        "participants": [{"id": "you", "kind": "player", "schema_id": "pneuma.riichi-mahjong.player.v1",
+                          "data": {"name": "You", "control": "player"}}],
+        "steps": [
+            {"kind": "gm_turn", "message": "Deal us in, East only.",
+             "replies": [
+                 {"kind": "tool", "tool": "start_game",
+                  "arguments": {"player": "you", "match_format": "east_only"}},
+                 {"kind": "narration", "text": "The tiles are dealt."}],
+             "expect": [{"subject": "tool_results", "path": [0, "result", "status"],
+                         "equals": "action_committed"}]},
+            {"kind": "rules_update", "expect": [
+                {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                {"subject": "receipt", "path": ["state_kept"], "equals": true}]}
+        ]
+    });
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
+    let result = runtime.block_on(run_scenario_with(
+        &archive,
+        scenario.as_object().unwrap(),
+        &campaign,
+        &scenario_owner,
+        Some(&update),
+    ));
+    runtime.shutdown_timeout(std::time::Duration::from_secs(1));
+    assert_eq!(result["status"], "passed", "{}", serde_json::to_string_pretty(&result).unwrap());
+    finishes_the_hand(&campaign);
+}

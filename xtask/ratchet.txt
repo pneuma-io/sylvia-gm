@@ -76,7 +76,7 @@ ruleset-names crates/sylvia-base 4
 ruleset-names crates/sylvia-commands 5
 ruleset-names crates/sylvia-domain 99
 ruleset-names crates/sylvia-engine 72
-ruleset-names crates/sylvia-owner 1482
+ruleset-names crates/sylvia-owner 1490
 ruleset-names crates/sylvia-provider 51
 ruleset-names crates/sylvia-store 26
 ruleset-names xtask 55
