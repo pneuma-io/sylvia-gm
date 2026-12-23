@@ -3651,6 +3651,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sylvia-commands"
+version = "0.4.2"
+dependencies = [
+ "serde_json",
+ "sylvia-app",
+ "sylvia-base",
+ "sylvia-domain",
+ "sylvia-store",
+ "tokio",
+]
+
+[[package]]
 name = "sylvia-compare"
 version = "0.4.2"
 dependencies = [
@@ -3731,6 +3743,7 @@ dependencies = [
  "sylvia-agent",
  "sylvia-app",
  "sylvia-base",
+ "sylvia-commands",
  "sylvia-domain",
  "sylvia-provider",
  "sylvia-store",

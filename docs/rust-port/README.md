@@ -60,14 +60,16 @@ another lane's crate; ask that lane's worker or the manager.
 
 Dependencies run one way: `sylvia-base` ← `sylvia-domain` ← `sylvia-engine` ← `sylvia-store`
 ← `sylvia-app` ← `sylvia-agent` ← `sylvia-owner`; `sylvia-provider` depends on `sylvia-base`
-and `sylvia-domain` only. `sylvia-app` has one module per Python service file, and the ledger
+and `sylvia-domain` only. `sylvia-commands` sits between `sylvia-app` and `sylvia-owner`: the
+player's commands, which need no agent or provider, so a browser page can answer them too. `sylvia-app` has one module per Python service file, and the ledger
 row names the lane that owns it.
 
 ### Command handlers
 
 `crates/sylvia-owner/src/method.rs` lists every request method the owner knows, with whether the
 WebUI host admits it and whether local diagnostics records it by name. `dispatch.rs` matches each
-method to its handler in `crates/sylvia-owner/src/commands/<topic>.rs`; the run loop answers its
+method to its handler in `crates/sylvia-owner/src/commands/<topic>.rs`, or for the player's
+commands in `crates/sylvia-commands/src`; the run loop answers its
 own methods first. A lower crate cannot name a type from `sylvia-owner`, so service crates export
 typed service operations, not handlers.
 
