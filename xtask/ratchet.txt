@@ -79,7 +79,7 @@ ruleset-names crates/sylvia-engine 72
 ruleset-names crates/sylvia-owner 1524
 ruleset-names crates/sylvia-provider 51
 ruleset-names crates/sylvia-store 26
-ruleset-names xtask 55
+ruleset-names xtask 56
 ruleset-names src-tauri/src 7
 ruleset-names src-tauri/frontend 280
 ruleset-names tests 785
