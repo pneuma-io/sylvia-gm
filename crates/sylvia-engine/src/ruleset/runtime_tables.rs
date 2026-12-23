@@ -65,6 +65,19 @@ pub struct RuntimeTables {
 }
 
 impl RuntimeTables {
+    /// One top-level section of the resolved Ruleset data.
+    pub fn section(&self, key: &str) -> Option<&Data> {
+        self.ruleset
+            .iter()
+            .find(|(name, _)| matches!(name, Data::Str(text) if text == key))
+            .map(|(_, value)| value)
+    }
+
+    /// The `tools` section's definitions as authored, in order; none when it isn't a mapping.
+    pub fn authored_tools(&self) -> &[(Data, Data)] {
+        self.section("tools").and_then(Data::as_dict).unwrap_or_default()
+    }
+
     pub fn tool(&self, name: &str) -> Option<&ToolDef> {
         self.tools
             .iter()
@@ -108,7 +121,13 @@ pub fn load_runtime_tables(data: &[(Data, Data)]) -> EngineResult<RuntimeTables>
         return Err(EngineError::value(declaration_errors.join("; ")));
     }
     let ruleset = resolve_parameter_declarations(data).map_err(|error| EngineError::value(error.message))?;
-    let root = Data::Dict(ruleset.clone());
+    tables_of_resolved(ruleset)
+}
+
+/// The tables of Ruleset data whose parameter declarations are already checked and resolved:
+/// the `ruleset` of tables [`load_runtime_tables`] built.
+pub fn tables_of_resolved(ruleset: Vec<(Data, Data)>) -> EngineResult<RuntimeTables> {
+    let root = Data::Dict(ruleset);
     let mut tools = Vec::new();
     if let Some(Data::Dict(raw_tools)) = root.get_str("tools") {
         for (name, definition) in raw_tools {
@@ -180,6 +199,7 @@ pub fn load_runtime_tables(data: &[(Data, Data)]) -> EngineResult<RuntimeTables>
             ));
         }
     }
+    let Data::Dict(ruleset) = root else { unreachable!("built as a mapping above") };
     Ok(RuntimeTables { ruleset, tools, procedures, permanently_refused })
 }
 

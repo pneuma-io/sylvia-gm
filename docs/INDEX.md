@@ -56,6 +56,7 @@ words such as `FINAL`, `LOCKED`, `AUTHORITATIVE`, or `SOURCE OF TRUTH`.
 | Document | Sole responsibility |
 |---|---|
 | [`architecture/alpha-architecture-contract.md`](architecture/alpha-architecture-contract.md) | Cross-layer mechanisms, ownership, persistence, events, packages, sessions, lifecycle, desktop boundaries, and architecture acceptance. |
+| [`architecture/combat-lab.md`](architecture/combat-lab.md) | The Combat Lab: the desktop app's play page and engine in a browser page, a fight as data, how it is built and what keeps it the same as the app. |
 | [`architecture/harness-limits.md`](architecture/harness-limits.md) | The register of every limit the harness declares (sizes, counts, retries, timeouts), each with its reason and the leading harness that does the same (contract §9.4). |
 | [`architecture/tool-arguments.md`](architecture/tool-arguments.md) | How a GM or Builder tool parses its arguments into a type where they enter and builds its reply from one. |
 

@@ -51,6 +51,11 @@
 #                        (tests/eslint.config.mjs), the strict type check of every page script
 #                        (src-tauri/frontend/jsconfig.json), and the
 #                        frontend tests (tests/frontend_*.cjs, node --test)
+#   lab                  the Combat Lab (docs/architecture/combat-lab.md): the page built for the
+#                        browser, whole fights played on it in a browser (tests/lab_play.cjs), and
+#                        every reply and what the page draws compared with the desktop app's. The
+#                        one part that needs a C compiler for the browser, which the build fetches
+#                        (`cargo xtask lab`)
 #
 # Every part's failure fails the script, a session that differs from its recording included.
 # The last line is "PASS" or "FAIL: <parts>".
@@ -66,11 +71,11 @@ command -v cargo >/dev/null 2>&1 || . "$HOME/.cargo/env"
 # Each part with a rough weight in minutes (a 4-vCPU Linux machine, warm cache), which --share
 # uses to balance machines.
 CRATES=(sylvia-base sylvia-domain sylvia-engine sylvia-store sylvia-app sylvia-commands
-  sylvia-provider sylvia-agent sylvia-owner sylvia-compare sylvia-update-signing xtask)
+  sylvia-provider sylvia-agent sylvia-owner sylvia-lab sylvia-compare sylvia-update-signing xtask)
 declare -A WEIGHT=(
-  [lint]=14 [release-inputs]=3 [update-vectors]=6 [desktop]=12 [sessions]=25 [browser]=10 [frontend]=8
+  [lint]=14 [release-inputs]=3 [update-vectors]=6 [desktop]=12 [sessions]=25 [browser]=10 [frontend]=8 [lab]=15
   [tests-sylvia-base]=3 [tests-sylvia-domain]=6 [tests-sylvia-engine]=6 [tests-sylvia-store]=6
-  [tests-sylvia-app]=20 [tests-sylvia-commands]=1 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14
+  [tests-sylvia-app]=20 [tests-sylvia-commands]=1 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14 [tests-sylvia-lab]=2
   [tests-sylvia-compare]=3 [tests-sylvia-update-signing]=1 [tests-xtask]=8
   [srd-scenarios-1]=8 [srd-scenarios-2]=8 [srd-scenarios-3]=8
   [action-guarantee-1]=5 [action-guarantee-2]=5 [action-guarantee-3]=5
@@ -80,7 +85,7 @@ PARTS=(lint release-inputs)
 for crate in "${CRATES[@]}"; do PARTS+=("tests-$crate"); done
 PARTS+=(srd-scenarios-1 srd-scenarios-2 srd-scenarios-3 action-guarantee-1 action-guarantee-2 action-guarantee-3)
 PARTS+=(try-everything-sample try-everything-complete)
-PARTS+=(update-vectors desktop sessions browser frontend)
+PARTS+=(update-vectors desktop sessions browser frontend lab)
 
 # Greedy balancing: the heaviest part first, each to the share with the least so far.
 share_of() {
@@ -330,10 +335,33 @@ part_frontend() {
     echo "no tests/node_modules/typescript: run npm ci in tests/"
     return 1
   fi
-  node tests/node_modules/prettier/bin/prettier.cjs --check --log-level warn "src-tauri/frontend/*.{js,css,html}" || return 1
-  node tests/node_modules/eslint/bin/eslint.js -c tests/eslint.config.mjs "src-tauri/frontend/*.js" || return 1
+  node tests/node_modules/prettier/bin/prettier.cjs --check --log-level warn "src-tauri/frontend/*.{js,css,html}" "lab/page/*.{js,css}" || return 1
+  node tests/node_modules/eslint/bin/eslint.js -c tests/eslint.config.mjs "src-tauri/frontend/*.js" "lab/page/*.js" || return 1
   node tests/node_modules/typescript/bin/tsc -p src-tauri/frontend/jsconfig.json || return 1
+  node tests/node_modules/typescript/bin/tsc -p lab/page/jsconfig.json || return 1
   node --test --test-concurrency=2 tests/frontend_*.cjs
+}
+
+# The Combat Lab: build its page, play whole fights on it in a browser, then give every call the page
+# made to the desktop app and compare the replies.
+part_lab() {
+  need_playwright || return 1
+  local target="${CARGO_TARGET_DIR:-$PWD/target}"
+  local page="$target/lab-page" plays="$target/lab-plays"
+  rm -rf "$page" "$plays"
+  cargo xtask lab --output "$page" || return 1
+  node tests/lab_play.cjs "$page" "$plays" || return 1
+  cargo build -p sylvia-owner || return 1
+  cargo test -p sylvia-lab --test sameness --no-run || return 1
+  # Three comparisons that share nothing but the fights, at the same time.
+  local status=0 test job jobs=()
+  node tests/lab_page.cjs "$page" "$plays" "$target/debug/sylvia-gm$exe" & jobs+=($!)
+  for test in the_page_answers the_desktop_app; do
+    LAB_PAGE="$page" LAB_PLAYS="$plays" cargo test -p sylvia-lab --test sameness -- --ignored "$test" & jobs+=($!)
+  done
+  for job in "${jobs[@]}"; do wait "$job" || status=1; done
+  [ "$status" -eq 0 ] || return 1
+  rm -rf "$page" "$plays"
 }
 
 run_part() {
@@ -352,6 +380,7 @@ run_part() {
     sessions) part_sessions || status=$? ;;
     browser) part_browser || status=$? ;;
     frontend) part_frontend || status=$? ;;
+    lab) part_lab || status=$? ;;
   esac
   echo "== $part: $([ "$status" = 0 ] && echo passed || echo FAILED) in $((SECONDS - started)) s"
   [ "$status" = 0 ] || failed+=("$part")
@@ -371,7 +400,7 @@ if [ "$whole" = 1 ]; then
   fi
   for part in srd-scenarios-1 srd-scenarios-2 srd-scenarios-3 action-guarantee-1 action-guarantee-2 \
     action-guarantee-3 try-everything-sample try-everything-complete update-vectors desktop sessions browser \
-    frontend; do
+    frontend lab; do
     run_part "$part"
   done
 else
