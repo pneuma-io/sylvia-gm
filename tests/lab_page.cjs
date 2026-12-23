@@ -79,17 +79,26 @@ async function room(page) {
   return { width: Math.round(width), height: Math.round(height) };
 }
 
-/** The story from its first message: the page loads the older ones as it is scrolled. */
+/** The story from its first message: the page loads the older ones a few at a time. A long story takes a
+ * while on a busy computer, so the limit is on each step. */
 async function wholeStory(page) {
-  await page.waitForFunction(
-    () => {
-      const older = document.querySelector('#chronology [data-chronology-key="older-history"]');
-      /** @type {HTMLButtonElement | null | undefined} */ (older?.querySelector('[data-load-older]'))?.click();
-      return !older;
-    },
-    null,
-    { timeout: 60000, polling: 200 },
-  );
+  for (let step = 'older'; step !== 'all';) {
+    const next = await page.waitForFunction(
+      () => {
+        const older = document.querySelector('#chronology [data-chronology-key="older-history"]');
+        if (!older) return 'all';
+        const button = /** @type {HTMLButtonElement | null} */ (older.querySelector('[data-load-older]'));
+        if (!button) return false;
+        if (/Could not/.test(button.innerText)) return 'refused';
+        button.click();
+        return 'older';
+      },
+      null,
+      { timeout: 60000, polling: 100 },
+    );
+    step = await next.jsonValue();
+    assert.notEqual(step, 'refused', 'the page loads its older messages');
+  }
 }
 
 async function steady(page) {
