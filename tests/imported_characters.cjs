@@ -99,7 +99,8 @@ test('characters and a persona from other apps are brought in and played with th
     await page.goto(origin + '/app.html');
     await page.locator('#home-view').waitFor({ state: 'visible' });
     await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
-    await page.locator('#home-tutorial').waitFor({ state: 'hidden' });
+    await page.locator('#tutorial-welcome-explore').click();
+    await page.locator('#tutorial-welcome').waitFor({ state: 'hidden' });
 
     const tamsin = await drawn(page, '#2f6f73', '#7a3b1d', '#7fa8c9');
     const wren = await drawn(page, '#5b6472', '#26232b', '#c9a37f');
