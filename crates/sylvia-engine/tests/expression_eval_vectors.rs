@@ -33,8 +33,7 @@ pub fn outcome(result: &Result<Value, EvalError>) -> Json {
     }
 }
 
-/// VE7: `lookup`, which Python's language doesn't have. Each expression with its value, or the
-/// message it is refused with.
+/// VE7: `lookup`. Each expression with its value, or the message it is refused with.
 #[test]
 fn a_record_is_looked_up_in_a_list() {
     let crew = json!({
