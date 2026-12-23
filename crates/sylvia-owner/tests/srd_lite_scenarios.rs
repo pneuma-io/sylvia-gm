@@ -6209,6 +6209,83 @@ fn a_character_gains_a_level_after_an_update_that_names_their_entity_kind() {
     });
 }
 
+/// Neri is a saved elf whose sheet names no lineage, and an update's rules for making a character refuse
+/// that very sheet. The preview has no conflict and says what changes, Neri is kept as she was, and on
+/// the new rules she casts a spell and gains a level.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_saved_character_the_new_creation_rules_refuse_plays_on_after_the_update() {
+    let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
+    let mut scenario = levelling(
+        "changed-character-creation",
+        "A saved character the new creation rules refuse plays on.",
+        vec![
+            the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
+                "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
+                "replies": [neri_bard_2(&bard)]})),
+            the_level_applies(&bard),
+        ],
+    );
+    scenario["participants"][0]["data"]["species"] = json!("Elf");
+    scenario["rolls"] = json!([{"sides": 8, "value": 4}, {"sides": 8, "value": 3}]);
+    let sheet = scenario["participants"][0]["data"].clone();
+    let saved = scenario["initial_state"][0]["value"]["neri"].clone();
+    let slots = saved["resources"]["spell_slot_1"].as_i64().unwrap();
+    let making = "The rules for making a character change. Characters already in this campaign stay as they are. \
+                  Treat this update as one-way. Previous versions stay retained, but a return to one needs its \
+                  own compatibility preview, and that preview is usually blocked. Export the campaign first if you \
+                  may want the earlier rules back.";
+    let before_the_level = [
+        json!({"kind": "rules_update", "expect": [
+            {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+            {"subject": "receipt", "path": ["preview", "tool_changes", 0, "changed_character_creation"], "equals": 1},
+            {"subject": "receipt", "path": ["preview", "recovery"], "equals": making},
+            {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["state_kept"], "equals": true}]}),
+        json!({"kind": "resume", "expect": []}),
+        json!({"kind": "gm_turn", "message": "I cast Cure Wounds on myself.", "replies": [
+            tool("cast_spell_outside_combat", json!({
+                "spell": "cure_wounds", "caster": "neri", "caster_state": "neri", "target": "neri",
+                "slot_resource": "spell_slot_1", "verbal_component_available": true,
+                "somatic_component_available": true, "caster_can_touch_target": true,
+                "target_distance": 0})),
+            {"kind": "narration", "text": "Warmth flows through Neri."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_1"], "equals": slots - 1}]}),
+    ];
+    scenario["steps"].as_array_mut().unwrap().splice(0..0, before_the_level);
+    let result = play_updating_archive(
+        || {
+            let sources = BundledSources::from_repository_root(&repository());
+            BundledPackages::new(sources).bundled_srd_archive().unwrap()
+        },
+        scenario,
+        |folder| {
+            let mut declared = J::Null;
+            let sources = srd_lite_with_character(folder, |declaration| {
+                let checks = declaration["initial_state_validation"]["effects"].as_array_mut().unwrap();
+                checks.push(json!({"require": {"condition": "participant.species != 'Elf'",
+                                               "error": "Choose the elf's lineage."}}));
+                declared = declaration.clone();
+            });
+            let refused = verify_initial_character_state(
+                &sheet,
+                saved.as_object().unwrap(),
+                declared["entity_state_schema"].as_object().unwrap(),
+                declared["initial_state_calculations"].as_array().unwrap(),
+                declared.get("initial_state_validation"),
+                None,
+            );
+            let refusal = format!("{:?}", refused.expect_err("the new rules refuse to make this Neri"));
+            assert!(refusal.contains("Choose the elf's lineage."), "{refusal}");
+            sources
+        },
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// An update that changes the character sheet's own schema, here with one new optional sheet field,
 /// is still stopped before anything changes.
 #[test]
