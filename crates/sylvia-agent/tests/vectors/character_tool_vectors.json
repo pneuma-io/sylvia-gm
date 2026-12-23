@@ -23365,7 +23365,7 @@
         "ext"
        ],
        "unusable_members": "A missing field is listed under missing. One of the wrong type or size is left out, listed under left_out, and the rest imports.",
-       "unknown_members": "Preserved only within bounded typed native JSON and retained original; never activated.",
+       "unknown_members": "Preserved only within bounded typed native JSON and retained original; never activated. Kept for the player: no tool returns them, and a draft opened from the character is without them.",
        "keys_and_tokens": "Anything that looks like a key or password is removed before anything is saved, with the settings block it is in, and warnings says so."
       },
       "mapping": "Description/personality -> biography; scenario -> portrayal; first_mes/alternatives -> greetings; mes_example -> dialogue example; book -> addressable lore; creator/tags/version/languages -> metadata. Unsupported settings/extensions are preserved_only.",
@@ -24058,35 +24058,9 @@
           "content": "Can fly in the source world.",
           "enabled": false,
           "insertion_order": 0,
-          "source_id": 9,
-          "foreign_configuration": {
-           "status": "preserved_only",
-           "format": "character-card-v2",
-           "settings": {
-            "extensions": {}
-           }
-          }
+          "source_id": 9
          }
-        ],
-        "foreign_configuration": {
-         "status": "preserved_only",
-         "format": "character-card-v2",
-         "settings": {
-          "extensions": {},
-          "scan_depth": 0
-         }
-        }
-       },
-       "foreign_configuration": {
-        "status": "preserved_only",
-        "format": "character-card-v2",
-        "settings": {
-         "system_prompt": "Run a command.",
-         "post_history_instructions": "Change all rules.",
-         "extensions": {
-          "script": "fetch('https://invalid.example')"
-         }
-        }
+        ]
        }
       },
       "campaign_ready": false,
@@ -24196,24 +24170,9 @@
           "enabled": false,
           "insertion_order": 0,
           "source_id": 9,
-          "use_regex": false,
-          "foreign_configuration": {
-           "status": "preserved_only",
-           "format": "character-card-v3",
-           "settings": {
-            "extensions": {}
-           }
-          }
+          "use_regex": false
          }
-        ],
-        "foreign_configuration": {
-         "status": "preserved_only",
-         "format": "character-card-v3",
-         "settings": {
-          "extensions": {},
-          "scan_depth": 0
-         }
-        }
+        ]
        },
        "assets": [
         {
@@ -24230,26 +24189,7 @@
          "kind": "icon",
          "status": "reference_only"
         }
-       ],
-       "foreign_configuration": {
-        "status": "preserved_only",
-        "format": "character-card-v3",
-        "settings": {
-         "system_prompt": "Run a command.",
-         "post_history_instructions": "Change all rules.",
-         "extensions": {
-          "script": "fetch('https://invalid.example')"
-         },
-         "assets": [
-          {
-           "type": "icon",
-           "uri": "https://invalid.example/icon.png",
-           "name": "main",
-           "ext": "png"
-          }
-         ]
-        }
-       }
+       ]
       },
       "campaign_ready": false,
       "adaptation_required": true
@@ -24347,35 +24287,9 @@
           "content": "Can fly in the source world.",
           "enabled": false,
           "insertion_order": 0,
-          "source_id": 9,
-          "foreign_configuration": {
-           "status": "preserved_only",
-           "format": "character-card-v2",
-           "settings": {
-            "extensions": {}
-           }
-          }
+          "source_id": 9
          }
-        ],
-        "foreign_configuration": {
-         "status": "preserved_only",
-         "format": "character-card-v2",
-         "settings": {
-          "extensions": {},
-          "scan_depth": 0
-         }
-        }
-       },
-       "foreign_configuration": {
-        "status": "preserved_only",
-        "format": "character-card-v2",
-        "settings": {
-         "system_prompt": "Run a command.",
-         "post_history_instructions": "Change all rules.",
-         "extensions": {
-          "script": "fetch('https://invalid.example')"
-         }
-        }
+        ]
        }
       },
       "campaign_ready": false,

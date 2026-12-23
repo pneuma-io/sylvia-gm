@@ -93,7 +93,9 @@ untruncated paths of 2 to 1,024 finite three-dimensional points within map bound
 The player-spatial bridge computes this drawing; full-scene preflight context is never exported.
 Only map identity/revision, points, cost and found/truncated flags reach the renderer. Snapshot
 hashes, evidence, query inputs, metadata and hidden geometry remain private. This declaration
-is separate from query-based `map_preview` and cannot be combined with it.
+is separate from query-based `map_preview` and cannot be combined with it. An action that
+declares a preflight and none of `preview`, `map_preview` and `preflight_path` has nothing of its
+own to draw, so a panel action's `spatial_preview` line stays.
 Nested state and participant scene reads use the same visible membership as spatial
 queries, including deterministic preflights. Mechanical metadata on visible rows stays
 inside Ruleset evaluation so actor references and visible terrain costs remain usable;
@@ -150,7 +152,7 @@ converted. Declare or repair missing categories explicitly through the existing 
 | `spatial_scene` | Structured scene; spatial admission and later party-placement checks. |
 | `tactical_grid_source` | Map source declaration; package and Plan spatial admission. |
 | `interview_contribution` | Authored questions; owner-kind, question identity and reference checks. |
-| `portable_campaign_export` | Existing campaign archive manifest; export/recovery codec, exact closure, excluded private content and integrity checks. |
+| `portable_campaign_export` | Existing campaign archive manifest; export/recovery codec, exact closure, excluded private content and integrity checks. A campaign started before 0.5 keeps the copy of each party card it saved, with any settings of another app the card held, and exporting it includes that copy. |
 | `portable_campaign_export_v2` | Existing format-2 campaign archive manifest when saved thinking is explicitly included; requires `provider-private.jsonl` and the existing private-record codec. |
 
 `character_creation` is contextual. In a character or Plan chat, retrieve it from
@@ -374,7 +376,7 @@ Its optional areas are:
 | `lore` | Addressable entries, original IDs, keys, ordering, enablement and metadata. |
 | `metadata` | Creator/source notes, tags, revision, languages, dates and multilingual notes. |
 | `assets` | Named inert references; HTTP(S) with a hostname and no credentials, bounded relative `card://` identities, or `asset:sha256:` followed by exactly 64 lowercase hexadecimal digits. |
-| `foreign_configuration` | Bounded typed JSON labelled `preserved_only`. |
+| `foreign_configuration` | Bounded typed JSON labelled `preserved_only`. Stored for the player and never sent anywhere: no model or new campaign is given it. |
 | `import_source` | Optional exact source provenance, when present; external conversion is a separate workflow. |
 
 Keep supplied text, order and identifiers. Omitted, empty and disabled values have
@@ -538,6 +540,17 @@ they have hands:
 
 ```yaml
 refill: {from: stamina, spend: 1, gives: "if(actor_state.winded == true, 1, actor_state.hands)"}
+```
+
+An expression may read one record of a list: `lookup(list, key, value, field, default)` gives
+`field` of the first record whose `key` equals `value`. It gives `default` when the list is null,
+when no record matches and when the matching record has no such field; a field that holds null is
+given as null. `key` and `field` are text, and all five arguments are given. Anything but a list
+of at most 1024 items is refused. For example, a control for sailors who have trained as a pilot
+to the second rank, where a sailor's training is a list of `{id, rank}`:
+
+```yaml
+granted_when: lookup(actor_state.training, 'id', 'pilot', 'rank', 0) >= 2
 ```
 
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,
