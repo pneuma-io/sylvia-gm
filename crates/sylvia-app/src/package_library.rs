@@ -281,7 +281,8 @@ pub fn state_predicates_match(predicates: &[StatePredicate], state: &JsonMap) ->
 }
 
 /// The key through one namespaced state root and optional nested fields; a missing value equals
-/// nothing.
+/// nothing. A field that holds an entity's id leads on to that entity's own fields, so
+/// `combat.active_actor.hp` is the acting creature's.
 fn predicate_matches(predicate: &StatePredicate, state: &JsonMap) -> bool {
     let exact = format!("{}.{}", predicate.namespace, predicate.key);
     let value = match state.get(&exact) {
@@ -293,7 +294,11 @@ fn predicate_matches(predicate: &StatePredicate, state: &JsonMap) -> bool {
             };
             let mut value = state.get(&format!("{}.{root}", predicate.namespace));
             if let Some(nested) = nested {
+                let entities = state.get(&format!("{}.entities", predicate.namespace));
                 for field in nested.split('.') {
+                    if let Some(id) = value.and_then(Json::as_str) {
+                        value = entities.and_then(|entities| entities.get(id));
+                    }
                     value = value.and_then(Json::as_object).and_then(|map| map.get(field));
                     if value.is_none() {
                         break;
