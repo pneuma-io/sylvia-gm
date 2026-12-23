@@ -370,6 +370,18 @@ pub async fn run_scenario_with(
     owner: &OwnerFactory,
     update: Option<&Arc<BundledPackages>>,
 ) -> JsonMap {
+    let updates = update.map_or(&[][..], std::slice::from_ref);
+    run_scenario_through_updates(archive, scenario, directory, owner, updates).await
+}
+
+/// [`run_scenario_with`] with one update for each `rules_update` step, in order.
+pub async fn run_scenario_through_updates(
+    archive: &[u8],
+    scenario: &JsonMap,
+    directory: &Path,
+    owner: &OwnerFactory,
+    updates: &[Arc<BundledPackages>],
+) -> JsonMap {
     let rolls = ScenarioDice::new(scenario.get("rolls").and_then(Json::as_array).map_or(&[], Vec::as_slice));
     let mut steps = Vec::new();
     // `with dice.use_roll_source(rolls), AuthorityOwner.open(...)`: every roll in the worker,
@@ -386,7 +398,7 @@ pub async fn run_scenario_with(
     .await;
     let outcome = match opened {
         Ok(Ok((store, thread))) => {
-            let played = play(archive, scenario, &store, owner, update, &rolls, &mut steps).await;
+            let played = play(archive, scenario, &store, owner, updates, &rolls, &mut steps).await;
             // `with AuthorityOwner.open(...)`: the owner closes before the result is returned. Its
             // `close()` interrupts every live narration attempt, releasing what the turn's work
             // still holds; an exception from it replaces the scenario's own result.
@@ -414,7 +426,7 @@ async fn play(
     scenario: &JsonMap,
     store: &StoreHandle,
     owner: &OwnerFactory,
-    update: Option<&Arc<BundledPackages>>,
+    updates: &[Arc<BundledPackages>],
     rolls: &ScenarioDice,
     steps: &mut Vec<Json>,
 ) -> Result<&'static str, ScenarioError> {
@@ -435,8 +447,8 @@ async fn play(
     .await?;
     let turn_owner = owner(store.clone(), OWNER_ID);
     let session_loop = CampaignSessionLoop::new(Arc::clone(&turn_owner), LoopHooks::default());
-    let context = StepContext { store, turn_owner: &turn_owner, session_loop: &session_loop, update };
-    let mut played = Played { receipt: None, tool_results: Vec::new() };
+    let context = StepContext { store, turn_owner: &turn_owner, session_loop: &session_loop, updates };
+    let mut played = Played { receipt: None, tool_results: Vec::new(), updates: 0 };
     for (index, step) in items(required(scenario, "steps")?)?.iter().enumerate() {
         let mut provider: Option<Arc<RulesetTestProvider>> = None;
         let entry = match play_step(&context, index, step, &mut provider, &mut played).await {
@@ -477,6 +489,8 @@ async fn play(
 struct Played {
     receipt: Option<JsonMap>,
     tool_results: Vec<JsonMap>,
+    /// How many `rules_update` steps have been played.
+    updates: usize,
 }
 
 /// What every step plays through: the scenario's owner, its turn owner and its one loop.
@@ -484,8 +498,8 @@ struct StepContext<'a> {
     store: &'a StoreHandle,
     turn_owner: &'a Arc<dyn TurnOwner>,
     session_loop: &'a CampaignSessionLoop,
-    /// What a `rules_update` step updates the campaign to.
-    update: Option<&'a Arc<BundledPackages>>,
+    /// What each `rules_update` step updates the campaign to, in order.
+    updates: &'a [Arc<BundledPackages>],
 }
 
 /// The step's entry: its index, status, assertion failures and coverage.
@@ -953,7 +967,10 @@ async fn play_rules_update(
 ) -> Result<(), ScenarioError> {
     played.tool_results = Vec::new();
     let store = context.store;
-    let Some(bundled) = context.update else { return Err(ScenarioError::raised("RulesUpdateUnavailable")) };
+    let Some(bundled) = context.updates.get(played.updates) else {
+        return Err(ScenarioError::raised("RulesUpdateUnavailable"));
+    };
+    played.updates += 1;
     if store.session_context(SESSION_ID).await?.session.fields().status == SessionStatus::Active {
         stop_session(context, false).await?;
     }
