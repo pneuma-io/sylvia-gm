@@ -469,17 +469,20 @@ mod tests {
     #[test]
     fn rules_are_offered_in_order_with_the_nearest_place_first() {
         let fight = read(&fight()).unwrap();
-        let calls = fight.next_calls(&state("foe", [5, 0, 0], 2));
+        let calls = fight.at(&state("foe", [5, 0, 0], 2)).next_calls();
         assert_eq!(calls[0].tool, "walk");
         assert_eq!(calls[0].parameters, json!({"to": [3.0, 0.0, 0.0]}));
         assert_eq!(calls.last().unwrap().tool, "stop");
-        let beside = fight.next_calls(&state("foe", [1, 1, 0], 2));
+        let beside = fight.at(&state("foe", [1, 1, 0], 2)).next_calls();
         assert_eq!((beside[0].tool.as_str(), &beside[0].parameters), ("strike", &json!({"who": "friend"})));
         // A friend between two squares is still reached: the places are around the friend.
         let mut between = state("foe", [3, 0, 0], 4);
         between["made.up.bodies"][1]["at"] = json!([0.5, 0.5, 0]);
-        assert_eq!(fight.next_calls(&between)[0].parameters, json!({"to": [1.5, -0.5, 0.0]}));
-        assert!(fight.next_calls(&state("friend", [5, 0, 0], 2)).is_empty(), "the player's turn has no rule");
+        assert_eq!(fight.at(&between).next_calls()[0].parameters, json!({"to": [1.5, -0.5, 0.0]}));
+        assert!(
+            fight.at(&state("friend", [5, 0, 0], 2)).next_calls().is_empty(),
+            "the player's turn has no rule"
+        );
     }
 
     /// Two of each side: the one whose turn it is goes for the nearest friend still standing.
@@ -505,7 +508,7 @@ mod tests {
             "ann": {"hp": 3, "at": [0, 0, 0], "name": "Ann"}, "ben": {"hp": 2, "at": [6, 0, 0], "name": "Ben"},
             "cat": {"hp": 0, "at": [8, 0, 0], "name": "Cat"}
         }});
-        let calls = fight.next_calls(state.as_object().unwrap());
+        let calls = fight.at(state.as_object().unwrap()).next_calls();
         let found: Vec<_> = calls.iter().map(|call| call.parameters.clone()).collect();
         assert_eq!(
             found,
@@ -520,17 +523,19 @@ mod tests {
     fn an_ending_is_read_from_the_state() {
         let fight = read(&fight()).unwrap();
         let mut now = state("foe", [5, 0, 0], 2);
-        assert_eq!(fight.ending(&now), None);
+        assert_eq!(fight.at(&now).ending(), None);
         now["made.up.bodies"][0]["hp"] = json!(0);
-        assert_eq!(fight.ending(&now), Some("won"));
-        assert_eq!(fight.ending(&JsonMap::new()), None, "a state that isn't there ends nothing");
+        assert_eq!(fight.at(&now).ending(), Some("won"));
+        assert_eq!(fight.at(&JsonMap::new()).ending(), None, "a state that isn't there ends nothing");
     }
 
     #[test]
     fn no_closing_follows_itself() {
         let mut file = fight();
         let said = |fight: &Fight| {
-            (0..3).map(|answered| fight.closing(answered, &state("friend", [5, 0, 0], 2))).collect::<Vec<_>>()
+            (0..3)
+                .map(|answered| fight.at(&state("friend", [5, 0, 0], 2)).closing(answered))
+                .collect::<Vec<_>>()
         };
         assert_eq!(said(&read(&file).unwrap()), ["It waits.", "It looks at the friend.", "It waits."]);
         file["closings"] = json!(["It waits."]);

@@ -83,7 +83,7 @@ async fn head(host: &CommandHost, campaign_id: &str) -> CodedResult<(i64, JsonMa
 /// How the fight ended, once it has.
 pub async fn ending(host: &CommandHost, fight: &Fight, campaign_id: &str) -> CodedResult<Json> {
     let (_, state) = head(host, campaign_id).await?;
-    Ok(fight.ending(&state).map_or(Json::Null, Json::from))
+    Ok(fight.at(&state).ending().map_or(Json::Null, Json::from))
 }
 
 /// Begin the response `submit_session_input` asks for: only an answer to the player's own saved
@@ -231,10 +231,10 @@ async fn automatic_steps(host: &CommandHost, response: &mut Response) -> CodedRe
 /// rule applies or the fight has ended.
 pub async fn step(host: &CommandHost, fight: &Fight, response: &mut Response) -> CodedResult<bool> {
     let (_, state) = head(host, &response.campaign_id).await?;
-    if fight.ending(&state).is_some() {
+    if fight.at(&state).ending().is_some() {
         return Ok(false);
     }
-    let calls = fight.next_calls(&state);
+    let calls = fight.at(&state).next_calls();
     if calls.is_empty() {
         return Ok(false);
     }
@@ -263,10 +263,10 @@ pub async fn step(host: &CommandHost, fight: &Fight, response: &mut Response) ->
 /// has ended stops where it is, for the page to say how it ended.
 pub async fn finish(host: &CommandHost, fight: &Fight, response: &Response) -> CodedResult<Json> {
     let (_, state) = head(host, &response.campaign_id).await?;
-    if fight.ending(&state).is_some() {
+    if fight.at(&state).ending().is_some() {
         return complete(host, response).await;
     }
-    let text = &fight.closing(response.answered, &state);
+    let text = &fight.at(&state).closing(response.answered);
     let block = json!([{"kind": "narration", "text": text}]);
     say(host, response, text, Some(&block)).await?;
     present(host, response).await?;

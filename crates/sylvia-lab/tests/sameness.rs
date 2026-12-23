@@ -298,7 +298,7 @@ impl FightModel {
             last.1
         };
         let state = head.state.state;
-        let calls = self.fight.next_calls(&state);
+        let calls = self.fight.at(&state).next_calls();
         if calls.is_empty() {
             // As a real one ends its reply: the closing words with nothing to add to its notes.
             let answered = self.answered.fetch_add(1, Ordering::Relaxed);
@@ -308,7 +308,7 @@ impl FightModel {
                     "state_change": "unchanged",
                     "state_change_summary": "Nothing to keep.",
                     "revised_player_facing_response":
-                        [{"kind": "narration", "text": self.fight.closing(answered, &state)}],
+                        [{"kind": "narration", "text": self.fight.at(&state).closing(answered)}],
                 }),
             );
         }
