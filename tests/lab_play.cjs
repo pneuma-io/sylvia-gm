@@ -140,8 +140,8 @@ const choices = (page) =>
 /** Aim the chosen action: at each creature, then at a few places. The commit button once it is on. */
 async function aimed(page, choice, pick) {
   const strip = map(page).locator('.map-commit-strip .ruleset-panel-action:enabled:not(.map-end-turn)').first();
-  // Not at a dead enemy: the map shows it is dead, and a visitor has no reason to.
-  const creatures = map(page).locator('[data-tactical-entity]:not([data-defeated][data-tone="hostile"])');
+  // Not at the dead: the map marks them, and a visitor has no reason to. Someone who is only down isn't marked.
+  const creatures = map(page).locator('[data-tactical-entity]:not([data-defeated])');
   const board = map(page).locator('svg, canvas').first();
   const count = choice.group === 'move' ? 0 : await creatures.count();
   const first = pick(count || 1);
