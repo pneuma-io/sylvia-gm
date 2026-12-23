@@ -380,7 +380,8 @@ params! {
 /// Every control the panels offer the player at the campaign's current revision, decided.
 pub async fn handle_player_options(ctx: &CommandHost, p: PlayerOptions) -> CodedResult<Json> {
     use sylvia_app::authority::options::player_options;
-    let options = player_options(&ctx.store, &p.campaign_id, &p.queued.0).await.map_err(action_error)?;
+    let options =
+        player_options(&ctx.store, &ctx.bundled, &p.campaign_id, &p.queued.0).await.map_err(action_error)?;
     crate::owner_json::json_value(&serde_json::json!(options))
 }
 

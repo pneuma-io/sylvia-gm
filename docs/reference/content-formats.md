@@ -262,8 +262,9 @@ queue count first, each at its tool's declared cost, so what they will spend is 
 next button.
 
 A campaign whose own version says nothing about who has a control takes the answer from the
-newest installed later version of the same ruleset, for the same panel and control, worked out
-on the campaign's own character. It answers only who has the control; what it costs and whether
+newest later version of the same ruleset this copy of the app has, installed or shipped with
+it, for the same panel and control, worked out on the campaign's own character. A shipped
+version is only read; nothing is installed. It answers only who has the control; what it costs and whether
 it can be used stay with the campaign's version. When no version answers, or the expression can't
 be worked out for that character, who has it isn't known, and the control stays on show.
 

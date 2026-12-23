@@ -12,7 +12,7 @@
 //! It reads the campaign head, not its history, so its cost doesn't grow with the campaign.
 //!
 //! - A control whose `granted_when` is false for a character isn't listed for it. One whose rules
-//!   are from before the declaration asks the newest installed version of the same Ruleset
+//!   are from before the declaration asks the newest version of the same Ruleset this app has
 //!   ([`super::control_grants`]); what that doesn't answer either is listed with `granted` null.
 //! - A control that binds the character is listed under it; a control that binds no character
 //!   (a party's rest, a table's pieces) is listed once, under `shared`, if any character has it.
@@ -29,11 +29,13 @@ use super::content_reads::CatalogTool;
 use super::control_grants::{self, Grant, NewerRules};
 use super::direct_actions::{self, Failure, Moment, ShownCost};
 use crate::action_sequences::ResolvedControl;
+use crate::bundled_packages::BundledPackages;
 use crate::package_mechanic::ControlNames;
 use crate::ruleset_check::rules_controls::{CHARACTER_ROOTS, CHOICE_ROOTS};
 use serde::Serialize;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use sylvia_base::Json;
 use sylvia_domain::authority::{CampaignHead, CampaignSnapshot, CampaignState};
 use sylvia_domain::json_read::python_text;
@@ -140,15 +142,16 @@ pub struct ChoiceValue {
 /// steps in `queued` (`{"source", "selection"}` each, in order) ahead of them.
 pub async fn player_options(
     store: &StoreHandle,
+    bundled: &Arc<BundledPackages>,
     campaign_id: &str,
     queued: &Json,
 ) -> Result<PlayerOptions, ActionError> {
     let queued = direct_actions::control_requests(queued)?;
     let _operation = store.operation()?;
     let busy = store.lanes().work.count(campaign_id) != 0;
-    let campaign_id = campaign_id.to_owned();
+    let (bundled, campaign_id) = (Arc::clone(bundled), campaign_id.to_owned());
     store
-        .call(move |store| Ok(options_on(store, &campaign_id, &queued, busy)))
+        .call(move |store| Ok(options_on(store, &bundled, &campaign_id, &queued, busy)))
         .await?
         .map_err(ActionError::from)
 }
@@ -159,7 +162,7 @@ struct Reads<'a> {
     moment: Moment<'a>,
     exposed: Vec<CatalogTool>,
     unexposed: Option<Vec<CatalogTool>>,
-    newer: NewerRules,
+    newer: NewerRules<'a>,
 }
 
 impl Reads<'_> {
@@ -221,6 +224,7 @@ fn entries(value: Option<&Json>) -> impl Iterator<Item = (&str, &Json)> {
 
 fn options_on(
     store: &AuthorityStore,
+    bundled: &BundledPackages,
     campaign_id: &str,
     queued: &[Json],
     busy: bool,
@@ -244,7 +248,7 @@ fn options_on(
         moment,
         exposed: super::content_reads::catalog_on(store, campaign_id, false, false)?,
         unexposed: None,
-        newer: NewerRules::default(),
+        newer: NewerRules::new(bundled),
     };
     let controls: Vec<Control<'_>> = surfaces
         .iter()

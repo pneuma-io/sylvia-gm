@@ -5,12 +5,14 @@
 
 use serde_json::{json, Value as J};
 use std::path::Path;
+use std::sync::Arc;
 use sylvia_agent::builder::ruleset_tests::prepare_campaign;
 use sylvia_app::authority::actions::{execute_action, ActionExecution};
 use sylvia_app::authority::campaign_creation::create_campaign;
 use sylvia_app::authority::direct_actions::player_action_availability;
 use sylvia_app::authority::options::player_options;
 use sylvia_app::authority::snapshots;
+use sylvia_app::bundled_packages::{BundledPackages, BundledSources, BUNDLED_RIICHI_PACKAGES};
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_base::JsonMap;
@@ -370,7 +372,7 @@ fn a_control_a_character_doesnt_have_isnt_listed_for_it() {
     runtime().block_on(async {
         let directory = scratch("options-granted");
         let (store, thread) = crew(directory.path()).await;
-        let options = json!(player_options(&store, CAMPAIGN, &json!([])).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         assert!(option(character(&options, "ann"), "call-the-stroke").is_some(), "{options:#}");
         assert!(option(character(&options, "bo"), "call-the-stroke").is_none(), "{options:#}");
         // A control that binds no character is listed once.
@@ -385,7 +387,7 @@ fn a_control_that_only_asks_the_game_master_says_so_and_is_never_refused() {
     runtime().block_on(async {
         let directory = scratch("options-asks");
         let (store, thread) = crew(directory.path()).await;
-        let options = json!(player_options(&store, CAMPAIGN, &json!([])).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         // Only a hand has it, though it runs no tool.
         assert!(option(character(&options, "ann"), "ask-for-rest").is_none(), "{options:#}");
         let rest = option(character(&options, "bo"), "ask-for-rest").unwrap();
@@ -405,7 +407,7 @@ fn an_option_says_whether_it_can_be_done_now_why_not_and_what_it_costs() {
         let mut sequence = 0;
         // Turns run once a rower takes the oar: from then on strokes are counted.
         call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
-        let options = json!(player_options(&store, CAMPAIGN, &json!([])).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         let ann = option(character(&options, "ann"), "pull-oar").unwrap();
         assert_eq!(ann["available"], true, "{ann:#}");
         // What the turn gives and what is left, in the Ruleset's own words.
@@ -433,7 +435,7 @@ fn each_value_of_a_choice_is_decided_on_its_own() {
     runtime().block_on(async {
         let directory = scratch("options-choices");
         let (store, thread) = crew(directory.path()).await;
-        let options = json!(player_options(&store, CAMPAIGN, &json!([])).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         let signal = option(character(&options, "ann"), "raise-signal").unwrap();
         // The flag is still to pick, so the option itself is offered.
         assert_eq!((signal["available"].clone(), signal["open"].clone()), (json!(true), json!(["flag"])));
@@ -460,7 +462,7 @@ fn a_copied_input_follows_the_input_it_copies() {
     runtime().block_on(async {
         let directory = scratch("options-copies");
         let (store, thread) = crew(directory.path()).await;
-        let options = json!(player_options(&store, CAMPAIGN, &json!([])).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         let hail = |who: &str| option(character(&options, who), "hail-the-shore").unwrap().clone();
         assert_eq!((hail("ann")["available"].clone(), hail("ann")["open"].clone()), (json!(true), json!([])));
         assert_eq!(
@@ -487,7 +489,7 @@ fn an_option_and_the_availability_check_give_one_answer() {
         let (store, thread) = crew(directory.path()).await;
         let mut sequence = 0;
         call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
-        let options = json!(player_options(&store, CAMPAIGN, &json!([])).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         let revision = options["revision"].as_i64().unwrap();
         for who in ["ann", "bo"] {
             for listed in character(&options, who).iter().filter(|option| option["open"] == json!([])) {
@@ -516,7 +518,7 @@ fn a_campaign_not_in_play_offers_nothing_and_says_why() {
         let mut sequence = 0;
         call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
         let _turn = sylvia_app::authority::turns::complete_turn(&store, CAMPAIGN, TURN).await;
-        let options = json!(player_options(&store, CAMPAIGN, &json!([])).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         for listed in character(&options, "ann") {
             assert_eq!(listed["available"], false, "{listed:#}");
             assert_eq!(listed["reason"], "Gameplay is unavailable in this session");
@@ -538,7 +540,7 @@ fn an_option_counts_what_the_steps_already_queued_will_spend() {
         let mut sequence = 0;
         call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
         let answers = async |queued: J, rower: &str, action: &str| {
-            let options = json!(player_options(&store, CAMPAIGN, &queued).await.unwrap());
+            let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &queued).await.unwrap());
             let shown = option(character(&options, rower), action).unwrap().clone();
             // The check on the pick says the same.
             let revision = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
@@ -569,6 +571,18 @@ fn an_option_counts_what_the_steps_already_queued_will_spend() {
     });
 }
 
+/// An app that ships no Ruleset it can read.
+fn nothing_bundled() -> Arc<BundledPackages> {
+    bundling(Path::new("no-such-archive"))
+}
+
+/// An app whose one Ruleset archive is `archive`, in place of the one it ships there.
+fn bundling(archive: &Path) -> Arc<BundledPackages> {
+    let mut sources = BundledSources::from_repository_root(Path::new("no-such-folder"));
+    sources.riichi_archive = archive.to_owned();
+    Arc::new(BundledPackages::new(sources))
+}
+
 /// The crew's rules at `version`, with a control's `granted_when` replaced, or left out.
 fn rules(version: &str, grants: &[(&str, Option<&str>)]) -> String {
     let mut source = SOURCE.replacen("version: 1.0.0", &format!("version: {version}"), 1);
@@ -583,7 +597,11 @@ fn rules(version: &str, grants: &[(&str, Option<&str>)]) -> String {
 }
 
 async fn install(store: &StoreHandle, version: &str, grants: &[(&str, Option<&str>)]) {
-    let (archive, id) = (archive(&rules(version, grants)), format!("install-{version}"));
+    install_source(store, version, &rules(version, grants)).await;
+}
+
+async fn install_source(store: &StoreHandle, version: &str, source: &str) {
+    let (archive, id) = (archive(source), format!("install-{version}"));
     let _operation = store.operation().unwrap();
     store
         .call(move |store| sylvia_app::package_library::install_package_archive(&*store, &archive, &id))
@@ -598,7 +616,8 @@ fn older_rules_learn_who_has_a_control_from_a_newer_version_and_never_guess() {
         let silent = [("call-the-stroke", None), ("ask-for-rest", None), ("raise-signal", None)];
         let (store, thread) = crew_on(directory.path(), &rules("1.2.0", &silent)).await;
         let granted = async |rower: &str, action: &str| {
-            let options = json!(player_options(&store, CAMPAIGN, &json!([])).await.unwrap());
+            let options =
+                json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
             option(character(&options, rower), action).map(|option| option["granted"].clone())
         };
         let (yes, not_known) = (Some(json!(true)), Some(J::Null));
@@ -622,6 +641,48 @@ fn older_rules_learn_who_has_a_control_from_a_newer_version_and_never_guess() {
         assert_eq!(granted("ann", "raise-signal").await, not_known);
         // The campaign's own word wins.
         assert_eq!(granted("ann", "pull-oar").await, yes);
+        close(store, thread).await;
+    });
+}
+
+#[test]
+fn a_newer_version_that_is_only_bundled_answers_without_being_installed() {
+    runtime().block_on(async {
+        let shipped = BUNDLED_RIICHI_PACKAGES[0].0;
+        let named = |source: String| source.replacen(&format!("id: {PACKAGE}"), &format!("id: {shipped}"), 1);
+        let silent = [("call-the-stroke", None), ("ask-for-rest", None), ("raise-signal", None)];
+        let nobody = [("call-the-stroke", Some("'false'")), ("ask-for-rest", Some("'false'"))];
+        let broken = [("raise-signal", Some("actor_state.no_such_field >= 1"))];
+        let directory = scratch("options-bundled");
+        let (store, thread) = crew_on(directory.path(), &named(rules("1.2.0", &silent))).await;
+        let write = |version: &str, grants: &[(&str, Option<&str>)]| {
+            let path = directory.path().join(format!("{version}.sylvia-gm-package"));
+            std::fs::write(&path, archive(&named(rules(version, grants)))).unwrap();
+            bundling(&path)
+        };
+        let granted = async |bundled: &Arc<BundledPackages>, rower: &str, action: &str| {
+            let options = json!(player_options(&store, bundled, CAMPAIGN, &json!([])).await.unwrap());
+            option(character(&options, rower), action).map(|option| option["granted"].clone())
+        };
+        let (yes, not_known) = (Some(json!(true)), Some(J::Null));
+        let newer = write("1.10.0", &broken);
+        assert_eq!(granted(&newer, "ann", "call-the-stroke").await, yes);
+        assert_eq!(granted(&newer, "bo", "call-the-stroke").await, None);
+        assert_eq!(granted(&newer, "bo", "ask-for-rest").await, yes);
+        assert_eq!(granted(&newer, "ann", "raise-signal").await, not_known);
+        // Reading it left the player's data as it was.
+        let operation = store.operation().unwrap();
+        let versions = store.call(move |store| store.published_versions(shipped)).await.unwrap();
+        drop(operation);
+        assert_eq!(versions.into_iter().map(|(version, _)| version).collect::<Vec<_>>(), ["1.2.0"]);
+        // An app that ships the campaign's own version, an older one or a file it can't read has
+        // nothing to add.
+        for bundled in [write("1.2.0", &nobody), write("1.1.0", &nobody), nothing_bundled()] {
+            assert_eq!(granted(&bundled, "bo", "call-the-stroke").await, not_known);
+        }
+        // An installed version later than the bundled one answers.
+        install_source(&store, "1.11.0", &named(rules("1.11.0", &nobody))).await;
+        assert_eq!(granted(&newer, "ann", "call-the-stroke").await, None);
         close(store, thread).await;
     });
 }
