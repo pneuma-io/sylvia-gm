@@ -1,0 +1,1068 @@
+[
+ {
+  "package": "sylvia.srd-lite.bg3",
+  "record": "rulesets/srd-lite/package-record.json",
+  "runtime": "rulesets/srd-lite/runtime/ruleset.yaml",
+  "kind": "player_character",
+  "starters": "app-data/campaign/srd-starters.json",
+  "level_due": "advancement_target",
+  "campaign": {
+   "advancement": {
+    "method": "milestone",
+    "starting_level": 1,
+    "maximum_level": 20,
+    "recipients": "per_character"
+   }
+  },
+  "cases": [
+   {
+    "name": "A Monk who takes a Cleric level records the Divine Order, and Thaumaturge's extra cantrip",
+    "starter": "monk",
+    "levels": [
+     {
+      "picks": {
+       "class": "cleric",
+       "choice": {
+        "divine_order": [
+         "thaumaturge"
+        ]
+       },
+       "spell_learning": {
+        "cleric_cantrips": [
+         "guidance",
+         "light",
+         "sacred_flame"
+        ],
+        "cleric_spells": [
+         "bane",
+         "bless",
+         "command",
+         "cure_wounds"
+        ],
+        "thaumaturge_cantrips": [
+         "mending"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "cleric_order"
+      ],
+      "is": "thaumaturge"
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "cleric"
+       },
+       "spells"
+      ],
+      "items": [
+       "guidance",
+       "light",
+       "sacred_flame",
+       "bane",
+       "bless",
+       "command",
+       "cure_wounds"
+      ]
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "thaumaturge"
+       },
+       "spells"
+      ],
+      "items": [
+       "mending"
+      ]
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "cleric"
+       },
+       "ability"
+      ],
+      "is": "wisdom"
+     }
+    ]
+   },
+   {
+    "name": "A Monk who takes a Druid level records the Primal Order and always has Speak with Animals",
+    "starter": "monk",
+    "levels": [
+     {
+      "picks": {
+       "class": "druid",
+       "choice": {
+        "primal_order": [
+         "warden"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "druid_order"
+      ],
+      "is": "warden"
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "druidic"
+       },
+       "spells"
+      ],
+      "items": [
+       "speak_with_animals"
+      ]
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "druid"
+       },
+       "spells"
+      ],
+      "length": 6
+     }
+    ]
+   },
+   {
+    "name": "A Sorcerer replaces one cantrip and one spell while learning two",
+    "starter": "sorcerer",
+    "levels": [
+     {
+      "picks": {
+       "class": "sorcerer",
+       "spell_replacement": {
+        "sorcerer_cantrip": [
+         "sorcerer_fire_bolt"
+        ],
+        "sorcerer_spell": [
+         "sorcerer_shield"
+        ]
+       },
+       "spell_learning": {
+        "sorcerer_cantrips": [
+         "acid_splash"
+        ],
+        "sorcerer_spells": [
+         "burning_hands",
+         "chromatic_orb",
+         "sleep"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "sorcerer"
+       },
+       "spells"
+      ],
+      "items": [
+       "ray_of_frost",
+       "mage_hand",
+       "light",
+       "acid_splash",
+       "magic_missile",
+       "burning_hands",
+       "chromatic_orb",
+       "sleep"
+      ]
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "magic_initiate_cleric"
+       },
+       "spells"
+      ],
+      "items": [
+       "guidance",
+       "spare_the_dying",
+       "healing_word"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "A Sorcerer who replaces a spell must learn another",
+    "starter": "sorcerer",
+    "levels": [
+     {
+      "picks": {
+       "class": "sorcerer",
+       "spell_replacement": {
+        "sorcerer_spell": [
+         "sorcerer_shield"
+        ]
+       },
+       "spell_learning": {
+        "sorcerer_spells": [
+         "burning_hands",
+         "sleep"
+        ]
+       }
+      }
+     }
+    ],
+    "refused": {
+     "code": "count_wrong",
+     "choice": "spell_learning.sorcerer_spells"
+    },
+    "expect": [
+     {
+      "at": [
+       "data",
+       "level"
+      ],
+      "is": 1
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "sorcerer"
+       },
+       "spells"
+      ],
+      "has": "shield"
+     }
+    ]
+   },
+   {
+    "name": "A Sorcerer can't learn a spell from another class's list",
+    "starter": "sorcerer",
+    "levels": [
+     {
+      "picks": {
+       "class": "sorcerer",
+       "spell_learning": {
+        "sorcerer_spells": [
+         "burning_hands",
+         "healing_word"
+        ]
+       }
+      }
+     }
+    ],
+    "refused": {
+     "code": "option_unknown",
+     "choice": "spell_learning.sorcerer_spells"
+    },
+    "expect": [
+     {
+      "at": [
+       "data",
+       "level"
+      ],
+      "is": 1
+     }
+    ]
+   },
+   {
+    "name": "A Wizard's Evocation Savant adds two Evocation spells to the two each level brings",
+    "starter": "wizard",
+    "levels": [
+     {
+      "picks": {
+       "class": "wizard",
+       "spellbook": [
+        "thunderwave",
+        "false_life"
+       ]
+      }
+     },
+     {
+      "picks": {
+       "class": "wizard",
+       "subclass": "evoker",
+       "spellbook": [
+        "misty_step",
+        "web"
+       ],
+       "spellbook_bonus": [
+        "scorching_ray",
+        "shatter"
+       ],
+       "spell_learning": {
+        "wizard_spells": [
+         "scorching_ray"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "wizard_spellbook"
+      ],
+      "length": 12
+     },
+     {
+      "at": [
+       "data",
+       "wizard_spellbook"
+      ],
+      "has": "shatter"
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "wizard"
+       },
+       "spells"
+      ],
+      "has": "scorching_ray"
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "wizard"
+       },
+       "spells"
+      ],
+      "length": 9
+     }
+    ]
+   },
+   {
+    "name": "A Bard learns from other classes' lists at level 10, and not a level sooner",
+    "starter": "bard",
+    "levels": [
+     {
+      "times": 8,
+      "picks": {
+       "class": "bard"
+      }
+     },
+     {
+      "picks": {
+       "class": "bard",
+       "spell_learning": {
+        "bard_spells": [
+         "fireball"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "bard"
+       },
+       "spells"
+      ],
+      "has": "fireball"
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "bard"
+       },
+       "spells"
+      ],
+      "length": 19
+     }
+    ]
+   },
+   {
+    "name": "A level 9 Bard can't learn from the Wizard's list",
+    "starter": "bard",
+    "levels": [
+     {
+      "times": 7,
+      "picks": {
+       "class": "bard"
+      }
+     },
+     {
+      "picks": {
+       "class": "bard",
+       "spell_learning": {
+        "bard_spells": [
+         "fireball",
+         "hold_monster"
+        ]
+       }
+      }
+     }
+    ],
+    "refused": {
+     "code": "option_unknown",
+     "choice": "spell_learning.bard_spells"
+    },
+    "expect": [
+     {
+      "at": [
+       "data",
+       "level"
+      ],
+      "is": 8
+     }
+    ]
+   },
+   {
+    "name": "A Warlock's Mystic Arcanum comes at level 11 as its own spell",
+    "starter": "warlock",
+    "levels": [
+     {
+      "times": 9,
+      "picks": {
+       "class": "warlock"
+      }
+     },
+     {
+      "picks": {
+       "class": "warlock",
+       "spell_learning": {
+        "mystic_arcanum_6_spells": [
+         "circle_of_death"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "mystic_arcanum_6"
+       },
+       "spells"
+      ],
+      "items": [
+       "circle_of_death"
+      ]
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "warlock"
+       },
+       "spells"
+      ],
+      "length": 15
+     }
+    ]
+   },
+   {
+    "name": "A Warlock with the only level 6 spell on the list isn't asked to replace it",
+    "starter": "warlock",
+    "levels": [
+     {
+      "times": 10,
+      "picks": {
+       "class": "warlock"
+      }
+     },
+     {
+      "picks": {
+       "class": "warlock"
+      },
+      "unasked": [
+       "spell_replacement.mystic_arcanum"
+      ]
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "mystic_arcanum_6"
+       },
+       "spells"
+      ],
+      "items": [
+       "circle_of_death"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "A Wizard who takes a Ranger level may prepare a Ranger spell the spellbook already holds",
+    "starter": "wizard",
+    "participant": {
+     "abilities": {
+      "strength": 10,
+      "dexterity": 14,
+      "constitution": 14,
+      "intelligence": 17,
+      "wisdom": 13,
+      "charisma": 8
+     }
+    },
+    "levels": [
+     {
+      "picks": {
+       "class": "ranger",
+       "spell_learning": {
+        "ranger_spells": [
+         "fog_cloud",
+         "longstrider"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "ranger"
+       },
+       "spells"
+      ],
+      "items": [
+       "fog_cloud",
+       "longstrider"
+      ]
+     },
+     {
+      "at": [
+       "data",
+       "wizard_spellbook"
+      ],
+      "has": "fog_cloud"
+     }
+    ]
+   },
+   {
+    "name": "Magic Initiate taken as a level 4 feat gives its spells and the ability chosen for them",
+    "starter": "fighter",
+    "levels": [
+     {
+      "times": 2,
+      "picks": {
+       "class": "fighter"
+      }
+     },
+     {
+      "picks": {
+       "class": "fighter",
+       "feat": "magic_initiate",
+       "feat_choice": {
+        "spell_list": [
+         "wizard"
+        ]
+       },
+       "feat_cantrips": [
+        "light",
+        "mage_hand"
+       ],
+       "feat_spells": [
+        "shield"
+       ],
+       "feat_ability": "wisdom"
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "magic_initiate_wizard"
+       }
+      ],
+      "is": {
+       "source": "magic_initiate_wizard",
+       "ability": "wisdom",
+       "spells": [
+        "light",
+        "mage_hand",
+        "shield"
+       ]
+      }
+     },
+     {
+      "at": [
+       "data",
+       "origin_feats"
+      ],
+      "has": "magic_initiate"
+     }
+    ]
+   },
+   {
+    "name": "Magic Initiate isn't on offer once its three lists are all taken",
+    "starter": "bard",
+    "levels": [
+     {
+      "times": 2,
+      "picks": {
+       "class": "bard"
+      }
+     },
+     {
+      "picks": {
+       "class": "bard",
+       "feat": "magic_initiate",
+       "feat_choice": {
+        "spell_list": [
+         "druid"
+        ]
+       }
+      }
+     },
+     {
+      "times": 3,
+      "picks": {
+       "class": "bard"
+      }
+     },
+     {
+      "picks": {
+       "class": "bard",
+       "feat": "magic_initiate",
+       "feat_choice": {
+        "spell_list": [
+         "wizard"
+        ]
+       }
+      }
+     },
+     {
+      "times": 3,
+      "picks": {
+       "class": "bard"
+      }
+     },
+     {
+      "picks": {
+       "class": "bard",
+       "feat": "magic_initiate"
+      }
+     }
+    ],
+    "refused": {
+     "code": "option_unavailable",
+     "choice": "feat"
+    },
+    "expect": [
+     {
+      "at": [
+       "data",
+       "level"
+      ],
+      "is": 11
+     },
+     {
+      "at": [
+       "data",
+       "origin_feats"
+      ],
+      "items": [
+       "skilled",
+       "magic_initiate",
+       "magic_initiate",
+       "magic_initiate"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "A saved Elf with no lineage chooses High Elf, and its later spells follow",
+    "starter": "fighter",
+    "levels": [
+     {
+      "saved": {
+       "species": "Elf"
+      },
+      "picks": {
+       "class": "fighter",
+       "lineage": "elf_high",
+       "lineage_cantrips": [
+        "mending"
+       ],
+       "lineage_ability": "intelligence"
+      }
+     },
+     {
+      "times": 3,
+      "picks": {
+       "class": "fighter"
+      },
+      "unasked": [
+       "lineage",
+       "lineage_cantrips",
+       "lineage_ability"
+      ]
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "elf_high"
+       }
+      ],
+      "is": {
+       "source": "elf_high",
+       "ability": "intelligence",
+       "spells": [
+        "mending",
+        "longstrider",
+        "misty_step"
+       ]
+      }
+     },
+     {
+      "at": [
+       "data",
+       "species"
+      ],
+      "is": "Elf"
+     },
+     {
+      "at": [
+       "state",
+       "prepared_spells"
+      ],
+      "items": [
+       "mending",
+       "longstrider",
+       "misty_step"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "A Tiefling's fixed lineage cantrips need no choice of cantrip",
+    "starter": "rogue",
+    "levels": [
+     {
+      "saved": {
+       "species": "Tiefling"
+      },
+      "picks": {
+       "class": "rogue",
+       "lineage": "tiefling_infernal",
+       "lineage_ability": "charisma"
+      },
+      "unasked": [
+       "lineage_cantrips"
+      ]
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "tiefling_infernal"
+       }
+      ],
+      "is": {
+       "source": "tiefling_infernal",
+       "ability": "charisma",
+       "spells": [
+        "fire_bolt",
+        "thaumaturgy"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "A species written as its id keeps the lineage it holds",
+    "starter": "fighter",
+    "levels": [
+     {
+      "saved": {
+       "species": "elf",
+       "spellcasting_grants": [
+        {
+         "source": "elf_drow",
+         "ability": "wisdom",
+         "spells": [
+          "light"
+         ]
+        }
+       ]
+      },
+      "times": 2,
+      "picks": {
+       "class": "fighter"
+      },
+      "unasked": [
+       "lineage"
+      ]
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "elf_drow"
+       }
+      ],
+      "is": {
+       "source": "elf_drow",
+       "ability": "wisdom",
+       "spells": [
+        "light",
+        "bane"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "A species the rules don't know brings no lineage and still levels up",
+    "starter": "fighter",
+    "levels": [
+     {
+      "saved": {
+       "species": "Moonkin"
+      },
+      "times": 4,
+      "picks": {
+       "class": "fighter"
+      },
+      "unasked": [
+       "lineage"
+      ]
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "level"
+      ],
+      "is": 5
+     },
+     {
+      "at": [
+       "data",
+       "species"
+      ],
+      "is": "Moonkin"
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants"
+      ],
+      "length": 0
+     }
+    ]
+   },
+   {
+    "name": "A species the rules don't know can't hold another species' lineage",
+    "starter": "fighter",
+    "levels": [
+     {
+      "saved": {
+       "species": "Moonkin",
+       "spellcasting_grants": [
+        {
+         "source": "elf_drow",
+         "ability": "wisdom",
+         "spells": [
+          "light"
+         ]
+        }
+       ]
+      },
+      "picks": {
+       "class": "fighter"
+      }
+     }
+    ],
+    "refused": {
+     "choice": null,
+     "reason": "This spell lineage must match the character's species."
+    },
+    "expect": [
+     {
+      "at": [
+       "data",
+       "level"
+      ],
+      "is": 1
+     }
+    ]
+   },
+   {
+    "name": "An Elf who first chooses a lineage at level 4 gets its level 3 spell too",
+    "starter": "fighter",
+    "levels": [
+     {
+      "times": 2,
+      "picks": {
+       "class": "fighter"
+      }
+     },
+     {
+      "saved": {
+       "species": "Elf"
+      },
+      "picks": {
+       "class": "fighter",
+       "lineage": "elf_wood",
+       "lineage_ability": "wisdom"
+      },
+      "unasked": [
+       "lineage_cantrips"
+      ]
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "elf_wood"
+       }
+      ],
+      "is": {
+       "source": "elf_wood",
+       "ability": "wisdom",
+       "spells": [
+        "guidance",
+        "longstrider"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "A Wizard who takes a Ranger level is asked for the Elf lineage once, beside both classes' spells",
+    "starter": "wizard",
+    "participant": {
+     "abilities": {
+      "strength": 10,
+      "dexterity": 14,
+      "constitution": 14,
+      "intelligence": 17,
+      "wisdom": 13,
+      "charisma": 8
+     }
+    },
+    "levels": [
+     {
+      "saved": {
+       "species": "High Elf"
+      },
+      "picks": {
+       "class": "ranger",
+       "lineage": "elf_high",
+       "lineage_cantrips": [
+        "shocking_grasp"
+       ],
+       "lineage_ability": "intelligence"
+      }
+     },
+     {
+      "picks": {
+       "class": "wizard"
+      },
+      "unasked": [
+       "lineage"
+      ]
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "elf_high"
+       }
+      ],
+      "is": {
+       "source": "elf_high",
+       "ability": "intelligence",
+       "spells": [
+        "shocking_grasp",
+        "longstrider"
+       ]
+      }
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "ranger"
+       },
+       "ability"
+      ],
+      "is": "wisdom"
+     },
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "ranger"
+       },
+       "spells"
+      ],
+      "length": 2
+     }
+    ]
+   }
+  ]
+ }
+]
