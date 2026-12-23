@@ -66,20 +66,3 @@ pub(super) fn campaign_plan_payload(
         Err(_) => Err(unreadable()),
     }
 }
-
-/// A model guidance decision's reply: its fields in declaration order.
-pub(crate) fn model_guidance_value(
-    decision: &sylvia_domain::model_capability::ModelGuidanceDecision,
-) -> Json {
-    let fields = decision.fields();
-    let mut value = JsonMap::new();
-    value.insert("registry_version".into(), fields.registry_version.clone().into());
-    value.insert("model_id".into(), fields.model_id.clone().into());
-    value.insert("minimum_tier_id".into(), fields.minimum_tier_id.clone().into());
-    value.insert("placement_tier_id".into(), fields.placement_tier_id.clone().into());
-    value.insert("placement_evidence_sha256".into(), fields.placement_evidence_sha256.clone().into());
-    value.insert("status".into(), fields.status.as_str().into());
-    value.insert("warning_code".into(), fields.warning_code.clone().into());
-    value.insert("override_accepted".into(), fields.override_accepted.into());
-    Json::Object(value)
-}

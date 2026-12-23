@@ -7,9 +7,33 @@ use crate::authority_store::AuthorityStore;
 use crate::error::{StoreError, StoreResult};
 use crate::lanes::OwnerLanes;
 use std::sync::mpsc;
+#[cfg(not(target_family = "wasm"))]
 use std::thread::JoinHandle;
 
 type Job = Box<dyn FnOnce(&mut AuthorityStore) + Send>;
+
+/// Where jobs run. A browser page has no threads, so there each job runs as it is sent.
+#[derive(Debug, Clone)]
+struct Jobs {
+    #[cfg(not(target_family = "wasm"))]
+    sender: mpsc::Sender<Job>,
+    #[cfg(target_family = "wasm")]
+    store: std::sync::Arc<std::sync::Mutex<AuthorityStore>>,
+}
+
+impl Jobs {
+    #[cfg(not(target_family = "wasm"))]
+    fn send(&self, job: Job) -> StoreResult<()> {
+        self.sender.send(job).map_err(|_| StoreError::Other(STORE_STOPPED.into()))
+    }
+
+    #[cfg(target_family = "wasm")]
+    fn send(&self, job: Job) -> StoreResult<()> {
+        let mut store = self.store.lock().map_err(|_| StoreError::Other(STORE_STOPPED.into()))?;
+        job(&mut store);
+        Ok(())
+    }
+}
 
 /// The store thread is gone (it panicked or was shut down).
 pub const STORE_STOPPED: &str = "SQLite authority store thread has stopped";
@@ -18,7 +42,7 @@ pub const STORE_STOPPED: &str = "SQLite authority store thread has stopped";
 /// share the owner's lanes ([`OwnerLanes`]).
 #[derive(Debug, Clone)]
 pub struct StoreHandle {
-    jobs: mpsc::Sender<Job>,
+    jobs: Jobs,
     lanes: OwnerLanes,
     narration: std::sync::Arc<crate::narration::NarrationState>,
     tool_cache: std::sync::Arc<crate::tool_cache::ToolCache>,
@@ -28,12 +52,34 @@ pub struct StoreHandle {
 /// Joins the store thread; returned once by [`StoreHandle::spawn`].
 #[derive(Debug)]
 pub struct StoreThread {
+    #[cfg(not(target_family = "wasm"))]
     thread: Option<JoinHandle<()>>,
 }
 
 impl StoreHandle {
+    /// Open the store with `open` in a browser page, which has no threads: requests run on the
+    /// caller.
+    #[cfg(target_family = "wasm")]
+    pub fn spawn<F>(open: F) -> StoreResult<(Self, StoreThread)>
+    where
+        F: FnOnce() -> StoreResult<AuthorityStore> + Send + 'static,
+    {
+        let mut store = open()?;
+        let tool_cache = std::sync::Arc::<crate::tool_cache::ToolCache>::default();
+        store.share_tool_cache(std::sync::Arc::clone(&tool_cache));
+        let handle = Self {
+            jobs: Jobs { store: std::sync::Arc::new(std::sync::Mutex::new(store)) },
+            lanes: OwnerLanes::default(),
+            narration: std::sync::Arc::default(),
+            tool_cache,
+            lifecycle: std::sync::Arc::default(),
+        };
+        Ok((handle, StoreThread {}))
+    }
+
     /// Start the store thread and open the store on it with `open`. Returns once opening has
     /// finished, with its error if it failed (the thread then exits).
+    #[cfg(not(target_family = "wasm"))]
     pub fn spawn<F>(open: F) -> StoreResult<(Self, StoreThread)>
     where
         F: FnOnce() -> StoreResult<AuthorityStore> + Send + 'static,
@@ -65,7 +111,7 @@ impl StoreHandle {
         match opened_receiver.recv() {
             Ok(Ok(())) => {
                 let handle = Self {
-                    jobs,
+                    jobs: Jobs { sender: jobs },
                     lanes: OwnerLanes::default(),
                     narration: std::sync::Arc::default(),
                     tool_cache,
@@ -112,11 +158,9 @@ impl StoreHandle {
         F: FnOnce(&mut AuthorityStore) -> StoreResult<R> + Send + 'static,
     {
         let (reply, receiver) = tokio::sync::oneshot::channel();
-        self.jobs
-            .send(Box::new(move |store| {
-                let _ = reply.send(operation(store));
-            }))
-            .map_err(|_| StoreError::Other(STORE_STOPPED.into()))?;
+        self.jobs.send(Box::new(move |store| {
+            let _ = reply.send(operation(store));
+        }))?;
         receiver.await.map_err(|_| StoreError::Other(STORE_STOPPED.into()))?
     }
 
@@ -128,11 +172,9 @@ impl StoreHandle {
         F: FnOnce(&mut AuthorityStore) -> StoreResult<R> + Send + 'static,
     {
         let (reply, receiver) = mpsc::sync_channel(1);
-        self.jobs
-            .send(Box::new(move |store| {
-                let _ = reply.send(operation(store));
-            }))
-            .map_err(|_| StoreError::Other(STORE_STOPPED.into()))?;
+        self.jobs.send(Box::new(move |store| {
+            let _ = reply.send(operation(store));
+        }))?;
         receiver.recv().map_err(|_| StoreError::Other(STORE_STOPPED.into()))?
     }
 }
@@ -140,9 +182,14 @@ impl StoreHandle {
 impl StoreThread {
     /// Wait for the store thread to finish. It finishes once every [`StoreHandle`] clone has
     /// been dropped; the store is then closed and its owner lock released.
+    #[cfg(not(target_family = "wasm"))]
     pub fn join(mut self) {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
     }
+
+    /// Nothing to wait for: a browser page has no store thread.
+    #[cfg(target_family = "wasm")]
+    pub fn join(self) {}
 }

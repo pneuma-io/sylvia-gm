@@ -11,6 +11,7 @@ members = [
     "crates/sylvia-engine",
     "crates/sylvia-store",
     "crates/sylvia-app",
+    "crates/sylvia-commands",
     "crates/sylvia-provider",
     "crates/sylvia-agent",
     "crates/sylvia-owner",
@@ -39,6 +40,7 @@ sylvia-domain = { path = "crates/sylvia-domain" }
 sylvia-engine = { path = "crates/sylvia-engine" }
 sylvia-store = { path = "crates/sylvia-store" }
 sylvia-app = { path = "crates/sylvia-app" }
+sylvia-commands = { path = "crates/sylvia-commands" }
 sylvia-provider = { path = "crates/sylvia-provider" }
 sylvia-agent = { path = "crates/sylvia-agent" }
 
@@ -134,7 +136,9 @@ time = { version = "0.3.55", default-features = false, features = ["std", "parsi
 # winapi-util also gives the store's safe-file checks handle identity on Windows (lane 3).
 windows-version = "0.1"
 winapi-util = "0.1"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "io-std", "process", "net", "signal"] }
+# The features every target has, the browser's included; a crate that starts threads or processes
+# or opens sockets adds those itself.
+tokio = { version = "1", features = ["rt", "macros", "sync", "time", "io-util"] }
 # Lane 4: provider streams are pull-based like Python async generators (Stream, StreamExt).
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 # The WebUI host (lane 5): an HTTP/1.1 server with no framework. hyper is the server, hyper-util

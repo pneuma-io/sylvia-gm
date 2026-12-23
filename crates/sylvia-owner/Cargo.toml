@@ -109,7 +109,7 @@ sylvia-base.workspace = true
 indexmap.workspace = true
 serde_json.workspace = true
 hex.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "io-std", "process", "net", "signal"] }
 serde.workspace = true
 getrandom.workspace = true
 futures-util.workspace = true
@@ -123,6 +123,7 @@ sha2.workspace = true
 sylvia-domain.workspace = true
 sylvia-store.workspace = true
 sylvia-app.workspace = true
+sylvia-commands.workspace = true
 sylvia-provider.workspace = true
 sylvia-agent.workspace = true
 ed25519-dalek.workspace = true

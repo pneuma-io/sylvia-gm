@@ -19,8 +19,9 @@
 #                        the import-cycle guard (`cargo xtask cycles`), the ratchet (`cargo xtask
 #                        ratchet`), the shipped owner's feature gates (`cargo xtask
 #                        owner-features`), the allowed dependencies between workspace crates
-#                        (`cargo xtask deps`) and SRD Lite's record and Plan bindings (`cargo
-#                        xtask srd-lite check`)
+#                        (`cargo xtask deps`), the crates a browser page runs compiled for it
+#                        (`cargo xtask browser-check`, no C compiler needed) and SRD Lite's
+#                        record and Plan bindings (`cargo xtask srd-lite check`)
 #   release-inputs       `cargo xtask check-release source`: versions, notices, the WebUI
 #                        inventory, the bundle's resources (docs/rust-port/release-build.md)
 #   tests-<crate>        `cargo test` of one workspace crate (a run without --share or --part
@@ -64,12 +65,12 @@ command -v cargo >/dev/null 2>&1 || . "$HOME/.cargo/env"
 
 # Each part with a rough weight in minutes (a 4-vCPU Linux machine, warm cache), which --share
 # uses to balance machines.
-CRATES=(sylvia-base sylvia-domain sylvia-engine sylvia-store sylvia-app sylvia-provider
-  sylvia-agent sylvia-owner sylvia-compare sylvia-update-signing xtask)
+CRATES=(sylvia-base sylvia-domain sylvia-engine sylvia-store sylvia-app sylvia-commands
+  sylvia-provider sylvia-agent sylvia-owner sylvia-compare sylvia-update-signing xtask)
 declare -A WEIGHT=(
   [lint]=14 [release-inputs]=3 [update-vectors]=6 [desktop]=12 [sessions]=25 [browser]=10 [frontend]=8
   [tests-sylvia-base]=3 [tests-sylvia-domain]=6 [tests-sylvia-engine]=6 [tests-sylvia-store]=6
-  [tests-sylvia-app]=20 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14
+  [tests-sylvia-app]=20 [tests-sylvia-commands]=1 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14
   [tests-sylvia-compare]=3 [tests-sylvia-update-signing]=1 [tests-xtask]=8
   [srd-scenarios-1]=8 [srd-scenarios-2]=8 [srd-scenarios-3]=8
   [action-guarantee-1]=5 [action-guarantee-2]=5 [action-guarantee-3]=5
@@ -169,6 +170,8 @@ part_lint() {
   cargo xtask owner-features || return 1
   # Every dependency between workspace crates is in xtask/crate-deps.txt (xtask/src/deps.rs).
   cargo xtask deps || return 1
+  # The crates a browser page runs still compile for it (xtask/src/browser_check.rs).
+  cargo xtask browser-check || return 1
   # SRD Lite's record, contracts and refusal inputs match its sources, and every bundled Lite Plan
   # is bound to the bundled SRD Lite: a ready campaign starts on the snapshot its Plan retains, so
   # a Plan left behind would start new campaigns on older rules (xtask/src/srd_lite/mod.rs).
