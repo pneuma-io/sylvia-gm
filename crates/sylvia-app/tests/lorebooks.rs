@@ -58,10 +58,16 @@ fn a_marinara_lorebook_comes_over_from_each_export() {
 fn one_bad_entry_is_named_and_the_others_come() {
     let mut silent = world_info_entry("The silent one", "", &["x"]);
     silent["content"] = Json::Null;
-    let read = read(world_info(json!([silent, "not an entry", world_info_entry("", "Fog.", &["fog"])])));
+    let blank = world_info_entry("The blank one", " \n", &["y"]);
+    let read =
+        read(world_info(json!([silent, "not an entry", world_info_entry("", "Fog.", &["fog"]), blank])));
     assert_eq!(
         read.left_out,
-        ["Lorebook entry \"The silent one\" (it has no text)", "Lorebook entry 2 (not an entry)"]
+        [
+            "Lorebook entry \"The silent one\" (it has no text)",
+            "Lorebook entry 2 (not an entry)",
+            "Lorebook entry \"The blank one\" (it has no text)"
+        ]
     );
     assert_eq!(read.lorebook.entries.len(), 1);
     assert_eq!(read.lorebook.entries[0].title, "fog");
@@ -118,6 +124,19 @@ fn a_rewritten_entry_is_still_imported_lore_and_still_private() {
     expected["text"] = "Three coins now.".into();
     assert_eq!(rewritten(entry, own.clone()), expected);
     assert_eq!(&rewritten(own, own.clone()), own, "a record of the campaign's own is replaced whole");
+}
+
+#[test]
+fn the_preview_says_how_many_always_on_entries_fit_a_turn() {
+    let always = |text: &str| {
+        let mut entry = world_info_entry("Quay", text, &[]);
+        entry["constant"] = true.into();
+        entry
+    };
+    let room = |entries: Vec<Json>| read(world_info(entries.into())).lorebook.always_on_with_room();
+    assert_eq!(room(vec![always("Wet."); 20]), 16);
+    // A larger one between them is passed over, whichever of its parts would fit.
+    assert_eq!(room(vec![always("Wet."), always(&"Cold stones. ".repeat(900)), always("Old.")]), 2);
 }
 
 #[test]

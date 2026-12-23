@@ -159,6 +159,10 @@ fn as_card_entry(mut entry: Json) -> Json {
     if let Some(item) = fields.shift_remove("useRegex") {
         fields.entry("use_regex").or_insert(item);
     }
+    // A blank text is no text, and the entry is named as one without.
+    if fields.get("content").and_then(Json::as_str).is_some_and(|text| text::strip(text).is_empty()) {
+        fields["content"] = Json::Null;
+    }
     entry
 }
 
@@ -275,28 +279,35 @@ impl Lorebook {
         self.entries.iter().filter(|entry| !entry.on).count()
     }
 
-    /// How many of the always-on entries a turn has room for; the rest are given when they match.
+    /// How many of the always-on entries a turn has room for, whole; the rest are given when they
+    /// match.
     pub fn always_on_with_room(&self) -> usize {
-        let mut bytes = 0;
-        let sizes = self.records("0123456789abcdef", Names::default()).into_iter().filter_map(
-            |(id, _, mut record)| {
-                record.insert("record_id".into(), id.into());
-                (record["always_on"] == true).then(|| canonical_json_bytes(&Json::Object(record)).len() + 1)
-            },
-        );
-        sizes
-            .take(ALWAYS_ON_RECORDS)
-            .take_while(|size| {
-                bytes += size;
-                bytes <= ALWAYS_ON_BYTES
-            })
-            .count()
+        let (mut count, mut bytes) = (0, 0);
+        let mut without_room: Vec<String> = Vec::new();
+        for (id, _, mut record) in self.records("0123456789abcdef", Names::default()) {
+            let entry = id.split("-part-").next().unwrap_or_default().to_owned();
+            record.insert("record_id".into(), id.into());
+            if record["always_on"] == true {
+                let size = canonical_json_bytes(&Json::Object(record)).len() + 1;
+                if count < ALWAYS_ON_RECORDS && bytes + size <= ALWAYS_ON_BYTES {
+                    count += 1;
+                    bytes += size;
+                } else if without_room.last() != Some(&entry) {
+                    without_room.push(entry);
+                }
+            }
+        }
+        self.always_on_count().saturating_sub(without_room.len())
     }
 
-    /// The records of the entries that are on: known only to the Game Master. `book_id` keeps two lorebooks' records apart.
+    /// The records of the entries that are on and say something: known only to the Game Master.
+    /// `book_id` keeps two lorebooks' records apart.
     pub fn records(&self, book_id: &str, names: Names<'_>) -> Vec<LoreRecord> {
         let mut records = Vec::new();
-        for (index, entry) in self.entries.iter().enumerate().filter(|(_, entry)| entry.on) {
+        for (index, entry) in self.entries.iter().enumerate() {
+            if !entry.on || text::strip(&entry.text).is_empty() {
+                continue;
+            }
             let text = names.fill(&entry.text);
             let parts = parts(&text);
             for (number, part) in parts.iter().enumerate() {
