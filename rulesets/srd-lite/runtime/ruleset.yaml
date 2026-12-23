@@ -112032,7 +112032,7 @@ tools:
           witness_state_ids: '{_pending_action.lite_scorching_ray_cursor.parameters.witness_state_ids}'
           minor_elementals_damage_type: '{_pending_action.lite_scorching_ray_cursor.parameters.minor_elementals_damage_type}'
           pending_action_id: '{pending_action_id}'
-          lasting_state: null
+          lasting_state: '{_lasting_state_id}'
         export_context:
           _spell_summary_rows: _spell_summary_rows
           _spell_detail_rows: _spell_detail_rows
