@@ -592,6 +592,7 @@ fn signature(function: Function) -> Signature {
     let (reported, parameters, keyword_only): (&'static str, &'static [&'static str], bool) = match function {
         F::Len => ("_collection_length", &["value"], false),
         F::If => ("if", &["condition", "a", "b"], false),
+        F::Lookup => ("lookup", &["list", "key", "value", "field", "default"], false),
         F::Merge => ("_merge_objects", &["original", "changes"], false),
         F::Indices => ("indices", &["stop"], false),
         F::Portion => ("portion", &["value", "start", "stop"], false),
@@ -736,6 +737,9 @@ fn apply(function: Function, args: &[Value], budget: Option<&ExecutionBudget>) -
                     Value::Str(text) => Ok(Value::Int(len(text.chars().count()))),
                     _ => Err(EngineError::type_error("len() requires an array, object or string")),
                 },
+                (F::Lookup, [list, key, value, field, default]) => {
+                    coll::lookup(list, key, value, field, default)
+                }
                 (F::Merge, [Value::Dict(original), Value::Dict(changes)]) => {
                     let mut merged = (**original).clone();
                     for (key, value) in changes.iter() {
