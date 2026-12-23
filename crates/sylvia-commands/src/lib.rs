@@ -26,6 +26,8 @@ pub struct CommandHost {
     /// Whose store it is.
     pub owner_id: String,
     pub store: StoreHandle,
+    /// The folder holding the database and the player's saved characters.
+    pub storage_root: Arc<std::path::Path>,
     /// The bundled package sources (the shipped Ruleset, Setting, Plan and archives).
     pub bundled: Arc<BundledPackages>,
 }

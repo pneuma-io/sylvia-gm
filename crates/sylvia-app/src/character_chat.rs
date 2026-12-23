@@ -473,21 +473,24 @@ fn field<'a>(data: &'a Json, key: &str) -> Option<&'a Json> {
     data.as_object().and_then(|map| map.get(key))
 }
 
+/// What the chat view shows of a card.
 pub fn card_projection(profile: &CharacterProfile) -> Json {
     let data = &profile.profile;
-    json!({
+    let mut card = json!({
         "artifact_id": profile.artifact_id,
         "content_sha256": profile.content_sha256,
         "name": data["name"],
         "summary": field(data, "summary").cloned().unwrap_or_else(|| json!("")),
         "has_greeting": !greeting(data).is_empty(),
-    })
+    });
+    profile.looks().add_to(card.as_object_mut().expect("built as an object"));
+    card
 }
 
 /// Everything the chat view shows; the card is checked on every open.
 pub fn chat_projection(storage_root: &Path, chat: &CharacterChat) -> DomainResult<Json> {
-    let available = chat_profile(storage_root, chat)?.is_some();
-    Ok(json!({
+    let card = chat_profile(storage_root, chat)?;
+    let mut projection = json!({
         "chat_id": chat.chat_id,
         "character": {
             "artifact_id": chat.artifact_id,
@@ -495,7 +498,7 @@ pub fn chat_projection(storage_root: &Path, chat: &CharacterChat) -> DomainResul
             "name": chat.character_name,
             "summary": chat.character_summary,
         },
-        "card_available": available,
+        "card_available": card.is_some(),
         "user_name": chat.user_name,
         "provider_id": chat.provider_id,
         "model_id": chat.model_id,
@@ -504,7 +507,11 @@ pub fn chat_projection(storage_root: &Path, chat: &CharacterChat) -> DomainResul
         "messages": chat.messages.iter().map(|message| json!({
             "sequence": message.sequence, "role": message.role, "text": message.text,
         })).collect::<Vec<_>>(),
-    }))
+    });
+    if let Some(card) = card {
+        card.looks().add_to(projection["character"].as_object_mut().expect("built as an object"));
+    }
+    Ok(projection)
 }
 
 pub fn chat_summary(chat: &CharacterChat) -> Json {

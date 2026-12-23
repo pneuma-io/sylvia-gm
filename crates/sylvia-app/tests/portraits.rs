@@ -13,6 +13,9 @@ use sylvia_base::{Json, JsonMap};
 
 const SEVERED: &str = "pneuma.severed-lands";
 
+/// A storage folder that isn't there: nothing was imported.
+const NO_IMPORTS: &str = "no-imports";
+
 fn repository_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
 }
@@ -316,7 +319,8 @@ fn an_image_is_read_by_art_id_and_anything_wrong_shows_initials() {
     std::fs::write(folder.join("severed-inherited-goblin.webp"), vec![0u8; 70 * 1024]).unwrap();
     let bundled = bundled_with(&folder);
 
-    let image = portrait_image(&bundled, "srd-starter-cleric").expect("the placeholder image");
+    let image =
+        portrait_image(&bundled, NO_IMPORTS.as_ref(), "srd-starter-cleric").expect("the placeholder image");
     let encoded = image.strip_prefix("data:image/webp;base64,").expect("a WebP data URL");
     assert_eq!(
         sylvia_base::b64::b64decode_validate(encoded).unwrap(),
@@ -333,12 +337,12 @@ fn an_image_is_read_by_art_id_and_anything_wrong_shows_initials() {
         "../catalogue",
         "",
     ] {
-        assert_eq!(portrait_image(&bundled, initials), None, "{initials}");
+        assert_eq!(portrait_image(&bundled, NO_IMPORTS.as_ref(), initials), None, "{initials}");
     }
 
     // No catalogue at all: no images, no error.
     let empty = scratch("no-catalogue");
-    assert_eq!(portrait_image(&bundled_with(&empty), "srd-starter-cleric"), None);
+    assert_eq!(portrait_image(&bundled_with(&empty), NO_IMPORTS.as_ref(), "srd-starter-cleric"), None);
     let _ = std::fs::remove_dir_all(&folder);
     let _ = std::fs::remove_dir_all(&empty);
 }
@@ -415,7 +419,8 @@ fn every_shipped_image_reads_whole() {
     let bundled = bundled_with(&folder);
     for entry in json["portraits"].as_array().unwrap() {
         let art_id = entry["id"].as_str().unwrap();
-        let image = portrait_image(&bundled, art_id).unwrap_or_else(|| panic!("{art_id} has no image"));
+        let image = portrait_image(&bundled, NO_IMPORTS.as_ref(), art_id)
+            .unwrap_or_else(|| panic!("{art_id} has no image"));
         assert!(image.starts_with("data:image/webp;base64,"), "{art_id}");
     }
 }

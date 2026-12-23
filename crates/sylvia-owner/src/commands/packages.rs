@@ -366,7 +366,7 @@ params! {
 }
 
 params! {
-    pub(crate) struct ConfirmCharacterCardImport { source_sha256: Later<String> }
+    pub(crate) struct ConfirmCharacterCardImport { source_sha256: Later<String>, item: Option<i64> }
 }
 
 /// Which card command: staging a desktop-selected card as a pending preview, or importing that
@@ -383,19 +383,23 @@ pub(crate) async fn handle_character_card_import(
     command: CardImport,
 ) -> CodedResult<Json> {
     let invalid = |message: String| refused("character_card_invalid", message);
-    let (previewing, argument) = match command {
-        CardImport::Preview(p) => (true, p.source_path.get()),
-        CardImport::Confirm(p) => (false, p.source_sha256.get()),
+    let (previewing, argument, item) = match command {
+        CardImport::Preview(p) => (true, p.source_path.get(), None),
+        CardImport::Confirm(p) => (false, p.source_sha256.get(), p.item),
     };
     let argument = argument.map_err(|error| invalid(error.message))?;
+    let item = item
+        .map(usize::try_from)
+        .transpose()
+        .map_err(|_| invalid("Select the exact pending card preview".into()))?;
     let storage_root = ctx.storage_root.clone();
     let outcome = tokio::task::spawn_blocking(move || {
-        use sylvia_app::character_card_import::{confirm_card_preview, stage_card_preview};
+        use sylvia_app::character_card_import::{confirm_card_item, stage_card_preview};
         if previewing {
             // The path as given.
             stage_card_preview(&storage_root, std::path::Path::new(&argument))
         } else {
-            confirm_card_preview(&storage_root, &argument)
+            confirm_card_item(&storage_root, &argument, item)
         }
     })
     .await

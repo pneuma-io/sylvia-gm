@@ -1538,7 +1538,7 @@ pub(crate) async fn handle_campaign_creation_catalog(
     let catalog = ctx
         .store
         .call(move |store| {
-            crate::creation_catalog::campaign_creation_catalog(
+            crate::creation_catalog::player_creation_catalog(
                 &storage_root,
                 store,
                 &bundled,

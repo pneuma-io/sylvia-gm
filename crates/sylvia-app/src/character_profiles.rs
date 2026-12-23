@@ -5,6 +5,7 @@
 //! declared limit with the walk's own depth correction; an integer beyond 64 bits or a lone
 //! surrogate with the malformed-JSON one (`docs/rust-port/differences.md`).
 
+use crate::card_shape::{MARINARA_PERSONA, SILLYTAVERN_PERSONA};
 use crate::reusable_library_deletion::{
     is_link_or_reparse, lexists, validate_owned_files, validated_library_entry,
 };
@@ -341,6 +342,10 @@ impl CharacterProfile {
         })
     }
 
+    pub fn looks(&self) -> PlayerLooks {
+        self.profile.as_object().map(PlayerLooks::of).unwrap_or_default()
+    }
+
     pub fn catalog_payload(&self) -> Json {
         serde_json::json!({
             "kind": "character_profile",
@@ -353,6 +358,48 @@ impl CharacterProfile {
             "campaign_ready": false,
             "adaptation_required": true,
         })
+    }
+}
+
+/// The asset that says a character's picture is in its kept original.
+pub(crate) const PORTRAIT_URI: &str = "card://portrait";
+/// An imported picture's art id: this, then its kept original's checksum.
+pub(crate) const IMPORTED_ART: &str = "imported-";
+
+/// How a saved character is shown to the player. None of it is ever sent to a model.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PlayerLooks {
+    /// The art id of its picture, if it has one.
+    pub portrait: Option<String>,
+    /// Whether it came in as the player's own persona.
+    pub persona: bool,
+}
+
+impl PlayerLooks {
+    /// A profile's looks, from what it says about the file it came from.
+    pub fn of(profile: &JsonMap) -> Self {
+        let Some(source) = profile.get("import_source") else { return Self::default() };
+        let pictured = profile
+            .get("assets")
+            .and_then(Json::as_array)
+            .is_some_and(|assets| assets.iter().any(|asset| asset["uri"] == PORTRAIT_URI));
+        Self {
+            portrait: source["sha256"]
+                .as_str()
+                .filter(|_| pictured)
+                .map(|digest| format!("{IMPORTED_ART}{digest}")),
+            persona: matches!(source["format"].as_str(), Some(MARINARA_PERSONA | SILLYTAVERN_PERSONA)),
+        }
+    }
+
+    /// `portrait` and `persona`, each only when there is something to say.
+    pub fn add_to(self, item: &mut JsonMap) {
+        if let Some(portrait) = self.portrait {
+            item.insert("portrait".into(), portrait.into());
+        }
+        if self.persona {
+            item.insert("persona".into(), true.into());
+        }
     }
 }
 

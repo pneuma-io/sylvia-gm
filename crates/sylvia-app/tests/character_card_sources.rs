@@ -388,14 +388,14 @@ fn a_file_that_cannot_be_used_says_what_to_do() {
         (
             "a persona backup",
             br#"{"personas": {}, "persona_descriptions": {}}"#.to_vec(),
-            "a persona, not a character",
-            "yet",
+            "no persona with a name",
+            "Name one",
         ),
         (
             "a Marinara persona",
-            br#"{"type": "marinara_persona", "data": {}}"#.to_vec(),
-            "a persona, not a character",
-            "yet",
+            br#"{"type": "marinara_persona"}"#.to_vec(),
+            "no persona with a name",
+            "Name one",
         ),
         ("too large", vec![b' '; MAX_CARD_BYTES + 1], "larger than 48 MB", "Remove pictures"),
     ];
