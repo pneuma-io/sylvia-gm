@@ -7,7 +7,7 @@
 use super::loader::{
     loader_mechanic_names, read_loader_mechanic, refuse_unread_mechanic, unwrap_loader_call,
 };
-use super::state::{chosen, ProviderTurnState, ToolCallAssembly};
+use super::state::{chosen, ProviderTurnState, ShownRefusal, ToolCallAssembly};
 use super::tool_checks::{
     load_arguments, prepare_campaign_file_revision, read_selected_arguments, record_campaign_file_rejection,
     record_fixed_tool_refusal, record_missing_tool_fields, record_unchanged_campaign_file,
@@ -381,9 +381,13 @@ async fn run_campaign_file_tool(
     // Words written beside the call are the GM's own notes, never the response: the
     // response is the call's blocks, or narration held from a reply without calls.
     prepare_campaign_file_revision(adapter, state).await?;
-    if state.locals.closing_words_shown && state.locals.revised_narration_supplied {
+    let shown_refusal = state.locals.shown_refusal;
+    if state.locals.closing_words_shown
+        && state.locals.revised_narration_supplied
+        && shown_refusal != ShownRefusal::Untold
+    {
         // The closing scene is already the player's story: the disposition records it and can't
-        // replace it.
+        // replace it. Only a change in it that the rules refused leaves something to add.
         return refuse(
             state,
             "campaign_file_scene_already_shown",
@@ -420,19 +424,20 @@ async fn run_campaign_file_tool(
     }
     let establishes = state.locals.parameters_establish_changes;
     let attempted = state.locals.campaign_file_mutation_attempted;
-    // What the rules refused didn't happen, so the turn may end with nothing changed, told in a new
-    // scene: the held one says it did.
+    // What the rules refused didn't happen, so the turn may end with nothing changed once the player
+    // is told so: in a new scene, since the held one says it did, or in a passage after a shown one.
     let refused_by_rules = state.locals.campaign_file_change_refused_by_rules;
-    if !establishes && attempted && !(refused_by_rules && state.locals.revised_narration_supplied) {
+    let told = state.locals.revised_narration_supplied || shown_refusal == ShownRefusal::Told;
+    if !establishes && attempted && !(refused_by_rules && told) {
         let mut result = object(vec![
             ("status", json!("rejected")),
             ("code", json!("campaign_file_unchanged_after_rejected_update")),
             ("state_changed", json!(false)),
         ]);
-        let key = if refused_by_rules && !state.locals.closing_words_shown {
-            "campaign_file_unchanged_needs_new_scene"
-        } else {
-            "campaign_file_unchanged_after_rejected_update"
+        let key = match shown_refusal {
+            _ if !refused_by_rules => "campaign_file_unchanged_after_rejected_update",
+            ShownRefusal::None => "campaign_file_unchanged_needs_new_scene",
+            _ => "campaign_file_unchanged_needs_passage",
         };
         result.insert("instruction".into(), json!(batch_instruction(key)));
         return leave(state, result, true);
