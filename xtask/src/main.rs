@@ -6,6 +6,7 @@
 
 mod affected;
 mod audit;
+mod browser_check;
 mod build;
 mod bundled;
 mod bzip2;
@@ -80,6 +81,8 @@ Checks
   owner-features              fail when the shipped owner enables test-only features or crates
   deps                        fail when the dependencies between workspace crates differ from
                               xtask/crate-deps.txt
+  browser-check               fail when a crate the browser page runs doesn't compile for the page
+                              (no C compiler needed)
   affected [BASE]             the check.sh parts a change since BASE (default origin/main) needs:
                               docs/rust-port/check.sh --part $(cargo xtask affected)
 
@@ -98,6 +101,9 @@ Qualification
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = browser_check::stand_in(&arguments) {
+        std::process::exit(code);
+    }
     let root = stage::resolved(&util::root());
     let (command, rest) = match arguments.split_first() {
         Some((command, rest)) => (command.as_str(), rest),
@@ -113,6 +119,7 @@ fn main() {
         "ratchet" => ratchet::main(&root, rest),
         "owner-features" => owner_features::main(&root, rest),
         "deps" => deps::main(&root, rest),
+        "browser-check" => browser_check::main(&root, rest),
         "affected" => affected::main(&root, rest),
         "public-release" => public::main(&root, rest),
         "notices" => notices::main(&root, rest),

@@ -109,8 +109,10 @@ pub fn display_changes() -> DisplayChanges {
     static EPOCH: OnceLock<u64> = OnceLock::new();
     let epoch = *EPOCH.get_or_init(|| {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        // A browser page has no process, and asking for its id stops the program.
+        let process = if cfg!(target_family = "wasm") { 0 } else { std::process::id() };
         // Below 2^53, so a page's number holds it exactly.
-        (now.as_nanos() as u64 ^ u64::from(std::process::id()).rotate_left(40)) & ((1 << 53) - 1)
+        (now.as_nanos() as u64 ^ u64::from(process).rotate_left(40)) & ((1 << 53) - 1)
     });
     DisplayChanges {
         epoch,
