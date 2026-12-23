@@ -149,6 +149,11 @@ async fn refused_then(
         })
         .expect("the traced settled round");
     let mut all = reads(&change);
+    if scene != Scene::Held {
+        // A call with no words has no speakers to check, so it reads the campaign once less.
+        let boundary = all.iter().position(|read| read["name"] == "campaign_preparation_boundary").unwrap();
+        assert_eq!(all.remove(boundary + 1)["name"], json!("snapshot"));
+    }
     all.extend(reads(if accepted { &settled } else { &review }));
     let owner = Arc::new(Recorded::from_reads(all));
     let adapter = ProviderSessionAdapter::new(

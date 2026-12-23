@@ -272,7 +272,8 @@ A call carried out after the scene, or beside its words, makes the words an ordi
 and the response closes as before. Tests: `the_closing_scene_is_shown_before_its_disposition`,
 `a_disposition_cannot_replace_the_shown_closing_scene`,
 `a_stop_during_the_disposition_leaves_the_closing_scene`,
-`a_passage_after_the_shown_scene_says_a_refused_change_did_not_happen` and
+`a_passage_after_the_shown_scene_says_a_refused_change_did_not_happen`,
+`a_passage_shown_at_once_after_the_refusal_is_not_asked_for_again` and
 `a_retry_after_the_refusal_still_adds_the_passage_to_the_shown_scene` in the same scenarios, and
 `crates/sylvia-agent/tests/story_first.rs` and `campaign_file_refusals.rs`.
 

@@ -82,11 +82,8 @@ pub fn require_checked_campaign_file_narration(
                     properties.shift_remove(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT);
                 }
                 ResponseArgument::FollowOn => {
-                    if let Some(Json::Object(argument)) =
-                        properties.get_mut(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT)
-                    {
-                        let text = guidance_value("campaign_file_follow_on_description");
-                        argument.insert("description".into(), text);
+                    if let Some(argument) = properties.get_mut(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT) {
+                        argument["description"] = guidance_value("campaign_file_follow_on_description");
                     }
                 }
                 ResponseArgument::Required | ResponseArgument::Optional => {}

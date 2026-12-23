@@ -5729,6 +5729,30 @@ fn a_passage_after_the_shown_scene_says_a_refused_change_did_not_happen() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A passage the GM shows at once with `narrate` after the refusal is enough: "nothing changed"
+/// needs no more words, and the player reads the passage once.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_passage_shown_at_once_after_the_refusal_is_not_asked_for_again() {
+    let mut expect = still_has_her_leathers().to_vec();
+    expect.push(
+        json!({"subject": "tool_results", "path": [9, "result", "status"], "equals": "campaign_file_unchanged"}),
+    );
+    let result = play(fight_closed_with(
+        GIVEN,
+        "closing-first-refused-then-narrated",
+        vec![
+            when_shown(leathers_given(), fight_then(&[GIVEN])),
+            when_shown(closing_scene(NOT_GIVEN), fight_then(&[GIVEN])),
+            when_shown(wordless_disposition(), fight_then(&[GIVEN, NOT_GIVEN])),
+        ],
+        J::Array(expect),
+        false,
+        vec![the_passage_follows_the_scene()],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The same when the model service fails after the refusal and the player retries: the turn picked
 /// up again is told that they have read the scene, and ends with the passage after it.
 #[test]
