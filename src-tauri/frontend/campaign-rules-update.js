@@ -66,15 +66,15 @@
     const doc = root.ownerDocument;
     root.innerHTML =
       '<h3>Update campaign rules</h3>' +
-      '<p>Choose a version of the rules, see what changes, then update this campaign. ' +
+      '<p>Choose a version of the rules, review the update, then apply it to this campaign. ' +
       'Use Stop Session before updating. Saved progress stays unchanged.</p>' +
       '<button type="button" class="btn btn-secondary" data-rules="load">Choose a version</button>' +
       '<label hidden data-rules="selection">Rules version ' +
       '<select data-rules="versions" aria-label="Rules version"></select></label>' +
-      '<button type="button" class="btn btn-secondary" data-rules="preview" hidden>Preview changes</button>' +
+      '<button type="button" class="btn btn-secondary" data-rules="preview" hidden>Review update</button>' +
       '<div data-rules="review" hidden></div>' +
-      '<button type="button" class="btn btn-primary" data-rules="adopt" hidden>Adopt reviewed version</button>' +
-      '<button type="button" class="btn btn-secondary" data-rules="cancel" hidden>Cancel review</button>' +
+      '<button type="button" class="btn btn-primary" data-rules="adopt" hidden>Apply update</button>' +
+      '<button type="button" class="btn btn-secondary" data-rules="cancel" hidden>Cancel</button>' +
       '<p data-rules="status" role="status" aria-live="polite"></p>';
     /** @param {string} name */
     const el = (name) => /** @type {HTMLElement} */ (root.querySelector(`[data-rules="${name}"]`));
@@ -119,14 +119,14 @@
     function current(id, request) {
       return campaign() === id && request === generation;
     }
-    async function load() {
+    async function load(reading = 'Reading installed versions…') {
       const request = ++generation;
       clear();
       el('selection').hidden = true;
       el('preview').hidden = true;
       try {
         const id = context();
-        status('Reading installed versions…');
+        status(reading);
         const result = /** @type {RulesOptions} */ (await bridge().campaign_rules_update_options(id));
         if (!current(id, request)) return;
         el('versions').replaceChildren();
@@ -139,9 +139,7 @@
         el('preview').hidden = !available;
         status(
           `Current: ${result.current_label}. ` +
-            (available
-              ? 'Select a snapshot to check against your saved campaign.'
-              : 'No other eligible snapshot is installed for this Ruleset and Setting.'),
+            (available ? 'Choose one, then press Review update.' : 'There is no other version for this campaign.'),
         );
       } catch (error) {
         if (request === generation) status(words(error));
@@ -151,7 +149,7 @@
     el('versions').addEventListener('change', () => {
       ++generation;
       clear();
-      status('Preview this selection before adopting.');
+      status('Press Review update before applying this version.');
     });
     /**
      * Show what the selected version changes. `led` is a player the campaign's line brought here:
@@ -163,7 +161,7 @@
       try {
         const id = context(),
           selected = el('versions').value;
-        status('Checking compatibility…');
+        status('Checking the update…');
         const result = /** @type {RulesPreview} */ (await bridge().preview_campaign_rules_update(id, selected));
         if (!current(id, request) || el('versions').value !== selected) return;
         reviewed = result;
@@ -199,30 +197,30 @@
         el('cancel').hidden = false;
         status(
           result.compatible
-            ? 'Compatible with unchanged saved values. Review, then choose Adopt.'
+            ? 'This update fits the campaign, and saved values stay unchanged. To go ahead, press Apply update.'
             : first && !conflicts.length
-              ? 'To update, press Stop Session first, then Preview changes.'
-              : 'No changes applied. Resolve these conflicts before previewing again.',
+              ? 'To update, press Stop Session first, then Review update.'
+              : 'Nothing was changed. Resolve these conflicts, then press Review update again.',
         );
       } catch (error) {
         if (request !== generation) return;
         const working =
           led && String(/** @type {any} */ (error)?.message || error).includes('campaign_work_in_progress');
-        status(working ? 'Sylvia is responding. When the reply ends, press Preview changes.' : words(error));
+        status(working ? 'Sylvia is responding. When the reply ends, press Review update.' : words(error));
       }
     }
     el('preview').addEventListener('click', () => void preview());
     el('cancel').addEventListener('click', () => {
       ++generation;
       clear();
-      status('Review cancelled. No changes applied.');
+      status('Cancelled. Nothing was changed.');
     });
     el('adopt').addEventListener('click', async () => {
       const preview = reviewed,
         request = generation;
       if (!preview || !preview.compatible || campaign() !== preview.campaign_id) {
         clear();
-        status('Campaign selection changed. Choose a version and preview again.');
+        status('Campaign selection changed. Choose a version and review the update again.');
         return;
       }
       ['load', 'versions', 'preview', 'adopt', 'cancel'].forEach((name) => {
@@ -252,7 +250,7 @@
       } catch (error) {
         // Keep the exact operation identity for an acknowledgement-loss retry.
         if (current(preview.campaign_id, request))
-          status(`${words(error)} Review again if the campaign changed; retry uses the same adoption request.`);
+          status(`${words(error)} Press Apply update to try again, or Review update if the campaign has changed.`);
       } finally {
         ['load', 'versions', 'preview', 'adopt', 'cancel'].forEach((name) => {
           el(name).disabled = false;
@@ -267,11 +265,11 @@
       // Nothing was put away.
     }
     /**
-     * The changes of the version the line spoke of, on arrival.
+     * The update the line spoke of, on arrival.
      * @param {string} version
      */
     async function seeChanges(version) {
-      await load();
+      await load('Checking the update…');
       const versions = /** @type {HTMLSelectElement} */ (el('versions'));
       if (el('preview').hidden) return;
       // A label joins `name version` of the Ruleset and its snapshots with " / ".
@@ -296,7 +294,7 @@
       line.dataset.version = version || '';
       line.replaceChildren();
       text(line, 'span', 'Newer rules are available for this campaign.');
-      const open = text(line, 'button', 'See what changes');
+      const open = text(line, 'button', 'See the update');
       open.className = 'btn btn-secondary btn-sm';
       open.dataset.rulesLine = 'open';
       open.addEventListener('click', () => {
