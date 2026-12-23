@@ -90,6 +90,11 @@ test('newer rules are said once, in one line that opens the update card', { time
 
     // It opens the card on the newest version, whichever version is listed first.
     const card = (name) => page.locator(`#campaign-rules-update [data-rules="${name}"]`);
+    const inView = (/** @type {string} */ name) => card(name).evaluate((item) => {
+      const { top, bottom } = item.getBoundingClientRect();
+      const box = document.querySelector('.settings-content').getBoundingClientRect();
+      return top >= box.top && bottom <= box.bottom;
+    });
     const see = async (/** @type {string} */ moment, /** @type {RegExp} */ status) => {
       await page.evaluate((value) => {
         window.linePreview = value;
@@ -97,19 +102,17 @@ test('newer rules are said once, in one line that opens the update card', { time
       await line.getByRole('button', { name: 'See the update' }).click();
       // It says it is reading from the click until the answer.
       assert.equal(await card('status').innerText(), 'Checking the update…');
+      assert.ok(await inView('status'), 'the waiting line is in view');
       await page.evaluate(() => window.lineRead());
       await card('status').filter({ hasText: status }).waitFor();
       assert.equal(await card('versions').inputValue(), '2.0.0');
+      for (const name of ['load', 'status']) assert.ok(await inView(name), `${name} is in view`);
       if (process.env.SYLVIA_TEST_SCREENSHOTS)
         await page.screenshot({ path: path.join(process.env.SYLVIA_TEST_SCREENSHOTS, `update-card-${moment}.png`) });
     };
     await see('stopped', /press Apply update\.$/);
     assert.match(await card('review').innerText(), /Example Rules 1\.0\.0 → Example Rules 2\.0\.0/);
     assert.equal(await card('adopt').isVisible(), true);
-    assert.ok(await card('load').evaluate((button) => {
-      const { top, bottom } = button.getBoundingClientRect();
-      return top >= 0 && bottom <= window.innerHeight;
-    }), 'the card is in view');
     await page.locator('#close-settings-btn').click();
     // In play: the changes, and one sentence on what to do first.
     await see('playing', /^To update, press Stop Session first, then Review update\.$/);

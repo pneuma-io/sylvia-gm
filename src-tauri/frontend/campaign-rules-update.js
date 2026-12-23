@@ -278,6 +278,8 @@
       );
       if (newest) versions.value = newest.value;
       await preview(true);
+      // The review made the card taller.
+      root.scrollIntoView({ block: 'start' });
     }
     /**
      * Say that the campaign could take newer rules, unless the player put that away.
