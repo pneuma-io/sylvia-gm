@@ -1,5 +1,5 @@
-//! The five attack buttons of SRD Lite's Combat map against what the character holds: a button the
-//! weapon can't be used with says why before it is pressed.
+//! SRD Lite's controls as data. The five attack buttons of the Combat map against what the
+//! character holds: a button the weapon can't be used with says why before it is pressed.
 
 use serde_json::{json, Map, Value as Json};
 use std::collections::BTreeSet;
