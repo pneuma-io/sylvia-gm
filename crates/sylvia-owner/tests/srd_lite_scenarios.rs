@@ -3931,12 +3931,13 @@ fn rays_strike_a_character_in_their_first_fight() {
     let hp = bram_state["hp"].as_i64().unwrap();
     let scene =
         field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("bram", [30.0, 0.0, 0.0], "humanoid")]);
+    let dice = [rolled(20, &[15, 5, 15]), rolled(6, &[3, 3]), rolled(20, &[2, 2])].concat();
     let completes = || tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
     let result = play(json!({
         "id": "ray-first-fight", "description": "Rays strike a character in their first fight.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": bram_state}}],
         "participants": [bard, bram],
-        "rolls": [rolled(20, &[15, 5, 15]), rolled(6, &[3, 3]), rolled(20, &[2, 2])].concat(),
+        "rolls": dice,
         "steps": [step("Neri looses three rays at Bram.", vec![
             tool("start_combat_encounter_entities", json!({
                 "first_actor": "neri", "second_actor": "bram", "first_surprised": false,
