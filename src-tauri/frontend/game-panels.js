@@ -1667,7 +1667,11 @@
       if (!state.panelActionChecks.has(item.key) && !pending.some((entry) => entry.key === item.key))
         pending.push(item);
     }
-    if (!pending.length) {
+    // Once queued steps have run, the queue is at a later revision than the panels drawn here. The
+    // next panel read is on its way and asks then; a check at this revision would be refused.
+    const queue = state.actionSequence;
+    const behind = queue?.campaign_id === projection.campaign_id && queue.expected_revision > projection.revision;
+    if (!pending.length || behind) {
       applyAll();
       return;
     }
