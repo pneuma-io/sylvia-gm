@@ -28,6 +28,9 @@ pub struct CommandHost {
     /// Whose store it is.
     pub owner_id: String,
     pub store: StoreHandle,
+    /// The folder the player's saved characters are in, for their pictures. `None` where a player
+    /// has none, as in the Combat Lab's page: the commands then look in no folder.
+    pub saved_characters: Option<Arc<std::path::Path>>,
     /// The bundled package sources (the shipped Ruleset, Setting, Plan and archives).
     pub bundled: Arc<BundledPackages>,
 }

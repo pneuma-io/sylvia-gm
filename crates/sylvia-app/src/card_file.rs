@@ -5,6 +5,7 @@
 //! ([`crate::import_secrets`]). Then the copy is made again without the key and, for a PNG, without
 //! any hidden text but the character's.
 
+use crate::card_picture::{clean_pictures, picture, Pictured};
 use crate::character_profiles::{parse_json_within, JsonRefusal};
 use crate::import_secrets::{clean_json, cleaned_text};
 use std::borrow::Cow;
@@ -16,14 +17,11 @@ use sylvia_domain::{DomainError, DomainResult};
 pub const MAX_CARD_BYTES: usize = 48 * 1024 * 1024;
 /// The longest character text read from a PNG, as it is stored there (base64).
 pub(crate) const MAX_PNG_CARD_CHARS: usize = 12_000_000;
-/// The largest side and area of a picture shown as a portrait.
-const MAX_PORTRAIT_SIDE: u64 = 8192;
-const MAX_PORTRAIT_PIXELS: u64 = 16_777_216;
 const MAX_PNG_CHUNKS: usize = 4096;
 /// The most read of one compressed text in a PNG when looking for keys.
 const MAX_INFLATED_TEXT: u64 = 4 * 1024 * 1024;
 
-const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+pub(crate) const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 const DAMAGED_PICTURE: &str =
     "This picture is damaged or incomplete. Copy it again, or export the character again from its app.";
 
@@ -42,8 +40,8 @@ pub(crate) struct CardFile<'a> {
     pub(crate) dual: bool,
     /// Whether something that looks like a key was taken out.
     pub(crate) key_removed: bool,
-    /// Whether the PNG is too large to show as a portrait.
-    pub(crate) portrait_too_large: bool,
+    /// The PNG as a picture.
+    pub(crate) picture: Option<Pictured>,
 }
 
 /// `size` in the unit a player reads it in.
@@ -77,9 +75,9 @@ pub(crate) fn read_card_file(source: &[u8]) -> DomainResult<CardFile<'_>> {
     // Some editors mark a UTF-8 file with a byte order mark.
     let text = source.strip_prefix(b"\xef\xbb\xbf").unwrap_or(source);
     let mut value = parse_card_json(text)?;
-    let key_removed = clean_json(&mut value);
+    let key_removed = clean_json(&mut value) | clean_pictures(&mut value);
     let kept = if key_removed { Cow::Owned(value.to_string().into_bytes()) } else { Cow::Borrowed(source) };
-    Ok(CardFile { kept, container: "json", value, dual: false, key_removed, portrait_too_large: false })
+    Ok(CardFile { kept, container: "json", value, dual: false, key_removed, picture: None })
 }
 
 fn parse_card_json(text: &[u8]) -> DomainResult<Json> {
@@ -110,14 +108,14 @@ fn crc32(data: &[u8]) -> u32 {
 }
 
 /// One PNG chunk: its kind, its data and the whole of it as it sits in the file.
-struct Chunk<'a> {
+pub(crate) struct Chunk<'a> {
     kind: &'a [u8],
     data: &'a [u8],
     whole: &'a [u8],
 }
 
 /// A complete PNG's chunks, each checked against its checksum.
-fn chunks(source: &[u8]) -> DomainResult<Vec<Chunk<'_>>> {
+pub(crate) fn png_chunks(source: &[u8]) -> DomainResult<Vec<Chunk<'_>>> {
     let damaged = || refused(DAMAGED_PICTURE);
     let mut offset = PNG_SIGNATURE.len();
     let mut found: Vec<Chunk<'_>> = Vec::new();
@@ -160,8 +158,14 @@ fn text_parts(data: &[u8]) -> (&[u8], &[u8]) {
     }
 }
 
-/// Whether a chunk of hidden text that isn't the character's holds something that looks like a key.
-fn text_holds_key(chunk: &Chunk<'_>) -> bool {
+/// Whether a chunk holds text a viewer never shows.
+pub(crate) fn is_hidden_text(chunk: &Chunk<'_>) -> bool {
+    matches!(chunk.kind, b"tEXt" | b"zTXt" | b"iTXt" | b"eXIf")
+}
+
+/// Whether a chunk of hidden text holds something that looks like a key, as it is or as a character
+/// card's encoded text.
+pub(crate) fn text_holds_key(chunk: &Chunk<'_>) -> bool {
     let (_, text) = text_parts(chunk.data);
     let inflated = |data: &[u8]| {
         let mut out = Vec::new();
@@ -178,7 +182,17 @@ fn text_holds_key(chunk: &Chunk<'_>) -> bool {
         }
         _ => chunk.data.into(),
     };
-    cleaned_text(&String::from_utf8_lossy(&bytes)).is_some()
+    if cleaned_text(&String::from_utf8_lossy(&bytes)).is_some() {
+        return true;
+    }
+    if chunk.kind != b"tEXt" {
+        return false;
+    }
+    let Ok(decoded) = b64::a2b_base64(text, true) else { return false };
+    match parse_card_json(&decoded) {
+        Ok(mut value) => clean_json(&mut value),
+        Err(_) => cleaned_text(&String::from_utf8_lossy(&decoded)).is_some(),
+    }
 }
 
 /// A character inside a PNG. `value` is `None` for a second copy that can't be read.
@@ -204,13 +218,11 @@ fn embedded_card(encoded: &[u8]) -> DomainResult<(Json, bool)> {
 }
 
 fn read_png(source: &[u8]) -> DomainResult<CardFile<'_>> {
-    let chunks = chunks(source)?;
+    let chunks = png_chunks(source)?;
     let (width, height) = (u64::from(u32_at(chunks[0].data, 0)), u64::from(u32_at(chunks[0].data, 4)));
     if width == 0 || height == 0 {
         return Err(refused(DAMAGED_PICTURE));
     }
-    let portrait_too_large =
-        width > MAX_PORTRAIT_SIDE || height > MAX_PORTRAIT_SIDE || width * height > MAX_PORTRAIT_PIXELS;
 
     // `chara` holds a V1 or V2 character and `ccv3` a V3 one, which is used when both are there.
     let is_card =
@@ -247,7 +259,7 @@ fn read_png(source: &[u8]) -> DomainResult<CardFile<'_>> {
                 }
             };
             cards.push(Embedded { index, keyword, value });
-        } else if matches!(chunk.kind, b"tEXt" | b"zTXt" | b"iTXt" | b"eXIf") {
+        } else if is_hidden_text(chunk) {
             key_removed |= text_holds_key(chunk);
         }
     }
@@ -260,7 +272,7 @@ fn read_png(source: &[u8]) -> DomainResult<CardFile<'_>> {
         value: value.expect("the character used was read"),
         dual: v2 + v3 > 1,
         key_removed,
-        portrait_too_large,
+        picture: Some(picture(source)),
     })
 }
 
@@ -277,9 +289,14 @@ fn without_hidden_text(chunks: &[Chunk<'_>], cards: &[Embedded<'_>]) -> Vec<u8> 
             copy.extend(((checked.len() - 4) as u32).to_be_bytes());
             copy.extend(&checked);
             copy.extend(crc32(&checked).to_be_bytes());
-        } else if !matches!(chunk.kind, b"tEXt" | b"zTXt" | b"iTXt" | b"eXIf") {
+        } else if !is_hidden_text(chunk) {
             copy.extend(chunk.whole);
         }
     }
     copy
+}
+
+/// The picture alone, with no hidden text at all.
+pub(crate) fn png_without_text(chunks: &[Chunk<'_>]) -> Vec<u8> {
+    without_hidden_text(chunks, &[])
 }

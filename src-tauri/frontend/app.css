@@ -3885,6 +3885,20 @@ html[data-host-platform='linux']
 .records-summary::-webkit-details-marker {
   display: none;
 }
+.records-summary > .character-face:not(.has-portrait) {
+  display: none;
+}
+.records-summary:has(> .character-face.has-portrait) {
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+}
+.records-summary > .character-face {
+  grid-row: 1 / span 2;
+}
+.records-summary > .character-face:nth-last-child(2) {
+  grid-row: 1;
+}
 .records-name {
   display: flex;
   align-items: baseline;
@@ -4762,6 +4776,22 @@ html[data-host-platform='linux']
 }
 .companion-choice[hidden] {
   display: none;
+}
+.companion-choice:has(> .character-face) {
+  grid-template-columns: auto 40px minmax(0, 1fr);
+  align-items: center;
+}
+.companion-choice:has(> .character-face) > input {
+  grid-area: 1 / 1;
+}
+.companion-choice:has(> .character-face) > .character-face {
+  grid-area: 1 / 2 / span 3;
+}
+.companion-choice:has(> .character-face):not(:has(> small)) > .character-face {
+  grid-row: 1;
+}
+.companion-choice:has(> .character-face) > :is(strong, small) {
+  grid-column: 3;
 }
 /* A No Ruleset party step shows only its own block (#571); the ruleset controls keep their state. */
 .no-ruleset-party-mode > :not(.no-ruleset-keep) {
@@ -7113,6 +7143,36 @@ html[data-host-platform='linux']
 }
 
 .character-card-preview {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.character-card-preview-choice {
+  display: grid;
+  gap: 4px;
+}
+.character-card-preview-choice[hidden] {
+  display: none;
+}
+.character-card-preview-who {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.character-card-preview-portrait {
+  flex: 0 0 96px;
+  display: grid;
+  gap: 6px;
+  color: var(--text-dim);
+  text-align: center;
+}
+.character-card-preview-portrait .character-face {
+  width: 96px;
+  height: 128px;
+  border-radius: var(--radius-md);
+  font-size: 1.5rem;
+}
+.character-card-preview-words {
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -12947,6 +13007,35 @@ dialog.app-dialog .tutorial-entry {
 .has-portrait > .op-monogram,
 .has-portrait > .map-token-label {
   visibility: hidden;
+}
+/* A saved character's face (portraits.js face()): its picture, or its initials, beside its name. */
+.character-face {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+.character-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+}
+.character-row[hidden] {
+  display: none;
+}
+.character-row > p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 /* A speech box with a speaker portrait puts the portrait and the speaker's name on one header row,
    the name centred against the picture, and starts the words below it, flush left. A speaker without
