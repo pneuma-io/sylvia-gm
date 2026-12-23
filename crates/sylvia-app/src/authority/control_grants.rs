@@ -5,18 +5,22 @@
 //! bundled, answers with its own declaration, on this campaign's character, when it is newer than
 //! the campaign's. A bundled version is only read, never installed. It answers only who has the
 //! control: whether it can be used now, and what it costs, stay with the campaign's rules. What no
-//! version answers is not known, which is never taken as a no.
+//! version answers is not known, which is never taken as a no; nor is a no that comes from a field
+//! this campaign's character doesn't record, unless the declaration itself asks whether it does.
 
 use super::content_reads::{package_tool, CatalogTool};
 use super::direct_actions::Failure;
 use super::options::character_names;
 use crate::bundled_packages::BundledPackages;
 use crate::bundled_rules::version_order;
+use crate::initial_character_state::expression_nodes;
+use crate::package_mechanic::ControlNames;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use sylvia_base::Json;
 use sylvia_domain::authority::{CampaignState, PackageLockEntry, PackageRole};
 use sylvia_domain::package_library::PackageManifest;
+use sylvia_engine::expr::parser::{parse_expression, BinaryOp, Literal, Node, Segment};
 use sylvia_store::AuthorityStore;
 
 /// Whether a character has a control.
@@ -112,24 +116,56 @@ impl<'a> NewerRules<'a> {
             .and_then(|panel| panel.actions.iter().find(|control| control.get("id") == Some(action)))
             .and_then(|control| control.get("granted_when"));
         Ok(declared.map_or(Grant::NotKnown, |declared| {
-            evaluated(&newer.tool, declared, campaign, character).unwrap_or(Grant::NotKnown)
+            let names = character_names(campaign, &newer.tool.package_id, Some(character));
+            match evaluated(&newer.tool, declared, &names) {
+                Some(Grant::No) if reads_unrecorded(declared, &names) => Grant::NotKnown,
+                answer => answer.unwrap_or(Grant::NotKnown),
+            }
         }))
     }
 }
 
-/// A `granted_when` on a character, by `tool`'s Ruleset; `None` when it doesn't evaluate.
-pub(super) fn evaluated(
-    tool: &CatalogTool,
-    granted_when: &Json,
-    campaign: &CampaignState,
-    character: &str,
-) -> Option<Grant> {
+/// A `granted_when` over a character's names, by `tool`'s Ruleset; `None` when it doesn't evaluate.
+pub(super) fn evaluated(tool: &CatalogTool, granted_when: &Json, names: &ControlNames) -> Option<Grant> {
     let value = match granted_when.as_str() {
         None => granted_when.clone(),
-        Some(expression) => {
-            let names = character_names(campaign, &tool.package_id, Some(character));
-            tool.check_player_action.as_ref()?.evaluate(expression, &names)?
-        }
+        Some(expression) => tool.check_player_action.as_ref()?.evaluate(expression, names)?,
     };
     value.as_bool().map(|granted| if granted { Grant::Yes } else { Grant::No })
+}
+
+/// Whether an expression reads a field the character doesn't record, which evaluates as null. A
+/// field it compares with null is asked about, so its absence is an answer.
+fn reads_unrecorded(granted_when: &Json, names: &ControlNames) -> bool {
+    let Some(Ok(root)) = granted_when.as_str().map(parse_expression) else { return false };
+    let (mut pending, mut read, mut asked) = (vec![&root], Vec::new(), Vec::new());
+    while let Some(node) = pending.pop() {
+        pending.extend(expression_nodes(node));
+        match node {
+            Node::Field(segments) => read.push(field_path(segments)),
+            Node::Binary(BinaryOp::Eq | BinaryOp::Ne, left, right) => {
+                if let (Node::Field(segments), Node::Literal(Literal::None))
+                | (Node::Literal(Literal::None), Node::Field(segments)) = (&**left, &**right)
+                {
+                    asked.push(field_path(segments));
+                }
+            }
+            _ => {}
+        }
+    }
+    read.iter()
+        .filter(|path| !asked.iter().any(|asked| path.starts_with(asked)))
+        .any(|path| !recorded(path, names))
+}
+
+/// The names a field path reads, up to its first index.
+fn field_path(segments: &[Segment]) -> Vec<&str> {
+    let named = segments.iter().take_while(|(_, index)| index.is_none()).count();
+    segments.iter().take(named + 1).map(|(name, _)| name.as_str()).collect()
+}
+
+/// Whether a path under one of `names` is there; any other root isn't the character's.
+fn recorded(path: &[&str], names: &ControlNames) -> bool {
+    let Some(root) = path.first().and_then(|root| names.get(root)) else { return true };
+    path[1..].iter().try_fold(root, |at, name| at.get(name)).is_some()
 }

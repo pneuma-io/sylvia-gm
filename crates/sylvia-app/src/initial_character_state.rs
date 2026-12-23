@@ -114,7 +114,7 @@ fn schema_declares_path(schema: &JsonMap, path: &str) -> bool {
 }
 
 /// The nodes directly inside one node.
-fn expression_nodes(node: &Node) -> Vec<&Node> {
+pub(crate) fn expression_nodes(node: &Node) -> Vec<&Node> {
     match node {
         Node::Unary(_, operand) => vec![operand],
         Node::Binary(_, left, right) => vec![left, right],

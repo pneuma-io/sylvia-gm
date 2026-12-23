@@ -380,7 +380,8 @@ fn granted(reads: &mut Reads<'_>, control: &Control<'_>, character: &str) -> Res
     };
     let campaign = reads.moment.campaign;
     if let Some(granted_when) = control.action.get("granted_when") {
-        return Ok(control_grants::evaluated(&tool, granted_when, campaign, character).unwrap_or(Grant::No));
+        let names = character_names(campaign, &tool.package_id, Some(character));
+        return Ok(control_grants::evaluated(&tool, granted_when, &names).unwrap_or(Grant::No));
     }
     let id = control.action.get("id").unwrap_or(&Json::Null);
     reads.newer.grant(reads.store, campaign, &tool, (control.surface, id), character)

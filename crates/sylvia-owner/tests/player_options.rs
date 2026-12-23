@@ -492,7 +492,9 @@ fn an_option_and_the_availability_check_give_one_answer() {
         let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         let revision = options["revision"].as_i64().unwrap();
         for who in ["ann", "bo"] {
-            for listed in character(&options, who).iter().filter(|option| option["open"] == json!([])) {
+            // One that only gives the player words runs nothing, so there is nothing to check.
+            let whole = |option: &&J| option["open"] == json!([]) && option["asks_gm"] == false;
+            for listed in character(&options, who).iter().filter(whole) {
                 let request = json!([{"source": {"kind": "panel", "surface_id": listed["surface"], "action_id": listed["action"]},
                                       "selection": {"actor": who}}]);
                 let checked = player_action_availability(&store, CAMPAIGN, revision, &request, &json!([])).await.unwrap();
@@ -558,8 +560,8 @@ fn an_option_counts_what_the_steps_already_queued_will_spend() {
         assert_eq!(answers(json!([pull(), pull()]), "ann", "pull-oar").await, (json!(false), spent));
         // Something else she can do costs no stroke; what Bo can do isn't hers to spend.
         assert_eq!(answers(json!([pull(), pull()]), "ann", "hail-the-shore").await, (json!(true), J::Null));
-        let bo = answers(json!([]), "bo", "raise-signal").await;
-        assert_eq!(answers(json!([pull(), pull()]), "bo", "raise-signal").await, bo);
+        let bo = answers(json!([]), "bo", "pull-oar").await;
+        assert_eq!(answers(json!([pull(), pull()]), "bo", "pull-oar").await, bo);
         // A step that no longer resolves takes nothing.
         assert_eq!(answers(json!([step("gone", "ann"), pull()]), "ann", "pull-oar").await.0, true);
         // Nothing follows the turn's queued end.
@@ -613,8 +615,9 @@ async fn install_source(store: &StoreHandle, version: &str, source: &str) {
 fn older_rules_learn_who_has_a_control_from_a_newer_version_and_never_guess() {
     runtime().block_on(async {
         let directory = scratch("options-newer");
-        let silent = [("call-the-stroke", None), ("ask-for-rest", None), ("raise-signal", None)];
-        let (store, thread) = crew_on(directory.path(), &rules("1.2.0", &silent)).await;
+        let silent = ["call-the-stroke", "ask-for-rest", "raise-signal", "pass-the-word"];
+        let (store, thread) =
+            crew_on(directory.path(), &rules("1.2.0", &silent.map(|control| (control, None)))).await;
         let granted = async |rower: &str, action: &str| {
             let options =
                 json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
@@ -629,16 +632,21 @@ fn older_rules_learn_who_has_a_control_from_a_newer_version_and_never_guess() {
         }
         // Of two newer versions the newest answers: 1.10 comes after 1.9.
         let nobody = [("call-the-stroke", Some("'false'")), ("ask-for-rest", Some("'false'"))];
-        let broken =
-            [("raise-signal", Some("actor_state.no_such_field >= 1")), ("pull-oar", Some("'false'"))];
-        install(&store, "1.10.0", &broken).await;
+        let unrecorded = [
+            ("raise-signal", Some("actor_state.no_such_field >= 1")),
+            ("pass-the-word", Some("actor_state.no_such_field != null and actor_state.no_such_field >= 1")),
+            ("pull-oar", Some("'false'")),
+        ];
+        install(&store, "1.10.0", &unrecorded).await;
         install(&store, "1.9.0", &nobody).await;
         assert_eq!(granted("ann", "call-the-stroke").await, yes);
         assert_eq!(granted("bo", "call-the-stroke").await, None);
         assert_eq!(granted("ann", "ask-for-rest").await, None);
         assert_eq!(granted("bo", "ask-for-rest").await, yes);
-        // A declaration that doesn't evaluate here hides nothing.
+        // A field this campaign's character doesn't record hides nothing, unless the rules ask
+        // whether it is there.
         assert_eq!(granted("ann", "raise-signal").await, not_known);
+        assert_eq!(granted("ann", "pass-the-word").await, None);
         // The campaign's own word wins.
         assert_eq!(granted("ann", "pull-oar").await, yes);
         close(store, thread).await;
