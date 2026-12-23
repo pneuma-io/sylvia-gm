@@ -651,10 +651,10 @@ fn older_rules_learn_who_has_a_control_from_a_newer_version_and_never_guess() {
         assert_eq!(granted("bo", "call-the-stroke").await, None);
         assert_eq!(granted("ann", "ask-for-rest").await, None);
         assert_eq!(granted("bo", "ask-for-rest").await, yes);
-        // A field this campaign's character doesn't record hides nothing, unless the rules ask
-        // whether it is there.
+        // A field the campaign's rules don't declare and its character doesn't record hides nothing,
+        // however the newer rules ask for it.
         assert_eq!(granted("ann", "raise-signal").await, not_known);
-        assert_eq!(granted("ann", "pass-the-word").await, None);
+        assert_eq!(granted("ann", "pass-the-word").await, not_known);
         // The campaign's own word wins.
         assert_eq!(granted("ann", "pull-oar").await, yes);
         close(store, thread).await;
