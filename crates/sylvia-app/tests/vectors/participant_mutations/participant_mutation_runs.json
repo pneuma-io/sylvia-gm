@@ -3960,7 +3960,7 @@
    "outcome": {
     "error": "CommandRejected",
     "code": "mechanics_choice_resolution_failed",
-    "message": "Mechanics choice resolution failed without consuming its reservation"
+    "message": "Sylvia could not carry it out, so nothing changed and the choice is still open"
    }
   },
   {

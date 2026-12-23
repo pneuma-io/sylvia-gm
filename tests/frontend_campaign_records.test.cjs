@@ -33,6 +33,9 @@ const world = { data: { view: 'world', empty: 'Nothing yet.', sections: [
 
 test('the Party lists the Player Character first, marked, with attributes and escaped names', () => {
   const html = renderCampaignRecordsPanel({ data: { view: 'party', records: [mara, steve] } });
+  // Each party member has a slot for a picture; people in the World have none.
+  assert.equal(html.match(/class="character-face" data-portrait-actor=/g).length, 2);
+  assert.doesNotMatch(renderCampaignRecordsPanel(world), /character-face/);
   assert.ok(html.indexOf('pc-mara') < html.indexOf('companion-steve'));
   assert.match(html, /<strong>Mara<\/strong><span>You<\/span>/);
   assert.match(html, /Carrying<\/span><span>lantern, letters/);
