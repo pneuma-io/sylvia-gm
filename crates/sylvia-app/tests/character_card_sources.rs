@@ -252,7 +252,7 @@ fn a_card_with_only_a_name_is_previewed_and_saved() {
     let staged = stage_card_preview(&folders.storage(), &path).unwrap();
     assert_eq!((&staged["name"], &staged["summary"]), (&json!("Bram"), &json!("")));
     let digest = staged["source_sha256"].as_str().unwrap();
-    let saved = confirm_card_preview(&folders.storage(), digest).unwrap();
+    let saved = confirm_card_preview(&folders.storage(), digest, None).unwrap();
     assert_eq!(saved["profile"]["name"], "Bram");
 }
 
@@ -388,14 +388,14 @@ fn a_file_that_cannot_be_used_says_what_to_do() {
         (
             "a persona backup",
             br#"{"personas": {}, "persona_descriptions": {}}"#.to_vec(),
-            "a persona, not a character",
-            "yet",
+            "no persona with a name",
+            "Name one",
         ),
         (
             "a Marinara persona",
-            br#"{"type": "marinara_persona", "data": {}}"#.to_vec(),
-            "a persona, not a character",
-            "yet",
+            br#"{"type": "marinara_persona"}"#.to_vec(),
+            "no persona with a name",
+            "Name one",
         ),
         ("too large", vec![b' '; MAX_CARD_BYTES + 1], "larger than 48 MB", "Remove pictures"),
     ];
@@ -427,7 +427,8 @@ fn a_source_file_is_never_changed() {
         std::fs::File::options().write(true).open(&path).unwrap().set_modified(past).unwrap();
         let before = std::fs::metadata(&path).unwrap().modified().unwrap();
         if let Ok(staged) = stage_card_preview(&folders.storage(), &path) {
-            confirm_card_preview(&folders.storage(), staged["source_sha256"].as_str().unwrap()).unwrap();
+            confirm_card_preview(&folders.storage(), staged["source_sha256"].as_str().unwrap(), None)
+                .unwrap();
         }
         assert_eq!(&std::fs::read(&path).unwrap(), bytes, "{name}");
         assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), before, "{name}");
@@ -486,7 +487,8 @@ fn a_key_in_a_file_is_never_kept() {
         let mut kept = everything(&folders.storage());
         kept.extend(Json::Object(staged.clone()).to_string().bytes());
         let saved: JsonMap =
-            confirm_card_preview(&folders.storage(), staged["source_sha256"].as_str().unwrap()).unwrap();
+            confirm_card_preview(&folders.storage(), staged["source_sha256"].as_str().unwrap(), None)
+                .unwrap();
         kept.extend(everything(&folders.storage()));
         kept.extend(Json::Object(saved).to_string().bytes());
         for secret in secrets {

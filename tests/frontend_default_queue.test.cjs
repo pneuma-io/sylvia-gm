@@ -215,6 +215,22 @@ test('explicit execute describes only a confirmed failed prefix and drops the re
   assert.deepEqual(h.saved().steps.map(step=>step.source.action_id),['first']);
   assert.match(h.api.state.queueDropNote.text,/^Not done: unaffordable\./);
 });
+test('a move already told is not told again when the next queued action is refused',async()=>{
+  const h=harness();
+  h.api.state.bridge.execute_action_sequence=async command=>{
+    h.executions.push(plain(command));const q=h.saved(),first=h.executions.length===1;
+    const result={...q,version:q.version+1,status:first?'paused':'failed',
+      pause_reason:first?'Native action reached a control or turn boundary':null,
+      steps:q.steps.map((step,index)=>({...step,status:index===0?'committed':'pending'})),committed_action_ids:['the-move']};
+    h.setSaved(result);return plain(result);
+  };
+  await h.api.appendQueuedAction(h.action('move'));await h.api.flushQueuedActions();
+  assert.deepEqual(h.responses.map(({options})=>options.playerAction.actionId),['the-move']);
+  await h.api.appendQueuedAction(h.action('out-of-reach'));await h.api.flushQueuedActions();
+  assert.equal(h.executions.length,2);
+  assert.equal(h.responses.length,1);
+  assert.match(h.api.state.queueDropNote.text,/^Not done: out-of-reach\./);
+});
 test('explicit execute narrates an entirely committed native boundary with on-request policy',async()=>{
   const h=harness(),execute=h.api.state.bridge.execute_action_sequence;
   h.api.state.bridge.execute_action_sequence=async command=>({...await execute(command),status:'paused',pause_reason:'Native action reached a control or turn boundary'});
