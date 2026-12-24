@@ -518,6 +518,11 @@ fn a_finding_admission_names_no_package_for_is_listed_once_under_its_package() {
 /// The coin ruleset with `file` as its lines for the player.
 fn with_player_changes(file: &[u8]) -> Vec<RulesetDiagnostic> {
     let mut draft = compile_ruleset_source(SOURCE.as_bytes()).expect("the coin ruleset compiles").draft;
+    let declarations = "content/content-declarations.json";
+    let (_, declared) = draft.payloads.iter_mut().find(|(path, _)| path == declarations).unwrap();
+    let mut value: Json = serde_json::from_slice(declared).unwrap();
+    value["inclusions"][0]["links"]["artifacts"].as_array_mut().unwrap().push(PLAYER_CHANGES_PATH.into());
+    *declared = sylvia_domain::package_library::canonical_json_bytes(&value);
     draft.payloads.push((PLAYER_CHANGES_PATH.into(), file.to_vec()));
     let archive = materialize_package_archive(&[draft]).expect("the edited ruleset archives");
     check_package(&admit_package_archive(&archive.archive).expect("the archive admits"))

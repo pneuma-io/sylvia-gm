@@ -448,6 +448,9 @@ fn removed_keys(
         if path.ends_with(".links.tools") {
             references.retain(|reference| !options.retired_tools.contains(*reference));
         }
+        if path.ends_with(".links.artifacts") {
+            references.retain(|reference| *reference != PLAYER_CHANGES_PATH);
+        }
         if options.retain_references && all_strings && !references.is_empty() {
             // A string is a sequence too, of its characters.
             let characters: Vec<Data>;
@@ -1337,7 +1340,8 @@ fn compare(
     ) {
         report.report(&format!("{path}.prompt_fragments"), "Existing content is removed.");
     }
-    // The lines about what changed are for reading before an update; no campaign holds or names them.
+    // The lines about what a version changes are read before an update. No campaign holds or names
+    // them, so a version may drop the file, and its link in the content declarations.
     let kept = old.files.iter().map(|x| x.path()).filter(|path| *path != PLAYER_CHANGES_PATH).collect();
     if !subset(kept, new.files.iter().map(|x| x.path()).collect()) {
         report.report(&format!("{path}.files"), "Existing content is removed.");

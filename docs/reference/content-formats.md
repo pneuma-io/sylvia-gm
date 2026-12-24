@@ -249,7 +249,7 @@ player_changes:
 ```
 
 It compiles to `ui/player-changes.json`, the same list as JSON. A package made without a Ruleset source
-carries that file directly.
+carries that file directly, linked in its content declarations like its other files.
 
 - **Limits:** at most 20 versions, each once, with one to five lines of at most 200 characters. A line
   has no line break. This version's own entry, when there is one, comes first.
@@ -258,9 +258,10 @@ carries that file directly.
   has: the one it's on, or one that version's own file names.
 - **It's optional.** A version without lines previews as it always did, and a file that breaks a limit
   shows nothing. Neither stops an update.
-- **Only the player reads it.** The lines are in no prompt and no tool's description.
-- **They're the author's own claim.** Nothing checks them against what the version changes. Sylvia
-  shows them as plain text beside its own list of the changes.
+- **They're the author's own words.** Nothing checks them against what the version changes. Sylvia
+  shows them as plain text, beside its own list of the changes.
+- **They're in no standing prompt and no tool's description.** The Game Master and the Builder can open
+  the file as they can any other file of the Ruleset.
 
 The Ruleset check reports a finished package's file that breaks a limit as `player_changes_invalid`.
 

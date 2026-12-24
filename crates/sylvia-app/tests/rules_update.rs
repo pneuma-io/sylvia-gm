@@ -17,6 +17,7 @@ use sylvia_app::authority::campaign_rules_update::{
     RulesUpdateAdoption,
 };
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::library_sources::LibrarySourceReader;
 use sylvia_app::package_library::install_package_archive;
 use sylvia_app::package_materialization::{materialize_package_archive, NormalizedPackageDraft};
 use sylvia_app::ruleset_source::compile_ruleset_source;
@@ -520,9 +521,34 @@ fn bell_with_lines(version: &str, changes: Json) -> NormalizedPackageDraft {
     compile_ruleset_source(source.as_bytes()).expect("the bell ruleset compiles").draft
 }
 
+/// `draft` with one more file, linked in its content declarations as every file is.
+fn with_file(mut draft: NormalizedPackageDraft, path: &str, bytes: &[u8]) -> NormalizedPackageDraft {
+    let declarations = "content/content-declarations.json";
+    let (_, declared) = draft.payloads.iter_mut().find(|(name, _)| name == declarations).unwrap();
+    let mut value: Json = serde_json::from_slice(declared).unwrap();
+    let linked = value["inclusions"][0]["links"]["artifacts"].as_array_mut().unwrap();
+    linked.push(path.into());
+    linked.sort_by_key(|item| item.as_str().unwrap().to_owned());
+    *declared = sylvia_domain::package_library::canonical_json_bytes(&value);
+    draft.payloads.push((path.into(), bytes.to_vec()));
+    draft
+}
+
+/// The lines an installed bell ruleset already has, read as the Builder reads a file of one.
+fn installed_lines(store: &AuthorityStore, candidate_id: &str) -> StoreResult<Json> {
+    let reader =
+        LibrarySourceReader { owner: store, ruleset_id: "example.bell-rules".into(), setting_id: None };
+    let paths = reader.files(candidate_id)?["paths"].clone();
+    let path = paths.as_array().unwrap().iter().filter_map(Json::as_str);
+    let path = path.into_iter().find(|path| path.ends_with("ui/player-changes.json")).expect("it is listed");
+    let file = reader.read(candidate_id, path)?;
+    Ok(serde_json::from_str(file["content"].as_str().unwrap()).unwrap())
+}
+
 /// The preview tells a player what the versions their campaign hasn't had change, newest first, in the
 /// author's words. A version without lines previews as it did before there were any, whether it never
-/// had the file, drops it or damages it, and any other dropped file still stops the update.
+/// had the file, drops it or damages it, and any other dropped file still stops the update. The third
+/// version is revised from the installed second one, and carries its lines forward.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_version_says_what_it_changes_for_the_player() {
     use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
@@ -534,21 +560,24 @@ async fn a_version_says_what_it_changes_for_the_player() {
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
     let louder = json!({"version": "1.1.0", "lines": ["The bell rings louder.", "<b>Bold</b> rings too."]});
     let twice = json!({"version": "1.2.0", "lines": ["You can ring the bell twice."]});
-    let mut damaged = bell_with_lines("1.4.0", Json::Null);
-    damaged.payloads.push(("ui/player-changes.json".into(), b"The bell rings.".to_vec()));
-    let mut noted = bell_with_lines("1.5.0", Json::Null);
-    noted.payloads.push(("ui/notes.json".into(), b"[]".to_vec()));
+    let lines = "ui/player-changes.json";
     let drafts = [
         bell_with_lines("1.0.0", Json::Null),
         bell_with_lines("1.1.0", json!([louder])),
-        bell_with_lines("1.2.0", json!([twice, louder])),
+        bell_with_lines("1.2.0", json!([twice])),
         bell_with_lines("1.3.0", Json::Null),
-        damaged,
-        noted,
+        with_file(bell_with_lines("1.4.0", Json::Null), lines, b"The bell rings."),
+        with_file(bell_with_lines("1.5.0", Json::Null), "ui/notes.json", b"[]"),
         bell_with_lines("1.6.0", json!([])),
     ];
     let mut candidates = Vec::new();
-    for (index, draft) in drafts.into_iter().enumerate() {
+    for (index, mut draft) in drafts.into_iter().enumerate() {
+        if index == 2 {
+            let installed = candidates.last().map(|last: &PackageCandidate| last.candidate_id().to_owned());
+            let had = store.call(move |store| installed_lines(store, &installed.unwrap())).await.unwrap();
+            assert_eq!(had, json!([louder]));
+            draft = bell_with_lines("1.2.0", json!([twice, had[0]]));
+        }
         let archive = materialize_package_archive(&[draft]).expect("it archives").archive;
         let install = format!("bell-{index}");
         let candidate =

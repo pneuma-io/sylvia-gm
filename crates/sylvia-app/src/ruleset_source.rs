@@ -1221,6 +1221,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     if let Some(effects) = effects {
         payloads.push((EFFECTS_PATH.into(), effects));
     }
+    if let Some(changes) = compiled_player_changes(&source_json, package)? {
+        payloads.push((PLAYER_CHANGES_PATH.into(), changes));
+    }
     let mut prompt_fragments = Vec::new();
     let guide = source.item("operating_guide");
     if !matches!(guide, Py::None) {
@@ -1303,11 +1306,6 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         "exclusions": [],
     }));
     payloads.push(("content/content-declarations.json".into(), canonical_json_bytes(&declarations)));
-    // Beside the content declarations, not in them: an update may drop this file, and never a
-    // declared artifact.
-    if let Some(changes) = compiled_player_changes(&source_json, package)? {
-        payloads.push((PLAYER_CHANGES_PATH.into(), changes));
-    }
     let mut manifest_tools = state.manifest_tools.clone();
     manifest_tools.sort_by_key(|tool| tool.item("name").as_str().unwrap_or_default().to_owned());
     let record = dict(vec![
