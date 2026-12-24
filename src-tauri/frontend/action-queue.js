@@ -810,9 +810,11 @@
     const complete =
       result.status === 'completed' ||
       (result.status === 'paused' && result.steps.at(-1)?.response_policy === 'automatic');
+    // An earlier run has already asked for the story of the steps it saved.
     const confirmedPrefix =
       describeCommittedPrefix &&
       result.status === 'failed' &&
+      committedNow > committedBefore &&
       !result.steps.some((step) => ['executing', 'awaiting_choice'].includes(step.status));
     const confirmedBoundary =
       describeCommittedPrefix &&

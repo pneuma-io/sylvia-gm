@@ -384,14 +384,34 @@ pub fn campaign_creation_catalog(
     bundled: &BundledPackages,
     include_participants: bool,
 ) -> StoreResult<Vec<JsonMap>> {
-    catalog(storage_root, store_owner, bundled, include_participants).map_err(StoreError::from)
+    catalog(storage_root, store_owner, bundled, include_participants, false).map_err(StoreError::from)
+}
+
+/// [`campaign_creation_catalog`] for the player's own page: each saved character also says whether it
+/// has a picture and whether it is the player's persona, and each Ruleset names the items it
+/// declares, so the page can name what a character carries.
+pub(crate) fn player_creation_catalog(
+    storage_root: &Path,
+    store_owner: &AuthorityStore,
+    bundled: &BundledPackages,
+    include_participants: bool,
+) -> StoreResult<Json> {
+    let mut rows = Vec::new();
+    for mut row in catalog(storage_root, store_owner, bundled, include_participants, true)? {
+        let names = declared_item_names(&row, store_owner, bundled)?;
+        if !names.is_empty() {
+            row.insert("item_names".into(), serde_json::json!(names));
+        }
+        rows.push(Json::Object(row));
+    }
+    Ok(Json::Array(rows))
 }
 
 /// The names a Ruleset row's package declares for carried items, so New Campaign can name a
 /// character's pack before any campaign exists. A Ruleset that declares none, or whose package
 /// can't be read, has none; the page then shows the ids tidied.
 pub fn declared_item_names(
-    row: &Json,
+    row: &JsonMap,
     store_owner: &AuthorityStore,
     bundled: &BundledPackages,
 ) -> StoreResult<BTreeMap<String, String>> {
@@ -432,6 +452,7 @@ fn catalog(
     store_owner: &AuthorityStore,
     bundled: &BundledPackages,
     include_participants: bool,
+    with_looks: bool,
 ) -> DomainResult<Vec<JsonMap>> {
     let mut items: Vec<JsonMap> = bundled.bundled_campaign_content_catalog()?;
     let candidates: Vec<PackageCandidate> = store_owner
@@ -452,7 +473,11 @@ fn catalog(
     match character_profile_catalog(storage_root, &mut on_profile) {
         Ok(profiles) => {
             for profile in profiles {
-                items.push(object(&profile.catalog_payload())?);
+                let mut item = profile.catalog_payload();
+                if with_looks {
+                    profile.looks().add_to(&mut item);
+                }
+                items.push(object(&item)?);
             }
         }
         Err(error) if caught(&error) => {

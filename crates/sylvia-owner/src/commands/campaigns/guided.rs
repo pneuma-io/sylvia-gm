@@ -1536,27 +1536,17 @@ pub(crate) async fn handle_campaign_creation_catalog(
 ) -> CodedResult<Json> {
     let include_participants = p.include_participants.0;
     let (storage_root, bundled) = (ctx.storage_root.clone(), std::sync::Arc::clone(&ctx.bundled));
-    let catalog = ctx
-        .store
+    ctx.store
         .call(move |store| {
-            let catalog = crate::creation_catalog::campaign_creation_catalog(
+            crate::creation_catalog::player_creation_catalog(
                 &storage_root,
                 store,
                 &bundled,
                 include_participants,
-            )?;
-            let mut rows: Vec<Json> = catalog.into_iter().map(Json::Object).collect();
-            for row in &mut rows {
-                let names = crate::creation_catalog::declared_item_names(row, store, &bundled)?;
-                if !names.is_empty() {
-                    row["item_names"] = serde_json::json!(names);
-                }
-            }
-            Ok(rows)
+            )
         })
         .await
-        .map_err(store_error)?;
-    Ok(Json::Array(catalog))
+        .map_err(store_error)
 }
 
 #[cfg(test)]

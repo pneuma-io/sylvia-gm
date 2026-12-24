@@ -322,12 +322,6 @@ impl ParticipantArtifactDeclaration {
     pub fn with_entity_kind(self, entity_kind: Option<String>) -> Self {
         Self { entity_kind, ..self }
     }
-
-    /// Whether `other` declares the same character contract: everything but the entity kind,
-    /// which says where the full shape is declared and changes no saved character.
-    pub fn same_contract(&self, other: &Self) -> bool {
-        self.clone().with_entity_kind(None) == other.clone().with_entity_kind(None)
-    }
 }
 
 /// Whether `name` can name a state kind: lowercase letters, digits and underscores, starting with
@@ -1336,7 +1330,7 @@ mod tests {
         let (old, new) = (&before.participant_artifacts[0], &after.participant_artifacts[0]);
         assert_eq!(new.entity_kind.as_deref(), Some("hero_2"));
         assert_eq!(new.schema_sha256, old.schema_sha256);
-        assert!(new.same_contract(old), "naming the kind changes no character contract");
+        assert_eq!(old.fields_added_by(new), Some(vec![]), "naming the kind changes no saved character");
         for bad in [json!("Hero"), json!(""), json!(3), json!("2nd")] {
             named(&mut record, bad.clone());
             assert!(manifest_from_record(&record, None).is_err(), "{bad}");

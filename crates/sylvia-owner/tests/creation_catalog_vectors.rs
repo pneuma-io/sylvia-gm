@@ -271,7 +271,7 @@ fn a_ruleset_row_names_what_the_starters_carry() {
         &std::fs::read_to_string(repository().join("app-data/campaign/srd-starters.json")).unwrap(),
     )
     .unwrap();
-    let named = |row| declared_item_names(&Json::Object(row), &store, &bundled).unwrap();
+    let named = |row: JsonMap| declared_item_names(&row, &store, &bundled).unwrap();
     let names = catalog.into_iter().map(named).find(|names| !names.is_empty()).unwrap();
     for starter in starters.as_array().unwrap() {
         for item in starter["entity_state"]["inventory"].as_array().unwrap() {

@@ -1,8 +1,8 @@
 // @ts-check
 /* ============================================================
-   Sylvia GM — ready-made character portraits
+   Sylvia GM — character portraits, ready-made and imported
    ============================================================
-   Where a character has one of the bundled portraits, its token shows it instead of the initials:
+   Where a character has a bundled portrait or came with a picture, its token shows it instead of the initials:
    the Party panel's tokens and medals, the inspected character's plate, and the map's tokens.
    Markup that can show one carries data-portrait-actor="<actor id>"; the initials stay in it as
    the fallback and come back whenever there is no image. Speech boxes carry an empty
@@ -12,6 +12,10 @@
    The owner's campaign_portraits answers who in the campaign has art (art ids and frames, never
    images) and is asked again only when the cast changes. Each image is asked for once by its art id
    (portrait_image) and kept for the page's life. Nothing here reaches the model.
+
+   Outside a campaign, a saved character's own answer names its art: markup with
+   data-portrait-art="<art id>" (characterFace in game-panels.js) shows it in the character lists, the import
+   preview and Character chat.
    ============================================================ */
 
 (() => {
@@ -21,7 +25,9 @@
   /** @typedef {{ key: string | null, campaignId: string | null, actors: Record<string, string>,
    *   speakers: Record<string, string>, art: Record<string, { frame?: Frame }> }} Known */
 
-  const DATA_URL_PREFIX = 'data:image/webp;base64,';
+  const IMAGE_URL = /^data:image\/(?:webp|png|jpeg);base64,/;
+  /** An imported picture is usually a tall one with the face near the top. @type {Frame} */
+  const IMPORTED_FRAME = { x: 0.5, y: 0.15, zoom: 1 };
   /** @type {Known} */
   let known = { key: null, campaignId: null, actors: {}, speakers: {}, art: {} };
   let requestNumber = 0;
@@ -132,6 +138,7 @@
 
   /** The art a slot should show: an actor token's, or a speech box's speaker's. */
   function slotArt(/** @type {HTMLElement} */ slot) {
+    if (slot.dataset.portraitArt !== undefined) return slot.dataset.portraitArt || null;
     if (slot.dataset.portraitActor !== undefined) return artFor(slot.dataset.portraitActor);
     return artForSpeaker(slot.dataset.speakerId || '', slot.dataset.speakerName || '');
   }
@@ -146,7 +153,7 @@
     let image = null;
     try {
       const answer = await bridge.portrait_image(art);
-      if (answer?.art_id === art && typeof answer.image === 'string' && answer.image.startsWith(DATA_URL_PREFIX)) {
+      if (answer?.art_id === art && typeof answer.image === 'string' && IMAGE_URL.test(answer.image)) {
         image = answer.image;
       }
     } catch {
@@ -201,7 +208,7 @@
     img.alt = '';
     img.decoding = 'async';
     img.draggable = false;
-    applyFrame(img, known.art[art]?.frame);
+    applyFrame(img, known.art[art]?.frame || IMPORTED_FRAME);
     // An image the browser can't draw shows the initials, and isn't asked for again.
     img.addEventListener('error', () => {
       images.set(art, null);
@@ -221,7 +228,7 @@
     }
   }
 
-  const SLOTS = '[data-portrait-actor], .npc-dialogue > .speaker-portrait';
+  const SLOTS = '[data-portrait-actor], [data-portrait-art], .npc-dialogue > .speaker-portrait';
 
   /** Fill every portrait slot in `root`. */
   function fill(/** @type {ParentNode} */ root) {

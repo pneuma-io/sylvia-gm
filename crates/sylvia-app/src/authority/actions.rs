@@ -878,6 +878,10 @@ pub async fn resolve_mechanics_choice(
     }
 }
 
+/// What the player reads after "Your choice was not applied: " when no rule gave a reason.
+const CHOICE_NOT_CARRIED_OUT: &str =
+    "Sylvia could not carry it out, so nothing changed and the choice is still open";
+
 /// The resumed mechanic on the store thread: any failure leaves the reservation in place.
 fn resolve_on(
     store: &AuthorityStore,
@@ -914,15 +918,18 @@ fn resolve_on(
             .collect(),
         choice_resolution: Some(resolution.clone()),
     };
-    let failed = || {
-        ExecuteFailure::Domain(rejected_with(
-            "Mechanics choice resolution failed without consuming its reservation",
-            "mechanics_choice_resolution_failed",
-        ))
-    };
+    use crate::package_mechanic::MechanicFailure;
+    let refused_as =
+        |reason: &str| ExecuteFailure::Domain(rejected_with(reason, "mechanics_choice_resolution_failed"));
+    let failed = || refused_as(CHOICE_NOT_CARRIED_OUT);
     let outcome = match tool.execute.execute(&context) {
         Ok(outcome) => outcome,
-        Err(_) => return Err(failed()),
+        // The Ruleset's own reason, where it gave one; the page ends the sentence.
+        Err(MechanicFailure::Rejected(error)) => {
+            let reason = error.mechanics().and_then(|details| details.refusal_reasons.first());
+            return Err(reason.map_or_else(failed, |reason| refused_as(reason.trim_end_matches('.'))));
+        }
+        Err(MechanicFailure::Failed { .. }) => return Err(failed()),
     };
     if owned_outcome(&outcome).is_err() || !mechanic_outcome_is_safe(&outcome) {
         return Err(failed());
