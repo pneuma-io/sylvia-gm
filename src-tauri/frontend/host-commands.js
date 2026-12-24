@@ -232,7 +232,7 @@
     install_package_file: ['installId'],
     open_import_review: ['folder'],
     read_import_review: ['reviewId'],
-    save_import_review_item: ['reviewId', 'sourceSha256', 'item?', 'name?', 'characterNote?', 'lorebook?'],
+    save_import_review_item: ['reviewId', 'sourceSha256', 'item?', 'name?', 'characterNote?', 'lorebook'],
     close_import_review: ['reviewId'],
     start_import_repair: ['repairId', 'operationId', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
     ingest_builder_sources: ['sessionId', 'ingestionId'],

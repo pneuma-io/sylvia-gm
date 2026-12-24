@@ -303,7 +303,7 @@
         plan_id: hasRuleset ? selectedCampaignPlan()?.id || null : null,
         player_character_id: playerCharacterId,
         companion_ids: companionIds,
-        ...(lorebooks.length ? { lorebooks } : {}),
+        ...(lorebooks ? { lorebooks } : {}),
         construction_intent: constructionIntent,
       });
       // A saved Interview is already open. Reloading it here would put the review

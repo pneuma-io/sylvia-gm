@@ -9,7 +9,9 @@ use sylvia_app::authority::guided::{
     campaign_construction_basis, create_guided_campaign_draft, finalize_campaign_construction,
     FinalizeConstruction,
 };
+use sylvia_app::authority::knowledge::{read_campaign_reference, search_campaign_knowledge, KnowledgeSearch};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::character_profiles::load_character_profile;
 use sylvia_app::lorebook::is_imported_lore;
 use sylvia_app::lorebook_library::started_with_lore;
 use sylvia_base::{CodedResult, Json, JsonMap};
@@ -124,6 +126,20 @@ async fn lore_of(context: &DispatchContext, campaign_id: &str) -> CodedResult<Ve
     Ok(lore)
 }
 
+/// Whatever the Game Master finds when it looks up her saved card, and when it searches for her lore.
+async fn looked_up(context: &DispatchContext, campaign_id: &str) -> (String, String) {
+    let (source, path) = (json!("campaign_state"), json!("pc-wren/card"));
+    let card = read_campaign_reference(&context.store, campaign_id, &source, &path, None).await.unwrap();
+    let search = KnowledgeSearch {
+        query: json!("licence"),
+        sources: Some(json!(["campaign_state"])),
+        limit: json!(8),
+        offset: json!(0),
+    };
+    let found = search_campaign_knowledge(&context.store, campaign_id, &search).await.unwrap();
+    (card["content"].as_str().unwrap().to_owned(), found["matches"].to_string())
+}
+
 /// Nothing the player's screens read holds the lore.
 async fn the_player_is_not_told(context: &DispatchContext, campaign_id: &str) {
     let campaign = json!({"campaign_id": campaign_id});
@@ -172,6 +188,18 @@ async fn chosen_lorebooks_start_either_kind_of_campaign_as_the_game_masters_own(
         "character_book": {"entries": [{"keys": ["licence"], "name": "D licence", "enabled": true,
             "content": "{{char}}'s Quillmere licence ran out.", "insertion_order": 1}]}}});
     let wren = import(&context, "wren.json", wren, None).await;
+
+    // A character's note the player emptied before saving is left out, and the character still saved.
+    let tamsin = json!({"spec": "chara_card_v2", "data": {"name": "Tamsin", "description": "Keeps the ferry.",
+        "extensions": {"depth_prompt": {"prompt": "Tamsin never sings.", "depth": 4}}}});
+    let path = folder.join("tamsin.json");
+    std::fs::write(&path, tamsin.to_string()).unwrap();
+    let preview = call(&context, "preview_character_card_file", json!({"source_path": path})).await;
+    assert_eq!(preview["character_note"], "Tamsin never sings.");
+    let emptied = json!({"source_sha256": preview["source_sha256"], "character_note": ""});
+    let saved = call(&context, "confirm_character_card_import", emptied).await;
+    let saved = load_character_profile(&folder, saved["profile"]["id"].as_str().unwrap(), None).unwrap();
+    assert_eq!(saved.profile["description"], "Keeps the ferry.");
 
     // The library lists the lorebook, and the character with what the page needs to offer hers.
     let listed = call(&context, "campaign_creation_catalog", json!({"include_participants": false})).await;
@@ -230,6 +258,10 @@ async fn chosen_lorebooks_start_either_kind_of_campaign_as_the_game_masters_own(
         ]
     );
     the_player_is_not_told(&context, &quay).await;
+    // Her own is there once, as a record, and not in her saved card too.
+    let (card, found) = looked_up(&context, &quay).await;
+    assert!(card.contains("A courier.") && !card.contains(LORE), "{card}");
+    assert_eq!(found.matches("Quillmere licence").count(), 1, "{found}");
 
     let rift = start(&context, ruleset).await.unwrap();
     let lore = lore_of(&context, &rift).await.unwrap();
@@ -241,8 +273,18 @@ async fn chosen_lorebooks_start_either_kind_of_campaign_as_the_game_masters_own(
     }
     the_player_is_not_told(&context, &rift).await;
 
-    let plain = start(&context, no_ruleset("Plain", json!([]))).await.unwrap();
-    assert!(lore_of(&context, &plain).await.unwrap().is_empty());
+    // Offered and left unticked: the Game Master has it nowhere.
+    let unticked = start(&context, no_ruleset("Unticked", json!([]))).await.unwrap();
+    assert!(lore_of(&context, &unticked).await.unwrap().is_empty());
+    let (card, found) = looked_up(&context, &unticked).await;
+    assert!(card.contains("A courier.") && !card.contains(LORE), "{card}");
+    assert!(!found.contains(LORE), "{found}");
+
+    // A campaign started before there was a choice: it has no lore records, and keeps the look-up.
+    let older = start(&context, no_ruleset("Older", Json::Null)).await.unwrap();
+    assert!(lore_of(&context, &older).await.unwrap().is_empty());
+    let (card, _) = looked_up(&context, &older).await;
+    assert!(card.contains("Quillmere licence ran out."), "{card}");
 
     // Deleting it from the library leaves the campaigns that already use it as they are.
     let id = ferry["id"].as_str().unwrap();

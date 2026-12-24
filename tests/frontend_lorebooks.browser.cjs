@@ -137,6 +137,12 @@ test('a No Ruleset party brings its own lorebook, and the choice is kept with th
     await page.locator('#campaign-lorebook-choices label').nth(1).click();
     assert.match(await page.evaluate(() => window.loreTest.constructionReviewText()),
       /Lorebooks: Mira’s lorebook, Saltmarsh Ferry/);
+    // The Start says so when everything offered is left unticked, and nothing when there was none to offer.
+    const forStart = () => page.evaluate(() => window.SylviaLorebooks.campaignLorebooks());
+    assert.equal((await forStart()).length, 2);
+    for (const index of [0, 1]) await page.locator('#campaign-lorebook-choices label').nth(index).click();
+    assert.deepEqual(await forStart(), []);
+    for (const index of [0, 1]) await page.locator('#campaign-lorebook-choices label').nth(index).click();
     await page.locator('#campaign-lorebook-choices label').first().click();
     const saved = await answer();
     assert.equal(saved.visible, 'Mira; 0 companions; 1 lorebook');
@@ -154,6 +160,14 @@ test('a No Ruleset party brings its own lorebook, and the choice is kept with th
       fs.mkdirSync(output, { recursive: true });
       await page.locator('#construction-panel').screenshot({ path: path.join(output, 'new-campaign-lorebooks.png') });
     }
+    await page.evaluate(async () => {
+      window.library = window.library.filter((item) => item.id === 'oren');
+      await window.loreTest.showConstructionPanel();
+      document.getElementById('construction-package').value = '';
+      window.loreTest.showConstructionStepId('participants');
+    });
+    assert.deepEqual(await offered(), []);
+    assert.equal(await forStart(), null);
   });
 });
 

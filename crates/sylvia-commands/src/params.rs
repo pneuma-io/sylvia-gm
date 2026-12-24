@@ -80,6 +80,28 @@ impl Param for Option<String> {
     }
 }
 
+/// A list of nonempty strings.
+impl Param for Vec<String> {
+    fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
+        let malformed = || protocol(&format!("{key} must be a list of nonempty strings"));
+        let list = value.and_then(Json::as_array).ok_or_else(malformed)?;
+        list.iter().map(|value| String::read(Some(value), key).map_err(|_| malformed())).collect()
+    }
+}
+
+/// Text a player may have emptied. Absent or `null` is `None`; empty stays empty.
+pub struct Text(pub String);
+
+impl Param for Option<Text> {
+    fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
+        match value {
+            None | Some(Json::Null) => Ok(None),
+            Some(Json::String(value)) => Ok(Some(Text(value.clone()))),
+            Some(_) => Err(protocol(&format!("{key} must be a string"))),
+        }
+    }
+}
+
 /// Absent is `false`; anything present, `null` included, must be a boolean.
 impl Param for bool {
     fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
@@ -278,6 +300,19 @@ mod tests {
             protocol("ready must be a boolean")
         );
         assert_eq!(refusal(json!({"name": "a", "count": u64::MAX})).0, "internal_error");
+    }
+
+    #[test]
+    fn a_players_text_may_be_empty() {
+        let read = |value: Json| {
+            <Option<Text>>::read(Some(&value), "note")
+                .map(|text| text.map(|text| text.0))
+                .map_err(|e| e.message)
+        };
+        assert_eq!(read(json!("")), Ok(Some(String::new())));
+        assert_eq!(read(json!(" Never sings. ")), Ok(Some(" Never sings. ".into())));
+        assert_eq!(read(Json::Null), Ok(None));
+        assert_eq!(read(json!(1)), Err("note must be a string".into()));
     }
 
     #[test]

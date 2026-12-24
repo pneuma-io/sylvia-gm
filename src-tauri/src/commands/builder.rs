@@ -108,7 +108,7 @@ pub async fn save_import_review_item(
     item: Option<i64>,
     name: Option<String>,
     character_note: Option<String>,
-    lorebook: Option<bool>,
+    lorebook: bool,
 ) -> Result<Value, String> {
     owner_call_async(
         window,

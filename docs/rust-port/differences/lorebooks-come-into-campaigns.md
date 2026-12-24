@@ -12,7 +12,9 @@ without. The Game Master reads the chosen ones as reference from the player's im
 don't know what is in them, and they change no rule. A campaign with no lorebook sends the model
 exactly what it sent before.
 
-The Game Master's look-up of a No Ruleset party member's saved card no longer holds the card's
-lorebook: it comes in with the campaign, when the player keeps it ticked.
+In a campaign where the player was offered a lorebook, the Game Master's look-up of a No Ruleset
+party member's saved card doesn't hold the card's own: it comes in with the campaign, when the
+player keeps it ticked. A campaign started before this keeps its lorebook in that look-up. Entries
+that don't fit in the answer (64 KB) are left out and counted, where the whole look-up was refused.
 
 `docs/reference/character-card-import.md` (Lorebooks) has the detail.
