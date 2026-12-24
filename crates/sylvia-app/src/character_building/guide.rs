@@ -302,7 +302,7 @@ fn named(option: &OfferedOption) -> String {
     out
 }
 
-/// `text` as one line a refusal may carry: no control characters, and no longer than one may be.
+/// `text` as one line a refusal may carry: no control characters, and at most `LONGEST_LINE` long.
 fn line(text: &str) -> String {
     let flat: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     let flat = flat.trim();

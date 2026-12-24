@@ -35,11 +35,6 @@ pub(crate) struct Level<'a> {
 }
 
 impl Rules {
-    /// The name of the public tool that takes a level, if these rules declare one.
-    pub(crate) fn action(&self) -> Option<&str> {
-        self.building.advancement.as_ref()?.action.as_deref()
-    }
-
     /// Check the picks in `parameters` for the character they name, in the campaign as it stands.
     pub(crate) fn begin_level(
         &self,
