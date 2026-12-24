@@ -41052,20 +41052,13 @@ character_building:
         each:
           from: chosen.class.option_learning
           id: item.id
-        when: item.missing > 0
+        when: item.missing > 0 and len(item.recordable) > 0
         count:
           min: '0'
           max: item.missing
         options:
-          from: item.options
+          from: item.recordable
           label: option.name
-          requires:
-          - condition: option.min_level < item.class_level
-            reason: '{option.name} needs a higher class level than {character.data.name} had.'
-          - condition: option.cantrip == null or option.cantrip_known == true
-            reason: '{character.data.name} doesn''t know {option.cantrip_name}.'
-          - condition: option.feat == null or (character.data.origin_feats != null and option.feat in character.data.origin_feats)
-            reason: '{option.feat_name} isn''t on the sheet.'
           needs: if(option.need == null or option.need_held == true, null, one(option.need))
       - id: option_replacement
         label: Replace an option
@@ -53518,6 +53511,9 @@ tools:
             field: _options
             value: []
         - set:
+            field: _recordable
+            value: []
+        - set:
             field: _swap_options
             value: []
         - condition: _set.kind == 'options' and (_gain > 0 or _swappable == true)
@@ -53671,6 +53667,13 @@ tools:
                       store_as: _options
                       condition: not (_variant.id in _held_ids)
                     - list_push:
+                        list: _recordable
+                        value: _variant
+                      store_as: _recordable
+                      condition: _missing > 0 and _option.min_level < _class_level and not (_variant.id in _held_ids)
+                        and (_variant.cantrip == null or _variant.cantrip_known == true) and (_variant.feat == null
+                        or _variant.feat in _feats_held)
+                    - list_push:
                         list: _swap_options
                         value: _variant
                       store_as: _swap_options
@@ -53734,6 +53737,7 @@ tools:
               casting_time: _set.casting_time
               class_level: _class_level
               options: _options
+              recordable: _recordable
           store_as: _learning
           condition: len(_options) > 0 or (_set.kind == 'spellbook' and _gain > 0)
         - list_push:
