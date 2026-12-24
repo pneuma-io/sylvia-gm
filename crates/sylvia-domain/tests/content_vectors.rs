@@ -141,15 +141,17 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "9cde47a6aa6736a25ad57d2c741bcf221c65921a1065ceff8de7170a140afdf5",
+            "96375eb75819227cd993b82eabe1e277a74f2bea8c652671b590afd616abe7b1",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158)",
         ),
         (
             "package_draft_record",
-            "a4ea7c5e72e34c8e64a15023276ca87958aca863b4e1c8d69060985a1acdc59f",
+            "f5bd77720f03bfaf6ca22ee70a779d689726b9b58289a2c0874bf0986a0c4fbb",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158)",
         ),
         (
             "panel_declaration",
@@ -159,13 +161,14 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "10ecfaf1bf9807eb1cae82336dc00d3b10e58630b146d36417c861901e74c23b",
+            "da498cedc56ad8950585721c539e9d7987613511b18674c189c781e69c101ae7",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
              VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
-             VD24: a tool may say it costs nothing (#1152)",
+             VD24: a tool may say it costs nothing (#1152); \
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158)",
         ),
     ];
     for (name, expected) in hashes {

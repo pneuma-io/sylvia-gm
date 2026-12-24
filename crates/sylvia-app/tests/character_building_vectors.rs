@@ -103,7 +103,10 @@ impl Table {
             assert!(offer.open, "closed: {:?} {:#?}", offer.reason, offer.findings);
             let mut open = false;
             // One answer at a time, as a later choice may depend on it, but every one left empty.
-            for choice in offer.choices.iter().filter(|choice| answer(&picks, choice).is_none()) {
+            for choice in &offer.choices {
+                if answer(&picks, choice).is_some() {
+                    continue;
+                }
                 let next = answer(given, choice).cloned().unwrap_or_else(|| first(choice));
                 open = next != json!([]);
                 match &choice.row {

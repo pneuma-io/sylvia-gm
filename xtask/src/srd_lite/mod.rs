@@ -703,7 +703,7 @@ mod tests {
     /// was edited by hand, and the difference names the part.
     #[test]
     fn a_hand_edit_to_a_part_the_content_holds_is_named_and_put_right() {
-        let sources = BundledSources::from_repository_root(crate::util::root());
+        let sources = BundledSources::from_repository_root(&crate::util::root());
         let (primary, reference) = BundledPackages::new(sources).srd_source_drafts().unwrap();
         let record = |primary: &NormalizedPackageDraft| {
             let records = super::regenerate_from(primary.clone(), reference.clone()).unwrap();
