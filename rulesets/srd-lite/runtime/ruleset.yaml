@@ -54632,7 +54632,11 @@ tools:
         do:
         - set:
             field: _slot_rows
+            value: null
+        - set:
+            field: _slot_rows
             value: _replaced[_option_swap.id]
+          condition: _option_swap.id in _replaced
         - for_each:
             collection: _slot_rows
             as: _slot_row
@@ -54692,7 +54696,11 @@ tools:
           condition: picks.option_replacement != null and _option_set.id in picks.option_replacement
         - set:
             field: _slot_rows
+            value: null
+        - set:
+            field: _slot_rows
             value: _recorded_rows[_option_set.id]
+          condition: _option_set.id in _recorded_rows
         - for_each:
             collection: _slot_rows
             as: _slot_row
@@ -54709,7 +54717,11 @@ tools:
           condition: _slot_rows != null
         - set:
             field: _slot_rows
+            value: null
+        - set:
+            field: _slot_rows
             value: _learned_rows[_option_set.id]
+          condition: _option_set.id in _learned_rows
         - condition: _slot_rows != null
           on_true:
           - set:
