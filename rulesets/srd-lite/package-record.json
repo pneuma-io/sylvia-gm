@@ -49083,7 +49083,6 @@
           "options": {
             "description": "The options the character already has, by name, such as Eldritch Mind or Agonizing Blast (Eldritch Blast).",
             "items": {
-              "maxLength": 80,
               "type": "string"
             },
             "maxItems": 10,

@@ -49254,7 +49254,6 @@ tools:
         Blast).
       items:
         type: string
-        max_length: 80
   level_up_character:
     description: 'Take one earned or queued starting level for a character. Give the choices as picks: each choice''s
       id with its answer. Call it with the picks the player has made. If one is missing or not allowed, nothing
