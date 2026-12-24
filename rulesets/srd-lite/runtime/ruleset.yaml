@@ -40202,7 +40202,7 @@ state_kinds:
             target: {}
       information_world_observers: {}
       lasting_serial: {type: integer}
-      lasting_tick: {type: integer}
+      lasting_tick: {type: number}
       levitate_sources:
         type: array
         items:
@@ -43067,8 +43067,8 @@ state_kinds:
       actor_spell_suppressed_frightened: {}
       actor_spell_underlying_charmed: {type: boolean}
       actor_spell_underlying_frightened: {type: boolean}
-      advancement_awards: {}
-      advancement_target: {}
+      advancement_awards: {type: array, items: {type: string}}
+      advancement_target: {type: integer, minimum: 1, maximum: 20}
       affliction_movement_pending: {type: boolean}
       affliction_nightmare: {type: boolean}
       alignment: {}
@@ -43077,8 +43077,8 @@ state_kinds:
       altered_natural_attack_in_progress: {type: boolean}
       ammunition:
         type: object
-        additionalProperties: {type: integer}
-      ammunition_expended: {}
+        additionalProperties: {type: integer, minimum: 0}
+      ammunition_expended: {type: object, additionalProperties: {type: integer, minimum: 0}}
       animal_messenger:
         type: object
         properties:
@@ -43115,8 +43115,8 @@ state_kinds:
       arcane_hand_prior_escape_dc: {}
       arcane_hand_prior_grappler: {}
       arcane_hand_unowned_grappled: {type: boolean}
-      armor_class: {}
-      armor_speed_penalty: {type: [integer, 'null']}
+      armor_class: {type: [integer, 'null'], minimum: 0}
+      armor_speed_penalty: {type: [integer, 'null'], minimum: 0}
       armor_stealth_disadvantage: {type: [boolean, 'null']}
       armor_untrained: {type: [boolean, 'null']}
       attack: {type: integer}
@@ -43135,7 +43135,8 @@ state_kinds:
         items: {}
       available_bonus_actions:
         type: array
-        items: {}
+        uniqueItems: true
+        items: {type: string, minLength: 1}
       available_reactions: {type: array}
       awakened_charm_source_id: {}
       awakened_plant_form: {}
@@ -43198,7 +43199,7 @@ state_kinds:
         type: object
         properties:
           interrupted: {type: boolean}
-      climb_speed: {type: [integer, 'null']}
+      climb_speed: {type: [integer, 'null'], minimum: 0}
       clone_body_vessels: {type: array}
       clone_serial: {}
       clone_transfer_pending: {type: boolean}
@@ -43443,7 +43444,7 @@ state_kinds:
       created_steed_rider_id: {}
       created_understood_languages: {type: array}
       creature_kind: {type: [string, 'null']}
-      creature_type: {type: [string, 'null']}
+      creature_type: {type: [string, 'null'], minLength: 1}
       current_body_physical_profile: {}
       current_body_source_id: {}
       cursed_items:
@@ -43453,20 +43454,21 @@ state_kinds:
           properties:
             intrinsic_curse: {}
             item: {}
-      damage_immunities: {type: [array, 'null']}
+      damage_immunities: {type: [array, 'null'], uniqueItems: true}
       damage_reduction_used_tick: {}
       damage_resistances:
         type: [array, 'null']
-        items: {}
-      damage_vulnerabilities: {type: [array, 'null']}
+        uniqueItems: true
+        items: {type: string}
+      damage_vulnerabilities: {type: [array, 'null'], uniqueItems: true}
       darkvision_feet: {type: [integer, 'null']}
       dashes_taken: {type: [integer, 'null']}
       death_creature_type: {}
-      death_failures: {type: integer}
+      death_failures: {type: integer, minimum: 0, maximum: 3}
       death_old_age: {type: boolean}
-      death_protected_ticks: {type: integer}
+      death_protected_ticks: {type: number}
       death_protection_last_tick: {}
-      death_successes: {type: integer}
+      death_successes: {type: integer, minimum: 0, maximum: 3}
       death_tick: {}
       death_was_undead: {type: boolean}
       deceased_name: {}
@@ -43492,7 +43494,7 @@ state_kinds:
       dragon_breath_used_tick: {}
       dream_rest_serial: {type: integer}
       dropped_items: {}
-      dropped_quantities: {}
+      dropped_quantities: {type: object, additionalProperties: {type: integer, minimum: 0}}
       earthquake_area_id: {}
       earthquake_buried: {type: boolean}
       enlarge_scaled_items: {type: array}
@@ -43521,9 +43523,9 @@ state_kinds:
           swim_speed: {}
           unarmored_ac: {}
           wisdom: {}
-      exhaustion_level: {type: integer}
+      exhaustion_level: {type: integer, minimum: 0, maximum: 6}
       experience_points: {}
-      expertise_skills: {type: array}
+      expertise_skills: {type: array, maxItems: 18, uniqueItems: true}
       extended_casting:
         type: [object, 'null']
         properties:
@@ -43592,7 +43594,7 @@ state_kinds:
           cast_id: {}
           concentration_sequence: {}
           created_time_stop_id: {}
-      fighter_level: {}
+      fighter_level: {type: integer, minimum: 0, maximum: 20}
       fighting_actor_ids:
         type: array
         items: {}
@@ -43770,18 +43772,19 @@ state_kinds:
           spell: {}
       information_world_place: {}
       information_world_plane: {}
-      initial_advancement_queue: {}
-      initial_advancement_target: {}
+      initial_advancement_queue: {type: array, items: {type: object}, maxItems: 19, uniqueItems: true}
+      initial_advancement_target: {type: integer, minimum: 1, maximum: 20}
       initiative_modifier: {type: [integer, 'null']}
       inventory:
         type: array
-        items: {}
+        uniqueItems: true
+        items: {type: string, minLength: 1}
       inventory_quantities:
         type: object
         properties:
           healers_kit: {}
-        additionalProperties: {}
-      inventory_weapon_copies: {}
+        additionalProperties: {type: integer, minimum: 0, maximum: 10000}
+      inventory_weapon_copies: {type: object}
       is_alive: {type: boolean}
       is_object: {type: boolean}
       jump_distance_multiplier: {type: integer}
@@ -43902,7 +43905,7 @@ state_kinds:
           spell: {}
           trigger: {}
           turn: {}
-      last_forced_movement_feet: {type: integer}
+      last_forced_movement_feet: {type: number}
       last_forced_movement_provokes: {type: boolean}
       last_forced_movement_source: {}
       last_geas_damage_roll: {}
@@ -44206,9 +44209,9 @@ state_kinds:
         items:
           type: object
           properties:
-            serial: {}
-            weapon: {}
-      light_attack_source_items: {type: array}
+            serial: {type: integer, minimum: 1}
+            weapon: {type: string}
+      light_attack_source_items: {type: array, uniqueItems: true}
       light_attack_source_weapon: {}
       light_attack_source_weapons:
         type: array
@@ -44223,7 +44226,7 @@ state_kinds:
       magical_contagions: {type: array}
       mask_concentration_instance: {}
       meld_stone_source_id: {}
-      melee_reach: {}
+      melee_reach: {type: integer, minimum: 0}
       memory_link_incapacitated: {}
       memory_unaware: {}
       moonbeam_pending_form_reversion:
@@ -44254,7 +44257,7 @@ state_kinds:
         additionalProperties: {}
       mummy_glare_source_ids: {}
       mummy_rot_source_ids: {}
-      name: {}
+      name: {type: string, minLength: 1}
       native_blindsight_feet: {type: integer}
       native_darkvision_feet: {type: integer}
       native_hit_dice:
@@ -44318,7 +44321,8 @@ state_kinds:
       prayer_of_healing_used: {type: boolean}
       prepared_spells:
         type: array
-        items: {}
+        uniqueItems: true
+        items: {type: string, minLength: 1}
       prior_body_sources:
         type: object
         additionalProperties: {}
@@ -44374,12 +44378,12 @@ state_kinds:
       resource_maxima:
         type: [object, 'null']
         properties:
-          focus_point: {}
+          focus_point: {type: integer}
           hit_die: {type: [integer, 'null']}
-          lay_on_hands: {}
-          second_wind: {}
-          wholeness_of_body: {}
-        additionalProperties: {}
+          lay_on_hands: {type: integer}
+          second_wind: {type: integer}
+          wholeness_of_body: {type: integer}
+        additionalProperties: {type: integer, minimum: 0}
       resources:
         type: [object, 'null']
         properties:
@@ -44388,18 +44392,18 @@ state_kinds:
           darts: {type: integer}
           focus_point: {type: integer}
           hit_die: {type: [integer, 'null']}
-          lay_on_hands: {}
+          lay_on_hands: {type: integer}
           rage: {type: integer}
           second_wind: {type: integer}
-          spell_slot_1: {}
-          spell_slot_2: {}
-          spell_slot_3: {}
-          spell_slot_4: {}
-          spell_slot_5: {}
-          wholeness_of_body: {}
-        additionalProperties: {type: integer}
+          spell_slot_1: {type: integer}
+          spell_slot_2: {type: integer}
+          spell_slot_3: {type: integer}
+          spell_slot_4: {type: integer}
+          spell_slot_5: {type: integer}
+          wholeness_of_body: {type: integer}
+        additionalProperties: {type: integer, minimum: 0}
       respiration_base_capacity_ticks: {}
-      respiration_breath_ticks: {type: integer}
+      respiration_breath_ticks: {type: number}
       respiration_can_breathe: {}
       respiration_capacity_ticks: {}
       respiration_choking: {}
@@ -44407,21 +44411,21 @@ state_kinds:
       respiration_medium: {}
       respiration_native_air: {type: boolean}
       respiration_native_water: {type: boolean}
-      respiration_suffocation_ticks: {type: integer}
+      respiration_suffocation_ticks: {type: number}
       respiration_tick: {}
       respiration_water_until: {type: integer}
       rest_activity: {type: string}
       rest_activity_tick: {}
       rest_added_unconscious: {type: boolean}
-      rest_exertion_ticks: {type: integer}
+      rest_exertion_ticks: {type: number}
       rest_interruption_reason: {}
       rest_interruptions: {type: integer}
       rest_kind: {}
-      rest_light_ticks: {type: integer}
+      rest_light_ticks: {type: number}
       rest_phase: {type: string}
-      rest_segment_ticks: {type: integer}
-      rest_sleep_ticks: {type: integer}
-      rest_trance_ticks: {type: integer}
+      rest_segment_ticks: {type: number}
+      rest_sleep_ticks: {type: number}
+      rest_trance_ticks: {type: number}
       resurrection_tax: {type: boolean}
       revival_penalty: {type: integer}
       routine_attacks: {type: integer}
@@ -44441,22 +44445,22 @@ state_kinds:
       scene_fall:
         type: object
         properties:
-          cause: {type: string}
-          current_placement: {}
-          ended_reason: {type: string}
-          event_id: {type: string}
-          landing_placement: {}
-          mode: {type: string}
-          origin: {}
-          plane: {}
-          remaining_distance: {type: number}
-          scene_id: {}
-          settled_tick: {}
+          cause: {type: string, enum: [departure, support_lost, flight_ended]}
+          current_placement: {type: string, minLength: 1, maxLength: 240}
+          ended_reason: {type: string, maxLength: 100}
+          event_id: {type: string, maxLength: 100}
+          landing_placement: {type: string, minLength: 1, maxLength: 240}
+          mode: {type: string, enum: [exploration_steed_loss]}
+          origin: {type: array, items: {type: number}, minItems: 3, maxItems: 3}
+          plane: {type: string, minLength: 1, maxLength: 100}
+          remaining_distance: {type: number, minimum: 0}
+          scene_id: {type: string, maxLength: 100}
+          settled_tick: {type: number, minimum: 0}
           settling: {type: boolean}
-          started_tick: {}
-          status: {type: string}
-          steed_id: {}
-      scene_movement_spent: {type: integer}
+          started_tick: {type: number, minimum: 0}
+          status: {type: string, enum: [ready, pending, descending, landed, arrested]}
+          steed_id: {type: string, minLength: 1, maxLength: 100}
+      scene_movement_spent: {type: number}
       scene_movement_tick: {type: integer}
       scrying_save_blocks:
         type: object
@@ -44469,7 +44473,7 @@ state_kinds:
       simulacrum_melted: {type: boolean}
       size_category: {}
       size_category_adjustment: {type: integer}
-      size_rank: {}
+      size_rank: {type: [integer, 'null'], minimum: 0, maximum: 5}
       skill_check_modifiers:
         type: [object, 'null']
         properties:
@@ -44499,7 +44503,7 @@ state_kinds:
       soul_willing: {}
       source: {}
       source_stat_block_sha256: {type: string}
-      speed: {type: [integer, 'null']}
+      speed: {type: [integer, 'null'], minimum: 0}
       spell_armor_class_floor: {}
       spell_beacon_of_hope: {}
       spell_bonus_dash: {}
@@ -44655,18 +44659,19 @@ state_kinds:
       spell_magic_weapon: {}
       spell_materials:
         type: array
+        maxItems: 128
         items:
           type: object
           properties:
-            attuned_plane: {type: string}
-            components: {}
-            id: {}
-            inventory_item: {}
-            kind: {}
-            quantity: {}
+            attuned_plane: {type: string, minLength: 1}
+            components: {type: array, items: {type: string, minLength: 1}, uniqueItems: true}
+            id: {type: string, minLength: 1, maxLength: 64}
+            inventory_item: {type: string, minLength: 1, maxLength: 300}
+            kind: {enum: [specific, component_pouch, arcane_focus, druidic_focus, holy_symbol, musical_instrument]}
+            quantity: {type: integer, minimum: 0, maximum: 1000000}
             scrying_connection: {}
             scrying_subject: {}
-            value_cp: {}
+            value_cp: {type: integer, minimum: 0, maximum: 1000000000}
       spell_preparation_kind: {}
       spell_preparation_open: {type: boolean}
       spell_preparation_tick: {}
@@ -44735,7 +44740,7 @@ state_kinds:
           source: {}
         additionalProperties: {}
       stable: {type: boolean}
-      stable_recovery_hours_remaining: {type: integer}
+      stable_recovery_hours_remaining: {type: integer, minimum: 0}
       stinking_cloud_condition_sequence: {}
       stinking_cloud_condition_source_id: {}
       stinking_cloud_managed_poison: {type: boolean}
@@ -44764,7 +44769,7 @@ state_kinds:
       sunbeam_used_tick: {}
       superior_defense_expires_tick: {}
       surged_action: {type: integer}
-      swim_speed: {type: [integer, 'null']}
+      swim_speed: {type: [integer, 'null'], minimum: 0}
       symbol_affliction_managed: {type: boolean}
       symbol_fear_walk_pending:
         type: [object, 'null']
@@ -44821,7 +44826,7 @@ state_kinds:
           stage: {type: string}
           status: {type: string}
           waiting_reason: {type: [string, 'null']}
-      temp_hp: {type: integer}
+      temp_hp: {type: integer, minimum: 0}
       temp_hp_transformation_source_id: {}
       timed_charm_by_spell:
         type: object
@@ -44921,8 +44926,8 @@ state_kinds:
         type: object
         properties:
           native_anchor: {type: boolean}
-          place: {}
-          plane: {}
+          place: {type: string, minLength: 1, maxLength: 300}
+          plane: {type: string, minLength: 1, maxLength: 100}
           via_spell: {type: string}
       tree_stride:
         type: [object, 'null']
@@ -44963,23 +44968,27 @@ state_kinds:
       vital_parts_present: {type: boolean}
       ward_source_id: {}
       water_walk_in_liquid: {type: boolean}
-      weapon_copy_refs: {}
+      weapon_copy_refs: {type: object}
       weapon_sets:
-        type: object
+        type: [object, 'null']
         properties:
-          active_set: {}
-          format: {type: integer}
+          active_set: {enum: [melee, ranged, null]}
+          format: {type: integer, enum: [1]}
           melee:
             type: object
             properties:
-              main_hand: {}
-              off_hand: {}
-          ranged: {}
+              main_hand: {type: [string, 'null']}
+              off_hand: {type: [string, 'null']}
+          ranged:
+            type: object
+            properties:
+              main_hand: {type: [string, 'null']}
+              off_hand: {type: [string, 'null']}
         additionalProperties:
           type: object
           properties:
-            main_hand: {}
-            off_hand: {}
+            main_hand: {type: [string, 'null']}
+            off_hand: {type: [string, 'null']}
           additionalProperties: {}
       wind_walk_descent:
         type: object
@@ -44994,9 +45003,9 @@ state_kinds:
         type: [object, 'null']
         properties:
           armor_type: {type: string}
-          inventory_item: {type: string}
-          magic_bonus: {type: integer}
-      worn_shield: {}
+          inventory_item: {type: string, minLength: 1, maxLength: 300}
+          magic_bonus: {type: integer, minimum: 0, maximum: 3}
+      worn_shield: {type: [object, 'null']}
 resources:
   action:
     label: Action
