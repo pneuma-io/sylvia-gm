@@ -368804,14 +368804,17 @@ tools:
         - condition: _coordinate_frame.active == true and _coordinate_frame.metadata.participant_ref !=
             null and _coordinate_frame.metadata.creature_type != null
           on_true:
+          - set:
+              field: _coordinate_bodies
+              value:
+              - _coordinate_mover_body
+              - _coordinate_frame
           - call: qualify_srd_coordinate_opportunity_reactor
             params:
               mover_state: '{_actor_state_id}'
               reactor_state: '{_coordinate_frame.metadata.participant_ref}'
               destination: '{destination}'
-              bodies:
-              - '{_coordinate_mover_body}'
-              - '{_coordinate_frame}'
+              bodies: '{_coordinate_bodies}'
               ignored: '{_coordinate_ignored}'
             export_context:
               _coordinate_reactor: _coordinate_reactor
