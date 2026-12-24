@@ -11320,7 +11320,7 @@ fn a_levelled_warlock_gets_their_slots_back_on_a_short_rest() {
         starter("warlock", "veya"),
         &[
             json!({"class": "warlock", "hit_points": "fixed",
-                   "choice": {"eldritch_invocations": ["armor_of_shadows", "devils_sight"]},
+                   "option_learning": {"eldritch_invocations": ["armor_of_shadows", "devils_sight"]},
                    "spell_learning": {"warlock_spells": ["bane"]}}),
             json!({"class": "warlock", "hit_points": "fixed", "subclass": "fiend_patron",
                    "spell_learning": {"warlock_spells": ["misty_step"]}}),
