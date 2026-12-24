@@ -49106,6 +49106,8 @@ tools:
       type: integer
     - name: subclass
       type: string
+      required: false
+      default: ''
     - name: skills
       type: array
       items:
