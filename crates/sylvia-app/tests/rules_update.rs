@@ -17,8 +17,9 @@ use sylvia_app::authority::campaign_rules_update::{
     RulesUpdateAdoption,
 };
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::library_sources::LibrarySourceReader;
 use sylvia_app::package_library::install_package_archive;
-use sylvia_app::package_materialization::materialize_package_archive;
+use sylvia_app::package_materialization::{materialize_package_archive, NormalizedPackageDraft};
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_app::setting_materializer::materialize_setting_draft;
 use sylvia_base::testing::json_difference;
@@ -509,6 +510,142 @@ async fn a_revised_ruleset_source_updates_its_campaign() {
         install_bell(store, revised, if revised { "bell-2" } else { "bell-1" })
     };
     updates_and_rings("rules-update-revised-source", install).await;
+}
+
+/// The bell ruleset at `version`, its source with `changes` as `player_changes`.
+fn bell_with_lines(version: &str, changes: Json) -> NormalizedPackageDraft {
+    let mut source = BELL.replacen("version: 1.0.0", &format!("version: {version}"), 1);
+    if !changes.is_null() {
+        source.push_str(&format!("player_changes: {changes}\n"));
+    }
+    compile_ruleset_source(source.as_bytes()).expect("the bell ruleset compiles").draft
+}
+
+/// `draft` with one more file, linked in its content declarations as every file is.
+fn with_file(mut draft: NormalizedPackageDraft, path: &str, bytes: &[u8]) -> NormalizedPackageDraft {
+    let declarations = "content/content-declarations.json";
+    let (_, declared) = draft.payloads.iter_mut().find(|(name, _)| name == declarations).unwrap();
+    let mut value: Json = serde_json::from_slice(declared).unwrap();
+    let linked = value["inclusions"][0]["links"]["artifacts"].as_array_mut().unwrap();
+    linked.push(path.into());
+    linked.sort_by_key(|item| item.as_str().unwrap().to_owned());
+    *declared = sylvia_domain::package_library::canonical_json_bytes(&value);
+    draft.payloads.push((path.into(), bytes.to_vec()));
+    draft
+}
+
+/// The lines an installed bell ruleset already has, read as the Builder reads a file of one.
+fn installed_lines(store: &AuthorityStore, candidate_id: &str) -> StoreResult<Json> {
+    let reader =
+        LibrarySourceReader { owner: store, ruleset_id: "example.bell-rules".into(), setting_id: None };
+    let paths = reader.files(candidate_id)?["paths"].clone();
+    let path = paths.as_array().unwrap().iter().filter_map(Json::as_str);
+    let path = path.into_iter().find(|path| path.ends_with("ui/player-changes.json")).expect("it is listed");
+    let file = reader.read(candidate_id, path)?;
+    Ok(serde_json::from_str(file["content"].as_str().unwrap()).unwrap())
+}
+
+/// The preview tells a player what the versions their campaign hasn't had change, newest first, in the
+/// author's words. A version without lines previews as it did before there were any, whether it never
+/// had the file, drops it or damages it, and any other dropped file still stops the update. The third
+/// version is revised from the installed second one, and carries its lines forward.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_version_says_what_it_changes_for_the_player() {
+    use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("rules-update-lines");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let database = folder.join("authority.sqlite3");
+    let (store, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let louder = json!({"version": "1.1.0", "lines": ["The bell rings louder.", "<b>Bold</b> rings too."]});
+    let twice = json!({"version": "1.2.0", "lines": ["You can ring the bell twice."]});
+    let lines = "ui/player-changes.json";
+    let drafts = [
+        bell_with_lines("1.0.0", Json::Null),
+        bell_with_lines("1.1.0", json!([louder])),
+        bell_with_lines("1.2.0", json!([twice])),
+        bell_with_lines("1.3.0", Json::Null),
+        with_file(bell_with_lines("1.4.0", Json::Null), lines, b"The bell rings."),
+        with_file(bell_with_lines("1.5.0", Json::Null), "ui/notes.json", b"[]"),
+        bell_with_lines("1.6.0", json!([])),
+    ];
+    let mut candidates = Vec::new();
+    for (index, mut draft) in drafts.into_iter().enumerate() {
+        if index == 2 {
+            let installed = candidates.last().map(|last: &PackageCandidate| last.candidate_id().to_owned());
+            let had = store.call(move |store| installed_lines(store, &installed.unwrap())).await.unwrap();
+            assert_eq!(had, json!([louder]));
+            draft = bell_with_lines("1.2.0", json!([twice, had[0]]));
+        }
+        let archive = materialize_package_archive(&[draft]).expect("it archives").archive;
+        let install = format!("bell-{index}");
+        let candidate =
+            store.call(move |store| install_package_archive(store, &archive, &install)).await.unwrap();
+        candidates.push(candidate);
+    }
+    let lock = candidates[0].package_lock().clone();
+    let create = CampaignCreate::new("The bell", sylvia_domain::authority::WriterRole::Dm, lock, "turn-0");
+    let campaign = create_campaign(&store, &create).await.unwrap();
+    let id = campaign.campaign_id.as_str();
+    sylvia_app::authority::turns::complete_turn(&store, id, "turn-0").await.unwrap();
+    let preview = |index: usize| preview_campaign_rules_update(&store, id, candidates[index].candidate_id());
+    let adopt = |index: usize| {
+        let candidate = candidates[index].candidate_id();
+        let shown = preview(index);
+        let store = &store;
+        async move {
+            let shown = shown.await.unwrap();
+            let adoption = RulesUpdateAdoption {
+                campaign_id: id,
+                candidate_id: candidate,
+                activation_id: &format!("take-{index}"),
+                expected_revision: shown["expected_revision"].as_i64().unwrap(),
+                expected_lock_id: shown["expected_lock_id"].as_str().unwrap(),
+                confirmation: shown["confirmation"].as_str().unwrap(),
+            };
+            adopt_campaign_rules_update(store, &adoption).await.unwrap();
+        }
+    };
+    let silent = |shown: &sylvia_base::JsonMap| {
+        assert_eq!(shown["conflicts"], json!([]));
+        assert!(!shown.contains_key("player_changes"), "{shown:?}");
+    };
+
+    let one = preview(1).await.unwrap();
+    assert_eq!(one["conflicts"], json!([]));
+    assert_eq!(one["player_changes"], json!([louder]));
+    assert_eq!(preview(2).await.unwrap()["player_changes"], json!([twice, louder]), "a skipped version");
+    for index in [3, 4, 6] {
+        silent(&preview(index).await.unwrap());
+    }
+
+    adopt(1).await;
+    assert_eq!(preview(2).await.unwrap()["player_changes"], json!([twice]), "it has had 1.1.0");
+    silent(&preview(3).await.unwrap());
+
+    adopt(5).await;
+    let dropped = preview(3).await.unwrap();
+    assert_eq!(dropped["conflicts"][0]["message"], "Existing content is removed.");
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+}
+
+/// A source's lines are refused where they break a limit, at the place in the source.
+#[test]
+fn a_source_with_wrong_lines_names_the_line() {
+    let refused = |changes: Json| {
+        let source = format!("{BELL}player_changes: {changes}\n");
+        let error = compile_ruleset_source(source.as_bytes()).expect_err("the lines are wrong");
+        error.diagnostics()[0].path.clone().unwrap()
+    };
+    let long = "x".repeat(201);
+    assert_eq!(
+        refused(json!([{"version": "1.0.0", "lines": ["Fine.", long]}])),
+        "$.player_changes[0].lines[1]"
+    );
+    let late = json!([{"version": "0.9.0", "lines": ["Old."]}, {"version": "1.0.0", "lines": ["New."]}]);
+    assert_eq!(refused(late), "$.player_changes[1].version");
 }
 
 /// A Setting names its own files the same way.
