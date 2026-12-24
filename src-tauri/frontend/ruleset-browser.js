@@ -13,6 +13,10 @@
     'refreshBuilderChats',
   ]);
   const { panelIdentifierLabel } = lateBound('SylviaGamePanels', ['panelIdentifierLabel']);
+  const { refreshSavedCharacters, renderSavedCharacters } = lateBound('SylviaSavedCharacters', [
+    'refreshSavedCharacters',
+    'renderSavedCharacters',
+  ]);
   const {
     renderCharacterProfiles,
     resolveCampaignCreationOptions,
@@ -205,6 +209,7 @@
       if (state.bridge.campaign_creation_catalog) {
         state.campaignCreationCatalog = await state.bridge.campaign_creation_catalog();
         renderCharacterProfiles();
+        renderSavedCharacters();
       }
     } catch (error) {
       setCharacterCardOutcome(friendlyCommandError('Character-card import failed', error));
@@ -329,6 +334,8 @@
   }
   /** @param {string | null} [preferredCandidateId] */
   async function refreshRulesetBrowser(preferredCandidateId = null) {
+    // The player's characters are on the same page; without the library, those already read stay listed.
+    void refreshSavedCharacters().catch(renderSavedCharacters);
     if (!state.bridge || typeof state.bridge.package_candidates !== 'function') return;
     resetRulesetBrowser('Loading installed rulesets…');
     const candidateSelect = $('ruleset-candidate-select');
@@ -571,6 +578,7 @@
     refreshRulesetBrowser,
     rulesetPackageName,
     selectRulesetPackage,
+    setCharacterCardOutcome,
     startImportRepair,
     updateRulesetCompareButton,
   };

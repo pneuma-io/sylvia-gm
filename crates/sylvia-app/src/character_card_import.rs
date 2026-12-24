@@ -35,6 +35,10 @@ pub const MAX_PENDING_PREVIEWS: usize = 64;
 pub const IMPORTED_SUMMARY: &str = "Imported character source; explicit target adaptation required.";
 /// One staging or confirmation at a time in this process.
 static PREVIEW_LOCK: Mutex<()> = Mutex::new(());
+/// The kept files, by checksum.
+pub(crate) const ORIGINALS: &str = "character-card-imports";
+/// Held from keeping a file until its character is saved, and while an unneeded one is removed.
+pub(crate) static ORIGINALS_LOCK: Mutex<()> = Mutex::new(());
 
 /// The lorebook entry fields a saved character has a place for.
 const ENTRY_FIELDS: [&str; 14] = [
@@ -487,7 +491,7 @@ fn lexists(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
-fn is_hex64(text: &str) -> bool {
+pub(crate) fn is_hex64(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
@@ -496,7 +500,7 @@ fn original_path(storage_root: &Path, digest: &str) -> DomainResult<PathBuf> {
     if !is_hex64(digest) {
         return Err(value_error("Invalid import source identity"));
     }
-    let root = storage_root.join("character-card-imports");
+    let root = storage_root.join(ORIGINALS);
     if lexists(&root) && (is_link_or_reparse(&root)? || !root.is_dir()) {
         return Err(value_error("Unsafe imported-source library"));
     }
@@ -599,6 +603,7 @@ pub fn save_character_card_import(
 ) -> DomainResult<JsonMap> {
     let preview = preview_item(source, item)?;
     let source = preview.kept(source);
+    let _guard = ORIGINALS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let target = original_path(storage_root, &preview.source_sha256)?;
     if target.exists() {
         if load_import_original(storage_root, &preview.source_sha256)? != source {
@@ -633,7 +638,7 @@ pub fn save_character_card_import(
     Ok(imported_payload(&saved, &preview.source_sha256, &preview))
 }
 
-fn preview_root(storage_root: &Path) -> DomainResult<PathBuf> {
+pub(crate) fn preview_root(storage_root: &Path) -> DomainResult<PathBuf> {
     let root = storage_root.join("character-card-previews");
     if lexists(&root) && (is_link_or_reparse(&root)? || !root.is_dir()) {
         return Err(value_error("Unsafe preview storage"));
@@ -641,7 +646,7 @@ fn preview_root(storage_root: &Path) -> DomainResult<PathBuf> {
     Ok(root)
 }
 
-fn read_pending_preview(target: &Path, digest: &str) -> DomainResult<Vec<u8>> {
+pub(crate) fn read_pending_preview(target: &Path, digest: &str) -> DomainResult<Vec<u8>> {
     if is_link_or_reparse(target)? || !target.is_file() {
         return Err(value_error("Unsafe preview entry"));
     }
