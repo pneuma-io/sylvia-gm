@@ -13,6 +13,8 @@ ruleset-names crates/sylvia-owner +8
   value in `ratchet.txt` plus every change here, so two pull requests that raise the same count
   add up.
 - A `#` line above says why. For `ruleset-names`, the pull request also lists the lines.
+- A count with no line in `ratchet.txt` yet, such as a new crate's or a new check rule's, needs a file
+  too: `--update` records only counts that have a limit.
 - A count that falls needs no file. The rules-data branch, whose rules have fewer findings than
   `main`'s, holds its counts down with `-<n>`.
 

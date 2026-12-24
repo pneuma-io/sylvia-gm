@@ -1,4 +1,4 @@
 {
   "extends": "../../src-tauri/frontend/jsconfig.json",
-  "include": ["lab.js"]
+  "include": ["can-run.js", "lab.js"]
 }
