@@ -706,23 +706,6 @@ async fn play_turn(
         return Ok(());
     }
     let outcome = context.session_loop.run(request, observed).await;
-    // `refused` (Sylvia's own scenarios): the owner refuses the player's input before the turn
-    // starts (a level-up card it can't send). The receipt is `{refused: <message>}`.
-    if flag(step, "refused") {
-        let mut receipt = JsonMap::new();
-        match outcome {
-            Err(SessionFailure::Turn(TurnFailure::Coded(error))) => {
-                receipt.insert("refused".into(), error.message.into());
-            }
-            Err(failure) => return Err(failure.into()),
-            Ok(_) => {
-                return Err(ScenarioError::Script("The turn ran; the script expected a refusal.".into()))
-            }
-        }
-        played.tool_results = Vec::new();
-        played.receipt = Some(receipt);
-        return Ok(());
-    }
     // `fails` (Sylvia's own scenarios): the script's `fail` reply ends the turn interrupted. The
     // receipt is `{retry_offered}`.
     if flag(step, "fails") {
@@ -864,8 +847,33 @@ async fn play_action(
             request.confirmation = answer.get("confirmation").and_then(Json::as_str).map(str::to_owned);
         }
     }
-    let answer = direct_actions::player_action(store, OWNER_ID, &request).await?;
+    let answer = direct_actions::player_action(store, OWNER_ID, &request).await;
+    // `refused` (Sylvia's own scenarios): the action is refused, and the receipt says why.
+    if flag(step, "refused") {
+        let Err(error) = answer else {
+            return Err(ScenarioError::Script("The action ran; the script expected a refusal.".into()));
+        };
+        played.receipt = Some(JsonMap::from_iter([("refused".into(), error.into_coded().message.into())]));
+        return Ok(());
+    }
+    let answer = answer?;
     played.receipt = Some(plain::player_action(&answer));
+    Ok(())
+}
+
+/// One `level_up_card` step (Sylvia's own scenarios): the player opens the level-up card of
+/// `character` and answers it with `picks`. The receipt is the card as the page then shows it.
+async fn read_level_up_card(
+    store: &StoreHandle,
+    step: &JsonMap,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    let character = required(step, "character")?.as_str().unwrap_or_default();
+    let picks = step.get("picks").cloned().unwrap_or_else(|| Json::Object(JsonMap::new()));
+    let card =
+        sylvia_app::authority::advancement::character_offer(store, CAMPAIGN_ID, character, picks).await?;
+    played.receipt = Some(card);
     Ok(())
 }
 
@@ -1034,6 +1042,7 @@ async fn play_step(
         Some("gm_turn") => play_turn(context, index, step, false, provider, played).await?,
         Some("player_action_response") => play_turn(context, index, step, true, provider, played).await?,
         Some("player_action") => play_action(store, index, step, played).await?,
+        Some("level_up_card") => read_level_up_card(store, step, played).await?,
         Some("action_sequence") => play_sequence(store, index, step, played).await?,
         Some("rules_update") => play_rules_update(context, index, played).await?,
         Some("resume") => play_resume(context, played).await?,
