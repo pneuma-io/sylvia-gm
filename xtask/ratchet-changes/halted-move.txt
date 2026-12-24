@@ -1,0 +1,3 @@
+# Six played scenarios of a move that stops because the mover can't move, or that can go on (#1226).
+# They name the SRD Lite tools, fields and creatures they play.
+ruleset-names crates/sylvia-owner +31
