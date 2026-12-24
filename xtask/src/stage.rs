@@ -428,4 +428,33 @@ mod tests {
             .any(|(_, name)| name == "campaign-plans/catalogue.json"));
         assert!(webui_files(&root).unwrap().iter().any(|(_, name)| name == "webui/app.html"));
     }
+
+    /// The installed app builds its bundled packages from the declared files alone.
+    #[test]
+    fn every_file_of_a_bundled_package_is_declared_and_no_other() {
+        use sylvia_app::bundled_packages::{package_files, BundledSources};
+        let root = util::root();
+        let sources = BundledSources::from_repository_root(&root);
+        let named = |path: &Path| util::posix(path.strip_prefix(&root).expect("a repository file"));
+        let data = sidecar_data_files(&root).unwrap();
+        for package in [&sources.srd_root, &sources.setting_root] {
+            let folder = format!("{}/", named(package));
+            let declared: BTreeSet<&str> =
+                data.iter().filter_map(|(_, name)| name.strip_prefix(&folder)).collect();
+            let files = package_files(package).unwrap();
+            let mut read: BTreeSet<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
+            read.insert("package-record.json");
+            let missing: Vec<_> = read.difference(&declared).collect();
+            assert!(
+                missing.is_empty(),
+                "add to src-tauri/sidecar-data-files.json, from {folder}: {missing:?}"
+            );
+            let unread: Vec<_> = declared.difference(&read).collect();
+            assert!(unread.is_empty(), "no package reads these files of {folder}: {unread:?}");
+        }
+        for file in [&sources.riichi_archive, &sources.rift_party_template] {
+            let file = named(file);
+            assert!(data.iter().any(|(_, name)| *name == file), "add {file} to the declared files");
+        }
+    }
 }
