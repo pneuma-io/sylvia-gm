@@ -39,7 +39,11 @@ async function open(browser) {
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css'
       : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });
+  // The test holds the page's clock: a rig stays in the step it is in until a test moves the clock on, so
+  // a slow machine cannot miss a step, nor finish a run before the test stops it.
+  await page.clock.install();
   await page.goto('https://sylvia-rigmotion.test/app.html');
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.evaluate(() => {
     document.getElementById('connecting-overlay').classList.add('hidden');
     document.getElementById('session-frame').style.display = 'flex';
@@ -77,10 +81,16 @@ const mark = (page) => page.evaluate(() => performance.now());
 const phaseWritesSince = (page, since) => page.evaluate(({ since, source }) => window.captionLog
   .filter(([at, , , text]) => at > since && new RegExp(source).test(text)), { since, source: PHASES.source });
 
+// The reload starts, and its first step stays on screen until the clock moves on.
+async function reloadStarts(page) {
+  await show(page, revision(3, reloaded));
+  await page.clock.runFor(20);
+  assert.match(await caption(page), /Magazine release/, 'the reload is running');
+}
+
 async function startReload(page) {
   await show(page, revision(2, spent));
-  await show(page, revision(3, reloaded));
-  await page.waitForFunction(() => /Magazine release/.test(document.querySelector('[data-panel-id="operations.character"] [data-rig-phase="vesper"]')?.textContent || ''));
+  await reloadStarts(page);
 }
 
 async function withPage(run) {
@@ -96,12 +106,13 @@ async function withPage(run) {
 test('a committed magazine change plays once and survives a same-revision redraw', { timeout: 60000 }, () => withPage(async (page) => {
   await startReload(page);
   await page.evaluate(() => window.rigQA.renderRulesetPanelProjection(window.rigQA.state.panelProjection));
-  await page.waitForFunction(() => /Draw fresh magazine|Insert & seat/.test(document.querySelector('[data-rig-phase="vesper"]')?.textContent || ''));
-  await page.waitForFunction(() => !/Magazine|Draw|Insert|cycle next/.test(document.querySelector('[data-rig-phase="vesper"]')?.textContent || ''), null, { timeout: 4000 });
+  await page.clock.runFor(900);
+  assert.match(await caption(page), /Draw fresh magazine|Insert & seat/, 'the redraw keeps the run going');
+  await page.clock.runFor(3000);
   assert.match(await caption(page), /Spent case chambered/, 'ends on the committed rest state');
   const after = await mark(page);
   await page.evaluate(() => window.rigQA.renderRulesetPanelProjection(window.rigQA.state.panelProjection));
-  await page.waitForTimeout(600);
+  await page.clock.runFor(600);
   assert.deepEqual(await phaseWritesSince(page, after), [], 'a redraw at the same revision never replays');
 }));
 
@@ -115,7 +126,7 @@ for (const [label, interrupt] of [
     await startReload(page);
     await interrupt(page);
     const since = await mark(page);
-    await page.waitForTimeout(2200);
+    await page.clock.runFor(2200);
     assert.deepEqual(await phaseWritesSince(page, since), [], 'no phase is written after the interruption');
     assert.match(await caption(page), /Spent case chambered/);
     assert.equal(await page.locator('[data-rig-part="fx"] > *').count(), 0, 'no ejected case is left mid-air');
@@ -126,10 +137,10 @@ test('a campaign switch cancels the old run and never writes into the new campai
   await startReload(page);
   await show(page, revision(1, { ...manual }, 'other-campaign'));
   const since = await mark(page);
-  await page.waitForTimeout(1100);
+  await page.clock.runFor(1100);
   // The new campaign may show its focused actor first; inspect Vesper there too while the old timers would fire.
   await page.locator('[data-operator-pick="vesper"]').click();
-  await page.waitForTimeout(1100);
+  await page.clock.runFor(1100);
   assert.deepEqual(await phaseWritesSince(page, since), [], 'the old run writes into no caption of the new campaign');
   for (const text of await page.locator('[data-rig-phase]').allInnerTexts()) assert.doesNotMatch(text, PHASES);
 }));
@@ -139,7 +150,7 @@ test('reopening a campaign does not replay commits made while away', { timeout: 
   await show(page, revision(1, { ...manual }, 'other-campaign'));
   await show(page, revision(4, cycled));
   const since = await mark(page);
-  await page.waitForTimeout(1600);
+  await page.clock.runFor(1600);
   assert.deepEqual(await phaseWritesSince(page, since), []);
   assert.match(await caption(page), /Ready/);
 }));
@@ -149,7 +160,7 @@ test('switching the shown actor stops the run; switching back does not replay it
   await page.locator('[data-operator-pick="hex"]').click();
   await page.locator('[data-operator-pick="vesper"]').click();
   const since = await mark(page);
-  await page.waitForTimeout(2200);
+  await page.clock.runFor(2200);
   assert.deepEqual(await phaseWritesSince(page, since), []);
   assert.match(await caption(page), /Spent case chambered/);
 }));
@@ -161,7 +172,7 @@ test('a different weapon at the next revision ends the run without animating a s
   for (const surface of next.surfaces) if (surface.data?.entities?.vesper) surface.data.entities.vesper.weapon = JSON.parse(JSON.stringify(service));
   await show(page, next);
   const since = await mark(page);
-  await page.waitForTimeout(2200);
+  await page.clock.runFor(2200);
   assert.deepEqual(await phaseWritesSince(page, since), []);
   assert.match(await caption(page), /Ready/);
 }));
@@ -189,7 +200,7 @@ for (const [label, away, back] of [['behind a sibling tab', toSibling, backFromS
     assert.equal(await page.locator('section.ruleset-panel[data-panel-id="operations.character"]').count(), 0, 'the Character panel is not drawn');
     await back(page);
     const since = await mark(page);
-    await page.waitForTimeout(2200);
+    await page.clock.runFor(2200);
     assert.deepEqual(await phaseWritesSince(page, since), [], 'the old moving drawing is not re-attached');
     assert.match(await caption(page), /Spent case chambered/);
     assert.equal(await page.locator('[data-rig-part="fx"] > *').count(), 0);
@@ -198,12 +209,12 @@ for (const [label, away, back] of [['behind a sibling tab', toSibling, backFromS
   test(`a commit received while the panel is ${label} is not replayed on return`, { timeout: 60000 }, () => withPage(async (page) => {
     await show(page, revision(2, spent));
     await show(page, revision(3, reloaded));
-    await page.waitForTimeout(2600); // the r3 magazine change finishes in view
+    await page.clock.runFor(2600); // the r3 magazine change finishes in view
     await away(page);
     await show(page, revision(4, cycled)); // the cycle commits while Character is absent
     await back(page);
     const since = await mark(page);
-    await page.waitForTimeout(1800);
+    await page.clock.runFor(1800);
     assert.deepEqual(await phaseWritesSince(page, since), [], 'first sight of the current state, no hidden cycle');
     assert.match(await caption(page), /Ready/);
   }));
@@ -213,6 +224,5 @@ test('a commit seen in view after a return still plays once', { timeout: 60000 }
   await show(page, revision(2, spent));
   await toSibling(page);
   await backFromSibling(page);
-  await show(page, revision(3, reloaded));
-  await page.waitForFunction(() => /Magazine release/.test(document.querySelector('[data-rig-phase="vesper"]')?.textContent || ''));
+  await reloadStarts(page);
 }));
