@@ -10556,3 +10556,36 @@ fn change_is_made_by_one_rule() {
         ],
     );
 }
+
+/// Coins received under a name that already says how many ("15_gp") can't also be counted: the
+/// refusal says how to write them, and one such entry is the coins it names.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn coins_received_by_an_amounts_name_are_counted_once_or_written_plainly() {
+    let mut paid = expect_pack("tavin", &tavin_pack(48, &[])).to_vec();
+    paid.push(refused(
+        0,
+        "Correct received: 15_gp names an amount already. Write gp with the number of coins as its quantity.",
+    ));
+    play_packs(
+        "pack-coins-named-as-an-amount",
+        "Tavin is paid two purses of fifteen gold, then one of five.",
+        vec![tavin()],
+        json!([]),
+        vec![
+            pack_turn(
+                "I take both purses.",
+                vec![
+                    save_packs(0, &[("tavin", json!({"received": [item("15_gp", 2)]}))]),
+                    save_packs(0, &[("tavin", json!({"received": [item("gp", 30)]}))]),
+                ],
+                paid,
+            ),
+            pack_turn(
+                "And the small one.",
+                vec![save_packs(1, &[("tavin", json!({"received": [item("5_gp", 1)]}))])],
+                expect_pack("tavin", &tavin_pack(53, &[])).to_vec(),
+            ),
+        ],
+    );
+}
