@@ -11,6 +11,7 @@ const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-lite-combat-projection.json'), 'utf8'));
 const MAP = 'srd-coordinate-map';
+const SHEET = 'dnd-character';
 
 // refuse: { [action_id]: reason } for the owner's run; unavailable: { [action_id]: reason } for its checks;
 // options: its answers for the hero's controls, the map's unless they name a surface; note: why this host has no Game Master.
@@ -282,7 +283,7 @@ for (const [whose, options, words] of [
 for (const refused of [true, false]) test(`every control ${refused ? 'the rules refuse looks off and says why' : 'that can be used looks lit'}`, { timeout: TEST_TIMEOUT_MS }, async () => {
   const projection = structuredClone(fixture);
   const record = JSON.parse(fs.readFileSync(path.join(__dirname, '../rulesets/srd-lite/package-record.json'), 'utf8'));
-  const declared = [MAP, 'dnd-character'].flatMap((id) => {
+  const declared = [MAP, SHEET].flatMap((id) => {
     const surface = projection.surfaces.find((item) => item.id === id);
     surface.actions = record.ui_surfaces.find((item) => item.id === id).actions.map((action) => ({ ...action,
       actor_parameter: Object.keys(action.bindings || {}).find((key) => action.bindings[key] === 'actor'),
@@ -292,23 +293,23 @@ for (const refused of [true, false]) test(`every control ${refused ? 'the rules 
   const uses = Object.fromEntries(declared.map(({ action }) => [action.cost?.resource, 1]).filter(([name]) => name));
   for (const { data } of projection.surfaces) if (data?.entities?.hero) for (const key of ['resources', 'resource_maxima'])
     data.entities.hero[key] = { ...data.entities.hero[key], ...uses };
-  const spell = { spell: 'speak_with_animals', label: 'Speak with Animals', slots: ['spell_slot_1'], targeting: { action: 'cast-self' } };
+  const spell = { spell: 'pep_talk', label: 'Pep Talk', slots: ['one'], targeting: { action: 'cast-self' } };
   projection.surfaces.find((item) => item.id === MAP).data.entities.find((body) => body.id === 'hero').castable_spells = [spell];
   const answer = (label) => ({ available: !refused, reason: refused ? `${label} is refused.` : null });
   const options = declared.map(({ surface, action }) => ({ surface, action: action.id, asks_gm: !action.intent, ...answer(action.label),
-    casts: action.id === 'cast-self' ? [{ spell: spell.spell, slot: 'spell_slot_1', ...answer(spell.label) }] : [] }));
+    casts: action.id === 'cast-self' ? [{ spell: spell.spell, slot: 'one', ...answer(spell.label) }] : [] }));
   const unavailable = refused ? Object.fromEntries(declared.map(({ action }) => [action.id, `${action.label} is refused.`])) : {};
   const browser = await launch();
   try {
     const { page, errors } = await open(browser, { projection, options, unavailable, note: refused ? 'No Game Master here.' : null });
-    const drawn = () => page.evaluate(() => [...document.querySelectorAll('[data-panel-id="srd-coordinate-map"] button, [data-panel-id="dnd-character"] button')]
+    const drawn = () => page.evaluate((panels) => [...document.querySelectorAll(panels.map((id) => `[data-panel-id="${id}"] button`).join())]
       .map((button) => ({ button, id: ['tacticalAction', 'panelActionId', 'sayAction', 'readyMapAction', 'castSpell'].map((key) => button.dataset[key]).find(Boolean) }))
       .filter(({ id }) => id)
       .map(({ button, id }) => {
         const style = getComputedStyle(button);
         return { id, queue: Boolean(button.closest('.map-commit-strip')), looksOff: Number(style.opacity) < 1 || style.borderTopStyle === 'dashed',
           why: button.getAttribute('aria-description') || '' };
-      }));
+      }), [MAP, SHEET]);
     await page.getByRole('tab', { name: /^\W*Character/ }).first().click();
     const casts = declared.filter(({ action }) => action.bindings?.spell).map(({ action }) => action.id);
     const wanted = [...new Set(declared.map(({ action }) => action.id).filter((id) => !casts.includes(id)).concat(spell.spell))];
