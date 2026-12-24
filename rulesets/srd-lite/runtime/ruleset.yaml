@@ -53333,7 +53333,11 @@ tools:
               do:
               - set:
                   field: _options
+                  value: null
+              - set:
+                  field: _options
                   value: definitions.srd_advancement_option_sets[_set.option_set]
+                condition: _set.option_set in definitions.srd_advancement_option_sets
               - for_each:
                   collection: _options
                   as: _option
@@ -53549,7 +53553,11 @@ tools:
           on_true:
           - set:
               field: _listed
+              value: null
+          - set:
+              field: _listed
               value: definitions.srd_advancement_option_sets[_set.option_set]
+            condition: _set.option_set in definitions.srd_advancement_option_sets
           - for_each:
               collection: _listed
               as: _option
@@ -53831,7 +53839,11 @@ tools:
             within: []
       - set:
           field: _mastery_weapons
+          value: null
+      - set:
+          field: _mastery_weapons
           value: definitions.srd_advancement_option_sets[_mastery_set]
+        condition: _mastery_set in definitions.srd_advancement_option_sets
       - set:
           field: _swap_options
           value: []
