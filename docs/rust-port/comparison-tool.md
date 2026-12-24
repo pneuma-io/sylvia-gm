@@ -402,7 +402,7 @@ sylvia-compare browse --session crates/sylvia-compare/browser/<name>.session.jso
 
 `browse` runs the steps, writes `browse.recording.json` in the work folder, and fails when a
 `run` step exits non-zero or a step records `expect_failed`. `docs/rust-port/check.sh` runs every
-browser session.
+browser session, and keeps the work folder of one that fails.
 
 - `{"run": {"argv": [...], "env": {...}}}` runs a program (a `tests/*.cjs` file against the live
   host, usually with `${origin}`); its exit code is recorded and its output kept in
