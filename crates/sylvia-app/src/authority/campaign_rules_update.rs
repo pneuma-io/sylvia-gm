@@ -1302,7 +1302,8 @@ fn compare(
         report.report(&format!("{path}.tools.{}", prior.name), contract_changed);
     }
     for prior in &old.state_schemas {
-        if new.state_schemas.iter().rev().find(|item| item.key == prior.key) != Some(prior) {
+        let other = new.state_schemas.iter().rev().find(|item| item.key == prior.key);
+        if !other.is_some_and(|other| prior.same_contract(other)) {
             report.report(&format!("{path}.state_schemas.{}", prior.key), contract_changed);
         }
     }

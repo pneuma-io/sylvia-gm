@@ -14361,6 +14361,24 @@
   "role": "primary",
   "state_schemas": [
     {
+      "example": {
+        "advancement": {
+          "allocation": "Each character earns their own levels.",
+          "maximum_level": 20,
+          "method": "milestone",
+          "milestones": [
+            {
+              "alternative_outcomes": "No level is earned.",
+              "id": "example",
+              "target_level": 20,
+              "trigger": "The characters finish an adventure."
+            }
+          ],
+          "recipients": "per_character",
+          "starting_level": 1,
+          "timing": "At the next Long Rest."
+        }
+      },
       "key": "state",
       "references": [],
       "required": true,

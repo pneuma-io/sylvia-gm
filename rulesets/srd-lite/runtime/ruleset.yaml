@@ -40019,6 +40019,8 @@ character_building:
       reason: This campaign goes up to level {campaign.advancement.maximum_level}.
     - condition: campaign.combat == null or campaign.combat.encounter_active != true
       reason: Finish the fight before levelling up.
+    earned:
+    - set: {field: advancement_target, value: next_level}
     facts: survey_srd_advancement
     choices:
     - id: class

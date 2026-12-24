@@ -29,7 +29,7 @@ use sylvia_engine::exec::context::{NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::{execute_tool, Combat, MemoryStateBridge, StateBridge, ToolHost};
 use sylvia_engine::expr::{evaluate_expression, Dict, EvalContext, Value};
 use sylvia_engine::ruleset::character_building::{
-    self as format, CharacterBuilding, Choice, Flow, Pick, Requirement,
+    self as format, Calculation, CharacterBuilding, Choice, Flow, Pick, Requirement,
 };
 use sylvia_engine::ruleset::state_kinds::{Declarations, STATE_KINDS};
 
@@ -346,6 +346,43 @@ impl Rules {
         Character::blank(&self.building.participant_kind, schema_id)
     }
 
+    /// `character` with its next level earned: the fields `advancement.earned` sets, for
+    /// `advancement.requires` to read. Unchanged when these rules need no award, and at the highest
+    /// level they allow. The award tools decide when a level is earned; this says what that leaves
+    /// on the character.
+    pub fn earn(&self, character: &Character, campaign: &Json) -> Result<Character, Refusal> {
+        let Some(advancement) = self.building.advancement.as_ref().filter(|rules| !rules.earned.is_empty())
+        else {
+            return Ok(character.clone());
+        };
+        let refuse = |reason: String| Refusal::one(Finding::ruleset("ruleset_award", None, reason));
+        let mut scope = self.scope(character, campaign);
+        let whole = |expression: &str, name: &str| {
+            self.eval(expression, &scope)
+                .and_then(|value| {
+                    as_int(&value).ok_or_else(|| "gives no whole number for this character".into())
+                })
+                .map_err(|error| refuse(format!("{}.advancement.{name}: {error}", format::SECTION)))
+        };
+        let level = whole(&advancement.level, "level")?;
+        if level >= whole(&advancement.maximum_level, "maximum_level")? {
+            return Ok(character.clone());
+        }
+        scope.insert("next_level".into(), Value::Int(level + 1));
+        let mut state = to_dict(&character.state);
+        for (field, value) in
+            self.calculate(&advancement.earned, "advancement.earned", scope, &character.state)
+        {
+            let value = value.map_err(refuse)?;
+            nested_set(&mut state, &field, Value::from_json(&value))
+                .map_err(|error| refuse(format!("'{field}': {}", error.message())))?;
+        }
+        let mut earned = character.clone();
+        earned.state = to_json(&state).map_err(unwritable("state"))?;
+        self.check_result(character, &earned)?;
+        Ok(earned)
+    }
+
     /// The choices open to `character` given the answers so far. Never fails: a closed offer
     /// says why.
     pub fn offer(&self, stage: Stage, character: &Character, picks: &Json, campaign: &Json) -> Offer {
@@ -584,10 +621,7 @@ impl Rules {
             });
             return (None, offer);
         };
-        let mut scope = Dict::new();
-        scope.insert("character".into(), character.participant());
-        scope.insert("state".into(), Value::from_json(&character.state));
-        scope.insert("campaign".into(), Value::from_json(campaign));
+        let mut scope = self.scope(character, campaign);
         if let (Stage::Advancement, Some(advancement)) = (stage, &self.building.advancement) {
             let path = format!("{}.advancement", format::SECTION);
             let level = match self.eval(&advancement.level, &scope).map(|value| as_int(&value)) {
@@ -1088,16 +1122,34 @@ impl Rules {
         evaluate_expression(expression, &context).map_err(|error| error.to_string())
     }
 
-    /// Each derived field's value for `character`, in order, or why it couldn't be computed.
-    fn derive(&self, character: &Character, campaign: &Json) -> Vec<(String, Result<Json, String>)> {
+    /// What an expression about `character` reads before any choice.
+    fn scope(&self, character: &Character, campaign: &Json) -> Dict {
         let mut scope = Dict::new();
         scope.insert("character".into(), character.participant());
+        scope.insert("state".into(), Value::from_json(&character.state));
         scope.insert("campaign".into(), Value::from_json(campaign));
-        let mut state = to_dict(&character.state);
+        scope
+    }
+
+    /// Each derived field's value for `character`, in order, or why it couldn't be computed.
+    fn derive(&self, character: &Character, campaign: &Json) -> Vec<(String, Result<Json, String>)> {
+        self.calculate(&self.building.derive, "derive", self.scope(character, campaign), &character.state)
+    }
+
+    /// The value each calculation of the list at `path` gives its field, in order, or why it
+    /// couldn't be computed.
+    fn calculate(
+        &self,
+        calculations: &[Calculation],
+        path: &str,
+        mut scope: Dict,
+        state: &Json,
+    ) -> Vec<(String, Result<Json, String>)> {
+        let mut state = to_dict(state);
         let mut out = Vec::new();
-        for (index, calculation) in self.building.derive.iter().enumerate() {
+        for (index, calculation) in calculations.iter().enumerate() {
             scope.insert("state".into(), Value::dict(state.clone()));
-            let at = format!("{}.derive[{index}]", format::SECTION);
+            let at = format!("{}.{path}[{index}]", format::SECTION);
             if let Some(condition) = &calculation.condition {
                 match self.eval(condition, &scope) {
                     Ok(value) if value.truthy() => {}

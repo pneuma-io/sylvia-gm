@@ -751,3 +751,79 @@ fn a_choice_repeated_over_a_table_is_offered_once_per_row_and_answered_by_row() 
         rules.check(Stage::Advancement, &character, &json!({"oath": "ward", "gift": ["river"]}), &campaign());
     assert!(codes(&findings).contains(&"answer_type"), "{findings:?}");
 }
+
+/// The practice Ruleset whose Game Master awards the marks a rank costs.
+fn with_award(earned: &str) -> String {
+    let runtime = RUNTIME.replace(
+        "    facts: survey_wanderer\n",
+        &format!("    earned:\n{earned}    facts: survey_wanderer\n"),
+    );
+    assert_ne!(runtime, RUNTIME);
+    runtime
+}
+
+const MARKS_AWARD: &str =
+    "    - set: {field: marks, value: 'state.marks + definitions.ranks[next_level].price'}\n";
+
+#[test]
+fn an_award_leaves_the_character_what_the_next_level_reads_and_nothing_else() {
+    let rules = declared_rules(&with_award(MARKS_AWARD));
+    let mut poor = created();
+    poor.state["marks"] = json!(0);
+    assert!(!rules.offer(Stage::Advancement, &poor, &json!({}), &campaign()).open);
+    let earned = rules.earn(&poor, &campaign()).unwrap();
+    assert_eq!(written_fields(&poor.state, &earned.state).into_iter().collect::<Vec<_>>(), ["marks"]);
+    assert_eq!(earned.state["marks"], json!(3));
+    assert_eq!(earned.data, poor.data);
+    let applied =
+        rules.apply(Stage::Advancement, &earned, &json!({"oath": "ward"}), &campaign(), "seed").unwrap();
+    assert_eq!((applied.level, &applied.character.state["marks"]), (Some(2), &json!(0)));
+}
+
+/// Each calculation reads what the ones before it set, and one whose condition is false sets
+/// nothing.
+#[test]
+fn an_award_of_several_fields_is_worked_out_in_order() {
+    let rules = Rules::load(
+        NAMESPACE,
+        with_award(
+            "    - {set: {field: marks, value: '10'}}\n    - {set: {field: marks, value: state.marks + next_level}}\n    - {set: {field: marks, value: '0'}, condition: state.rank > 1}\n",
+        )
+        .as_bytes(),
+        None,
+    )
+    .unwrap();
+    assert_eq!(rules.earn(&created(), &campaign()).unwrap().state["marks"], json!(12));
+}
+
+#[test]
+fn a_character_is_unchanged_where_no_award_is_needed_or_no_level_is_left() {
+    let character = created();
+    assert_eq!(rules().earn(&character, &campaign()).unwrap(), character);
+    let rules = declared_rules(&with_award(MARKS_AWARD));
+    let mut highest = created();
+    highest.state["rank"] = json!(4);
+    assert_eq!(rules.earn(&highest, &campaign()).unwrap(), highest);
+}
+
+#[test]
+fn an_award_the_rules_cannot_make_is_refused_as_theirs() {
+    let refused = |earned: &str, character: &Character| {
+        let refusal = declared_rules(&with_award(earned)).earn(character, &campaign()).unwrap_err();
+        assert!(refusal.findings[0].is_ruleset_defect() && refusal.findings[0].refuses(), "{refusal:?}");
+        (refusal.findings[0].code, refusal.findings[0].reason.clone())
+    };
+    // A value that can't be worked out names the calculation.
+    let (code, reason) = refused("    - set: {field: marks, value: 'state.coins + 1'}\n", &created());
+    assert_eq!(code, "ruleset_award");
+    assert!(reason.contains("character_building.advancement.earned[0]"), "{reason}");
+    // What it sets is held to the character's declared kind, as a level's writes are.
+    let (code, reason) = refused("    - set: {field: marks, value: \"'many'\"}\n", &created());
+    assert_eq!(code, "ruleset_result_schema");
+    assert!(reason.contains("'marks' is string, declared as integer"), "{reason}");
+    let mut unranked = created();
+    unranked.state["rank"] = json!("first");
+    let (code, reason) = refused(MARKS_AWARD, &unranked);
+    assert_eq!(code, "ruleset_award");
+    assert!(reason.starts_with("character_building.advancement.level: "), "{reason}");
+}

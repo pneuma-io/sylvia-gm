@@ -18,29 +18,27 @@
 //! - Every level's picks, and the level each climb reached, are printed with the seed, so a
 //!   failure is rebuilt from the log alone.
 //!
-//! What the format doesn't declare yet comes from the data file's `characters` entry: the
-//! campaign the characters level up in (`campaign`), and what makes a level due in it
-//! (`level_due`, a template of state fields filled with `{next_level}`).
+//! Each level is earned first, by the award the rules declare (`advancement.earned`), in the
+//! campaign the package's own `state` example describes.
 
-use crate::common::{fill, values};
 use crate::report::{Finding, Place};
 use crate::verdict::{cause, engine_words, Kind};
 use crate::Seeded;
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};
-use sylvia_app::character_building::{Character as Sheet, Offer, OfferedChoice, Rules, Stage, UNANSWERABLE};
+use sylvia_app::character_building::{
+    Character as Sheet, Offer, OfferedChoice, Refusal, Rules, Stage, UNANSWERABLE,
+};
 
 /// The situation name a levelling finding is reported under.
 pub const LEVELLING: &str = "levelling";
 
-/// The package's rules, and what a climb needs that the format doesn't declare.
+/// The package's rules, and the campaign its characters climb in.
 pub struct Levelling {
     pub package: String,
     pub rules: Rules,
     /// The campaign's state, as the rules read it (`campaign`).
     pub campaign: J,
-    /// State fields that make the next level due, filled with `{next_level}`.
-    pub level_due: J,
 }
 
 /// How one level went.
@@ -79,16 +77,6 @@ pub struct Climb {
 }
 
 impl Levelling {
-    /// The character with the next level made due.
-    pub fn due(&self, character: &Sheet, next_level: i64) -> Sheet {
-        let mut due = character.clone();
-        let fields = fill(&self.level_due, &values([("next_level", json!(next_level))]));
-        if let (Some(state), Some(fields)) = (due.state.as_object_mut(), fields.as_object()) {
-            state.extend(fields.clone());
-        }
-        due
-    }
-
     /// Climbs from `start` (at `level`) to the highest level the rules allow, one level at a time.
     pub fn climb(&self, label: &str, start: &Sheet, level: i64, seed: u64) -> Climb {
         let mut climb = Climb::default();
@@ -97,14 +85,21 @@ impl Levelling {
         let mut previous = json!({});
         let mut at = level;
         loop {
-            let due = self.due(&character, at + 1);
-            let offer = self.rules.offer(Stage::Advancement, &due, &json!({}), &self.campaign);
+            let offer = self.rules.offer(Stage::Advancement, &character, &json!({}), &self.campaign);
             climb.maximum = climb.maximum.or(offer.maximum_level);
             if !offer.open && offer.maximum_level.is_some_and(|maximum| at >= maximum) {
                 break;
             }
             let tag = format!("{}/{label}/{}", self.package, at + 1);
-            match self.level(&self.campaign, &due, &previous, &mut seeded, &tag, label, &mut climb.findings) {
+            match self.level(
+                &self.campaign,
+                &character,
+                &previous,
+                &mut seeded,
+                &tag,
+                label,
+                &mut climb.findings,
+            ) {
                 Step::Applied { character: next, level: reached, picks, defects } => {
                     println!("levels: {} {label} seed {seed}: level {reached} picks {picks}", self.package);
                     for defect in defects {
@@ -138,8 +133,8 @@ impl Levelling {
         climb
     }
 
-    /// One level for `character` (already due) in `campaign`: picks drawn from the offer, then
-    /// applied. Findings go to `findings`, placed at the level tried under [`LEVELLING`].
+    /// One level for `character` in `campaign`: earned, picks drawn from the offer, then applied.
+    /// Findings go to `findings`, placed at the level tried under [`LEVELLING`].
     #[expect(
         clippy::too_many_arguments,
         reason = "one level's inputs; the after-fight level-up passes its own campaign"
@@ -161,6 +156,17 @@ impl Levelling {
             situation: LEVELLING.to_owned(),
         };
         let mut picks = json!({});
+        let earned = match self.rules.earn(character, campaign) {
+            Ok(earned) => earned,
+            Err(refusal) => {
+                findings.push((
+                    place.clone(),
+                    finding(&self.package, &place, Kind::OfferedRefused, &refused(&refusal), &picks, tag),
+                ));
+                return Step::Failed;
+            }
+        };
+        let character = &earned;
         let mut read = BTreeSet::new();
         loop {
             let offer = self.rules.offer(Stage::Advancement, character, &picks, campaign);
@@ -230,13 +236,9 @@ impl Levelling {
                     .collect(),
             },
             Err(refusal) => {
-                let text = refusal.findings.first().map_or_else(
-                    || "refused".to_owned(),
-                    |first| format!("{}: {}", first.code, first.reason),
-                );
                 findings.push((
                     place.clone(),
-                    finding(&self.package, &place, Kind::CheckedThenRefused, &text, &picks, tag),
+                    finding(&self.package, &place, Kind::CheckedThenRefused, &refused(&refusal), &picks, tag),
                 ));
                 Step::Failed
             }
@@ -430,6 +432,14 @@ fn take<'a>(seeded: &mut Seeded, items: &[&'a str], count: usize) -> Vec<&'a str
     out
 }
 
+/// A refusal's first finding, as a cause.
+fn refused(refusal: &Refusal) -> String {
+    refusal
+        .findings
+        .first()
+        .map_or_else(|| "refused".to_owned(), |first| format!("{}: {}", first.code, first.reason))
+}
+
 fn finding(package: &str, place: &Place, kind: Kind, text: &str, picks: &J, tag: &str) -> Finding {
     let cause = cause(text);
     Finding {
@@ -475,6 +485,8 @@ character_building:
     requires:
     - condition: state.due != null and state.due >= next_level
       reason: 'Rank {next_level} hasn''t been earned yet.'
+    earned:
+    - set: {field: due, value: next_level}
     choices:
     - id: path
       label: Path
@@ -505,13 +517,12 @@ tools:
     - publish: {fields: {rank: _next}}
 ";
 
-    fn levelling(runtime: &str, level_due: J) -> Levelling {
+    fn levelling(runtime: &str) -> Levelling {
         Levelling {
             package: "practice.climbers".into(),
             rules: Rules::load("practice.climbers", runtime.as_bytes(), None)
                 .expect("the made-up rules load"),
             campaign: json!({}),
-            level_due,
         }
     }
 
@@ -524,13 +535,9 @@ tools:
         }
     }
 
-    fn due() -> J {
-        json!({"due": "{next_level}"})
-    }
-
     #[test]
     fn a_climb_reaches_the_highest_level_answering_every_row_and_repeats_with_its_seed() {
-        let levelling = levelling(RUNTIME, due());
+        let levelling = levelling(RUNTIME);
         let climb = levelling.climb("wren", &start(), 1, 7);
         assert_eq!(climb.maximum, Some(5));
         assert_eq!(climb.stopped, None);
@@ -552,7 +559,7 @@ tools:
     /// With no earlier answer to repeat, a single pick mostly takes what the sheet holds.
     #[test]
     fn the_first_level_mostly_keeps_to_the_path_the_sheet_holds() {
-        let levelling = levelling(RUNTIME, due());
+        let levelling = levelling(RUNTIME);
         let mut sheet = start();
         sheet.state["paths"] = json!(["river"]);
         let kept = (0..40)
@@ -573,7 +580,7 @@ tools:
                 "    choices:\n    - id: path\n",
                 &format!("    choices:\n{choice}    - id: path\n"),
             );
-            let climb = levelling(&runtime, due()).climb("wren", &start(), 1, 7);
+            let climb = levelling(&runtime).climb("wren", &start(), 1, 7);
             let kinds: BTreeSet<&str> = climb.findings.iter().map(|(_, found)| found.kind.name()).collect();
             assert_eq!(kinds.into_iter().collect::<Vec<_>>(), ["offered_refused"]);
             (climb.findings[0].1.cause.clone(), climb.findings[0].1.vector["picks"].clone(), climb.stopped)
@@ -594,11 +601,26 @@ tools:
     }
 
     #[test]
-    fn a_level_not_yet_due_ends_the_climb_with_the_rules_reason_and_is_no_failure() {
-        let climb = levelling(RUNTIME, json!({})).climb("wren", &start(), 1, 7);
+    fn a_level_no_award_opens_ends_the_climb_with_the_rules_reason_and_is_no_failure() {
+        let runtime = RUNTIME.replace("    earned:\n    - set: {field: due, value: next_level}\n", "");
+        assert_ne!(runtime, RUNTIME);
+        let climb = levelling(&runtime).climb("wren", &start(), 1, 7);
         assert!(climb.levels.is_empty());
         assert!(climb.findings.is_empty());
         assert_eq!(climb.stopped.as_deref(), Some("level 2: closed: Rank 2 hasn't been earned yet."));
+    }
+
+    #[test]
+    fn an_award_the_rules_cannot_make_is_offered_refused_at_the_level_it_was_for() {
+        let runtime =
+            RUNTIME.replace("{field: due, value: next_level}", "{field: due, value: state.toll + 1}");
+        assert_ne!(runtime, RUNTIME);
+        let climb = levelling(&runtime).climb("wren", &start(), 1, 7);
+        assert_eq!(climb.findings.len(), 1);
+        let (place, found) = &climb.findings[0];
+        assert_eq!((found.kind, place.level), (Kind::OfferedRefused, 2));
+        assert!(found.cause.starts_with("ruleset_award: "), "{}", found.cause);
+        assert_eq!(climb.stopped.as_deref(), Some("level 2: refused"));
     }
 
     #[test]
@@ -608,7 +630,7 @@ tools:
             "    - {name: character_state, resolve: entity}\n    effects:",
             "    - {name: character_state, resolve: entity}\n    - {name: toll, type: integer, from_state: state.toll}\n    effects:",
         );
-        let climb = levelling(&runtime, due()).climb("wren", &start(), 1, 7);
+        let climb = levelling(&runtime).climb("wren", &start(), 1, 7);
         assert!(climb.levels.is_empty());
         let kinds: Vec<(Kind, i64, &str)> = climb
             .findings
@@ -622,7 +644,7 @@ tools:
     #[test]
     fn engine_words_in_the_offer_are_found_once_per_level() {
         let runtime = RUNTIME.replace("      label: Path\n", "      label: path_taken\n");
-        let climb = levelling(&runtime, due()).climb("wren", &start(), 1, 7);
+        let climb = levelling(&runtime).climb("wren", &start(), 1, 7);
         let words: Vec<(Kind, i64)> = climb
             .findings
             .iter()

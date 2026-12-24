@@ -213,6 +213,8 @@ panels. A source document the package cites may be added, and may have a new ver
 Ruleset's own `ruleset-source.yaml` and a Setting's own files have in every revision; one that goes,
 or whose id, document id, media type or licence changes, stops the update.
 
+A state schema (`state_schemas`) keeps everything but its `example`, which no campaign holds.
+
 A character contract keeps its schema, its saved state fields and its `initial_state_calculations`.
 The saved state may gain optional fields. `initial_state_validation` may change in any way, or come or
 go: it checks a character being made, loaded from a file or placed in a new campaign, and never one
@@ -301,6 +303,63 @@ player as written.
 The characters Sylvia ships are held to the same list: each item in a shipped character's
 `inventory` has a name there and a number in `inventory_quantities`, and an amount is a counted
 item ("bead", 9), not an item of its own ("9 glass beads"). A player's own character isn't.
+
+## What an award leaves, and an example campaign
+
+Where a character's level waits for the Game Master to award it, two declarations let the checks
+earn one without a Game Master:
+
+- **`earned`**, in the runtime's `character_building.advancement`, says what an award leaves on the
+  character once the next level is earned.
+- **`example`**, on the package's `state_schemas` entry with the key `state`, is a made-up campaign's
+  state. The character rules read it as `campaign`. It has to fit that entry's `schema`.
+
+This Ruleset gives a sailor a mark at the end of each voyage. A rank costs one mark, and a
+campaign can stop at a rank of its own:
+
+```yaml
+character_building:
+  participant_kind: sailor
+  advancement:
+    level: state.rank
+    maximum_level: '6'
+    requires:
+    - condition: state.unspent_marks > 0
+      reason: '{character.data.name} has no mark to spend yet.'
+    - condition: next_level <= campaign.voyage.highest_rank
+      reason: This campaign goes up to rank {campaign.voyage.highest_rank}.
+    earned:
+    - set: {field: unspent_marks, value: state.unspent_marks + 1}
+    choices: []
+    apply: promote_sailor        # raises the rank and spends the mark
+```
+
+```yaml
+state_schemas:
+- key: state
+  required: true
+  schema:
+    type: object
+    required: [voyage]
+    properties:
+      voyage:
+        type: object
+        required: [highest_rank]
+        properties: {highest_rank: {type: integer, minimum: 1, maximum: 6}}
+        additionalProperties: false
+    additionalProperties: false
+  example:
+    voyage: {highest_rank: 6}
+```
+
+Each calculation is `{set: {field, value}, condition}`; the condition is optional. It may read
+`character`, `state`, `campaign`, `next_level` and `definitions`, and sets a field of the character's
+state. The ruleset check reports an `earned` field that no condition of `requires` reads, since
+such an award could never open a level.
+
+Let the example allow every level your rules have: a level it closes is one the checks can't
+play. A Ruleset whose levels need no award leaves `earned` out, and one whose character rules read
+nothing of the campaign needs no `example`.
 
 ## What a tool costs: resources and spends
 

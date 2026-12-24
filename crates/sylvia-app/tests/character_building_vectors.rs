@@ -23,13 +23,13 @@ fn read_json(path: &str) -> J {
     serde_json::from_str(&text).unwrap_or_else(|error| panic!("{path}: {error}"))
 }
 
-/// One package's rules, its starting characters and the campaign they level up in.
+/// One package's rules, its starting characters and the campaign they level up in: the one its
+/// own `state` example describes.
 struct Table {
     rules: Rules,
     declaration: ParticipantArtifactDeclaration,
     starters: J,
     campaign: J,
-    level_due: String,
 }
 
 impl Table {
@@ -43,6 +43,8 @@ impl Table {
             .find(|item| item.kind == kind)
             .unwrap_or_else(|| panic!("no {kind} in the package"))
             .clone();
+        let campaign = manifest.state_schemas.iter().find(|item| item.key == "state");
+        let campaign = campaign.and_then(|item| item.example.as_ref()).expect("the package gives an example");
         let runtime = std::fs::read(repository(&text("runtime"))).expect("the runtime reads");
         let rules = Rules::load(&text("package"), &runtime, Some(&declaration))
             .unwrap_or_else(|unavailable| panic!("character_building doesn't load: {unavailable:#?}"));
@@ -50,8 +52,7 @@ impl Table {
             rules,
             declaration,
             starters: read_json(&text("starters")),
-            campaign: vectors["campaign"].clone(),
-            level_due: text("level_due"),
+            campaign: J::Object(campaign.clone()),
         }
     }
 
@@ -202,9 +203,7 @@ fn hand_checked_levels_give_the_printed_rules_character() {
                 }
                 for _ in 0..level["times"].as_u64().unwrap_or(1) {
                     assert!(refused.is_null(), "{name}: refused before its last level: {refused}");
-                    let offer =
-                        table.rules.offer(Stage::Advancement, &character, &json!({}), &table.campaign);
-                    character.state[&table.level_due] = json!(offer.next_level);
+                    character = table.rules.earn(&character, &table.campaign).expect("the level is earned");
                     let picks = table.complete(&character, &level["picks"]);
                     for key in level["unasked"].as_array().into_iter().flatten() {
                         let pointer = format!("/{}", key.as_str().expect("a choice's key").replace('.', "/"));

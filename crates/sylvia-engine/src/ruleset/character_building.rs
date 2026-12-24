@@ -14,6 +14,7 @@
 //!     level: <expression>            # the character's current level
 //!     maximum_level: <expression>
 //!     requires: [{condition: <expression>, reason: <player words>}]
+//!     earned: [{set: {field, value}, condition}]   # optional: what earning `next_level` writes
 //!     facts: <tool>                  # optional: read-only, publishes what the choices read
 //!     choices: [...]
 //!     apply: <tool>
@@ -174,6 +175,9 @@ pub struct Advancement {
     pub level: String,
     pub maximum_level: String,
     pub requires: Vec<Requirement>,
+    /// What earning `next_level` writes on the character's state, for `requires` to read. Empty
+    /// when a level needs no award.
+    pub earned: Vec<Calculation>,
 }
 
 /// One computed state field.
@@ -698,6 +702,107 @@ impl Reader {
         let apply = self.text(map, "apply", path, true);
         Some(Flow { facts, choices, apply: apply? })
     }
+
+    /// Whether `requires` reads each state field that `earned` sets. An award nothing reads could
+    /// never open a level.
+    fn award_is_read(&mut self, earned: &[Calculation], requires: &[Requirement]) {
+        let mut read = Vec::new();
+        for requirement in requires {
+            if let Ok(node) = parse_expression(&requirement.condition) {
+                state_fields(&node, &mut read);
+            }
+        }
+        for (index, award) in earned.iter().enumerate() {
+            let field = &award.field;
+            let within = |outer: &str, inner: &str| {
+                outer.is_empty()
+                    || inner.strip_prefix(outer).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+            };
+            if !read.iter().any(|name| within(name, field) || within(field, name)) {
+                self.report(
+                    "award_unread",
+                    &format!(".advancement.earned[{index}].set.field"),
+                    format!("Earning a level sets '{field}', but no condition in advancement.requires reads it, so the award could never open a level."),
+                    format!("Read state.{field} in a condition of advancement.requires, or set the field that condition reads."),
+                );
+            }
+        }
+    }
+
+    /// The calculations listed under `key`: `[{set: {field, value}, condition}]`.
+    fn calculations(&mut self, map: &Json, key: &str, path: &str) -> Vec<Calculation> {
+        let path = format!("{path}.{key}");
+        let items = match map.get(key) {
+            None | Some(Json::Null) => return Vec::new(),
+            Some(Json::Array(items)) => items,
+            Some(_) => {
+                self.report(
+                    "character_building_shape",
+                    &path,
+                    format!("'{key}' must be a list."),
+                    "List each calculation as {set: {field, value}, condition}.",
+                );
+                return Vec::new();
+            }
+        };
+        let mut out = Vec::new();
+        for (index, item) in items.iter().enumerate() {
+            let at = format!("{path}[{index}]");
+            let Some(item) = self.object(item, &at, "A calculation") else { continue };
+            self.known_keys(item, &at, &["set", "condition"]);
+            let condition = self.expression(item, "condition", &at, false);
+            let set = item.get("set").and_then(|set| self.object(set, &format!("{at}.set"), "'set'"));
+            let Some(set) = set else { continue };
+            self.known_keys(set, &format!("{at}.set"), &["field", "value"]);
+            let field = self.text(set, "field", &format!("{at}.set"), true);
+            let value = self.expression(set, "value", &format!("{at}.set"), true);
+            if let Some(field) = &field {
+                if !is_field_path(field) {
+                    self.report(
+                        "character_building_field",
+                        &format!("{at}.set.field"),
+                        format!("'{field}' isn't a field path."),
+                        "Name a state field, such as \"max_hp\".",
+                    );
+                }
+            }
+            if let (Some(field), Some(value)) = (field, value) {
+                out.push(Calculation { field, value, condition });
+            }
+        }
+        out
+    }
+}
+
+/// The path under `state` of every state field read, such as `marks` or `resources.marks`; empty
+/// for a read of the whole state. A path stops at an index the expression works out.
+fn state_fields(node: &Node, out: &mut Vec<String>) {
+    match node {
+        Node::Literal(_) => {}
+        Node::Field(segments) => {
+            if let Some((_, index)) = segments.first().filter(|(name, _)| name == "state") {
+                let mut path = Vec::new();
+                if index.is_none() {
+                    for (name, index) in &segments[1..] {
+                        path.push(name.as_str());
+                        if index.is_some() {
+                            break;
+                        }
+                    }
+                }
+                out.push(path.join("."));
+            }
+            for index in segments.iter().filter_map(|(_, index)| index.as_ref()) {
+                state_fields(index, out);
+            }
+        }
+        Node::Unary(_, operand) => state_fields(operand, out),
+        Node::Binary(_, left, right) => {
+            state_fields(left, out);
+            state_fields(right, out);
+        }
+        Node::Call(_, args) => args.iter().for_each(|arg| state_fields(arg, out)),
+    }
 }
 
 /// The first segment of every field read.
@@ -800,13 +905,15 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             reader.known_keys(
                 advancement,
                 ".advancement",
-                &["level", "maximum_level", "requires", "facts", "choices", "apply"],
+                &["level", "maximum_level", "requires", "earned", "facts", "choices", "apply"],
             );
             let level = reader.expression(advancement, "level", ".advancement", true);
             let maximum_level = reader.expression(advancement, "maximum_level", ".advancement", true);
             let requires = reader.requirements(advancement, "requires", ".advancement");
+            let earned = reader.calculations(advancement, "earned", ".advancement");
+            reader.award_is_read(&earned, &requires);
             let flow = reader.flow(advancement, ".advancement");
-            Some(Advancement { flow: flow?, level: level?, maximum_level: maximum_level?, requires })
+            Some(Advancement { flow: flow?, level: level?, maximum_level: maximum_level?, requires, earned })
         }),
     };
     if map.get("creation").is_none() && map.get("advancement").is_none() {
@@ -817,42 +924,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             "Declare 'creation', 'advancement' or both, or remove the section.",
         );
     }
-    let mut derive = Vec::new();
-    match map.get("derive") {
-        None | Some(Json::Null) => {}
-        Some(Json::Array(items)) => {
-            for (index, item) in items.iter().enumerate() {
-                let at = format!(".derive[{index}]");
-                let Some(item) = reader.object(item, &at, "A calculation") else { continue };
-                reader.known_keys(item, &at, &["set", "condition"]);
-                let condition = reader.expression(item, "condition", &at, false);
-                let set = item.get("set").and_then(|set| reader.object(set, &format!("{at}.set"), "'set'"));
-                let Some(set) = set else { continue };
-                reader.known_keys(set, &format!("{at}.set"), &["field", "value"]);
-                let field = reader.text(set, "field", &format!("{at}.set"), true);
-                let value = reader.expression(set, "value", &format!("{at}.set"), true);
-                if let Some(field) = &field {
-                    if !is_field_path(field) {
-                        reader.report(
-                            "character_building_field",
-                            &format!("{at}.set.field"),
-                            format!("'{field}' isn't a field path."),
-                            "Name a state field, such as \"max_hp\".",
-                        );
-                    }
-                }
-                if let (Some(field), Some(value)) = (field, value) {
-                    derive.push(Calculation { field, value, condition });
-                }
-            }
-        }
-        Some(_) => reader.report(
-            "character_building_shape",
-            ".derive",
-            "'derive' must be a list.",
-            "List each calculation as {set: {field, value}, condition}.",
-        ),
-    }
+    let derive = reader.calculations(map, "derive", "");
     let building = CharacterBuilding {
         participant_kind: participant_kind.unwrap_or_default(),
         creation,
@@ -1262,6 +1334,44 @@ tools:
 
     fn codes(section: &Json) -> Vec<(&'static str, String)> {
         parse(section, &tools()).unwrap_err().into_iter().map(|f| (f.code, f.path)).collect()
+    }
+
+    #[test]
+    fn an_award_sets_a_field_the_requirements_read() {
+        let award = |field: &str, condition: &str| {
+            let mut section = minimal();
+            section["advancement"]["earned"] = json!([{"set": {"field": field, "value": "next_level"}}]);
+            section["advancement"]["requires"][0]["condition"] = json!(condition);
+            section
+        };
+        let building = parse(&award("earned", "state.earned >= next_level"), &tools()).unwrap();
+        assert_eq!(building.advancement.unwrap().earned.len(), 1);
+        for (field, condition) in [
+            ("awards.level", "max(state.awards.level, 1) >= next_level"),
+            ("awards", "state.awards.level >= next_level"),
+            ("awards.level", "lookup(state.awards, 'level') >= next_level"),
+            ("earned", "definitions.table[state.earned] != null"),
+        ] {
+            assert!(parse(&award(field, condition), &tools()).is_ok(), "{field} read by {condition}");
+        }
+        for (field, condition) in [
+            ("marks", "state.earned >= next_level"),
+            ("earned", "state.earned_twice >= next_level"),
+            ("earned", "campaign.earned >= next_level"),
+        ] {
+            let findings = parse(&award(field, condition), &tools()).unwrap_err();
+            assert_eq!(findings.len(), 1, "{findings:?}");
+            assert_eq!(findings[0].code, "award_unread");
+            assert_eq!(findings[0].path, "character_building.advancement.earned[0].set.field");
+            assert_eq!(
+                findings[0].message,
+                format!("Earning a level sets '{field}', but no condition in advancement.requires reads it, so the award could never open a level.")
+            );
+            assert_eq!(
+                findings[0].guidance,
+                format!("Read state.{field} in a condition of advancement.requires, or set the field that condition reads.")
+            );
+        }
     }
 
     #[test]

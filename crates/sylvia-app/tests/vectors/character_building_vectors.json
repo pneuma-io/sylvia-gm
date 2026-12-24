@@ -5,15 +5,6 @@
   "runtime": "rulesets/srd-lite/runtime/ruleset.yaml",
   "kind": "player_character",
   "starters": "app-data/campaign/srd-starters.json",
-  "level_due": "advancement_target",
-  "campaign": {
-   "advancement": {
-    "method": "milestone",
-    "starting_level": 1,
-    "maximum_level": 20,
-    "recipients": "per_character"
-   }
-  },
   "cases": [
    {
     "name": "A Monk who takes a Cleric level records the Divine Order, and Thaumaturge's extra cantrip",

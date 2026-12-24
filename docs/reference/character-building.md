@@ -30,6 +30,8 @@ character_building:
     requires:                         # every one must hold for a level to be offered
     - condition: state.marks >= definitions.ranks[next_level].price
       reason: 'Rank {next_level} needs more marks than this wanderer has ({state.marks}).'
+    earned:                           # optional: what an award leaves on the character
+    - set: {field: marks, value: 'state.marks + definitions.ranks[next_level].price'}
     facts: survey_wanderer            # optional
     choices: [...]
     apply: advance_wanderer
@@ -45,6 +47,13 @@ then `choices`, then `apply`.
 - **`requires`** are play gates, such as "the level has been earned" or "not during a fight".
   When one fails, the offer is closed and the player reads its `reason`. A reason is a template:
   `{path}` is filled from the same context as the condition.
+- **`earned`** says what a character has once `next_level` is earned: a list of
+  `{set: {field, value}, condition}`, worked out in order, each reading what the ones before it
+  set. Your award tools still decide when that is, and write it themselves; this says the same thing for a
+  path that has no Game Master, such as the try-everything check. A field it sets must be one a
+  condition of `requires` reads, or the award could never open a level. Leave `earned` out when a
+  level needs no award. [Content formats](content-formats.md#what-an-award-leaves-and-an-example-campaign)
+  has a worked example.
 - **`facts`** names an internal tool with the apply tool's two parameters. It runs on a copy of
   the character that is thrown away, and what it `publish`es is read as `facts`. Put work here
   that an expression can't do, such as a loop over the character's lists. If it fails, the flow
@@ -171,7 +180,8 @@ unless every answer passes.
   what was given and what is allowed, and its reason is in player words.
 - **The Ruleset is at fault:** `checked_then_refused` (the apply tool refused answers that passed
   the check) and the `ruleset_` codes, such as `ruleset_expression`, `ruleset_facts`,
-  `ruleset_level`, `ruleset_result_schema`, `ruleset_unwritable` and `ruleset_derive`.
+  `ruleset_level`, `ruleset_award` (an award that couldn't be worked out),
+  `ruleset_result_schema`, `ruleset_unwritable` and `ruleset_derive`.
 - **Reported, never refusing:** a label or reason that can't be written (`ruleset_label`,
   `ruleset_reason_placeholder`), and `choice_unanswerable`. The latter is a choice none of whose
   options could be taken, such as every one already known, or an `assign` whose `values` don't
@@ -194,6 +204,7 @@ and what to change:
 | `character_building_expression_root` | an expression reading a root not listed above, or `option`/`item` where there is none |
 | `character_building_apply_tool` | an `apply` or `facts` tool that is missing, isn't internal, or has the wrong parameters |
 | `character_building_literal_id` | the apply tool or the declaration compares an answer or a row with a written-in id, such as `picks.path == 'warrior'`, instead of reading the option's data |
+| `award_unread` | `earned` sets a field that no condition of `requires` reads |
 | `character_building_empty` | a flow with nothing to do |
 
 The literal-id rule follows `defer`, triggers and initiative blocks in the apply tool. Give an
@@ -219,6 +230,6 @@ entirely its own.
 ## In the try-everything check
 
 The check builds every character up every level these rules allow, drawing each pick from the
-offer with a seed. Each level is classed under its failure names. The check's data file supplies
-two things the format doesn't declare yet: the campaign the characters level up in, and what makes
-a level due. See `crates/sylvia-owner/tests/try_everything/levels.rs`.
+offer with a seed. Each level is classed under its failure names. It earns each level with
+`earned`, in the campaign your state schema's `example` describes. See
+`crates/sylvia-owner/tests/try_everything/levels.rs`.
