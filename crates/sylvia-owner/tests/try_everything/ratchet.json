@@ -72,6 +72,7 @@
           "refused after an earlier step committed: The creature has already spent its Bonus Action this turn.",
           "refused after an earlier step committed: The creature has no action remaining on this turn.",
           "refused after an earlier step committed: The selected attack mode is not available for this weapon.",
+          "refused after an earlier step committed: The weapon in your hand isn't a melee weapon.",
           "refused after an earlier step committed: There is no item worn in that slot.",
           "refused after an earlier step committed: This action's prerequisites are not currently met"
         ],
