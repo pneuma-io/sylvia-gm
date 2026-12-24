@@ -148,7 +148,8 @@ campaigns stay behind, give the source a new `version` and follow these rules:
   its fields, every procedure and resource, and every panel with its controls in their order.
 - Keep `participant_artifacts` as they are, with two exceptions: a character's state may gain optional
   fields, and `initial_state_validation` may change in any way, because it checks characters being made
-  and never those already in a campaign.
+  and never those already in a campaign. The new version's actions must still work for a saved
+  character the new check would refuse, such as one without a choice it now asks for.
 - Keep every required input; an action's own optional one may go. Add an input only as optional.
   Add a field inside an input only as optional, and only to an object that sets
   `additionalProperties: false`. Never remove a field inside an input.

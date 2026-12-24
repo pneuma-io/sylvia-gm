@@ -5,20 +5,23 @@
 //! Each finding is printed as `file:line path: message`, then what to change. A bundled ruleset's
 //! findings name its files in the repository: the runtime under the folder whose
 //! `package-record.json` (or `*-package-record.json`) has the package's id, and that record.
+//! They include what the characters shipped with the app carry (`app-data/campaign`,
+//! `campaign-plans`), under the ruleset each is a character of.
 //! `--counts` prints only each package's count per rule. The command fails when there is any
 //! finding.
 //!
 //! The bundled rulesets' counts per rule are held in `xtask/ratchet.txt` as the `ruleset-check`
 //! measure of `cargo xtask ratchet` ([`bundled_counts`], [`bundled_findings`]).
 
-use crate::util::{error, Result};
+use crate::util::{error, files_under, Context, Result};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::package_runtime::PACKAGE_RUNTIME_PATH;
 use sylvia_app::ruleset_check::{
-    check_package, counts_by_rule, locate_record_lines, undecided_exports, PACKAGE_RECORD_PATH,
+    check_package, check_shipped_pack, counts_by_rule, is_character_of, locate_lines, locate_record_lines,
+    undecided_exports, PACKAGE_RECORD_PATH,
 };
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_domain::error::RulesetDiagnostic;
@@ -177,13 +180,77 @@ fn named(path: &Path) -> Result<Checked> {
 /// repository's source files.
 pub(crate) fn bundled(root: &Path) -> Result<Vec<Checked>> {
     let sources = record_sources(root)?;
+    let archives = bundled_archives(root)?;
     let mut checked = Vec::new();
-    for (name, admitted) in bundled_archives(root)? {
-        let mut findings = check_package(&admitted);
+    for (name, admitted) in &archives {
+        let mut findings = check_package(admitted);
         point_at_sources(root, &sources, &mut findings)?;
-        checked.push(Checked::new(name.to_owned(), &admitted, findings));
+        checked.push(Checked::new((*name).to_owned(), admitted, findings));
+    }
+    for character in shipped_characters(root)? {
+        let mut of = archives.iter().zip(&mut checked).filter_map(|((_, admitted), checked)| {
+            let is_ruleset = |manifest: &&_| is_character_of(manifest, &character.value["participant"]);
+            admitted.manifests.iter().find(is_ruleset).map(|ruleset| (ruleset, checked))
+        });
+        let Some((ruleset, checked)) = of.next() else {
+            crate::fail!("{} {}: a character of no bundled ruleset", character.file, character.path);
+        };
+        let state = format!("{}.entity_state", character.path);
+        let mut found =
+            check_shipped_pack(ruleset, &character.file, &state, &character.value["entity_state"]);
+        if !found.is_empty() {
+            let text = std::fs::read_to_string(root.join(&character.file)).context(&character.file)?;
+            locate_lines(&mut found, &character.file, &text);
+        }
+        checked.findings.extend(found);
     }
     Ok(checked)
+}
+
+/// Where the app ships ready-made characters: the starters and ready campaigns, and the Plans'
+/// own files. The packages beside the Plans are built from these.
+const CHARACTER_FOLDERS: [&str; 2] = ["app-data/campaign", "campaign-plans"];
+
+/// A shipped character as its file has it: the object with a participant and its starting state.
+struct ShippedCharacter {
+    file: String,
+    path: String,
+    value: serde_json::Value,
+}
+
+fn shipped_characters(root: &Path) -> Result<Vec<ShippedCharacter>> {
+    let mut found = Vec::new();
+    for folder in CHARACTER_FOLDERS {
+        let mut files = files_under(&root.join(folder))?;
+        files.sort();
+        for file in files.into_iter().filter(|file| file.ends_with(".json")) {
+            let file = format!("{folder}/{file}");
+            let text = std::fs::read_to_string(root.join(&file)).context(&file)?;
+            let value = serde_json::from_str(&text).context(&file)?;
+            characters_in(&file, "$", value, &mut found);
+        }
+    }
+    Ok(found)
+}
+
+fn characters_in(file: &str, path: &str, value: serde_json::Value, found: &mut Vec<ShippedCharacter>) {
+    use serde_json::Value;
+    match value {
+        value @ Value::Object(_) if value["participant"].is_object() && value["entity_state"].is_object() => {
+            found.push(ShippedCharacter { file: file.to_owned(), path: path.to_owned(), value });
+        }
+        Value::Object(fields) => {
+            for (name, value) in fields {
+                characters_in(file, &format!("{path}.{name}"), value, found);
+            }
+        }
+        Value::Array(items) => {
+            for (index, value) in items.into_iter().enumerate() {
+                characters_in(file, &format!("{path}[{index}]"), value, found);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Every archive the app bundles, admitted, with its name.
