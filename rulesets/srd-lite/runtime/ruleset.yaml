@@ -80899,6 +80899,13 @@ tools:
     - require:
         condition: len(_turn_effects) < 128
         error: Resolve existing next-turn spell effects before adding more.
+    - set:
+        field: _turn_effect_source_caster
+        value: null
+    - set:
+        field: _turn_effect_source_caster
+        value: _spell_cast_owner_id
+      condition: _spell_cast_owner_id != null
     - list_push:
         list: _turn_effects
         value:
@@ -80916,7 +80923,7 @@ tools:
           damage_die: damage_die
           damage_type: damage_type
           cast_id: spell_cast_id
-          source_caster_id: _spell_cast_owner_id
+          source_caster_id: _turn_effect_source_caster
           ongoing_duration: spell_cast_id != ''
           spell_level: actual_spell_level
     - set:
@@ -368613,10 +368620,16 @@ tools:
           or 'petrified' in reactor_state.conditions or 'stunned' in reactor_state.conditions or 'unconscious'
           in reactor_state.conditions)
     - set:
+        field: _coordinate_reactor_attitude
+        value: null
+    - set:
+        field: _coordinate_reactor_attitude
+        value: reactor_state.attitudes[_mover_state_id]
+      condition: reactor_state.attitudes != null and _mover_state_id in reactor_state.attitudes
+    - set:
         field: _coordinate_reactor_hostile
-        value: (reactor_state.attitudes == null or reactor_state.attitudes[_mover_state_id] != 'friendly')
-          and ((reactor_state.attitudes != null and reactor_state.attitudes[_mover_state_id] == 'hostile')
-          or (reactor_state.fighting_actor_ids != null and _mover_state_id in reactor_state.fighting_actor_ids))
+        value: _coordinate_reactor_attitude == 'hostile' or (_coordinate_reactor_attitude != 'friendly'
+          and reactor_state.fighting_actor_ids != null and _mover_state_id in reactor_state.fighting_actor_ids)
     - condition: _coordinate_reactor_ready and _coordinate_reactor_capable and _coordinate_reactor_hostile
       on_true:
       - call: srd_information_scene_entity
