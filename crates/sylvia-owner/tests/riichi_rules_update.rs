@@ -19,13 +19,17 @@ const SHIPPED_MAHJONG: &str =
     "tests/fixtures/shipped-0.4.1/rulesets/riichi-mahjong/riichi-mahjong-0.1.1.sylvia-gm-package";
 
 /// This checkout's Mahjong source as the bundled update, built in `folder` as Builder builds a
-/// Ruleset, with a version of its own when the source still has the shipped one.
-fn mahjong_update(folder: &Path) -> BundledSources {
+/// Ruleset, with a version of its own when the source still has the shipped one. `lines` is what the
+/// source says each version changes for the player, when it says anything.
+fn mahjong_update(folder: &Path, lines: Option<&J>) -> BundledSources {
     let draft = folder.join("ruleset-draft");
     std::fs::create_dir_all(&draft).unwrap();
     let source = std::fs::read_to_string(repository().join("rulesets/riichi-mahjong/ruleset-source.yaml"));
-    let source =
+    let mut source =
         source.unwrap().replace("\r\n", "\n").replacen("\nversion: 0.1.1\n", "\nversion: 0.1.2\n", 1);
+    if let Some(lines) = lines {
+        source.push_str(&format!("\nplayer_changes: {lines}\n"));
+    }
     std::fs::write(draft.join("ruleset-source.yaml"), source).unwrap();
     let built = sylvia_app::package_materializer::materialize_ruleset_draft(folder).unwrap();
     let riichi_archive = folder.join("update.sylvia-gm-package");
@@ -118,18 +122,17 @@ fn finishes_the_hand(directory: &Path) {
     );
 }
 
-/// The update has no conflict and leaves the tiles and scores as they were, and the hand is played to
-/// its end on the new rules.
-#[test]
-fn a_mahjong_match_takes_the_rules_update_mid_hand() {
-    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("riichi-rules-update");
+/// A match with tiles dealt on the shipped rules takes the update, whose preview must also pass
+/// `preview`, then plays `after`. The campaign's folder.
+fn updates_mid_hand(name: &str, lines: Option<&J>, preview: Vec<J>, after: Vec<J>) -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&folder);
     let (package, campaign) = (folder.join("package"), folder.join("campaign"));
     std::fs::create_dir_all(&package).unwrap();
     std::fs::create_dir_all(&campaign).unwrap();
     let archive = std::fs::read(repository().join(SHIPPED_MAHJONG)).unwrap();
-    let update = Arc::new(BundledPackages::new(mahjong_update(&package)));
-    let scenario = json!({
+    let update = Arc::new(BundledPackages::new(mahjong_update(&package, lines)));
+    let mut scenario = json!({
         "id": "update-mahjong", "description": "A Mahjong hand is finished after the rules update.",
         "covers": [], "initial_state": [], "rolls": [],
         "participants": [{"id": "you", "kind": "player", "schema_id": "pneuma.riichi-mahjong.player.v1",
@@ -149,6 +152,9 @@ fn a_mahjong_match_takes_the_rules_update_mid_hand() {
                 {"subject": "receipt", "path": ["state_kept"], "equals": true}]}
         ]
     });
+    let steps = scenario["steps"].as_array_mut().unwrap();
+    steps[1]["expect"].as_array_mut().unwrap().extend(preview);
+    steps.extend(after);
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
     let result = runtime.block_on(run_scenario_with(
         &archive,
@@ -159,5 +165,33 @@ fn a_mahjong_match_takes_the_rules_update_mid_hand() {
     ));
     runtime.shutdown_timeout(std::time::Duration::from_secs(1));
     assert_eq!(result["status"], "passed", "{}", serde_json::to_string_pretty(&result).unwrap());
-    finishes_the_hand(&campaign);
+    campaign
+}
+
+/// The update has no conflict and leaves the tiles and scores as they were, and the hand is played to
+/// its end on the new rules.
+#[test]
+fn a_mahjong_match_takes_the_rules_update_mid_hand() {
+    finishes_the_hand(&updates_mid_hand("riichi-rules-update", None, Vec::new(), Vec::new()));
+}
+
+/// A Ruleset revised in its source, as the Builder revises one, says what its new version changes. The
+/// player reads that before the update, without what the version they already have changed, and the
+/// next turn's request to the model holds none of it.
+#[test]
+fn the_player_reads_what_changes_and_the_model_does_not() {
+    let (new, old) = ("You can see how many tiles are left.", "The table shows the round.");
+    let entry = |version: &str, line: &str| json!({"version": version, "lines": [line]});
+    let lines = json!([entry("0.1.2", new), entry("0.1.1", old)]);
+    let told = json!({"subject": "receipt", "path": ["preview", "player_changes"],
+                      "equals": [entry("0.1.2", new)]});
+    let after = vec![
+        json!({"kind": "resume", "expect": []}),
+        json!({"kind": "gm_turn", "message": "How does the table look?",
+               "replies": [{"kind": "narration", "text": "The wall stands ready.",
+                            "expect_request": {"contains": ["How does the table look?"],
+                                               "omits": [new, old]}}],
+               "expect": []}),
+    ];
+    updates_mid_hand("riichi-player-changes", Some(&lines), vec![told], after);
 }

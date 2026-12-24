@@ -2657,6 +2657,67 @@ fn a_041_campaign_takes_a_new_optional_character_field() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// SRD Lite as it ships, copied into `folder`, with `changes` as what each version changes for the
+/// player.
+fn srd_lite_with_player_changes(folder: &Path, changes: &J) -> BundledSources {
+    use sylvia_domain::player_changes::PLAYER_CHANGES_PATH;
+    let root = folder.join("srd-lite");
+    copy_tree(&repository().join("rulesets").join("srd-lite"), &root);
+    let bytes = serde_json::to_vec(changes).unwrap();
+    std::fs::create_dir_all(root.join("ui")).unwrap();
+    std::fs::write(root.join(PLAYER_CHANGES_PATH), &bytes).unwrap();
+    let record_path = root.join("package-record.json");
+    let mut record: J = serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
+    let files = record["files"].as_array_mut().unwrap();
+    files.push(json!({"bytes": bytes.len(), "path": PLAYER_CHANGES_PATH,
+                      "sha256": sylvia_base::hash::sha256_hex(&bytes)}));
+    files.sort_by_key(|file| file["path"].as_str().unwrap().to_owned());
+    let claim = sylvia_domain::package_library::content_root_for_record(record.as_object().unwrap());
+    record["content_sha256"] = json!(claim);
+    std::fs::write(&record_path, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
+    BundledSources { srd_root: root, ..BundledSources::from_repository_root(&repository()) }
+}
+
+/// A campaign on 0.4.1's SRD Lite updates past a version it never had. The preview tells the player
+/// what both versions change, newest first, and nothing they already have. The adoption commits, and
+/// the next turn's request to the model holds none of the lines.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_update_says_what_changes_for_the_player_in_every_version_they_skipped() {
+    let record = std::fs::read(repository().join("rulesets/srd-lite/package-record.json")).unwrap();
+    let live = serde_json::from_slice::<J>(&record).unwrap()["version"].clone();
+    let (newest, skipped, had) =
+        ("Wading through deep mud is slower.", "You can tie a rope to a post.", "Torches burn for an hour.");
+    let told = json!([{"version": live, "lines": [newest]}, {"version": "between", "lines": [skipped]}]);
+    let mut changes = told.clone();
+    changes.as_array_mut().unwrap().push(json!({"version": "0.3.29", "lines": [had]}));
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play_from_041_with(
+        json!({
+            "id": "update-says-what-changes", "description": "A player reads what an update changes.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [bard], "rolls": [],
+            "steps": [
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                    {"subject": "receipt", "path": ["preview", "player_changes"], "equals": told},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                {"kind": "resume", "expect": []},
+                {"kind": "gm_turn", "message": "I look around the camp.", "replies": [
+                    {"kind": "narration", "text": "The fire has burned low.",
+                     "expect_request": {"contains": ["I look around the camp."],
+                                        "omits": [newest, skipped, had]}}], "expect": []}
+            ]
+        }),
+        |folder| srd_lite_with_player_changes(folder, &changes),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// After the update the campaign's current lock holds the bundled 5.2.1 reference, and the owner
 /// reads its files: the shipped 0.4.1 reference and the bundled one share an id and version but
 /// not their bytes. Memberships keep every lock's rows, so the latest load order is the current one.
