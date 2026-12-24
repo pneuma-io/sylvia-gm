@@ -20261,7 +20261,9 @@ definitions:
   - charisma
   srd_advancement_hit_point_methods:
   - id: fixed
+    rolled: false
   - id: roll
+    rolled: true
   srd_class_option_sets:
     druid:
     - id: wild_shape_forms
@@ -40928,10 +40930,10 @@ character_building:
         options:
           from: definitions.srd_advancement_hit_point_methods
           label: definitions.srd_advancement_card_labels[option.id]
-          detail: if(option.id == 'fixed', text(chosen.class.hp_fixed) + if(character.data.abilities.constitution < 10, ' − ', ' + ')
+          detail: if(option.rolled == false, text(chosen.class.hp_fixed) + if(character.data.abilities.constitution < 10, ' − ', ' + ')
             + definitions.srd_advancement_card_labels.bonus + ' ' + text(abs((character.data.abilities.constitution - 10) // 2)),
             definitions.srd_advancement_card_labels.roll_note)
-          aside: if(option.id == 'fixed', '+' + text(max(1, chosen.class.hp_fixed + (character.data.abilities.constitution - 10) // 2)),
+          aside: if(option.rolled == false, '+' + text(max(1, chosen.class.hp_fixed + (character.data.abilities.constitution - 10) // 2)),
             '1d' + text(chosen.class.hit_die) + if(character.data.abilities.constitution < 10, ' − ', ' + ') + text(abs((character.data.abilities.constitution - 10) // 2)))
       - id: subclass
         label: Subclass
