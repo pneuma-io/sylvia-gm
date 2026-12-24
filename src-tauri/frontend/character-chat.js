@@ -199,7 +199,7 @@
         ? [characterSummary(card), card.has_greeting ? '' : 'This card has no greeting, so you speak first.']
             .filter(Boolean)
             .join(' ')
-        : 'No Universal character cards yet. Import one in Settings → Packages → Import Character or Lorebook.';
+        : 'No Universal character cards yet. On Home, choose Bring your world into Sylvia.';
     }
 
     function renderSaved() {
@@ -482,7 +482,8 @@
       }
     }
 
-    async function open() {
+    /** @param {string} [characterId] the character to start with, when there is one */
+    async function open(characterId) {
       if (!dialog.open) dialog.showModal();
       layout();
       // Reopening shows the in-flight operation; only that operation may release its lock.
@@ -495,6 +496,10 @@
       lock();
       try {
         await refresh();
+        if (characterId && cards.some((card) => card.artifact_id === characterId)) {
+          node('character-chat-card').value = characterId;
+          renderCardSummary();
+        }
         status(models().length ? '' : 'Connect a model in Settings before starting a character chat.');
       } catch (error) {
         fail('Could not load character cards', error);

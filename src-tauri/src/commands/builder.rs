@@ -78,16 +78,6 @@ pub async fn delete_builder_chat(
     .await
 }
 
-#[tauri::command]
-pub async fn preview_character_card_file(window: WebviewWindow) -> Result<Value, String> {
-    trusted_caller(&window)?;
-    let Some(source) = file_dialog(&window).add_filter(CHARACTER_FILES, &["json", "png"]).pick_file().await
-    else {
-        return Ok(json!({"status":"cancelled"}));
-    };
-    owner_call_async(window, "preview_character_card_file", json!({"source_path":source.path()})).await
-}
-
 /// The files the player chooses, or every file in the folder they choose, listed for a review.
 #[tauri::command]
 pub async fn open_import_review(window: WebviewWindow, folder: bool) -> Result<Value, String> {
@@ -134,27 +124,6 @@ pub async fn save_import_review_item(
 #[tauri::command]
 pub async fn close_import_review(window: WebviewWindow, review_id: String) -> Result<Value, String> {
     owner_call_async(window, "close_import_review", json!({"review_id": review_id})).await
-}
-
-#[tauri::command]
-pub async fn confirm_character_card_import(
-    window: WebviewWindow,
-    source_sha256: String,
-    item: Option<i64>,
-    character_note: Option<String>,
-    lorebook_name: Option<String>,
-) -> Result<Value, String> {
-    let mut chosen = json!({"source_sha256": source_sha256});
-    if let Some(name) = lorebook_name {
-        chosen["lorebook_name"] = name.into();
-    }
-    if let Some(item) = item {
-        chosen["item"] = item.into();
-    }
-    if let Some(note) = character_note {
-        chosen["character_note"] = note.into();
-    }
-    owner_call_async(window, "confirm_character_card_import", chosen).await
 }
 
 #[tauri::command]

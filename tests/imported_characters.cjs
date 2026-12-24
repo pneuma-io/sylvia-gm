@@ -1,5 +1,5 @@
-// Bringing characters in from other apps, in the real app: a character file with its picture, a
-// persona, a name-only file, a file holding a key and files Sylvia refuses; then a No Ruleset
+// Bringing a world in from other apps, in the real app, in one go: a character file with its picture,
+// a persona, a name-only file, files holding keys and files Sylvia can't read; then a No Ruleset
 // campaign played as the persona, where the imported companion speaks with her own picture. Real
 // rendered UI, the Rust host and owner, and a stand-in model whose call marker writes her line.
 //
@@ -14,6 +14,7 @@ const { chromium } = require('playwright');
 const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
 const shots = process.env.SYLVIA_WEBUI_QA_OUTPUT;
 const KEY = 'sk-test-0123456789abcdefghijklmnopqrstuvwxyz';
+const SECRET = 'an-ordinary-looking-secret';
 
 /** A drawn head and shoulders as a PNG data address. @param {import('playwright').Page} page */
 const drawn = (page, coat, hair, sky) =>
@@ -104,97 +105,99 @@ test('characters and a persona from other apps are brought in and played with th
 
     const tamsin = await drawn(page, '#2f6f73', '#7a3b1d', '#7fa8c9');
     const wren = await drawn(page, '#5b6472', '#26232b', '#c9a37f');
-    const button = page.locator('#import-character-card-btn');
-    const box = page.locator('#character-card-preview');
-    const preview = async (/** @type {string} */ name, /** @type {Buffer | object} */ content) => {
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button.click()]);
-      await chooser.setFiles({
-        name,
-        mimeType: 'application/octet-stream',
-        buffer: Buffer.isBuffer(content) ? content : Buffer.from(JSON.stringify(content)),
-      });
-    };
-    const save = async (/** @type {string} */ said) => {
-      await page.locator('#confirm-character-card-btn').click();
-      await page.getByText(said).first().waitFor();
-      await box.waitFor({ state: 'hidden' });
-    };
-
-    // A whole character with her picture.
-    await page.locator('#rail-settings-btn').click();
-    await page.locator('[data-settings-tab="packages"]').first().click();
-    await preview(
-      'Tamsin Rook.png',
-      cardPicture(
-        tamsin,
-        card('Tamsin Rook', {
-          description: 'Tamsin keeps the last ferry on the Grey Water.',
-          personality: 'Patient, wry, slow to trust.',
-          scenario: 'The ferry landing at dusk.',
-          first_mes: 'You are the last one tonight, {{user}}.',
-          mes_example: '<START>\n{{char}}: Mind the third plank.',
-          extensions: { depth_prompt: { prompt: 'Tamsin never swims.', depth: 4, role: 'system' } },
-        }),
-      ),
-    );
-    await box.waitFor({ state: 'visible' });
-    await box.scrollIntoViewIfNeeded();
-    assert.match(await box.innerText(), /Tamsin Rook/);
-    await pictured(page, '#character-card-preview .character-face');
-    const note = page.locator('#character-card-preview-note-text');
-    assert.equal(await note.inputValue(), 'Tamsin never swims.');
-    await shot(page, '1-character');
-    await note.fill('Tamsin never swims, and never says why.');
-    await save('Saved Tamsin Rook');
-
-    // The player's own persona.
-    await preview('Wren.json', {
-      type: 'marinara_persona',
-      version: 1,
-      data: { name: 'Wren', description: 'A courier with a limp.', personality: 'Stubborn.', avatar: wren },
+    const file = (/** @type {string} */ name, /** @type {Buffer | object} */ content) => ({
+      name,
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.isBuffer(content) ? content : Buffer.from(JSON.stringify(content)),
     });
-    await page.getByText('Wren — Your persona').waitFor();
-    await box.scrollIntoViewIfNeeded();
-    assert.equal(await note.isVisible(), false, 'this file has no note');
-    await pictured(page, '#character-card-preview .character-face');
-    await shot(page, '2-persona');
-    await save('Saved Wren as your persona.');
+    const person = card('Tamsin Rook', {
+      description: 'Tamsin keeps the last ferry on the Grey Water.',
+      personality: 'Patient, wry, slow to trust.',
+      scenario: 'The ferry landing at dusk.',
+      first_mes: 'You are the last one tonight, {{user}}.',
+      mes_example: '<START>\n{{char}}: Mind the third plank.',
+      extensions: { depth_prompt: { prompt: 'Tamsin never swims.', depth: 4, role: 'system' } },
+    });
+
+    await page.locator('#home-world-import-btn').click();
+    await shot(page, '1-choose');
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#world-import-files').click(),
+    ]);
+    await chooser.setFiles([
+      file('Tamsin Rook.png', cardPicture(tamsin, person)),
+      file('Wren.json', {
+        type: 'marinara_persona',
+        version: 1,
+        data: { name: 'Wren', description: 'A courier with a limp.', personality: 'Stubborn.', avatar: wren },
+      }),
+      file('Old Bram.json', card('Old Bram', {})),
+      file('Corin.json', card('Corin', { description: 'Counts boats.', extensions: { api_key: KEY } })),
+      file('secrets.json', { api_key_openai: [{ id: 'one', value: SECRET, label: SECRET, active: true }] }),
+      file('theme.json', { theme: 'Dusk', accent: '#7fa8c9' }),
+      file('cut off.png', cardPicture(tamsin, card('Cut Off', {})).subarray(0, 90)),
+    ]);
+    await page.locator('#world-import-review').waitFor();
+    const rows = page.locator('#world-import-rows > li');
+    assert.deepEqual(await rows.locator('strong').allTextContents(), ['Tamsin Rook', 'Old Bram', 'Corin', 'Wren']);
+    await pictured(page, '#world-import-rows > li:nth-child(1)');
+    await shot(page, '2-list');
+
+    // What can't be read says why, and a file of keys is never opened.
+    await page.locator('#world-import-unread-title').click();
+    const unread = await page.locator('#world-import-unread-list').innerText();
+    for (const name of ['secrets.json', 'theme.json', 'cut off.png'])
+      assert(unread.includes(name), `${name} in ${unread}`);
+    await page.locator('#world-import-unread').scrollIntoViewIfNeeded();
+    await shot(page, '3-not-read');
+
+    // Her details: what comes over, and the note the player may change.
+    const details = page.locator('.world-import-details');
+    await rows.nth(0).getByRole('button').click();
+    const note = page.locator('#world-import-note');
+    assert.equal(await note.inputValue(), 'Tamsin never swims.');
+    await note.fill('Tamsin never swims, and never says why.');
+    await shot(page, '4-character');
 
     // Only a name: what is missing is said, and there is no picture to show.
-    await preview('Old Bram.json', card('Old Bram', {}));
-    await box.waitFor({ state: 'visible' });
-    assert.match(await box.innerText(), /Not in this file: /);
-    assert.equal(await page.locator('#character-card-preview-no-picture').isVisible(), true);
-    await box.scrollIntoViewIfNeeded();
-    await shot(page, '3-name-only');
-    await save('Saved Old Bram');
+    await rows.nth(1).getByRole('button').click();
+    assert.match(await details.innerText(), /No picture in this file\.[\s\S]*Not in this file: /);
+    await shot(page, '5-name-only');
 
-    // A key in the file is never read in or shown.
-    await preview('Corin.json', card('Corin', { description: 'Counts boats.', extensions: { api_key: KEY } }));
-    await box.waitFor({ state: 'visible' });
-    await box.scrollIntoViewIfNeeded();
-    assert.match(await box.innerText(), /looks like a key or password\. Sylvia left it out/);
-    assert.equal((await page.content()).includes(KEY), false);
-    await shot(page, '4-key-left-out');
-    await page.locator('#cancel-character-card-btn').click();
-    await box.waitFor({ state: 'hidden' });
+    // A key in the file is never read in or shown. He stays behind.
+    await rows.nth(2).getByRole('button').click();
+    assert.match(await details.innerText(), /looks like a key or password\. Sylvia left it out/);
+    for (const key of [KEY, SECRET]) assert.equal((await page.content()).includes(key), false);
+    await shot(page, '6-key-left-out');
+    await rows.nth(2).locator('input').first().uncheck();
 
-    // Files that aren't characters are refused in plain words, and nothing is saved.
-    for (const [file, content] of /** @type {[string, Buffer | object][]} */ ([
-      ['theme.json', { theme: 'Dusk', accent: '#7fa8c9' }],
-      ['cut off.png', cardPicture(tamsin, card('Cut Off', {})).subarray(0, 90)],
-    ])) {
-      const refused = page.waitForResponse(
-        (response) => response.request().method() === 'POST' && response.url().includes('/api/'),
-      );
-      await preview(file, content);
-      await refused;
-      await page.waitForTimeout(500);
-      assert.equal(await box.isVisible(), false, `${file} offers nothing to save`);
-      await shot(page, `5-refused-${path.parse(file).name.replace(' ', '-')}`);
-    }
+    await rows.nth(3).getByRole('button').click();
+    await pictured(page, '#world-import-rows > li:nth-child(4)');
+    assert.equal(await note.count(), 0, 'this file has no note');
+    await shot(page, '7-persona');
+    assert.equal(await page.locator('#world-import-bring-in').innerText(), 'Bring in 3');
+    await page.locator('#world-import-bring-in').click();
+    await page.getByText('2 characters and 1 persona are in Sylvia.').waitFor();
+    await shot(page, '8-done');
 
-    await page.locator('#close-settings-btn').click();
+    // The list on a phone, with what is in Sylvia now.
+    await page.locator('#world-import-more').click();
+    assert.deepEqual(await rows.locator('.world-import-state').allTextContents(), [
+      'Brought in',
+      'Brought in',
+      '',
+      'Brought in',
+    ]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const width = await page
+      .locator('#world-import-dialog')
+      .evaluate((dialog) => [dialog.scrollWidth, dialog.clientWidth]);
+    assert(width[0] <= width[1], `the dialog scrolls sideways: ${width}`);
+    await shot(page, '9-phone');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.locator('#world-import-back').click();
+    await page.locator('#world-import-close').click();
 
     // Character chat offers her, and knows who the player is.
     await page.locator('#home-character-chat-btn').click();
@@ -204,7 +207,7 @@ test('characters and a persona from other apps are brought in and played with th
     await pictured(page, '#character-chat-dialog .character-face');
     assert.equal(await page.locator('#character-chat-user-name').inputValue(), 'Wren');
     assert.doesNotMatch(await chat.innerText(), /adaptation required/, "the importer's own note is not for a player");
-    await shot(page, '6-character-chat');
+    await shot(page, '10-character-chat');
     await page.locator('#character-chat-close').click();
 
     // A No Ruleset campaign, played as the persona with her as a companion.
@@ -222,10 +225,10 @@ test('characters and a persona from other apps are brought in and played with th
     const companion = page.locator('#no-ruleset-companions .companion-choice', { hasText: 'Tamsin Rook' });
     await companion.locator('input').check();
     await player.scrollIntoViewIfNeeded();
-    await shot(page, '7-party');
+    await shot(page, '11-party');
     await next(page);
     await next(page);
-    await shot(page, '8-review');
+    await shot(page, '12-review');
     await page.locator('#begin-construction-btn').click();
     await page.locator('#chat-start-confirm').click();
     const input = page.locator('#player-input');
@@ -258,12 +261,12 @@ test('characters and a persona from other apps are brought in and played with th
     for (const member of ['pc-wren', 'companion-tamsin-rook'])
       await pictured(page, `[data-record-id="${member}"] .character-face`);
     await page.locator('.npc-dialogue').last().scrollIntoViewIfNeeded();
-    await shot(page, '9-speaking');
+    await shot(page, '13-speaking');
 
     // The same line on a phone.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('.npc-dialogue').last().scrollIntoViewIfNeeded();
-    await shot(page, '10-speaking-phone');
+    await shot(page, '14-speaking-phone');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     assert.deepEqual(errors, []);
   } catch (error) {

@@ -15,7 +15,7 @@
 
    Outside a campaign, a saved character's own answer names its art: markup with
    data-portrait-art="<art id>" (characterFace in game-panels.js) shows it in the character lists, the import
-   preview and Character chat. A long list (offerFinder) can hold thousands: there each waits until it is in view.
+   preview and Character chat. A long list (offerFinder) and the import's list can hold thousands: there each waits until it is in view.
    ============================================================ */
 
 (() => {
@@ -203,7 +203,7 @@
     if (!art) return clear(slot);
     const image = images.get(art);
     if (image === undefined) {
-      if (inView && slot.closest('.choices-long')) inView.observe(slot);
+      if (inView && slot.closest('.choices-long, .world-import-rows')) inView.observe(slot);
       else void load(art);
       return clear(slot);
     }

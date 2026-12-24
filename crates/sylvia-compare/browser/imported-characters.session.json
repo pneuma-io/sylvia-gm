@@ -1,6 +1,6 @@
 {
   "name": "imported-characters",
-  "description": "tests/imported_characters.cjs against the Rust host and owner: characters and a persona from other apps are brought in through Settings, then a No Ruleset campaign is played with them against the stand-in model, whose call marker writes the companion's line. The test makes every file it brings in.",
+  "description": "tests/imported_characters.cjs against the Rust host and owner: characters and a persona from other apps are brought in together from Home, then a No Ruleset campaign is played with them against the stand-in model, whose call marker writes the companion's line. The test makes every file it brings in.",
   "webui": true,
   "standin": true,
   "standin_narration": "journey",

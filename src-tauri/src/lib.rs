@@ -614,8 +614,6 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         commands::providers::set_chat_defaults,
         commands::packages::install_package,
         commands::packages::install_package_file,
-        commands::builder::preview_character_card_file,
-        commands::builder::confirm_character_card_import,
         commands::builder::open_import_review,
         commands::builder::read_import_review,
         commands::builder::save_import_review_item,
