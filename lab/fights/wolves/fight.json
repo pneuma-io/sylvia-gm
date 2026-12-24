@@ -258,8 +258,8 @@
     "turn_of": ["combat", "current_actor"],
     "turn_name": ["entities", "{turn_of}", "name"],
     "turn_hp": ["entities", "{turn_of}", "hp"],
-    "action": ["combat", "action_available"],
-    "movement": ["combat", "movement_remaining"],
+    "action": ["entities", "{turn_of}", "action"],
+    "movement": ["entities", "{turn_of}", "movement_remaining"],
     "left_reach": ["state", "pending_srd_movement", "stage"],
     "reactor": ["state", "pending_srd_movement", "candidates", 0, "actor"],
     "unfinished": ["state", "pending_srd_action_stack", 0],
@@ -371,7 +371,7 @@
       "when": [
         { "value": "{phase}", "is": "turn_active" },
         { "value": "{turn_of}", "is": "{foe}" },
-        { "value": "{action}", "is": true },
+        { "value": "{action}", "is_not": 0 },
         { "value": "{hero_hp}", "above": 0 },
         { "value": { "gap": ["{foe_at}", "{hero_at}"] }, "at_most": 5 }
       ],
@@ -405,7 +405,7 @@
       "when": [
         { "value": "{phase}", "is": "turn_active" },
         { "value": "{turn_of}", "is": "{foe}" },
-        { "value": "{action}", "is": true },
+        { "value": "{action}", "is_not": 0 },
         { "value": "{hero_hp}", "above": 0 },
         { "value": { "gap": ["{foe_at}", "{hero_at}"] }, "above": 5 },
         { "value": "{movement}", "above": 0 }
