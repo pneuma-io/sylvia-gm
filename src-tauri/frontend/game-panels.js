@@ -941,6 +941,20 @@
       )
     );
   }
+  // The panel action a queued step runs.
+  /** @param {JsonRecord} step @returns {JsonRecord | null} */
+  function queuedStepAction(step) {
+    const source = step?.source;
+    if (!source || source.kind !== 'panel') return null;
+    const surface = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ item) => item.id === source.surface_id,
+    );
+    return (surface?.actions || []).find((/** @type {JsonRecord} */ item) => item.id === source.action_id) || null;
+  }
+  /** @param {JsonRecord | null | undefined} action */
+  function actionEndsTurn(action) {
+    return /end\w*turn/i.test(String(action?.intent || '')) || /end.*turn/i.test(String(action?.id || ''));
+  }
   // Same keys in the same order, so two selections compare by content.
   /** @param {unknown} value @returns {unknown} */
   function sortedKeys(value) {
@@ -992,7 +1006,8 @@
   /**
    * The owner's answer for one control of a character, or of no one. `granted` is true when the
    * character has it, false when it doesn't and null when no rules say. Answers read at another
-   * revision than the panels still say who has a control, and nothing about using it now.
+   * revision than the panels still say who has a control; using it waits for the next panel read,
+   * which is on its way.
    * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} actorId
    * @returns {JsonRecord}
    */
@@ -1005,7 +1020,8 @@
     );
     if (!found) return { granted: own || !(actionBindsActor(action) || messageAction(action)) ? false : null };
     if (options.revision === state.panelProjection.revision) return found;
-    return { granted: found.granted, asks_gm: found.asks_gm };
+    const { granted, asks_gm, cost_declared } = found;
+    return { granted, asks_gm, cost_declared, available: false, reason: 'Checking whether this action is available…' };
   }
   // The character a control's answer is read for: the map's or network's acting creature, or the
   // panel's character.
@@ -1029,6 +1045,127 @@
     const note = state.applicationInfo?.no_game_master_note;
     return typeof note === 'string' ? note : '';
   }
+  // ---- The panels' own hints, for a control whose Ruleset declares no cost ----
+  // The owner can't say what such a control spends, so what its hint and the queue say still turns
+  // it off. A hint never turns a control on, and never draws one the character doesn't have.
+  /** @param {JsonRecord} answer */
+  function hintsRefuse(answer) {
+    return answer.cost_declared !== true;
+  }
+  /**
+   * What an action spends on its creature's turn: the economy it declares in `cost`, or the one its
+   * intent implies when it declares none, and the spell slot a cast uses (none for a cantrip).
+   * @param {JsonRecord | null | undefined} action @param {JsonRecord | null | undefined} selection
+   * @returns {{ economy: string, slot: string | null }}
+   */
+  function panelActionCost(action, selection) {
+    const declared = action?.cost && typeof action.cost === 'object' ? action.cost.economy : null;
+    const intent = String(action?.intent || '').toLowerCase();
+    const economy =
+      typeof declared === 'string'
+        ? declared
+        : actionEndsTurn(action)
+          ? 'none'
+          : /(^|_)(move|movement)(_|$)/.test(intent)
+            ? 'movement'
+            : /attack|cast|dash|dodge|disengage|help|hide|search/.test(intent)
+              ? 'action'
+              : 'none';
+    const slot = typeof selection?.slot === 'string' && !/^cantrips?$/i.test(selection.slot) ? selection.slot : null;
+    // A spell spends what its casting time does: a bonus-action spell leaves the action free.
+    const spell = typeof selection?.spell === 'string' ? selection.spell : '';
+    if (typeof declared !== 'string' && spell && /cast/.test(intent)) {
+      const time = spellCastingTime(spell);
+      if (time === 'bonus_action' || time === 'reaction') return { economy: time, slot };
+    }
+    return { economy, slot };
+  }
+  // A spell's casting time as the Ruleset's panels give it; a spell they don't list takes an action.
+  /** @param {string} spell */
+  function spellCastingTime(spell) {
+    const times = (state.panelProjection?.surfaces || []).find(
+      (/** @type {JsonRecord} */ item) =>
+        item?.data?.spell_casting_times &&
+        typeof item.data.spell_casting_times === 'object' &&
+        !Array.isArray(item.data.spell_casting_times),
+    )?.data.spell_casting_times;
+    const time = times?.[spell];
+    return typeof time === 'string' ? time : 'action';
+  }
+  const ECONOMY_NAMES = /** @type {Record<string, string>} */ ({
+    action: 'action',
+    bonus_action: 'bonus action',
+    reaction: 'reaction',
+  });
+  // The movement a queued move will spend, from its preview.
+  /** @param {JsonRecord} step */
+  function queuedMovement(step) {
+    const row = (step.preview?.summary || []).find((/** @type {{ label?: string }} */ item) =>
+      /movement spent|cost/i.test(item.label || ''),
+    );
+    const value = Number.parseFloat(String(row?.value ?? ''));
+    return Number.isFinite(value) ? value : 0;
+  }
+  /** @param {JsonRecord} step @param {JsonRecord | null} action */
+  function queuedStepName(step, action) {
+    const spell = step.selection?.spell;
+    if (typeof spell === 'string' && spell) return `Cast ${panelIdentifierLabel(spell)}`;
+    return step.label || action?.label || action?.id || 'an earlier action';
+  }
+  /**
+   * Why the steps already queued for this creature leave nothing for this action: its turn's end
+   * queued, the action, bonus action or reaction it needs already spoken for, its spell slot used
+   * up, or its movement spent. '' when they leave room. Moving and then attacking spend different
+   * things, so that order stays open.
+   * @param {(string | null | undefined)[]} actorIds @param {JsonRecord} action
+   * @param {JsonRecord | null | undefined} selection @param {JsonRecord | null | undefined} [entity]
+   */
+  function queuedSpendReason(actorIds, action, selection, entity = null) {
+    const steps = queuedStepsFor(actorIds);
+    if (!steps.length && !selection?.spell) return '';
+    const cost = panelActionCost(action, selection);
+    const combat = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    )?.data?.combat;
+    // Moving can change range, but never restores a spell's spent action. Check the
+    // actual turn before considering what the player has queued for it.
+    if (selection?.spell && combat?.encounter_active && combat.turn_active && actorIds.includes(combat.active_actor)) {
+      if (cost.economy === 'action' && combat.action_available === false) return 'Your action is spent.';
+      if (cost.economy === 'bonus_action' && entity?.bonus_action_available === false)
+        return 'Your bonus action is spent.';
+    }
+    if (!steps.length) return '';
+    const attacking = (/** @type {JsonRecord | null} */ item) => /attack/i.test(String(item?.intent || ''));
+    // An Attack action already under way may have attacks left (Extra Attack); each queued attack uses one.
+    let attacksLeft = attacking(action) && Number.isInteger(combat?.attacks_remaining) ? combat.attacks_remaining : 0;
+    let slots = 0;
+    let movement = 0;
+    let dash = false;
+    for (const step of steps) {
+      const queued = queuedStepAction(step);
+      if (!queued) continue;
+      const name = queuedStepName(step, queued);
+      if (actionEndsTurn(queued)) return `Your turn’s end is already queued (${name}).`;
+      const spent = panelActionCost(queued, step.selection);
+      if (attacking(queued) && attacksLeft > 0) {
+        attacksLeft -= 1;
+        continue;
+      }
+      if (ECONOMY_NAMES[cost.economy] && spent.economy === cost.economy)
+        return `Your ${ECONOMY_NAMES[cost.economy]} is already queued (${name}).`;
+      if (cost.slot && spent.slot === cost.slot) slots += 1;
+      if (spent.economy === 'movement') movement += queuedMovement(step);
+      if (/dash/i.test(String(queued.intent || queued.id || ''))) dash = true;
+    }
+    const left = entity?.resources?.[/** @type {string} */ (cost.slot)];
+    if (cost.slot && Number.isInteger(left) && left - slots <= 0)
+      return `No ${panelIdentifierLabel(cost.slot).toLowerCase()} left after the spells already queued.`;
+    if (cost.economy === 'movement' && movement > 0 && !dash) {
+      const remaining = combat?.movement_remaining;
+      if (Number.isFinite(remaining) && movement >= remaining) return 'Your movement is already queued.';
+    }
+    return '';
+  }
   // What a map action still needs chosen on the map before it can go: a target or a destination.
   /** @param {JsonRecord} surface @param {JsonRecord} action */
   function mapSelectionNeeded(surface, action) {
@@ -1042,8 +1179,8 @@
   }
   /**
    * Why the player can't take this action now, or '' when they can: the owner's answer for the
-   * control, then its answer for what is chosen. Both count the steps already queued. Only a control
-   * no rules place (`granted` null) is still compared with its panel's own hints.
+   * control, then its answer for what is chosen. Both count the steps already queued. A control whose
+   * Ruleset declares no cost is also held to its panel's hints.
    * @param {JsonRecord} surface @param {JsonRecord} action
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
@@ -1051,7 +1188,7 @@
     const gate = panelGateReason();
     if (gate) return gate;
     const answer = ownerOption(surface, action, optionActorId(surface, partyActorId));
-    const hinted = answer.granted == null;
+    const hinted = hintsRefuse(answer);
     const costReason = () => (hinted ? panelActionCostReason(action, panelCostActorId(surface, partyActorId)) : '');
     if (answer.granted === false) return 'Not available right now.';
     // A message action runs no rules, so nothing refuses it.
@@ -1095,11 +1232,16 @@
     }
     if (panelStepQueued(surface, action, partyActorId, pieceId))
       return 'Already in the queue. It runs when you press Execute.';
-    const refused = ownerReason(answer);
-    if (refused) return costReason() || refused;
     if (hinted && actorId) {
       const actorIds = [actorId, mapActor ? tacticalActorId(surface, actorId) : null];
       const queued = queuedStepsFor(actorIds);
+      const spent = queuedSpendReason(
+        actorIds,
+        action,
+        mapActor ? tacticalActionSelection(surface, action) : null,
+        mapActor ? surface.data?.entities?.find((/** @type {JsonRecord} */ item) => item.id === actorId) : null,
+      );
+      if (spent) return spent;
       // On the creature's own turn, with nothing queued for it yet, its declared cost already says
       // what the turn has spent.
       const turn = fightTurn();
@@ -1114,6 +1256,8 @@
         : '';
       if (means) return means;
     }
+    const refused = ownerReason(answer);
+    if (refused) return costReason() || refused;
     if (mapActor) {
       const needed = mapSelectionNeeded(surface, action);
       if (needed) return needed;
@@ -1223,7 +1367,7 @@
     const answer = ownerOption(surface, action, actorId);
     if (answer.granted === false) return 'Not available right now.';
     if (messageAction(action)) return wordsReason(surface, action, actorId);
-    const cost = answer.granted == null ? panelActionCostReason(action, actorId) : '';
+    const cost = hintsRefuse(answer) ? panelActionCostReason(action, actorId) : '';
     if (cost) return cost;
     if (action.available === false && answer.available == null) return 'Not available right now.';
     return ownerReason(answer);
@@ -1237,9 +1381,9 @@
     const gate = panelGateReason();
     if (gate) return gate;
     if (!playerControlsActor(actorId)) return 'You don’t control this character.';
-    const { granted } = ownerOption(surface, action, actorId);
-    if (granted === false) return 'Not available right now.';
-    return noGameMasterReason() || (granted == null ? panelActionCostReason(action, actorId) : '');
+    const answer = ownerOption(surface, action, actorId);
+    if (answer.granted === false) return 'Not available right now.';
+    return noGameMasterReason() || (hintsRefuse(answer) ? panelActionCostReason(action, actorId) : '');
   }
   /**
    * Ready a map action for one map body, as choosing it on the map would: that body acts and the
@@ -1427,6 +1571,41 @@
     );
   }
   /**
+   * Why a spell card is off for a character by the panels' own hints: whose turn it is, what the
+   * turn and the queue have spent, and the slots left. '' when they leave room.
+   * @param {JsonRecord} map @param {JsonRecord} action @param {string} bodyId
+   * @param {{ spell?: string, slot?: string } | null} choice
+   */
+  function spellHintReason(map, action, bodyId, choice) {
+    const actorRef = tacticalActorId(map, bodyId);
+    const entity = projectedActorEntity(actorRef);
+    const encounter = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    )?.data;
+    const combat = encounter?.combat;
+    const nameOf = (/** @type {string} */ id) =>
+      encounter?.participants?.find((/** @type {JsonRecord} */ item) => item.id === id)?.data?.name ||
+      encounter?.entities?.[id]?.name ||
+      map.data?.entities?.find((/** @type {JsonRecord} */ item) => tacticalActorId(map, item.id) === id)?.display
+        ?.label ||
+      'this character';
+    if (combat?.encounter_active) {
+      const current = combat.current_actor || combat.active_actor;
+      if (current && current !== actorRef) return `Waiting for ${nameOf(actorRef)}’s turn.`;
+      if (
+        combat.turn_active &&
+        combat.active_actor === actorRef &&
+        combat.action_available === false &&
+        entity.bonus_action_available === false
+      )
+        return `${nameOf(actorRef)} has no action or bonus action left this turn.`;
+    }
+    const slot = choice?.slot;
+    if (slot && Number.isInteger(entity.resources?.[slot]) && entity.resources[slot] <= 0)
+      return `No ${panelIdentifierLabel(slot).toLowerCase()} left.`;
+    return queuedSpendReason([bodyId, actorRef], action, { spell: choice?.spell, slot }, entity);
+  }
+  /**
    * Why a Character panel spell card can't ready its spell now, or ''. The card readies the spell
    * for its own character, so it is judged for that character, not the map's acting selection.
    * @param {JsonRecord} map @param {JsonRecord} action @param {string | null | undefined} bodyId
@@ -1441,7 +1620,8 @@
       return 'Not available right now.';
     if (!bodyId) return 'This character isn’t on the map.';
     if (!tacticalControlsActor(map, bodyId)) return 'You don’t control this character.';
-    const refused = ownerReason(spellCast(answer, choice) || answer);
+    const hint = hintsRefuse(answer) ? spellHintReason(map, action, bodyId, choice) : '';
+    const refused = hint || ownerReason(spellCast(answer, choice) || answer);
     if (refused) return refused;
     if (action.checks_required) {
       const selection = spellCardSelection(map, action, bodyId, choice);
@@ -1467,10 +1647,13 @@
    */
   function readySlot(map, action, bodyId, choice) {
     const slots = Array.isArray(choice?.slots) ? choice.slots : [];
-    const answer = ownerOption(map, action, bodyId ? tacticalActorId(map, bodyId) : null);
+    const actorRef = bodyId ? tacticalActorId(map, bodyId) : null;
+    const answer = ownerOption(map, action, actorRef);
+    const counts = (hintsRefuse(answer) && projectedActorEntity(actorRef).resources) || {};
     return (
       slots.find(
-        (/** @type {string} */ slot) => spellCast(answer, { spell: choice.spell, slot })?.available !== false,
+        (/** @type {string} */ slot) =>
+          counts[slot] !== 0 && spellCast(answer, { spell: choice.spell, slot })?.available !== false,
       ) || slots[0]
     );
   }
@@ -1958,7 +2141,7 @@
     const single = (/** @type {JsonRecord} */ action) => {
       // A choice the acting creature has no means for is off, and says why.
       const answer = ownerOption(surface, action, actor ? tacticalActorId(surface, actor) : null);
-      const means = actor && answer.granted == null ? mapActionMeansReason(action, entity, switchQueued) : '';
+      const means = actor && hintsRefuse(answer) ? mapActionMeansReason(action, entity, switchQueued) : '';
       // One the owner refuses now looks off and says why, and can still be picked to look at; a
       // moment that closes every control says so once, beside Queue.
       const off = means || state.panelOptions?.closed ? '' : ownerReason(answer);
@@ -3495,7 +3678,8 @@
   const panelReadOrder = new WeakMap();
   /**
    * The owner's options for the panels at `revision`, counting the queue's waiting steps. Null when
-   * the host has none to give: every control is then unanswered, and the panels draw as they did.
+   * the host has none to give, or gave none: every control is then unanswered, and the panels draw
+   * by their hints. An answer that failed to arrive is counted among the app's own faults.
    * @param {string} campaignId @param {number} revision @returns {Promise<JsonRecord | null>}
    */
   async function readPanelOptions(campaignId, revision) {
@@ -3504,7 +3688,10 @@
     const options = await state.bridge
       .player_options({ campaign_id: campaignId, ...(queued.length ? { queued } : {}) })
       .catch(() => null);
-    if (options?.campaign_id !== campaignId || !Array.isArray(options.characters)) return null;
+    if (options?.campaign_id !== campaignId || !Array.isArray(options.characters)) {
+      window.SylviaLocalDiagnostics?.record('panel_options_unread');
+      return null;
+    }
     // Read at a later revision than the panels: the next panel read is on its way and draws again.
     return options.revision >= revision ? options : null;
   }

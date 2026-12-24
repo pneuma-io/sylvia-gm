@@ -76,7 +76,7 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
             ? { available: false, reason: unavailable[request.source.action_id] } : { available: true }) }),
       } });
     if (options) api.state.panelOptions = { campaign_id: projection.campaign_id, revision: projection.revision, closed: null, shared: [],
-      characters: [{ id: 'hero', turn: [], options: options.map((item) => ({ surface: MAP, granted: true, asks_gm: false, available: true, ...item })) }] };
+      characters: [{ id: 'hero', turn: [], options: options.map((item) => ({ surface: MAP, granted: true, asks_gm: false, cost_declared: true, available: true, ...item })) }] };
     api.ensureSessionActivity({ sessionId: 'refusal-gm', sessionRole: 'dm', campaignId: projection.campaign_id });
     api.state.tacticalSelections[MAP] = { actor: 'hero' };
     api.wireControls(); api.initSidebarResize(); api.showSessionView();
@@ -250,12 +250,16 @@ test('every map bar action with Queue off says why beside it, and the off Queue 
   } finally { await browser.close(); }
 });
 
-test('an attack after a queued cast says in the owner’s words that no action is left, beside its off Queue', { timeout: TEST_TIMEOUT_MS }, async () => {
+const attack = 'attack-melee-strength';
+for (const [whose, options, words] of [
+  ['the owner’s words', [{ action: attack, available: false, reason: 'No Action left after the steps already queued.' }],
+    /^No Action left after the steps already queued\.$/],
+  ['the page’s words where the Ruleset declares no cost', [{ action: attack, cost_declared: false }],
+    /^Your action is already queued \(Cast Fire Bolt\)\.$/],
+]) test(`an attack after a queued cast says in ${whose} that no action is left, beside its off Queue`, { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
-  const attack = 'attack-melee-strength';
   try {
-    const { page, errors } = await open(browser, { queued: [step('cast', 'cast-fire_bolt', { target: 'guard', spell: 'fire_bolt' })],
-      options: [{ action: attack, available: false, reason: 'No Action left after the steps already queued.' }] });
+    const { page, errors } = await open(browser, { queued: [step('cast', 'cast-fire_bolt', { target: 'guard', spell: 'fire_bolt' })], options });
     const map = page.locator(`[data-panel-id="${MAP}"]`);
     await map.locator(`[data-tactical-action="${attack}"]`).first().click();
     await page.evaluate((MAP) => {
@@ -266,7 +270,7 @@ test('an attack after a queued cast says in the owner’s words that no action i
     }, MAP);
     const reason = map.locator('.map-commit-strip .map-commit-reason');
     await reason.waitFor();
-    assert.match(await reason.innerText(), /^No Action left after the steps already queued\.$/);
+    assert.match(await reason.innerText(), words);
     assert.equal(await map.locator('.map-commit-strip .ruleset-panel-action').isDisabled(), true);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }

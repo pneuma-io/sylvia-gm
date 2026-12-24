@@ -21,7 +21,7 @@ function fixture(invoke = () => Promise.resolve({})) {
   window.SylviaLocalDiagnostics.init(bridge);
   window.SylviaLocalDiagnostics.init(bridge);
   return {
-    calls, handlers, timers,
+    calls, handlers, timers, record: window.SylviaLocalDiagnostics.record,
     get maximumTimers() { return maximumTimers; },
     emit(category, event = {}) { handlers[category][0](event); },
     tick(milliseconds) {
@@ -51,6 +51,16 @@ test('fixed category counters never inspect event objects and listeners install 
   f.tick(1000); await settle();
   assert.deepEqual(f.calls, [['renderer_error', 1], ['renderer_rejection', 1]]);
   assert.equal(f.maximumTimers, 1);
+});
+
+test('the page counts a panel read of its own, before or after the bridge is there', async () => {
+  const f = fixture();
+  f.record('panel_options_unread');
+  f.record('panel_options_unread');
+  f.emit('error');
+  f.tick(1000); await settle();
+  f.tick(1000); await settle();
+  assert.deepEqual(f.calls.sort(), [['panel_options_unread', 2], ['renderer_error', 1]]);
 });
 
 test('10,000 events behind a stalled bridge use one invocation and recover exact counts', async () => {

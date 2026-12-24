@@ -30,7 +30,7 @@ use super::control_grants::{self, Grant, NewerRules};
 use super::direct_actions::{self, Failure, Moment, ShownCost};
 use crate::action_sequences::ResolvedControl;
 use crate::bundled_packages::BundledPackages;
-use crate::package_mechanic::ControlNames;
+use crate::package_mechanic::{ControlNames, PlayerActionChecker};
 use crate::ruleset_check::rules_controls::{CHARACTER_ROOTS, CHOICE_ROOTS};
 use serde::Serialize;
 use serde_json::json;
@@ -102,6 +102,9 @@ pub struct PlayerOption {
     pub granted: Option<bool>,
     /// Whether it only gives the player words for the Game Master, and runs nothing.
     pub asks_gm: bool,
+    /// Whether the campaign's own rules say what it costs, so `answer` refuses what can't be paid.
+    /// When they don't, the panel's own hint about its cost still counts, as a refusal only.
+    pub cost_declared: bool,
     #[serde(flatten)]
     pub answer: Answer,
     /// The inputs still to pick.
@@ -498,6 +501,7 @@ fn option(
         label: control.label.clone(),
         granted: (grant == Grant::Yes).then_some(true),
         asks_gm: control.intent.is_none(),
+        cost_declared: false,
         answer: Answer::yes(None),
         open: BTreeSet::new(),
         choices: BTreeMap::new(),
@@ -506,7 +510,11 @@ fn option(
     let Some(intent) = control.intent else { return Ok(option) };
     let resolved = match tool_for(reads, intent)? {
         None => Err(direct_actions::no_rule()),
-        Some((tool, callable)) => unpicked(reads.moment.campaign, control, character, tool, callable),
+        Some((tool, callable)) => {
+            option.cost_declared =
+                tool.check_player_action.as_ref().is_some_and(PlayerActionChecker::declares_cost);
+            unpicked(reads.moment.campaign, control, character, tool, callable)
+        }
     };
     match resolved {
         Err(failure) => option.answer = Answer::no(direct_actions::availability_reason(failure)?),

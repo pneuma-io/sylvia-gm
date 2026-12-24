@@ -2,7 +2,7 @@
 // Casting from the panels on an SRD Lite fight: the Combat map's acting character starts on the
 // player's creature whose turn it is, a Character panel spell card readies its spell for its own
 // character (and says why when it can't), choosing an actor keeps the target, the Queue button
-// follows Sylvia's rules check and the owner's answer after the steps already queued, the Character panel
+// follows Sylvia's rules check and what the steps already queued will spend, the Character panel
 // opens on the creature whose turn begins, and a panel read begun earlier never replaces a newer one.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +20,7 @@ const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-li
 function ownerAnswers(api, options, extra = {}) {
   const { campaign_id, revision, surfaces } = api.state.panelProjection;
   const map = surfaces.find((/** @type {any} */ surface) => surface.renderer === 'coordinate_map').id;
-  const list = options.map((item) => ({ surface: map, granted: true, asks_gm: false, available: true, ...item }));
+  const list = options.map((item) => ({ surface: map, granted: true, asks_gm: false, cost_declared: true, available: true, ...item }));
   api.state.panelOptions = {
     campaign_id,
     revision,
@@ -358,6 +358,7 @@ test('Queue follows the rules check, with its reason, and a queue that changed i
     previewActionId: 'cast',
     castChoice: { spell: 'vicious_mockery', slot: 'cantrip' },
   };
+  ownerAnswers(api, [{ action: 'cast' }]);
   const refuse = () =>
     api.state.panelActionChecks.set(api.panelActionCheckKey(map, cast), {
       available: false,
@@ -406,7 +407,8 @@ test('what the steps already queued will spend is the owner’s answer, drawn on
   api.state.actionSequence = queue([step('one', map.id, 'cast', { spell: 'vicious_mockery', slot: 'cantrip' })]);
   const melee = map.actions.find((/** @type {any} */ a) => a.id === 'attack-melee-strength');
   const walk = map.actions.find((/** @type {any} */ a) => a.id === 'move-walk');
-  // The page adds nothing up: unanswered, every step can still be queued.
+  // Where the Ruleset declares its costs the page adds nothing up.
+  ownerAnswers(api, [{ action: 'cast' }, { action: melee.id }, { action: walk.id }]);
   assert.equal(api.panelActionBlockedReason(map, cast), '');
   assert.equal(api.panelActionBlockedReason(map, melee), '');
   const held = 'No action left after the steps already queued.';
@@ -429,6 +431,175 @@ test('what the steps already queued will spend is the owner’s answer, drawn on
   assert.equal(api.panelActionBlockedReason(map, walk), 'Choose a destination on the map.');
   Object.assign(api.tacticalSelection(map), { aim_point: [5, 5, 0] });
   assert.equal(api.panelActionBlockedReason(map, walk), '');
+});
+
+// ---- A Ruleset that declares no cost: the panels' hints and the queue still turn its controls off ----
+/** The hero's record as the panels carry it. @param {any} api */
+function recorded(api) {
+  return api.state.panelProjection.surfaces.find((/** @type {any} */ item) => item.renderer === 'party').data.entities
+    .hero;
+}
+
+test('a step already queued for the creature turns off what needs the same action, with what holds it', () => {
+  const { api, map, cast, sheet } = setup({ queueing: true });
+  Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
+  api.state.tacticalViews[map.id] = {
+    previewActionId: 'cast',
+    castChoice: { spell: 'healing_word', slot: 'spell_slot_1' },
+  };
+  api.state.actionSequence = queue([step('one', map.id, 'cast', { spell: 'vicious_mockery', slot: 'cantrip' })]);
+  const held = 'Your action is already queued (Cast Vicious Mockery).';
+  assert.equal(api.panelActionBlockedReason(map, cast), held);
+  const melee = map.actions.find((/** @type {any} */ a) => a.id === 'attack-melee-strength');
+  assert.equal(api.panelActionBlockedReason(map, melee), held);
+  assert.equal(
+    api.spellCardBlockedReason(
+      map,
+      cast,
+      'hero',
+      { spell: 'healing_word', slot: 'spell_slot_1' }),
+    held,
+  );
+  const html = api.panelMarkup(sheet);
+  assert.match(html, /aria-disabled="true" title="Your action is already queued \(Cast Vicious Mockery\)\."/);
+  // Movement is not the action: moving after the cast stays open once a destination is picked.
+  const walk = map.actions.find((/** @type {any} */ a) => a.id === 'move-walk');
+  Object.assign(api.tacticalSelection(map), { target: null, aim_point: null });
+  assert.equal(api.panelActionBlockedReason(map, walk), 'Choose a destination on the map.');
+  Object.assign(api.tacticalSelection(map), { aim_point: [5, 5, 0] });
+  assert.equal(api.panelActionBlockedReason(map, walk), '');
+});
+
+test('a spent action disables the right spell before targeting and after a queued move', () => {
+  const { api, map, cast, combat, sheet } = setup({ queueing: true });
+  const hero = recorded(api);
+  sheet.data.spell_casting_times = { healing_word: 'bonus_action', vicious_mockery: 'action' };
+  Object.assign(combat, { encounter_active: true, turn_active: true, active_actor: 'hero', action_available: false });
+  hero.bonus_action_available = true;
+  const why = (/** @type {string} */ spell) => api.spellCardBlockedReason(map, cast, 'hero', { spell });
+  assert.match(why('vicious_mockery'), /action.*spent/i);
+  assert.equal(why('healing_word'), '');
+  api.state.actionSequence = queue([step('walk', map.id, 'move-walk')]);
+  Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
+  api.state.tacticalViews[map.id] = {
+    previewActionId: 'cast',
+    castChoice: { spell: 'vicious_mockery', slot: 'cantrip' },
+  };
+  assert.match(api.panelActionBlockedReason(map, cast), /action.*spent/i);
+  combat.action_available = true;
+  hero.bonus_action_available = false;
+  assert.equal(why('vicious_mockery'), '');
+  assert.match(why('healing_word'), /bonus action.*spent/i);
+});
+
+test('a spell spends what its casting time does: a queued bonus-action spell leaves the action free', () => {
+  const { api, map, cast, sheet } = setup({ queueing: true });
+  sheet.data.spell_casting_times = { healing_word: 'bonus_action', vicious_mockery: 'action' };
+  Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
+  const card = (/** @type {string} */ spell, /** @type {string} */ slot) =>
+    api.spellCardBlockedReason(map, cast, 'hero', { spell, slot });
+  api.state.actionSequence = queue([step('one', map.id, 'cast', { spell: 'vicious_mockery', slot: 'cantrip' })]);
+  assert.equal(card('vicious_mockery', 'cantrip'), 'Your action is already queued (Cast Vicious Mockery).');
+  assert.equal(card('healing_word', 'spell_slot_1'), '');
+  api.state.actionSequence = queue([step('two', map.id, 'cast', { spell: 'healing_word', slot: 'spell_slot_1' })]);
+  assert.equal(card('healing_word', 'spell_slot_1'), 'Your bonus action is already queued (Cast Healing Word).');
+  assert.equal(card('vicious_mockery', 'cantrip'), '');
+  // A spell the panels don't list takes an action.
+  delete sheet.data.spell_casting_times;
+  assert.equal(card('vicious_mockery', 'cantrip'), 'Your action is already queued (Cast Healing Word).');
+});
+
+test('move, then attack: a queued move leaves the attack open; a queued turn end closes everything', () => {
+  const { api, map } = setup({ queueing: true });
+  const melee = map.actions.find((/** @type {any} */ a) => a.id === 'attack-melee-strength');
+  const walk = map.actions.find((/** @type {any} */ a) => a.id === 'move-walk');
+  assert.equal(api.panelActionBlockedReason(map, melee), 'Choose a target on the map.');
+  Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
+  api.state.actionSequence = queue([
+    {
+      ...step('one', map.id, 'move-walk', { aim_point: [5, 0, 0] }),
+      preview: { summary: [{ label: 'Movement spent', value: 10 }] },
+    },
+  ]);
+  assert.equal(api.panelActionBlockedReason(map, melee), '');
+  // The queued move spends all 30 feet: no further move fits, the attack still does.
+  api.state.actionSequence.steps[0].preview.summary[0].value = 30;
+  assert.equal(api.panelActionBlockedReason(map, walk), 'Your movement is already queued.');
+  assert.equal(api.panelActionBlockedReason(map, melee), '');
+  api.state.actionSequence.steps.push(step('two', map.id, 'end-turn'));
+  assert.equal(api.panelActionBlockedReason(map, melee), 'Your turn’s end is already queued (end-turn).');
+});
+
+test('a declared cost wins over the intent: a queued bonus action closes bonus actions only', () => {
+  const { api, map } = setup({ queueing: true });
+  map.actions.push(
+    {
+      id: 'inspire',
+      intent: 'use_srd_feature',
+      label: 'Inspire',
+      available: true,
+      cost: { economy: 'bonus_action' },
+      bindings: { actor: 'actor' },
+    },
+    {
+      id: 'rally',
+      intent: 'use_srd_feature',
+      label: 'Rally',
+      available: true,
+      cost: { economy: 'bonus_action' },
+      bindings: { actor: 'actor' },
+    },
+  );
+  const rally = map.actions.find((/** @type {any} */ a) => a.id === 'rally');
+  const dash = map.actions.find((/** @type {any} */ a) => a.id === 'dash');
+  api.state.actionSequence = queue([step('one', map.id, 'inspire')]);
+  assert.equal(api.panelActionBlockedReason(map, rally), 'Your bonus action is already queued (inspire).');
+  assert.equal(api.panelActionBlockedReason(map, dash), '');
+});
+
+test('an Attack action under way lets its remaining attacks queue', () => {
+  const { api, map, combat } = setup({ queueing: true });
+  const melee = map.actions.find((/** @type {any} */ a) => a.id === 'attack-melee-strength');
+  Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
+  api.state.actionSequence = queue([step('one', map.id, 'attack-melee-strength', { target: 'guard' })]);
+  assert.equal(api.panelActionBlockedReason(map, melee), 'Your action is already queued (attack-melee-strength).');
+  combat.attacks_remaining = 1;
+  assert.equal(api.panelActionBlockedReason(map, melee), '');
+});
+
+test('a spell card that can’t be cast says why: another creature’s turn, Sylvia responding, no slot left', () => {
+  const { api, map, cast, combat, sheet } = setup();
+  const entity = recorded(api);
+  const why = (/** @type {any} */ choice) => api.spellCardBlockedReason(map, cast, 'hero', choice);
+  assert.equal(why({ spell: 'vicious_mockery', slot: 'cantrip' }), '');
+  entity.resources.spell_slot_1 = 0;
+  assert.equal(why({ spell: 'healing_word', slot: 'spell_slot_1' }), 'No spell slot 1 left.');
+  Object.assign(combat, { current_actor: 'guard', active_actor: 'guard' });
+  assert.match(why({ spell: 'vicious_mockery', slot: 'cantrip' }), /^Waiting for .+’s turn\.$/);
+  const html = api.panelMarkup(sheet);
+  assert.match(html, /<p class="grim-book-why" role="note">Waiting for .+’s turn\.<\/p>/);
+  assert.match(html, /aria-disabled="true" title="Waiting for/);
+  Object.assign(combat, { current_actor: 'hero', active_actor: 'hero' });
+  api.state.panelCommitPending = true;
+  assert.equal(why({ spell: 'vicious_mockery', slot: 'cantrip' }), 'Sending your last action…');
+});
+
+test('a control the owner says the character has is still held to its hint where the Ruleset declares no cost', () => {
+  const { api, map, combat } = setup({ queueing: true });
+  const melee = map.actions.find((/** @type {any} */ a) => a.id === 'attack-melee-strength');
+  Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
+  api.state.actionSequence = queue([step('one', map.id, 'attack-melee-strength', { target: 'guard' })]);
+  const why = (/** @type {any} */ answer) => {
+    ownerAnswers(api, [{ action: melee.id, ...answer }]);
+    return api.panelActionBlockedReason(map, melee);
+  };
+  assert.equal(why({ cost_declared: true }), '');
+  assert.equal(why({ cost_declared: false }), 'Your action is already queued (attack-melee-strength).');
+  // The hint only refuses: with room left, the owner's refusal stands.
+  combat.attacks_remaining = 1;
+  assert.equal(why({ cost_declared: false }), '');
+  const reason = 'Your hands are full.';
+  assert.equal(why({ cost_declared: false, available: false, reason }), reason);
 });
 
 test('in a fight the Character panel opens on the player’s creature whose turn begins; a choice lasts the turn', () => {
